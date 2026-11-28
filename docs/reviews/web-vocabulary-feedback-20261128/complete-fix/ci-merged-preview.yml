@@ -1,0 +1,207 @@
+name: CI
+
+# 质量关卡，独立于 deploy.yml（部署流程完全不受影响）。
+# 设计原则：先“观察、不阻断”。lint 只报告问题，不会让构建失败、不会卡住你 push 即部署的流程。
+# 等存量 lint 问题清理干净后，把 lint job 的 continue-on-error 去掉即可改成强制门禁。
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # 轻量单元测试：纯标准库、零第三方依赖，跑得快、稳定。作为真正的门禁（失败即红）。
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install minimal deps
+        # 多数轻量测试纯标准库；test_reading_vocab_grading 会 import api.* ，
+        # 触发 api/__init__.py 的 `from flask import Blueprint`，故需 Flask（轻量、秒级）。
+        run: pip install Flask
+      - name: Run dependency-light unit tests
+        run: |
+          python -m unittest \
+            tests.test_miniprogram_guest_access \
+            tests.test_miniprogram_dictation_grouping \
+            tests.test_inventory_toefl_materials \
+            tests.test_organize_toefl_materials \
+            tests.test_extract_toefl_answer_keys \
+            tests.test_map_toefl_answers_to_practice_docs \
+            tests.test_import_toefl_official_reading \
+            tests.test_reading_vocab_grading \
+            tests.test_stats_utils \
+            -v
+      - name: Guard legacy spelling correction queue
+        run: node tests/test_dictation_spell_queue.js
+      - name: Test weekly exam sprint source and public pages
+        run: |
+          python -m unittest tests.test_exam_sprint tests.test_ninefen_source tests.test_exam_sprint_routes tests.test_exam_sprint_matching tests.test_ninefen_content tests.test_ninefen_assets tests.test_ninefen_session tests.test_ninefen_auth tests.test_exam_sprint_store tests.test_exam_sprint_import tests.test_exam_sprint_publish tests.test_exam_sprint_weekly -v
+
+      - name: Sprint assignment and mock composition
+        run: |
+          python -m unittest tests.test_exam_sprint_catalog tests.test_exam_sprint_papers -v
+          node --test tests/test_exam_sprint_assignment_picker.js tests/test_mock_sprint_picker.js
+
+      - name: Test current and historical student task lists
+        run: node --test tests/test_practice_task_lists.js
+      - name: Test web vocabulary input, recovery and keyboard behavior
+        run: node --test tests/test_practice_vocabulary_core.js tests/test_practice_vocabulary_timing.js tests/test_practice_vocabulary_answer_contracts.js
+      - name: Test classroom vocabulary import client and assignment preset
+        run: node --test tests/test_classroom_vocabulary.js tests/test_task_dictation_preset.js tests/test_classroom_synonym_client.js
+      - name: Test teacher vocabulary load warning races
+        run: node --test tests/test_vocabulary_assignment_load.js
+      - name: Test small-class homework client
+        run: node --test tests/test_teacher_group_homework.js
+      - name: Test optional exam guard fail-open behavior
+        run: node --test tests/test_exam_guard.js
+      - name: Test Cambridge content and review delivery
+        run: |
+          python -m unittest \
+            tests.test_cambridge_content_corrections \
+            tests.test_cambridge_answer_corrections \
+            tests.test_cambridge_listening_corrections \
+            tests.test_cambridge_reading_corrections \
+            tests.test_cambridge_reading_stems \
+            tests.test_cambridge_pair_grading \
+            tests.test_ielts_exam_payload \
+            tests.test_cambridge_review_delivery \
+            tests.test_question_type_review \
+            tests.test_question_type_practice \
+            tests.test_mock_exam_review \
+            tests.test_mock_exam_template_isolation \
+            tests.test_selection_highlight_contract \
+            tests.test_practice_highlight_coordinates \
+            tests.test_question_type_practice_contract -v
+          node --test \
+            tests/test_practice_renderers.js \
+            tests/test_cambridge_reading_introduction.js \
+            tests/test_cambridge_reading_figures.js \
+            tests/test_cambridge_stem_controls.js \
+            tests/test_cambridge_line_layout.js \
+            tests/test_cambridge_form_layout_css.js \
+            tests/test_listening_review_audio.js \
+            tests/test_question_type_review_readonly.js \
+            tests/test_practice_shell.js \
+            tests/test_practice_modes.js \
+            tests/test_practice_center_identity.js \
+            tests/test_reading_study_entry.js \
+            tests/test_mock_exam_review_frames.js \
+            tests/test_mock_review_paper.js \
+            tests/test_listening_clip_player.js \
+            tests/test_practice_scoring.js \
+            tests/test_listening_practice_navigation.js \
+            tests/test_reading_practice_navigation.js
+
+  # 真实账号路由回归：测试在导入 app 前强制内存数据库和禁止联网。
+  # 仅安装启动路由需要的轻量依赖，不加载语音/ML模型。
+  account-provisioning:
+    runs-on: ubuntu-latest
+    env:
+      TZ: UTC
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install account regression dependencies
+        run: |
+          python -m pip install \
+            'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
+            'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
+            'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1' 'pytest>=7'
+      - name: Test sprint assignment and mock HTTP journeys
+        run: python -m unittest tests.test_exam_sprint_assignments tests.test_exam_sprint_student tests.test_mock_sprint_creation -v
+      - name: Test automatic student and parent accounts
+        run: python -m unittest tests.test_auto_student_accounts -v
+      - name: Test practice center and reading study entry with isolated data
+        run: |
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py \
+            tests.test_practice_center_batch1 \
+            tests.test_reading_study \
+            tests.test_practice_navigation \
+            tests.test_practice_navigation_routes \
+            tests.test_practice_navigation_batch2 \
+            tests.test_auth_entry_pages \
+            tests.test_practice_workspace_regression \
+            tests.test_practice_portal_catalog_grouping \
+            tests.test_practice_catalog \
+            tests.test_reading_practice_layout
+      - name: Test classroom vocabulary import and student learning
+        run: python -m unittest tests.test_classroom_vocabulary tests.test_classroom_vocabulary_learning tests.test_dictation_answers -v
+      - name: Test vocabulary entry performance and review eligibility
+        run: |
+          python -m pip install 'pyphen>=0.17'
+          python -m unittest tests.test_vocabulary_context_availability tests.test_vocabulary_review_performance tests.test_vocabulary_autonomous_review tests.test_vocabulary_group_learning tests.test_vocabulary_group_learning_api tests.test_vocabulary_numeric_learning tests.test_vocabulary_numeric_review tests.test_vocabulary_flow_backlog_gate tests.test_vocabulary_due_cache tests.test_vocabulary_review_selection tests.test_vocabulary_stage2_adversarial tests.test_vocabulary_cache_lifecycle -v
+      - name: Test default-off vocabulary error policy and enrollment boundaries
+        run: python -m unittest tests.test_vocabulary_error_queue tests.test_vocabulary_error_review_integration tests.test_vocabulary_error_reports tests.test_vocabulary_policy_management -v
+      - name: Test web vocabulary identity, shared settlement and task integration
+        run: |
+          python -m unittest tests.test_task_plan_item_sync tests.test_vocabulary_task_submission tests.test_practice_student_identity tests.test_practice_vocabulary_tasks tests.test_practice_vocabulary_web tests.test_practice_vocabulary_routes tests.test_practice_vocabulary_feedback tests.test_practice_vocabulary_recovery tests.test_vocabulary_answer_contracts tests.test_practice_vocabulary_task_list tests.test_practice_vocabulary_adversarial tests.test_miniprogram_grading tests.test_task_date_gate_display_contract -v
+          python -m pytest tests/test_task_date_gate.py -q
+      - name: Test pilot graduation checkpoints, migration, metrics and bounded request work
+        run: |
+          python -m unittest tests.test_vocabulary_graduation_checkpoints tests.test_vocabulary_checkpoint_migration tests.test_vocabulary_pilot_metrics tests.test_vocabulary_pilot_selection tests.test_vocabulary_policy_performance tests.test_vocabulary_pilot_activation -v
+          python docs/reviews/vocabulary-pilot-launch-20261117/test_verify_live.py -q
+          python docs/reviews/vocabulary-pilot-launch-20261117/test_audit_http.py -q
+          python docs/reviews/vocabulary-pilot-launch-20261117/test_activate_and_restart.py -q
+      - name: Test verified small-class homework recipients and assignments
+        run: python -m unittest tests.test_teacher_homework_recipients tests.test_teacher_group_homework tests.test_teacher_practice_access -v
+      - name: Test submitted mock paper review access and saved results
+        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow -v
+      - name: Test optional exam integrity and unchanged exam journeys
+        run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes -v
+      - name: Test recovery assistant and student journeys with isolated data
+        run: python -m unittest tests.test_task_planner_recovery_e2e tests.test_task_planner_recovery_student_contract_e2e -v
+
+  task-planner:
+    runs-on: ubuntu-latest
+    env:
+      TZ: UTC
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install planner regression dependencies
+        run: |
+          python -m pip install \
+            'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
+            'requests>=2.31' 'PyJWT>=2.9' 'pypinyin>=0.55'
+      - name: Test scheduled assignment transactions and resources
+        run: python -m unittest tests.test_task_planner tests.test_task_planner_resources tests.test_task_planner_series tests.test_task_planner_sequence tests.test_task_planner_vocabulary tests.test_task_planner_weekly tests.test_task_planner_reading_test tests.test_task_planner_auto_skip tests.test_task_planner_bundles tests.test_task_planner_recovery tests.test_task_planner_recovery_cutoff -v
+      - name: Test planner client behavior
+        run: node --test tests/test_task_planner_client.js tests/test_task_planner_series_client.js tests/test_task_planner_weekly_client.js tests/test_task_planner_recovery_client.js
+
+  # 代码风格/静态检查：现阶段只报告，不阻断（continue-on-error）。
+  lint:
+    runs-on: ubuntu-latest
+    continue-on-error: true   # ← 存量清干净后删掉这一行即变强制门禁
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ruff
+        run: pip install ruff
+      - name: Ruff check (advisory)
+        run: ruff check --output-format=github .
+      - name: Ruff format check (advisory)
+        run: ruff format --check .

@@ -1,0 +1,14 @@
+{
+  "scope": "actual routes, isolated synthetic SQLite; no production",
+  "group": {
+    "same_owner_recovers": true,
+    "other_identity_own_task_has_no_feedback": true,
+    "foreign_task_route_denied": true
+  },
+  "review": {
+    "same_owner_recovers": true,
+    "zero_dml": true,
+    "same_student_shared_review_cross_task": true,
+    "other_identity_with_stolen_session_token_denied": true
+  }
+}

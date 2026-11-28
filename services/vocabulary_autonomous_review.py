@@ -1686,7 +1686,11 @@ def submit_review_answer(
     elif item.dimension == "context_use":
         is_correct = grade_context_answer(snapshot, expected, answer)
     elif expected.get("answer_type") == "chinese":
-        is_correct = is_chinese_answer_correct(answer, expected.get("answer") or "")
+        is_correct = is_chinese_answer_correct(
+            answer, expected.get("answer") or "",
+            options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
+            choice=snapshot.get("mode") == "audio_to_zh",
+        )
     elif expected.get("answer_type") == "numeric":
         is_correct = is_numeric_answer_correct(
             answer, expected.get("answer") or "", kind=expected.get("numeric_kind")
@@ -1839,7 +1843,11 @@ def submit_review_correction(
     if item.dimension == "context_use":
         is_correct = grade_context_answer(snapshot, expected, answer)
     elif expected.get("answer_type") == "chinese":
-        is_correct = is_chinese_answer_correct(answer, expected.get("answer") or "")
+        is_correct = is_chinese_answer_correct(
+            answer, expected.get("answer") or "",
+            options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
+            choice=snapshot.get("mode") == "audio_to_zh",
+        )
     elif expected.get("answer_type") == "numeric":
         is_correct = is_numeric_answer_correct(
             answer, expected.get("answer") or "", kind=expected.get("numeric_kind")

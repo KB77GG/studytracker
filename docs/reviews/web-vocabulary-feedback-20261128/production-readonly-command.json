@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "ssh",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=15",
+    "root@47.110.45.193",
+    "cd /root/apps/studytracker && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python - inspect-on"
+  ],
+  "stdin_source": "/private/tmp/studytracker-practice-web-joint-release-20261127/docs/reviews/web-vocabulary-activation-20261127/operate_flag.py",
+  "returncode": 0,
+  "stderr": ""
+}

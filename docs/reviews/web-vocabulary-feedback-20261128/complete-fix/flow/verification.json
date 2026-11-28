@@ -1,0 +1,76 @@
+{
+  "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+  "commands": [
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_page.js"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_recovery.js"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_render_details.js"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_transport.js"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output": ""
+    }
+  ],
+  "files": {
+    "static/js/practice_vocabulary_page.js": "15ef80b2193f4f14d4f355a1724455a9fd76022618fec258aa4376b0823c10c0",
+    "static/js/practice_vocabulary_recovery.js": "2df797547ba69a2a2408743903c8c1c4e542f224f77ada6b34490c2f8943e9fc",
+    "static/js/practice_vocabulary_render_details.js": "3fde71462c59fc2eb2d48fd31087affd2e07f01b3ad74bc76163a0e21c078710",
+    "static/js/practice_vocabulary_transport.js": "9800498ecc67d2460f3b95cb77d6a6b7e2e4a97d2ca36a74e23fd0ecd5f20e0b",
+    "tests/test_practice_vocabulary_core.js": "bb5685fc1748a0ef61f25dd0ea8eac3b122abccc88fa23b6a4e5b6cd1696c697"
+  },
+  "node_suite": {
+    "argv": [
+      "node",
+      "--test",
+      "tests/test_practice_vocabulary_core.js"
+    ],
+    "result": "57/57",
+    "log": "node-core.log"
+  },
+  "node_timing_suite": {
+    "argv": [
+      "node",
+      "--test",
+      "tests/test_practice_vocabulary_core.js",
+      "tests/test_practice_vocabulary_timing.js"
+    ],
+    "result": "78/78",
+    "log": "node-core-timing-storage.log"
+  }
+}

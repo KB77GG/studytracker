@@ -16,11 +16,14 @@
     task_expired: '已过截止时间，结算未完成；作答记录已保存。',
   };
   function input(q, draft, correction) {
+    const collocation = correction && C.collocationTarget(q);
     const wrap = el('div', 'pv-line'),
       label = el(
         'label',
         'pv-input-label',
-        correction ? '照正确答案输入一次' : C.mode(q) === 'en_to_zh' ? '中文释义' : '你的答案',
+        collocation
+          ? '输入目标词或完整正确搭配'
+          : correction ? '照正确答案输入一次' : C.mode(q) === 'en_to_zh' ? '中文释义' : '你的答案',
       );
     label.htmlFor = 'pv-answer';
     const field = el('input');
@@ -90,14 +93,17 @@
     if (mode === 'en_to_zh') {
       card.append(el('h2', 'pv-prompt-word', prompt.word));
       if (prompt.phonetic) card.append(el('p', 'pv-ipa', prompt.phonetic));
+      card.append(el('p', 'pv-instr', '按词书填写一个完整中文释义；多义词可答其中一义。'));
     } else if (mode === 'zh_to_en') card.append(el('h2', 'pv-prompt-zh', prompt.meaning));
     else if (mode.startsWith('context')) {
+      if (mode === 'context_choice' && prompt.target_word)
+        card.append(el('p', 'pv-sentence', `目标词：${prompt.target_word}`));
       if (prompt.sentence) {
+        if (mode === 'context_choice') card.append(el('p', 'pv-label', '参考例句'));
         const sentence = el('p', 'pv-sentence');
         D.highlight(sentence, prompt.sentence, mode === 'context_choice' ? prompt.target_word : '');
         card.append(sentence);
-      } else if (mode === 'context_choice' && prompt.target_word)
-        card.append(el('p', 'pv-sentence', prompt.target_word));
+      }
       if (mode === 'context_fill' && prompt.translation) {
         const translated = el('div', 'pv-transbox');
         translated.append(
@@ -112,7 +118,9 @@
       el(
         'p',
         'pv-instr',
-        prompt.instruction ||
+        (mode === 'context_choice' && prompt.sentence && prompt.target_word
+          ? '选择目标词的中文释义。'
+          : prompt.instruction) ||
           (C.choice(q) ? '选择最合适的一项。' : '凭记忆作答；想不起来可以点“忘了”。'),
       ),
     );
@@ -156,8 +164,13 @@
     );
     card.append(
       el('p', 'pv-input-label', '正确答案'),
-      el('h2', 'pv-prompt-zh', q.revealed_answer != null ? q.revealed_answer : f.revealed_answer),
+      el('h2', 'pv-prompt-zh', C.displayAnswer(
+        q, q.revealed_answer != null ? q.revealed_answer : f.revealed_answer,
+      )),
     );
+    const target = C.collocationTarget(q);
+    if (target)
+      card.append(el('p', 'pv-instr', `可以输入目标词“${target}”，或输入上方完整正确搭配。`));
     if (model.correctionError) card.append(el('p', 'pv-status-message', '还不对，再试一次。'));
     if (model.audioUrl) card.append(audio(model.audioUrl));
     card.append(input(q, model.draft, true));

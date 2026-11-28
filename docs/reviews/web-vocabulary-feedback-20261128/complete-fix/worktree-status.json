@@ -1,0 +1,61 @@
+[
+  {
+    "path": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+    "branch": "codex/web-vocabulary-feedback-20261128",
+    "head": "9c211ee807fa1084017cbf8e8a05c1c9fe95de77",
+    "modified_count": 16,
+    "top_untracked_count": 6,
+    "staged_count": 0,
+    "task_modified_paths": [
+      ".github/workflows/ci.yml",
+      "api/practice_vocabulary.py",
+      "dictation_answers.py",
+      "docs/CODEX_HANDOFF.md",
+      "docs/WORKLOG.md",
+      "services/practice_vocabulary_web.py",
+      "services/vocabulary_autonomous_review.py",
+      "services/vocabulary_group_learning.py",
+      "services/vocabulary_mastery.py",
+      "static/js/practice_vocabulary_core.js",
+      "static/js/practice_vocabulary_page.js",
+      "static/js/practice_vocabulary_recovery.js",
+      "static/js/practice_vocabulary_render.js",
+      "static/js/practice_vocabulary_render_details.js",
+      "static/js/practice_vocabulary_transport.js",
+      "tests/test_practice_vocabulary_core.js",
+      "docs/reviews/web-vocabulary-feedback-20261128/",
+      "services/practice_vocabulary_recovery.py",
+      "tests/test_practice_vocabulary_answer_contracts.js",
+      "tests/test_practice_vocabulary_feedback.py",
+      "tests/test_practice_vocabulary_recovery.py",
+      "tests/test_vocabulary_answer_contracts.py"
+    ],
+    "preserved_existing_changes": true
+  },
+  {
+    "path": "/Users/zhouxin/Desktop/studytracker",
+    "branch": "main",
+    "head": "6ded77d24586327ad94e151e172ae4811b4a2eed",
+    "modified_count": 8,
+    "top_untracked_count": 27,
+    "staged_count": 0,
+    "task_modified_paths": [
+      "docs/CODEX_HANDOFF.md",
+      "docs/WORKLOG.md"
+    ],
+    "preserved_existing_changes": true
+  },
+  {
+    "path": "/private/tmp/studytracker-practice-web-joint-release-20261127",
+    "branch": "codex/practice-web-joint-release-20261127",
+    "head": "9c211ee807fa1084017cbf8e8a05c1c9fe95de77",
+    "modified_count": 2,
+    "top_untracked_count": 1,
+    "staged_count": 0,
+    "task_modified_paths": [
+      "docs/CODEX_HANDOFF.md",
+      "docs/WORKLOG.md"
+    ],
+    "preserved_existing_changes": true
+  }
+]

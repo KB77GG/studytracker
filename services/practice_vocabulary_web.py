@@ -137,7 +137,9 @@ def sanitize_question(question, *, reveal=False):
     allowed = PROMPT_FIELDS.get(mode, {"instruction"})
     clean_snapshot = {
         key: deepcopy(snapshot[key])
-        for key in ("question_id", "mode", "context_kind", "answer_type", "numeric_kind")
+        # The generated `kind` distinguishes a masked collocation choice from
+        # a meaning choice; it contains no answer and is needed for correction.
+        for key in ("question_id", "mode", "kind", "context_kind", "answer_type", "numeric_kind")
         if key in snapshot
     }
     clean_snapshot["prompt"] = {

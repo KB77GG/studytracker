@@ -1,0 +1,151 @@
+✔ IME, composition-end guard, held Enter and in-flight writes cannot submit (0.712625ms)
+✔ text input keeps digits, arrow keys and R; option selection uses 1–4 and arrows (0.094375ms)
+✔ audio shortcuts respect disclosure rules and native controls keep native Enter (0.052917ms)
+✔ six modes submit the correct representation without normalizing student text (0.086958ms)
+✔ attempt IDs share the mobile first/retry slots and isolate correction attempts (0.098375ms)
+✔ copying a revealed context choice label submits its option id for correction (0.080875ms)
+✖ revealed collocation corrections accept the target or complete correct phrase for four reported words (0.595416ms)
+✔ collocation correction matching requires revealed correction state and never changes first-answer choices (0.063875ms)
+✔ question identity includes retry and correction slots for safe drafts (0.092042ms)
+✔ hidden audio is unavailable in spelling/context prompts and safe URLs resolve (0.200167ms)
+✔ spelling diff exposes text operations whose accepted reading is exactly expected (0.159875ms)
+✔ service facts govern the state machine including empty completed review and read-only (0.0745ms)
+✔ blocked sessionStorage does not prevent learning (0.81725ms)
+✔ network retries reuse identical payload, send identity and clear journal only after ok (0.616625ms)
+✔ failed or malformed success preserves the pending answer, including during recovery sync (0.382958ms)
+✔ single-flight and sequence guard reject duplicate writes and obsolete callbacks (0.406375ms)
+✔ actual submit includes domain identity tuple and audio choice submits label (1.138208ms)
+✔ empty answers stay local; forgotten response is explicit and distinct (0.75325ms)
+✔ review answer forwards session ownership and correct item fields (0.95825ms)
+✔ recovery displays saved feedback without auto-settling behind it (1.315875ms)
+✔ incorrect first answers remain on feedback until a separate continue action (0.709542ms)
+✖ exhausted group correction pauses with the rejected answer and correct phrase before continuing (0.710542ms)
+✖ exhausted review correction pauses before the next question and explicit continue advances (0.711875ms)
+✔ review recovery reads answered item instead of falsely advancing past missing feedback (0.679583ms)
+✔ same-session focus refresh preserves review elapsed time and a new session resets it (1.071584ms)
+✔ task timer survives reload and reentry, then freezes the successful settlement payload (2.124125ms)
+✔ unacknowledged settlement retains its snapshot across reload instead of adding retry delay (1.329ms)
+✔ correction audio uses the current revealed question rather than stale feedback (0.044667ms)
+✔ cross-device advancement clears unmatched feedback before rendering a different correction (0.656083ms)
+✔ review gate displays the bounded batch rather than the entire backlog (0.038375ms)
+✔ all six prompt renderers reject hidden answer fields and treat strings as text (3.346709ms)
+✔ feedback safely reveals answer only after submission, and correction labels unscored copying (0.75825ms)
+✔ task and review choice feedback render saved labels instead of internal option ids (1.447125ms)
+✖ collocation feedback and correction render the full phrase with an unambiguous input instruction (0.443375ms)
+✖ exhausted correction feedback explicitly says pending review rather than first-answer failure (3.313667ms)
+✔ unknown saved option ids use a readable fallback without guessing the answer (0.342583ms)
+✔ settled task marks stages complete while retaining the pending review count (0.419542ms)
+✔ real keyboard wiring requires Enter release across state changes (0.488ms)
+✔ composition-end same-turn Enter stays local, then the next deliberate Enter submits (0.264875ms)
+✔ native button repeat is prevented and mouse transitions do not swallow the next Enter (0.251291ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 35
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 94.689
+
+✖ failing tests:
+
+test at tests/test_practice_vocabulary_core.js:116:1
+✖ revealed collocation corrections accept the target or complete correct phrase for four reported words (0.595416ms)
+  AssertionError [ERR_ASSERTION]: penalty: penalty
+  + actual - expected
+  
+  + 'penalty'
+  - 'correct-choice'
+  
+      at TestContext.<anonymous> (/private/tmp/studytracker-web-vocabulary-feedback-20261128/tests/test_practice_vocabulary_core.js:123:14)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'penalty',
+    expected: 'correct-choice',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/test_practice_vocabulary_core.js:496:1
+✖ exhausted group correction pauses with the rejected answer and correct phrase before continuing (0.710542ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'correction'
+  - 'feedback'
+  
+      at TestContext.<anonymous> (/private/tmp/studytracker-web-vocabulary-feedback-20261128/tests/test_practice_vocabulary_core.js:502:10)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'correction',
+    expected: 'feedback',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/test_practice_vocabulary_core.js:514:1
+✖ exhausted review correction pauses before the next question and explicit continue advances (0.711875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'review_question'
+  - 'review_feedback'
+            ^
+  
+      at TestContext.<anonymous> (/private/tmp/studytracker-web-vocabulary-feedback-20261128/tests/test_practice_vocabulary_core.js:524:10)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'review_question',
+    expected: 'review_feedback',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/test_practice_vocabulary_core.js:889:1
+✖ collocation feedback and correction render the full phrase with an unambiguous input instruction (0.443375ms)
+  AssertionError [ERR_ASSERTION]: feedback
+      at TestContext.<anonymous> (/private/tmp/studytracker-web-vocabulary-feedback-20261128/tests/test_practice_vocabulary_core.js:896:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/test_practice_vocabulary_core.js:904:1
+✖ exhausted correction feedback explicitly says pending review rather than first-answer failure (3.313667ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(text.includes('已记为待复习'))
+  
+      at TestContext.<anonymous> (/private/tmp/studytracker-web-vocabulary-feedback-20261128/tests/test_practice_vocabulary_core.js:912:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

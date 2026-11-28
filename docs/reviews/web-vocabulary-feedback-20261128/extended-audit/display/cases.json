@@ -1,0 +1,950 @@
+[
+  {
+    "name": "meaning_recall/reading",
+    "q": {
+      "mode": "en_to_zh",
+      "question": {
+        "question_id": "recall_3cae3b8afeeaabf89efca35a",
+        "mode": "en_to_zh",
+        "kind": "meaning_recall",
+        "answer_type": "chinese",
+        "prompt": {
+          "instruction": "看英文填写中文释义",
+          "phonetic": "/test/",
+          "audio_tts_url": "/dictation/words/1/tts",
+          "word": "intensive"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 1,
+      "dimension": "meaning_recall",
+      "answer_length": 100,
+      "revealed_answer": "密集的",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "en_to_zh",
+      "question": {
+        "question_id": "recall_3cae3b8afeeaabf89efca35a",
+        "mode": "en_to_zh",
+        "kind": "meaning_recall",
+        "answer_type": "chinese",
+        "prompt": {
+          "instruction": "看英文填写中文释义",
+          "phonetic": "/test/",
+          "audio_tts_url": "/dictation/words/1/tts",
+          "word": "intensive"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 1,
+      "dimension": "meaning_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "密集的",
+      "accepted_answers": [],
+      "answer_type": "chinese"
+    },
+    "dimension": "meaning_recall"
+  },
+  {
+    "name": "form_recall/writing",
+    "q": {
+      "mode": "zh_to_en",
+      "question": {
+        "question_id": "recall_254322efdf30231043cf6645",
+        "mode": "zh_to_en",
+        "kind": "form_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "根据中文释义填写英文单词",
+          "meaning": "密集的"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 2,
+      "dimension": "form_recall",
+      "answer_length": 100,
+      "revealed_answer": "intensive",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "zh_to_en",
+      "question": {
+        "question_id": "recall_254322efdf30231043cf6645",
+        "mode": "zh_to_en",
+        "kind": "form_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "根据中文释义填写英文单词",
+          "meaning": "密集的"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 2,
+      "dimension": "form_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "intensive",
+      "accepted_answers": [],
+      "answer_type": "english"
+    },
+    "dimension": "form_recall"
+  },
+  {
+    "name": "audio_form_recall/listening",
+    "q": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_048557f518b6fa58a43e9112",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "听音填写英文单词",
+          "audio_tts_url": "/dictation/words/1/tts"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 3,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "revealed_answer": "intensive",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_048557f518b6fa58a43e9112",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "听音填写英文单词",
+          "audio_tts_url": "/dictation/words/1/tts"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 3,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "intensive",
+      "accepted_answers": [],
+      "answer_type": "english"
+    },
+    "dimension": "audio_form_recall"
+  },
+  {
+    "name": "meaning_recall/listening",
+    "q": {
+      "mode": "audio_to_zh",
+      "question": {
+        "question_id": "recall_797d621bfe9939bdf85f8e23",
+        "mode": "audio_to_zh",
+        "kind": "meaning_recall",
+        "answer_type": "chinese",
+        "prompt": {
+          "instruction": "听音选择/填写中文释义",
+          "audio_tts_url": "/dictation/words/1/tts"
+        },
+        "options": [
+          {
+            "id": "meaning_8cad485988125d6c",
+            "label": "密集的"
+          },
+          {
+            "id": "meaning_48976559d806b848",
+            "label": "肖像"
+          },
+          {
+            "id": "meaning_30513e3d61047f02",
+            "label": "清除"
+          },
+          {
+            "id": "meaning_96f9fca8512dbf3d",
+            "label": "惩罚；处罚"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 4,
+      "dimension": "meaning_recall",
+      "answer_length": 100,
+      "revealed_answer": "密集的",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "audio_to_zh",
+      "question": {
+        "question_id": "recall_797d621bfe9939bdf85f8e23",
+        "mode": "audio_to_zh",
+        "kind": "meaning_recall",
+        "answer_type": "chinese",
+        "prompt": {
+          "instruction": "听音选择/填写中文释义",
+          "audio_tts_url": "/dictation/words/1/tts"
+        },
+        "options": [
+          {
+            "id": "meaning_8cad485988125d6c",
+            "label": "密集的"
+          },
+          {
+            "id": "meaning_48976559d806b848",
+            "label": "肖像"
+          },
+          {
+            "id": "meaning_30513e3d61047f02",
+            "label": "清除"
+          },
+          {
+            "id": "meaning_96f9fca8512dbf3d",
+            "label": "惩罚；处罚"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 4,
+      "dimension": "meaning_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "密集的",
+      "accepted_answers": [],
+      "answer_type": "chinese"
+    },
+    "dimension": "meaning_recall"
+  },
+  {
+    "name": "meaning_choice",
+    "q": {
+      "mode": "context_choice",
+      "question": {
+        "question_id": "context_5602069ebca5966c",
+        "mode": "context_choice",
+        "kind": "meaning_choice",
+        "answer_type": "option_id",
+        "prompt": {
+          "sentence": "The course provided intensive training.",
+          "target_word": "intensive",
+          "instruction": "根据句意选择目标词在此处的正确词义"
+        },
+        "options": [
+          {
+            "id": "option_1d3a03693ff1a329",
+            "label": "肖像"
+          },
+          {
+            "id": "option_5378dcc8a5fa331c",
+            "label": "惩罚；处罚"
+          },
+          {
+            "id": "option_edb475d7c1107bd5",
+            "label": "清除"
+          },
+          {
+            "id": "option_a1030274d4ec1556",
+            "label": "密集的"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 5,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "revealed_answer": "密集的",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "context_choice",
+      "question": {
+        "question_id": "context_5602069ebca5966c",
+        "mode": "context_choice",
+        "kind": "meaning_choice",
+        "answer_type": "option_id",
+        "prompt": {
+          "sentence": "The course provided intensive training.",
+          "target_word": "intensive",
+          "instruction": "根据句意选择目标词在此处的正确词义"
+        },
+        "options": [
+          {
+            "id": "option_1d3a03693ff1a329",
+            "label": "肖像"
+          },
+          {
+            "id": "option_5378dcc8a5fa331c",
+            "label": "惩罚；处罚"
+          },
+          {
+            "id": "option_edb475d7c1107bd5",
+            "label": "清除"
+          },
+          {
+            "id": "option_a1030274d4ec1556",
+            "label": "密集的"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 5,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer_option_id": "option_a1030274d4ec1556",
+      "answer_type": "option_id"
+    },
+    "dimension": "context_use"
+  },
+  {
+    "name": "collocation_choice",
+    "q": {
+      "mode": "context_choice",
+      "question": {
+        "question_id": "context_719aa70e33abbdeb",
+        "mode": "context_choice",
+        "kind": "collocation_choice",
+        "answer_type": "option_id",
+        "prompt": {
+          "target_word": "intensive",
+          "instruction": "选择本词书收录的目标搭配"
+        },
+        "options": [
+          {
+            "id": "option_c5fa630ddff6a629",
+            "label": "the ____ of waste"
+          },
+          {
+            "id": "option_15704349e45d37ae",
+            "label": "impose a ____"
+          },
+          {
+            "id": "option_e3dbafd89d90a0c1",
+            "label": "paint a ____"
+          },
+          {
+            "id": "option_ee94ac6e4a091072",
+            "label": "____ training/care/study"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 6,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "revealed_answer": "____ training/care/study",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "context_choice",
+      "question": {
+        "question_id": "context_719aa70e33abbdeb",
+        "mode": "context_choice",
+        "kind": "collocation_choice",
+        "answer_type": "option_id",
+        "prompt": {
+          "target_word": "intensive",
+          "instruction": "选择本词书收录的目标搭配"
+        },
+        "options": [
+          {
+            "id": "option_c5fa630ddff6a629",
+            "label": "the ____ of waste"
+          },
+          {
+            "id": "option_15704349e45d37ae",
+            "label": "impose a ____"
+          },
+          {
+            "id": "option_e3dbafd89d90a0c1",
+            "label": "paint a ____"
+          },
+          {
+            "id": "option_ee94ac6e4a091072",
+            "label": "____ training/care/study"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 6,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer_option_id": "option_ee94ac6e4a091072",
+      "answer_type": "option_id"
+    },
+    "dimension": "context_use"
+  },
+  {
+    "name": "example_fill",
+    "q": {
+      "mode": "context_fill",
+      "question": {
+        "question_id": "context_da8ab40940a42da8",
+        "mode": "context_fill",
+        "kind": "example_fill",
+        "answer_type": "english_text",
+        "prompt": {
+          "sentence": "The course provided ____ training.",
+          "translation": "测试例句译文",
+          "translation_label": "句子翻译",
+          "instruction": "根据例句填写目标词"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 7,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "revealed_answer": "intensive",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "context_fill",
+      "question": {
+        "question_id": "context_da8ab40940a42da8",
+        "mode": "context_fill",
+        "kind": "example_fill",
+        "answer_type": "english_text",
+        "prompt": {
+          "sentence": "The course provided ____ training.",
+          "translation": "测试例句译文",
+          "translation_label": "句子翻译",
+          "instruction": "根据例句填写目标词"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 7,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "intensive",
+      "accepted_answers": [],
+      "answer_type": "english_text"
+    },
+    "dimension": "context_use"
+  },
+  {
+    "name": "collocation_fill",
+    "q": {
+      "mode": "context_fill",
+      "question": {
+        "question_id": "context_b6762d1c30a0f378",
+        "mode": "context_fill",
+        "kind": "collocation_fill",
+        "answer_type": "english_text",
+        "prompt": {
+          "sentence": "____ training/care/study",
+          "translation": "密集的",
+          "translation_label": "目标词义",
+          "instruction": "根据搭配补全目标词"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 8,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "revealed_answer": "intensive",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "context_fill",
+      "question": {
+        "question_id": "context_b6762d1c30a0f378",
+        "mode": "context_fill",
+        "kind": "collocation_fill",
+        "answer_type": "english_text",
+        "prompt": {
+          "sentence": "____ training/care/study",
+          "translation": "密集的",
+          "translation_label": "目标词义",
+          "instruction": "根据搭配补全目标词"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 8,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "intensive",
+      "accepted_answers": [],
+      "answer_type": "english_text"
+    },
+    "dimension": "context_use"
+  },
+  {
+    "name": "synonym/meaning_recall",
+    "q": {
+      "mode": "context_fill",
+      "question": {
+        "question_id": "synonym_f32ab31798e35b8d304ab30f",
+        "mode": "context_fill",
+        "kind": "synonym_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "填写课堂词表中的同义词或词组",
+          "sentence": "participate = ____"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 9,
+      "dimension": "meaning_recall",
+      "answer_length": 100,
+      "revealed_answer": "take part in",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "context_fill",
+      "question": {
+        "question_id": "synonym_f32ab31798e35b8d304ab30f",
+        "mode": "context_fill",
+        "kind": "synonym_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "填写课堂词表中的同义词或词组",
+          "sentence": "participate = ____"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 9,
+      "dimension": "meaning_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "take part in",
+      "accepted_answers": [],
+      "answer_type": "english"
+    },
+    "dimension": "meaning_recall"
+  },
+  {
+    "name": "synonym/form_recall",
+    "q": {
+      "mode": "context_fill",
+      "question": {
+        "question_id": "synonym_71493d306a6c8d74a9f9c529",
+        "mode": "context_fill",
+        "kind": "synonym_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "填写课堂词表中的同义词或词组",
+          "sentence": "take part in = ____"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 10,
+      "dimension": "form_recall",
+      "answer_length": 100,
+      "revealed_answer": "participate",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "context_fill",
+      "question": {
+        "question_id": "synonym_71493d306a6c8d74a9f9c529",
+        "mode": "context_fill",
+        "kind": "synonym_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "填写课堂词表中的同义词或词组",
+          "sentence": "take part in = ____"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 10,
+      "dimension": "form_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "participate",
+      "accepted_answers": [],
+      "answer_type": "english"
+    },
+    "dimension": "form_recall"
+  },
+  {
+    "name": "numeric/25",
+    "q": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_f709dfa1a39dee995c73e044",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "numeric",
+        "numeric_kind": "number",
+        "prompt": {
+          "instruction": "听音填写数字、日期或完整答案",
+          "audio_tts_url": "/dictation/words/20/tts?numeric=1",
+          "input_hint": "输入数字，保留小数点及负号；可省略千位分隔逗号。"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 11,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "revealed_answer": "25",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_f709dfa1a39dee995c73e044",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "numeric",
+        "numeric_kind": "number",
+        "prompt": {
+          "instruction": "听音填写数字、日期或完整答案",
+          "audio_tts_url": "/dictation/words/20/tts?numeric=1",
+          "input_hint": "输入数字，保留小数点及负号；可省略千位分隔逗号。"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 11,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "25",
+      "accepted_answers": [],
+      "answer_type": "numeric",
+      "numeric_kind": "number",
+      "numeric_rule_version": 1
+    },
+    "dimension": "audio_form_recall"
+  },
+  {
+    "name": "numeric/12:30",
+    "q": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_36eb2ae489252c1d3a57e78c",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "numeric",
+        "numeric_kind": "time",
+        "prompt": {
+          "instruction": "听音填写数字、日期或完整答案",
+          "audio_tts_url": "/dictation/words/21/tts?numeric=1",
+          "input_hint": "输入时间；上午、下午可用 AM/PM 或对应的24小时制。"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 12,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "revealed_answer": "12:30",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_36eb2ae489252c1d3a57e78c",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "numeric",
+        "numeric_kind": "time",
+        "prompt": {
+          "instruction": "听音填写数字、日期或完整答案",
+          "audio_tts_url": "/dictation/words/21/tts?numeric=1",
+          "input_hint": "输入时间；上午、下午可用 AM/PM 或对应的24小时制。"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 12,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "12:30",
+      "accepted_answers": [],
+      "answer_type": "numeric",
+      "numeric_kind": "time",
+      "numeric_rule_version": 1
+    },
+    "dimension": "audio_form_recall"
+  },
+  {
+    "name": "numeric/15 March",
+    "q": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_b8863b5a985704ba70700080",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "numeric",
+        "numeric_kind": "date",
+        "prompt": {
+          "instruction": "听音填写数字、日期或完整答案",
+          "audio_tts_url": "/dictation/words/22/tts?numeric=1",
+          "input_hint": "输入明确月份名的日期；有年份时也可用 YYYY-MM-DD。"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 13,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "revealed_answer": "15 March",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_b8863b5a985704ba70700080",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "numeric",
+        "numeric_kind": "date",
+        "prompt": {
+          "instruction": "听音填写数字、日期或完整答案",
+          "audio_tts_url": "/dictation/words/22/tts?numeric=1",
+          "input_hint": "输入明确月份名的日期；有年份时也可用 YYYY-MM-DD。"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 13,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "15 March",
+      "accepted_answers": [],
+      "answer_type": "numeric",
+      "numeric_kind": "date",
+      "numeric_rule_version": 1
+    },
+    "dimension": "audio_form_recall"
+  },
+  {
+    "name": "numeric/AB12 3CD",
+    "q": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_dc46eaf0fd9c8577d5522cb6",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "听音填写英文单词",
+          "audio_tts_url": "/dictation/words/23/tts"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 14,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "revealed_answer": "ab12 3cd",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "audio_to_en",
+      "question": {
+        "question_id": "recall_dc46eaf0fd9c8577d5522cb6",
+        "mode": "audio_to_en",
+        "kind": "audio_form_recall",
+        "answer_type": "english",
+        "prompt": {
+          "instruction": "听音填写英文单词",
+          "audio_tts_url": "/dictation/words/23/tts"
+        }
+      },
+      "word_id": 1,
+      "learning_question_id": 14,
+      "dimension": "audio_form_recall",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer": "ab12 3cd",
+      "accepted_answers": [],
+      "answer_type": "english"
+    },
+    "dimension": "audio_form_recall"
+  },
+  {
+    "name": "meaning_choice/inflected-target",
+    "q": {
+      "mode": "context_choice",
+      "question": {
+        "question_id": "context_cffb425f6748a5a0",
+        "mode": "context_choice",
+        "kind": "meaning_choice",
+        "answer_type": "option_id",
+        "prompt": {
+          "sentence": "She ran to the station yesterday.",
+          "target_word": "run",
+          "instruction": "根据句意选择目标词在此处的正确词义"
+        },
+        "options": [
+          {
+            "id": "option_c4766a5a8c1fb1f1",
+            "label": "惩罚；处罚"
+          },
+          {
+            "id": "option_3c5a6ec8e17b3d17",
+            "label": "跑"
+          },
+          {
+            "id": "option_3a73f9331ea7e00b",
+            "label": "肖像"
+          },
+          {
+            "id": "option_ac8255a56ee57d50",
+            "label": "清除"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 15,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "revealed_answer": "跑",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "context_choice",
+      "question": {
+        "question_id": "context_cffb425f6748a5a0",
+        "mode": "context_choice",
+        "kind": "meaning_choice",
+        "answer_type": "option_id",
+        "prompt": {
+          "sentence": "She ran to the station yesterday.",
+          "target_word": "run",
+          "instruction": "根据句意选择目标词在此处的正确词义"
+        },
+        "options": [
+          {
+            "id": "option_c4766a5a8c1fb1f1",
+            "label": "惩罚；处罚"
+          },
+          {
+            "id": "option_3c5a6ec8e17b3d17",
+            "label": "跑"
+          },
+          {
+            "id": "option_3a73f9331ea7e00b",
+            "label": "肖像"
+          },
+          {
+            "id": "option_ac8255a56ee57d50",
+            "label": "清除"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 15,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer_option_id": "option_3c5a6ec8e17b3d17",
+      "answer_type": "option_id"
+    },
+    "dimension": "context_use"
+  },
+  {
+    "name": "meaning_choice/missing-target",
+    "q": {
+      "mode": "context_choice",
+      "question": {
+        "question_id": "context_206da117390413a0",
+        "mode": "context_choice",
+        "kind": "meaning_choice",
+        "answer_type": "option_id",
+        "prompt": {
+          "sentence": "She ran to the station yesterday.",
+          "target_word": "bank",
+          "instruction": "根据句意选择目标词在此处的正确词义"
+        },
+        "options": [
+          {
+            "id": "option_8b48bc841a3fc6c9",
+            "label": "清除"
+          },
+          {
+            "id": "option_9823e44288a91fa1",
+            "label": "密集的"
+          },
+          {
+            "id": "option_f15b5642dd329c51",
+            "label": "肖像"
+          },
+          {
+            "id": "option_2b69efd62f0c05ba",
+            "label": "银行"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 16,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "revealed_answer": "银行",
+      "correction_required": true
+    },
+    "hidden": {
+      "mode": "context_choice",
+      "question": {
+        "question_id": "context_206da117390413a0",
+        "mode": "context_choice",
+        "kind": "meaning_choice",
+        "answer_type": "option_id",
+        "prompt": {
+          "sentence": "She ran to the station yesterday.",
+          "target_word": "bank",
+          "instruction": "根据句意选择目标词在此处的正确词义"
+        },
+        "options": [
+          {
+            "id": "option_8b48bc841a3fc6c9",
+            "label": "清除"
+          },
+          {
+            "id": "option_9823e44288a91fa1",
+            "label": "密集的"
+          },
+          {
+            "id": "option_f15b5642dd329c51",
+            "label": "肖像"
+          },
+          {
+            "id": "option_2b69efd62f0c05ba",
+            "label": "银行"
+          }
+        ]
+      },
+      "word_id": 1,
+      "learning_question_id": 16,
+      "dimension": "context_use",
+      "answer_length": 100,
+      "correction_required": true
+    },
+    "expected": {
+      "answer_option_id": "option_2b69efd62f0c05ba",
+      "answer_type": "option_id"
+    },
+    "dimension": "context_use"
+  }
+]

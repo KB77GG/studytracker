@@ -1,0 +1,36 @@
+{
+  "trees": [
+    {
+      "path": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "branch": "codex/web-vocabulary-feedback-20261128",
+      "head": "9c211ee807fa1084017cbf8e8a05c1c9fe95de77",
+      "status": " M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n M services/practice_vocabulary_web.py\n M static/js/practice_vocabulary_core.js\n M static/js/practice_vocabulary_page.js\n M static/js/practice_vocabulary_render.js\n M static/js/practice_vocabulary_render_details.js\n M tests/test_practice_vocabulary_core.js\n?? docs/reviews/web-vocabulary-feedback-20261128/\n?? tests/test_practice_vocabulary_feedback.py\n",
+      "modified": 8,
+      "top_level_untracked": 2,
+      "staged": 0
+    },
+    {
+      "path": "/Users/zhouxin/Desktop/studytracker",
+      "branch": "main",
+      "head": "6ded77d24586327ad94e151e172ae4811b4a2eed",
+      "status": " M AGENTS.md\n M design-qa.md\n M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n M static/style.css\n M templates/listening/index.html\n M templates/listening/test_practice.html\n M templates/login.html\n?? .tmp/\n?? GEMINI.md\n?? artifacts/\n?? data/idictation_vocab_books/\n?? data/idictation_zyz_vocab/\n?? data/reading_study/browse.html\n?? data/reading_study/preview.html\n?? data/toefl_practice/ets-practice-2/\n?? data/toefl_practice/ets-practice-3/\n?? data/toefl_practice/ets-practice-4/\n?? data/toefl_practice/ets-practice-5/\n?? docs/GEMINI_QUICKSTART.md\n?? docs/VOCABULARY_REVIEW_PLAN.md\n?? docs/design/\n?? docs/dictation_input_policy_proposal.md\n?? docs/dictation_strict_result_layout_fix.md\n?? docs/requirements/\n?? docs/reviews/\n?? prototypes/\n?? scripts/import_idictation_vocab_book.py\n?? scripts/import_zyz_vocab.py\n?? static/brand/auth-staircase-hero.png\n?? templates/auth/\n?? tests/test_auth_entry_pages.py\n?? tests/test_import_idictation_vocab_book.py\n?? tests/test_import_zyz_vocab.py\n?? tests/test_listening_practice_context.py\n",
+      "modified": 8,
+      "top_level_untracked": 27,
+      "staged": 0
+    },
+    {
+      "path": "/private/tmp/studytracker-practice-web-joint-release-20261127",
+      "branch": "codex/practice-web-joint-release-20261127",
+      "head": "9c211ee807fa1084017cbf8e8a05c1c9fe95de77",
+      "status": " M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n?? docs/reviews/web-vocabulary-activation-20261127/\n",
+      "modified": 2,
+      "top_level_untracked": 1,
+      "staged": 0
+    }
+  ],
+  "product_unchanged": true,
+  "production_access": false,
+  "committed": false,
+  "pushed": false,
+  "deployed": false
+}

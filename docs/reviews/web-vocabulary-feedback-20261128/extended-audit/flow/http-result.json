@@ -1,0 +1,23 @@
+{
+  "scope": "Real Flask routes / isolated synthetic SQLite; no production",
+  "cases": [
+    {
+      "path": "group",
+      "local_text": "intensive",
+      "submitted_correct_option_id": "option_ec9068d5b78990fd",
+      "returned_saved_answer": "wrong",
+      "idempotent": true,
+      "correction_is_correct": false,
+      "correction_count": 1
+    },
+    {
+      "path": "review",
+      "local_text": "intensive",
+      "submitted_correct_option_id": "option_bbe3c691fabc9249",
+      "returned_saved_answer": "wrong",
+      "idempotent": true,
+      "correction_is_correct": false,
+      "correction_count": 1
+    }
+  ]
+}

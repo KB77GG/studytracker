@@ -1640,7 +1640,11 @@ def _grade_question(question, answer: str) -> bool:
             answer, expected.get("answer") or "", expected.get("numeric_kind")
         )
     if expected.get("answer_type") == "chinese":
-        return is_chinese_answer_correct(answer, expected.get("answer") or "")
+        return is_chinese_answer_correct(
+            answer, expected.get("answer") or "",
+            options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
+            choice=snapshot.get("mode") == "audio_to_zh",
+        )
     return is_english_answer_correct(
         answer,
         expected.get("answer") or "",

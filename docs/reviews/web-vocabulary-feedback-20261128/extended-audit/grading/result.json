@@ -1,0 +1,93 @@
+{
+  "synthetic_only": true,
+  "new_findings": {
+    "wrong_audio_choice_marked_correct": {
+      "mode": "audio_to_zh",
+      "option_labels": [
+        "可见",
+        "不可见",
+        "空的",
+        "明亮"
+      ],
+      "correct_label": "可见",
+      "selected_label": "不可见",
+      "wire_value": "不可见",
+      "is_correct": true,
+      "stored_first_is_correct": true,
+      "stored_first_answer": "不可见"
+    },
+    "meaning_correction_punctuation": {
+      "revealed": "可见；看得见",
+      "typed": "可见;看得见",
+      "exact_display_passes": true,
+      "equivalent_punctuation_passes": false
+    },
+    "wrong_audio_review_choice_marked_correct": {
+      "correct_label": "可见",
+      "selected_label": "不可见",
+      "is_correct": true,
+      "stored_first_is_correct": true
+    }
+  },
+  "canonical_modes": [
+    {
+      "mode": "en_to_zh",
+      "correct_passes": true
+    },
+    {
+      "mode": "zh_to_en",
+      "correct_passes": true
+    },
+    {
+      "mode": "audio_to_en",
+      "correct_passes": true
+    },
+    {
+      "mode": "audio_to_zh",
+      "correct_passes": true
+    },
+    {
+      "mode": "context_choice",
+      "kind": "meaning_choice",
+      "correct_passes": true
+    },
+    {
+      "mode": "context_choice",
+      "kind": "collocation_choice",
+      "correct_passes": true
+    },
+    {
+      "mode": "context_fill",
+      "kind": "example_fill",
+      "correct_passes": true
+    },
+    {
+      "mode": "context_fill",
+      "kind": "collocation_fill",
+      "correct_passes": true
+    }
+  ],
+  "free_text_existing_policy_examples": [
+    {
+      "answer": "不合理",
+      "expected": "合理",
+      "accepted": true
+    },
+    {
+      "answer": "不可见",
+      "expected": "可见",
+      "accepted": true
+    },
+    {
+      "answer": "不知道",
+      "expected": "知道",
+      "accepted": true
+    }
+  ],
+  "english_baseline": {
+    "wrong_word_rejected": true,
+    "capitalization_accepted": true,
+    "teacher_variant_accepted": true,
+    "unapproved_variant_rejected": true
+  }
+}

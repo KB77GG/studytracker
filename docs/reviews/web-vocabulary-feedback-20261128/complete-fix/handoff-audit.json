@@ -1,0 +1,108 @@
+{
+  "source_manifest": [
+    {
+      "path": "api/practice_vocabulary.py",
+      "sha_match": true
+    },
+    {
+      "path": "dictation_answers.py",
+      "sha_match": true
+    },
+    {
+      "path": "services/practice_vocabulary_web.py",
+      "sha_match": true
+    },
+    {
+      "path": "services/practice_vocabulary_recovery.py",
+      "sha_match": true
+    },
+    {
+      "path": "services/vocabulary_group_learning.py",
+      "sha_match": true
+    },
+    {
+      "path": "services/vocabulary_autonomous_review.py",
+      "sha_match": true
+    },
+    {
+      "path": "services/vocabulary_mastery.py",
+      "sha_match": true
+    },
+    {
+      "path": "static/js/practice_vocabulary_core.js",
+      "sha_match": true
+    },
+    {
+      "path": "static/js/practice_vocabulary_page.js",
+      "sha_match": true
+    },
+    {
+      "path": "static/js/practice_vocabulary_recovery.js",
+      "sha_match": true
+    },
+    {
+      "path": "static/js/practice_vocabulary_render.js",
+      "sha_match": true
+    },
+    {
+      "path": "static/js/practice_vocabulary_render_details.js",
+      "sha_match": true
+    },
+    {
+      "path": "static/js/practice_vocabulary_transport.js",
+      "sha_match": true
+    },
+    {
+      "path": "tests/test_practice_vocabulary_core.js",
+      "sha_match": true
+    },
+    {
+      "path": "tests/test_practice_vocabulary_answer_contracts.js",
+      "sha_match": true
+    },
+    {
+      "path": "tests/test_practice_vocabulary_feedback.py",
+      "sha_match": true
+    },
+    {
+      "path": "tests/test_practice_vocabulary_recovery.py",
+      "sha_match": true
+    },
+    {
+      "path": "tests/test_vocabulary_answer_contracts.py",
+      "sha_match": true
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha_match": true
+    }
+  ],
+  "final_network_sha": {
+    "static/js/practice_vocabulary_core.js": true,
+    "static/js/practice_vocabulary_transport.js": true,
+    "static/js/practice_vocabulary_timing.js": true,
+    "static/js/practice_vocabulary_recovery.js": true,
+    "static/js/practice_vocabulary_page.js": true
+  },
+  "independent_flow_sha": {
+    "static/js/practice_vocabulary_page.js": true,
+    "static/js/practice_vocabulary_recovery.js": true,
+    "static/js/practice_vocabulary_transport.js": true,
+    "static/js/practice_vocabulary_render_details.js": true,
+    "static/js/practice_vocabulary_render.js": true,
+    "static/js/practice_vocabulary_core.js": true,
+    "tests/test_practice_vocabulary_core.js": true,
+    "tests/test_practice_vocabulary_timing.js": true,
+    "tests/test_practice_vocabulary_answer_contracts.js": true
+  },
+  "all_match": true,
+  "handoffs_updated": [
+    "/private/tmp/studytracker-web-vocabulary-feedback-20261128/docs/CODEX_HANDOFF.md",
+    "/private/tmp/studytracker-web-vocabulary-feedback-20261128/docs/WORKLOG.md",
+    "/Users/zhouxin/Desktop/studytracker/docs/CODEX_HANDOFF.md",
+    "/Users/zhouxin/Desktop/studytracker/docs/WORKLOG.md",
+    "/private/tmp/studytracker-practice-web-joint-release-20261127/docs/CODEX_HANDOFF.md",
+    "/private/tmp/studytracker-practice-web-joint-release-20261127/docs/WORKLOG.md"
+  ],
+  "commit_push_deploy_this_turn": false
+}

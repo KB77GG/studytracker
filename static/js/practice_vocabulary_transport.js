@@ -4,28 +4,48 @@
     constructor(taskId, identity, storage) {
       this.prefix = `pv:${taskId}:${identity}:`;
       this.storage = storage;
+      this.memory = new Map();
+      this.dirty = new Set();
     }
     get(key) {
+      // Failed local mutations take precedence, including a remove tombstone.
+      // Otherwise prefer real storage so Timing can see writes from other tabs.
+      if (this.dirty.has(key)) return JSON.parse(this.memory.get(key) ?? 'null');
       try {
-        return JSON.parse(this.storage.getItem(this.prefix + key));
+        const raw = this.storage.getItem(this.prefix + key);
+        const value = JSON.parse(raw);
+        this.memory.set(key, raw);
+        return value;
       } catch (_) {
-        return null;
+        return JSON.parse(this.memory.get(key) ?? 'null');
       }
     }
     put(key, value) {
+      let raw;
       try {
-        this.storage.setItem(this.prefix + key, JSON.stringify(value));
+        raw = JSON.stringify(value);
+      } catch (_) {
+        return false;
+      }
+      this.memory.set(key, raw);
+      try {
+        this.storage.setItem(this.prefix + key, raw);
+        this.dirty.delete(key);
         return true;
       } catch (_) {
         /* Private browsing can deny storage. */
+        this.dirty.add(key);
         return false;
       }
     }
     remove(key) {
+      this.memory.set(key, 'null');
       try {
         this.storage.removeItem(this.prefix + key);
+        this.dirty.delete(key);
       } catch (_) {
-        /* Best effort. */
+        // Do not resurrect an acknowledged receipt from stale persistent data.
+        this.dirty.add(key);
       }
     }
   }
@@ -49,7 +69,7 @@
       this.inFlight = true;
       const seq = ++this.seq;
       const preserveJournal =
-        ['sync', 'review/claim'].includes(kind) && this.storage.get('pending');
+        ['sync', 'review/claim', 'recover'].includes(kind) && this.storage.get('pending');
       if (!readOnly && !preserveJournal)
         this.storage.put('pending', {
           kind,

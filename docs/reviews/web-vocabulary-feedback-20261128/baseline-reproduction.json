@@ -1,0 +1,94 @@
+{
+  "source": "HEAD pre-fix browser core and unchanged shared graders",
+  "synthetic_only": true,
+  "results": [
+    {
+      "word": "intensive",
+      "revealed_answer": "____ training/care/study",
+      "wire_value_for_word": "intensive",
+      "first": {
+        "count": 1,
+        "is_correct": false,
+        "completed": false,
+        "required": true,
+        "retry_allowed": true,
+        "exhausted": false
+      },
+      "second": {
+        "count": 2,
+        "is_correct": false,
+        "completed": true,
+        "required": false,
+        "retry_allowed": false,
+        "exhausted": true
+      },
+      "copying_full_masked_label_passes": true
+    },
+    {
+      "word": "portrait",
+      "revealed_answer": "paint/draw a ____",
+      "wire_value_for_word": "portrait",
+      "first": {
+        "count": 1,
+        "is_correct": false,
+        "completed": false,
+        "required": true,
+        "retry_allowed": true,
+        "exhausted": false
+      },
+      "second": {
+        "count": 2,
+        "is_correct": false,
+        "completed": true,
+        "required": false,
+        "retry_allowed": false,
+        "exhausted": true
+      },
+      "copying_full_masked_label_passes": true
+    },
+    {
+      "word": "removal",
+      "revealed_answer": "the ____ of waste",
+      "wire_value_for_word": "removal",
+      "first": {
+        "count": 1,
+        "is_correct": false,
+        "completed": false,
+        "required": true,
+        "retry_allowed": true,
+        "exhausted": false
+      },
+      "second": {
+        "count": 2,
+        "is_correct": false,
+        "completed": true,
+        "required": false,
+        "retry_allowed": false,
+        "exhausted": true
+      },
+      "copying_full_masked_label_passes": true
+    },
+    {
+      "word": "penalty",
+      "revealed_answer": "impose a ____",
+      "wire_value_for_word": "penalty",
+      "first": {
+        "count": 1,
+        "is_correct": false,
+        "completed": false,
+        "required": true,
+        "retry_allowed": true,
+        "exhausted": false
+      },
+      "second": {
+        "count": 2,
+        "is_correct": false,
+        "completed": true,
+        "required": false,
+        "retry_allowed": false,
+        "exhausted": true
+      },
+      "copying_full_masked_label_passes": true
+    }
+  ]
+}

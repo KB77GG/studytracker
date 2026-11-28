@@ -102,6 +102,44 @@ test('copying a revealed context choice label submits its option id for correcti
   assert.equal(C.correctionValue(question('audio_to_zh'), '含义乙'), '含义乙');
   assert.equal(C.correctionValue(question('zh_to_en'), ' New York '), 'New York');
 });
+function collocationQuestion(word = 'penalty', frame = 'impose a ____') {
+  return question('context_choice', {
+    correction_required: true,
+    revealed_answer: frame,
+    question: {
+      kind: 'collocation_choice', mode: 'context_choice',
+      prompt: { target_word: word },
+      options: [{ id: 'correct-choice', label: frame }, { id: 'wrong-choice', label: 'wrong ____ frame' }],
+    },
+  });
+}
+test('revealed collocation corrections accept the target or complete correct phrase for four reported words', () => {
+  for (const [word, frame] of [
+    ['penalty', 'impose a ____'], ['intensive', '____ training/care/study'],
+    ['portrait', 'paint/draw a ____'], ['removal', 'the ____ of waste'],
+  ]) {
+    const q = collocationQuestion(word, frame), full = frame.replace('____', word);
+    for (const answer of [word, full, frame, `  ${word.toUpperCase()}  `, `  ${full.toUpperCase()}  `])
+      assert.equal(C.correctionValue(q, answer), 'correct-choice', `${word}: ${answer}`);
+    for (const wrong of ['wrongword', `wrong ${word} frame`, 'wrong ____ frame'])
+      assert.equal(C.correctionValue(q, wrong), wrong);
+  }
+});
+test('collocation correction matching requires revealed correction state and never changes first-answer choices', () => {
+  const q = collocationQuestion();
+  for (const hidden of [{ ...q, revealed_answer: undefined }, { ...q, correction_required: false }]) {
+    assert.equal(C.correctionValue(hidden, 'penalty'), 'penalty');
+    assert.equal(C.correctionValue(hidden, 'impose a penalty'), 'impose a penalty');
+  }
+  assert.equal(C.answerValue(q, 'penalty', -1), '');
+  assert.equal(C.answerValue(q, 'penalty', 0), 'correct-choice');
+  assert.equal(C.answerValue(q, 'penalty', 1), 'wrong-choice');
+  const meaning = { ...q, question: { ...q.question, kind: 'meaning_choice' } };
+  assert.equal(C.correctionValue(meaning, 'penalty'), 'penalty');
+  const legacy = { ...q, question: { ...q.question, kind: undefined, context_kind: 'collocation_choice' } };
+  assert.equal(C.correctionValue(legacy, 'penalty'), 'correct-choice');
+  assert.equal(C.displayAnswer(legacy, q.revealed_answer), 'impose a penalty');
+});
 test('question identity includes retry and correction slots for safe drafts', () => {
   const q = question();
   assert.notEqual(C.questionKey(q), C.questionKey({ ...q, retry: true }));
@@ -234,8 +272,58 @@ test('blocked sessionStorage does not prevent learning', () => {
       },
     });
   assert.doesNotThrow(() => storage.put('pending', { attempt_id: 'a' }));
-  assert.equal(storage.get('pending'), null);
+  assert.equal(storage.get('pending').attempt_id, 'a');
   assert.doesNotThrow(() => storage.remove('pending'));
+  assert.equal(storage.get('pending'), null);
+});
+test('storage failed writes keep isolated serialized values ahead of stale disk data', () => {
+  const T = loadTransport(), backing = memoryStorage();
+  backing.setItem('pv:1:id:pending', JSON.stringify({ answer: 'old' }));
+  const storage = new T.Storage(1, 'id', {
+    getItem: backing.getItem,
+    setItem() { throw Error('quota'); },
+    removeItem: backing.removeItem,
+  });
+  const input = { answer: 'new', nested: { value: 1 } };
+  assert.equal(storage.put('pending', input), false);
+  input.nested.value = 99;
+  const read = storage.get('pending');
+  assert.equal(read.answer, 'new');
+  assert.equal(read.nested.value, 1);
+  read.nested.value = 88;
+  assert.equal(storage.get('pending').nested.value, 1);
+});
+test('failed removal leaves a tombstone and later successful writes observe other-tab changes', () => {
+  const T = loadTransport(), backing = memoryStorage(),
+    storage = new T.Storage(1, 'id', {
+      getItem: backing.getItem, setItem: backing.setItem,
+      removeItem() { throw Error('denied'); },
+    });
+  storage.put('feedback', { answer: 'old' });
+  storage.remove('feedback');
+  assert.equal(storage.get('feedback'), null);
+  assert.equal(storage.get('feedback'), null);
+  assert.ok(backing.getItem('pv:1:id:feedback'), 'stale disk receipt really remains');
+  storage.put('feedback', { answer: 'new' });
+  backing.setItem('pv:1:id:feedback', JSON.stringify({ answer: 'other-tab' }));
+  assert.equal(storage.get('feedback').answer, 'other-tab');
+});
+test('storage caches reads only as a fallback and resynchronizes after reads recover', () => {
+  const T = loadTransport(), backing = memoryStorage();
+  let denied = false;
+  const storage = new T.Storage(1, 'id', {
+    getItem(key) { if (denied) throw Error(); return backing.getItem(key); },
+    setItem: backing.setItem, removeItem: backing.removeItem,
+  });
+  backing.setItem('pv:1:id:timing', JSON.stringify({ seconds: 1 }));
+  assert.equal(storage.get('timing').seconds, 1);
+  denied = true;
+  backing.setItem('pv:1:id:timing', JSON.stringify({ seconds: 2 }));
+  assert.equal(storage.get('timing').seconds, 1);
+  denied = false;
+  assert.equal(storage.get('timing').seconds, 2);
+  backing.removeItem('pv:1:id:timing');
+  assert.equal(storage.get('timing'), null);
 });
 test('network retries reuse identical payload, send identity and clear journal only after ok', async () => {
   const calls = [];
@@ -446,6 +534,67 @@ test('recovery displays saved feedback without auto-settling behind it', async (
     ['sync'],
   );
 });
+test('incorrect first answers remain on feedback until a separate continue action', async () => {
+  const { page, calls } = pageHarness(), q = collocationQuestion();
+  page.model.q = q;
+  await page.acceptWrite('answers', { feedback: { is_correct: false, revealed_answer: q.revealed_answer } }, { answer: 'wrong-choice' }, q);
+  assert.equal(page.model.state, 'feedback');
+  assert.equal(calls.length, 0);
+  await page.refresh();
+  assert.equal(calls.length, 0);
+  page.feedbackUntil = 0;
+  page.action('primary');
+  assert.equal(calls[0].kind, 'sync');
+});
+test('exhausted group correction pauses with the rejected answer and correct phrase before continuing', async () => {
+  const { page, calls } = pageHarness(), q = collocationQuestion();
+  page.model.q = q;
+  page.model.state = 'correction';
+  const data = { feedback: { correction_exhausted: true, correction_is_correct: false, correction_count: 2 }, flow: { completed: true } };
+  await page.acceptWrite('corrections', data, { answer: 'wrongword' }, q);
+  assert.equal(page.model.state, 'feedback');
+  assert.equal(page.model.q, q);
+  assert.equal(page.model.feedback.correction_exhausted, true);
+  assert.equal(page.model.feedback.student_answer, 'wrongword');
+  assert.equal(page.model.feedback.revealed_answer, 'impose a ____');
+  assert.equal(calls.length, 0);
+  await page.refresh();
+  assert.equal(calls.length, 0);
+  page.feedbackUntil = 0;
+  page.action('primary');
+  assert.equal(calls[0].kind, 'sync');
+});
+test('exhausted review correction pauses before the next question and explicit continue advances', async () => {
+  const { page, calls } = pageHarness(), q = { ...collocationQuestion(), review_item_id: 23 };
+  page.model.q = q;
+  page.model.state = 'review_correction';
+  const next = question('zh_to_en', { review_item_id: 24 });
+  const data = {
+    feedback: { correction_exhausted: true, correction_is_correct: false, correction_answer: 'wrongword' },
+    review: { session_id: 4, items: [{ ...q, answered: true, correction_required: false }, next] },
+  };
+  await page.acceptWrite('review/corrections', data, { answer: 'wrongword' }, q);
+  assert.equal(page.model.state, 'review_feedback');
+  assert.equal(page.model.q, q);
+  assert.equal(page.model.feedback.student_answer, 'wrongword');
+  assert.equal(calls.length, 0);
+  await page.refresh();
+  assert.equal(page.model.state, 'review_feedback');
+  page.feedbackUntil = 0;
+  page.reply = { stage: 'review', review: data.review };
+  await page.action('primary');
+  assert.equal(calls.at(-1).kind, 'review/claim');
+  assert.equal(page.model.state, 'review_question');
+  assert.equal(page.model.q.review_item_id, 24);
+});
+test('replayed exhausted correction feedback retains the saved answer instead of a later local value', async () => {
+  const { page } = pageHarness(), q = collocationQuestion();
+  page.model.q = q;
+  await page.acceptWrite('corrections', {
+    feedback: { correction_exhausted: true, correction_is_correct: false, idempotent: true, student_answer: 'saved-wrong' },
+  }, { answer: 'later-local-value' }, q);
+  assert.equal(page.model.feedback.student_answer, 'saved-wrong');
+});
 test('review recovery reads answered item instead of falsely advancing past missing feedback', async () => {
   const { page, calls } = pageHarness(),
     q = question('zh_to_en', { review_item_id: 23 });
@@ -477,6 +626,286 @@ test('review recovery reads answered item instead of falsely advancing past miss
     calls.map((c) => c.kind),
     ['review/claim'],
   );
+});
+
+test('old correction replays are explained and keep the new draft without submitting it', async () => {
+  for (const review of [false, true]) {
+    const { page, calls } = pageHarness(),
+      q = { ...collocationQuestion(), ...(review ? { review_item_id: 23 } : {}) },
+      kind = review ? 'review/corrections' : 'corrections',
+      next = { ...q, correction_count: 1, correction_required: true };
+    page.model.q = q;
+    page.model.state = review ? 'review_correction' : 'correction';
+    page.model.draft = 'penalty';
+    page.model.data = review
+      ? { stage: 'review', review: { session_id: 4, items: [q] } }
+      : { stage: 'learning', flow: { current_question: q } };
+    const feedback = {
+      idempotent: true,
+      correction_is_correct: false,
+      correction_count: 1,
+      student_answer: 'wrong',
+      correction_answer: review ? 'wrong' : undefined,
+    };
+    await page.acceptWrite(kind, { feedback }, { answer: 'correct-option' }, q);
+    assert.equal(page.model.state, review ? 'review_feedback' : 'feedback');
+    assert.equal(page.model.feedback.local_answer_differs, true);
+    assert.equal(page.model.feedback.correction_feedback, true);
+    assert.equal(page.model.draft, 'penalty');
+    assert.equal(page.model.correctionError, undefined);
+    assert.equal(calls.length, 0);
+    page.reply = review
+      ? { stage: 'review', review: { session_id: 4, items: [next] } }
+      : { stage: 'learning', flow: { correction_required: true, current_question: next } };
+    page.feedbackUntil = 0;
+    await page.action('primary');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].kind, review ? 'review/claim' : 'sync');
+    assert.equal(page.model.state, review ? 'review_correction' : 'correction');
+    assert.equal(page.model.draft, 'penalty');
+    assert.equal(page.storage.get('feedback'), null);
+  }
+});
+
+test('correct earlier correction is also held as an old result and never copied into a new question', async () => {
+  const { page, calls } = pageHarness(), q = collocationQuestion();
+  page.model.q = q;
+  page.model.draft = 'my-unsaved-answer';
+  await page.acceptWrite('corrections', {
+    feedback: { idempotent: true, correction_is_correct: true, student_answer: 'correct-option' },
+  }, { answer: 'my-unsaved-answer' }, q);
+  assert.equal(page.model.feedback.local_answer_differs, true);
+  assert.equal(page.model.feedback.is_correct, true);
+  page.reply = { stage: 'learning', flow: { current_question: question('zh_to_en', { learning_question_id: 99 }) } };
+  page.feedbackUntil = 0;
+  await page.action('primary');
+  assert.equal(page.model.state, 'question');
+  assert.equal(page.model.draft, '');
+  assert.equal(calls.length, 1);
+});
+
+test('saved exhausted corrections recover the exact feedback and remain visible across refresh', async () => {
+  for (const review of [false, true]) {
+    const session = memoryStorage(),
+      h = pageHarness(Date, { session }),
+      q = { ...collocationQuestion(), ...(review ? { review_item_id: 23 } : {}) },
+      kind = review ? 'review/corrections' : 'corrections',
+      pending = {
+        kind, position: 'before-write',
+        payload: { answer: 'wrong', attempt_id: 'exact-correction', session_id: review ? 4 : undefined },
+        context: { q: question('zh_to_en', { learning_question_id: 999 }), draft: 'wrong' },
+      };
+    h.page.storage.put('pending', pending);
+    h.page.reply = {
+      recovered: true, question: q,
+      feedback: {
+        correction_is_correct: false, correction_exhausted: true,
+        correction_count: 2, idempotent: true, student_answer: 'wrong',
+        revealed_answer: q.revealed_answer,
+      },
+    };
+    await h.page.recover(pending);
+    assert.deepEqual(h.calls.map(x => x.kind), ['recover']);
+    assert.equal(h.calls[0].payload.kind, kind);
+    assert.equal(h.calls[0].payload.attempt_id, 'exact-correction');
+    assert.equal(h.page.model.q, q, 'use the server answered snapshot, not stale local context');
+    assert.equal(h.page.model.state, review ? 'review_feedback' : 'feedback');
+    assert.equal(h.page.storage.get('pending'), null);
+    assert.ok(h.page.storage.get('feedback'));
+    const reload = pageHarness(Date, { session });
+    reload.page.reply = { stage: 'in_progress' };
+    await reload.page.start();
+    assert.deepEqual(reload.calls.map(x => x.kind), ['state']);
+    assert.equal(reload.page.model.state, review ? 'review_feedback' : 'feedback');
+    assert.equal(reload.page.model.feedback.student_answer, 'wrong');
+    assert.equal(reload.page.model.feedback.correction_exhausted, true);
+    assert.equal(reload.page.model.q.revealed_answer, q.revealed_answer);
+    const next = question('zh_to_en', { learning_question_id: 99, review_item_id: 99 });
+    reload.page.reply = review
+      ? { stage: 'learning', flow: { current_question: next } }
+      : { stage: 'learning', flow: { current_question: next } };
+    reload.page.feedbackUntil = 0;
+    await reload.page.action('primary');
+    assert.equal(reload.page.model.state, 'question', 'review claim may already return the new task');
+    assert.equal(reload.page.storage.get('feedback'), null);
+    assert.equal(reload.calls.at(-1).kind, review ? 'review/claim' : 'sync');
+  }
+});
+
+test('normal acknowledged wrong feedback also survives reload until explicit continue', async () => {
+  const session = memoryStorage(), h = pageHarness(Date, { session }), q = collocationQuestion();
+  h.page.model.q = q;
+  await h.page.acceptWrite('answers', {
+    feedback: { is_correct: false, student_answer: 'wrong', revealed_answer: q.revealed_answer },
+  }, { answer: 'wrong' }, q);
+  const reload = pageHarness(Date, { session });
+  reload.page.reply = { stage: 'in_progress' };
+  await reload.page.start();
+  assert.equal(reload.page.model.state, 'feedback');
+  assert.equal(reload.calls.length, 1);
+});
+
+test('readonly future and settled task states take priority over cached feedback and interrupted corrections', async () => {
+  for (const state of [
+    { stage: 'read_only', access: { read_only: true } },
+    { stage: 'result', settlement: { accuracy: 25 } },
+    { access: { task_date_state: 'future' } },
+  ]) {
+    const { page, calls } = pageHarness();
+    page.storage.put('pending', { kind: 'corrections', payload: { attempt_id: 'old' } });
+    page.storage.put('feedback', { version: 1, kind: 'corrections', question: collocationQuestion(), feedback: {} });
+    page.storage.put('correction-draft', { text: 'private' });
+    page.reply = state;
+    await page.start();
+    assert.deepEqual(calls.map(x => x.kind), ['state']);
+    assert.equal(page.storage.get('feedback'), null);
+    assert.equal(page.storage.get('pending'), null);
+    assert.equal(page.storage.get('correction-draft'), null);
+  }
+});
+
+test('a missing recovered correction can only retry its unchanged current slot', async () => {
+  const { page, calls } = pageHarness(), q = collocationQuestion(),
+    flow = { correction_required: true, current_question: q, queue_token: 'queue' },
+    pending = { kind: 'corrections', payload: { attempt_id: 'same', answer: 'wrong' },
+      position: C.position(flow), context: { q, draft: 'wrong' } };
+  page.request = async (kind, payload) => {
+    calls.push({ kind, payload });
+    if (kind === 'recover') return { recovered: false };
+    if (kind === 'sync') return { stage: 'learning', flow };
+    return { feedback: { correction_is_correct: false, correction_exhausted: true, student_answer: 'wrong' } };
+  };
+  await page.recover(pending);
+  assert.deepEqual(calls.map(x => x.kind), ['recover', 'sync', 'corrections']);
+  assert.equal(calls[2].payload, pending.payload);
+  assert.equal(page.model.state, 'feedback');
+});
+
+test('recovery lookup preserves the original pending correction on success and failure', async () => {
+  const T = loadTransport(), storage = new T.Storage(1, 'id', memoryStorage()),
+    client = new T.Client({ api_base: '/api/task/1' }, storage),
+    pending = { kind: 'corrections', payload: { attempt_id: 'same', answer: 'wrong' }, position: 'p' };
+  storage.put('pending', pending);
+  client.fetchOnce = async () => { throw new T.RequestError('forbidden', 403); };
+  await assert.rejects(client.send('recover', { attempt_id: 'same' }, 'p'));
+  assert.deepEqual(JSON.parse(JSON.stringify(storage.get('pending'))), pending);
+  client.fetchOnce = async () => ({ ok: true, recovered: true });
+  await client.send('recover', { attempt_id: 'same' }, 'p');
+  assert.deepEqual(JSON.parse(JSON.stringify(storage.get('pending'))), pending);
+});
+
+test('failed recovery keeps an in-memory original attempt when session storage is unavailable', async () => {
+  const badStorage = { getItem() { throw Error(); }, setItem() { throw Error(); }, removeItem() { throw Error(); } },
+    { page, calls } = pageHarness(Date, { session: badStorage }), q = collocationQuestion(),
+    pending = { kind: 'corrections', payload: { attempt_id: 'original', answer: 'wrong' }, context: { q, draft: 'wrong' } };
+  page.request = async (kind, payload) => {
+    calls.push({ kind, payload });
+    if (calls.length === 1) {
+      page.lastFailed = { kind, payload };
+      return null;
+    }
+    page.lastFailed = null;
+    return { recovered: true, question: q, feedback: {
+      idempotent: true, student_answer: 'wrong', correction_is_correct: false, correction_exhausted: true,
+    } };
+  };
+  await page.recover(pending);
+  await page.retry();
+  assert.deepEqual(calls.map(x => x.kind), ['recover', 'recover']);
+  assert.ok(calls.every(x => x.payload.attempt_id === 'original'));
+  assert.equal(page.model.state, 'feedback');
+});
+
+test('real submit failure retains raw correction input through recovery and continue with denied storage', async () => {
+  for (const review of [false, true]) {
+    const blocked = { getItem() { throw Error(); }, setItem() { throw Error(); }, removeItem() { throw Error(); } },
+      { page } = pageHarness(Date, { session: blocked }),
+      q = { ...collocationQuestion(), ...(review ? { review_item_id: 23 } : {}) }, calls = [];
+    delete page.request; // Exercise the actual Page.request and Client.send journal.
+    page.model.q = q;
+    page.model.state = review ? 'review_correction' : 'correction';
+    page.model.draft = 'penalty';
+    page.model.data = review
+      ? { stage: 'review', review: { session_id: 4, session_token: 'synthetic', queue_token: 'queue' } }
+      : { stage: 'learning', flow: { queue_token: 'queue' } };
+    page.client.fetchOnce = async (kind, payload) => {
+      calls.push({ kind, payload });
+      throw Object.assign(new Error('offline'), { code: 'network_error', status: 0 });
+    };
+    await page.submit('answer');
+    await Promise.resolve();
+    assert.equal(page.model.state, 'save_failed');
+    assert.equal(page.lastFailed.context.draft, 'penalty');
+    assert.equal(page.storage.get('pending').context.draft, 'penalty');
+    const next = { ...q, correction_count: 1, correction_required: true };
+    page.client.fetchOnce = async (kind, payload) => {
+      calls.push({ kind, payload });
+      if (kind === 'recover') return { ok: true, recovered: true, question: q,
+        feedback: { idempotent: true, correction_is_correct: false, student_answer: 'other-tab-wrong' } };
+      return review
+        ? { ok: true, stage: 'review', review: { session_id: 4, items: [next] } }
+        : { ok: true, stage: 'learning', flow: { correction_required: true, current_question: next } };
+    };
+    await page.retry();
+    assert.equal(page.model.state, review ? 'review_feedback' : 'feedback');
+    assert.equal(page.model.draft, 'penalty');
+    page.feedbackUntil = 0;
+    await page.action('primary');
+    assert.equal(page.model.state, review ? 'review_correction' : 'correction');
+    assert.equal(page.model.draft, 'penalty');
+    assert.equal(calls.filter(x => x.kind.endsWith('corrections')).length, 2, 'only the original network retry, no new correction');
+    assert.equal(calls.at(-1).kind, review ? 'review/claim' : 'sync');
+  }
+});
+
+test('feedback receipt only contains the answered item and is isolated by student identity', async () => {
+  const session = memoryStorage(), { page } = pageHarness(Date, { session }),
+    q = { ...collocationQuestion(), review_item_id: 23 };
+  page.model.q = q;
+  page.model.data = { stage: 'review', review: { session_id: 4, items: [q, { question: 'UNANSWERED_SECRET' }] } };
+  await page.acceptWrite('review/corrections', { feedback: {
+    correction_is_correct: false, correction_exhausted: true, student_answer: 'wrong',
+  } }, { answer: 'wrong' }, q);
+  assert.equal(JSON.stringify(page.storage.get('feedback')).includes('UNANSWERED_SECRET'), false);
+  const other = pageHarness(Date, { session, boot: { identity_key: 'different-student' } });
+  assert.equal(other.page.storage.get('feedback'), null);
+});
+
+test('recovering a saved correct correction cannot erase the new in-flight settlement journal', async () => {
+  const { page } = pageHarness(), q = collocationQuestion(),
+    pending = { kind: 'corrections', payload: { attempt_id: 'old-correction', answer: 'correct-option' },
+      context: { q, draft: 'penalty' } };
+  delete page.request;
+  page.storage.put('pending', pending);
+  let finishSettlement;
+  page.client.fetchOnce = async (kind) => {
+    if (kind === 'recover') return { ok: true, recovered: true, question: q,
+      feedback: { idempotent: true, correction_is_correct: true, student_answer: 'correct-option' } };
+    if (kind === 'sync') return { ok: true, stage: 'learning', flow: { completed: true, queue_token: 'q' } };
+    assert.equal(kind, 'settle');
+    return new Promise(resolve => { finishSettlement = resolve; });
+  };
+  await page.recover(pending);
+  assert.equal(page.model.state, 'settling');
+  assert.equal(page.model.busy, true);
+  assert.equal(page.storage.get('pending').kind, 'settle');
+  assert.equal(page.storage.get('pending').payload.queue_token, 'q');
+  finishSettlement({ ok: true, stage: 'result', settlement: { accuracy: 50 } });
+  await new Promise(setImmediate);
+  assert.equal(page.model.state, 'result');
+  assert.equal(page.storage.get('pending'), null);
+});
+
+test('identity or session rejection clears cached feedback and retained correction draft', () => {
+  for (const error of [{ code: 'identity_changed', status: 409 }, { code: 'csrf', status: 403 }]) {
+    const { page } = pageHarness();
+    page.storage.put('feedback', { private: 'old' });
+    page.storage.put('correction-draft', { text: 'old' });
+    page.handleError(error);
+    assert.equal(page.model.state, 'blocked');
+    assert.equal(page.storage.get('feedback'), null);
+    assert.equal(page.storage.get('correction-draft'), null);
+  }
 });
 
 test('same-session focus refresh preserves review elapsed time and a new session resets it', async () => {
@@ -700,7 +1129,7 @@ test('all six prompt renderers reject hidden answer fields and treat strings as 
       phonetic: 'SECRET_PHONETIC',
       meaning: 'VISIBLE_MEANING',
       instruction: 'INSTRUCTION <img src=x onerror=attack()>',
-      sentence: 'Safe ____ sentence',
+      sentence: 'Safe ____ sentence <img src=x onerror=attack()>',
       translation: 'TRANSLATION',
       target_word: 'SECRET_TARGET',
       audio_tts_url: '/dictation/words/3/tts',
@@ -798,6 +1227,57 @@ test('task and review choice feedback render saved labels instead of internal op
       stage.walk().some((node) => node.tagName === 'IMG'),
       false,
     );
+  }
+});
+test('collocation feedback and correction render the full phrase with an unambiguous input instruction', () => {
+  for (const state of ['feedback', 'review_feedback', 'correction', 'review_correction']) {
+    const { view, ids } = renderHarness(), q = collocationQuestion();
+    view.show({
+      state, data: { task: {}, flow: {} }, q, draft: '', selected: -1, busy: false,
+      feedback: { is_correct: false, student_answer: 'wrong-choice', revealed_answer: q.revealed_answer },
+    });
+    assert.ok(ids['pv-stage'].textContent.includes('impose a penalty'), state);
+    assert.equal(ids['pv-stage'].textContent.includes('impose a ____'), false, state);
+    if (state.endsWith('correction')) {
+      assert.ok(ids['pv-stage'].textContent.includes('目标词'));
+      assert.ok(ids['pv-stage'].textContent.includes('完整正确搭配'));
+    }
+  }
+});
+test('exhausted correction feedback explicitly says pending review rather than first-answer failure', () => {
+  for (const state of ['feedback', 'review_feedback']) {
+    const { view, ids } = renderHarness(), q = collocationQuestion();
+    view.show({
+      state, data: { task: {}, flow: {} }, q, draft: '', selected: -1, busy: false,
+      feedback: { is_correct: false, correction_exhausted: true, student_answer: 'wrongword', revealed_answer: q.revealed_answer },
+    });
+    const text = ids['pv-stage'].textContent;
+    assert.ok(text.includes('已记为待复习'));
+    assert.ok(text.includes('impose a penalty'));
+    assert.ok(text.includes('wrongword'));
+    assert.equal(text.includes('首答错误'), false);
+    assert.ok(ids['pv-bar'].textContent.includes('继续'));
+  }
+});
+
+test('replayed correction feedback identifies the saved answer instead of blaming the current input', () => {
+  for (const state of ['feedback', 'review_feedback']) {
+    const { view, ids } = renderHarness();
+    view.show({
+      state, data: { task: { title: 'Test' }, flow: {} }, q: collocationQuestion(),
+      draft: 'penalty', selected: -1, busy: false,
+      feedback: { is_correct: false, correction_feedback: true, idempotent: true,
+        local_answer_differs: true, student_answer: 'saved-wrong', revealed_answer: 'impose a ____' },
+    });
+    const text = ids['pv-stage'].textContent;
+    assert.ok(text.includes('此前的订正已保存'));
+    assert.ok(text.includes('并非对你当前输入的判分'));
+    assert.ok(text.includes('已保存的答案'));
+    assert.ok(text.includes('saved-wrong'));
+    assert.equal(text.includes('首答错误'), false);
+    assert.equal(text.includes('还不对'), false);
+    const verdict = ids['pv-stage'].walk().find(x => (x.className || '').startsWith('pv-verdict '));
+    assert.ok(verdict.className.includes('pv-verdict--forgot'));
   }
 });
 

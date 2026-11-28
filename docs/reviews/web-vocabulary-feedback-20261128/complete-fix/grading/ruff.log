@@ -1,0 +1,131 @@
+I001 [*] Import block is un-sorted or un-formatted
+  --> services/vocabulary_group_learning.py:9:1
+   |
+ 7 |   """
+ 8 |
+ 9 | / from __future__ import annotations
+10 | |
+11 | | import hashlib
+12 | | import heapq
+13 | | import json
+14 | | from datetime import datetime, timedelta
+15 | |
+16 | | from sqlalchemy import update
+17 | | from sqlalchemy.exc import IntegrityError, OperationalError
+18 | |
+19 | | from dictation_answers import (
+20 | |     canonical_vocabulary_word,
+21 | |     is_chinese_answer_correct,
+22 | |     is_english_answer_correct,
+23 | | )
+24 | | from dictation_numeric import classify_numeric_dictation, is_numeric_answer_correct
+25 | | from models import (
+26 | |     DictationRecord,
+27 | |     DictationWord,
+28 | |     Task,
+29 | |     User,
+30 | |     VocabularyLearningFlow,
+31 | |     VocabularyLearningQuestion,
+32 | |     VocabularyTaskSettlement,
+33 | |     db,
+34 | | )
+35 | | from services.dictation_input_policy import resolve_submission_input
+36 | | from services.vocabulary_autonomous_review import (
+37 | |     VocabularyAutonomousReviewError,
+38 | |     _schedule_related_dimension,
+39 | |     review_preflight,
+40 | | )
+41 | | from services.vocabulary_context import build_context_question, grade_context_answer
+42 | | from services.vocabulary_mastery import (
+43 | |     MAX_ENGLISH_ANSWER_LENGTH,
+44 | |     SAFE_ENGLISH_SEPARATORS,
+45 | |     _apply_dimension_answer,
+46 | |     _assigned_words,
+47 | |     _bootstrap_unstarted_dimensions,
+48 | |     _dimension_stage,
+49 | |     _mastery_for,
+50 | |     _question_for,
+51 | |     dimensions_for_goal,
+52 | |     ensure_mastery,
+53 | |     ensure_word_sense,
+54 | |     is_vocabulary_v2_task,
+55 | |     normalize_goal,
+56 | |     utc_naive,
+57 | | )
+58 | | from services.vocabulary_remediation import (
+59 | |     MAX_CORRECTION_ATTEMPTS,
+60 | |     MAX_FORMAL_QUESTIONS_PER_WORD,
+61 | |     MAX_REMEDIATION_PER_WORD,
+62 | |     MIN_OTHER_FORMAL_QUESTIONS,
+63 | |     RELATED_DIMENSION_BY_ERROR,
+64 | |     correction_state,
+65 | | )
+66 | | from services.task_date_gate import (
+67 | |     TaskDateGateError,
+68 | |     assert_task_write_allowed,
+69 | |     task_date_access,
+70 | | )
+   | |_^
+71 |
+72 |   GROUP_SIZES = {
+   |
+help: Organize imports
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> services/vocabulary_mastery.py:9:1
+   |
+ 7 |   """
+ 8 |
+ 9 | / from __future__ import annotations
+10 | |
+11 | | import hashlib
+12 | | import json
+13 | | import re
+14 | | from datetime import datetime, timedelta, timezone
+15 | |
+16 | | from sqlalchemy import inspect, text
+17 | | from sqlalchemy.exc import IntegrityError
+18 | |
+19 | | from dictation_answers import (
+20 | |     canonical_vocabulary_word,
+21 | |     is_chinese_answer_correct,
+22 | |     is_english_answer_correct,
+23 | |     parse_answer_variants,
+24 | |     parse_vocabulary_word_variants,
+25 | | )
+26 | | from dictation_numeric import classify_numeric_dictation, is_numeric_answer_correct
+27 | | from models import (
+28 | |     DictationBook,
+29 | |     DictationRecord,
+30 | |     DictationWord,
+31 | |     StudentVocabularyMastery,
+32 | |     Task,
+33 | |     User,
+34 | |     VocabularyLearningFlow,
+35 | |     VocabularyLearningQuestion,
+36 | |     VocabularyReviewAttempt,
+37 | |     VocabularyReviewItem,
+38 | |     VocabularyReviewSession,
+39 | |     VocabularyReviewSettlement,
+40 | |     VocabularySense,
+41 | |     VocabularyTaskReview,
+42 | |     VocabularyTaskSettlement,
+43 | |     db,
+44 | | )
+45 | | from services.dictation_input_policy import resolve_submission_input
+46 | | from services.dictation_review import local_date
+47 | | from services.vocabulary_context import build_context_question, grade_context_answer
+48 | | from services.vocabulary_synonyms import build_synonym_question, is_synonym_word
+49 | | from services.task_date_gate import (
+50 | |     TaskDateGateError,
+51 | |     assert_task_write_allowed,
+52 | |     task_date_access,
+53 | | )
+   | |_^
+54 |
+55 |   UTC = timezone.utc  # noqa: UP017 - production remains Python 3.10 compatible
+   |
+help: Organize imports
+
+Found 2 errors.
+[*] 2 fixable with the `--fix` option.

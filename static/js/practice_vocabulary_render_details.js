@@ -69,7 +69,7 @@
     });
     return node;
   }
-  function studentAnswer(q, value) {
+  function studentAnswer(q, value, correction) {
     if (C.mode(q) !== 'context_choice') return value || '—';
     const answer = String(value == null ? '' : value);
     if (!answer) return '—';
@@ -78,14 +78,19 @@
     );
     // A recovered snapshot may no longer contain the saved option. Do not
     // print internal IDs or infer a choice from the revealed correct answer.
-    return option ? option.label : '已保存的选项（当前选项不可用）';
+    return option ? C.displayAnswer(q, option.label) : correction ? answer : '已保存的选项（当前选项不可用）';
   }
   function feedbackCard(feedback, q) {
     const f = feedback || {},
       card = el('section', 'pv-card pv-q');
     const forgot = f.response_kind === 'forgot',
       correct = f.is_correct === true;
-    const label = forgot
+    const replayedCorrection = f.correction_feedback && f.idempotent && f.local_answer_differs;
+    const label = replayedCorrection
+      ? '此前的订正已保存'
+      : f.correction_exhausted
+      ? '订正仍未正确 · 已记为待复习'
+      : forgot
       ? '已标记为忘了 · 按未掌握记录'
       : correct
         ? '回答正确'
@@ -94,18 +99,22 @@
           : '首答错误 · 已记录';
     const verdict = el(
       'div',
-      `pv-verdict pv-verdict--${forgot ? 'forgot' : correct ? 'ok' : 'bad'}`,
+      `pv-verdict pv-verdict--${forgot || replayedCorrection ? 'forgot' : correct ? 'ok' : 'bad'}`,
     );
-    verdict.append(el('span', 'ic', correct ? '✓' : forgot ? '—' : '×'), el('span', '', label));
+    verdict.append(el('span', 'ic', replayedCorrection ? '↻' : correct ? '✓' : forgot ? '—' : '×'), el('span', '', label));
     card.append(verdict);
+    if (f.correction_exhausted)
+      card.append(el('p', 'pv-alert', '本题首答成绩不变。请查看正确答案，再点击“继续”。'));
     if (f.idempotent && f.local_answer_differs)
-      card.append(el('p', 'pv-alert', '这道题已在其他窗口或设备提交，以下是已保存的结果。'));
+      card.append(el('p', 'pv-alert', replayedCorrection
+        ? '这次订正已由另一窗口或此前请求提交，以下是已保存的结果，并非对你当前输入的判分。当前输入已保留；点击“继续”同步进度后，可自行决定是否再次提交。'
+        : '这道题已在其他窗口或设备提交，以下是已保存的结果。'));
     const answers = el('dl', 'pv-answers');
     if (f.revealed_answer != null)
-      answers.append(el('dt', '', '正确答案'), el('dd', 'correct', f.revealed_answer));
+      answers.append(el('dt', '', '正确答案'), el('dd', 'correct', C.displayAnswer(q, f.revealed_answer)));
     answers.append(
-      el('dt', '', '你的答案'),
-      el('dd', '', forgot ? '忘了' : studentAnswer(q, f.student_answer)),
+      el('dt', '', replayedCorrection ? '已保存的答案' : '你的答案'),
+      el('dd', '', forgot ? '忘了' : studentAnswer(q, f.student_answer, f.correction_feedback || f.correction_exhausted)),
     );
     if (
       !forgot &&

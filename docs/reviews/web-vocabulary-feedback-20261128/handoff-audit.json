@@ -1,0 +1,85 @@
+{
+  "all_code_sha_match": true,
+  "four_reproductions_match_claims": true,
+  "new_commit_push_deploy": false,
+  "worktrees": [
+    {
+      "path": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "branch": "codex/web-vocabulary-feedback-20261128",
+      "head": "9c211ee807fa1084017cbf8e8a05c1c9fe95de77",
+      "status": [
+        " M docs/CODEX_HANDOFF.md",
+        " M docs/WORKLOG.md",
+        " M services/practice_vocabulary_web.py",
+        " M static/js/practice_vocabulary_core.js",
+        " M static/js/practice_vocabulary_page.js",
+        " M static/js/practice_vocabulary_render.js",
+        " M static/js/practice_vocabulary_render_details.js",
+        " M tests/test_practice_vocabulary_core.js",
+        "?? docs/reviews/web-vocabulary-feedback-20261128/",
+        "?? tests/test_practice_vocabulary_feedback.py"
+      ],
+      "modified": 8,
+      "untracked": 2,
+      "staged": 0
+    },
+    {
+      "path": "/Users/zhouxin/Desktop/studytracker",
+      "branch": "main",
+      "head": "6ded77d24586327ad94e151e172ae4811b4a2eed",
+      "status": [
+        " M AGENTS.md",
+        " M design-qa.md",
+        " M docs/CODEX_HANDOFF.md",
+        " M docs/WORKLOG.md",
+        " M static/style.css",
+        " M templates/listening/index.html",
+        " M templates/listening/test_practice.html",
+        " M templates/login.html",
+        "?? .tmp/",
+        "?? GEMINI.md",
+        "?? artifacts/",
+        "?? data/idictation_vocab_books/",
+        "?? data/idictation_zyz_vocab/",
+        "?? data/reading_study/browse.html",
+        "?? data/reading_study/preview.html",
+        "?? data/toefl_practice/ets-practice-2/",
+        "?? data/toefl_practice/ets-practice-3/",
+        "?? data/toefl_practice/ets-practice-4/",
+        "?? data/toefl_practice/ets-practice-5/",
+        "?? docs/GEMINI_QUICKSTART.md",
+        "?? docs/VOCABULARY_REVIEW_PLAN.md",
+        "?? docs/design/",
+        "?? docs/dictation_input_policy_proposal.md",
+        "?? docs/dictation_strict_result_layout_fix.md",
+        "?? docs/requirements/",
+        "?? docs/reviews/",
+        "?? prototypes/",
+        "?? scripts/import_idictation_vocab_book.py",
+        "?? scripts/import_zyz_vocab.py",
+        "?? static/brand/auth-staircase-hero.png",
+        "?? templates/auth/",
+        "?? tests/test_auth_entry_pages.py",
+        "?? tests/test_import_idictation_vocab_book.py",
+        "?? tests/test_import_zyz_vocab.py",
+        "?? tests/test_listening_practice_context.py"
+      ],
+      "modified": 8,
+      "untracked": 27,
+      "staged": 0
+    },
+    {
+      "path": "/private/tmp/studytracker-practice-web-joint-release-20261127",
+      "branch": "codex/practice-web-joint-release-20261127",
+      "head": "9c211ee807fa1084017cbf8e8a05c1c9fe95de77",
+      "status": [
+        " M docs/CODEX_HANDOFF.md",
+        " M docs/WORKLOG.md",
+        "?? docs/reviews/web-vocabulary-activation-20261127/"
+      ],
+      "modified": 2,
+      "untracked": 1,
+      "staged": 0
+    }
+  ]
+}

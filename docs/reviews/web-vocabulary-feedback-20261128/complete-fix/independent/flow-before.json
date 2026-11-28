@@ -1,0 +1,36 @@
+{
+  "deniedStorage": {
+    "failed": {
+      "state": "save_failed",
+      "draft": "penalty"
+    },
+    "recovered": {
+      "state": "feedback",
+      "draft": "penalty"
+    },
+    "afterContinue": {
+      "state": "correction",
+      "draft": "penalty"
+    },
+    "calls": [
+      "corrections",
+      "corrections",
+      "recover",
+      "sync"
+    ]
+  },
+  "settleJournal": {
+    "stateWhileSettlePending": "settling",
+    "busy": true,
+    "pendingKind": null,
+    "finalState": "result",
+    "calls": [
+      "corrections",
+      "corrections",
+      "recover",
+      "sync",
+      "settle"
+    ]
+  },
+  "allPassed": false
+}

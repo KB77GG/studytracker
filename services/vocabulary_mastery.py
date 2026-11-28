@@ -791,7 +791,12 @@ def _grade_recall(item: VocabularyTaskReview, answer: str) -> bool:
             answer, expected.get("answer") or "", expected.get("numeric_kind")
         )
     if answer_type == "chinese":
-        return is_chinese_answer_correct(answer, expected.get("answer") or "")
+        snapshot = _safe_json(item.question_snapshot_json)
+        return is_chinese_answer_correct(
+            answer, expected.get("answer") or "",
+            options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
+            choice=snapshot.get("mode") == "audio_to_zh",
+        )
     return is_english_answer_correct(
         answer,
         expected.get("answer") or "",

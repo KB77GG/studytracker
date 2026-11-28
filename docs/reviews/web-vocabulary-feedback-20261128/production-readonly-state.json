@@ -1,0 +1,85 @@
+{
+  "checked_at_utc": "2026-11-28T03:48:14.389356+00:00",
+  "head": "efeac80c468cc47a6347d6136b6736c1ddbd0996",
+  "tracked_clean": true,
+  "service": {
+    "MainPID": "791544",
+    "NRestarts": "0",
+    "ExecMainStartTimestamp": "Fri 2026-11-27 07:38:39 CST",
+    "ActiveState": "active",
+    "SubState": "running",
+    "worker_count": 1,
+    "flag_process_values": [],
+    "flag_systemd_values": []
+  },
+  "dotenv_flag_values": [
+    "true"
+  ],
+  "configured_on": true,
+  "pages": {
+    "loopback": {
+      "/practice": {
+        "status": 200,
+        "no_store": true,
+        "task_list_present": true
+      },
+      "/login": {
+        "status": 200,
+        "no_store": true
+      },
+      "/practice/vocabulary/tasks/0": {
+        "status": 401,
+        "no_store": true,
+        "error": "identity_missing",
+        "stage": "blocked",
+        "no_identity_or_token": true
+      },
+      "/api/practice/vocabulary/tasks/0/state": {
+        "status": 401,
+        "no_store": true,
+        "error": "identity_missing",
+        "ok": false
+      }
+    },
+    "public": {
+      "/practice": {
+        "status": 200,
+        "no_store": true,
+        "task_list_present": true
+      },
+      "/login": {
+        "status": 200,
+        "no_store": true
+      },
+      "/practice/vocabulary/tasks/0": {
+        "status": 401,
+        "no_store": true,
+        "error": "identity_missing",
+        "stage": "blocked",
+        "no_identity_or_token": true
+      },
+      "/api/practice/vocabulary/tasks/0/state": {
+        "status": 401,
+        "no_store": true,
+        "error": "identity_missing",
+        "ok": false
+      }
+    }
+  },
+  "checks": {
+    "head_unchanged": true,
+    "tracked_clean": true,
+    "active": true,
+    "one_worker": true,
+    "flag_matches": true,
+    "loopback/practice": true,
+    "loopback/login": true,
+    "loopback/practice/vocabulary/tasks/0": true,
+    "loopback/api/practice/vocabulary/tasks/0/state": true,
+    "public/practice": true,
+    "public/login": true,
+    "public/practice/vocabulary/tasks/0": true,
+    "public/api/practice/vocabulary/tasks/0/state": true
+  },
+  "ok": true
+}

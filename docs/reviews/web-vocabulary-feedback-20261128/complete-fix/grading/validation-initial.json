@@ -1,0 +1,99 @@
+{
+  "root": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+  "head": "9c211ee807fa1084017cbf8e8a05c1c9fe95de77",
+  "files": {
+    "dictation_answers.py": "c3e553f65e411e284effd4a0a462badc2a0910accaeb87e243cf4da422a4de96",
+    "services/vocabulary_group_learning.py": "3afcd30580cde6249e6cec7aaf56261ca23463bd54ff76d2bc172a6dbfceda7d",
+    "services/vocabulary_autonomous_review.py": "46a343483c2e88ee767a9dced57ec6cc4ef78c78fbae895a39ac66f3302183ef",
+    "services/vocabulary_mastery.py": "8161d7b3ee16fbdc22eb4e74acc4bfd392fcb308933a154d656ecce9ae24ffc0",
+    "tests/test_vocabulary_answer_contracts.py": "370c4caaea4d1f70ad66680838e1108c1f93428569ab943779c866352dae02ec"
+  },
+  "commands": [
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+        "-m",
+        "unittest",
+        "tests.test_vocabulary_answer_contracts",
+        "tests.test_dictation_answers",
+        "tests.test_classroom_vocabulary",
+        "tests.test_vocabulary_group_learning_api",
+        "tests.test_vocabulary_numeric_learning",
+        "tests.test_vocabulary_numeric_review",
+        "tests.test_vocabulary_mastery",
+        "tests.test_vocabulary_autonomous_review",
+        "tests.test_vocabulary_group_learning",
+        "-q"
+      ],
+      "exit_code": 0,
+      "tests": 186,
+      "log": "py313.log"
+    },
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/tmp/web-vocab-py310-20261126/bin/python",
+        "-m",
+        "unittest",
+        "tests.test_vocabulary_answer_contracts",
+        "-v"
+      ],
+      "exit_code": 0,
+      "tests": 14,
+      "log": "py310-native.log"
+    },
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+        "-m",
+        "unittest",
+        "tests.test_dictation_review",
+        "-q"
+      ],
+      "exit_code": 0,
+      "tests": 27,
+      "log": "dictation-review.log"
+    },
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/ruff",
+        "check",
+        "dictation_answers.py",
+        "services/vocabulary_group_learning.py",
+        "services/vocabulary_autonomous_review.py",
+        "services/vocabulary_mastery.py",
+        "tests/test_vocabulary_answer_contracts.py"
+      ],
+      "exit_code": 1,
+      "log": "ruff.log",
+      "note": "2 pre-existing I001 import-order errors also present at HEAD; no new lint errors"
+    },
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/tmp/web-vocab-py310-20261126/bin/python",
+        "-m",
+        "py_compile",
+        "dictation_answers.py",
+        "services/vocabulary_group_learning.py",
+        "services/vocabulary_autonomous_review.py",
+        "services/vocabulary_mastery.py",
+        "tests/test_vocabulary_answer_contracts.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check",
+        "--",
+        "dictation_answers.py",
+        "services/vocabulary_group_learning.py",
+        "services/vocabulary_autonomous_review.py",
+        "services/vocabulary_mastery.py"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "no_production_access": true,
+  "no_commit_push_deploy": true
+}

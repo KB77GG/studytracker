@@ -1,0 +1,59 @@
+{
+  "scope": "synthetic real generator, sanitizer, JS and grader",
+  "cases": [
+    {
+      "kind": "meaning_choice",
+      "input": "密集的;集中的",
+      "expected_correct": true,
+      "actual_correct": true
+    },
+    {
+      "kind": "meaning_choice",
+      "input": "不密集的;集中的",
+      "expected_correct": false,
+      "actual_correct": false
+    },
+    {
+      "kind": "meaning_choice",
+      "input": "集中的",
+      "expected_correct": false,
+      "actual_correct": false
+    },
+    {
+      "kind": "collocation_choice",
+      "input": "intensive",
+      "expected_correct": true,
+      "actual_correct": true
+    },
+    {
+      "kind": "collocation_choice",
+      "input": "intensive training",
+      "expected_correct": true,
+      "actual_correct": true
+    },
+    {
+      "kind": "collocation_choice",
+      "input": "intensive care",
+      "expected_correct": true,
+      "actual_correct": true
+    },
+    {
+      "kind": "collocation_choice",
+      "input": "intensive study",
+      "expected_correct": true,
+      "actual_correct": true
+    },
+    {
+      "kind": "collocation_choice",
+      "input": "intensive treatment",
+      "expected_correct": false,
+      "actual_correct": false
+    },
+    {
+      "kind": "collocation_choice",
+      "input": "very intensive care",
+      "expected_correct": false,
+      "actual_correct": false
+    }
+  ]
+}

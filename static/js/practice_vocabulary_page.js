@@ -54,6 +54,8 @@
         C.decideView(state) === 'locked_future'
       ) {
         this.storage.remove('pending');
+        this.storage.remove('feedback');
+        this.storage.remove('correction-draft');
         this.apply(state);
         return;
       }
@@ -61,6 +63,7 @@
         await this.recover(pending);
         return;
       }
+      if (this.restoreFeedback(this.storage.get('feedback'), state)) return;
       await this.sync();
     }
     saveDraft() {
@@ -72,12 +75,14 @@
     }
     async request(kind, payload, readOnly) {
       if (this.model.busy) return null;
+      const reading = readOnly || kind === 'recover';
       this.model.busy = true;
       this.view.busy(true);
-      this.view.status(readOnly ? '同步中' : '保存中', 'saving');
+      this.view.status(reading ? '同步中' : '保存中', 'saving');
       const context = {
         q: this.model.q,
         state: this.model.state,
+        draft: this.model.draft,
         review: this.model.data.review ? { session_id: this.model.data.review.session_id } : null,
       };
       try {
@@ -89,11 +94,11 @@
           context,
         );
         this.lastFailed = null;
-        this.view.status(readOnly ? '已同步' : '已保存', readOnly ? '' : 'saved');
-        if (!readOnly && this.broadcast) this.broadcast(C.position(data.flow, data.review));
+        this.view.status(reading ? '已同步' : '已保存', reading ? '' : 'saved');
+        if (!reading && this.broadcast) this.broadcast(C.position(data.flow, data.review));
         return data;
       } catch (error) {
-        this.lastFailed = { kind, payload, readOnly };
+        this.lastFailed = { kind, payload, readOnly, context };
         this.view.status('保存失败 · 重试', 'error');
         this.pendingError = error;
         return null;
@@ -113,12 +118,16 @@
         this.model.error = error.code;
         this.model.message = '';
         this.storage.remove('pending');
+        this.storage.remove('feedback');
+        this.storage.remove('correction-draft');
         this.show('blocked');
         return;
       }
       if (error.code === 'task_expired' || error.code === 'task_not_open') {
         this.model.error = error.code;
         this.storage.remove('pending');
+        this.storage.remove('feedback');
+        this.storage.remove('correction-draft');
         this.show(error.code === 'task_not_open' ? 'locked_future' : 'read_only');
         return;
       }
@@ -136,6 +145,8 @@
       }
       if (error.status === 400 || error.status === 403 || error.status === 404) {
         this.storage.remove('pending');
+        this.storage.remove('feedback');
+        this.storage.remove('correction-draft');
         this.model.message =
           error.code === 'csrf'
             ? '页面会话已过期，请返回任务列表重新进入。'
@@ -188,6 +199,7 @@
       if (this.stale && oldPosition !== C.position(f, review))
         this.view.toast('进度已在其他窗口或设备更新，已同步到最新位置');
       this.stale = false;
+      this.restoreCorrectionDraft(state);
       this.show(state);
       if (!deferAutomatic && state === 'settling') this.settle(false);
       else if (!deferAutomatic && state === 'review_settling') this.settle(true);
@@ -242,8 +254,7 @@
       else if (state === 'familiarity') this.nextFamiliar();
       else if (state.endsWith('feedback')) {
         if (Date.now() < this.feedbackUntil) return;
-        if (state === 'review_feedback') this.apply(this.model.data, true);
-        else this.sync();
+        return this.continueFeedback();
       } else if (state === 'review_gate') this.claimReview();
       else if (state === 'retry_intro' || state === 'group_done') this.apply(this.model.data, true);
       else if (state === 'save_failed' || state === 'settle_failed') this.retry();
@@ -335,17 +346,10 @@
         this.model.q = q || this.model.q;
         if (data.review) this.model.data = { ...this.model.data, ...data, stage: 'review' };
         this.feedbackUntil = feedback.is_correct ? 0 : Date.now() + 500;
+        this.rememberFeedback(kind);
         this.show(kind.startsWith('review/') ? 'review_feedback' : 'feedback');
       } else if (kind.endsWith('corrections')) {
-        const wrong = (data.feedback || data).correction_is_correct === false;
-        this.model.draft = '';
-        this.saveDraft();
-        if (data.review) this.apply({ ...data, stage: 'review' }, true);
-        else await this.sync();
-        if (this.model.state.endsWith('correction') && wrong) {
-          this.model.correctionError = true;
-          this.show(this.model.state);
-        }
+        await this.acceptCorrection(kind, data, payload, q);
       } else if (kind === 'review/settle') await this.sync();
       else this.apply(data);
     }

@@ -1,0 +1,20 @@
+✔ revealed meaning correction accepts equivalent width, separator spacing and Chinese whitespace (1.847375ms)
+✔ format tolerance preserves lexical punctuation and word boundaries (0.078416ms)
+✔ normalized meaning mapping requires an explicitly revealed correction (0.073ms)
+✔ single displayed slash alternatives are complete accepted collocations (0.20825ms)
+✔ slash alternatives can occur before, after and at multiple tokens around the target (0.480583ms)
+✔ collocation alternatives support multiword targets and typographic apostrophes (0.073209ms)
+✔ hidden or missing collocation answers do not acquire an option mapping (0.057667ms)
+✔ alternative matching is bounded and does not expand all combinations (0.142292ms)
+✔ first-answer choices still submit the selected option without correcting it (0.077917ms)
+✔ English-to-Chinese questions explain complete meaning grading without revealing an answer (2.53525ms)
+✔ meaning choices always identify the target and treat unaligned examples as reference (2.556583ms)
+✔ target labels are literal text and collocation instructions remain intact (0.60275ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 77.85125

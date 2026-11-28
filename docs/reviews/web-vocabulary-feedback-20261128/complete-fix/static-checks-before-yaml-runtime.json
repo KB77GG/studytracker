@@ -1,0 +1,162 @@
+{
+  "commands": [
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/tmp/web-vocab-py310-20261126/bin/python",
+        "-c",
+        "import pathlib,sys; [compile(pathlib.Path(p).read_bytes(),p,\"exec\") for p in sys.argv[1:]]; print(\"native Python 3.10 compile passed\")",
+        "api/practice_vocabulary.py",
+        "dictation_answers.py",
+        "services/practice_vocabulary_web.py",
+        "services/practice_vocabulary_recovery.py",
+        "services/vocabulary_group_learning.py",
+        "services/vocabulary_autonomous_review.py",
+        "services/vocabulary_mastery.py",
+        "tests/test_practice_vocabulary_feedback.py",
+        "tests/test_practice_vocabulary_recovery.py",
+        "tests/test_vocabulary_answer_contracts.py"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "native Python 3.10 compile passed\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_core.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_page.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_recovery.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_render.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_render_details.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "static/js/practice_vocabulary_transport.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "tests/test_practice_vocabulary_core.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "tests/test_practice_vocabulary_answer_contracts.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/ruff",
+        "check",
+        "api/practice_vocabulary.py",
+        "dictation_answers.py",
+        "services/practice_vocabulary_recovery.py",
+        "services/practice_vocabulary_web.py",
+        "tests/test_practice_vocabulary_feedback.py",
+        "tests/test_practice_vocabulary_recovery.py",
+        "tests/test_vocabulary_answer_contracts.py"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "All checks passed!\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+        "-c",
+        "import yaml; yaml.safe_load(open(\".github/workflows/ci.yml\")); print(\"YAML parsed\")"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import yaml; yaml.safe_load(open(\".github/workflows/ci.yml\")); print(\"YAML parsed\")\n    ^^^^^^^^^^^\nModuleNotFoundError: No module named 'yaml'\n"
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "main_overlap_product": [],
+  "main_overlap_all_source": [
+    ".github/workflows/ci.yml"
+  ],
+  "ci_merge_preview": {
+    "returncode": 0,
+    "stderr": "",
+    "meaning": "temporary CI three-way preview only; not applied to a worktree"
+  },
+  "success": false
+}

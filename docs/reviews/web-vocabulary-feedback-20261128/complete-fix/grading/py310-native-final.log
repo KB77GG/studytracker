@@ -1,0 +1,52 @@
+test_complete_meanings_keep_pos_punctuation_and_list_variants (tests.test_vocabulary_answer_contracts.ChineseAnswerContractTest) ... ok
+test_examples_are_not_meaning_alternatives_or_student_authored_synonyms (tests.test_vocabulary_answer_contracts.ChineseAnswerContractTest) ... ok
+test_frozen_choices_use_complete_labels_or_real_ids (tests.test_vocabulary_answer_contracts.ChineseAnswerContractTest) ... ok
+test_legacy_no_option_snapshot_accepts_explicit_text_without_substrings (tests.test_vocabulary_answer_contracts.ChineseAnswerContractTest) ... ok
+test_negation_and_unlisted_substrings_are_not_equivalent (tests.test_vocabulary_answer_contracts.ChineseAnswerContractTest) ... ok
+test_correct_frozen_choice_id_and_label_both_pass_real_routes (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... /private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+ok
+test_group_choice_label_matches_frozen_answer_with_catalog_whitespace (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... /private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+ok
+test_group_wrong_choice_is_recorded_and_correct_retry_does_not_change_first_score (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... /private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+ok
+test_legacy_miniprogram_submit_keeps_label_contract_with_correct_grading (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... /private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+/private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  decoded = self.decode_complete(
+/private/tmp/studytracker-web-vocabulary-feedback-20261128/api/dictation.py:78: LegacyAPIWarning: The Query.get() method is considered legacy as of the 1.x series of SQLAlchemy and becomes a legacy construct in 2.0. The method is now available as Session.get() (deprecated since: 2.0) (Background on SQLAlchemy 2.0 at: https://sqlalche.me/e/b8d9)
+  user = User.query.get(int(payload.get("sub", 0)))
+ok
+test_legacy_review_without_options_rejects_negative_and_accepts_corrected_label (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... ok
+test_old_saved_result_is_replayed_without_regrading_or_rewriting_it (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... /private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+ok
+test_old_snapshot_without_frozen_options_keeps_safe_label_compatibility (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... ok
+test_reading_negative_is_false_in_response_and_first_record (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... /private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+ok
+test_reading_review_negative_is_not_a_correct_meaning (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... ok
+test_review_choice_label_matches_frozen_answer_with_catalog_whitespace (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... /private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+/private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+/private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+/private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+/private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+ok
+test_review_wrong_choice_and_correction_rejected_then_correct_id_passes (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... /private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+ok
+test_wrong_listening_retry_is_not_promoted_to_correct (tests.test_vocabulary_answer_contracts.VocabularyAnswerRouteContractTest) ... /private/tmp/studytracker-web-vocab-py310/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 4.099s
+
+OK

@@ -1,0 +1,94 @@
+{
+  "commands": [
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/tmp/web-vocab-py310-20261126/bin/python",
+        "/private/tmp/studytracker-web-vocabulary-feedback-20261128/docs/reviews/web-vocabulary-feedback-20261128/extended-audit/grading/reproduce.py"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "env_override": {
+        "PYTHONPATH": "/private/tmp/studytracker-web-vocabulary-feedback-20261128"
+      },
+      "exit_code": 0,
+      "stdout": "independent-1.stdout.log",
+      "stderr": "independent-1.stderr.log"
+    },
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/tmp/web-vocab-py310-20261126/bin/python",
+        "/private/tmp/studytracker-web-vocabulary-feedback-20261128/docs/reviews/web-vocabulary-feedback-20261128/extended-audit/free_text_http.py"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "env_override": {
+        "PYTHONPATH": "/private/tmp/studytracker-web-vocabulary-feedback-20261128"
+      },
+      "exit_code": 0,
+      "stdout": "independent-2.stdout.log",
+      "stderr": "independent-2.stderr.log"
+    },
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/tmp/web-vocab-py310-20261126/bin/python",
+        "/private/tmp/studytracker-web-vocabulary-feedback-20261128/docs/reviews/web-vocabulary-feedback-20261128/extended-audit/flow/http_contract.py"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "env_override": {
+        "PYTHONPATH": "/private/tmp/studytracker-web-vocabulary-feedback-20261128"
+      },
+      "exit_code": 0,
+      "stdout": "independent-3.stdout.log",
+      "stderr": "independent-3.stderr.log"
+    },
+    {
+      "argv": [
+        "/Users/zhouxin/Desktop/studytracker/tmp/web-vocab-py310-20261126/bin/python",
+        "/private/tmp/studytracker-web-vocabulary-feedback-20261128/docs/reviews/web-vocabulary-feedback-20261128/extended-audit/display/audit_render.py"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "env_override": {
+        "PYTHONPATH": "/private/tmp/studytracker-web-vocabulary-feedback-20261128"
+      },
+      "exit_code": 0,
+      "stdout": "independent-4.stdout.log",
+      "stderr": "independent-4.stderr.log"
+    },
+    {
+      "argv": [
+        "node",
+        "/private/tmp/studytracker-web-vocabulary-feedback-20261128/docs/reviews/web-vocabulary-feedback-20261128/extended-audit/flow/reproduce.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "env_override": {
+        "PYTHONPATH": "/private/tmp/studytracker-web-vocabulary-feedback-20261128"
+      },
+      "exit_code": 0,
+      "stdout": "independent-5.stdout.log",
+      "stderr": "independent-5.stderr.log"
+    },
+    {
+      "argv": [
+        "node",
+        "--test",
+        "--test-name-pattern=IME|keyboard|composition|native button|incorrect first|exhausted|recovery|six modes|in-flight",
+        "tests/test_practice_vocabulary_core.js"
+      ],
+      "cwd": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "env_override": {
+        "PYTHONPATH": "/private/tmp/studytracker-web-vocabulary-feedback-20261128"
+      },
+      "exit_code": 0,
+      "stdout": "independent-6.stdout.log",
+      "stderr": "independent-6.stderr.log"
+    }
+  ],
+  "prior_code_test_manifest_unchanged": {
+    "services/practice_vocabulary_web.py": true,
+    "static/js/practice_vocabulary_core.js": true,
+    "static/js/practice_vocabulary_page.js": true,
+    "static/js/practice_vocabulary_render.js": true,
+    "static/js/practice_vocabulary_render_details.js": true,
+    "tests/test_practice_vocabulary_core.js": true,
+    "tests/test_practice_vocabulary_feedback.py": true
+  },
+  "assertion_meaning": "reproduction exits confirm bugs remain; not repaired acceptance"
+}

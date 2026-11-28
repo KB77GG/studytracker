@@ -1,0 +1,67 @@
+[
+  {
+    "argv": [
+      "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+      "-m",
+      "ruff",
+      "check",
+      "services/practice_vocabulary_web.py",
+      "tests/test_practice_vocabulary_feedback.py",
+      "docs/reviews/web-vocabulary-feedback-20261128/reproduce_collocation.py",
+      "docs/reviews/web-vocabulary-feedback-20261128/run_checks.py"
+    ],
+    "returncode": 0,
+    "stdout": "All checks passed!\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "node",
+      "--check",
+      "static/js/practice_vocabulary_core.js"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "node",
+      "--check",
+      "static/js/practice_vocabulary_page.js"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "node",
+      "--check",
+      "static/js/practice_vocabulary_render.js"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "node",
+      "--check",
+      "static/js/practice_vocabulary_render_details.js"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "diff",
+      "--check"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]

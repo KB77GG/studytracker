@@ -1,0 +1,139 @@
+{
+  "scope": "synthetic real builder and grader; no database or production",
+  "all_passed": false,
+  "cases": [
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'\\n'",
+      "legacy_without_options": false,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'\\n'",
+      "legacy_without_options": true,
+      "actual": false,
+      "expected": true
+    },
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'\\r\\n'",
+      "legacy_without_options": false,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'\\r\\n'",
+      "legacy_without_options": true,
+      "actual": false,
+      "expected": true
+    },
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'\\t'",
+      "legacy_without_options": false,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'\\t'",
+      "legacy_without_options": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'  '",
+      "legacy_without_options": false,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'  '",
+      "legacy_without_options": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'；'",
+      "legacy_without_options": false,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "displayed-correct-label",
+      "separator": "'；'",
+      "legacy_without_options": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "meaning",
+      "typed": "玻璃",
+      "reference": "光滑的（如丝绸、玻璃）",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "kind": "meaning",
+      "typed": "光滑的",
+      "reference": "光滑的（如丝绸、玻璃）",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "meaning",
+      "typed": "光滑的（如丝绸、玻璃）",
+      "reference": "光滑的（如丝绸、玻璃）",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "meaning",
+      "typed": "光滑的（如砖头）",
+      "reference": "光滑的（如丝绸、玻璃）",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "kind": "meaning",
+      "typed": "合理",
+      "reference": "（不）合理",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "kind": "meaning",
+      "typed": "不合理",
+      "reference": "合理",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "kind": "meaning",
+      "typed": "不可见",
+      "reference": "可见",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "kind": "meaning",
+      "typed": "自行车",
+      "reference": "自行车；脚踏车",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "kind": "meaning",
+      "typed": "自行车；汽车",
+      "reference": "自行车；脚踏车",
+      "actual": false,
+      "expected": false
+    }
+  ]
+}

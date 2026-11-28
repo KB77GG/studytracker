@@ -1,0 +1,354 @@
+"""Whole-meaning and frozen-choice grading through the real task/review routes."""
+
+import json
+import subprocess
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from dictation_answers import is_chinese_answer_correct
+from models import (
+    DictationBook,
+    DictationRecord,
+    DictationWord,
+    User,
+    VocabularyLearningQuestion,
+    VocabularyReviewAttempt,
+    VocabularyReviewItem,
+    db,
+)
+from services.vocabulary_mastery import _grade_recall, ensure_mastery, ensure_word_sense
+from tests import test_practice_vocabulary_routes as fixture
+
+
+class ChineseAnswerContractTest(unittest.TestCase):
+    def test_negation_and_unlisted_substrings_are_not_equivalent(self):
+        for typed, expected in (
+            ("不合理", "合理"), ("不可见", "可见"), ("不知道", "知道"),
+            ("无限", "有限"), ("看不见", "看见"), ("没有用", "有用"),
+            ("这是合理的", "合理"), ("词", "单词"), ("有限", "无限"),
+        ):
+            with self.subTest(typed=typed, expected=expected):
+                self.assertFalse(is_chinese_answer_correct(typed, expected))
+
+    def test_complete_meanings_keep_pos_punctuation_and_list_variants(self):
+        for typed in ("自行车", "脚踏车", " 自行车。 ", "n. 自行车", "脚踏车；自行车",
+                      "自行车;脚踏车", "自行车，脚踏车", "自行车 / 脚踏车"):
+            with self.subTest(typed=typed):
+                self.assertTrue(is_chinese_answer_correct(typed, "n. 自行车；脚踏车"))
+        for typed in ("", "自行车；汽车", "不是自行车", "脚踏车和汽车"):
+            self.assertFalse(is_chinese_answer_correct(typed, "自行车；脚踏车"))
+
+    def test_frozen_choices_use_complete_labels_or_real_ids(self):
+        options = [
+            {"id": "correct", "label": "可见；看得见"},
+            {"id": "opposite", "label": "不可见"},
+            {"id": "partial", "label": "可见"},
+        ]
+        for typed in ("correct", "可见；看得见", "可见;看得见"):
+            self.assertTrue(is_chinese_answer_correct(typed, "可见；看得见", options=options))
+        for typed in ("opposite", "partial", "不可见", "可见", "wrong-id", "看得见"):
+            self.assertFalse(is_chinese_answer_correct(typed, "可见；看得见", options=options))
+        self.assertFalse(is_chinese_answer_correct("可见", "可见", options=options[:2]))
+
+    def test_legacy_no_option_snapshot_accepts_explicit_text_without_substrings(self):
+        for options in (None, []):
+            self.assertTrue(is_chinese_answer_correct("看得见", "可见；看得见", options=options))
+            self.assertFalse(is_chinese_answer_correct("不可见", "可见；看得见", options=options))
+        item = SimpleNamespace(
+            question_snapshot_json=json.dumps({"mode": "audio_to_zh", "options": []}),
+            answer_payload_json=json.dumps({"answer_type": "chinese", "answer": "可见"}),
+        )
+        self.assertTrue(_grade_recall(item, "可见"))
+        self.assertFalse(_grade_recall(item, "不可见"))
+
+    def test_examples_are_not_meaning_alternatives_or_student_authored_synonyms(self):
+        meaning = "光滑的（如丝绸、玻璃）"
+        for typed in ("光滑的", meaning, "光滑的(如丝绸、玻璃)"):
+            self.assertTrue(is_chinese_answer_correct(typed, meaning))
+        for typed in ("玻璃", "丝绸", "光滑的（如汽车）", "不光滑的"):
+            self.assertFalse(is_chinese_answer_correct(typed, meaning))
+        self.assertTrue(is_chinese_answer_correct("光滑的", "光滑的（例如丝绸、玻璃）；平滑的"))
+        self.assertTrue(is_chinese_answer_correct("光滑的", "光滑的（ 如丝绸、玻璃 ）"))
+        self.assertTrue(is_chinese_answer_correct("平滑的", "光滑的（例如丝绸、玻璃）；平滑的"))
+        self.assertFalse(is_chinese_answer_correct("合理", "（不）合理"))
+        self.assertTrue(is_chinese_answer_correct("不合理", "（不）合理"))
+        self.assertFalse(is_chinese_answer_correct("玻璃", "材料【丝绸、玻璃】"))
+        self.assertFalse(is_chinese_answer_correct("合理", "合理的"))
+
+
+class VocabularyAnswerRouteContractTest(unittest.TestCase):
+    tearDown = fixture.VocabularyWebRoutesTest.tearDown
+    _task = fixture.VocabularyWebRoutesTest._task
+    _post = fixture.VocabularyWebRoutesTest._post
+    _view = fixture.VocabularyWebRoutesTest._view
+    _question_payload = fixture.VocabularyWebRoutesTest._question_payload
+
+    def setUp(self):
+        fixture.VocabularyWebRoutesTest.setUp(self)
+        with self.app.app_context():
+            rows = DictationWord.query.order_by(DictationWord.sequence).all()
+            for row, lemma, meaning in zip(
+                rows, ("visible", "invisible", "bright", "empty"),
+                ("可见", "不可见", "明亮", "空的"), strict=True,
+            ):
+                row.word = lemma
+                row.translation = row.core_meaning_zh = meaning
+                row.example_en = f"The {lemma} objects were examined closely."
+                row.usage_pattern = f"{lemma} objects"
+            db.session.commit()
+
+    def _browser_choice(self, question, label):
+        index = next(i for i, option in enumerate(question["question"]["options"])
+                     if option["label"] == label)
+        script = (
+            "const C=require('./static/js/practice_vocabulary_core.js');"
+            "let s='';process.stdin.on('data',x=>s+=x);process.stdin.on('end',()=>{"
+            "const x=JSON.parse(s);console.log(JSON.stringify(C.answerValue(x.q,'',x.index)));});"
+        )
+        output = subprocess.check_output(
+            ["node", "-e", script],
+            input=json.dumps({"q": question, "index": index}).encode(),
+            cwd=Path(__file__).resolve().parents[1],
+        )
+        return json.loads(output)
+
+    def _audio_choice(self, *, end=1):
+        task_id = self._task("listening", start=1, end=end)
+        flow = self._view(task_id)
+        for _ in range(20):
+            if flow["current_question"]["mode"] == "audio_to_zh":
+                return task_id, flow
+            self._post("answers", self._question_payload(flow, task_id), task_id)
+            flow = self._post("sync", task_id=task_id)["flow"]
+        self.fail("audio choice was not reached")
+
+    def test_group_wrong_choice_is_recorded_and_correct_retry_does_not_change_first_score(self):
+        task_id, flow = self._audio_choice()
+        question = flow["current_question"]
+        payload = self._question_payload(flow, task_id)
+        self.assertEqual(payload["answer"], "可见")
+        payload["answer"] = self._browser_choice(question, "不可见")
+        first = self._post("answers", payload, task_id)["feedback"]
+        self.assertFalse(first["is_correct"])
+        replay = self._post("answers", dict(payload, answer="可见"), task_id)["feedback"]
+        self.assertTrue(replay["idempotent"])
+        self.assertFalse(replay["is_correct"])
+        pending = self._post("sync", task_id=task_id)["flow"]
+        # Listening tasks use a retry; immediate corrections belong to the
+        # comprehensive/review policies, which must not change in this repair.
+        self.assertTrue(pending["retry"])
+        retry = self._question_payload(pending, task_id)
+        retry["answer"] = self._browser_choice(pending["current_question"], "可见")
+        self.assertTrue(self._post("answers", retry, task_id)["feedback"]["is_correct"])
+        with self.app.app_context():
+            row = db.session.get(VocabularyLearningQuestion, question["learning_question_id"])
+            self.assertFalse(row.first_is_correct)
+            self.assertEqual(row.first_answer, "不可见")
+            self.assertTrue(row.retry_is_correct)
+            records = DictationRecord.query.filter_by(attempt_id=payload["attempt_id"]).all()
+            self.assertEqual(len(records), 1)
+            self.assertFalse(records[0].is_correct)
+
+    def test_wrong_listening_retry_is_not_promoted_to_correct(self):
+        task_id, flow = self._audio_choice()
+        first = self._question_payload(flow, task_id)
+        first["answer"] = self._browser_choice(flow["current_question"], "不可见")
+        self._post("answers", first, task_id)
+        pending = self._post("sync", task_id=task_id)["flow"]
+        self.assertTrue(pending["retry"])
+        retry = self._question_payload(pending, task_id)
+        retry["answer"] = self._browser_choice(pending["current_question"], "不可见")
+        self.assertFalse(self._post("answers", retry, task_id)["feedback"]["is_correct"])
+        with self.app.app_context():
+            row = db.session.get(VocabularyLearningQuestion, pending["current_question"]["learning_question_id"])
+            self.assertFalse(row.first_is_correct)
+            self.assertFalse(row.retry_is_correct)
+
+    def test_reading_negative_is_false_in_response_and_first_record(self):
+        task_id = self._task("reading", start=1, end=1)
+        flow = self._view(task_id)
+        self.assertEqual(flow["current_question"]["mode"], "en_to_zh")
+        payload = self._question_payload(flow, task_id)
+        payload["answer"] = "不可见"
+        first = self._post("answers", payload, task_id)["feedback"]
+        self.assertFalse(first["is_correct"])
+        with self.app.app_context():
+            row = db.session.get(VocabularyLearningQuestion, flow["current_question"]["learning_question_id"])
+            self.assertFalse(row.first_is_correct)
+            self.assertFalse(DictationRecord.query.filter_by(attempt_id=payload["attempt_id"]).one().is_correct)
+
+    def test_correct_frozen_choice_id_and_label_both_pass_real_routes(self):
+        for use_id in (False, True):
+            task_id, flow = self._audio_choice()
+            question = flow["current_question"]
+            correct = next(option for option in question["question"]["options"] if option["label"] == "可见")
+            payload = self._question_payload(flow, task_id)
+            payload["answer"] = correct["id"] if use_id else self._browser_choice(question, "可见")
+            self.assertTrue(self._post("answers", payload, task_id)["feedback"]["is_correct"])
+
+    def test_old_snapshot_without_frozen_options_keeps_safe_label_compatibility(self):
+        for label, expected in (("可见", True), ("不可见", False)):
+            task_id, flow = self._audio_choice()
+            with self.app.app_context():
+                row = db.session.get(VocabularyLearningQuestion, flow["current_question"]["learning_question_id"])
+                snapshot = json.loads(row.question_snapshot_json)
+                snapshot.pop("options", None)
+                row.question_snapshot_json = json.dumps(snapshot)
+                db.session.commit()
+            refreshed = self._post("sync", task_id=task_id)["flow"]
+            payload = self._question_payload(refreshed, task_id)
+            payload["answer"] = self._browser_choice(refreshed["current_question"], label) if label == "可见" else label
+            self.assertEqual(self._post("answers", payload, task_id)["feedback"]["is_correct"], expected)
+
+    def test_old_saved_result_is_replayed_without_regrading_or_rewriting_it(self):
+        task_id, flow = self._audio_choice()
+        payload = self._question_payload(flow, task_id)
+        payload["answer"] = "不可见"
+        # Simulate a historical record made by the old substring matcher.
+        with patch("services.vocabulary_group_learning.is_chinese_answer_correct", return_value=True):
+            original = self._post("answers", payload, task_id)["feedback"]
+        self.assertTrue(original["is_correct"])
+        replay = self._post("answers", payload, task_id)["feedback"]
+        self.assertTrue(replay["idempotent"])
+        self.assertTrue(replay["is_correct"])
+        with self.app.app_context():
+            rows = DictationRecord.query.filter_by(attempt_id=payload["attempt_id"]).all()
+            self.assertEqual(len(rows), 1)
+            self.assertTrue(rows[0].is_correct)
+
+    def _review(self, goal="listening"):
+        with self.app.app_context():
+            user = db.session.get(User, self.student_id)
+            word = DictationWord.query.order_by(DictationWord.sequence).first()
+            db.session.query(DictationBook).one().default_vocabulary_goal = goal
+            mastery = ensure_mastery(user, word, ensure_word_sense(word))
+            mastery.meaning_recall_stage = 1
+            mastery.meaning_recall_next_due_at = datetime.utcnow() - timedelta(days=1)
+            db.session.commit()
+        result = self._post("review/claim")["review"]
+        return result, result["items"][0]
+
+    def _review_payload(self, review, item, text, attempt):
+        payload = {key: item[key] for key in ("review_item_id", "question_id", "word_id", "sense_id", "dimension")}
+        payload.update(session_id=review["session_id"], session_token=review["session_token"],
+                       queue_token=review["queue_token"], answer=text, attempt_id=attempt)
+        return payload
+
+    def test_review_wrong_choice_and_correction_rejected_then_correct_id_passes(self):
+        review, item = self._review()
+        self.assertEqual(item["mode"], "audio_to_zh")
+        wrong = self._browser_choice(item, "不可见")
+        payload = self._review_payload(review, item, wrong, "contract-review-first")
+        self.assertFalse(self._post("review/answers", payload)["feedback"]["is_correct"])
+        first_correction = dict(payload, attempt_id="contract-review-correction-1")
+        self.assertFalse(self._post("review/corrections", first_correction)["feedback"]["correction_is_correct"])
+        correct = next(option for option in item["question"]["options"] if option["label"] == "可见")
+        second = dict(payload, attempt_id="contract-review-correction-2", answer=correct["id"])
+        self.assertTrue(self._post("review/corrections", second)["feedback"]["correction_is_correct"])
+        replay = self._post("review/answers", dict(payload, answer="可见"))["feedback"]
+        self.assertTrue(replay["idempotent"])
+        self.assertFalse(replay["is_correct"])
+        with self.app.app_context():
+            row = db.session.get(VocabularyReviewItem, item["review_item_id"])
+            self.assertFalse(row.first_is_correct)
+            self.assertEqual(row.first_answer, "不可见")
+            self.assertEqual(row.correction_count, 2)
+            first = VocabularyReviewAttempt.query.filter_by(attempt_id=payload["attempt_id"]).all()
+            self.assertEqual(len(first), 1)
+            self.assertFalse(first[0].is_correct)
+
+    def test_reading_review_negative_is_not_a_correct_meaning(self):
+        review, item = self._review("reading")
+        self.assertEqual(item["mode"], "en_to_zh")
+        payload = self._review_payload(review, item, "不可见", "contract-reading-review")
+        result = self._post("review/answers", payload)["feedback"]
+        self.assertFalse(result["is_correct"])
+
+    def test_legacy_review_without_options_rejects_negative_and_accepts_corrected_label(self):
+        review, item = self._review()
+        with self.app.app_context():
+            row = db.session.get(VocabularyReviewItem, item["review_item_id"])
+            frozen = json.loads(row.question_snapshot_json)
+            frozen.pop("options", None)
+            row.question_snapshot_json = json.dumps(frozen)
+            db.session.commit()
+        restored = self._post("review/claim")["review"]
+        current = restored["items"][0]
+        wrong = self._browser_choice(current, "不可见")
+        payload = self._review_payload(restored, current, wrong, "contract-old-review-first")
+        self.assertFalse(self._post("review/answers", payload)["feedback"]["is_correct"])
+        corrected = dict(payload, answer="可见", attempt_id="contract-old-review-correction")
+        self.assertTrue(self._post("review/corrections", corrected)["feedback"]["correction_is_correct"])
+
+    def test_legacy_miniprogram_submit_keeps_label_contract_with_correct_grading(self):
+        for label, expected in (("不可见", False), ("可见", True)):
+            task_id, flow = self._audio_choice()
+            payload = self._question_payload(flow, task_id)
+            payload.update(task_id=task_id, answer=label, input_mode="native", supports_correction=False)
+            response = self.client.post("/api/dictation/submit", json=payload, headers=self.headers)
+            self.assertEqual(response.status_code, 200, response.get_json())
+            self.assertEqual(response.get_json()["is_correct"], expected)
+
+    def test_group_choice_label_matches_frozen_answer_with_catalog_whitespace(self):
+        for separator, old_snapshot in ((s, old) for s in ("\n", "\r\n", "\t") for old in (False, True)):
+            with self.subTest(separator=repr(separator), old_snapshot=old_snapshot):
+                with self.app.app_context():
+                    word = DictationWord.query.order_by(DictationWord.sequence).first()
+                    word.translation = word.core_meaning_zh = f"可见{separator}看得见"
+                    db.session.commit()
+                task_id, flow = self._audio_choice()
+                if old_snapshot:
+                    with self.app.app_context():
+                        row = db.session.get(VocabularyLearningQuestion, flow["current_question"]["learning_question_id"])
+                        snapshot = json.loads(row.question_snapshot_json)
+                        snapshot.pop("options", None)
+                        row.question_snapshot_json = json.dumps(snapshot)
+                        db.session.commit()
+                    flow = self._post("sync", task_id=task_id)["flow"]
+                payload = self._question_payload(flow, task_id)
+                self.assertEqual(payload["answer"], f"可见{separator}看得见")
+                # Group legacy presentation can preserve catalog whitespace;
+                # both the presented label and the folded old-client label work.
+                label = next(option["label"] for option in flow["current_question"]["question"]["options"]
+                             if "看得见" in option["label"])
+                payload["answer"] = self._browser_choice(flow["current_question"], label)
+                result = self._post("answers", payload, task_id)["feedback"]
+                self.assertTrue(result["is_correct"])
+                with self.app.app_context():
+                    row = db.session.get(VocabularyLearningQuestion, flow["current_question"]["learning_question_id"])
+                    self.assertTrue(row.first_is_correct)
+
+    def test_review_choice_label_matches_frozen_answer_with_catalog_whitespace(self):
+        for separator, old_snapshot in ((s, old) for s in ("\n", "\r\n", "\t") for old in (False, True)):
+            with self.subTest(separator=repr(separator), old_snapshot=old_snapshot):
+                # Each iteration gets an independent real review session.
+                self.tearDown()
+                self.setUp()
+                with self.app.app_context():
+                    word = DictationWord.query.order_by(DictationWord.sequence).first()
+                    word.translation = word.core_meaning_zh = f"可见{separator}看得见"
+                    db.session.commit()
+                review, item = self._review()
+                if old_snapshot:
+                    with self.app.app_context():
+                        row = db.session.get(VocabularyReviewItem, item["review_item_id"])
+                        snapshot = json.loads(row.question_snapshot_json)
+                        snapshot.pop("options", None)
+                        row.question_snapshot_json = json.dumps(snapshot)
+                        db.session.commit()
+                    review = self._post("review/claim")["review"]
+                    item = review["items"][0]
+                value = self._browser_choice(item, "可见 看得见")
+                payload = self._review_payload(review, item, value, "catalog-whitespace-review")
+                result = self._post("review/answers", payload)["feedback"]
+                self.assertTrue(result["is_correct"])
+                with self.app.app_context():
+                    row = db.session.get(VocabularyReviewItem, item["review_item_id"])
+                    self.assertTrue(row.first_is_correct)
+
+
+if __name__ == "__main__":
+    unittest.main()

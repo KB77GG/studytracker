@@ -1,0 +1,47 @@
+{
+  "scope": "Synthetic JavaScript execution; no browser/production/database operations",
+  "lostExhaustedCorrection": [
+    {
+      "path": "group",
+      "state": "question",
+      "feedbackShown": false,
+      "questionId": 2,
+      "messages": [
+        "已同步到最新进度，未重复提交旧答案。"
+      ],
+      "requests": [
+        "sync"
+      ]
+    },
+    {
+      "path": "review",
+      "state": "review_question",
+      "feedbackShown": false,
+      "questionId": 2,
+      "messages": [
+        "已同步到最新进度，未重复提交旧答案。"
+      ],
+      "requests": [
+        "review/claim"
+      ]
+    }
+  ],
+  "idempotentCorrectionMismatch": [
+    {
+      "path": "group",
+      "localCorrectAnswer": "penalty",
+      "savedOtherTabAnswer": "wrong",
+      "state": "correction",
+      "incorrectWarningShown": true,
+      "crossTabExplanationShown": false
+    },
+    {
+      "path": "review",
+      "localCorrectAnswer": "penalty",
+      "savedOtherTabAnswer": "wrong",
+      "state": "review_correction",
+      "incorrectWarningShown": true,
+      "crossTabExplanationShown": false
+    }
+  ]
+}

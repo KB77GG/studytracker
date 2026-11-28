@@ -1,0 +1,21 @@
+✔ IME, composition-end guard, held Enter and in-flight writes cannot submit (0.736875ms)
+✔ six modes submit the correct representation without normalizing student text (0.099083ms)
+✔ failed or malformed success preserves the pending answer, including during recovery sync (2.073083ms)
+✔ recovery displays saved feedback without auto-settling behind it (2.380292ms)
+✔ incorrect first answers remain on feedback until a separate continue action (0.859791ms)
+✔ exhausted group correction pauses with the rejected answer and correct phrase before continuing (0.726375ms)
+✔ exhausted review correction pauses before the next question and explicit continue advances (0.792458ms)
+✔ replayed exhausted correction feedback retains the saved answer instead of a later local value (1.015125ms)
+✔ review recovery reads answered item instead of falsely advancing past missing feedback (0.735ms)
+✔ exhausted correction feedback explicitly says pending review rather than first-answer failure (1.383083ms)
+✔ real keyboard wiring requires Enter release across state changes (0.73125ms)
+✔ composition-end same-turn Enter stays local, then the next deliberate Enter submits (0.331666ms)
+✔ native button repeat is prevented and mouse transitions do not swallow the next Enter (0.273208ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 76.348

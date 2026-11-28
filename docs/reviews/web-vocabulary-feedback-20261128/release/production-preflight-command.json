@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "ssh",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=15",
+    "root@47.110.45.193",
+    "cd /root/apps/studytracker && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python - --preflight --expected-head 695f84d68d2d29657ee9526918ab0365e21eaefa"
+  ],
+  "stdin_source": "docs/reviews/web-vocabulary-feedback-20261128/release/verify_production.py",
+  "returncode": 0,
+  "stderr": ""
+}

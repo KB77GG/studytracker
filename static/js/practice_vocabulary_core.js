@@ -69,9 +69,63 @@
     const item = options(q)[selected];
     return item ? String(mode(q) === 'audio_to_zh' ? item.label : item.id) : '';
   }
+  function collocationTarget(q) {
+    const snapshot = (q && q.question) || {};
+    return mode(q) === 'context_choice' &&
+      (snapshot.kind || snapshot.context_kind || q.context_kind) === 'collocation_choice'
+      ? String((snapshot.prompt || {}).target_word || '').trim()
+      : '';
+  }
+  // Call only with an already revealed answer/choice, never the live prompt.
+  function displayAnswer(q, value) {
+    const text = String(value == null ? '' : value),
+      target = collocationTarget(q);
+    return target ? text.replace(/_{2,}/g, () => target) : text;
+  }
+  function correctionText(value) {
+    return String(value == null ? '' : value)
+      .normalize('NFKC')
+      .replace(/[‘’]/g, "'")
+      .trim()
+      .replace(/\s+/g, ' ')
+      .replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, '$1')
+      .replace(/\s*([;,、:/])\s*/g, '$1')
+      .toLowerCase();
+  }
+  function revealedChoice(q) {
+    if (!(q.correction_required || q.correction) || q.revealed_answer == null) return null;
+    const revealed = correctionText(q.revealed_answer),
+      matching = options(q).filter(
+        (item) => correctionText(item.label) === revealed ||
+          correctionText(displayAnswer(q, item.label)) === revealed,
+      );
+    // A normalization collision must not silently choose the first option.
+    return matching.length === 1 ? matching[0] : null;
+  }
+  function matchesCollocationAlternative(value, displayed) {
+    const pattern = correctionText(displayed), answer = correctionText(value);
+    if (pattern.length > 512 || answer.length > 512) return false;
+    const expected = pattern.split(' '), actual = answer.split(' ');
+    if (expected.length > 32 || expected.length !== actual.length) return false;
+    // Match each displayed slash token independently: linear work, with no
+    // Cartesian expansion and no arbitrary substring/target-word acceptance.
+    return expected.every((token, index) => token.split('/').includes(actual[index]));
+  }
   function correctionValue(q, text) {
     const value = String(text || '').trim();
-    if (mode(q) !== 'context_choice') return value;
+    if (!value || mode(q) !== 'context_choice') return value;
+    const correct = revealedChoice(q);
+    if (collocationTarget(q)) {
+      if (!correct) return value;
+      const displayed = displayAnswer(q, correct.label),
+        accepted = [collocationTarget(q), correct.label, displayed];
+      return accepted.some((answer) => correctionText(answer) === correctionText(value)) ||
+        matchesCollocationAlternative(value, displayed)
+        ? String(correct.id)
+        : value;
+    }
+    if (correct && correctionText(correct.label) === correctionText(value))
+      return String(correct.id);
     const option = options(q).find((item) => String(item.label).trim() === value);
     return option ? String(option.id) : value;
   }
@@ -268,6 +322,8 @@
     choice,
     options,
     answerValue,
+    collocationTarget,
+    displayAnswer,
     correctionValue,
     sameQuestion,
     position,

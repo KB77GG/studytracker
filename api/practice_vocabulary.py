@@ -13,6 +13,7 @@ from models import VocabularyLearningQuestion, db
 from services import vocabulary_autonomous_review as review
 from services import vocabulary_group_learning as learning
 from services.practice_student_identity import PracticeIdentityError, resolve_practice_student
+from services.practice_vocabulary_recovery import group_correction_feedback, recover_correction
 from services.practice_vocabulary_web import (
     PracticeVocabularyError,
     answer_feedback,
@@ -184,6 +185,13 @@ def sync(task_id):
     return _reply(sync_state(g.practice_student, g.practice_task, _payload("attempt_id")))
 
 
+@practice_vocabulary_bp.post(API + "/recover")
+def recover(task_id):
+    # This authenticated POST only reads saved feedback; it never claims,
+    # advances, settles or creates a learning/review session.
+    return jsonify(recover_correction(g.practice_student, g.practice_task, g.practice_payload))
+
+
 @practice_vocabulary_bp.post(API + "/familiarity")
 def familiarity(task_id):
     result = learning.mark_familiarity_viewed(
@@ -227,13 +235,7 @@ def corrections(task_id):
         VocabularyLearningQuestion,
         int(payload.get("learning_question_id") or payload.get("queue_item_id")),
     )
-    feedback = {key: value for key, value in result.items() if key.startswith("correction_")}
-    feedback.update(
-        is_correct=bool(result.get("correction_is_correct")),
-        student_answer=question.correction_answer,
-        idempotent=bool(result.get("correction_idempotent")),
-        answer_feedback=answer_feedback(question.word, question),
-    )
+    feedback = group_correction_feedback(question, result)
     response = flow_envelope(g.practice_student, g.practice_task, result)
     response.update(stage="feedback", feedback=feedback)
     return _reply(response)

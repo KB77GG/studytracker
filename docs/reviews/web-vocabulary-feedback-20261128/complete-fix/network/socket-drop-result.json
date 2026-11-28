@@ -1,0 +1,194 @@
+{
+  "success": true,
+  "started_at": "2026-11-28T04:29:11.912Z",
+  "finished_at": "2026-11-28T04:29:13.127Z",
+  "source_sha256": {
+    "static/js/practice_vocabulary_core.js": "1630a73ba5bfcaaf3e8998bf76f0a38875db179f81cef043aab096560650d981",
+    "static/js/practice_vocabulary_transport.js": "9800498ecc67d2460f3b95cb77d6a6b7e2e4a97d2ca36a74e23fd0ecd5f20e0b",
+    "static/js/practice_vocabulary_timing.js": "998c094c2e61b58a5b9922c292ae96d18123010a2bcca50a976ed52c283e7227",
+    "static/js/practice_vocabulary_recovery.js": "2df797547ba69a2a2408743903c8c1c4e542f224f77ada6b34490c2f8943e9fc",
+    "static/js/practice_vocabulary_page.js": "15ef80b2193f4f14d4f355a1724455a9fd76022618fec258aa4376b0823c10c0"
+  },
+  "scope": "Node controller + real Core/Page/Client/Recovery + HTTP socket drops + synthetic SQLite. No browser/UI automation.",
+  "checks": {
+    "physical_dropped_responses": 2,
+    "correction_count_after_retries": 2,
+    "first_answer_stays_incorrect": true,
+    "formal_records_added": 1,
+    "original_question_feedback_recovered": true,
+    "full_correct_answer": "intensive training/care/study",
+    "feedback_survives_second_reload": true,
+    "settlement_before_continue": 0,
+    "settlement_requests_after_explicit_continue": 1,
+    "result_refresh_does_not_resettle": true
+  },
+  "trace": [
+    {
+      "method": "GET",
+      "path": "/__qa/start/drop",
+      "status": 302
+    },
+    {
+      "method": "GET",
+      "path": "/practice/vocabulary/tasks/3",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/__qa/stats",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/practice/vocabulary/tasks/3/state",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/sync",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/answers",
+      "attempt_id": "vocabulary-group:3:first:2",
+      "answer": "option_48ec1a21b801b52a",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/__qa/stats",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/sync",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/corrections",
+      "attempt_id": "vocabulary-group:3:correction:2:first:1",
+      "answer": "intensiv",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/sync",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/corrections",
+      "attempt_id": "vocabulary-group:3:correction:2:first:2",
+      "answer": "inntensive",
+      "network_error": "UND_ERR_SOCKET"
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/corrections",
+      "attempt_id": "vocabulary-group:3:correction:2:first:2",
+      "answer": "inntensive",
+      "network_error": "UND_ERR_SOCKET"
+    },
+    {
+      "method": "GET",
+      "path": "/__qa/stats",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/practice/vocabulary/tasks/3/state",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/recover",
+      "attempt_id": "vocabulary-group:3:correction:2:first:2",
+      "answer": "inntensive",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/practice/vocabulary/tasks/3/state",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/sync",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/practice/vocabulary/tasks/3/settle",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/__qa/stats",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/practice/vocabulary/tasks/3/state",
+      "status": 200
+    }
+  ],
+  "transitions": [
+    {
+      "state": "question",
+      "question": 2,
+      "exhausted": false
+    },
+    {
+      "state": "feedback",
+      "question": 2,
+      "exhausted": false,
+      "displayed_answer": "intensive training/care/study"
+    },
+    {
+      "state": "correction",
+      "question": 2,
+      "exhausted": false
+    },
+    {
+      "state": "correction",
+      "question": 2,
+      "exhausted": false
+    },
+    {
+      "state": "correction",
+      "question": 2,
+      "exhausted": false
+    },
+    {
+      "state": "save_failed",
+      "question": 2,
+      "exhausted": false
+    },
+    {
+      "state": "feedback",
+      "question": 2,
+      "exhausted": true,
+      "displayed_answer": "intensive training/care/study"
+    },
+    {
+      "state": "feedback",
+      "question": 2,
+      "exhausted": true,
+      "displayed_answer": "intensive training/care/study"
+    },
+    {
+      "state": "settling",
+      "exhausted": false
+    },
+    {
+      "state": "result",
+      "exhausted": false
+    },
+    {
+      "state": "result",
+      "exhausted": false
+    }
+  ]
+}

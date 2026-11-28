@@ -2,6 +2,7 @@
 
 import json
 import re
+import unicodedata
 
 _PART_OF_SPEECH_TAG = r"(?:n|v|vt|vi|adj|adv|prep|conj|pron|phr|num|det|art|aux|int|interj|modal)"
 _PART_OF_SPEECH_PREFIX_RE = re.compile(
@@ -178,31 +179,87 @@ def is_english_answer_correct(answer, canonical, accepted_answers=None):
 
 
 def normalize_chinese_answer(value):
-    text = str(value or "").strip().lower()
+    text = unicodedata.normalize("NFKC", str(value or "")).strip().lower()
     text = strip_part_of_speech_prefix(text)
     text = re.sub(r"[()（）【】\[\]「」『』\"'`]", "", text)
-    text = re.sub(r"[，,。.!！？?：:\s]", "", text)
+    # Explicit meaning separators remain boundaries, including when a keyboard
+    # supplies half-width punctuation. Never erase them into a substring match.
+    text = re.sub(r"[，,；;、/\r\n]+", ";", text)
+    text = re.sub(r"[。.!！？?：:\s]", "", text)
     return text
 
 
-def is_chinese_answer_correct(answer, translation):
-    normalized = normalize_chinese_answer(answer)
-    if not normalized:
-        return False
-    source = str(translation or "").replace("\r", "").replace("\n", "；")
-    variants = {
-        normalize_chinese_answer(part)
-        for part in re.split(r"\s*(?:[；;、/]|,(?=[\u4e00-\u9fff]))\s*", source)
-    }
-    variants.discard("")
-    full = normalize_chinese_answer(source)
-    if full:
-        variants.add(full)
-    return any(
-        normalized == variant
-        or (len(normalized) >= 2 and (normalized in variant or variant in normalized))
-        for variant in variants
-    )
+def _chinese_meanings(value, *, reference=False):
+    source = unicodedata.normalize("NFKC", str(value or ""))
+    source = strip_part_of_speech_prefix(source.strip())
+    # Commas/slashes inside explanations are not independent accepted meanings.
+    closes = {"(": ")", "[": "]", "【": "】", "「": "」", "『": "』"}
+    stack, parts, start = [], [], 0
+    for index, char in enumerate(source):
+        if char in closes:
+            stack.append(closes[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+        elif not stack and char in ",，;；、/\r\n":
+            parts.append(source[start:index])
+            start = index + 1
+    parts.append(source[start:])
+    variants = set()
+    for part in parts:
+        normalized = normalize_chinese_answer(part)
+        if normalized:
+            variants.add(normalized)
+        if reference:
+            # A catalog's explicit example is optional; semantic qualifiers
+            # such as (不) remain. Do not strip students' arbitrary additions.
+            main = re.sub(r"\(\s*(?:例如|比如|譬如|如|例\s*[:：])[^()]*\)", "", part)
+            normalized = normalize_chinese_answer(main)
+            if normalized:
+                variants.add(normalized)
+    return variants
+
+
+def _chinese_choice_label(value):
+    # The choice builder collapses catalog whitespace before freezing labels.
+    # Match that display contract without weakening free-text meaning borders.
+    return normalize_chinese_answer(" ".join(str(value or "").split()))
+
+
+def is_chinese_answer_correct(answer, translation, *, options=None, choice=False):
+    """Match explicit complete meanings, or one frozen multiple-choice label.
+
+    Free text may supply any listed meaning or a list of listed meanings. Extra
+    prose, negation, and unlisted meanings are not inferred from containment.
+    Old clients submit choice labels; newer callers may submit the frozen ID.
+    Neither is allowed to select a wrong label that merely contains the answer.
+    Old snapshots with no choices retain the explicit-meaning text contract.
+    """
+    if options:
+        raw = str(answer or "").strip()
+        selected = next(
+            (row for row in options if row.get("id") is not None and str(row["id"]) == raw),
+            None,
+        )
+        if selected is None:
+            selected = next(
+                (row for row in options
+                 if _chinese_choice_label(row.get("label")) == _chinese_choice_label(raw)),
+                None,
+            )
+        if selected is None:
+            return False
+        normalized = _chinese_choice_label(selected.get("label"))
+        return bool(normalized) and normalized == _chinese_choice_label(translation)
+    if choice:
+        # Older listening snapshots have no frozen options. Their presenters
+        # synthesize labels using the same whitespace folding as the builder.
+        # Accept only that whole-label alias, never a contained substring.
+        normalized = _chinese_choice_label(answer)
+        if normalized and normalized == _chinese_choice_label(translation):
+            return True
+    supplied = _chinese_meanings(answer)
+    expected = _chinese_meanings(translation, reference=True)
+    return bool(supplied) and supplied.issubset(expected)
 
 
 def serialize_answer_variants(value):

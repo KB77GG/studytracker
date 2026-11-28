@@ -1,0 +1,734 @@
+{
+  "matrix": [
+    {
+      "name": "meaning_recall/reading",
+      "mode": "en_to_zh",
+      "kind": "meaning_recall",
+      "revealed": "密集的",
+      "first_wire": "密集的",
+      "correction_wire": "密集的",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 200
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 200
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 200
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 200
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "form_recall/writing",
+      "mode": "zh_to_en",
+      "kind": "form_recall",
+      "revealed": "intensive",
+      "first_wire": "intensive",
+      "correction_wire": "intensive",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "audio_form_recall/listening",
+      "mode": "audio_to_en",
+      "kind": "audio_form_recall",
+      "revealed": "intensive",
+      "first_wire": "intensive",
+      "correction_wire": "intensive",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "meaning_recall/listening",
+      "mode": "audio_to_zh",
+      "kind": "meaning_recall",
+      "revealed": "密集的",
+      "first_wire": "密集的",
+      "correction_wire": "密集的",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 200
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 200
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "meaning_choice",
+      "mode": "context_choice",
+      "kind": "meaning_choice",
+      "revealed": "密集的",
+      "first_wire": "option_a1030274d4ec1556",
+      "correction_wire": "option_a1030274d4ec1556",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 200
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 200
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "collocation_choice",
+      "mode": "context_choice",
+      "kind": "collocation_choice",
+      "revealed": "intensive training/care/study",
+      "first_wire": "option_ee94ac6e4a091072",
+      "correction_wire": "option_ee94ac6e4a091072",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 200
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 200
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "example_fill",
+      "mode": "context_fill",
+      "kind": "example_fill",
+      "revealed": "intensive",
+      "first_wire": "intensive",
+      "correction_wire": "intensive",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "collocation_fill",
+      "mode": "context_fill",
+      "kind": "collocation_fill",
+      "revealed": "intensive",
+      "first_wire": "intensive",
+      "correction_wire": "intensive",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "synonym/meaning_recall",
+      "mode": "context_fill",
+      "kind": "synonym_recall",
+      "revealed": "take part in",
+      "first_wire": "take part in",
+      "correction_wire": "take part in",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "synonym/form_recall",
+      "mode": "context_fill",
+      "kind": "synonym_recall",
+      "revealed": "participate",
+      "first_wire": "participate",
+      "correction_wire": "participate",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "numeric/25",
+      "mode": "audio_to_en",
+      "kind": "audio_form_recall",
+      "revealed": "25",
+      "first_wire": "25",
+      "correction_wire": "25",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "numeric/12:30",
+      "mode": "audio_to_en",
+      "kind": "audio_form_recall",
+      "revealed": "12:30",
+      "first_wire": "12:30",
+      "correction_wire": "12:30",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "numeric/15 March",
+      "mode": "audio_to_en",
+      "kind": "audio_form_recall",
+      "revealed": "15 March",
+      "first_wire": "15 March",
+      "correction_wire": "15 March",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "numeric/AB12 3CD",
+      "mode": "audio_to_en",
+      "kind": "audio_form_recall",
+      "revealed": "ab12 3cd",
+      "first_wire": "ab12 3cd",
+      "correction_wire": "ab12 3cd",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": 100
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 100
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 100
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "meaning_choice/inflected-target",
+      "mode": "context_choice",
+      "kind": "meaning_choice",
+      "revealed": "跑",
+      "first_wire": "option_3c5a6ec8e17b3d17",
+      "correction_wire": "option_3c5a6ec8e17b3d17",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 200
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 200
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    },
+    {
+      "name": "meaning_choice/missing-target",
+      "mode": "context_choice",
+      "kind": "meaning_choice",
+      "revealed": "银行",
+      "first_wire": "option_2b69efd62f0c05ba",
+      "correction_wire": "option_2b69efd62f0c05ba",
+      "render": [
+        {
+          "state": "question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "review_question",
+          "shown_correct": false,
+          "input_max": null
+        },
+        {
+          "state": "feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "review_feedback",
+          "shown_correct": true,
+          "input_max": null
+        },
+        {
+          "state": "correction",
+          "shown_correct": true,
+          "input_max": 200
+        },
+        {
+          "state": "review_correction",
+          "shown_correct": true,
+          "input_max": 200
+        }
+      ],
+      "copy_displayed_answer_passes": true,
+      "first_correct_transport_passes": true
+    }
+  ],
+  "boundary": [
+    {
+      "text": "intensive",
+      "wire": "option_ee94ac6e4a091072",
+      "passes": true
+    },
+    {
+      "text": "intensive training/care/study",
+      "wire": "option_ee94ac6e4a091072",
+      "passes": true
+    },
+    {
+      "text": "intensive training",
+      "wire": "intensive training",
+      "passes": false
+    },
+    {
+      "text": "intensive care",
+      "wire": "intensive care",
+      "passes": false
+    },
+    {
+      "text": "intensive study",
+      "wire": "intensive study",
+      "passes": false
+    }
+  ],
+  "missingTargets": [
+    {
+      "state": "question",
+      "target": "run",
+      "sentence": "She ran to the station yesterday.",
+      "rendered_text": "语境选择She ran to the station yesterday.根据句意选择目标词在此处的正确词义1惩罚；处罚2跑3肖像4清除",
+      "target_visible": false
+    },
+    {
+      "state": "review_question",
+      "target": "run",
+      "sentence": "She ran to the station yesterday.",
+      "rendered_text": "语境选择She ran to the station yesterday.根据句意选择目标词在此处的正确词义1惩罚；处罚2跑3肖像4清除",
+      "target_visible": false
+    },
+    {
+      "state": "question",
+      "target": "bank",
+      "sentence": "She ran to the station yesterday.",
+      "rendered_text": "语境选择She ran to the station yesterday.根据句意选择目标词在此处的正确词义1清除2密集的3肖像4银行",
+      "target_visible": false
+    },
+    {
+      "state": "review_question",
+      "target": "bank",
+      "sentence": "She ran to the station yesterday.",
+      "rendered_text": "语境选择She ran to the station yesterday.根据句意选择目标词在此处的正确词义1清除2密集的3肖像4银行",
+      "target_visible": false
+    }
+  ],
+  "note": "Synthetic HTML tree and actual domain generator/grader only; no browser/device or production catalog audit."
+}
