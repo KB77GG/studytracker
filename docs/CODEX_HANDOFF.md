@@ -1,5 +1,9 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-11-28 — 词汇修复已整合最新main，本地回归通过，待分支CI
+
+产品提交9d1387d3，整合origin/main@b71c85b3，仅两交接冲突保留双方，CI自动合并且双方测试保留；13产品及5测试SHA未变。双Python各652+20+69+27、Node243/退出9、12静态通过，生产预检17/17业务695f84d6且开关仍开启。新release runner按CI UTC运行、导航按原私有SQLite入口运行；首轮错误混用runner/本地时区失败日志保留，未改产品或断言迁就测试。当前准备提交合并推分支CI，尚未部署词汇补丁；用户已授权部署，新增中文容错暂停。证据在docs/reviews/web-vocabulary-feedback-20261128/release。
+
 ## 2026-11-28 — 已获词汇反馈修复部署授权，暂停新增释义容错
 
 用户“把修好的先上线”明确授权本修复提交、推送及部署。已停止新增中文尾字/同义表达容错探索，19项产品/测试/CI源SHA仍与complete-fix最终验证一致；当前仍采用完整已列义项判分，已向用户明确说明“合理/合理的”暂未放宽。后续不把未实现容错说成已上线。正在当前隔离反馈树整合最新origin/main@b71c85b3（批2已发布），先本地复验与分支CI，通过再main标准部署。此条写入时尚未提交/推送/部署；线上最后独立批2记录为695f84d6，待本轮只读预检。未动历史学习记录/开关/小程序。最终发布结果将在本节之前更新。
@@ -42,6 +46,17 @@
 - **限制/下一步**：修复仍仅本机、未commit/push，线上尚有旧行为。待用户授权发布后核最新main/manifest→提交该分支CI→标准合main部署，保持现有flag=true；不要自动改旧学习记录或混入并行批2。回包丢失后整页刷新仍可能按旧恢复逻辑前进，本次不是跨刷新持久反馈门禁；IME/真设备未新增通过项。
 
 - **本树**：`/private/tmp/studytracker-web-vocabulary-feedback-20261128` / `codex/web-vocabulary-feedback-20261128@9c211ee807fa1084017cbf8e8a05c1c9fe95de77`；开工clean；本轮8M（5产品/1Node测试/2交接）、2顶层U（新Python测试/报告），0staged。
+
+## 2026-11-28 — 网页刷题第二批导航已部署
+
+- **授权与发布**：用户明确允许修复后直接部署；产品提交`9bf0cf7a677bf95d13039cc43732fd219b66cd72`，随后仅测试契约适配提交`695f84d68d2d29657ee9526918ab0365e21eaefa`已commit/push任务分支及main（普通fast-forward）。生产业务HEAD为后者，2026-11-28 12:23:20 CST启动。本次收尾证据/交接另以skip-ci文档提交同步main及任务分支，不重复部署；最终文档HEAD请用git核对，生产保持上述已验业务SHA。
+- **实施树/源树**：`/private/tmp/studytracker-practice-web-batch2-20261128` / `codex/practice-web-batch2-20261128`，基线`9c211ee807fa1084017cbf8e8a05c1c9fe95de77`，开工clean。15产品与测试/CI/flows/复现工具29项清单见release/source-manifest.json；新header、新导航测试和批2证据已随代码提交。收尾两交接及报告/CI/生产JSON通过独立skip-ci文档提交同步，最终应clean。旧资料树`/Users/zhouxin/Desktop/studytracker`仍main@6ded77d24586327ad94e151e172ae4811b4a2eed，原8M/27顶层U/0staged保持；仅更新其两份交接，业务文件未覆盖，未在此树pull/切分支/提交。
+- **完成范围**：依第二批#6/#9/#12/#18，共享顶栏、品牌与唯一来源返回、冲刺多层父级/重访环路、精听去重复任务与记录、页面h1/title；学生/课堂/教师权限与入口保留。独审修复家长未确认孩子时不误标为学生、已确认显示孩子。未改判分/计时/保存主体、数据库模型或第三批视觉方案。保护235文件及8项逐字对照通过，含shell init到EOF、精听宏/进度管理脚本。
+- **本地验证**：双Python3.13/原生3.10各85/85；扩展冲刺/写作/模考/完整性66/66；Node207/207及退出探针9/9；CI旧精听任务断言适配后同CI组合94/94、pytest日期门禁20/20、原生3.10契约5/5。Python主runner临时SQLite、无.env/app.db/network0；原生3.10无兼容别名。精确argv、退出码、日志见release/python-commands.json、extra-commands.json、ci-contract-fix-commands.json；本机解释器分别为旧资料树`.venv/bin/python`与`tmp/web-vocab-py310-20261126/bin/python`。静态范围39/39（14Jinja/4JS）、定向Ruff、29源/15产品SHA和最终补丁基线apply --check通过。复现命令及最新版161334字节patch在release/README.md，父目录旧patch/manifest/tar明确仅历史。
+- **浏览器**：获本机监听/Chromium权限后复用原审计flows.js，最终44/44、22张1440/390截图，8张独审；身份/教师、页面/浏览器返回、冲刺多层与无循环、目录无横溢通过。首轮异步任务等待/折叠条目与缺热榜资源失败保留；仅fixture以醒目标识提供阅读冲刺合成导航入口，未改产品/seed/真实热榜。5116服务已停止、lsof无监听，5055未动。
+- **CI**：[首次46105985596](https://github.com/KB77GG/studytracker/actions/runs/46105985596)一条旧精听列表状态断言失败，未因此部署；将断言迁到实际承接任务的练习中心并保留所有日期门禁检查后，[分支46106789381](https://github.com/KB77GG/studytracker/actions/runs/46106789381) overall success，test/account-provisioning/task-planner全成功。[Deploy46107250763](https://github.com/KB77GG/studytracker/actions/runs/46107250763) success；[mainCI46107250772](https://github.com/KB77GG/studytracker/actions/runs/46107250772)同SHA overall success、三个业务作业均成功。既有advisory lint failure仍披露，未称全仓lint干净。
+- **生产后验**：只读SSH探针`release/verify_production.py`实际命令见production-postdeploy-command.json；不import app/模型、不读学生库/环境secret、不POST。43/43通过，HEAD匹配/tracked clean/active-running/NRestarts0/实际1worker，gunicorn配置gthread6/5002保持；回环与公网10目录结构、写作匿名跳转、登录/后台门禁/健康通过，15产品及公网practice_shell.js SHA一致。词汇此前已开启，本轮匿名page/state保持401 identity_missing/no-store，此事实覆盖11/27更早默认关闭记录，未改开关。无本次schema变更、人工学生记录写入或小程序上传/提审/发布。
+- **边界与下一步**：未验Safari、原生zoom/IME、微信真机、真实登录后师生UI、当前热榜内容和真实音频/CDN；合成Chromium不是这些项目的验收。本批线上已生效，可从main获取完整代码及报告；后续任务fresh main隔离开发，不在旧脏树套旧补丁，第三批需另定范围。
 
 ## 2026-11-27 — 词汇默认关闭与刷题批1已联合部署
 

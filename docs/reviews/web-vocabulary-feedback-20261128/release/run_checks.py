@@ -23,20 +23,23 @@ else:
     python = '/Users/zhouxin/Desktop/studytracker/.venv/bin/python' if mode == 'py313' else '/Users/zhouxin/Desktop/studytracker/tmp/web-vocab-py310-20261126/bin/python'
     modules = json.loads((V / 'py313-commands.json').read_text())[0]['argv'][3:-1]
     modules.extend(['tests.test_practice_vocabulary_feedback', 'tests.test_practice_vocabulary_recovery', 'tests.test_vocabulary_answer_contracts', 'tests.test_dictation_answers', 'tests.test_classroom_vocabulary', 'tests.test_classroom_vocabulary_learning'])
-    modules.extend(['tests.test_practice_navigation_batch2', 'tests.test_dictation_review'])
     modules = list(dict.fromkeys(modules))
     prefix = [python, '-m', 'unittest'] if mode == 'py313' else [python, str(ROOT / 'docs/reviews/web-vocabulary-task-page-20261126/run_compat_tests.py')]
     batch = json.loads((B / 'validation/python-regression-commands.json').read_text())[0]['argv'][2:]
+    batch.append('tests.test_practice_navigation_batch2')
     commands = [[*prefix, *modules], [python, '-m', 'pytest', 'tests/test_task_date_gate.py', '-q'],
-                [python, str(B / 'run_tests.py'), *batch]]
+                [python, str(B / 'run_tests.py'), *batch],
+                [python, '-m', 'unittest', 'tests.test_dictation_review']]
+environment = os.environ.copy()
+environment['TZ'] = 'UTC'  # Match CI; naive datetimes in legacy tests represent UTC.
 results = []
 for index, argv in enumerate(commands):
     log = OUT / f'{mode}-{index+1}.log'
     start = time.monotonic()
     with log.open('w') as output:
-        result = subprocess.run(argv, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, env=os.environ.copy())
+        result = subprocess.run(argv, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, env=environment)
     row = {'argv': argv, 'cwd': str(ROOT), 'returncode': result.returncode,
-           'seconds': round(time.monotonic()-start, 3), 'log': log.name}
+           'seconds': round(time.monotonic()-start, 3), 'log': log.name, 'environment': {'TZ': 'UTC'}}
     results.append(row)
     (OUT / f'{mode}-commands.json').write_text(json.dumps(results, indent=2)+'\n')
     print(json.dumps(row), flush=True)

@@ -1,0 +1,105 @@
+{
+  "root": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+  "branch": "codex/web-vocabulary-feedback-20261128",
+  "base": "9c211ee807fa1084017cbf8e8a05c1c9fe95de77",
+  "origin_main": "b71c85b3aa39eb5065c0e285c14b810c219e1bef",
+  "product_count": 13,
+  "test_count": 5,
+  "files": [
+    {
+      "path": "api/practice_vocabulary.py",
+      "sha256": "cadf70f7f9ee3145997b8ff364f44586b1b5f909ae4c69ce73b323db0718d631",
+      "kind": "product"
+    },
+    {
+      "path": "dictation_answers.py",
+      "sha256": "3cd00bbc666529a6ccc952925def9ce4d165b7bc888a53bf98f03cb548474cbc",
+      "kind": "product"
+    },
+    {
+      "path": "services/practice_vocabulary_web.py",
+      "sha256": "69c67bdc08ba9e91e606a11a9d33be7568dcbfcefb4c8d2d8de249ebb278b629",
+      "kind": "product"
+    },
+    {
+      "path": "services/practice_vocabulary_recovery.py",
+      "sha256": "b7574cd7dede30835007088a4cfbe5620fbf0fb4240d9cbe28c977d0a1658c99",
+      "kind": "product"
+    },
+    {
+      "path": "services/vocabulary_group_learning.py",
+      "sha256": "e28302fbdae859de519b389790e7806750bd3fd8e8cc48c67417e52049d1c777",
+      "kind": "product"
+    },
+    {
+      "path": "services/vocabulary_autonomous_review.py",
+      "sha256": "fe9b64233a4cc63682d9b5ac10f5574adfeca5f73f3073a6f51c4cc2485b6a69",
+      "kind": "product"
+    },
+    {
+      "path": "services/vocabulary_mastery.py",
+      "sha256": "232416232874db4b16bf3beec87634d0eea7a0c6d14fe3397924c656ebe4f97e",
+      "kind": "product"
+    },
+    {
+      "path": "static/js/practice_vocabulary_core.js",
+      "sha256": "1630a73ba5bfcaaf3e8998bf76f0a38875db179f81cef043aab096560650d981",
+      "kind": "product"
+    },
+    {
+      "path": "static/js/practice_vocabulary_page.js",
+      "sha256": "15ef80b2193f4f14d4f355a1724455a9fd76022618fec258aa4376b0823c10c0",
+      "kind": "product"
+    },
+    {
+      "path": "static/js/practice_vocabulary_recovery.js",
+      "sha256": "2df797547ba69a2a2408743903c8c1c4e542f224f77ada6b34490c2f8943e9fc",
+      "kind": "product"
+    },
+    {
+      "path": "static/js/practice_vocabulary_render.js",
+      "sha256": "350c9ba3a39b4fe61858e5038509bf2468b541c2a2cfe6f322ea7fbd1e334584",
+      "kind": "product"
+    },
+    {
+      "path": "static/js/practice_vocabulary_render_details.js",
+      "sha256": "3fde71462c59fc2eb2d48fd31087affd2e07f01b3ad74bc76163a0e21c078710",
+      "kind": "product"
+    },
+    {
+      "path": "static/js/practice_vocabulary_transport.js",
+      "sha256": "9800498ecc67d2460f3b95cb77d6a6b7e2e4a97d2ca36a74e23fd0ecd5f20e0b",
+      "kind": "product"
+    },
+    {
+      "path": "tests/test_practice_vocabulary_core.js",
+      "sha256": "bb5685fc1748a0ef61f25dd0ea8eac3b122abccc88fa23b6a4e5b6cd1696c697",
+      "kind": "test"
+    },
+    {
+      "path": "tests/test_practice_vocabulary_answer_contracts.js",
+      "sha256": "ee49dcb6ea5661bef215b29313e434138c34df4f7d10d72dabb6060820134b1f",
+      "kind": "test"
+    },
+    {
+      "path": "tests/test_practice_vocabulary_feedback.py",
+      "sha256": "cac0d877c3417945d3c7f6fece72035de4b1cd5581796ef9a289e690b5328f41",
+      "kind": "test"
+    },
+    {
+      "path": "tests/test_practice_vocabulary_recovery.py",
+      "sha256": "7b680485f1175e72aab28b768c917fa7f6ed7014d6c7c846a184fbfcdf2c76bb",
+      "kind": "test"
+    },
+    {
+      "path": "tests/test_vocabulary_answer_contracts.py",
+      "sha256": "a297fb8c97cece84c4130705ded4707c39673f916437b298746ba6fced69b398",
+      "kind": "test"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "e856545dde0680611f40865684477ca46fc962535c080becc318d5fe003d6e92",
+      "kind": "ci"
+    }
+  ]
+}
