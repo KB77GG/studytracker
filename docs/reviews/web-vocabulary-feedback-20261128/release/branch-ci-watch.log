@@ -1,0 +1,1760 @@
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push less than a minute ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* task-planner (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  * Test scheduled assignment transactions and resources
+  * Test planner client behavior
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  * Test practice center and reading study entry with isolated data
+  * Test classroom vocabulary import and student learning
+  * Test vocabulary entry performance and review eligibility
+  * Test default-off vocabulary error policy and enrollment boundaries
+  * Test web vocabulary identity, shared settlement and task integration
+  * Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+test: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 1 minute ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* task-planner (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  * Test scheduled assignment transactions and resources
+  * Test planner client behavior
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  * Test vocabulary entry performance and review eligibility
+  * Test default-off vocabulary error policy and enrollment boundaries
+  * Test web vocabulary identity, shared settlement and task integration
+  * Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+test: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 1 minute ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* task-planner (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  * Test scheduled assignment transactions and resources
+  * Test planner client behavior
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  * Test vocabulary entry performance and review eligibility
+  * Test default-off vocabulary error policy and enrollment boundaries
+  * Test web vocabulary identity, shared settlement and task integration
+  * Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+test: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 1 minute ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* task-planner (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  * Test scheduled assignment transactions and resources
+  * Test planner client behavior
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  * Test vocabulary entry performance and review eligibility
+  * Test default-off vocabulary error policy and enrollment boundaries
+  * Test web vocabulary identity, shared settlement and task integration
+  * Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+test: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 2 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* task-planner (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  * Test scheduled assignment transactions and resources
+  * Test planner client behavior
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  * Test default-off vocabulary error policy and enrollment boundaries
+  * Test web vocabulary identity, shared settlement and task integration
+  * Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+test: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 2 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* task-planner (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  * Test scheduled assignment transactions and resources
+  * Test planner client behavior
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  * Test default-off vocabulary error policy and enrollment boundaries
+  * Test web vocabulary identity, shared settlement and task integration
+  * Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+test: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 3 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* task-planner (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  * Test scheduled assignment transactions and resources
+  * Test planner client behavior
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  ✓ Test default-off vocabulary error policy and enrollment boundaries
+  * Test web vocabulary identity, shared settlement and task integration
+  * Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+test: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 3 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* task-planner (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  * Test scheduled assignment transactions and resources
+  * Test planner client behavior
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  ✓ Test default-off vocabulary error policy and enrollment boundaries
+  * Test web vocabulary identity, shared settlement and task integration
+  * Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+test: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 3 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* task-planner (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  * Test scheduled assignment transactions and resources
+  * Test planner client behavior
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  ✓ Test default-off vocabulary error policy and enrollment boundaries
+  ✓ Test web vocabulary identity, shared settlement and task integration
+  * Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+test: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 4 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ task-planner in 3m47s (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  ✓ Test scheduled assignment transactions and resources
+  ✓ Test planner client behavior
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  ✓ Test default-off vocabulary error policy and enrollment boundaries
+  ✓ Test web vocabulary identity, shared settlement and task integration
+  ✓ Test pilot graduation checkpoints, migration, metrics and bounded request work
+  * Test verified small-class homework recipients and assignments
+  * Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+task-planner: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 4 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ task-planner in 3m47s (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  ✓ Test scheduled assignment transactions and resources
+  ✓ Test planner client behavior
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  ✓ Test default-off vocabulary error policy and enrollment boundaries
+  ✓ Test web vocabulary identity, shared settlement and task integration
+  ✓ Test pilot graduation checkpoints, migration, metrics and bounded request work
+  ✓ Test verified small-class homework recipients and assignments
+  ✓ Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+task-planner: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 4 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ task-planner in 3m47s (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  ✓ Test scheduled assignment transactions and resources
+  ✓ Test planner client behavior
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  ✓ Test default-off vocabulary error policy and enrollment boundaries
+  ✓ Test web vocabulary identity, shared settlement and task integration
+  ✓ Test pilot graduation checkpoints, migration, metrics and bounded request work
+  ✓ Test verified small-class homework recipients and assignments
+  ✓ Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+task-planner: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 5 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ task-planner in 3m47s (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  ✓ Test scheduled assignment transactions and resources
+  ✓ Test planner client behavior
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  ✓ Test default-off vocabulary error policy and enrollment boundaries
+  ✓ Test web vocabulary identity, shared settlement and task integration
+  ✓ Test pilot graduation checkpoints, migration, metrics and bounded request work
+  ✓ Test verified small-class homework recipients and assignments
+  ✓ Test submitted mock paper review access and saved results
+  * Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+task-planner: .github#2
+
+Refreshing run status every 20 seconds. Press Ctrl+C to quit.
+
+* codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 5 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ task-planner in 3m47s (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  ✓ Test scheduled assignment transactions and resources
+  ✓ Test planner client behavior
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* account-provisioning (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  ✓ Test default-off vocabulary error policy and enrollment boundaries
+  ✓ Test web vocabulary identity, shared settlement and task integration
+  ✓ Test pilot graduation checkpoints, migration, metrics and bounded request work
+  ✓ Test verified small-class homework recipients and assignments
+  ✓ Test submitted mock paper review access and saved results
+  ✓ Test optional exam integrity and unchanged exam journeys
+  * Test recovery assistant and student journeys with isolated data
+  * Post Run actions/setup-node@v4
+  * Post Run actions/setup-python@v5
+  * Post Run actions/checkout@v4
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+task-planner: .github#2
+
+✓ codex/web-vocabulary-feedback-20261128 CI · 46161434783
+Triggered via push about 5 minutes ago
+
+JOBS
+X lint in 15s (ID 141029412285)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Install ruff
+  X Ruff check (advisory)
+  - Ruff format check (advisory)
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ task-planner in 3m47s (ID 141029412551)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install planner regression dependencies
+  ✓ Test scheduled assignment transactions and resources
+  ✓ Test planner client behavior
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ account-provisioning in 5m42s (ID 141029412596)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install account regression dependencies
+  ✓ Test sprint assignment and mock HTTP journeys
+  ✓ Test automatic student and parent accounts
+  ✓ Test practice center and reading study entry with isolated data
+  ✓ Test classroom vocabulary import and student learning
+  ✓ Test vocabulary entry performance and review eligibility
+  ✓ Test default-off vocabulary error policy and enrollment boundaries
+  ✓ Test web vocabulary identity, shared settlement and task integration
+  ✓ Test pilot graduation checkpoints, migration, metrics and bounded request work
+  ✓ Test verified small-class homework recipients and assignments
+  ✓ Test submitted mock paper review access and saved results
+  ✓ Test optional exam integrity and unchanged exam journeys
+  ✓ Test recovery assistant and student journeys with isolated data
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ test in 37s (ID 141029412619)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Install minimal deps
+  ✓ Run dependency-light unit tests
+  ✓ Guard legacy spelling correction queue
+  ✓ Test weekly exam sprint source and public pages
+  ✓ Sprint assignment and mock composition
+  ✓ Test current and historical student task lists
+  ✓ Test web vocabulary input, recovery and keyboard behavior
+  ✓ Test classroom vocabulary import client and assignment preset
+  ✓ Test teacher vocabulary load warning races
+  ✓ Test small-class homework client
+  ✓ Test optional exam guard fail-open behavior
+  ✓ Test Cambridge content and review delivery
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+lint: .github#2
+
+X add_student_saved_word_table.py:7:20: F401 `models.StudentSavedWord` imported but unused
+  help: Remove unused import: `models.StudentSavedWord`
+lint: add_student_saved_word_table.py#7
+
+X add_listening_tables.py:3:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_listening_tables.py#3
+
+X add_feedback_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_feedback_column.py#1
+
+X add_explanation_column.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_explanation_column.py#4
+
+X add_dictation_range_columns.py:2:24: F401 `sqlalchemy.text` imported but unused
+  help: Remove unused import: `sqlalchemy.text`
+lint: add_dictation_range_columns.py#2
+
+X add_dictation_range_columns.py:1:22: F401 `app.db` imported but unused
+  help: Remove unused import: `app.db`
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_range_columns.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_range_columns.py#1
+
+X add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_mode_column.py#1
+
+X add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_dictation_book_id.py#4
+
+X add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted
+  help: Organize imports
+lint: add_class_feedback_image.py#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+task-planner: .github#2
+

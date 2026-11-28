@@ -1,51 +1,15 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-11-28 — 词汇修复已整合最新main，本地回归通过，待分支CI
+## 2026-11-28 — 词汇反馈修复已部署，开关保持开启
 
-产品提交9d1387d3，整合origin/main@b71c85b3，仅两交接冲突保留双方，CI自动合并且双方测试保留；13产品及5测试SHA未变。双Python各652+20+69+27、Node243/退出9、12静态通过，生产预检17/17业务695f84d6且开关仍开启。新release runner按CI UTC运行、导航按原私有SQLite入口运行；首轮错误混用runner/本地时区失败日志保留，未改产品或断言迁就测试。当前准备提交合并推分支CI，尚未部署词汇补丁；用户已授权部署，新增中文容错暂停。证据在docs/reviews/web-vocabulary-feedback-20261128/release。
+- **授权/版本**：用户明确“把修好的先上线”；暂停新增中文尾字/同义表达容错，发布已验证的完整列义规则版本，事先已明确“合理/合理的”尚未放宽。产品9d1387d3，整合最新main b71c85b3后业务`f2ed254d11bfbcbcd56ca3d2ef9c178ed9013886`已commit/push任务分支及main，Deploy46162013488成功，2026-11-28 23:51:31 CST生产启动。收尾文档另以skip-ci同步两远端分支，不重复部署；最终文档HEAD用git核对，生产保持已验业务SHA。
+- **实施树/范围**：`/private/tmp/studytracker-web-vocabulary-feedback-20261128` / `codex/web-vocabulary-feedback-20261128`，原基线9c211ee8，开工继承局部修复8M/2U；完整13产品+5测试+1CI及全部既有反馈证据已提交推送。原答案留空/正确词误拒、G1反义包含误判、G2格式容错、D1合法搭配、D2目标词、F1旧结果说明/草稿、F2丢回包刷新反馈全部修复；零DML recover服务、Storage和新结算journal边界经独审。无模型/表/巨型app.py/miniprogram.py/微信前端修改，历史首答不重评。当前完整列义规则也影响共享后端的小程序中文输入，未承诺任意同义改写通过。
+- **整合验证**：13产品与5测试SHA与complete-fix最终版一致，只有CI合并保留双方；两交接冲突保留双方记录。`release/run_checks.py py313|py310|node`分别执行，两Python各652主回归+20日期+69刷题/导航+27旧听写全部通过；Node243、退出9、拼写guard通过。解释器为旧资料树`.venv/bin/python`与`tmp/web-vocab-py310-20261126/bin/python`，TZ=UTC同CI；3.10主套件有旧datetime.UTC兼容入口，之前新增23原生验证仍有效。12静态/19源SHA通过。首轮误将导航放普通runner导致缺表、非UTC旧测试日期偏移已保留失败并修测试运行入口，未改产品/断言。原始log/patch尾空格单列，不声称所有历史证据diff检查无警告。
+- **CI/生产**：分支CI46161434783 overall success、三个业务job成功；非阻断advisory lint失败披露。main CI46162013385同一SHA overall success、三个业务job全部成功。生产只读预检17/17、后验48/48：HEAD f2ed254d、tracked clean、active/running/NRestarts0、实际单worker、gthread6/5002，13产品及公网6JS SHA一致；词汇page/state匿名401 identity_missing/no-store，开关仍开启。未读学生库/会话、无生产POST/手工历史写入/配置改动，无小程序上传提审发布；正常部署重启由既有Actions脚本完成。
+- **证据/边界**：`docs/reviews/web-vocabulary-feedback-20261128/release/README.md`及*-commands.json/CI/生产JSON可跨机取得，原测试/审计为历史不混淆当前发布状态。真实HTTP物理丢回包验证已通过且产品SHA一致，不是浏览器实测；Chrome连接/锁屏未打开验收页，IME/原生缩放/手机互切仍未补。完全禁Storage整页刷新无本地receipt保证，组内被后续覆盖的旧订正不能凭空恢复。旧5117合成服务已停，其余服务未动。
+- **未提交/下一步**：仅`docs/reviews/web-vocabulary-feedback-20261128/meaning-variants/material/probe.py`与`result.json`为暂停的本机材料研究，未跟踪、不部署；没有未提交产品修复。收尾文档随后skip-ci提交推送。学生需刷新页面取得新脚本。后续中文容错若恢复，先定受控等价表达及正反例，不能恢复任意子串/全局删字，也不要自动改旧成绩；新任务在fresh main隔离开发。主报告留清晰限制。
 
-## 2026-11-28 — 已获词汇反馈修复部署授权，暂停新增释义容错
-
-用户“把修好的先上线”明确授权本修复提交、推送及部署。已停止新增中文尾字/同义表达容错探索，19项产品/测试/CI源SHA仍与complete-fix最终验证一致；当前仍采用完整已列义项判分，已向用户明确说明“合理/合理的”暂未放宽。后续不把未实现容错说成已上线。正在当前隔离反馈树整合最新origin/main@b71c85b3（批2已发布），先本地复验与分支CI，通过再main标准部署。此条写入时尚未提交/推送/部署；线上最后独立批2记录为695f84d6，待本轮只读预检。未动历史学习记录/开关/小程序。最终发布结果将在本节之前更新。
-
-## 2026-11-28 — 完整释义规则影响核对：自由中文输入存在偏严风险
-
-- 用户询问影响，本轮仅核对源码/已有测试，未改产品或重跑大套件。中文自由填写要求一个已列完整义项，不是写全词条；“合理的”对“合理”明确拒绝，未列同义词也拒绝，体验影响不能说很小。选择题正确选项、英语与数字不受该自由填写门槛影响；共享后端可影响网页和小程序相关词汇/旧听写复习，api/dictation调用实际是申诉already_accepted检查，已更正文档。未查生产题库/学生输入分布，不量化比例。
-- 建议发布前评估并补受控中文可接受变体/同义别名，保留否定与错误选项保护；不能回退子串包含或全局随意删字。当前没有实现该进一步放宽；仅提示完整义项不足以消除语义正确被拒。证据/核查命令见实施树`docs/reviews/web-vocabulary-feedback-20261128/complete-fix/grading/impact-assessment.md`；原主回归结论不等于已经验证自然表达的充分覆盖。
-- 反馈修复仍位于`/private/tmp/studytracker-web-vocabulary-feedback-20261128` / `codex/web-vocabulary-feedback-20261128@9c211ee807fa1084017cbf8e8a05c1c9fe95de77`，16M/6顶层U/0staged，19源SHA与前轮manifest一致。原反馈+6项代码修复/652+20+57双Python及234Node验证保留；未commit/push/deploy，线上尚未获得该补丁。当前仅新影响说明、文档措辞和两交接更新，无生产访问/配置/数据库写入/小程序发布。批2独立部署记录保留，不能把其上线当词汇补丁已上线。
-- 旧资料树`/Users/zhouxin/Desktop/studytracker` main@6ded77d2，8M/27顶层U/0staged；联合树`/private/tmp/studytracker-practice-web-joint-release-20261127` codex/practice-web-joint-release-20261127@9c211ee8，2M/1顶层U/0staged；这两树本轮仅更新两交接，不拥有反馈产品补丁，既有产品/并行记录未覆盖。下一步如调整容错，在反馈隔离树补规则/正反例，按最新main整合复验；提交推送部署仍须明确授权。
-
-## 2026-11-28 — 词汇解答逻辑完整修复及验证完成，补丁仅本机
-
-- **当前事实/范围**：用户要求修复全部已确认问题；实施树 `/private/tmp/studytracker-web-vocabulary-feedback-20261128` / `codex/web-vocabulary-feedback-20261128` / HEAD `9c211ee807fa1084017cbf8e8a05c1c9fe95de77`。开工已有上轮局部修复8M/2顶层U/0staged，本轮增量完成13产品+5测试+1CI，最终16M/6顶层U/0staged。旧“扩审仍待修复”结论已被本条和完整报告取代，不删除历史证据。
-- **完成**：原正确搭配留空/正确词订正误拒；G1相反中文包含误判、G2无害格式误拒、D1合法slash单条搭配、D2目标词不明、F1双页旧订正冒充当前判分、F2耗尽丢回包刷新绕过解析全部修复。独审追加修复源释义换行折叠、括号示例拆义、recover整数边界、拒绝Storage丢草稿及恢复误删新结算journal；学习/复习两路验证。中文填写按词书完整已列义项，界面已提示，不将任意近义改写或“合理/合理的”自动等价。历史首答不重评。
-- **代码/文件**：13产品涉及`dictation_answers.py`、`api/practice_vocabulary.py`、5个services、6个词汇JS；未改巨型app.py/api/miniprogram.py、模型/表、小程序前端。新增`services/practice_vocabulary_recovery.py`（鉴权后只读确切已保存反馈），未跟踪测试`tests/test_practice_vocabulary_feedback.py`、`tests/test_practice_vocabulary_recovery.py`、`tests/test_vocabulary_answer_contracts.py`、`tests/test_practice_vocabulary_answer_contracts.js`；另一顶层U为整个`docs/reviews/web-vocabulary-feedback-20261128/`（原反馈、扩审、最终证据）。19项精确路径/SHA在实施树`complete-fix/source-manifest.json`；本轮改动均未stage/commit。
-- **最终验证**：实施树运行 `/Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/web-vocabulary-feedback-20261128/complete-fix/run_checks.py py313`、同入口`py310`与`node`；两Python各652 unittest+20日期pytest+57刷题通过，Node234/234、退出独审9/9、拼写guard exit0。3.10大套件有旧datetime.UTC兼容入口；新增判分+恢复23项另原生3.10通过。定向189+旧dictation review27、独立19边界正反例与恢复越权/零DML通过；计数存在子集，不当唯一数量累加。精确argv/日志/版本限定在`complete-fix/README.md`及*-commands.json。
-- **静态/网络**：同解释器`complete-fix/final_static.py` 12条检查通过，19SHA冻结；原生3.10编译/8JS语法/定向Ruff/YAML/diff通过，group/mastery两项导入顺序lint属基线已复核。最终Node控制器+真实Flask HTTP+内存SQLite物理丢掉两次订正响应：原题完整答案恢复并再次刷新保留，先0后1结算，正式记录只增1、首答不变；`network/socket-drop-result.json`含最终SHA。不是浏览器实测。初始fixture准备参数错误及缺PyYAML的验证环境失败已保留并解释。
-- **浏览器/剩余边界**：Mac锁屏，Chrome新建/导航报内部连接错误，未加载验收页、无新浏览器截图/IME/原生缩放/手机互切通过。正常sessionStorage反馈刷新保留已测；完全禁存储只能保证当前页内存恢复，整页刷新无服务端receipt持久保证。group旧订正槽位被后来订正覆盖时不能伪造历史恢复。自建5117合成服务已停止，其余服务未动；两blank tab关闭工具失败，未声称已清理。
-- **main/交接**：末次成功fetch origin/main为`695f84d68d2d29657ee9526918ab0365e21eaefa`（批2），实施树未整合；产品文件无重叠，仅CI和两交接相交，临时CI三方预览通过未应用，不能当最新main整合测试。完整报告绝对路径`/private/tmp/studytracker-web-vocabulary-feedback-20261128/docs/reviews/web-vocabulary-feedback-20261128/complete-fix/README.md`。两交接镜像到旧资料树与联合树，保留并行批2/用户既有改动。
-- **发布/下一步**：本轮未commit/push/deploy、无生产访问/配置或数据库写入，无微信上传/提审/发布；补丁线上尚未生效。此前flag=true有历史授权与证据，本轮未重验生产HEAD/flag，不以旧efeac80c覆盖并行部署新事实。获得本修复提交/推送/部署明确授权后，先以最新main整合保留双方CI/交接，复跑相关回归、任务分支CI，再标准部署并核对线上SHA与反馈恢复。不要自动修改学生历史记录，不在旧资料树开发。
-
-- **本树**：本树为上述实施树，16M/6顶层U/0staged；包含本轮全部产品与证据。
-
-## 2026-11-28 — 词汇解答逻辑扩审发现首答误判等缺陷，仍待修复
-
-- **范围/实施树**：用户追问同类解答问题，本轮只读审计既有未提交修复树 `/private/tmp/studytracker-web-vocabulary-feedback-20261128` / `codex/web-vocabulary-feedback-20261128@9c211ee807fa1084017cbf8e8a05c1c9fe95de77`。新增 `docs/reviews/web-vocabulary-feedback-20261128/extended-audit/` 及原报告醒目更新，7项既有代码/测试SHA全未变，没有扩大产品修改。
-- **确证缺陷**：新增5项并补证1已知边界。P1中文子串匹配：听音选择“不可见”误算“可见”，学习/复习真实HTTP+SQLite均写首答true；root另复现看词写义“不合理”对“合理”也写首答/DictationRecord true。P2包括中文订正半全角分号误判、双页旧订正结果被提示为当前输入错、本地新提示允许完整搭配但slash单条被拒、例句缺所问词仍生成且网页不标目标词；已知订正耗尽丢回包+刷新跳解析边界用JS复现。未查真实题库/学生发生率，不能声称这些案例已影响某学生。
-- **验证**：grading在3.13和原生3.10输出一致。root以 `.../.venv/bin/python docs/reviews/web-vocabulary-feedback-20261128/extended-audit/verify_audit.py` 汇总独立执行4个原生3.10程序（grading/free_text_http/flow-http/display）+Node状态复现+定向13Node，6命令exit0；16合成样例/96渲染组合，正确标准输入16/16与复制显示答案16/16通过；7SHA未变。精确路径/argv/env/日志在 `independent-verification.json`，首次汇总脚本来源 `/private/tmp/verify-vocab-extended-audit.py` 与仓库入口内容一致。**复现exit0表示bug仍存在，不是修复通过**。本轮不重复无改动的579旧套件，不冒称浏览器/IME/真断网验收。
-- **状态/下一步**：上一轮局部“无阻断”不能当整体放行；扩审README有可实施清单。优先服务端区分选择/填空判分并审清中文否定容错，然后统一订正输入/显示、旧结果说明和刷新反馈恢复，再做真实数据流回归。首答历史不自动改，别混入批2。仅本机、未commit/push/deploy；本轮无生产访问/数据库写入/开关变更或小程序上传提审发布。上轮生产只读efeac80c+flag=true未重验，不能用旧默认关闭记录覆盖。
-
-- **本树**：`/private/tmp/studytracker-web-vocabulary-feedback-20261128` / `codex/web-vocabulary-feedback-20261128@9c211ee807fa1084017cbf8e8a05c1c9fe95de77`；开工既有8M/2顶层U/0staged，本轮只新增本机审计证据及两交接（旧主/联合树只两交接镜像），既有产品及并行批2不动。
-
-## 2026-11-28 — 网页搭配订正误判与答案留空已本地修复，尚未发布
-
-- **范围/根因**：用户提供一张截图与三段录像要求检查。搭配选择的正确答案是option ID，旧web订正仅将完整挖空选项标签映射ID；输入正确目标词被判错，第二遍仍错但2次上限放行，前端无说明推进。正确答案行也原样保留____。四词intensive/portrait/removal/penalty用真实生成器+旧JS+grader复现；录像都在不计分订正，181结尾仍在输入框，不能宣称所有录像拍到第二遍提交，亦未确证另一种首答无人操作自动跳题。
-- **实施树/改动**：fresh fetch origin/main `9c211ee807fa1084017cbf8e8a05c1c9fe95de77`新建 `/private/tmp/studytracker-web-vocabulary-feedback-20261128` / `codex/web-vocabulary-feedback-20261128`。5产品文件（web service保留kind，core/page/render/render_details）补全搭配；已揭示订正接受正确词/完整搭配，错词不映射；耗尽明确反馈并独立继续。共享grader、首答、计时和DB未改。另改Node测试，新增Python反馈路由5测试；7项代码测试SHA在报告manifest。
-- **验证**：本树 `/Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/web-vocabulary-feedback-20261128/run_checks.py py313|py310|node`（分别执行）→双Python各579 unittest+20日期+57批1；Node206+独立退出9+拼写guard，全通过。3.10大套件沿用旧UTC测试别名，但新增反馈+web/routes46项另经原生3.10无别名通过；独审13项双Python通过。Ruff、原生3.10编译/4JS语法/diff通过，独审无阻断。精确命令、前后复现、中间失败与修正、原日志在 `docs/reviews/web-vocabulary-feedback-20261128/README.md`。不把这些写成真浏览器实测。
-- **生产/隐私**：只读确认线上仍efeac80c468cc47a6347d6136b6736c1ddbd0996、flag=true、active/1worker/NRestarts0；本轮没有部署/restart/开关变更、生产DB写入或小程序上传提审发布。仅尝试用户所给姓名的唯一身份只读查询，未唯一定位即停止，不推断或修改其历史分数。素材未复制入仓库，交接仅脱敏合成例子。
-- **限制/下一步**：修复仍仅本机、未commit/push，线上尚有旧行为。待用户授权发布后核最新main/manifest→提交该分支CI→标准合main部署，保持现有flag=true；不要自动改旧学习记录或混入并行批2。回包丢失后整页刷新仍可能按旧恢复逻辑前进，本次不是跨刷新持久反馈门禁；IME/真设备未新增通过项。
-
-- **本树**：`/private/tmp/studytracker-web-vocabulary-feedback-20261128` / `codex/web-vocabulary-feedback-20261128@9c211ee807fa1084017cbf8e8a05c1c9fe95de77`；开工clean；本轮8M（5产品/1Node测试/2交接）、2顶层U（新Python测试/报告），0staged。
+本树是实施树，业务HEAD f2ed254d，产品/测试已同步远端；收尾文档另以skip-ci提交推送，最终文档HEAD用git核对；暂停材料研究2文件为1顶层U。
 
 ## 2026-11-28 — 网页刷题第二批导航已部署
 

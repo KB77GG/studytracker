@@ -1,0 +1,67 @@
+{
+  "business_head": "f2ed254d11bfbcbcd56ca3d2ef9c178ed9013886",
+  "branch_ci": 46161434783,
+  "main_ci": 46162013385,
+  "deploy": 46162013488,
+  "production_checks": "48/48",
+  "source_checks": {
+    "api/practice_vocabulary.py": true,
+    "dictation_answers.py": true,
+    "services/practice_vocabulary_web.py": true,
+    "services/practice_vocabulary_recovery.py": true,
+    "services/vocabulary_group_learning.py": true,
+    "services/vocabulary_autonomous_review.py": true,
+    "services/vocabulary_mastery.py": true,
+    "static/js/practice_vocabulary_core.js": true,
+    "static/js/practice_vocabulary_page.js": true,
+    "static/js/practice_vocabulary_recovery.js": true,
+    "static/js/practice_vocabulary_render.js": true,
+    "static/js/practice_vocabulary_render_details.js": true,
+    "static/js/practice_vocabulary_transport.js": true,
+    "tests/test_practice_vocabulary_core.js": true,
+    "tests/test_practice_vocabulary_answer_contracts.js": true,
+    "tests/test_practice_vocabulary_feedback.py": true,
+    "tests/test_practice_vocabulary_recovery.py": true,
+    "tests/test_vocabulary_answer_contracts.py": true,
+    ".github/workflows/ci.yml": true
+  },
+  "all_source_match": true,
+  "worktrees": [
+    {
+      "path": "/private/tmp/studytracker-web-vocabulary-feedback-20261128",
+      "branch": "codex/web-vocabulary-feedback-20261128",
+      "head_before_handoff_commit": "f2ed254d11bfbcbcd56ca3d2ef9c178ed9013886",
+      "tracked_dirty_count": 6,
+      "top_untracked_count": 10,
+      "staged_count": 0,
+      "local_only_paused_research": [
+        "docs/reviews/web-vocabulary-feedback-20261128/meaning-variants/material/probe.py",
+        "docs/reviews/web-vocabulary-feedback-20261128/meaning-variants/material/result.json"
+      ],
+      "scope_this_turn": "product repair already deployed; closing docs"
+    },
+    {
+      "path": "/Users/zhouxin/Desktop/studytracker",
+      "branch": "main",
+      "head_before_handoff_commit": "6ded77d24586327ad94e151e172ae4811b4a2eed",
+      "tracked_dirty_count": 8,
+      "top_untracked_count": 27,
+      "staged_count": 0,
+      "local_only_paused_research": [],
+      "scope_this_turn": "two handoff documents only; existing business changes preserved"
+    },
+    {
+      "path": "/private/tmp/studytracker-practice-web-joint-release-20261127",
+      "branch": "codex/practice-web-joint-release-20261127",
+      "head_before_handoff_commit": "9c211ee807fa1084017cbf8e8a05c1c9fe95de77",
+      "tracked_dirty_count": 2,
+      "top_untracked_count": 1,
+      "staged_count": 0,
+      "local_only_paused_research": [],
+      "scope_this_turn": "two handoff documents only; existing business changes preserved"
+    }
+  ],
+  "closing_policy": "docs-only [skip ci] commit and normal fast-forward push to task branch/main; production stays at business SHA",
+  "no_miniprogram_upload_review_release": true,
+  "no_manual_student_db_writes": true
+}
