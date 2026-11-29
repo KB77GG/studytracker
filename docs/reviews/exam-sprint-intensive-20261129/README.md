@@ -41,6 +41,12 @@
 
 旧映射信号标记句清单在 `coverage-80.md` 的“信号标记句”列，需本机人工抽听确认；如确认错位，再按需对该篇做本机对齐（不默认全量跑 Whisper）。
 
+## 发布与生产回查（2026-11-29）
+
+- 业务提交 `7093254e722da4c086517ec17a6d403bd978a304` 已推送任务分支并快进 main。分支 [CI 46240262127](https://github.com/KB77GG/studytracker/actions/runs/46240262127)、main [CI 46240586453](https://github.com/KB77GG/studytracker/actions/runs/46240586453) 的 test/account-provisioning/task-planner 全部成功（含新精听步骤）；既有 advisory lint 仍 failure（app.py 原有 21 条，未新增）。[Deploy 46240586452](https://github.com/KB77GG/studytracker/actions/runs/46240586452) success。
+- 生产只读回查（公网 GET，无登录/POST）：部署前 `production-before-deploy.json`；部署后 `production-after-deploy.json`：80 页全部使用新脚本、3 个新静态文件 SHA 与仓库一致、80 个音频 Range 可取；列表“80 / 80 篇可练习 · 0 篇可逐句精听”、80 个“精听准备中”。65 篇原生明确显示“本篇逐句精听数据暂未生成”，15 篇旧映射在激活前按其页面逐句时间可播放。`production-browser-smoke.json`：0 页面错误、0 非 GET 请求，非热榜机经播放一句后在句末前 0.014s 停止，手机宽度无横向溢出；截图 `screenshots/production-*.png`。
+- 云端没有 SSH 凭据，未检查服务器 HEAD/systemd/worker 数；部署走既有 Actions 脚本，无数据库/schema/配置改动。**生产精听素材尚未上传和激活**——需要下面的本机阶段。
+
 ## 本机阶段（Claude 云端无法访问 Mac，必须由本机执行）
 
 前置：后端已部署（服务器需要 `scripts/activate_exam_sprint_intensive.py`）。

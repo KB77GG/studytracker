@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import re
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -25,8 +26,11 @@ def get(url, *, range_=None, timeout=60):
     if range_:
         headers["Range"] = range_
     request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.status, response.read()
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, b""
 
 
 def main(argv=None):
@@ -59,7 +63,8 @@ def main(argv=None):
         target = url.rsplit("/", 1)[1]
         _s, page = get(args.base + url)
         page = page.decode("utf-8")
-        data = json.loads(re.search(r"^const intensiveData = (.*);$", page, re.M).group(1))
+        found = re.search(r"^const intensiveData = (.*);$", page, re.M)
+        data = json.loads(found.group(1)) if found else {"status": "not_deployed"}
         part = json.loads(re.search(r"^const part = (.*);$", page, re.M).group(1))
         local = part["audio"]["local_path"]
         audio = local if local.startswith("/practice/") else "/static/listening_jijing/" + local
