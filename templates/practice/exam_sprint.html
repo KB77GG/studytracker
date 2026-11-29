@@ -64,7 +64,7 @@
           <p>{{ subject_label }} / 考前冲刺</p>
           <div><h1>{{ subject_label }}考前冲刺</h1><span>7天热榜</span></div>
         </div>
-        {% if view.available %}<span class="exam-sprint__ready-count">{{ view.ready_count }} / {{ view.total }} 篇可练习</span>{% endif %}
+        {% if view.available %}<span class="exam-sprint__ready-count">{{ view.ready_count }} / {{ view.total }} 篇可练习{% if subject == 'listening' %} · {{ view.intensive_ready_count }} 篇可逐句精听{% endif %}</span>{% endif %}
       </header>
       <section class="exam-sprint__edition" aria-label="榜单来源与更新时间">
         <div>
@@ -106,7 +106,14 @@
                 {% if item.heat_label %}<span class="exam-sprint__heat">{{ item.heat_label }}</span>{% endif %}
               </div>
               {% if item.practice_url %}
-              <a class="exam-sprint__start" href="{{ item.practice_url }}" data-practice-entry aria-label="开始练习：{{ item.title }}">开始练习</a>
+              <div class="exam-sprint__actions">
+                <a class="exam-sprint__start" href="{{ item.practice_url }}" data-practice-entry aria-label="开始练习：{{ item.title }}">开始练习</a>
+                {% if item.intensive_url %}
+                <a class="exam-sprint__start exam-sprint__start--secondary" href="{{ item.intensive_url }}" data-practice-entry data-intensive-entry aria-label="逐句精听：{{ item.title }}">精听</a>
+                {% elif subject == 'listening' %}
+                <span class="exam-sprint__intensive-pending" title="逐句精听数据校验通过后开放">精听准备中</span>
+                {% endif %}
+              </div>
               {% else %}
               <div class="exam-sprint__unavailable"><span>待补齐</span><small>{{ item.unavailable_reason or '练习内容正在准备' }}</small></div>
               {% endif %}

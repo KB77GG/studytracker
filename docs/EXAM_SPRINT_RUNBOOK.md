@@ -85,3 +85,16 @@ EXAM_SPRINT_STATE_DIR="/Users/zhouxin/Library/Application Support/StudyTrackerEx
 - 组卷答案只允许既有授权模考运行/复盘处理器读取；普通刷题页面、公开JSON及匿名判分不能读取新组卷快照。模考作答页继续使用去答案的simulation payload。
 - 热榜阅读在支持通用网页任务指引的小程序显示网页入口；旧原生阅读入口也补齐版本/图题读取。没有修改小程序前端、没有上传提审发布；源码兼容验证不等于所有真实手机已验收。
 - 本次九分学长写作仅做静态能力核查；未导入写作、未交作文、未启用或承诺该软件的范文/AI批改。证据边界见 `docs/reviews/exam-sprint-distribution-20261126/writing-research.md`。
+
+## 热榜听力逐句精听（2026-11-29）
+
+证据与本机步骤见 [11月29日精听报告](reviews/exam-sprint-intensive-20261129/README.md)。
+
+- **数据**：`services/exam_sprint_intensive.py` 为每个热榜听力练习生成独立、内容寻址的精听文档 `instance/exam_sprint/intensive/listening/<sha256>.json`，绑定题目 JSON 字节 SHA、音频 SHA/字节数/帧遍历时长与原文 SHA，时间统一为秒。原生题用同一来源版本（digest 必须一致）的 `articleJson.segments[].sentences[]`；旧映射题仅在官方音频字节与本地音轨相同时才用官方时间，否则用该 part 自带的毫秒逐句时间。只做三类有记录的最小修正（首末词拉伸、行尾越过下一行、末行越过音频）；缺失/错位报失败码，不切句、不均分、不跑转写、不补中文。已发布题目 JSON、target ID 与模考试卷不改。
+- **构建位置**：`scripts/sync_exam_sprint.py` 在 `prepare_complete_snapshot`（全部题目已准备，含复用题）之后、`publish_snapshot` 之前调用 `build_intensive`；精听异常只记 `sprint_intensive_failed`，不阻断题目发布。dry-run 不写候选。runner 在同步成功后把精听候选 SHA 与题目快照 SHA 一起冻结（`weekly-state.json` 的 `intensive.pending_sha256`）。
+- **发布**：题目周更成功后 runner 再执行 `scripts/publish_exam_sprint_intensive.py --expected-sha256 <冻结SHA>`：只上传候选引用的 `intensive/listening/<sha>.json`（显式白名单、`--ignore-existing`），候选进 `intensive/incoming/`，服务器 `scripts/activate_exam_sprint_intensive.py` 逐条重新校验后与仍有效的旧条目合并、原子替换 `intensive/current.json` 并归档 `intensive/history/`。被拒条目保留旧版（旧版也失效时撤下该篇）。
+- **维护与重试**（仅 `weekly-config.json` 中 `intensive_enabled=true`，由新版 installer 写入）：快照变化或有失败项且距上次构建满 24 小时才重建；`--fetch-missing-exams` 只按 digest 匿名补取公开考试，写入本机 `exams/versions/<digest>.json`；构建按条 checkpoint（`intensive/build-progress.json`），中断后续跑；发布失败每 24 小时最多 8 次。题目周更计数、会话、checkpoint 不受影响；有待发布的题目周时精听延后。`--check` 额外输出零网络 `intensive_status`。
+- **统计**：热榜列表分别显示“可练习”与“可逐句精听”篇数；只有校验通过的条目显示“精听”入口，其余显示“精听准备中”。
+- **页面**：`/listening/jijing/<id>?view=intensive` 直达精听标签；`static/js/listening_intensive.js` 只在本机保存（按身份 HMAC、任务、内容版本隔离），不调用任何接口，不影响作答、判分、任务状态或成绩。模考（`listening/test_practice.html` 及 `exam/`）不引用任何精听数据。
+- **回滚**：`activate_exam_sprint_intensive.py --rollback-to <history 文件名>`（全部条目重验，否则拒绝）；或移走服务器 `intensive/current.json` 暂停精听；或本机把 `intensive_enabled` 设为 false。
+- **installer**：`CODE_FILES` 新增 `services/exam_sprint_intensive.py`、`services/exam_sprint_intensive_pipeline.py`、`services/exam_sprint_intensive_view.py`、`scripts/build_exam_sprint_intensive.py`、`scripts/publish_exam_sprint_intensive.py`；安装时在隔离 runtime 内先跑精听 dry-run。**仅 push 代码不会更新本机定时任务，必须在 Mac 重新执行 installer。** 每周一 06:00（北京时间）与 1800 秒补查不变。

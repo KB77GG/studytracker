@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ part.in_book }} {{ part.test_name }} {{ part.part_title }} - 听力机经</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/practice_shell.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/listening_intensive.css') }}">
 <style>
 :root {
   --brand: #2F8E87;
@@ -450,15 +451,6 @@ table.practice-table {
   color: var(--muted);
   font-size: 13px;
 }
-.dictation-row {
-  padding: 14px;
-  border-bottom: 1px solid var(--line);
-}
-.dictation-tools {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 8px;
-}
 .small-btn {
   border: 1px solid var(--line-strong);
   background: var(--card);
@@ -467,24 +459,6 @@ table.practice-table {
   color: var(--text);
   cursor: pointer;
   font-weight: 700;
-}
-.dictation-row textarea {
-  width: 100%;
-  min-height: 68px;
-  resize: vertical;
-  border: 1px solid #dbe3ef;
-  border-radius: 8px;
-  padding: 10px;
-  font-size: 14px;
-}
-.dictation-answer {
-  display: none;
-  margin-top: 8px;
-  line-height: 1.6;
-  color: #334155;
-}
-.dictation-row.revealed .dictation-answer {
-  display: block;
 }
 .analysis-item {
   padding: 16px;
@@ -597,6 +571,8 @@ table.practice-table {
 
 <script src="{{ url_for('static', filename='js/practice_table.js') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_scoring.js') }}"></script>
+<script src="{{ url_for('static', filename='js/listening_clip_player.js') }}"></script>
+<script src="{{ url_for('static', filename='js/listening_intensive.js') }}"></script>
 {% include "practice/_navigation_defaults.html" %}
 <script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
 <script>
@@ -604,12 +580,18 @@ const pageParams = new URLSearchParams(window.location.search);
 const listeningTaskId = pageParams.get('task_id') || '';
 const listeningTaskToken = pageParams.get('token') || '';
 const part = {{ part|tojson }};
+const intensiveData = {{ intensive|default({'status': 'page_content'}, true)|tojson }};
+const intensiveScope = {{ intensive_scope|default('anon', true)|tojson }};
+let intensiveController = null;
 const staticBase = "{{ url_for('static', filename='listening_jijing/') }}";
 const audio = document.getElementById('audio');
 const isSprintAsset = value => /^\/practice\/sprint\/assets\/[a-f0-9]{64}\.(mp3|png|jpg|jpeg|webp|gif)$/.test(value || '');
 audio.src = isSprintAsset(part.audio.local_path) ? part.audio.local_path : staticBase + part.audio.local_path;
 const practiceStartedAt = Date.now();
-const jijingDraftOwner = localStorage.getItem('listening_student') || 'guest';
+const jijingDraftOwner = (() => {
+  // Blocked storage (private mode, strict webviews) must not stop practice.
+  try { return localStorage.getItem('listening_student') || 'guest'; } catch (_error) { return 'guest'; }
+})();
 const jijingDraftKey = `listening_jijing_answers_${part.id}_${jijingDraftOwner}`;
 let practiceShellController = null;
 let taskReadOnly = false;
@@ -656,9 +638,9 @@ function richText(value) {
   return PracticeTable.richText(value);
 }
 
+// Jijing practice JSON stores every start_time/end_time as integer milliseconds.
 function msToSeconds(value) {
-  const n = Number(value || 0);
-  return n > 1000 ? n / 1000 : n;
+  return ListeningIntensive.secondsFromMs(value || 0);
 }
 
 function formatTime(ms) {
@@ -669,8 +651,13 @@ function formatTime(ms) {
 }
 
 function seekTo(ms) {
-  audio.currentTime = msToSeconds(ms);
-  audio.play();
+  // A transcript/analysis seek takes over from any running sentence window.
+  intensiveController?.cancelPlayback();
+  const seconds = msToSeconds(ms);
+  if (!Number.isFinite(seconds) || seconds < 0) return;
+  audio.currentTime = seconds;
+  const started = audio.play();
+  if (started && typeof started.catch === 'function') started.catch(() => {});
 }
 
 function normalizeText(value) {
@@ -935,7 +922,7 @@ function restoreJijingDraft() {
       if (key && Object.prototype.hasOwnProperty.call(saved, key)) setUnitValue(unit, saved[key]);
     });
   } catch (_error) {
-    localStorage.removeItem(jijingDraftKey);
+    try { localStorage.removeItem(jijingDraftKey); } catch (_ignored) { /* storage unavailable */ }
   }
 }
 
@@ -1106,19 +1093,25 @@ function renderTranscript() {
 }
 
 function renderDictation() {
-  document.getElementById('dictationRoot').innerHTML = (part.content || []).map((row, index) => `
-    <div class="dictation-row">
-      <div class="dictation-tools">
-        <button class="small-btn" type="button" onclick="seekTo(${Number(row.start_time || 0)})">播放 ${formatTime(row.start_time)}</button>
-        <button class="small-btn" type="button" onclick="this.closest('.dictation-row').classList.toggle('revealed')">核对原文</button>
-      </div>
-      <textarea placeholder="S${index + 1}"></textarea>
-      <div class="dictation-answer">
-        <strong>${escapeHtml(row.en_text || '')}</strong>
-        ${row.cn_text ? `<div class="transcript-cn">${escapeHtml(row.cn_text)}</div>` : ''}
-      </div>
-    </div>
-  `).join('');
+  let storage = null;
+  try { storage = window.localStorage; } catch (_error) { storage = null; }
+  const root = document.getElementById('dictationRoot');
+  // The practice/scoring flow must keep working even if this tab cannot start.
+  try {
+    intensiveController = ListeningIntensive.mount({
+      root,
+      audio,
+      data: intensiveData,
+      content: part.content || [],
+      storage,
+      scope: intensiveScope,
+      taskId: listeningTaskId,
+      targetId: part.id
+    });
+  } catch (_error) {
+    intensiveController = null;
+    root.innerHTML = '<div class="intensive-empty" role="status"><strong>暂不能逐句精听</strong><p>精听组件加载失败，请刷新页面后重试；题目练习不受影响。</p></div>';
+  }
 }
 
 function renderAnalysis() {
@@ -1133,13 +1126,26 @@ function renderAnalysis() {
   `).join('');
 }
 
+function showTab(name) {
+  const tab = document.querySelector(`.tab[data-tab="${name}"]`);
+  if (!tab) return;
+  const leaving = document.querySelector('.tab.active[data-tab]');
+  if (leaving && leaving.dataset.tab === 'dictation' && name !== 'dictation') {
+    intensiveController?.deactivate();
+  }
+  document.querySelectorAll('.tab[data-tab]').forEach(item => item.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(panel => panel.classList.remove('active'));
+  tab.classList.add('active');
+  document.getElementById(`${name}Panel`).classList.add('active');
+  if (name === 'dictation') intensiveController?.activate();
+}
+
 document.querySelectorAll('.tab[data-tab]').forEach(tab => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab[data-tab]').forEach(item => item.classList.remove('active'));
-    document.querySelectorAll('.panel').forEach(panel => panel.classList.remove('active'));
-    tab.classList.add('active');
-    document.getElementById(`${tab.dataset.tab}Panel`).classList.add('active');
-  });
+  tab.addEventListener('click', () => showTab(tab.dataset.tab));
+});
+window.addEventListener('pagehide', () => intensiveController?.deactivate());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') intensiveController?.flush();
 });
 
 document.getElementById('submitBtn').addEventListener('click', () => {
@@ -1172,6 +1178,7 @@ renderTranscript();
 renderDictation();
 renderAnalysis();
 loadExistingJijingSubmission();
+if (pageParams.get('view') === 'intensive') showTab('dictation');
 </script>
 <script>
 window.__PRACTICE_SOURCE__ = {{ practice_source|default('listening_jijing')|tojson }};

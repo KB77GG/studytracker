@@ -123,6 +123,7 @@ from services.practice_navigation import navigation_defaults, safe_local_target
 from services.practice_library_offline import filter_offline_catalog_books, load_offline_test_ids
 from services.exam_sprint_store import resolve_listening_part_path, resolve_ninefen_document_path
 from services.exam_sprint_catalog import sprint_assignment, sprint_assignment_options
+from services.exam_sprint_intensive_view import listening_intensive_context
 from practice_tables import normalize_practice_tables
 from toefl_practice import catalog_summary as _toefl_catalog_summary
 from toefl_practice import toefl_bp
@@ -7620,12 +7621,14 @@ def listening_jijing_part(part_id):
     part_path = resolve_listening_part_path(app.root_path, _listening_jijing_root(), part_id)
     if part_path is None or not part_path.exists():
         return "机经练习不存在", 404
-    part = normalize_practice_tables(json.loads(part_path.read_text(encoding="utf-8")))
+    raw_part = part_path.read_bytes()
+    part = normalize_practice_tables(json.loads(raw_part))
     return render_template(
         "listening/jijing_part.html",
         part=part,
         practice_source="listening_jijing",
         practice_source_ref=safe_id,
+        **listening_intensive_context(app, part_id, raw_part, classroom=_classroom_unlocked()),
     )
 
 

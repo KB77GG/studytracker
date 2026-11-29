@@ -37,6 +37,9 @@ CODE_FILES = (
     "services/exam_sprint.py",
     "services/exam_sprint_import.py",
     "services/exam_sprint_store.py",
+    "services/exam_sprint_intensive.py",
+    "services/exam_sprint_intensive_pipeline.py",
+    "services/exam_sprint_intensive_view.py",
     "services/practice_library_offline.py",
     "services/ninefen_source.py",
     "services/ninefen_session.py",
@@ -47,6 +50,8 @@ CODE_FILES = (
     "scripts/publish_exam_sprint.py",
     "scripts/activate_exam_sprint.py",
     "scripts/run_exam_sprint_weekly.py",
+    "scripts/build_exam_sprint_intensive.py",
+    "scripts/publish_exam_sprint_intensive.py",
 )
 
 
@@ -301,6 +306,25 @@ def install(args) -> None:
         )
         if validated.returncode:
             raise ValueError("Isolated runtime did not validate its complete public snapshot")
+        # Item-level intensive failures exit 0 and are retried by the runner; a
+        # non-zero exit means the installed intensive code itself cannot run.
+        intensive = subprocess.run(
+            [
+                python,
+                str(runtime / "scripts" / "build_exam_sprint_intensive.py"),
+                "--state-dir",
+                str(runtime / "instance" / "exam_sprint"),
+                "--dry-run",
+            ],
+            cwd=runtime,
+            env={**environment, "EXAM_SPRINT_STATE_DIR": str(runtime / "instance" / "exam_sprint")},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=900,
+            check=False,
+        )
+        if intensive.returncode:
+            raise ValueError("Isolated runtime could not run the intensive listening builder")
         if fresh:
             write_private_json(
                 runtime / "weekly-state.json",
@@ -323,6 +347,7 @@ def install(args) -> None:
                 "schema_version": 1,
                 "enabled": True,
                 "session_renewal_enabled": True,
+                "intensive_enabled": True,
                 "timezone": "Asia/Shanghai",
                 "python": python,
                 "host": "root@47.110.45.193",

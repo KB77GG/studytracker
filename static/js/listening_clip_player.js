@@ -9,7 +9,14 @@
     return typeof value === "number" && Number.isFinite(value);
   }
 
-  function validateWindow({ start, end, duration, expectedDuration = null }) {
+  const REASON_MESSAGES = {
+    metadata_unavailable: "音频尚未就绪或已损坏，无法定位本句。",
+    audio_version_mismatch: "音频版本与时间轴不一致，已停止播放。",
+    invalid_window: "本句时间轴无效，已停止播放。",
+    window_out_of_range: "本句时间超出音频长度，已停止播放。"
+  };
+
+  function validateWindow({ start, end, duration, expectedDuration = null, tolerance = 0.75 }) {
     const numericStart = Number(start);
     const numericEnd = Number(end);
     const numericDuration = Number(duration);
@@ -19,7 +26,7 @@
     if (!finite(numericDuration) || numericDuration <= 0) {
       return { ok: false, reason: "metadata_unavailable" };
     }
-    if (finite(numericExpected) && Math.abs(numericDuration - numericExpected) > 0.75) {
+    if (finite(numericExpected) && Math.abs(numericDuration - numericExpected) > Number(tolerance)) {
       return { ok: false, reason: "audio_version_mismatch" };
     }
     if (!finite(numericStart) || !finite(numericEnd) || numericStart < 0 || numericEnd <= numericStart) {
@@ -35,12 +42,49 @@
     };
   }
 
-  function create({ audio, selectSection, onStatus = () => {} }) {
+  function defaultTimers() {
+    const host = typeof globalThis !== "undefined" ? globalThis : {};
+    return {
+      set: typeof host.setTimeout === "function" ? host.setTimeout.bind(host) : null,
+      clear: typeof host.clearTimeout === "function" ? host.clearTimeout.bind(host) : () => {}
+    };
+  }
+
+  function create({ audio, selectSection = () => {}, onStatus = () => {}, timers = defaultTimers() }) {
     if (!audio || typeof audio.addEventListener !== "function") {
       throw new Error("audio_element_required");
     }
     let revision = 0;
     let boundary = null;
+    let timer = null;
+
+    function clearTimer() {
+      if (timer !== null) timers.clear(timer);
+      timer = null;
+    }
+
+    // timeupdate alone can overshoot a sentence end by ~250 ms; a timer aimed at
+    // the remaining (rate-adjusted) time stops close to the declared end.
+    function scheduleStop() {
+      clearTimer();
+      if (!boundary || boundary.token !== revision || !timers.set || audio.paused) return;
+      const rate = Number(audio.playbackRate) > 0 ? Number(audio.playbackRate) : 1;
+      const remaining = (boundary.end - Number(audio.currentTime)) / rate;
+      const token = boundary.token;
+      timer = timers.set(() => {
+        timer = null;
+        if (!boundary || boundary.token !== token || token !== revision) return;
+        if (Number(audio.currentTime) >= boundary.end - 0.03) stopAtBoundary();
+        else scheduleStop();
+      }, Math.max(0, Math.min(remaining * 1000 - 15, 60000)));
+    }
+
+    function stopAtBoundary() {
+      clearTimer();
+      pause();
+      boundary = null;
+      report("定位片段播放完毕。", "ok");
+    }
 
     function report(message, tone = "") {
       onStatus(message, tone);
@@ -63,6 +107,7 @@
     function playFullSection(sectionIndex, { fallback = false } = {}) {
       const token = ++revision;
       boundary = null;
+      clearTimer();
       pause();
       selectSection(sectionIndex, true);
       const apply = () => {
@@ -79,23 +124,41 @@
       return token;
     }
 
-    function playWindow({ sectionIndex, start, end, expectedDuration = null, label = "定位片段" }) {
+    function playWindow({
+      sectionIndex,
+      start,
+      end,
+      expectedDuration = null,
+      tolerance = 0.75,
+      label = "定位片段",
+      strict = false,
+      onInvalid = null
+    }) {
       const token = ++revision;
       boundary = null;
+      clearTimer();
       pause();
       selectSection(sectionIndex, true);
+      // strict callers (sentence intensive listening) must never be shown a
+      // different window: an invalid window stops with an explicit error.
+      const reject = reason => {
+        report(REASON_MESSAGES[reason] || REASON_MESSAGES.invalid_window, "error");
+        if (typeof onInvalid === "function") onInvalid(reason);
+      };
       const apply = () => {
         if (token !== revision) return;
-        const window = validateWindow({ start, end, duration: audio.duration, expectedDuration });
+        const window = validateWindow({ start, end, duration: audio.duration, expectedDuration, tolerance });
         if (!window.ok) {
-          playFullSection(sectionIndex, { fallback: true });
+          if (strict) reject(window.reason);
+          else playFullSection(sectionIndex, { fallback: true });
           return;
         }
         try { audio.currentTime = window.start; } catch (_error) {
-          playFullSection(sectionIndex, { fallback: true });
+          if (strict) reject("metadata_unavailable");
+          else playFullSection(sectionIndex, { fallback: true });
           return;
         }
-        boundary = { token, end: window.end };
+        boundary = { token, start: window.start, end: window.end };
         report(`正在播放${label}。`, "ok");
         play(token);
       };
@@ -107,6 +170,7 @@
     function playFrom({ sectionIndex, start, expectedDuration = null, label = "定位位置" }) {
       const token = ++revision;
       boundary = null;
+      clearTimer();
       pause();
       selectSection(sectionIndex, true);
       const apply = () => {
@@ -142,22 +206,35 @@
     function cancel({ pauseAudio = true } = {}) {
       revision += 1;
       boundary = null;
+      clearTimer();
       if (pauseAudio) pause();
     }
 
     audio.addEventListener("timeupdate", () => {
       if (!boundary || boundary.token !== revision) return;
       if (Number(audio.currentTime) < boundary.end) return;
-      pause();
-      boundary = null;
-      report("定位片段播放完毕。", "ok");
+      stopAtBoundary();
     });
+    ["playing", "ratechange", "seeked"].forEach(name => audio.addEventListener(name, () => {
+      if (!boundary || boundary.token !== revision) return;
+      const now = Number(audio.currentTime);
+      // A learner dragging the native control far outside the sentence takes over.
+      if (name === "seeked" && (now < boundary.start - 0.5 || now > boundary.end + 0.5)) {
+        boundary = null;
+        clearTimer();
+        return;
+      }
+      scheduleStop();
+    }));
+    audio.addEventListener("pause", clearTimer);
     audio.addEventListener("ended", () => {
       boundary = null;
+      clearTimer();
       report("音频播放完毕。", "ok");
     });
     audio.addEventListener("error", () => {
       boundary = null;
+      clearTimer();
       report("音频加载失败，请检查网络后重试。", "error");
     });
 
@@ -170,5 +247,5 @@
     };
   }
 
-  return { create, validateWindow };
+  return { create, validateWindow, REASON_MESSAGES };
 }));

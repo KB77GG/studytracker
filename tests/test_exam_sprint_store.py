@@ -15,6 +15,7 @@ from flask import Flask, jsonify, request
 from werkzeug.utils import secure_filename
 
 from practice_tables import normalize_practice_tables
+from services.exam_sprint_intensive_view import page_payload
 from services.exam_sprint_store import (
     SprintStoreError,
     content_directory,
@@ -240,8 +241,16 @@ class SprintStoreTests(unittest.TestCase):
             "listening_jijing_part",
             _listening_jijing_root=lambda: legacy,
             render_template=lambda _name, **context: context,
+            _classroom_unlocked=lambda: False,
+            listening_intensive_context=lambda app, part_id, raw, classroom: {
+                "intensive": page_payload(app.root_path, part_id, raw, sprint_target=True)
+            },
         )
-        self.assertEqual(get(row["target_id"])["part"]["source"], "ninefen")
+        rendered = get(row["target_id"])
+        self.assertEqual(rendered["part"]["source"], "ninefen")
+        # No verified sentence data yet: an explicit unavailable state, never segments.
+        self.assertEqual(rendered["intensive"]["status"], "unavailable")
+        self.assertNotIn("sentences", rendered["intensive"])
         submit = self.app_function(
             "api_listening_jijing_submit",
             _listening_jijing_root=lambda: legacy,

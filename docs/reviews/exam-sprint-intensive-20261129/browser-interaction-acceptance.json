@@ -1,0 +1,123 @@
+{
+ "passed": 21,
+ "total": 21,
+ "results": [
+  {
+   "name": "list shows ordinary and intensive counts separately",
+   "ok": true,
+   "counts": "80 / 80 篇可练习 · 80 篇可逐句精听"
+  },
+  {
+   "name": "精听 entry opens the intensive tab",
+   "ok": true
+  },
+  {
+   "name": "original text hidden by default",
+   "ok": true
+  },
+  {
+   "name": "rapid switching keeps only the last sentence",
+   "ok": true,
+   "current": "第 8 / 80 句",
+   "at": 67.874346,
+   "start": 67.34,
+   "end": 67.64
+  },
+  {
+   "name": "rate 1.25 applies to playback",
+   "ok": true,
+   "wall": 8.500699999999721,
+   "played": 66.723166,
+   "rate": 1.25,
+   "a0": 66.714213,
+   "span": 10.160000000000004,
+   "longest": 6
+  },
+  {
+   "name": "refresh restores current sentence, input, reveal and rate",
+   "ok": true,
+   "position": "第 7 / 80 句",
+   "input": "we are going to talk about the summer camp",
+   "revealed": true,
+   "rate": "1.25",
+   "keys": [
+    "listening_intensive:v1:212a4ad32cc2b9857944:self:ninefen_2068912409113329665_8bc75b9ccc3f_p1:dce26a3dbe7c8cbd"
+   ]
+  },
+  {
+   "name": "practice answer draft is untouched by intensive input",
+   "ok": true
+  },
+  {
+   "name": "switching tab cancels sentence playback",
+   "ok": true
+  },
+  {
+   "name": "task drafts are separate from self-practice drafts",
+   "ok": true,
+   "input": "",
+   "position": "第 1 / 80 句"
+  },
+  {
+   "name": "storage failure is shown explicitly",
+   "ok": true,
+   "storage": "本机保存不可用：刷新后输入不会保留"
+  },
+  {
+   "name": "playback still works without storage",
+   "ok": true
+  },
+  {
+   "name": "out-of-range timeline is refused with an error",
+   "ok": true,
+   "status": "本句时间超出音频长度，已停止播放。",
+   "paused": true,
+   "time": 0
+  },
+  {
+   "name": "wrong-version audio is detected and play is disabled",
+   "ok": true,
+   "status": "音频版本与精听数据不一致，已停止逐句播放。",
+   "disabled": true,
+   "browser": 355.84,
+   "expected": 417.881
+  },
+  {
+   "name": "audio load failure is reported, not faked",
+   "ok": true,
+   "status": "音频加载失败，请检查网络后重试。"
+  },
+  {
+   "name": "ordinary entry still opens the practice tab",
+   "ok": true
+  },
+  {
+   "name": "practice submission still grades locally",
+   "ok": true,
+   "result": "0/10 · 正确率 0%未绑定学生姓名，仅完成本地判分。"
+  },
+  {
+   "name": "back returns to the sprint list",
+   "ok": true
+  },
+  {
+   "name": "legacy non-sprint parts use the page timeline",
+   "ok": true
+  },
+  {
+   "name": "mobile width has no horizontal overflow",
+   "ok": true,
+   "listOverflow": 0,
+   "pageOverflow": 0
+  },
+  {
+   "name": "mobile playback completes and shows Chinese where present",
+   "ok": true
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "errors": []
+  }
+ ]
+}

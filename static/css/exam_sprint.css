@@ -35,6 +35,10 @@
 .exam-sprint__heat { display: inline-block; margin-top: 7px; color: var(--lw-neutral-500); font-size: 12px; }
 .exam-sprint__start { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 24px; border-radius: 24px; background: var(--lw-green-400); color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .exam-sprint__start:hover { background: var(--lw-green-600); color: #fff; }
+.exam-sprint__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.exam-sprint__start--secondary { background: var(--lw-neutral-0); color: var(--lw-green-600); border: 1px solid var(--lw-green-400); }
+.exam-sprint__start--secondary:hover { background: var(--lw-green-50); color: var(--lw-green-700); }
+.exam-sprint__intensive-pending { color: var(--lw-neutral-500); font-size: 12px; white-space: nowrap; }
 .exam-sprint__unavailable { display: grid; gap: 5px; max-width: 200px; text-align: right; }
 .exam-sprint__unavailable > span { color: var(--lw-neutral-600); font-size: 13px; }
 .exam-sprint__unavailable small { color: var(--lw-neutral-500); font-size: 12px; line-height: 1.5; }
@@ -45,6 +49,7 @@
   .exam-sprint__item { grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 18px; }
   .exam-sprint__rank { align-self: start; font-size: 22px; }
   .exam-sprint__item > .exam-sprint__start { grid-column: 2; justify-self: start; }
+  .exam-sprint__item > .exam-sprint__actions { grid-column: 2; justify-content: flex-start; }
   .exam-sprint__unavailable { grid-column: 2; max-width: none; text-align: left; }
   .exam-sprint__ready-count { display: block; margin-top: 12px; }
   .exam-sprint__heading { display: block; }

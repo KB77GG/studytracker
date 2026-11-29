@@ -310,6 +310,7 @@ def load_sprint_view(root: str | Path, subject: str, *, now: datetime | None = N
         "groups": [],
         "total": 0,
         "ready_count": 0,
+        "intensive_ready_count": 0,
     }
     if snapshot is None:
         return view
@@ -351,4 +352,27 @@ def load_sprint_view(root: str | Path, subject: str, *, now: datetime | None = N
             elif mapping:
                 row["unavailable_reason"] = "本地题目或音频待核对"
             view["total"] += 1
+    if subject == "listening":
+        _attach_intensive_links(root, view)
     return view
+
+
+def _attach_intensive_links(root, view) -> None:
+    """Ordinary practice and sentence intensive listening are counted separately."""
+    from services.exam_sprint_intensive_view import available_targets
+
+    rows = [
+        row
+        for group in view["groups"]
+        for row in group["items"]
+        if row.get("practice_url") and (row.get("mapping") or {}).get("target_id")
+    ]
+    try:
+        ready = available_targets(root, [row["mapping"]["target_id"] for row in rows])
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        ready = set()
+    for row in rows:
+        row["intensive_url"] = None
+        if row["mapping"]["target_id"] in ready:
+            row["intensive_url"] = f"{row['practice_url']}?view=intensive"
+            view["intensive_ready_count"] += 1

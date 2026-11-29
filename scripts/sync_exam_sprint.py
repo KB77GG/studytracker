@@ -41,6 +41,8 @@ ERROR_CODES = {
 }
 DIAGNOSTIC_MODULES = {
     "scripts/sync_exam_sprint.py",
+    "services/exam_sprint_intensive.py",
+    "services/exam_sprint_intensive_pipeline.py",
     "services/exam_sprint.py",
     "services/exam_sprint_import.py",
     "services/exam_sprint_store.py",
@@ -85,6 +87,26 @@ def report_failure(exc, stage):
                 break
         trace = trace.tb_next
     sync_event("sprint_sync_failed", stream=sys.stderr, **record)
+
+
+def build_intensive(output_dir, snapshot, exams, *, dry_run):
+    """After every question is prepared and before the candidate is published.
+
+    Covers reused and newly imported listening practices alike. Item failures
+    are recorded for retry; even a systemic failure never blocks ordinary
+    practice from being published this week.
+    """
+    from scripts.build_exam_sprint_intensive import progress, summary_event
+    from services.exam_sprint_intensive_pipeline import build_candidate
+
+    try:
+        summary = build_candidate(
+            ROOT, output_dir, snapshot, exams=exams, progress=progress, write=not dry_run
+        )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+        sync_event("sprint_intensive_failed", stream=sys.stderr, stage="sync")
+        return
+    summary_event(summary, dry_run=dry_run)
 
 
 def main(argv=None) -> int:
@@ -180,6 +202,8 @@ def main(argv=None) -> int:
             else:
                 stage = "prepare"
                 snapshot = prepare_complete_snapshot(ROOT, feed, exams, progress=progress)
+            stage = "intensive"
+            build_intensive(args.output_dir, snapshot, exams, dry_run=args.dry_run)
             if not args.dry_run:
                 stage = "publish"
                 publish_snapshot(args.output_dir, snapshot)

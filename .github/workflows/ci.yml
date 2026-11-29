@@ -46,6 +46,10 @@ jobs:
       - name: Test weekly exam sprint source and public pages
         run: |
           python -m unittest tests.test_exam_sprint tests.test_ninefen_source tests.test_exam_sprint_routes tests.test_exam_sprint_matching tests.test_ninefen_content tests.test_ninefen_assets tests.test_ninefen_session tests.test_ninefen_auth tests.test_exam_sprint_store tests.test_exam_sprint_import tests.test_exam_sprint_publish tests.test_exam_sprint_weekly -v
+      - name: Test sentence-level intensive listening (build, publish, activation, page)
+        run: |
+          python -m unittest tests.test_exam_sprint_intensive tests.test_exam_sprint_intensive_pipeline -v
+          node --test tests/test_listening_intensive.js
 
       - name: Sprint assignment and mock composition
         run: |

@@ -35,6 +35,73 @@ SESSION_RENEWAL_INTERVAL = 86400
 MAX_DIAGNOSTIC_LINE = 4096
 MAX_DIAGNOSTIC_BYTES = 256 * 1024
 MAX_DIAGNOSTIC_EVENTS = 160
+INTENSIVE_REBUILD_INTERVAL = 86400
+INTENSIVE_MAX_PUBLISH_ATTEMPTS = 8
+INTENSIVE_FAILURE_CODES = (
+    "target_missing",
+    "target_invalid",
+    "audio_missing",
+    "audio_invalid",
+    "source_exam_missing",
+    "source_version_mismatch",
+    "source_part_missing",
+    "official_timeline_missing",
+    "official_timeline_invalid",
+    "transcript_mismatch",
+    "legacy_timeline_invalid",
+    "timeline_exceeds_audio",
+    "document_conflict",
+)
+TARGET_ID = re.compile(r"[A-Za-z0-9_-]{1,120}\Z")
+
+
+def _code_counts(value) -> bool:
+    return (
+        isinstance(value, dict)
+        and len(value) <= len(INTENSIVE_FAILURE_CODES)
+        and all(
+            key in INTENSIVE_FAILURE_CODES and type(count) is int and 0 <= count <= 1000
+            for key, count in value.items()
+        )
+    )
+
+
+def _safe_intensive_diagnostic(record: dict, base: set) -> dict | None:
+    """Closed schema for the intensive builder/publisher; nothing free-form passes."""
+    name = record.get("event")
+    counts = ("targets", "ready", "reused", "built", "failed")
+    if name == "sprint_intensive_progress":
+        ok = (
+            set(record) == base | {"processed", "action", "target_id"}
+            and type(record["processed"]) is int
+            and 1 <= record["processed"] <= 400
+            and record["action"] in ("reused", "built", "failed")
+            and isinstance(record["target_id"], str)
+            and TARGET_ID.fullmatch(record["target_id"]) is not None
+        )
+    elif name == "sprint_intensive_built":
+        ok = (
+            set(record) == base | {"dry_run", "candidate_changed", "failure_codes", *counts}
+            and type(record["dry_run"]) is bool
+            and type(record["candidate_changed"]) is bool
+            and all(type(record[key]) is int and 0 <= record[key] <= 400 for key in counts)
+            and _code_counts(record["failure_codes"])
+        )
+    elif name == "sprint_intensive_failed":
+        ok = set(record) == base | {"stage"} and record["stage"] in ("local_setup", "build", "sync")
+    elif name == "sprint_intensive_published":
+        numbers = ("documents", "accepted", "rejected")
+        ok = (
+            set(record) == base | {"dry_run", "rejected_codes", *numbers}
+            and type(record["dry_run"]) is bool
+            and all(type(record[key]) is int and 0 <= record[key] <= 5000 for key in numbers)
+            and _code_counts(record["rejected_codes"])
+        )
+    elif name == "sprint_intensive_publish_failed":
+        ok = set(record) == base
+    else:
+        return None
+    return record if ok else None
 
 
 def _safe_diagnostic(raw: bytes) -> dict | None:
@@ -51,6 +118,8 @@ def _safe_diagnostic(raw: bytes) -> dict | None:
         return None
     name = record.get("event")
     base = {"diagnostic_version", "event"}
+    if isinstance(name, str) and name.startswith("sprint_intensive_"):
+        return _safe_intensive_diagnostic(record, base)
     if name == "sprint_sync_busy":
         return record if set(record) == base else None
     if name == "sprint_sync_progress":
@@ -95,6 +164,7 @@ def _safe_diagnostic(raw: bytes) -> dict | None:
                 "collection_lock",
                 "collector",
                 "prepare",
+                "intensive",
                 "publish",
             )
             or record["error_code"]
@@ -153,6 +223,8 @@ def _safe_diagnostic(raw: bytes) -> dict | None:
                     "services/exam_sprint.py",
                     "services/exam_sprint_import.py",
                     "services/exam_sprint_store.py",
+                    "services/exam_sprint_intensive.py",
+                    "services/exam_sprint_intensive_pipeline.py",
                     "services/ninefen_source.py",
                     "services/ninefen_session.py",
                     "services/ninefen_content.py",
@@ -279,9 +351,12 @@ def _stage(command: list[str], root: Path, state_dir: Path, timeout: int) -> int
         PYTHONDONTWRITEBYTECODE="1",
         EXAM_SPRINT_STATE_DIR=str(state_dir),
     )
-    stage = {"sync_exam_sprint.py": "sync", "publish_exam_sprint.py": "publish"}.get(
-        Path(command[1]).name if len(command) > 1 else "", "unknown"
-    )
+    stage = {
+        "sync_exam_sprint.py": "sync",
+        "publish_exam_sprint.py": "publish",
+        "build_exam_sprint_intensive.py": "intensive_build",
+        "publish_exam_sprint_intensive.py": "intensive_publish",
+    }.get(Path(command[1]).name if len(command) > 1 else "", "unknown")
     capture = _DiagnosticCapture(stage)
     try:
         with (
@@ -442,6 +517,153 @@ def _renew_session_if_due(state_path, state, session_file, now, *, manual_resume
     return True
 
 
+def _file_sha256(path: Path) -> str | None:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 8 * 1024 * 1024:
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _intensive_state(state: dict) -> dict:
+    current = state.get("intensive", {})
+    if not isinstance(current, dict):
+        raise ValueError("Invalid intensive state")
+    state["intensive"] = current
+    return current
+
+
+def _freeze_intensive_candidate(state: dict, state_dir: Path, snapshot_sha256: str) -> None:
+    """The sync built intensive data before this snapshot froze; freeze both together."""
+    intensive = _intensive_state(state)
+    candidate = _file_sha256(state_dir / "intensive" / "candidate.json")
+    summary = _read_build_summary(state_dir)
+    intensive.update(built_for_snapshot=snapshot_sha256, failed=summary.get("failed", 0))
+    if candidate and candidate != intensive.get("last_published_sha256"):
+        intensive.update(pending_sha256=candidate, publish_attempts=0)
+
+
+def _read_build_summary(state_dir: Path) -> dict:
+    """Only counts are kept in runner state; per-item codes stay in build-state.json."""
+    path = state_dir / "intensive" / "build-state.json"
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 1024 * 1024:
+            return {}
+        summary = json.loads(path.read_bytes())
+        failed = summary.get("failed")
+        return {"failed": len(failed) if isinstance(failed, dict) else 0}
+    except (OSError, ValueError):
+        return {}
+
+
+def _intensive_build_due(intensive: dict, snapshot_sha: str, now: int) -> bool:
+    if intensive.get("pending_sha256"):
+        return False
+    if intensive.get("built_for_snapshot") != snapshot_sha:
+        return True
+    last = intensive.get("last_build_at")
+    retry_failures = type(intensive.get("failed")) is int and intensive["failed"] > 0
+    return retry_failures and (type(last) is not int or now - last >= INTENSIVE_REBUILD_INTERVAL)
+
+
+def run_intensive_maintenance(root: Path, *, now: datetime | None = None) -> int:
+    """Build/retry and publish intensive data for the live snapshot; never blocks a week.
+
+    Runs only when the installed runtime enabled it, while no question snapshot is
+    pending publication. Item failures retry daily; publication retries are capped
+    per 24 hours. Weekly counters, sessions and checkpoints are never touched.
+    """
+    config = read_private_json(root / "weekly-config.json")
+    if config.get("enabled") is not True or config.get("intensive_enabled") is not True:
+        return 0
+    state_path = root / "weekly-state.json"
+    state = read_private_json(state_path)
+    if state.get("pending_publication_week"):
+        event("intensive_deferred_for_pending_week")
+        return 0
+    state_dir = root / "instance" / "exam_sprint"
+    snapshot_sha = _file_sha256(state_dir / "current.json")
+    python = config.get("python")
+    if snapshot_sha is None or not isinstance(python, str) or not Path(python).is_file():
+        event("intensive_unavailable")
+        return 2
+    intensive = _intensive_state(state)
+    timestamp = int((now or datetime.now(ZONE)).timestamp())
+    if _intensive_build_due(intensive, snapshot_sha, timestamp):
+        intensive["last_build_at"] = timestamp
+        write_private_json(state_path, state)
+        script = root / "scripts" / "build_exam_sprint_intensive.py"
+        code = _stage(
+            [python, str(script), "--state-dir", str(state_dir), "--fetch-missing-exams"],
+            root,
+            state_dir,
+            3600,
+        )
+        if code:
+            event("intensive_build_failed", exit_code=code)
+            return 1
+        _freeze_intensive_candidate(state, state_dir, snapshot_sha)
+        write_private_json(state_path, state)
+    if not intensive.get("pending_sha256"):
+        return 0
+    return _publish_intensive(root, state_path, state, config, state_dir, timestamp)
+
+
+def _publish_intensive(root, state_path, state, config, state_dir, timestamp) -> int:
+    intensive = _intensive_state(state)
+    window = intensive.get("publish_window_started_at")
+    if type(window) is not int or timestamp - window >= INTENSIVE_REBUILD_INTERVAL:
+        intensive.update(publish_window_started_at=timestamp, publish_attempts=0)
+    attempts = intensive.get("publish_attempts", 0)
+    if type(attempts) is not int or attempts >= INTENSIVE_MAX_PUBLISH_ATTEMPTS:
+        event("intensive_publish_retry_limit")
+        return 2
+    intensive.update(publish_attempts=attempts + 1, last_publish_attempt_at=timestamp)
+    write_private_json(state_path, state)
+    pending = intensive["pending_sha256"]
+    code = _stage(
+        [
+            config["python"],
+            str(root / "scripts" / "publish_exam_sprint_intensive.py"),
+            "--state-dir",
+            str(state_dir),
+            "--host",
+            config["host"],
+            "--remote-root",
+            config["remote_root"],
+            "--expected-sha256",
+            pending,
+        ],
+        root,
+        state_dir,
+        1800,
+    )
+    if code:
+        event("intensive_publish_failed", exit_code=code)
+        return 1
+    intensive.update(last_published_sha256=pending, last_published_at=timestamp)
+    intensive.pop("pending_sha256", None)
+    write_private_json(state_path, state)
+    event("intensive_published")
+    return 0
+
+
+def intensive_status(root: Path) -> None:
+    """Zero-network, zero-write status line for --check."""
+    try:
+        config = read_private_json(root / "weekly-config.json")
+        intensive = read_private_json(root / "weekly-state.json").get("intensive", {})
+    except (OSError, ValueError):
+        return
+    if config.get("intensive_enabled") is not True or not isinstance(intensive, dict):
+        event("intensive_disabled")
+        return
+    event(
+        "intensive_status",
+        pending=bool(intensive.get("pending_sha256")),
+        published=bool(intensive.get("last_published_sha256")),
+        failed=intensive.get("failed") if type(intensive.get("failed")) is int else None,
+    )
+
+
 def run_due(
     root: Path,
     *,
@@ -577,6 +799,8 @@ def run_due(
             raise ValueError("Sync did not leave a bounded complete snapshot")
         state["pending_publication_week"] = week
         state["pending_snapshot_sha256"] = hashlib.sha256(snapshot.read_bytes()).hexdigest()
+        if config.get("intensive_enabled") is True:
+            _freeze_intensive_candidate(state, state_dir, state["pending_snapshot_sha256"])
         write_private_json(state_path, state)
     snapshot = state_dir / "current.json"
     if (
@@ -630,7 +854,9 @@ def main(argv=None):
     try:
         root = args.runtime_dir.absolute()
         if args.check:
-            return run_due(root, check_only=True)
+            code = run_due(root, check_only=True)
+            intensive_status(root)
+            return code
         fd = os.open(root / ".weekly.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "a") as lock:
             info = os.fstat(lock.fileno())
@@ -645,7 +871,14 @@ def main(argv=None):
             except BlockingIOError:
                 event("already_running")
                 return 0
-            return run_due(root, resume_session_after_login=args.resume_session_after_login)
+            code = run_due(root, resume_session_after_login=args.resume_session_after_login)
+            if not args.resume_session_after_login:
+                # Separate from the week's result: intensive work never changes it.
+                try:
+                    run_intensive_maintenance(root)
+                except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                    event("intensive_invalid_local_state")
+            return code
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         event("invalid_local_configuration")
         return 2

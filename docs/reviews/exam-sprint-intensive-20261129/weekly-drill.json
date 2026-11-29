@@ -1,0 +1,71 @@
+{
+ "steps": [
+  {
+   "step": "A_initial_backfill_with_two_missing_raw_caches",
+   "built": 79,
+   "failed": {},
+   "fetched_versions": 80,
+   "active": 79,
+   "rejected": {}
+  },
+  {
+   "step": "B_same_input_rerun",
+   "reused": 79,
+   "built": 0,
+   "candidate_unchanged": true
+  },
+  {
+   "step": "C_new_item_next_week",
+   "new_target": "ninefen_2017124496928509954_f39f689ffdce_p4",
+   "reused": 79,
+   "built": 1,
+   "uploaded_documents": 1,
+   "active": 80
+  },
+  {
+   "step": "D_partial_failure_then_retry",
+   "failed": {
+    "ninefen_2033383348044922882_b653c0abf300_p1": "audio_missing"
+   },
+   "ready_during_failure": 79,
+   "asset_missing": true,
+   "retry_failed": {},
+   "retry_ready": 80
+  },
+  {
+   "step": "E_interrupted_then_resumed",
+   "documents_before_interrupt": 29,
+   "resumed_ready": 80,
+   "resumed_built": 51
+  },
+  {
+   "step": "F_upload_failure_keeps_server",
+   "upload_failed": true,
+   "server_unchanged": true
+  },
+  {
+   "step": "G_server_audio_mismatch_withdraws_only_that_entry_then_recovers",
+   "rejected": {
+    "xiahuar_096_p1": "audio_invalid"
+   },
+   "withdrawn_while_mismatched": true,
+   "active_during": 79,
+   "restored_after_republish": true,
+   "rejected_after": {},
+   "active_after": 80
+  },
+  {
+   "step": "H_rollback_to_first_activation",
+   "exit_code": 0,
+   "result": {
+    "active_items": 79,
+    "active_sha256": "be3402cc1ef888b86a33632d7a763474062f352fefef169b9fa40ceeacec2e0f",
+    "ok": true,
+    "rolled_back": true
+   },
+   "active": 79
+  }
+ ],
+ "questions_and_snapshot_untouched": true,
+ "history_entries": 5
+}
