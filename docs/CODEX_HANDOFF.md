@@ -1,5 +1,24 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-01（第二版）— 表格批量布置：按进度生成 + 可编辑表格，分支已推送，未部署
+
+- **需求**：用户看过第一版（粘贴表格，已于 `2709962` 上线）后要求：表格直接在网页里编辑，学生/内容/方式下拉选择；不手打学生名；按每个学生自己的进度自动排内容（用户确认“主要是每个学生按自己进度排”，1+2+3 一起做）。
+- **实现**：`/task-planner/batch` 改为“① 按进度生成 + ② 可编辑任务表”。
+  - 学生：拼音首字母搜索，“只看我负责的”用 `teacher_student_link`/`primary_teacher_id`。
+  - 内容：搜索下拉，标出“已布置过”。
+  - 生成：按学生最近一次布置位置往下，跳过已布置、自动推送待布置、表格已有的内容；无记录且无起点时只提示、不猜。
+  - 保留 Excel 粘贴。
+  - 新增 `services/task_batch_progress.py`、`services/task_batch_directory.py`，`task_batch_import` 改为结构化行（`student_id`/`content_id`），前端拆为 widgets/generator/main 三个脚本。
+  - 共享改动（行为不变，已有测试全过）：`task_planner_sequence.ordered_candidates` 从 `sequence_sources` 抽出；`task_planner_resources` 加只在批量请求内生效的 `payload_memo()`。
+  - 说明见 `docs/TASK_BATCH_IMPORT.md`。
+- **验证**：
+  - 自动化（CI 同款轻依赖、TZ=UTC）：task-planner 作业 Python 230 项（`tests.test_task_batch_import` 39 项）全过；Node 85 项（`tests/test_task_batch_client.js` 7 项）全过；改动文件 ruff 通过。
+  - 浏览器：本机 Chromium harness（真实蓝图 + 仓库真实阅读/题型题库 + 合成学生/词书/历史任务，替身 base.html）走通拼音选人、起点搜索、生成18行（续接/起点/词汇跨册均正确）、单元格改学生、内容“已布置过”标记、粘贴含多项与找不到的行、下拉解决、批量删除、布置、移除已布置、再次生成接着新布置往下、390px 无横向溢出，0 页面错误。
+  - 修复的界面缺陷：快速输入回车取到旧候选；Esc 清空内容；内容标题截断。
+  - 性能：约200行检查 1.0s、生成 0.7s（本机合成数据）。
+  - **未验证**：生产真实学生历史下的续排效果、听力/精听（仓库无音频）、真实词书标题的“同系列”分组、完整后台渲染。
+- **发布状态**：仅 commit/push 到 `claude/laughing-hypatia-s9j3rj`，**未合入 main、未部署**；生产仍是第一版 `2709962`。助教使用说明文档仍按第一版写，部署后需同步更新。无生产库操作、无小程序改动。
+
 ## 2026-12-01 — 表格批量布置已部署，生产公网只读核验通过
 
 - **背景**：助教反馈任务安排的自动推送“推得比计划多”“莫名其妙被终止”，仍每天手动推送约2小时。本会话只读代码分析（云端无 SSH/生产库，**原因未用生产数据核实**）：多推更可能是一条安排拆成多条（词汇跨分册、整套阅读3篇、补做顺延另加），未见重复发送（幂等键 `planner:<id>:<student>` 防护）；终止更可能是“等待上一学习日”阻塞、内容重叠进入待处理、过期不补发、学习线最长31天、仅03:05–09:00运行。核实可在服务器只读查 `task_planner_event` 中 action in (blocked, failed) 的 detail 分布。
