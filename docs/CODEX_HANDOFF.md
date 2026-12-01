@@ -1,6 +1,6 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-01（第二版）— 表格批量布置：按进度生成 + 可编辑表格，分支已推送，未部署
+## 2026-12-01（第二版）— 表格批量布置：按进度生成 + 可编辑表格，已部署，生产公网只读核验通过
 
 - **需求**：用户看过第一版（粘贴表格，已于 `2709962` 上线）后要求：表格直接在网页里编辑，学生/内容/方式下拉选择；不手打学生名；按每个学生自己的进度自动排内容（用户确认“主要是每个学生按自己进度排”，1+2+3 一起做）。
 - **实现**：`/task-planner/batch` 改为“① 按进度生成 + ② 可编辑任务表”。
@@ -17,7 +17,7 @@
   - 修复的界面缺陷：快速输入回车取到旧候选；Esc 清空内容；内容标题截断。
   - 性能：约200行检查 1.0s、生成 0.7s（本机合成数据）。
   - **未验证**：生产真实学生历史下的续排效果、听力/精听（仓库无音频）、真实词书标题的“同系列”分组、完整后台渲染。
-- **发布状态**：仅 commit/push 到 `claude/laughing-hypatia-s9j3rj`，**未合入 main、未部署**；生产仍是第一版 `2709962`。助教使用说明文档仍按第一版写，部署后需同步更新。无生产库操作、无小程序改动。
+- **发布状态（最终）**：用户授权上线。`9835bfa`（业务）+ `99ee608`（交接）推分支，[分支CI46671244418](https://github.com/KB77GG/studytracker/actions/runs/46671244418) test/account-provisioning/task-planner 全成功后快进 main 到 `99ee608`。[Deploy46676956855](https://github.com/KB77GG/studytracker/actions/runs/46676956855) success；[mainCI46676956922](https://github.com/KB77GG/studytracker/actions/runs/46676956922) 三个业务作业成功；advisory lint 仍为既有文件（app.py 21条），新改文件0条。生产公网只读：新脚本 task_batch_widgets.js / task_batch_generator.js 由部署前404变为可取，6个页面静态文件 SHA 与本地一致；`/task-planner/batch` 302→登录；bootstrap/search/generate/parse/preview/commit 匿名均401（路由已上线）；`/task-planner` 302、login 200。云端无 SSH，未查服务器 HEAD/systemd；未登录看真实页面；无生产库写入、无 schema 变更、无小程序改动。助教使用说明文档（Claude Docs「表格批量布置使用说明」）已按第二版改写。下一步：先请一位助教用自己负责的学生生成一周、核对续排（尤其词汇分册衔接）后再推开。
 
 ## 2026-12-01 — 表格批量布置已部署，生产公网只读核验通过
 
