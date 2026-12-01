@@ -433,6 +433,22 @@ def _dictation_catalog():
     return items, {}
 
 
+def catalog_items(kind, filters=None):
+    """Full, unpaginated picker rows (and kind extras) for one assignment kind."""
+    filters = dict(filters or {})
+    if kind not in KINDS:
+        raise ValueError("暂不支持此任务类型")
+    if kind == "question_type":
+        return _question_catalog(filters)
+    if kind == "listening_test":
+        return _listening_catalog(filters)
+    return {
+        "reading_passage": _reading_catalog,
+        "intensive": _intensive_catalog,
+        "dictation": _dictation_catalog,
+    }[kind]()
+
+
 def catalog(kind, filters=None):
     """Bounded staff picker output with no answers or arbitrary file paths."""
     filters = dict(filters or {})
@@ -440,16 +456,7 @@ def catalog(kind, filters=None):
         raise ValueError("暂不支持此任务类型")
     limit = _integer(filters.get("limit", 50), "每页数量", maximum=100)
     offset = _integer(filters.get("offset", 0), "偏移量", minimum=0)
-    if kind == "question_type":
-        items, extra = _question_catalog(filters)
-    elif kind == "listening_test":
-        items, extra = _listening_catalog(filters)
-    else:
-        items, extra = {
-            "reading_passage": _reading_catalog,
-            "intensive": _intensive_catalog,
-            "dictation": _dictation_catalog,
-        }[kind]()
+    items, extra = catalog_items(kind, filters)
     query = str(filters.get("query") or "").strip().casefold()
     if query:
         items = [

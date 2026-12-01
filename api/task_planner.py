@@ -21,9 +21,14 @@ task_planner_bp = Blueprint("task_planner", __name__)
 
 @task_planner_bp.before_request
 def staff_and_csrf():
+    return staff_guard("/task-planner")
+
+
+def staff_guard(page_path, max_bytes=65536):
+    """Staff-only pages/APIs with the planner's session CSRF token for writes."""
     if not getattr(current_user, "is_authenticated", False):
-        if request.path == "/task-planner":
-            return redirect("/login?next=/task-planner")
+        if request.path == page_path:
+            return redirect(f"/login?next={page_path}")
         return jsonify(ok=False, error="unauthorized", message="请先登录"), 401
     if not current_user.is_active or current_user.role not in planner.STAFF_ROLES:
         return jsonify(ok=False, error="forbidden", message="仅教师、助教和管理员可使用"), 403
@@ -37,8 +42,9 @@ def staff_and_csrf():
             return jsonify(ok=False, error="csrf", message="请求来源无效"), 403
         if not request.is_json:
             return jsonify(ok=False, error="json_required", message="请使用JSON请求"), 400
-        if request.content_length and request.content_length > 65536:
+        if request.content_length and request.content_length > max_bytes:
             return jsonify(ok=False, error="too_large", message="选择内容过多"), 413
+    return None
 
 
 @task_planner_bp.errorhandler(planner.TaskPlannerError)

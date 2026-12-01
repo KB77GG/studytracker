@@ -1,5 +1,12 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-01 — 表格批量布置：分支已推送，未部署
+
+- **背景**：助教反馈任务安排的自动推送“推得比计划多”“莫名其妙被终止”，仍每天手动推送约2小时。本会话只读代码分析（云端无 SSH/生产库，**原因未用生产数据核实**）：多推更可能是一条安排拆成多条（词汇跨分册、整套阅读3篇、补做顺延另加），未见重复发送（幂等键 `planner:<id>:<student>` 防护）；终止更可能是“等待上一学习日”阻塞、内容重叠进入待处理、过期不补发、学习线最长31天、仅03:05–09:00运行。核实可在服务器只读查 `task_planner_event` 中 action in (blocked, failed) 的 detail 分布。
+- **本次实现**（用户批准“方案二，保留原自动推送”）：新页面 `/task-planner/batch` 粘贴表格→逐行检查→确认后立即写正式 Task/PlanItem，不经凌晨定时器；去重沿用任务安排规则并拦截与自动推送待布置安排的重叠；提交时整表复查、hash 不符返回409不写入；逐行加锁、幂等键 `batch:<批次>:<行>:<摘要>`。不新增表/不改 schema、不发微信。原 `api/task_planner.py` 的 before_request 抽成 `staff_guard` 供两页复用（行为不变）；`task_planner_resources` 新增公开 `catalog_items`，`catalog()` 改为调用它。说明见 `docs/TASK_BATCH_IMPORT.md`。
+- **验证**：基线 fresh origin/main `df82e4fe`。CI 同款轻依赖、TZ=UTC：task-planner 作业全部 Python 219 项（含新增 `tests.test_task_batch_import` 22 项）与 Node 84 项（含新增 `tests/test_task_batch_client.js` 6 项）通过；新文件 ruff 通过（`api/__init__.py` 原有1条 import 排序告警未动）。本机 Chromium 用真实蓝图+仓库真实阅读题库+合成学生/词书的 harness（替身 base.html）走通：检查→下拉选择→改表变“需重新检查”→布置4条→复查显示“本批已布置”→新批次同内容被拦→390px 无横向溢出，0 页面错误。真实 app.py 整站渲染、生产题库中听力/精听（仓库无音频）与真实词书名的匹配效果**未验证**。
+- **发布状态**：仅 commit/push 到 `claude/laughing-hypatia-s9j3rj`，**未合入 main、未部署**；无生产库操作、无小程序改动。下一步：用户授权后合入 main 触发部署，部署后用1–2名真实学生小批量试用，并请助教提供实际表格样例校准“内容”写法。
+
 ## 2026-11-29 — 7天热榜听力逐句精听：代码与真实数据验收完成，待本机素材激活
 
 - **发布（本条最终状态）**：用户本轮要求按仓库约定完成兼容后端上线。业务 `7093254e722da4c086517ec17a6d403bd978a304` 已 commit/push 任务分支并快进 main；分支 CI46240262127、main CI46240586453 三个业务 job 全成功（含新精听步骤），既有 advisory lint failure（app.py 原有 21 条未增）；Deploy46240586452 success。收尾报告/交接另以 skip-ci 文档提交同步两分支，最终文档 HEAD 以 Git 为准，生产业务保持 7093254e。生产公网只读回查：80 页新脚本、3 静态 SHA 一致、80 音频可取、列表“80/80 可练习·0 可逐句精听”、65 原生显示“暂未生成”、15 旧映射按页面逐句可播；浏览器 0 错误/0 非 GET。云端无 SSH，未查服务器 HEAD/systemd/worker；无 DB/schema/配置改动、无小程序上传提审发布。**生产精听素材未上传/激活、Mac runtime 未升级**——须按报告“本机阶段”执行。

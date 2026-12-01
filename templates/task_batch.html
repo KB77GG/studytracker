@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block page_subtitle %}BATCH ASSIGNMENT{% endblock %}
+{% block page_title %}表格批量布置{% endblock %}
+{% block page_description %}把整张表粘贴进来，逐行检查后一次布置给学生{% endblock %}
+{% block header_search %}{% endblock %}
+{% block header_actions %}<a class="btn btn-secondary" href="/task-planner">任务安排</a> <a class="btn btn-secondary" href="/tasks">查看已布置任务</a>{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/task_planner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/task_batch.css') }}">
+<script src="{{ url_for('static', filename='js/task_batch.js') }}" defer></script>
+{% endblock %}
+{% block content_dashboard %}
+<section class="task-planner tb-page" id="taskBatch" aria-label="表格批量布置">
+  <div class="tp-intro"><div><span class="tp-beta">替代每天手动推送</span><h2>一张表，一次布置完。</h2><p>每行是一个学生、一天、一项练习。从 Excel 或腾讯文档复制整张表粘贴到下面，先检查，确认后立即写入学生任务列表。<br>以后日期的任务现在就建好，学生到当天才能开始做。不经过凌晨自动推送，也不发送微信提醒。</p></div></div>
+  <div id="batchMessage" class="tp-message" role="status" aria-live="polite" hidden></div>
+
+  <section class="tp-workspace tb-step" aria-labelledby="batchInputTitle">
+    <div class="tp-workspace-heading"><div><h2 id="batchInputTitle">① 粘贴表格</h2><p>列顺序：学生、日期、类型、内容、分钟、备注、方式。带表头时按表头识别列，后三列可以不填。</p></div><a class="tp-button" href="/api/task-batch/template.csv" download>下载表格模板</a></div>
+    <div class="tb-input">
+      <div class="tb-input-options">
+        <label class="tp-field">默认日期（日期列为空时使用）<input id="batchDefaultDate" type="date"></label>
+        <label class="tp-field tb-file">或读取 CSV 文件<input id="batchFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+      </div>
+      <label class="tp-field">表格内容<textarea id="batchText" rows="10" spellcheck="false" placeholder="学生	日期	类型	内容	分钟	备注&#10;张三	12/3	阅读	剑18 T2 P1	20	先限时完成&#10;张三	12/3	词汇	四级词汇 Day3 1-30	20&#10;李四	12/4	听力	剑17 T1 S2	15"></textarea></label>
+      <details class="tb-help">
+        <summary>每列怎么写</summary>
+        <dl>
+          <dt>学生</dt><dd>与学生管理里的姓名完全一致。同名学生需先在学生管理中区分。</dd>
+          <dt>日期</dt><dd>2026-12-03、12/3、12月3日、今天、明天、后天都可以；须在今天到未来90天内。</dd>
+          <dt>类型</dt><dd>阅读（整篇 Passage）、听力（整套或单个 Section）、精听、词汇、题型（专项题组，也可写阅读题型/听力题型）。</dd>
+          <dt>内容</dt><dd>按题库名称写关键词即可，例如 <code>剑18 T2 P1</code>、<code>机经92 T58 第2篇</code>、<code>九分达人7 T6 Part1</code>。听力只写到 Test 表示整套。题型写 <code>剑18 T2 P1 判断</code>。词汇写词书名，可加词序范围：<code>四级词汇 Day3 1-30</code>，不写范围就是整本分册。对应多项时，检查后可以在下拉框里选。</dd>
+          <dt>分钟</dt><dd>预计用时，不填默认20分钟。</dd>
+          <dt>备注</dt><dd>给学生的说明，200字以内。</dd>
+          <dt>方式（选填）</dt><dd>词汇：听音写词、看中写英、看英写中、拼写、乱序；精听：系统推荐、听辨核对、关键词听写、标准辨音、整句听写；题型：训练节奏、考试节奏。</dd>
+        </dl>
+        <p class="tp-help">同一学生已经布置过的内容、自动推送里已排好的相同内容、表里重复的行，都会被拦下并说明原因，不会重复布置。</p>
+      </details>
+      <div class="tb-actions"><button class="tp-button tp-button-primary" id="batchCheck" type="button" disabled>检查表格</button><button class="tp-button" id="batchClear" type="button">清空，开始新的一批</button><span id="batchStale" class="tb-stale" hidden>表格已修改，请重新检查</span></div>
+    </div>
+  </section>
+
+  <section class="tp-workspace tb-step" id="batchPreview" aria-labelledby="batchPreviewTitle" hidden>
+    <div class="tp-workspace-heading"><div><h2 id="batchPreviewTitle">② 检查结果</h2><p id="batchSummaryText"></p></div><label class="tb-filter"><input id="batchOnlyProblems" type="checkbox"> 只看需要处理的行</label></div>
+    <div class="tb-chips" id="batchChips"></div>
+    <div class="tb-table-wrap"><table class="tb-table"><thead><tr><th scope="col">行</th><th scope="col">学生</th><th scope="col">日期</th><th scope="col">类型</th><th scope="col">识别结果</th><th scope="col">分钟</th><th scope="col">状态</th></tr></thead><tbody id="batchRows"></tbody></table></div>
+    <div class="tb-commit"><p id="batchCommitHint" class="tp-help"></p><button class="tp-button tp-button-primary" id="batchCommit" type="button" disabled>布置</button></div>
+  </section>
+
+  <section class="tp-workspace tb-step" id="batchResult" aria-labelledby="batchResultTitle" hidden>
+    <div class="tp-workspace-heading"><div><h2 id="batchResultTitle">③ 布置结果</h2><p id="batchResultText"></p></div><div class="tb-result-actions"><button class="tp-button" id="batchCopyFailed" type="button" hidden>复制未布置的行</button><button class="tp-button tp-button-primary" id="batchNew" type="button">开始新的一批</button></div></div>
+    <div class="tb-table-wrap"><table class="tb-table"><thead><tr><th scope="col">行</th><th scope="col">学生</th><th scope="col">日期</th><th scope="col">内容</th><th scope="col">结果</th></tr></thead><tbody id="batchResultRows"></tbody></table></div>
+  </section>
+  <p class="tp-footnote">原来的自动推送仍然照常运行；两边同一内容会互相拦截，不会重复布置。需要重复布置已做过的内容，请到任务管理里填写原因后单独布置。</p>
+</section>
+{% endblock %}
