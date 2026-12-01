@@ -1,4 +1,4 @@
-"""Staff page: paste a table, check every row, publish the good rows at once."""
+"""Staff page: an editable assignment grid, filled by hand, paste or progress."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from flask import Blueprint, Response, jsonify, render_template, request, sessio
 from flask_login import current_user
 
 from api.task_planner import invalid_input, planner_error, staff_guard
+from services import task_batch_directory as directory
 from services import task_batch_import as batch
+from services import task_batch_progress as progress
 from services import task_planner as planner
 from services.task_date_gate import beijing_now
 
@@ -28,7 +30,7 @@ TEMPLATE_CSV = (
 
 @task_batch_bp.before_request
 def staff_only():
-    return staff_guard("/task-planner/batch", max_bytes=262144)
+    return staff_guard("/task-planner/batch", max_bytes=524288)
 
 
 def _body():
@@ -36,11 +38,6 @@ def _body():
     if not isinstance(data, dict):
         raise planner.TaskPlannerError("请求内容必须为对象")
     return data
-
-
-def _args(data):
-    return (data.get("text"), data.get("default_date"), data.get("choices"),
-            data.get("request_key"))
 
 
 @task_batch_bp.get("/task-planner/batch")
@@ -52,7 +49,8 @@ def page():
 def bootstrap():
     token = session.setdefault("task_planner_csrf", secrets.token_urlsafe(32))
     return jsonify(ok=True, csrf_token=token, today=beijing_now().date().isoformat(),
-                   request_key=secrets.token_urlsafe(18), max_rows=batch.MAX_ROWS)
+                   request_key=secrets.token_urlsafe(18), max_rows=batch.MAX_ROWS,
+                   students=directory.students(current_user.id), **directory.options())
 
 
 @task_batch_bp.get("/api/task-batch/template.csv")
@@ -61,9 +59,28 @@ def template():
                     headers={"Content-Disposition": "attachment; filename=batch-template.csv"})
 
 
+@task_batch_bp.get("/api/task-batch/search")
+def search():
+    args = request.args
+    items = directory.search(args.get("kind", ""), args.get("q", ""), args.get("student_id"),
+                             args.get("limit", 20))
+    return jsonify(ok=True, items=items)
+
+
+@task_batch_bp.post("/api/task-batch/parse")
+def parse():
+    return jsonify(ok=True, rows=batch.rows_from_text(_body().get("text")))
+
+
+@task_batch_bp.post("/api/task-batch/generate")
+def generate():
+    return jsonify(ok=True, **progress.generate(_body(), current_user.id))
+
+
 @task_batch_bp.post("/api/task-batch/preview")
 def preview():
-    result = batch.build_preview(*_args(_body()), actor_id=current_user.id)
+    data = _body()
+    result = batch.build_preview(data.get("rows"), data.get("request_key"), actor_id=current_user.id)
     return jsonify(ok=True, preview=batch.public_preview(result))
 
 
@@ -71,7 +88,8 @@ def preview():
 def commit():
     data = _body()
     try:
-        result = batch.commit(*_args(data), data.get("preview_hash"), actor_id=current_user.id)
+        result = batch.commit(data.get("rows"), data.get("request_key"), data.get("preview_hash"),
+                              actor_id=current_user.id)
     except batch.PreviewChanged as changed:
         return jsonify(ok=False, error=changed.code, message=changed.message,
                        preview=changed.preview), changed.status

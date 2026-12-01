@@ -256,6 +256,27 @@ def sequence_sources(kind, selection, source_scopes=None):
     requested = _scopes(source_scopes)
     if kind == "reading_test":
         return _reading_test_sources(requested)
+    candidates = ordered_candidates(kind, options)
+    sources = {}
+    for _order, scope, label, _item in candidates:
+        source = sources.setdefault(scope, {"id": scope, "label": label, "count": 0})
+        source["count"] += 1
+    if any(scope not in sources for scope in requested):
+        raise ValueError("部分所选教材不存在、已下线或没有符合当前筛选的内容，请重新选择")
+    selected = set(requested)
+    result = {
+        "sources": list(sources.values()),
+        "items": [item for _order, scope, _label, item in candidates if scope in selected],
+    }
+    if kind == "intensive":
+        result["training_modes"] = [
+            {"id": row["key"], "label": row["label"]} for row in TRAINING_MODE_OPTIONS
+        ]
+    return result
+
+
+def ordered_candidates(kind, options):
+    """Every available item in natural book order: [(order, scope, label, item)]."""
     candidates, seen = [], set()
     for resource_id in _paths(kind):
         try:
@@ -291,19 +312,4 @@ def sequence_sources(kind, selection, source_scopes=None):
             # One malformed, hidden or unavailable source must not hide other books.
             continue
     candidates.sort(key=lambda row: row[0])
-    sources = {}
-    for _order, scope, label, _item in candidates:
-        source = sources.setdefault(scope, {"id": scope, "label": label, "count": 0})
-        source["count"] += 1
-    if any(scope not in sources for scope in requested):
-        raise ValueError("部分所选教材不存在、已下线或没有符合当前筛选的内容，请重新选择")
-    selected = set(requested)
-    result = {
-        "sources": list(sources.values()),
-        "items": [item for _order, scope, _label, item in candidates if scope in selected],
-    }
-    if kind == "intensive":
-        result["training_modes"] = [
-            {"id": row["key"], "label": row["label"]} for row in TRAINING_MODE_OPTIONS
-        ]
-    return result
+    return candidates

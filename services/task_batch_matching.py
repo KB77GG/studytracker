@@ -51,6 +51,11 @@ _INTENSIVE_MODES = {
     "整句听写": "challenge", "挑战": "challenge",
 }
 _QUESTION_PACES = {"训练节奏": "training", "训练": "training", "考试节奏": "exam", "考试": "exam"}
+MODE_OPTIONS = {
+    "dictation": ["听音写词", "看中写英", "看英写中", "拼写"],
+    "intensive": ["系统推荐", "听辨核对", "关键词听写", "标准辨音", "整句听写"],
+    "question_type": ["训练节奏", "考试节奏"],
+}
 
 
 def clean(value):
@@ -112,6 +117,7 @@ class CatalogIndex:
 
     def __init__(self):
         self._cache = {}
+        self._ids = {}
 
     def items(self, kind, subject=None):
         key = (kind, subject)
@@ -119,6 +125,13 @@ class CatalogIndex:
             self._cache[key] = [dict(row, _tokens=tokens(row["label"], label=True))
                                 for row in self._load(kind, subject)]
         return self._cache[key]
+
+    def by_id(self, kind, subject, content_id):
+        key = (kind, subject)
+        if key not in self._ids:
+            self._ids[key] = {str(row["id"]): row for row in self.items(kind, subject)}
+        row = self._ids[key].get(str(content_id))
+        return _public(row) if row else None
 
     @staticmethod
     def _load(kind, subject):
@@ -160,7 +173,18 @@ def resolve(items, text):
                        + ("（只列出前30项，可写得更具体）" if len(top) > MAX_CANDIDATES else "")}
 
 
-def _with_range(result, start, end):
+def search(items, text, limit=20):
+    """Type-ahead: best matches first (catalog order breaks ties)."""
+    query = tokens(text)
+    if not query:
+        return [_public(row) for row in items[:limit]]
+    scored = [(score, index, row) for index, row in enumerate(items)
+              if (score := match_score(query, row["_tokens"])) is not None]
+    scored.sort(key=lambda item: (item[0], item[1]))
+    return [_public(row) for _score, _index, row in scored[:limit]]
+
+
+def with_range(result, start, end):
     candidates = []
     for row in result["candidates"]:
         selection = dict(row["selection"], word_start=start, word_end=end)
@@ -184,7 +208,7 @@ def resolve_dictation(items, text):
     if start > end:
         return {"status": "error", "candidates": [], "message": "词序范围起点不能大于终点"}
     ranged = resolve(items, name)
-    return _with_range(ranged, start, end) if ranged["status"] != "error" else whole
+    return with_range(ranged, start, end) if ranged["status"] != "error" else whole
 
 
 def apply_mode(kind, selection, mode_text):

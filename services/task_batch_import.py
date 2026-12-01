@@ -1,9 +1,10 @@
-"""Paste-a-table batch assignment: check every row, then publish real tasks.
+"""Batch assignment grid: check every row, then publish real tasks.
 
-Each table row becomes at most one Task through the planner's resource
-adapter, history/overlap checks and idempotency-key column. Nothing waits for
-the overnight planner runner: future dates rely on the existing student date
-gate (visible as not-yet-open until that day). No WeChat message is sent.
+Rows come from the staff grid (student/content picked by id) or from a pasted
+table (names and keywords resolved here). Each row becomes at most one Task
+through the planner's resource adapter, history/overlap checks and
+idempotency-key column. Nothing waits for the overnight planner runner: future
+dates rely on the existing student date gate. No WeChat message is sent.
 """
 
 from __future__ import annotations
@@ -50,11 +51,12 @@ _SUBJECT_KINDS = {
     "reading": ("阅读题型", "阅读专项", "阅读题型专项"),
     "listening": ("听力题型", "听力专项", "听力题型专项"),
 }
-KIND_LABELS = {"reading_passage": "阅读整篇", "listening_test": "听力整套/Section",
-               "intensive": "精听", "dictation": "词汇", "question_type": "题型专项"}
+KIND_LABELS = {"reading_passage": "阅读", "listening_test": "听力",
+               "intensive": "精听", "dictation": "词汇", "question_type": "题型"}
 _KEY = re.compile(r"^[A-Za-z0-9_-]{16,48}$")
 _FULL_DATE = re.compile(r"^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$")
 _SHORT_DATE = re.compile(r"^(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$")
+_ROW_FIELDS = ("student", "date", "kind", "content", "minutes", "note", "mode")
 
 
 class PreviewChanged(planner.TaskPlannerError):
@@ -109,10 +111,17 @@ def parse_table(text):
     return rows
 
 
+def rows_from_text(text):
+    """Pasted table -> grid rows with free-text cells (nothing resolved yet)."""
+    return [{"row_no": row["row_no"], **row["cells"]} for row in parse_table(text)]
+
+
 def parse_kind(value):
     text = _compact(value)
+    if text in _KINDS:
+        return text, None
     if not text:
-        raise ValueError("请填写类型：阅读、听力、精听、词汇或题型")
+        raise ValueError("请选择类型：阅读、听力、精听、词汇或题型")
     for subject, names in _SUBJECT_KINDS.items():
         if text in names:
             return "question_type", subject
@@ -126,7 +135,7 @@ def parse_date(value, default, today):
     text = _compact(value)
     if not text:
         if default is None:
-            raise ValueError("请填写日期，或在页面上方设置默认日期")
+            raise ValueError("请填写日期")
         return default
     relative = {"今天": 0, "今日": 0, "明天": 1, "明日": 1, "后天": 2}
     if text in relative:
@@ -158,16 +167,26 @@ def _note(value):
     return text
 
 
+def _optional_int(value, label):
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool) or not str(value).strip().isdigit():
+        raise ValueError(f"{label}须为正整数")
+    return int(str(value).strip())
+
+
 class _Students:
     def __init__(self):
         self.by_name = {}
         for row in StudentProfile.query.filter_by(is_deleted=False).all():
             self.by_name.setdefault(_compact(row.full_name), []).append(row)
 
-    def find(self, value):
+    def find(self, student_id, value):
+        if student_id not in (None, ""):
+            return planner._student(student_id)
         name = _compact(value)
         if not name:
-            raise ValueError("请填写学生姓名")
+            raise ValueError("请选择学生")
         rows = self.by_name.get(name)
         if not rows:
             similar = [items[0].full_name for key, items in self.by_name.items()
@@ -208,17 +227,51 @@ def _digest(value):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def _resolve_content(index, kind, subject, cells, choice):
+def resolve_content(index, kind, subject, row):
+    """Picked catalog id wins; otherwise resolve the typed keywords."""
     items = index.items(kind, subject)
-    if kind == "dictation":
-        result = matching.resolve_dictation(items, cells["content"])
+    content_id = matching.clean(row.get("content_id"))
+    if content_id:
+        found = index.by_id(kind, subject, content_id)
+        if not found:
+            return {"status": "error", "candidates": [], "message": "所选内容已不存在或与类型不符，请重新选择"}
+        result = {"status": "ok", "candidates": [found], "message": ""}
+    elif kind == "dictation":
+        result = matching.resolve_dictation(items, row.get("content"))
     else:
-        result = matching.resolve(items, cells["content"])
-    if result["status"] == "choose" and isinstance(choice, dict):
-        if matching.clean(choice.get("content")) == matching.clean(cells["content"]):
-            picked = [row for row in result["candidates"] if row["id"] == str(choice.get("id"))]
-            if picked:
-                return {"status": "ok", "candidates": picked, "message": "", "chosen": True}
+        result = matching.resolve(items, row.get("content"))
+    if kind == "dictation" and result["status"] == "ok":
+        start = _optional_int(row.get("word_start"), "起始词序")
+        end = _optional_int(row.get("word_end"), "结束词序")
+        if start is not None or end is not None:
+            selection = result["candidates"][0]["selection"]
+            start = selection["word_start"] if start is None else start
+            end = selection["word_end"] if end is None else end
+            if start > end:
+                raise ValueError("起始词序不能大于结束词序")
+            result = matching.with_range(result, start, end)
+    return result
+
+
+def _normalize_rows(rows):
+    if not isinstance(rows, list):
+        raise planner.TaskPlannerError("表格行格式不正确")
+    if not rows:
+        raise planner.TaskPlannerError("表格里还没有任何行")
+    if len(rows) > MAX_ROWS:
+        raise planner.TaskPlannerError(f"一次最多{MAX_ROWS}行，请分批布置")
+    result, seen = [], set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise planner.TaskPlannerError("表格行格式不正确")
+        row_no = planner._integer(row.get("row_no"), "行号", 1, 10**6)
+        if row_no in seen:
+            raise planner.TaskPlannerError("行号重复，请刷新页面")
+        seen.add(row_no)
+        clean = {key: matching.clean(row.get(key)) for key in _ROW_FIELDS}
+        clean.update(row_no=row_no, student_id=row.get("student_id"), content_id=row.get("content_id"),
+                     word_start=row.get("word_start"), word_end=row.get("word_end"))
+        result.append(clean)
     return result
 
 
@@ -237,62 +290,61 @@ class _Preview:
             self.tasks[profile.id] = Task.query.filter_by(student_name=profile.full_name).all()
         return self.tasks[profile.id]
 
-    def fields(self, cells, default):
+    def fields(self, row):
         out, errors = {}, []
-        for name, parse in (("profile", lambda: self.students.find(cells["student"])),
-                            ("target", lambda: planner._date(parse_date(cells["date"], default, self.today).isoformat(), self.now)),
-                            ("kind", lambda: parse_kind(cells["kind"])),
-                            ("minutes", lambda: _minutes(cells["minutes"])),
-                            ("note", lambda: _note(cells["note"]))):
+        for name, parse in (("profile", lambda: self.students.find(row["student_id"], row["student"])),
+                            ("target", lambda: planner._date(parse_date(row["date"], None, self.today).isoformat(), self.now)),
+                            ("kind", lambda: parse_kind(row["kind"])),
+                            ("minutes", lambda: _minutes(row["minutes"])),
+                            ("note", lambda: _note(row["note"]))):
             try:
                 out[name] = parse()
             except ValueError as exc:
                 errors.append(str(exc))
         return out, errors
 
-    def row(self, parsed, default, choice):
-        cells = parsed["cells"]
-        row = {"row_no": parsed["row_no"], "cells": cells, "status": "error", "messages": [],
-               "candidates": [], "title": "", "kind_label": "", "student_name": "", "date": ""}
-        fields, row["messages"] = self.fields(cells, default)
+    def row(self, raw):
+        out = {"row_no": raw["row_no"], "status": "error", "messages": [], "candidates": [],
+               "student_id": None, "student_name": "", "date": "", "kind": "", "kind_label": "",
+               "content_id": None, "title": "", "word_start": None, "word_end": None,
+               "mode": raw["mode"], "minutes": raw["minutes"] or str(DEFAULT_MINUTES), "note": raw["note"]}
+        fields, out["messages"] = self.fields(raw)
         if "profile" in fields:
-            row["student_name"] = fields["profile"].full_name
+            out["student_id"], out["student_name"] = fields["profile"].id, fields["profile"].full_name
         if "target" in fields:
-            row["date"] = fields["target"].isoformat()
+            out["date"] = fields["target"].isoformat()
         if "kind" not in fields:
-            return row
+            return out
         kind, subject = fields["kind"]
-        row["kind_label"] = KIND_LABELS[kind]
+        out["kind"], out["kind_label"] = kind, KIND_LABELS[kind]
         try:
-            resolved = _resolve_content(self.index, kind, subject, cells, choice)
+            resolved = resolve_content(self.index, kind, subject, raw)
         except ValueError as exc:
-            row["messages"].append(str(exc))
-            return row
+            out["messages"].append(str(exc))
+            return out
         if resolved["status"] != "ok":
-            row["candidates"] = resolved["candidates"]
-            row["messages"].append(resolved["message"])
-            if resolved["status"] == "choose" and len(row["messages"]) == 1:
-                row["status"] = "choose"
-            return row
-        if row["messages"]:
-            row["title"] = resolved["candidates"][0]["label"]
-            return row
-        row["chosen_id"] = resolved["candidates"][0]["id"] if resolved.get("chosen") else None
-        self._check(row, fields, kind, resolved["candidates"][0])
-        return row
+            out["candidates"] = resolved["candidates"]
+            out["messages"].append(resolved["message"])
+            if resolved["status"] == "choose" and len(out["messages"]) == 1:
+                out["status"] = "choose"
+            return out
+        candidate = resolved["candidates"][0]
+        out["content_id"], out["title"] = candidate["id"], candidate["label"]
+        if kind == "dictation":
+            out["word_start"] = candidate["selection"]["word_start"]
+            out["word_end"] = candidate["selection"]["word_end"]
+        if not out["messages"]:
+            self._check(out, fields, kind, candidate)
+        return out
 
     def _check(self, row, fields, kind, candidate):
         profile, target = fields["profile"], fields["target"]
         try:
-            selection = matching.apply_mode(kind, candidate["selection"], row["cells"]["mode"])
+            selection = matching.apply_mode(kind, candidate["selection"], row["mode"])
             prepared = resources.prepare_resource(kind, selection)
         except ValueError as exc:
-            row["title"] = candidate["label"]
             row["messages"].append(str(exc))
             return
-        # Staff verify against the full catalog name; question-type task titles
-        # alone ("阅读 · 判断题 · 1组") do not say which Test/Passage matched.
-        row["title"] = candidate["label"]
         spec = {"student_id": profile.id, "date": target.isoformat(), "kind": kind,
                 "selection": prepared["selection"], "minutes": fields["minutes"], "note": fields["note"]}
         row["_spec"] = spec
@@ -313,26 +365,20 @@ def _public_row(row):
     return {key: value for key, value in row.items() if not key.startswith("_")}
 
 
-def build_preview(text, default_date, choices, request_key, actor_id, now=None):
-    """Read-only check of the whole table; returns public rows plus internals."""
+def build_preview(rows, request_key, actor_id, now=None):
+    """Read-only check of every row; returns public rows plus internals."""
     state = _Preview(request_key, actor_id, now)
-    default = None
-    if default_date:
-        default = parse_date(default_date, None, state.today)
-    choices = choices if isinstance(choices, dict) else {}
-    rows = [state.row(parsed, default, choices.get(str(parsed["row_no"])))
-            for parsed in parse_table(text)]
-    if not rows:
-        raise planner.TaskPlannerError("没有读到任何表格行，请粘贴后再检查")
-    summary = {key: sum(1 for row in rows if row["status"] == key)
+    with resources.payload_memo():
+        checked = [state.row(raw) for raw in _normalize_rows(rows)]
+    summary = {key: sum(1 for row in checked if row["status"] == key)
                for key in ("ok", "choose", "error", "done")}
-    summary["total"] = len(rows)
-    publishable = [[row["row_no"], row["_spec"]] for row in rows if row["status"] in {"ok", "done"}]
-    students = {row["_spec"]["student_id"] for row in rows if row["status"] == "ok"}
-    dates = sorted({row["_spec"]["date"] for row in rows if row["status"] == "ok"})
+    summary["total"] = len(checked)
+    publishable = [[row["row_no"], row["_spec"]] for row in checked if row["status"] in {"ok", "done"}]
+    students = {row["_spec"]["student_id"] for row in checked if row["status"] == "ok"}
+    dates = sorted({row["_spec"]["date"] for row in checked if row["status"] == "ok"})
     summary.update(students=len(students), first_date=dates[0] if dates else None,
                    last_date=dates[-1] if dates else None)
-    return {"rows": rows, "summary": summary, "preview_hash": _digest(publishable),
+    return {"rows": checked, "summary": summary, "preview_hash": _digest(publishable),
             "request_key": request_key}
 
 
@@ -343,7 +389,7 @@ def public_preview(preview):
 def _publish_row(row, actor_id, now):
     spec, key = row["_spec"], row["_key"]
     result = {"row_no": row["row_no"], "student_name": row["student_name"],
-              "date": spec["date"], "title": row["title"], "cells": row["cells"]}
+              "date": spec["date"], "title": row["title"]}
     begin_assignment_transaction()
     try:
         existing = Task.query.filter_by(assignment_idempotency_key=key).first()
@@ -373,9 +419,9 @@ def _publish_row(row, actor_id, now):
         return dict(result, status="failed", message="系统错误，本行未布置；可以稍后重试")
 
 
-def commit(text, default_date, choices, request_key, preview_hash, actor_id, now=None):
-    """Re-check the table, refuse if it changed, then publish row by row."""
-    preview = build_preview(text, default_date, choices, request_key, actor_id, now)
+def commit(rows, request_key, preview_hash, actor_id, now=None):
+    """Re-check the rows, refuse if anything changed, then publish row by row."""
+    preview = build_preview(rows, request_key, actor_id, now)
     db.session.rollback()
     if preview["preview_hash"] != str(preview_hash or ""):
         raise PreviewChanged(public_preview(preview))
@@ -385,7 +431,7 @@ def commit(text, default_date, choices, request_key, preview_hash, actor_id, now
             results.append(_publish_row(row, actor_id, now))
         elif row["status"] == "done":
             results.append({"row_no": row["row_no"], "student_name": row["student_name"],
-                            "date": row["date"], "title": row["title"], "cells": row["cells"],
+                            "date": row["date"], "title": row["title"],
                             "status": "done", "message": "本批次已布置过这一行"})
     summary = {key: sum(1 for row in results if row["status"] == key)
                for key in ("published", "failed", "done")}
