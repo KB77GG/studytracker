@@ -1,11 +1,11 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-01 — 表格批量布置：分支已推送，未部署
+## 2026-12-01 — 表格批量布置已部署，生产公网只读核验通过
 
 - **背景**：助教反馈任务安排的自动推送“推得比计划多”“莫名其妙被终止”，仍每天手动推送约2小时。本会话只读代码分析（云端无 SSH/生产库，**原因未用生产数据核实**）：多推更可能是一条安排拆成多条（词汇跨分册、整套阅读3篇、补做顺延另加），未见重复发送（幂等键 `planner:<id>:<student>` 防护）；终止更可能是“等待上一学习日”阻塞、内容重叠进入待处理、过期不补发、学习线最长31天、仅03:05–09:00运行。核实可在服务器只读查 `task_planner_event` 中 action in (blocked, failed) 的 detail 分布。
 - **本次实现**（用户批准“方案二，保留原自动推送”）：新页面 `/task-planner/batch` 粘贴表格→逐行检查→确认后立即写正式 Task/PlanItem，不经凌晨定时器；去重沿用任务安排规则并拦截与自动推送待布置安排的重叠；提交时整表复查、hash 不符返回409不写入；逐行加锁、幂等键 `batch:<批次>:<行>:<摘要>`。不新增表/不改 schema、不发微信。原 `api/task_planner.py` 的 before_request 抽成 `staff_guard` 供两页复用（行为不变）；`task_planner_resources` 新增公开 `catalog_items`，`catalog()` 改为调用它。说明见 `docs/TASK_BATCH_IMPORT.md`。
 - **验证**：基线 fresh origin/main `df82e4fe`。CI 同款轻依赖、TZ=UTC：task-planner 作业全部 Python 219 项（含新增 `tests.test_task_batch_import` 22 项）与 Node 84 项（含新增 `tests/test_task_batch_client.js` 6 项）通过；新文件 ruff 通过（`api/__init__.py` 原有1条 import 排序告警未动）。本机 Chromium 用真实蓝图+仓库真实阅读题库+合成学生/词书的 harness（替身 base.html）走通：检查→下拉选择→改表变“需重新检查”→布置4条→复查显示“本批已布置”→新批次同内容被拦→390px 无横向溢出，0 页面错误。真实 app.py 整站渲染、生产题库中听力/精听（仓库无音频）与真实词书名的匹配效果**未验证**。
-- **发布状态**：仅 commit/push 到 `claude/laughing-hypatia-s9j3rj`，**未合入 main、未部署**；无生产库操作、无小程序改动。下一步：用户授权后合入 main 触发部署，部署后用1–2名真实学生小批量试用，并请助教提供实际表格样例校准“内容”写法。
+- **发布状态（最终）**：用户授权上线。业务提交 `b8189af` + 分支文档 `1753ee7`（该提交带 [skip ci] 导致首次分支推送未跑 CI）经 `--no-ff` 合并为 `2709962`（merge: 表格批量布置上线）；先推分支，[分支CI46658048645](https://github.com/KB77GG/studytracker/actions/runs/46658048645) test/account-provisioning/task-planner 全成功，再快进 main。[Deploy46659189066](https://github.com/KB77GG/studytracker/actions/runs/46659189066) success；[mainCI46659189113](https://github.com/KB77GG/studytracker/actions/runs/46659189113) 三个业务作业成功。两次 advisory lint failure 均为既有文件（app.py 仍21条），新文件0条。生产公网只读：`/task-planner/batch` 由部署前404变为302→`/login?next=/task-planner/batch`，匿名 bootstrap/template.csv/preview 均401，`/task-planner` 仍302、login 200；task_batch.js/css 与 task_planner.js/css 公网 SHA 与本地一致。云端无 SSH，未查服务器 HEAD/systemd/gunicorn；未登录看真实页面；无生产库写入、无 schema 变更、无小程序改动。下一步：助教登录用1–2名真实学生小批量试用，并提供实际表格样例校准“内容”写法（词书名、听力/精听）。
 
 ## 2026-11-29 — 7天热榜听力逐句精听：代码与真实数据验收完成，待本机素材激活
 
