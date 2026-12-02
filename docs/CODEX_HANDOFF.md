@@ -1,5 +1,14 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-02 — 每日任务处理台：已实现，准备发布
+
+- 用户要求按方案做出来上线试用。实施树 `/Users/zhouxin/.codex/worktrees/task-daily-workbench-20261202/studytracker`，分支 `codex/task-daily-workbench-20261202`，基线 HEAD `4ad2e6875efec08a669f361bbc4c5f6960eacd1f`；此前clean。
+- 本轮新增 daily 蓝图、4个service、JS/CSS/partial、Python/Node用例、使用说明和验收报告；修改api注册、tasks模板、CI及两交接。尚未commit/push/deploy，临时.venv软链接为本地未跟踪，收尾移除。
+- 完成补做/机动选题/同页进度/检查确认/下一份建议/明确取消待发与人工接手。保护原历史，不自动关闭任何学生的开关。精确验证、范围和限制见 `docs/reviews/task-daily-workbench-20261202/README.md`；使用说明 `docs/TASK_DAILY_DESK.md`。
+- 本机安排回归260通过，追加适配用例后daily31通过；Node90、定向ruff/black/diff通过，CUA合成浏览器流程通过。未生产学生写入，无新增schema、配置或微信改动。
+- 原资料树 `/Users/zhouxin/Desktop/studytracker` main `6ded77d24586327ad94e151e172ae4811b4a2eed` 有既存8M/27顶层U，业务未改/未拉取；仅收尾镜像交接。两树成果不能互称已有。
+- 下一步：完成分支CI后沿既有main push部署链发布；验证生产HEAD、静态SHA、匿名鉴权和5002/worker1/gthread6，再补最终发布事实。
+
 ## 2026-12-01（第二版）— 表格批量布置：按进度生成 + 可编辑表格，已部署，生产公网只读核验通过
 
 - **需求**：用户看过第一版（粘贴表格，已于 `2709962` 上线）后要求：表格直接在网页里编辑，学生/内容/方式下拉选择；不手打学生名；按每个学生自己的进度自动排内容（用户确认“主要是每个学生按自己进度排”，1+2+3 一起做）。

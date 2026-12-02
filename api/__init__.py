@@ -26,6 +26,7 @@ def init_app(app):
     from api.speaking_practice import speaking_bp  # Speaking listen & repeat API
     from api.students import api_bp
     from api.task_assignments import task_assignments_bp
+    from api.task_daily_desk import task_daily_desk_bp
     from api.task_batch import task_batch_bp  # 表格批量布置
     from api.task_planner import task_planner_bp
     from api.teacher_practice_access import teacher_practice_bp
@@ -47,6 +48,7 @@ def init_app(app):
     app.register_blueprint(question_type_practice_bp)
     app.register_blueprint(task_assignments_bp)
     app.register_blueprint(task_planner_bp)
+    app.register_blueprint(task_daily_desk_bp)
     app.register_blueprint(task_batch_bp)
     app.register_blueprint(material_bp)  # Register material bank
     app.register_blueprint(classroom_vocabulary_bp)

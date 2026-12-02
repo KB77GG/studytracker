@@ -1,0 +1,365 @@
+"""Trusted resource adapters for the daily task desk (no notifications)."""
+
+from __future__ import annotations
+
+import json
+import secrets
+from datetime import date
+
+from flask import current_app
+from sqlalchemy import func
+
+from models import (
+    DictationBook,
+    MaterialBank,
+    PlanItem,
+    Question,
+    SpeakingBook,
+    SpeakingPhrase,
+    Task,
+    db,
+)
+from services import task_planner_resources as resources
+from services.writing_assignments import build_snapshot, dump_snapshot, plan_resource
+
+
+def _number(value, label, default=None):
+    if value in (None, "") and default is not None:
+        return default
+    return resources._integer(value, label, maximum=100000)
+
+
+def _ids(value, minimum=1):
+    if isinstance(value, str):
+        value = json.loads(value or "[]")
+    if not isinstance(value, list) or len(value) > 1200:
+        raise ValueError("题目范围无效")
+    return list(
+        dict.fromkeys(resources._integer(v, "题号", minimum=minimum, maximum=100000) for v in value)
+    )
+
+
+def _generic(title, fields, binding, duplicate, content):
+    return {
+        "kind": "daily_generic",
+        "title": title,
+        "fields": fields,
+        "binding": binding,
+        "duplicate_payload": duplicate,
+        "coverage_units": [],
+        "content_hash": resources._digest(content),
+    }
+
+
+def _material(form):
+    value = str(form.get("material_id") or "")
+    if value.startswith("dictation-"):
+        book_id = _number(value[10:], "词书")
+        book = db.session.get(DictationBook, book_id)
+        if not book or book.is_deleted or not book.is_active:
+            raise ValueError("词书不可用")
+        goal = form.get("vocabulary_goal") or ""
+        prepared = resources.prepare_resource(
+            "dictation",
+            {
+                "book_id": book_id,
+                "word_start": form.get("dictation_word_start") or 1,
+                "word_end": form.get("dictation_word_end") or book.word_count,
+                "vocabulary_goal": goal or "reading",
+                "dictation_mode": form.get("dictation_mode") or "audio_to_en",
+                "dictation_order": form.get("dictation_order") or "sequence",
+            },
+        )
+        if goal:
+            return prepared
+        # Legacy dictation must stay legacy; a makeup must not switch its learning engine.
+        s = prepared["selection"]
+        fields = {
+            "dictation_book_id": book_id,
+            "dictation_word_start": s["word_start"],
+            "dictation_word_end": s["word_end"],
+            "dictation_mode": s["dictation_mode"],
+            "dictation_order": s["dictation_order"],
+            "vocabulary_goal": None,
+            "grading_mode": "material",
+        }
+        return _generic(
+            prepared["title"],
+            fields,
+            ["dictation", f"dictation_book:{book_id}", fields],
+            prepared["duplicate_payload"],
+            prepared["content_hash"],
+        )
+    if value.startswith("speaking-"):
+        book_id = _number(value[9:], "口语材料")
+        book = db.session.get(SpeakingBook, book_id)
+        if not book or book.is_deleted or not book.is_active:
+            raise ValueError("口语材料不可用")
+        start = _number(form.get("speaking_phrase_start"), "起始句", 1)
+        end = _number(form.get("speaking_phrase_end"), "结束句", book.phrase_count)
+        phrases = (
+            SpeakingPhrase.query.filter_by(book_id=book_id)
+            .filter(SpeakingPhrase.sequence.between(start, end))
+            .all()
+        )
+        if start > end or not phrases:
+            raise ValueError("口语句子范围无效")
+        fields = {
+            "speaking_book_id": book_id,
+            "speaking_phrase_start": start,
+            "speaking_phrase_end": end,
+            "grading_mode": "material",
+        }
+        return _generic(
+            f"{book.title} · 第{start}–{end}句",
+            fields,
+            ["speaking", f"speaking_book:{book_id}", fields],
+            {"source": "material", **fields},
+            [(p.id, p.sequence, p.phrase) for p in phrases],
+        )
+    material = db.session.get(MaterialBank, _number(value, "材料"))
+    if not material or material.is_deleted or not material.is_active:
+        raise ValueError("材料不可用")
+    ids = _ids(form.get("question_ids") or [])
+    questions = Question.query.filter_by(material_id=material.id).all()
+    if not questions or set(ids) - {q.id for q in questions}:
+        raise ValueError("所选材料题目已失效")
+    fields = {
+        "material_id": material.id,
+        "question_ids": json.dumps(ids) if ids else None,
+        "grading_mode": "material",
+    }
+    return _generic(
+        material.title,
+        fields,
+        ["material", f"material:{material.id}", fields],
+        {"source": "material", **fields},
+        [(q.id, q.content, q.reference_answer) for q in questions if not ids or q.id in ids],
+    )
+
+
+def _reading(form):
+    value = str(form.get("reading_test_id") or "")
+    number = form.get("reading_passage_number")
+    if "@" in value or value.startswith("ninefen_"):
+        from services.exam_sprint_catalog import sprint_assignment
+
+        assigned = sprint_assignment(current_app.root_path, "reading", value)
+        if not assigned:
+            raise ValueError("热榜阅读不可用，请重新选题")
+        value, number = assigned["id"], assigned["passage"]
+    if number not in (None, ""):
+        return resources.prepare_resource(
+            "reading_passage", {"test_id": value, "passage_number": number}
+        )
+    source = resources._reading_payload(value)
+    if not source.get("passages"):
+        raise ValueError("阅读内容不可用")
+    fields = {
+        "reading_test_id": value,
+        "reading_passage_number": None,
+        "grading_mode": "reading_test",
+    }
+    out = _generic(
+        source.get("title") or value,
+        fields,
+        ["cambridge_reading_test", value, fields],
+        {"source": "reading", "reading_test_id": value},
+        source,
+    )
+    out["coverage_units"] = [
+        {
+            "subject": "reading",
+            "test_id": source.get("id") or value,
+            "unit_number": None,
+            "whole": True,
+        }
+    ]
+    return out
+
+
+def _listening(form):
+    value = str(form.get("listening_exercise_id") or "")
+    kind = form.get("listening_resource_type") or "intensive"
+    if kind == "cambridge_test":
+        return resources.prepare_resource(
+            "listening_test",
+            {"test_id": value, "section_number": form.get("listening_section_number") or None},
+        )
+    if kind == "jijing":
+        from api.teacher_practice_catalog import build_listening_jijing_assignment
+
+        assigned = build_listening_jijing_assignment(
+            resources._root() / "static/listening_jijing", value, app_root=current_app.root_path
+        )
+        if not assigned:
+            raise ValueError("听力机经不可用，请重新选题")
+        fields = {
+            "listening_exercise_id": assigned["id"],
+            "listening_resource_type": "jijing",
+            "grading_mode": "image",
+        }
+        return _generic(
+            assigned["detail"],
+            fields,
+            ["listening_jijing", assigned["id"], {}],
+            {"source": "listening", **fields},
+            assigned,
+        )
+    if kind != "intensive":
+        raise ValueError("听力类型无效")
+    prepared = resources.prepare_resource(
+        "intensive",
+        {"exercise_id": value, "training_mode": form.get("listening_training_mode") or "system"},
+    )
+    ids = _ids(form.get("question_ids") or [], minimum=0)
+    if not ids:
+        return prepared
+    source = resources._intensive_payload(value)
+    segments = [s for p in source.get("parts", []) for s in p.get("segments", [])]
+    available = set(range(len(segments)))
+    if set(ids) - available:
+        raise ValueError("精听句子范围已变化，请重新选择")
+    fields = {
+        "listening_exercise_id": value,
+        "listening_resource_type": "intensive",
+        "listening_training_mode": prepared["selection"]["training_mode"],
+        "question_ids": json.dumps(ids),
+        "grading_mode": "image",
+    }
+    return _generic(
+        prepared["title"],
+        fields,
+        [
+            "intensive_listening",
+            value,
+            {"listening_training_mode": fields["listening_training_mode"]},
+        ],
+        {"source": "listening", **fields},
+        prepared["content_hash"],
+    )
+
+
+def prepare_form(form):
+    if not isinstance(form, dict):
+        raise ValueError("任务内容格式无效")
+    source = form.get("task_source") or form.get("source")
+    if source == "material":
+        return _material(form)
+    if source == "reading":
+        return _reading(form)
+    if source == "listening":
+        return _listening(form)
+    if source == "question_type":
+        return resources.prepare_resource(
+            "question_type",
+            {k: form.get(k) for k in ("subject", "standard_type", "group_ids", "pace")},
+        )
+    if source == "writing":
+        snap = build_snapshot(form.get("writing_resource_type"), form.get("writing_resource_id"))
+        fields = {"grading_mode": "writing_practice", "question_ids": dump_snapshot(snap)}
+        return _generic(
+            snap["title"],
+            fields,
+            plan_resource(snap),
+            {
+                "source": "writing",
+                "writing_resource_type": snap["writing_resource_type"],
+                "writing_resource_id": snap["writing_resource_id"],
+            },
+            snap,
+        )
+    if source != "custom":
+        raise ValueError("请选择任务类型")
+    title, category = str(form.get("detail") or "").strip(), str(form.get("category") or "").strip()
+    if not title or not category or len(title) > 200 or len(category) > 32:
+        raise ValueError("请填写有效的类别和任务内容（内容最多200字）")
+    return _generic(
+        title,
+        {"grading_mode": "image", "category": category},
+        ["freeform", None, {}],
+        {"source": "custom"},
+        [category, title],
+    )
+
+
+def form_from_task(task):
+    from services.task_assignment_history import _repeat_payload
+
+    data = _repeat_payload(task)
+    data["material_id"] = data.pop("material_value")
+    if data["source"] == "question_type":
+        data.update(
+            subject=data["question_type_subject"],
+            standard_type=data["question_type_standard_type"],
+            group_ids=data["question_type_group_ids"],
+            pace=data["question_type_pace"],
+        )
+    return data
+
+
+def create(profile, prepared, actor_id, target, minutes, note, key):
+    if prepared["kind"] != "daily_generic":
+        return resources.create_resource_task(
+            profile, prepared, actor_id, target, minutes, note, key
+        )
+    fields = dict(prepared["fields"])
+    resource_type, resource_id, metadata = prepared["binding"]
+    category = fields.pop("category", None) or {
+        "writing_exercise": "雅思-写作-练习",
+        "writing_mother_topic": "雅思-写作-母题",
+        "speaking": "口语素材朗读",
+        "material": "材料练习",
+        "dictation": "词汇学习",
+        "cambridge_reading_test": "雅思-阅读-整套",
+        "listening_jijing": "雅思-听力-机经",
+        "intensive_listening": "雅思-听力-精听",
+    }.get(resource_type, "学习任务")
+    plan = resources._plan(profile, date.fromisoformat(target), actor_id)
+    token = (
+        secrets.token_urlsafe(24)
+        if fields.get("reading_test_id") or fields.get("listening_exercise_id")
+        else None
+    )
+    if fields.get("reading_test_id"):
+        fields["reading_access_token"] = token
+    if fields.get("listening_exercise_id"):
+        fields["listening_access_token"] = token
+    order = (
+        db.session.query(func.max(PlanItem.order_index)).filter_by(plan_id=plan.id).scalar() or 0
+    )
+    parts = category.split("-", 2)
+    item = PlanItem(
+        plan=plan,
+        exam_system=parts[0],
+        module=parts[1] if len(parts) > 1 else "学习",
+        task_name=parts[-1],
+        custom_title=prepared["title"][:128],
+        instructions=note,
+        order_index=order + 1,
+        resource_type=resource_type,
+        resource_id=resource_id,
+        resource_metadata=json.dumps(metadata, ensure_ascii=False),
+        access_token=token,
+        planned_minutes=minutes,
+        student_status=PlanItem.STUDENT_PENDING,
+        review_status=PlanItem.REVIEW_PENDING,
+    )
+    db.session.add(item)
+    db.session.flush()
+    task = Task(
+        date=target,
+        student_name=profile.full_name,
+        category=category,
+        detail=prepared["title"][:200],
+        status="pending",
+        note=note,
+        created_by=actor_id,
+        plan_item_id=item.id,
+        planned_minutes=minutes,
+        assignment_idempotency_key=key,
+        **fields,
+    )
+    db.session.add(task)
+    db.session.flush()
+    return task

@@ -18,6 +18,9 @@
 {% block content %}{% endblock %}
 {% block content_dashboard %}
 {% set stats = stats or {"total":0,"completed":0,"total_minutes":0,"avg_accuracy":0} %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/task_daily_desk.css') }}">
+<script src="{{ url_for('static', filename='js/task_daily_desk.js') }}" defer></script>
+{% include 'partials/task_daily_desk.html' %}
 <section class="tasks-page">
 <details class="task-secondary-panel">
   <summary><span><i class="fas fa-chart-line" aria-hidden="true"></i> 数据摘要与近期任务</span><span class="task-secondary-panel__hint">统计、Recent Tasks、Top Students</span></summary>
@@ -3584,6 +3587,7 @@
         });
       }
 
+      window.taskDailyRepeatPreset = applyRepeatPreset;
       window.renderPreviousDayTasks = renderPreviousDayTasks;
       renderPreviousDayTasks(document.getElementById('taskStudent')?.value || '');
     }
@@ -4834,6 +4838,7 @@
         }
         syncDetail();
         event.preventDefault();
+        if (window.taskDailyCaptureForm?.(Object.fromEntries(new FormData(taskForm)))) return;
         if (window.__taskSubmitting) return;
         const keyInput = document.getElementById('taskIdempotencyKey');
         if (keyInput && !keyInput.value) {
@@ -6083,6 +6088,7 @@
       window.taskQtaPublish = async () => {
         const names = selectedStudents();
         if (!names.length || !qtaGroups.length) { setStatus('请先选择学生并完成预览', true); return; }
+        if (window.taskDailyCaptureQuestion?.(qtaPayload({student_names: names, group_ids: qtaGroups.map(row => row.question_group_id)}))) return;
         const needsConfirmation = Boolean(qtaDuplicateResult?.requires_confirmation);
         const confirmed = Boolean(qtaConfirm?.checked);
         const reason = qtaReason?.value.trim() || '';

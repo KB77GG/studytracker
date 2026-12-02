@@ -1,0 +1,11 @@
+<section class="daily-desk" id="dailyDesk" aria-labelledby="dailyDeskTitle">
+  <div class="daily-heading"><div><span class="daily-eyebrow">DAILY TASK DESK</span><h2 id="dailyDeskTitle">今日处理</h2><p>先看完成情况，再安排今天。补做、机动选题放进同一份清单，核对后一起布置。</p></div><button type="button" class="btn btn-secondary" id="dailyToggle">收起今日处理</button></div>
+  <div id="dailyBody">
+    <div class="daily-controls"><label>任务日期<input type="date" id="dailyDate"></label><label class="daily-search">找学生<input type="search" id="dailySearch" placeholder="姓名或拼音首字母"></label><label class="daily-check"><input type="checkbox" id="dailyMine" checked>只看我负责的</label><label class="daily-check"><input type="checkbox" id="dailyAttention">只看待处理</label><button class="btn btn-secondary" id="dailyRefresh" type="button">刷新情况</button></div>
+    <p id="dailyMessage" role="status" aria-live="polite"></p>
+    <div id="dailyStudents" class="daily-students"></div>
+    <div class="daily-pagination"><button class="btn btn-secondary" type="button" id="dailyPrev">上一组</button><span id="dailyPage"></span><button class="btn btn-secondary" type="button" id="dailyNext">下一组</button></div>
+    <section class="daily-queue" aria-labelledby="dailyQueueTitle"><div class="daily-queue-heading"><div><h3 id="dailyQueueTitle">待确认清单 <span id="dailyCount">0</span></h3><p>这里的内容尚未布置。补做会创建完整新任务，原答案和成绩保留。</p></div><button type="button" class="btn btn-secondary" id="dailyAdd">机动选题</button></div><div id="dailyDrafts"></div><div class="daily-submit"><button type="button" class="btn btn-secondary" id="dailyPreview">检查清单</button><button type="button" class="btn btn-primary" id="dailyCommit" disabled>核对后布置</button></div></section>
+    <p class="daily-footnote">原自动安排仍生效。需要接手某条学习安排时，展开学生的“自动待发安排”，选择改为人工并核对影响；已布置任务不会被取消。</p>
+  </div>
+</section>
