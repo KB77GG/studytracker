@@ -15,6 +15,8 @@
 
 在实施树，使用 `.venv/bin/python`（本轮临时 symlink 指向 `/Users/zhouxin/Desktop/studytracker/.venv`；收尾移除）。
 
+复跑时在此实施树创建同一临时链接：`ln -s /Users/zhouxin/Desktop/studytracker/.venv .venv`；已有虚拟环境时不要覆盖。测试后可移除自己创建的链接。
+
 ```sh
 TZ=UTC PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest tests.test_task_planner tests.test_task_planner_resources tests.test_task_planner_series tests.test_task_planner_sequence tests.test_task_planner_vocabulary tests.test_task_planner_weekly tests.test_task_planner_reading_test tests.test_task_planner_auto_skip tests.test_task_planner_bundles tests.test_task_planner_recovery tests.test_task_planner_recovery_cutoff tests.test_task_batch_import tests.test_task_daily_desk tests.test_task_daily_e2e -v
 TZ=UTC PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest tests.test_task_daily_desk tests.test_task_daily_e2e -v
@@ -33,8 +35,16 @@ git diff --check
 
 `TZ=UTC PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m tests.recovery_e2e_support --serve`，仅 `127.0.0.1:5098` 合成助教/学生。
 
-已走通：加载任务台→展开学生→补做被自动线阻断→加入改为人工→预览明确两条取消影响→确认→新增一条任务/取消两条待发，清单清空；原抽屉机动口语选题→只入清单未发布→刷新草稿恢复；原位进度显示完成率/用时/反馈，页面console无error。默认705px宽度发现标题被按钮挤压，窄屏堆叠断点调整到900px。真实学生/微信客户端未操作。
+已走通：加载任务台→展开学生→补做被自动线阻断→加入改为人工→预览明确两条取消影响→确认→新增一条任务/取消两条待发，清单清空；原抽屉机动口语选题→只入清单未发布→刷新草稿恢复；原位进度显示完成率/用时/反馈，页面console无error。默认705px宽度发现标题被按钮挤压，窄屏堆叠断点调整到900px；刷新后实测705px视口单列556px、无横向溢出、console仍0error。真实学生/微信客户端未操作。
 
 ## 发布与未验证
 
-发布状态以后续 `release.json` 和交接顶部为准。生产只做版本、文件SHA、匿名门禁、服务健康核对，不拿真实学生做写入测试。尚无助教真实小批量使用反馈、长期稳定性及生产规模耗时证据；本版完整补做，不自动拆剩余题目。
+发布事实见 `production-acceptance.json` 和交接顶部。生产只做版本、文件SHA、匿名门禁、服务健康核对，不拿真实学生做写入测试。尚无助教真实小批量使用反馈、长期稳定性及生产规模耗时证据；本版完整补做，不自动拆剩余题目。
+
+## 生产发布事实（2026-12-02）
+
+- 业务提交 `dba2a988fb31290e682941c85c4e3f4178569d74` 已推送任务分支与 main；分支 CI `46887026421` 三个业务 job 成功，advisory lint 保留既存失败。Deploy `46887906042` 成功。
+- `.venv/bin/python docs/reviews/task-daily-workbench-20261202/verify_release.py --head dba2a988fb31290e682941c85c4e3f4178569d74` →38/38通过。服务器 HEAD正确、tracked clean、active/running/NRestarts0；实际单gunicorn worker、gthread6/5002；10产品文件SHA一致，回环+公网登录200、tasks登录门禁、daily bootstrap匿名401/no-store、JS/CSS SHA一致。
+- 服务启动 `2026-12-02 21:06:47 CST`。没有本轮新增schema、配置、真实学生任务写入或通知；标准部署脚本既有幂等迁移/静态同步/重启照常。微信小程序未修改、未上传/提审/发布。
+- 合成5098服务已停止，临时.venv软链接收尾移除。生产登录后的真实规模/助教小批量使用仍待验；本机/CI合成真实学生提交通过不等同生产真实学生试用。
+- 主分支CI46887906172三个业务job全部成功、overall success，既有advisory lint失败如实保留；最终结论见 `main-ci.json`；部署及生产证据分别为 `deploy.json`、`production-acceptance.json`，分支CI为 `branch-ci.json`。收尾文档以skip-ci提交同步两分支，不再次部署；服务器业务HEAD保持dba2a988。

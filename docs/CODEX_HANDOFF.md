@@ -1,13 +1,14 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-02 — 每日任务处理台：已实现，准备发布
+## 2026-12-02 — 每日任务处理台已部署，可在任务管理试用
 
-- 用户要求按方案做出来上线试用。实施树 `/Users/zhouxin/.codex/worktrees/task-daily-workbench-20261202/studytracker`，分支 `codex/task-daily-workbench-20261202`，基线 HEAD `4ad2e6875efec08a669f361bbc4c5f6960eacd1f`；此前clean。
-- 本轮新增 daily 蓝图、4个service、JS/CSS/partial、Python/Node用例、使用说明和验收报告；修改api注册、tasks模板、CI及两交接。尚未commit/push/deploy，临时.venv软链接为本地未跟踪，收尾移除。
-- 完成补做/机动选题/同页进度/检查确认/下一份建议/明确取消待发与人工接手。保护原历史，不自动关闭任何学生的开关。精确验证、范围和限制见 `docs/reviews/task-daily-workbench-20261202/README.md`；使用说明 `docs/TASK_DAILY_DESK.md`。
-- 本机安排回归260通过，追加适配用例后daily31通过；Node90、定向ruff/black/diff通过，CUA合成浏览器流程通过。未生产学生写入，无新增schema、配置或微信改动。
-- 原资料树 `/Users/zhouxin/Desktop/studytracker` main `6ded77d24586327ad94e151e172ae4811b4a2eed` 有既存8M/27顶层U，业务未改/未拉取；仅收尾镜像交接。两树成果不能互称已有。
-- 下一步：完成分支CI后沿既有main push部署链发布；验证生产HEAD、静态SHA、匿名鉴权和5002/worker1/gthread6，再补最终发布事实。
+- **工作树/版本**：实施树 `/Users/zhouxin/.codex/worktrees/task-daily-workbench-20261202/studytracker`，分支 `codex/task-daily-workbench-20261202`，基线4ad2e687。业务HEAD `dba2a988fb31290e682941c85c4e3f4178569d74` 已commit、push到任务分支及main并部署；本节及发布证据为基于此HEAD的skip-ci收尾文档，最终文档HEAD以`git log -1`核对。另一台电脑可拉取这些已推送内容。
+- **完成**：`/tasks`顶部今日处理，学生未完成/当日/近期记录，同页进度，源任务完整补做，机动选题，明确下一份建议，统一检查确认；明确取消所选学习线全部待发项后人工接手。新建任务保留旧答案/成绩/计时，有旧补做追溯、防重、提交时复核、并发保护及失败隔离；不批量关闭学生自动开关，不发送通知。
+- **验证**：本机安排回归260，追加适配用例后daily31（含2个真实应用助教→学生阅读提交E2E）通过；Node90通过；定向ruff/black/diff通过。CUA合成库跑通补做冲突→明确取消→发布、机动选题→清单→刷新恢复、同页进度；705px无横溢出，console0error。精确命令/曾失败及修复/边界在 `docs/reviews/task-daily-workbench-20261202/README.md`。
+- **发布**：分支CI46887026421三个业务job成功，非阻断全库lint既存失败；Deploy46887906042成功。主分支CI46887906172也已overall success、三个业务job全部成功（main-ci.json），既有advisory lint仍failure。生产只读验收38/38：HEAD/10产品SHA/2公网资源SHA一致，trackedclean，21:06:47CST启动active/running/NRestarts0、实际1worker/gthread6/5002，登录与匿名401/no-store门禁正常。未进行真实学生写入/代答；标准部署既有幂等迁移照常，无本轮新增schema/配置，小程序未改未上传提审发布。
+- **脏状态/清理**：实施树开工clean；本轮产品18文件已提交推送，本次新增生产验收器与4份发布JSON、README/两交接作为收尾文档同步；完成后clean。临时.venv软链接已移除，5098合成服务已停止。原资料树 `/Users/zhouxin/Desktop/studytracker` / main / `6ded77d24586327ad94e151e172ae4811b4a2eed` 既有8M/27顶层U保留，业务未修改未pull；本轮仅向其两交接顶部镜像本节，仍仅本机可见，不能认为该树已有产品代码。
+- **原树既有路径**：M=AGENTS.md、design-qa.md、docs/CODEX_HANDOFF.md、docs/WORKLOG.md、static/style.css、templates/listening/index.html、templates/listening/test_practice.html、templates/login.html。U=.tmp/、GEMINI.md、artifacts/、data/idictation_vocab_books/、data/idictation_zyz_vocab/、data/reading_study/{browse,preview}.html、data/toefl_practice/ets-practice-{2,3,4,5}/、docs/GEMINI_QUICKSTART.md、docs/VOCABULARY_REVIEW_PLAN.md、docs/design/、docs/dictation_input_policy_proposal.md、docs/dictation_strict_result_layout_fix.md、docs/requirements/、docs/reviews/、prototypes/、scripts/import_idictation_vocab_book.py、scripts/import_zyz_vocab.py、static/brand/auth-staircase-hero.png、templates/auth/、tests/test_auth_entry_pages.py、tests/test_import_idictation_vocab_book.py、tests/test_import_zyz_vocab.py、tests/test_listening_practice_context.py。用途沿既有导入/登录/听力/设计资料，不在本轮覆盖或提交。
+- **未验证/下一步**：助教打开 `/tasks` 刷新，在「今日处理」用少量固定、补做、机动学生试用，核对耗时与异常提示；无真实试用与生产规模耗时证据。本版补做是完整新任务，未实现自动切剩余题目；没有可靠来源关联的重复历史仍阻断并提示核对。使用说明 `docs/TASK_DAILY_DESK.md`。下位agent在实施树先核对Git，不在旧资料树直接pull覆盖改动。
 
 ## 2026-12-01（第二版）— 表格批量布置：按进度生成 + 可编辑表格，已部署，生产公网只读核验通过
 

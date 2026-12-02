@@ -1,0 +1,234 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "head",
+      "ok": true,
+      "actual": "dba2a988fb31290e682941c85c4e3f4178569d74",
+      "expected": "dba2a988fb31290e682941c85c4e3f4178569d74"
+    },
+    {
+      "name": "tracked_clean",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "file:api/__init__.py",
+      "ok": true,
+      "actual": "5e1c3d6d07a531a347e386f796f8f45e81ba83baffc1932809177e4004d07b24",
+      "expected": "5e1c3d6d07a531a347e386f796f8f45e81ba83baffc1932809177e4004d07b24"
+    },
+    {
+      "name": "file:api/task_daily_desk.py",
+      "ok": true,
+      "actual": "bbf4a552f57978312ab4f6105def45577a55878b81d51f63110aa54fa96ca906",
+      "expected": "bbf4a552f57978312ab4f6105def45577a55878b81d51f63110aa54fa96ca906"
+    },
+    {
+      "name": "file:services/task_daily_desk.py",
+      "ok": true,
+      "actual": "0bad7c651784a1065a5d1ae1d00926bec6807db22606a3d85c03daa2eecb310d",
+      "expected": "0bad7c651784a1065a5d1ae1d00926bec6807db22606a3d85c03daa2eecb310d"
+    },
+    {
+      "name": "file:services/task_daily_history.py",
+      "ok": true,
+      "actual": "d67ddf16d74d0c18ea7228093a10ae058a8319305ee54b6b5e903c33646cf0fc",
+      "expected": "d67ddf16d74d0c18ea7228093a10ae058a8319305ee54b6b5e903c33646cf0fc"
+    },
+    {
+      "name": "file:services/task_daily_resources.py",
+      "ok": true,
+      "actual": "32ab6d0cfacfad55a0d21c8833c327cd1fb093f21e17143dadd1529cb3ae9381",
+      "expected": "32ab6d0cfacfad55a0d21c8833c327cd1fb093f21e17143dadd1529cb3ae9381"
+    },
+    {
+      "name": "file:services/task_daily_suggestions.py",
+      "ok": true,
+      "actual": "036f0543fdd464a44aadee1166f1c7dbffa2cc20d0ddea797f3f74e4d1b46245",
+      "expected": "036f0543fdd464a44aadee1166f1c7dbffa2cc20d0ddea797f3f74e4d1b46245"
+    },
+    {
+      "name": "file:templates/tasks.html",
+      "ok": true,
+      "actual": "ae642414772334772d5519d50330157c0c33cf3072a9e5e00e3a27fbeb8c12b0",
+      "expected": "ae642414772334772d5519d50330157c0c33cf3072a9e5e00e3a27fbeb8c12b0"
+    },
+    {
+      "name": "file:templates/partials/task_daily_desk.html",
+      "ok": true,
+      "actual": "802ffd24c52fe52342dfc1cdfdbe5656fe582422c42997c07738ccec0fe8d6b1",
+      "expected": "802ffd24c52fe52342dfc1cdfdbe5656fe582422c42997c07738ccec0fe8d6b1"
+    },
+    {
+      "name": "file:static/js/task_daily_desk.js",
+      "ok": true,
+      "actual": "2777e9720623480ed32d73118f8dc69f85bb360c3dd3a01ccae99b4afe767a57",
+      "expected": "2777e9720623480ed32d73118f8dc69f85bb360c3dd3a01ccae99b4afe767a57"
+    },
+    {
+      "name": "file:static/css/task_daily_desk.css",
+      "ok": true,
+      "actual": "05272bad553f1626c25b34105887934df2fc687586b6a14b7817c04864d895a0",
+      "expected": "05272bad553f1626c25b34105887934df2fc687586b6a14b7817c04864d895a0"
+    },
+    {
+      "name": "ActiveState",
+      "ok": true,
+      "actual": "active",
+      "expected": "active"
+    },
+    {
+      "name": "SubState",
+      "ok": true,
+      "actual": "running",
+      "expected": "running"
+    },
+    {
+      "name": "NRestarts",
+      "ok": true,
+      "actual": "0",
+      "expected": "0"
+    },
+    {
+      "name": "gunicorn_child_count",
+      "ok": true,
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "name": "workers",
+      "ok": true,
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "name": "threads",
+      "ok": true,
+      "actual": 6,
+      "expected": 6
+    },
+    {
+      "name": "worker_class",
+      "ok": true,
+      "actual": "gthread",
+      "expected": "gthread"
+    },
+    {
+      "name": "bind_5002",
+      "ok": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "http://127.0.0.1:5002/login:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/tasks:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/tasks:login_gate",
+      "ok": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "http://127.0.0.1:5002/api/task-daily/bootstrap:status",
+      "ok": true,
+      "actual": 401,
+      "expected": 401
+    },
+    {
+      "name": "http://127.0.0.1:5002/api/task-daily/bootstrap:no_store",
+      "ok": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/js/task_daily_desk.js:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/js/task_daily_desk.js:sha",
+      "ok": true,
+      "actual": "2777e9720623480ed32d73118f8dc69f85bb360c3dd3a01ccae99b4afe767a57",
+      "expected": "2777e9720623480ed32d73118f8dc69f85bb360c3dd3a01ccae99b4afe767a57"
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/css/task_daily_desk.css:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/css/task_daily_desk.css:sha",
+      "ok": true,
+      "actual": "05272bad553f1626c25b34105887934df2fc687586b6a14b7817c04864d895a0",
+      "expected": "05272bad553f1626c25b34105887934df2fc687586b6a14b7817c04864d895a0"
+    },
+    {
+      "name": "https://studytracker.xin/login:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/tasks:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/tasks:login_gate",
+      "ok": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "https://studytracker.xin/api/task-daily/bootstrap:status",
+      "ok": true,
+      "actual": 401,
+      "expected": 401
+    },
+    {
+      "name": "https://studytracker.xin/api/task-daily/bootstrap:no_store",
+      "ok": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "https://studytracker.xin/static/js/task_daily_desk.js:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/static/js/task_daily_desk.js:sha",
+      "ok": true,
+      "actual": "2777e9720623480ed32d73118f8dc69f85bb360c3dd3a01ccae99b4afe767a57",
+      "expected": "2777e9720623480ed32d73118f8dc69f85bb360c3dd3a01ccae99b4afe767a57"
+    },
+    {
+      "name": "https://studytracker.xin/static/css/task_daily_desk.css:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/static/css/task_daily_desk.css:sha",
+      "ok": true,
+      "actual": "05272bad553f1626c25b34105887934df2fc687586b6a14b7817c04864d895a0",
+      "expected": "05272bad553f1626c25b34105887934df2fc687586b6a14b7817c04864d895a0"
+    }
+  ],
+  "started_at": "Wed 2026-12-02 21:06:47 CST"
+}
