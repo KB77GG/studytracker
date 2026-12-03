@@ -29,10 +29,10 @@
 .fu-table{overflow:visible!important;width:100%;min-width:1240px;border-collapse:collapse;font-size:12px}
 .fu-table th{position:sticky;top:0;z-index:1;background:#fffefa;text-align:left;font-weight:650;color:#617068;padding:9px 8px;border-bottom:1px solid #e4ddd2;white-space:nowrap}
 .fu-table td{padding:9px 8px;border-bottom:1px solid #efece4;vertical-align:top;line-height:1.55;color:#284b43}
-.fu-table tr.is-attention td{background:#fffaf3}
+.fu-table tr.is-attention td{background:#fffaf3}.fu-table tr.is-reminded td{background:#fbfaf4}
 .fu-name{min-width:96px;position:sticky;left:0;z-index:1;background:#fffefa;box-shadow:1px 0 0 #efece4}
 .fu-table th:first-child{left:0;z-index:2}
-.fu-table tr.is-attention td.fu-name{background:#fffaf3}.fu-name strong{display:block;font-size:13px}
+.fu-table tr.is-attention td.fu-name{background:#fffaf3}.fu-table tr.is-reminded td.fu-name{background:#fbfaf4}.fu-name strong{display:block;font-size:13px}
 .fu-exam{display:block;color:#617068;font-size:11px}.fu-exam.is-soon{color:#ac4635;font-weight:650}
 .fu-rule{min-width:260px;max-width:340px}.fu-note{min-width:170px;max-width:240px}
 .fu-text{white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;border-radius:5px;padding:2px 3px;margin:-2px -3px}
@@ -58,4 +58,9 @@
 .fu-days{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .fu-pick{list-style:none;margin:10px 0 0;padding:0}.fu-pick li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #efece4;font-size:13px}
 .fu-pick .tp-button{min-height:30px;padding:4px 10px}
+.fu-edit-error{color:#ac4635;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.fu-later{color:#3d528a}
+.fu-pick-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 4px}
+.fu-import-list{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;border-top:1px solid #efece4}
+.fu-import-list li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid #efece4}
 @media(max-width:900px){.fu-top{grid-template-columns:1fr}.fu-tools{margin-left:0}}

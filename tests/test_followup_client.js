@@ -11,16 +11,30 @@ test('times and authors render in Beijing time', () => {
   assert.equal(board.who(null), '');
 });
 
-test('attention means unfinished today and not yet reminded', () => {
+test('reminding does not resolve: reminded but unfinished still needs follow-up', () => {
   const row = (label, reminded) => ({ name: '甲', today: { label }, reminded: reminded ? { value: true } : null });
   assert.equal(board.needsAttention(row('未完成', false)), true);
   assert.equal(board.needsAttention(row('部分完成', false)), true);
-  assert.equal(board.needsAttention(row('未完成', true)), false);
+  assert.equal(board.needsAttention(row('未完成', true)), true);
+  assert.equal(board.notReminded(row('未完成', true)), false);
+  assert.equal(board.notReminded(row('未完成', false)), true);
   assert.equal(board.needsAttention(row('完成', false)), false);
   assert.equal(board.needsAttention(row('无任务', false)), false);
-  const rows = [row('未完成', false), Object.assign(row('完成', false), { name: '乙' })];
-  assert.deepEqual(board.visibleRows(rows, '', true).map((r) => r.name), ['甲']);
+  const rows = [row('未完成', false), Object.assign(row('完成', false), { name: '乙' }), Object.assign(row('部分完成', true), { name: '丙' })];
+  assert.deepEqual(board.visibleRows(rows, '', true).map((r) => r.name), ['甲', '丙']);
   assert.deepEqual(board.visibleRows(rows, ' 乙 ', false).map((r) => r.name), ['乙']);
+});
+
+test('past days show the status seen that day and what changed later', () => {
+  const live = { label: '未完成', done: 0, total: 2, tasks: [] };
+  assert.deepEqual(board.statusView(live), { label: '未完成', text: '未完成 0/2', note: '' });
+  const later = { label: '完成', done: 2, total: 2, tasks: [], later: '后来补完', seen: { label: '未完成', done: 0, total: 2, at: '2026-12-01T09:30:00Z' } };
+  assert.deepEqual(board.statusView(later), { label: '未完成', text: '未完成 0/2', note: '当时（截至 17:30）；现在 完成 2/2 · 后来补完' });
+  const same = Object.assign({}, later, { label: '未完成', done: 0, later: null });
+  assert.equal(board.statusView(same).note, '当时（截至 17:30）');
+  const unseen = { label: '完成', done: 1, total: 1, tasks: [], seen: null, later: null };
+  assert.deepEqual(board.statusView(unseen), { label: '完成', text: '完成 1/1', note: '当天没有查看记录，这是现在的状态' });
+  assert.equal(board.statusView({ label: '无任务', done: 0, total: 0, tasks: [], seen: null, later: null }).note, '');
 });
 
 test('status tones, weekly text and exam badges', () => {

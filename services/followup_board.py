@@ -9,8 +9,11 @@ edit by someone else (per-field compare against what the editor last saw).
 from __future__ import annotations
 
 import json
+import logging
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from models import SpeakingSession, StudentProfile, Task, User, db, utcnow_naive
 from models_followup import (
@@ -22,6 +25,7 @@ from models_followup import (
 )
 from services import followup_schedule as schedule
 from services import task_planner as planner
+from services.task_assignment_duplicates import begin_assignment_transaction
 from services.task_daily_desk import workflow
 from services.task_date_gate import SHANGHAI, beijing_now
 
@@ -45,6 +49,7 @@ FIELD_LABELS = {
 }
 DONE = {"completed", "submitted"}
 CATEGORY_ORDER = ("词汇", "听力", "精听", "阅读", "写作", "口语", "其他")
+SEEN_REFRESH = timedelta(minutes=10)
 VIEW_BACK, VIEW_AHEAD, EDIT_BACK, EDIT_AHEAD = 60, 7, 7, 7
 
 
@@ -143,6 +148,85 @@ def summarize(entries):
             for t, status, label_text in entries
         ],
     }
+
+
+def _seen(record):
+    if record is None or record.seen_label is None:
+        return None
+    return {
+        "label": record.seen_label,
+        "done": record.seen_done,
+        "total": record.seen_total,
+        "at": _iso(record.seen_at),
+    }
+
+
+def day_status(entries, record, live):
+    """Live status for today/future; for a past day also what the board showed that
+    day ("seen") and whether it changed afterwards ("later", e.g. 后来补完)."""
+    summary = summarize(entries)
+    if live:
+        return summary
+    seen = _seen(record)
+    summary["seen"] = seen
+    summary["later"] = None
+    if seen and (seen["label"], seen["done"], seen["total"]) != (
+        summary["label"],
+        summary["done"],
+        summary["total"],
+    ):
+        summary["later"] = "后来补完" if summary["label"] == "完成" else "后来有变化"
+    return summary
+
+
+def _naive_utc(now=None):
+    if now is None:
+        return utcnow_naive()
+    return now.astimezone(timezone.utc).replace(tzinfo=None)  # noqa: UP017 (Python 3.10)
+
+
+def _remember_seen(day, current, now=None):
+    """Keep today's status per student (only on change or every 10 minutes).
+    Best effort: a busy database must never stop the board from loading."""
+    if not current:
+        return
+    stamp = _naive_utc(now)
+
+    def stale(record, summary):
+        return (
+            record is None
+            or record.seen_at is None
+            or (record.seen_label, record.seen_done, record.seen_total)
+            != (summary["label"], summary["done"], summary["total"])
+            or stamp - record.seen_at >= SEEN_REFRESH
+        )
+
+    def load():
+        return {
+            r.student_id: r
+            for r in FollowupDay.query.filter(
+                FollowupDay.student_id.in_(list(current)), FollowupDay.day == day
+            )
+        }
+
+    if not any(stale(load().get(sid), summary) for sid, summary in current.items()):
+        return
+    try:
+        begin_write()
+        records = load()
+        for sid, summary in current.items():
+            record = records.get(sid)
+            if not stale(record, summary):
+                continue
+            if record is None:
+                record = FollowupDay(student_id=sid, day=day, note="")
+                db.session.add(record)
+            record.seen_label, record.seen_done = summary["label"], summary["done"]
+            record.seen_total, record.seen_at = summary["total"], stamp
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        logging.getLogger(__name__).warning("followup: status snapshot skipped", exc_info=True)
 
 
 def _week(entries):
@@ -265,16 +349,13 @@ def board(day_value, actor_id, now=None):
     week_start = day - timedelta(days=day.weekday())
     yesterday = day - timedelta(days=1)
     entries = _task_entries(profiles, min(week_start, yesterday), day) if profiles else {}
-    records = (
-        {
-            r.student_id: r
-            for r in FollowupDay.query.filter(
-                FollowupDay.student_id.in_(ids), FollowupDay.day == day
-            )
-        }
-        if ids
-        else {}
-    )
+    by_day = defaultdict(dict)
+    if ids:
+        for r in FollowupDay.query.filter(
+            FollowupDay.student_id.in_(ids), FollowupDay.day.in_([yesterday, day])
+        ):
+            by_day[r.day][r.student_id] = r
+    records = by_day[day]
     previous = {}
     if ids:
         for record in FollowupDay.query.filter(
@@ -314,8 +395,12 @@ def board(day_value, actor_id, now=None):
                     "updated_by": names.get(row.updated_by),
                     "updated_at": _iso(row.updated_at),
                 },
-                "yesterday": summarize(days.get(yesterday.isoformat(), [])),
-                "today": summarize(days.get(day.isoformat(), [])),
+                "yesterday": day_status(
+                    days.get(yesterday.isoformat(), []),
+                    by_day[yesterday].get(profile.id),
+                    yesterday >= today,
+                ),
+                "today": day_status(days.get(day.isoformat(), []), record, day >= today),
                 "week": _week(week_entries),
                 "reminded": _flag(record, "reminded", names),
                 "came": _flag(record, "came", names),
@@ -336,11 +421,9 @@ def board(day_value, actor_id, now=None):
             }
         )
     routines, guides, links = _routines(day, names)
-    unfinished = [
-        r["name"]
-        for r in rows
-        if r["today"]["label"] in {"未完成", "部分完成"} and not (r["reminded"] or {}).get("value")
-    ]
+    open_rows = [r for r in rows if r["today"]["label"] in {"未完成", "部分完成"}]
+    if day == today:
+        _remember_seen(day, {r["student_id"]: r["today"] for r in rows}, now)
     return {
         "date": day.isoformat(),
         "today": today.isoformat(),
@@ -351,13 +434,27 @@ def board(day_value, actor_id, now=None):
         "guides": guides,
         "links": links,
         "schedule_available": lessons_today is not None,
+        "schedule_tomorrow_available": lessons_tomorrow is not None,
         "alerts": {
-            "unfinished_not_reminded": unfinished,
-            "classes_tomorrow": [
-                {"name": r["name"], "lessons": r["lessons_tomorrow"]}
-                for r in rows
-                if r["lessons_tomorrow"]
+            # Reminding is not resolving: reminded-but-unfinished stays listed so the
+            # next shift keeps following up.
+            "unfinished_not_reminded": [
+                r["name"] for r in open_rows if not (r["reminded"] or {}).get("value")
             ],
+            "unfinished_reminded": [
+                {"name": r["name"], "by": r["reminded"]["by"], "at": r["reminded"]["at"]}
+                for r in open_rows
+                if (r["reminded"] or {}).get("value")
+            ],
+            "classes_tomorrow": (
+                None
+                if lessons_tomorrow is None
+                else [
+                    {"name": r["name"], "lessons": r["lessons_tomorrow"]}
+                    for r in rows
+                    if r["lessons_tomorrow"]
+                ]
+            ),
             "exams_soon": [
                 {
                     "name": r["name"],
@@ -409,7 +506,14 @@ def _conflict(field, current, by=None, at=None):
     )
 
 
+def begin_write():
+    """Serialize read-check-write: without the SQLite writer lock two saves of the
+    same cell can both pass the compare and the later one silently overwrites."""
+    begin_assignment_transaction()
+
+
 def update_profile(student_id, field, value, expected, actor_id):
+    begin_write()
     planner._actor(actor_id)
     if field not in PROFILE_FIELDS and field != "exam_date":
         raise FollowupError("不能修改这一项")
@@ -430,6 +534,7 @@ def update_profile(student_id, field, value, expected, actor_id):
     if str(expected or "") != old:
         _conflict(field, old, _names([row.updated_by]).get(row.updated_by), _iso(row.updated_at))
     if new == old:
+        db.session.rollback()
         return row
     if field == "exam_date":
         row.exam_date = parsed if new else None
@@ -442,6 +547,7 @@ def update_profile(student_id, field, value, expected, actor_id):
 
 
 def update_day(student_id, day_value, field, value, expected, actor_id, now=None):
+    begin_write()
     planner._actor(actor_id)
     row = _roster_row(student_id)
     day = parse_day(day_value, now, editing=True)
@@ -458,6 +564,12 @@ def update_day(student_id, day_value, field, value, expected, actor_id, now=None
                 _iso(getattr(record, f"{field}_at")),
             )
         new = value
+        if field == "reminded" and new is True and old is True:
+            # 再提醒: the next shift records its own reminder (who/when) on the same day.
+            record.reminded_by, record.reminded_at = actor_id, utcnow_naive()
+            _log(row.student_id, day, field, "已提醒", "再次提醒", actor_id)
+            db.session.commit()
+            return record
     elif field == "note":
         old, new = (record.note if record else ""), str(value or "").strip()
         if len(new) > 2000:
@@ -472,6 +584,7 @@ def update_day(student_id, day_value, field, value, expected, actor_id, now=None
     else:
         raise FollowupError("不能修改这一项")
     if new == old:
+        db.session.rollback()
         return record
     if record is None:
         record = FollowupDay(student_id=row.student_id, day=day, note="")
@@ -479,14 +592,15 @@ def update_day(student_id, day_value, field, value, expected, actor_id, now=None
     setattr(record, field, new)
     setattr(record, f"{field}_by", actor_id)
     setattr(record, f"{field}_at", utcnow_naive())
-    _log(
-        row.student_id, day, field, "" if old is None else old, "" if new is None else new, actor_id
-    )
+    if field in DAY_FLAGS:
+        old, new = ("已标记" if old else ""), ("已标记" if new else "")
+    _log(row.student_id, day, field, old, new, actor_id)
     db.session.commit()
     return record
 
 
 def roster_change(action, student_id, actor_id, position=None):
+    begin_write()
     planner._actor(actor_id)
     profile = planner._student(student_id)
     row = FollowupStudent.query.filter_by(student_id=profile.id).first()
@@ -513,6 +627,7 @@ def roster_change(action, student_id, actor_id, position=None):
 
 
 def save_routine(data, actor_id):
+    begin_write()
     planner._actor(actor_id)
     routine_id = data.get("id")
     row = (
@@ -548,6 +663,7 @@ def save_routine(data, actor_id):
 
 
 def check_routine(routine_id, day_value, done, actor_id, now=None):
+    begin_write()
     planner._actor(actor_id)
     day = parse_day(day_value, now, editing=True)
     row = db.session.get(FollowupRoutine, planner._integer(routine_id, "事项"))
@@ -593,7 +709,7 @@ def history(student_id, actor_id, days=7, now=None):
         result.append(
             {
                 "date": day.isoformat(),
-                "tasks": summarize(entries.get(day.isoformat(), [])),
+                "tasks": day_status(entries.get(day.isoformat(), []), record, day >= last),
                 "reminded": _flag(record, "reminded", names),
                 "came": _flag(record, "came", names),
                 "speaking": _flag(record, "speaking", names),

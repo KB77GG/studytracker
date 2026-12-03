@@ -20,7 +20,7 @@ from datetime import date
 from models import StudentProfile, db, utcnow_naive
 from models_followup import FollowupDay, FollowupLog, FollowupRoutine, FollowupStudent
 from services import task_planner as planner
-from services.followup_board import EDIT_BACK, FollowupError, _today
+from services.followup_board import EDIT_BACK, FollowupError, _today, begin_write
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 400
@@ -190,6 +190,7 @@ def preview(data, actor_id, now=None):
     notes_allowed = today.toordinal() - EDIT_BACK <= sheet_day.toordinal() <= today.toordinal()
     profiles = _profiles()
     roster = {row.student_id: row for row in FollowupStudent.query.all()}
+    day_notes = {r.student_id: r.note for r in FollowupDay.query.filter_by(day=sheet_day)}
     seen = set()
     for item in students:
         matches = profiles.get(_compact(item["name"]), [])
@@ -218,7 +219,16 @@ def preview(data, actor_id, now=None):
             ]
             item["status"] = "update" if item["changes"] else "unchanged"
         item["note_import"] = bool(item["day_note"]) and notes_allowed
-    existing = {(_compact(r.title), r.kind) for r in FollowupRoutine.query.filter_by(active=True)}
+        # What the system holds now: part of the hash, so a colleague's edit after
+        # preview makes the old preview unusable instead of being overwritten.
+        item["current"] = (
+            dict({k: getattr(current, k) or "" for k in PROFILE_KEYS}, active=current.active)
+            if current
+            else None
+        )
+        item["current_note"] = day_notes.get(item["student_id"], "")
+    active_routines = FollowupRoutine.query.filter_by(active=True).order_by(FollowupRoutine.id)
+    existing = {(_compact(r.title), r.kind) for r in active_routines}
     for item in routines:
         item["status"] = "exists" if (_compact(item["title"]), item["kind"]) in existing else "new"
     for item in links:
@@ -229,6 +239,9 @@ def preview(data, actor_id, now=None):
         "overwrite": overwrite,
         "notes_allowed": notes_allowed,
         "students": students,
+        "current_routines": [
+            [r.id, r.kind, r.title, r.url, r.time_label, r.weekdays] for r in active_routines
+        ],
         "routines": routines,
         "links": links,
     }
@@ -245,7 +258,20 @@ def preview(data, actor_id, now=None):
     return dict(plan, ignored=ignored, summary=summary, preview_hash=_digest(plan))
 
 
+def _selection(value, importable):
+    """None = everyone importable; otherwise only the ticked students (trial subset)."""
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        raise FollowupError("勾选的学生格式无效")
+    chosen = {planner._integer(item, "学生") for item in value}
+    if not chosen <= importable:
+        raise FollowupError("勾选的学生不在本次可导入名单中，请重新预览")
+    return chosen
+
+
 def commit(data, expected_hash, actor_id, now=None):
+    begin_write()
     result = preview(data, actor_id, now)
     if result["preview_hash"] != str(expected_hash or ""):
         raise FollowupError(
@@ -253,10 +279,16 @@ def commit(data, expected_hash, actor_id, now=None):
         )
     stamp, overwrite = utcnow_naive(), result["overwrite"]
     sheet_day = date.fromisoformat(result["sheet_day"])
+    importable = {
+        s["student_id"] for s in result["students"] if s["status"] in {"new", "update", "unchanged"}
+    }
+    only = _selection(data.get("only"), importable)
     roster = {row.student_id: row for row in FollowupStudent.query.all()}
     applied = {"students": 0, "notes": 0, "routines": 0, "links": 0}
     for position, item in enumerate(result["students"], start=1):
-        if item["status"] not in {"new", "update", "unchanged"}:
+        if item["student_id"] not in importable or (
+            only is not None and item["student_id"] not in only
+        ):
             continue
         row = roster.get(item["student_id"])
         if row is None:

@@ -48,6 +48,12 @@ class FollowupDay(db.Model):
     note = db.Column(db.Text, nullable=False, default="")  # 特殊备注（当天）
     note_by = db.Column(db.Integer, db.ForeignKey("user.id"))
     note_at = db.Column(db.DateTime)
+    # Task status as the board showed it on that day (refreshed while viewed), so a
+    # past day reads "当时未完成 → 后来补完" instead of only today's live status.
+    seen_label = db.Column(db.String(8))
+    seen_done = db.Column(db.Integer)
+    seen_total = db.Column(db.Integer)
+    seen_at = db.Column(db.DateTime)
 
 
 class FollowupRoutine(db.Model):
