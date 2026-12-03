@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import contextvars
 import hashlib
 import json
 import os
 import re
 import secrets
-from contextlib import contextmanager
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -189,38 +187,7 @@ def _question_catalog(filters):
     }
 
 
-_PAYLOAD_MEMO = contextvars.ContextVar("planner_payload_memo", default=None)
-
-
-@contextmanager
-def payload_memo():
-    """Within one batch request, parse each reading/listening file at most once.
-
-    Off by default: planner paths keep reading files fresh on every call.
-    Callers only read the returned payloads; failures are never memoized.
-    """
-    token = _PAYLOAD_MEMO.set({})
-    try:
-        yield
-    finally:
-        _PAYLOAD_MEMO.reset(token)
-
-
-def _memoized(kind, resource_id, loader):
-    memo = _PAYLOAD_MEMO.get()
-    if memo is None:
-        return loader(resource_id)
-    key = (kind, resource_id)
-    if key not in memo:
-        memo[key] = loader(resource_id)
-    return memo[key]
-
-
 def _reading_payload(test_id):
-    return _memoized("reading", test_id, _load_reading_payload)
-
-
-def _load_reading_payload(test_id):
     if not test_id or secure_filename(test_id) != test_id:
         raise ValueError("阅读资源标识无效")
     roots = _roots()
@@ -265,10 +232,6 @@ def _reading_catalog():
 
 
 def _listening_payload(test_id):
-    return _memoized("listening", test_id, _load_listening_payload)
-
-
-def _load_listening_payload(test_id):
     roots = _roots()
     if test_id in load_offline_test_ids(roots.listening):
         raise ValueError("所选听力已下线")

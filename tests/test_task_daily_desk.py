@@ -11,10 +11,10 @@ from models import AuditLogEntry, PlanItem, Task, db
 from models_task_planner import TaskPlannerEntry, TaskPlannerSeries, TaskPlannerSeriesItem
 from services import task_daily_desk as desk
 from services import task_daily_resources as adapters
-from tests.test_task_batch_import import NOW, BatchFixture
+from tests.task_progress_support import NOW, ProgressFixture
 
 
-class DailyDeskTest(BatchFixture):
+class DailyDeskTest(ProgressFixture):
     def setUp(self):
         super().setUp()
         self.app.register_blueprint(task_daily_desk_bp)

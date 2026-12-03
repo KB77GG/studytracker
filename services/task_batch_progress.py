@@ -1,17 +1,15 @@
-"""Fill the batch grid by continuing each student's own progress.
+"""Continue a student's own progress: the next unassigned item in textbook order.
 
-For every selected student, date and daily practice item, pick the next item
-in natural textbook order after the student's most recent assignment in that
-sequence, skipping anything already assigned, pending in the automatic
-planner, already in the grid or picked earlier in this run. Nothing is
-written here: the rows go back to the grid and through the normal checks.
+Used by the daily desk's "建议下一份". For one practice item, find the student's
+most recent assignment in that sequence and pick the next item, skipping
+anything already assigned or pending in the automatic planner. Nothing is
+written here; callers run their normal checks before publishing.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from datetime import timedelta
 
 from models import DictationBook, DictationWord, Task
 from models_task_planner import TaskPlannerEntry
@@ -25,14 +23,11 @@ from services.question_type_practice import (
     practice_type_members,
     question_type_display_label,
 )
-from services.task_batch_import import KIND_LABELS, MAX_ROWS
-from services.task_date_gate import beijing_now
 from services.task_planner_history import HistoryIndex
 from services.task_planner_vocabulary import book_sort_key, natural_key
 
-MAX_DAYS = 31
-MAX_ITEMS = 6
-MAX_STUDENTS = 100
+KIND_LABELS = {"reading_passage": "阅读", "listening_test": "听力",
+               "intensive": "精听", "dictation": "词汇", "question_type": "题型"}
 _SUBJECT_LABELS = {"reading": "阅读", "listening": "听力"}
 UNIT_OPTIONS = {
     "reading_passage": [("all", "按篇往下（P1→P2→P3→下一套）"), ("1", "只做 Passage 1"),
@@ -45,8 +40,6 @@ UNIT_OPTIONS = {
     "question_type": [(f"{subject}:{kind}", f"{_SUBJECT_LABELS[subject]} · {question_type_display_label(kind) if kind != 'all' else '全部题型'}")
                       for subject in ("reading", "listening") for kind in PRACTICE_TYPE_ORDER[subject]],
 }
-COUNT_UNITS = {"reading_passage": "篇", "listening_test": "项", "intensive": "篇",
-               "dictation": "词", "question_type": "组"}
 
 
 def _series(scope):
@@ -323,22 +316,6 @@ class _StudentState:
         return None
 
 
-def _dates(payload, now):
-    today = beijing_now(now).date()
-    start = planner._date(payload.get("start_date"), now)
-    end = planner._date(payload.get("end_date") or start.isoformat(), now)
-    if end < start or (end - start).days >= MAX_DAYS:
-        raise planner.TaskPlannerError(f"日期范围须在1到{MAX_DAYS}天之间")
-    weekdays = payload.get("weekdays", list(range(7)))
-    if not isinstance(weekdays, list) or any(value not in range(7) for value in weekdays) or not weekdays:
-        raise planner.TaskPlannerError("请至少选择一个星期")
-    days = [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
-    result = [day for day in days if day.weekday() in set(weekdays) and day >= today]
-    if not result:
-        raise planner.TaskPlannerError("所选日期范围里没有符合星期的日期")
-    return result
-
-
 def _item(raw):
     if not isinstance(raw, dict):
         raise planner.TaskPlannerError("练习项格式不正确")
@@ -347,7 +324,8 @@ def _item(raw):
     unit = str(raw.get("unit") or next(iter(units), ""))
     if unit not in units:
         raise planner.TaskPlannerError("请为每个练习项选择类型和范围")
-    count = planner._integer(raw.get("count", 1), "每天数量", 1, 300 if kind == "dictation" else 5)
+    # A vocabulary task holds at most 1200 words (task_planner_resources._prepare_dictation).
+    count = planner._integer(raw.get("count", 1), "每天数量", 1, 1200 if kind == "dictation" else 5)
     minutes = planner._integer(raw.get("minutes", 20), "预计分钟", 1, 180)
     mode = matching.clean(raw.get("mode"))
     if kind in {"dictation", "intensive", "question_type"}:
@@ -358,51 +336,3 @@ def _item(raw):
     return {"kind": kind, "unit": unit, "count": count, "minutes": minutes, "mode": mode, "note": note,
             "start_id": matching.clean(raw.get("start_id")) or None,
             "label": f"{KIND_LABELS[kind]} · {units[unit]}"}
-
-
-def generate(payload, actor_id, now=None):
-    """Grid rows continuing each student's progress; never writes anything."""
-    with resources.payload_memo():
-        return _generate(payload, actor_id, now)
-
-
-def _generate(payload, actor_id, now):
-    planner._actor(actor_id)
-    if not isinstance(payload, dict):
-        raise planner.TaskPlannerError("请求内容必须为对象")
-    ids = payload.get("student_ids")
-    if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_STUDENTS:
-        raise planner.TaskPlannerError(f"请选择1到{MAX_STUDENTS}名学生")
-    profiles = [planner._student(value) for value in dict.fromkeys(ids)]
-    dates = _dates(payload, now)
-    raw_items = payload.get("items")
-    if not isinstance(raw_items, list) or not 1 <= len(raw_items) <= MAX_ITEMS:
-        raise planner.TaskPlannerError(f"请添加1到{MAX_ITEMS}个每日练习项")
-    items = [_item(raw) for raw in raw_items]
-    taken = payload.get("taken") if isinstance(payload.get("taken"), list) else []
-    seqs, vocab, index = Sequences(), _Vocabulary(), matching.CatalogIndex()
-    rows, warnings = [], []
-    for order, profile in enumerate(profiles):
-        mine = [row for row in taken if isinstance(row, dict) and str(row.get("student_id")) == str(profile.id)]
-        state = _StudentState(profile, mine, seqs, vocab, index)
-        for day in dates:
-            for position, item in enumerate(items):
-                if (position, "stopped") in state.cursors:
-                    continue
-                for _ in range(1 if item["kind"] == "dictation" else item["count"]):
-                    pick, problem = state.next(position, item)
-                    if problem:
-                        warnings.append({"student_name": profile.full_name, "item": item["label"],
-                                         "date": day.isoformat(), "message": problem})
-                        state.cursors[(position, "stopped")] = True
-                        break
-                    rows.append({"student_id": profile.id, "student": profile.full_name,
-                                 "date": day.isoformat(), "kind": item["kind"], "minutes": str(item["minutes"]),
-                                 "mode": item["mode"], "note": item["note"], "word_start": None,
-                                 "word_end": None, "_order": (day, order, position), **pick})
-    if len(rows) + len(taken) > MAX_ROWS:
-        raise planner.TaskPlannerError(
-            f"会生成 {len(rows)} 行，加上表格里已有的 {len(taken)} 行超过{MAX_ROWS}行，请缩短日期或分批")
-    rows.sort(key=lambda row: row["_order"])
-    return {"rows": [{key: value for key, value in row.items() if key != "_order"} for row in rows],
-            "warnings": warnings}
