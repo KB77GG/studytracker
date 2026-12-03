@@ -1,0 +1,35 @@
+[
+  {
+    "mode": "dry-run",
+    "counts": {
+      "changed": 4,
+      "unchanged": 0,
+      "conflicts": 0,
+      "invalid": 0
+    },
+    "books": 4,
+    "original_fields_unchanged": true
+  },
+  {
+    "mode": "apply",
+    "counts": {
+      "changed": 4,
+      "unchanged": 0,
+      "conflicts": 0,
+      "invalid": 0
+    },
+    "books": 4,
+    "original_fields_unchanged": true
+  },
+  {
+    "mode": "repeat",
+    "counts": {
+      "changed": 0,
+      "unchanged": 4,
+      "conflicts": 0,
+      "invalid": 0
+    },
+    "books": 4,
+    "original_fields_unchanged": true
+  }
+]

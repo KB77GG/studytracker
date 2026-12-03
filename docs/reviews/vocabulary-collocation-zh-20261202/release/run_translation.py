@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--only-failed", action="store_true")
     args = parser.parse_args()
     directory = ROOT / "tmp/collocation-release-20261203"
     checkpoints = directory / "batches"
@@ -34,6 +35,8 @@ def main():
         if old and old.get("source_digest") != digest:
             raise ValueError("Checkpoint source changed: " + batch)
         if old.get("review"):
+            continue
+        if args.only_failed and not old.get("error"):
             continue
         jobs.append(
             {

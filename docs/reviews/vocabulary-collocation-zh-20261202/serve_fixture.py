@@ -1,19 +1,21 @@
 """Synthetic local acceptance server; in-memory DB, never deploy."""
 import sys
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from flask import redirect, session, render_template_string
 import json
 from datetime import datetime, timedelta
-from services.vocabulary_mastery import ensure_mastery, ensure_word_sense
-from models import VocabularyLearningQuestion
+
+from flask import redirect, render_template_string, session
 from jinja2 import FileSystemLoader
-from models import DictationWord, User, db
-from services.vocabulary_collocation_glosses import record
-from tests.test_vocabulary_group_learning_api import VocabularyGroupLearningApiTest
+
 from api.practice_vocabulary import practice_vocabulary_bp
-from tests.test_vocabulary_collocation_glosses import source_word, PAIRS
+from models import DictationWord, User, VocabularyLearningQuestion, db
+from services.vocabulary_collocation_glosses import record
+from services.vocabulary_mastery import ensure_mastery, ensure_word_sense
+from tests.test_vocabulary_collocation_glosses import PAIRS, source_word
+from tests.test_vocabulary_group_learning_api import VocabularyGroupLearningApiTest
 
 fixture = VocabularyGroupLearningApiTest()
 fixture.setUp()

@@ -1,5 +1,16 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-03 — 搭配中文已上线，12,593词条回填与逐条验收完成
+
+- **结果/范围**：16,179条有补充内容的词条已全部分类：12,593条补入逐条中文（187书），2,487条已有中文说明保持原样，1,099条原文或语义待核查继续展示原文。网页熟悉与普通/订正/复习答后及恢复共用清爽中英行，窄屏减少嵌套。新译文只作展示，原英文出题/判分/任务hash/学习进度未改；小程序未改、未上传/提审/发布。当前事实以本节为准，下方12月2日记录是历史阶段。
+- **工作树/版本**：实施 `/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker` / `codex/vocabulary-collocation-zh-20261202`，起始基线e9581971；业务HEAD `3d00facb8b95c847c959016ad782cac94476e70b` 已commit/push任务分支和main，并已部署。后续收尾仅release工具/证据/说明与fixture import排序，以skip-ci提交推两分支，不重复部署；最终文档HEAD以git log核对。业务代码可跨电脑获取，原始词汇候选只在本机忽略目录和服务器私有备份。
+- **部署验证**：分支CI47006805519、main CI47007458898均overall success，test/account-provisioning/task-planner三个业务job全部成功；advisory lint仍有全库格式告警，首次本次fixture两条排序已收尾修正，不宣称全库lint干净。Deploy47007458906成功。生产 `/root/apps/studytracker` HEAD3d00facb、tracked clean、active/running、NRestarts0，08:57:49 CST启动，实际1 worker/gthread6/5002。首次55项、样本后59项、全量后59项代码/静态/鉴权/运行核查均通过；没有生产登录后UI/学生代答验收。
+- **数据库与回滚**：先在 `/root/backups/collocation-zh-20261203/pre-migration.db` 私有备份（344686592字节、quick_check=ok），独立加nullable译文列，重复迁移无增量，再发布ORM。4reserve先导入，全量按187书短事务再写12,589条；重复dry-run为0变更/12,593 unchanged，0冲突/invalid。逐条核对12,593条存储JSON、来源指纹与display_items全部通过，清单外新字段0。dictation_word全部旧字段SHA自迁移前到导入后不变：`cf5494a7110f2c2a44b74fe07cc89cfcae143ca138079224d4da19bcfd2a4a0b`。未查询学生表或修改成绩/进度。before/after journal SHA `71f557b90673773f17585805a6b122142587ccb9ec01f06c5e353f17ac2434c2` 已保存同服务器私有目录；回滚用部署的backfill脚本rollback模式，先dry-run，匹配after与来源才还原，不覆盖整库新记录。
+- **翻译/外部状态**：15,929严格来源去重组、797批完成生成与独立语义校对，异常小批复核；Codex查看353词条覆盖188书，23类短语修正32词条，最后40词为Codex直接翻译/核对并保留不同origin。不冒称老师全量人工审核。旧默认qwen3-max-2026-01-23真实404，账号模型清单及探针确认qwen3.6-plus可用，两个默认已随业务修正；密钥留服务器进程，无复制/打印/.env修改，无本地重模型。**末段Qwen HTTP400/Arrearage，当前自动生成因账户账务不可用；已有译文正常展示，教师可手动编辑。未付款/改账务/绕用其他密钥。**
+- **精确验证**：完整主回归命令在 `docs/reviews/vocabulary-collocation-zh-20261202/README.md`，本轮日志在release：Python214、Node92、原生3.10计28通过，默认修正后新模块9通过（重叠不相加）。`TZ=UTC /Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/vocabulary-collocation-zh-20261202/release/test_translation.py -q` 为批量隔离/降级契约3通过；全16,179词条合成库导入演练通过。`/Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/vocabulary-collocation-zh-20261202/release/verify_release.py --head 3d00facb8b95c847c959016ad782cac94476e70b --samples` 为生产59/59；同解释器运行release/verify_data.py为12,593逐条全过（只读）。上轮Chromium13项保留，本轮真实长搭配组件320/390/768/1280px无横溢出；未冒称Safari/真机/音频/真实老师使用验收。
+- **文件/脏状态与清理**：本轮20个业务路径详release/production-final.json，已随3d00facb提交；收尾修改两交接、维护手册、计划与父报告，新增release生成/审核/导入/核验脚本、JSON日志、异常与抽查清单、长搭配截图，fixture只排序import；全部随收尾文档提交，无未提交产品。临时.venv软链接移除、测试服务已停、云调用进程已退出；本机忽略 `tmp/collocation-release-20261203/` 与缓存压缩包保留，服务器私有备份归档SHA/权限已核对，词汇回滚可用。原树 `/Users/zhouxin/Desktop/studytracker` / main@`6ded77d24586327ad94e151e172ae4811b4a2eed` 原8M/27顶层U/0staged保持，只镜像两交接；其余6M的SHA仍与本任务基线一致，原业务没pull或覆盖。原树未跟踪路径沿既有worktree-status记录，不在本次提交范围，不能当作拥有新代码。
+- **下一位可执行**：先进入实施树核对git；最新发布/异常/精确命令/私有回滚位置看 `docs/reviews/vocabulary-collocation-zh-20261202/release/README.md`，维护规则看 `docs/VOCABULARY_COLLOCATION_GLOSSES.md`。阿里云账务恢复后做单条探针再自动生成；老师按release/translation-exceptions.json核查1,099条，原英文修改需另审出题/任务影响。不要重复跑全量生成，不把模型校对说成人工全量审核，不在旧资料树直接pull。
+
 ## 2026-12-02 — 搭配中文释义本机实现完成，待全量译文与发布
 
 - **授权/范围**：用户批准实施，并要求页面整洁。网页熟悉材料、普通/订正/复习答后及恢复增加逐条中英；桌面留白、轻分隔、窄屏两列，手机反馈减少嵌套边框。保留原英文出题、判分、任务 hash、学习进度；小程序界面未改。

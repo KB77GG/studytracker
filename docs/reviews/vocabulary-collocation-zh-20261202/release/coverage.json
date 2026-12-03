@@ -1,0 +1,1120 @@
+{
+  "total_words": 16179,
+  "unique_sources": 15929,
+  "completed_batches": 797,
+  "total_batches": 797,
+  "translated_candidates": 12593,
+  "existing_chinese_note_retained": 2487,
+  "needs_review": 1099,
+  "model": "qwen3.6-plus",
+  "human_teacher_review": false,
+  "agent_direct_review_words": 40,
+  "agent_phrase_corrections": {
+    "promotional/poster campaign": 1,
+    "political/economic power": 2,
+    "intensive training/study/care": 3,
+    "economic/health recovery": 2,
+    "roll out the carpet": 2,
+    "draw/reach a conclusion": 2,
+    "a ray of light/sunshine/hope": 2,
+    "a unanimous decision/vote/verdict": 2,
+    "almost never/always": 1,
+    "generate/harness/utilize solar power": 1,
+    "nesting tables": 1,
+    "digestive biscuits": 1,
+    "have/turn on/use air conditioning": 1,
+    "tackle someone (in sports)": 1,
+    "vivid description/memory/color": 1,
+    "cater to/for someone’s needs": 1,
+    "emit + radiation/sound/gas/light": 1,
+    "it hailed heavily": 2,
+    "live broadcast/performance/show": 1,
+    "marginal improvement": 1,
+    "seek/take refuge in…": 1,
+    "sentimental about memories/objects": 1,
+    "suppress emotions/rebellion/information": 1
+  },
+  "agent_corrected_word_ids": [
+    601,
+    604,
+    1655,
+    1701,
+    2064,
+    2127,
+    2673,
+    2721,
+    3222,
+    3375,
+    3404,
+    4499,
+    5741,
+    7439,
+    7949,
+    8564,
+    10589,
+    11151,
+    11571,
+    11796,
+    12004,
+    13098,
+    13229,
+    13334,
+    13490,
+    13508,
+    13694,
+    13784,
+    13874,
+    13947,
+    14275,
+    14768
+  ],
+  "semantic_review": "model semantic review plus Codex samples/corrections; 40 direct Codex reviews after provider arrearage; exceptions excluded",
+  "books": {
+    "2": {
+      "total": 300,
+      "translated": 269,
+      "needs_review": 26,
+      "existing_chinese_note_retained": 5
+    },
+    "3": {
+      "total": 300,
+      "translated": 264,
+      "needs_review": 23,
+      "existing_chinese_note_retained": 13
+    },
+    "4": {
+      "total": 338,
+      "translated": 302,
+      "needs_review": 23,
+      "existing_chinese_note_retained": 13
+    },
+    "5": {
+      "total": 329,
+      "translated": 287,
+      "needs_review": 29,
+      "existing_chinese_note_retained": 13
+    },
+    "6": {
+      "total": 366,
+      "translated": 315,
+      "needs_review": 31,
+      "existing_chinese_note_retained": 20
+    },
+    "7": {
+      "total": 112,
+      "translated": 93,
+      "existing_chinese_note_retained": 13,
+      "needs_review": 6
+    },
+    "8": {
+      "total": 143,
+      "translated": 131,
+      "needs_review": 11,
+      "existing_chinese_note_retained": 1
+    },
+    "9": {
+      "total": 113,
+      "translated": 100,
+      "needs_review": 6,
+      "existing_chinese_note_retained": 7
+    },
+    "10": {
+      "total": 112,
+      "translated": 103,
+      "existing_chinese_note_retained": 2,
+      "needs_review": 7
+    },
+    "11": {
+      "total": 145,
+      "translated": 136,
+      "needs_review": 7,
+      "existing_chinese_note_retained": 2
+    },
+    "12": {
+      "total": 113,
+      "needs_review": 6,
+      "translated": 107
+    },
+    "13": {
+      "total": 104,
+      "needs_review": 3,
+      "translated": 97,
+      "existing_chinese_note_retained": 4
+    },
+    "14": {
+      "total": 152,
+      "translated": 135,
+      "existing_chinese_note_retained": 5,
+      "needs_review": 12
+    },
+    "15": {
+      "total": 142,
+      "translated": 126,
+      "needs_review": 13,
+      "existing_chinese_note_retained": 3
+    },
+    "16": {
+      "total": 104,
+      "translated": 85,
+      "needs_review": 9,
+      "existing_chinese_note_retained": 10
+    },
+    "17": {
+      "total": 104,
+      "translated": 94,
+      "needs_review": 9,
+      "existing_chinese_note_retained": 1
+    },
+    "18": {
+      "total": 126,
+      "translated": 106,
+      "needs_review": 6,
+      "existing_chinese_note_retained": 14
+    },
+    "19": {
+      "total": 12,
+      "translated": 7,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 4
+    },
+    "20": {
+      "total": 114,
+      "existing_chinese_note_retained": 74,
+      "translated": 37,
+      "needs_review": 3
+    },
+    "21": {
+      "total": 111,
+      "existing_chinese_note_retained": 42,
+      "translated": 68,
+      "needs_review": 1
+    },
+    "22": {
+      "total": 114,
+      "existing_chinese_note_retained": 53,
+      "translated": 54,
+      "needs_review": 7
+    },
+    "23": {
+      "total": 105,
+      "existing_chinese_note_retained": 63,
+      "translated": 38,
+      "needs_review": 4
+    },
+    "24": {
+      "total": 100,
+      "existing_chinese_note_retained": 62,
+      "translated": 33,
+      "needs_review": 5
+    },
+    "25": {
+      "total": 108,
+      "translated": 32,
+      "existing_chinese_note_retained": 72,
+      "needs_review": 4
+    },
+    "26": {
+      "total": 130,
+      "needs_review": 9,
+      "translated": 32,
+      "existing_chinese_note_retained": 89
+    },
+    "27": {
+      "total": 143,
+      "existing_chinese_note_retained": 66,
+      "translated": 58,
+      "needs_review": 19
+    },
+    "28": {
+      "total": 139,
+      "needs_review": 7,
+      "translated": 49,
+      "existing_chinese_note_retained": 83
+    },
+    "29": {
+      "total": 141,
+      "needs_review": 7,
+      "translated": 55,
+      "existing_chinese_note_retained": 79
+    },
+    "30": {
+      "total": 126,
+      "existing_chinese_note_retained": 90,
+      "needs_review": 3,
+      "translated": 33
+    },
+    "31": {
+      "total": 235,
+      "existing_chinese_note_retained": 8,
+      "needs_review": 15,
+      "translated": 212
+    },
+    "32": {
+      "total": 362,
+      "translated": 227,
+      "existing_chinese_note_retained": 114,
+      "needs_review": 21
+    },
+    "33": {
+      "total": 387,
+      "translated": 251,
+      "existing_chinese_note_retained": 114,
+      "needs_review": 22
+    },
+    "34": {
+      "total": 346,
+      "existing_chinese_note_retained": 135,
+      "translated": 182,
+      "needs_review": 29
+    },
+    "35": {
+      "total": 906,
+      "translated": 684,
+      "needs_review": 50,
+      "existing_chinese_note_retained": 172
+    },
+    "36": {
+      "total": 107,
+      "existing_chinese_note_retained": 8,
+      "translated": 87,
+      "needs_review": 12
+    },
+    "37": {
+      "total": 348,
+      "translated": 315,
+      "needs_review": 27,
+      "existing_chinese_note_retained": 6
+    },
+    "38": {
+      "total": 58,
+      "translated": 45,
+      "needs_review": 6,
+      "existing_chinese_note_retained": 7
+    },
+    "39": {
+      "total": 351,
+      "needs_review": 23,
+      "translated": 151,
+      "existing_chinese_note_retained": 177
+    },
+    "40": {
+      "total": 99,
+      "translated": 82,
+      "existing_chinese_note_retained": 17
+    },
+    "41": {
+      "total": 100,
+      "translated": 85,
+      "needs_review": 9,
+      "existing_chinese_note_retained": 6
+    },
+    "42": {
+      "total": 100,
+      "translated": 77,
+      "needs_review": 3,
+      "existing_chinese_note_retained": 20
+    },
+    "43": {
+      "total": 100,
+      "translated": 67,
+      "needs_review": 13,
+      "existing_chinese_note_retained": 20
+    },
+    "44": {
+      "total": 100,
+      "translated": 74,
+      "existing_chinese_note_retained": 23,
+      "needs_review": 3
+    },
+    "45": {
+      "total": 100,
+      "existing_chinese_note_retained": 18,
+      "translated": 79,
+      "needs_review": 3
+    },
+    "46": {
+      "total": 99,
+      "translated": 79,
+      "existing_chinese_note_retained": 15,
+      "needs_review": 5
+    },
+    "47": {
+      "total": 16,
+      "translated": 13,
+      "needs_review": 2,
+      "existing_chinese_note_retained": 1
+    },
+    "48": {
+      "total": 98,
+      "existing_chinese_note_retained": 19,
+      "translated": 75,
+      "needs_review": 4
+    },
+    "49": {
+      "total": 100,
+      "translated": 86,
+      "needs_review": 3,
+      "existing_chinese_note_retained": 11
+    },
+    "50": {
+      "total": 100,
+      "translated": 83,
+      "existing_chinese_note_retained": 16,
+      "needs_review": 1
+    },
+    "51": {
+      "total": 100,
+      "translated": 94,
+      "needs_review": 5,
+      "existing_chinese_note_retained": 1
+    },
+    "52": {
+      "total": 100,
+      "translated": 77,
+      "needs_review": 9,
+      "existing_chinese_note_retained": 14
+    },
+    "53": {
+      "total": 100,
+      "translated": 83,
+      "needs_review": 5,
+      "existing_chinese_note_retained": 12
+    },
+    "54": {
+      "total": 100,
+      "translated": 88,
+      "existing_chinese_note_retained": 10,
+      "needs_review": 2
+    },
+    "55": {
+      "total": 100,
+      "translated": 78,
+      "needs_review": 11,
+      "existing_chinese_note_retained": 11
+    },
+    "56": {
+      "total": 100,
+      "translated": 72,
+      "existing_chinese_note_retained": 23,
+      "needs_review": 5
+    },
+    "57": {
+      "total": 29,
+      "translated": 28,
+      "needs_review": 1
+    },
+    "58": {
+      "total": 99,
+      "translated": 74,
+      "needs_review": 10,
+      "existing_chinese_note_retained": 15
+    },
+    "59": {
+      "total": 100,
+      "translated": 94,
+      "needs_review": 6
+    },
+    "60": {
+      "total": 100,
+      "translated": 90,
+      "needs_review": 7,
+      "existing_chinese_note_retained": 3
+    },
+    "61": {
+      "total": 100,
+      "translated": 98,
+      "existing_chinese_note_retained": 1,
+      "needs_review": 1
+    },
+    "62": {
+      "total": 100,
+      "translated": 90,
+      "existing_chinese_note_retained": 5,
+      "needs_review": 5
+    },
+    "63": {
+      "total": 100,
+      "translated": 81,
+      "existing_chinese_note_retained": 14,
+      "needs_review": 5
+    },
+    "64": {
+      "total": 100,
+      "translated": 94,
+      "needs_review": 4,
+      "existing_chinese_note_retained": 2
+    },
+    "65": {
+      "total": 100,
+      "translated": 81,
+      "needs_review": 11,
+      "existing_chinese_note_retained": 8
+    },
+    "66": {
+      "total": 100,
+      "translated": 86,
+      "needs_review": 7,
+      "existing_chinese_note_retained": 7
+    },
+    "67": {
+      "total": 100,
+      "translated": 82,
+      "needs_review": 7,
+      "existing_chinese_note_retained": 11
+    },
+    "68": {
+      "total": 100,
+      "translated": 73,
+      "existing_chinese_note_retained": 23,
+      "needs_review": 4
+    },
+    "69": {
+      "total": 100,
+      "translated": 92,
+      "existing_chinese_note_retained": 5,
+      "needs_review": 3
+    },
+    "70": {
+      "total": 100,
+      "translated": 91,
+      "existing_chinese_note_retained": 5,
+      "needs_review": 4
+    },
+    "71": {
+      "total": 100,
+      "translated": 70,
+      "needs_review": 10,
+      "existing_chinese_note_retained": 20
+    },
+    "72": {
+      "total": 100,
+      "translated": 91,
+      "existing_chinese_note_retained": 8,
+      "needs_review": 1
+    },
+    "73": {
+      "total": 100,
+      "translated": 92,
+      "existing_chinese_note_retained": 3,
+      "needs_review": 5
+    },
+    "74": {
+      "total": 100,
+      "translated": 84,
+      "existing_chinese_note_retained": 11,
+      "needs_review": 5
+    },
+    "75": {
+      "total": 100,
+      "translated": 87,
+      "needs_review": 8,
+      "existing_chinese_note_retained": 5
+    },
+    "76": {
+      "total": 100,
+      "translated": 83,
+      "existing_chinese_note_retained": 13,
+      "needs_review": 4
+    },
+    "77": {
+      "total": 100,
+      "translated": 88,
+      "existing_chinese_note_retained": 3,
+      "needs_review": 9
+    },
+    "78": {
+      "total": 100,
+      "translated": 80,
+      "needs_review": 10,
+      "existing_chinese_note_retained": 10
+    },
+    "79": {
+      "total": 100,
+      "translated": 92,
+      "existing_chinese_note_retained": 8
+    },
+    "80": {
+      "total": 100,
+      "translated": 83,
+      "needs_review": 6,
+      "existing_chinese_note_retained": 11
+    },
+    "81": {
+      "total": 100,
+      "translated": 78,
+      "needs_review": 4,
+      "existing_chinese_note_retained": 18
+    },
+    "82": {
+      "total": 15,
+      "translated": 13,
+      "existing_chinese_note_retained": 2
+    },
+    "83": {
+      "total": 100,
+      "translated": 92,
+      "needs_review": 7,
+      "existing_chinese_note_retained": 1
+    },
+    "84": {
+      "total": 100,
+      "translated": 92,
+      "existing_chinese_note_retained": 2,
+      "needs_review": 6
+    },
+    "85": {
+      "total": 100,
+      "translated": 83,
+      "existing_chinese_note_retained": 10,
+      "needs_review": 7
+    },
+    "86": {
+      "total": 100,
+      "translated": 82,
+      "needs_review": 6,
+      "existing_chinese_note_retained": 12
+    },
+    "87": {
+      "total": 100,
+      "existing_chinese_note_retained": 7,
+      "translated": 89,
+      "needs_review": 4
+    },
+    "88": {
+      "total": 100,
+      "translated": 79,
+      "existing_chinese_note_retained": 10,
+      "needs_review": 11
+    },
+    "89": {
+      "total": 100,
+      "translated": 86,
+      "existing_chinese_note_retained": 9,
+      "needs_review": 5
+    },
+    "90": {
+      "total": 100,
+      "translated": 91,
+      "needs_review": 4,
+      "existing_chinese_note_retained": 5
+    },
+    "91": {
+      "total": 100,
+      "translated": 95,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 4
+    },
+    "92": {
+      "total": 100,
+      "translated": 75,
+      "needs_review": 12,
+      "existing_chinese_note_retained": 13
+    },
+    "93": {
+      "total": 71,
+      "translated": 44,
+      "needs_review": 4,
+      "existing_chinese_note_retained": 23
+    },
+    "94": {
+      "total": 14,
+      "translated": 13,
+      "needs_review": 1
+    },
+    "95": {
+      "total": 15,
+      "translated": 15
+    },
+    "96": {
+      "total": 15,
+      "translated": 15
+    },
+    "97": {
+      "total": 15,
+      "translated": 15
+    },
+    "98": {
+      "total": 15,
+      "translated": 12,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 2
+    },
+    "99": {
+      "total": 15,
+      "translated": 13,
+      "existing_chinese_note_retained": 1,
+      "needs_review": 1
+    },
+    "100": {
+      "total": 15,
+      "translated": 15
+    },
+    "101": {
+      "total": 15,
+      "translated": 15
+    },
+    "102": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 1
+    },
+    "103": {
+      "total": 15,
+      "translated": 14,
+      "existing_chinese_note_retained": 1
+    },
+    "104": {
+      "total": 15,
+      "translated": 15
+    },
+    "105": {
+      "total": 15,
+      "translated": 15
+    },
+    "106": {
+      "total": 15,
+      "translated": 2,
+      "needs_review": 5,
+      "existing_chinese_note_retained": 8
+    },
+    "107": {
+      "total": 15,
+      "needs_review": 7,
+      "translated": 6,
+      "existing_chinese_note_retained": 2
+    },
+    "108": {
+      "total": 15,
+      "translated": 15
+    },
+    "109": {
+      "total": 15,
+      "needs_review": 1,
+      "translated": 8,
+      "existing_chinese_note_retained": 6
+    },
+    "110": {
+      "total": 15,
+      "translated": 12,
+      "needs_review": 2,
+      "existing_chinese_note_retained": 1
+    },
+    "111": {
+      "total": 15,
+      "translated": 15
+    },
+    "112": {
+      "total": 15,
+      "translated": 13,
+      "existing_chinese_note_retained": 2
+    },
+    "113": {
+      "total": 15,
+      "translated": 15
+    },
+    "114": {
+      "total": 15,
+      "translated": 12,
+      "needs_review": 3
+    },
+    "115": {
+      "total": 15,
+      "translated": 14,
+      "needs_review": 1
+    },
+    "116": {
+      "total": 15,
+      "needs_review": 5,
+      "translated": 10
+    },
+    "117": {
+      "total": 15,
+      "needs_review": 1,
+      "translated": 14
+    },
+    "118": {
+      "total": 15,
+      "translated": 11,
+      "existing_chinese_note_retained": 2,
+      "needs_review": 2
+    },
+    "119": {
+      "total": 15,
+      "translated": 12,
+      "existing_chinese_note_retained": 1,
+      "needs_review": 2
+    },
+    "120": {
+      "total": 15,
+      "translated": 14,
+      "needs_review": 1
+    },
+    "121": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 2
+    },
+    "122": {
+      "total": 15,
+      "translated": 14,
+      "needs_review": 1
+    },
+    "123": {
+      "total": 15,
+      "translated": 15
+    },
+    "124": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 1
+    },
+    "125": {
+      "total": 15,
+      "translated": 9,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 5
+    },
+    "126": {
+      "total": 15,
+      "translated": 11,
+      "existing_chinese_note_retained": 2,
+      "needs_review": 2
+    },
+    "127": {
+      "total": 15,
+      "translated": 15
+    },
+    "128": {
+      "total": 15,
+      "translated": 9,
+      "existing_chinese_note_retained": 5,
+      "needs_review": 1
+    },
+    "129": {
+      "total": 15,
+      "existing_chinese_note_retained": 8,
+      "needs_review": 1,
+      "translated": 6
+    },
+    "130": {
+      "total": 15,
+      "translated": 15
+    },
+    "131": {
+      "total": 15,
+      "existing_chinese_note_retained": 2,
+      "translated": 13
+    },
+    "132": {
+      "total": 15,
+      "translated": 12,
+      "existing_chinese_note_retained": 2,
+      "needs_review": 1
+    },
+    "133": {
+      "total": 15,
+      "translated": 15
+    },
+    "134": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 2
+    },
+    "135": {
+      "total": 15,
+      "translated": 14,
+      "needs_review": 1
+    },
+    "136": {
+      "total": 15,
+      "translated": 15
+    },
+    "137": {
+      "total": 15,
+      "translated": 15
+    },
+    "138": {
+      "total": 15,
+      "translated": 12,
+      "needs_review": 3
+    },
+    "139": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 2
+    },
+    "140": {
+      "total": 15,
+      "translated": 14,
+      "needs_review": 1
+    },
+    "141": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 1
+    },
+    "142": {
+      "total": 15,
+      "translated": 10,
+      "needs_review": 2,
+      "existing_chinese_note_retained": 3
+    },
+    "143": {
+      "total": 15,
+      "translated": 14,
+      "needs_review": 1
+    },
+    "144": {
+      "total": 15,
+      "translated": 15
+    },
+    "145": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 2
+    },
+    "146": {
+      "total": 15,
+      "existing_chinese_note_retained": 4,
+      "needs_review": 2,
+      "translated": 9
+    },
+    "147": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 1
+    },
+    "148": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 1
+    },
+    "149": {
+      "total": 15,
+      "needs_review": 1,
+      "translated": 14
+    },
+    "150": {
+      "total": 15,
+      "translated": 12,
+      "existing_chinese_note_retained": 2,
+      "needs_review": 1
+    },
+    "151": {
+      "total": 15,
+      "translated": 14,
+      "needs_review": 1
+    },
+    "152": {
+      "total": 15,
+      "translated": 13,
+      "existing_chinese_note_retained": 1,
+      "needs_review": 1
+    },
+    "153": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 2
+    },
+    "154": {
+      "total": 15,
+      "translated": 15
+    },
+    "155": {
+      "total": 15,
+      "translated": 14,
+      "existing_chinese_note_retained": 1
+    },
+    "156": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 2
+    },
+    "157": {
+      "total": 15,
+      "translated": 14,
+      "needs_review": 1
+    },
+    "158": {
+      "total": 15,
+      "translated": 15
+    },
+    "159": {
+      "total": 15,
+      "translated": 1,
+      "existing_chinese_note_retained": 14
+    },
+    "160": {
+      "total": 15,
+      "existing_chinese_note_retained": 15
+    },
+    "161": {
+      "total": 15,
+      "existing_chinese_note_retained": 1,
+      "translated": 10,
+      "needs_review": 4
+    },
+    "162": {
+      "total": 15,
+      "translated": 13,
+      "needs_review": 2
+    },
+    "163": {
+      "total": 15,
+      "translated": 12,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 2
+    },
+    "164": {
+      "total": 15,
+      "translated": 14,
+      "needs_review": 1
+    },
+    "165": {
+      "total": 7,
+      "translated": 6,
+      "needs_review": 1
+    },
+    "166": {
+      "total": 55,
+      "translated": 45,
+      "needs_review": 9,
+      "existing_chinese_note_retained": 1
+    },
+    "167": {
+      "total": 50,
+      "translated": 46,
+      "existing_chinese_note_retained": 2,
+      "needs_review": 2
+    },
+    "168": {
+      "total": 51,
+      "translated": 46,
+      "needs_review": 4,
+      "existing_chinese_note_retained": 1
+    },
+    "169": {
+      "total": 52,
+      "translated": 49,
+      "existing_chinese_note_retained": 3
+    },
+    "170": {
+      "total": 59,
+      "translated": 52,
+      "needs_review": 5,
+      "existing_chinese_note_retained": 2
+    },
+    "171": {
+      "total": 51,
+      "translated": 47,
+      "needs_review": 4
+    },
+    "172": {
+      "total": 49,
+      "translated": 46,
+      "needs_review": 2,
+      "existing_chinese_note_retained": 1
+    },
+    "173": {
+      "total": 52,
+      "translated": 45,
+      "needs_review": 5,
+      "existing_chinese_note_retained": 2
+    },
+    "175": {
+      "total": 64,
+      "translated": 57,
+      "needs_review": 6,
+      "existing_chinese_note_retained": 1
+    },
+    "176": {
+      "total": 51,
+      "translated": 47,
+      "needs_review": 4
+    },
+    "177": {
+      "total": 50,
+      "translated": 48,
+      "needs_review": 2
+    },
+    "178": {
+      "total": 49,
+      "translated": 44,
+      "needs_review": 5
+    },
+    "179": {
+      "total": 49,
+      "translated": 44,
+      "needs_review": 3,
+      "existing_chinese_note_retained": 2
+    },
+    "180": {
+      "total": 50,
+      "existing_chinese_note_retained": 2,
+      "translated": 47,
+      "needs_review": 1
+    },
+    "181": {
+      "total": 50,
+      "translated": 47,
+      "existing_chinese_note_retained": 1,
+      "needs_review": 2
+    },
+    "182": {
+      "total": 50,
+      "translated": 44,
+      "needs_review": 6
+    },
+    "183": {
+      "total": 52,
+      "translated": 46,
+      "needs_review": 5,
+      "existing_chinese_note_retained": 1
+    },
+    "184": {
+      "total": 51,
+      "translated": 49,
+      "needs_review": 2
+    },
+    "185": {
+      "total": 51,
+      "translated": 49,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 1
+    },
+    "186": {
+      "total": 49,
+      "translated": 47,
+      "needs_review": 2
+    },
+    "187": {
+      "total": 64,
+      "translated": 60,
+      "needs_review": 1,
+      "existing_chinese_note_retained": 3
+    },
+    "188": {
+      "total": 922,
+      "translated": 740,
+      "needs_review": 115,
+      "existing_chinese_note_retained": 67
+    },
+    "192": {
+      "total": 212,
+      "translated": 195,
+      "needs_review": 14,
+      "existing_chinese_note_retained": 3
+    },
+    "194": {
+      "total": 203,
+      "translated": 66,
+      "needs_review": 29,
+      "existing_chinese_note_retained": 108
+    }
+  }
+}
