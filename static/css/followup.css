@@ -1,0 +1,61 @@
+.fu-page{max-width:none}
+.fu-muted{color:#7b877e;font-size:12px}
+.fu-input{width:100%;min-height:36px;border:1px solid #dcd8cd;border-radius:7px;background:#fff;color:#203c48;font:inherit;font-size:13px;padding:7px 10px}
+.fu-input:focus,.fu-editor:focus{border-color:#168b78;box-shadow:0 0 0 3px rgba(22,139,120,.1);outline:none}
+.fu-check{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;color:#476158;cursor:pointer}
+.fu-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.fu-date{display:flex;align-items:center;gap:6px}.fu-date input{min-height:38px;border:1px solid #dcd8cd;border-radius:7px;padding:6px 9px;font:inherit;font-size:13px}
+.fu-date .tp-button{min-height:36px;padding:6px 11px}
+.fu-chips{display:flex;gap:8px;flex-wrap:wrap}
+.fu-chip{font-size:12px;padding:5px 10px;border-radius:6px;background:#f1f0e9;color:#55625c}.fu-chip strong{font-size:14px;margin-left:2px}
+.fu-chip-done{background:#e8f4ee;color:#1c705b}.fu-chip-todo{background:#fff0df;color:#a35f22}
+.fu-tools{display:flex;align-items:center;gap:10px;margin-left:auto;flex-wrap:wrap}.fu-tools .fu-input{width:150px}
+.fu-readonly{margin:-6px 0 12px;font-size:12px;color:#a35f22}
+.fu-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.fu-panel{padding:16px 18px}
+.fu-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.fu-panel-head h2{margin:0;font-size:15px;font-weight:750}
+.fu-routines{list-style:none;margin:0;padding:0}
+.fu-routine{display:grid;grid-template-columns:auto 46px minmax(0,1fr) auto auto;gap:8px;align-items:start;padding:7px 0;border-top:1px solid #efece4;font-size:12px;line-height:1.55;color:#284b43}
+.fu-routine:first-child{border-top:0}.fu-routine input{margin-top:3px;accent-color:#168b78}
+.fu-routine.is-done .fu-routine-text{color:#8a948e;text-decoration:line-through}.fu-routine.is-off{opacity:.55}
+.fu-time{font-variant-numeric:tabular-nums;color:#1c705b;font-weight:650}
+.fu-who{display:block;color:#7b877e;font-size:11px;white-space:nowrap}
+.fu-hint{display:block;color:#3d528a;font-size:11px}
+.fu-alerts p{margin:0 0 6px;font-size:12px;line-height:1.65;color:#284b43}
+.fu-guides{margin-top:8px;font-size:12px;color:#476158}.fu-guides summary{cursor:pointer;font-weight:650}.fu-guides ul{margin:8px 0 0;padding-left:18px;line-height:1.7}
+.fu-links{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px}
+.fu-board{overflow:visible}
+.fu-table-wrap{overflow-x:auto}
+.fu-table{overflow:visible!important;width:100%;min-width:1240px;border-collapse:collapse;font-size:12px}
+.fu-table th{position:sticky;top:0;z-index:1;background:#fffefa;text-align:left;font-weight:650;color:#617068;padding:9px 8px;border-bottom:1px solid #e4ddd2;white-space:nowrap}
+.fu-table td{padding:9px 8px;border-bottom:1px solid #efece4;vertical-align:top;line-height:1.55;color:#284b43}
+.fu-table tr.is-attention td{background:#fffaf3}
+.fu-name{min-width:96px;position:sticky;left:0;z-index:1;background:#fffefa;box-shadow:1px 0 0 #efece4}
+.fu-table th:first-child{left:0;z-index:2}
+.fu-table tr.is-attention td.fu-name{background:#fffaf3}.fu-name strong{display:block;font-size:13px}
+.fu-exam{display:block;color:#617068;font-size:11px}.fu-exam.is-soon{color:#ac4635;font-weight:650}
+.fu-rule{min-width:260px;max-width:340px}.fu-note{min-width:170px;max-width:240px}
+.fu-text{white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;border-radius:5px;padding:2px 3px;margin:-2px -3px}
+.fu-text:hover,.fu-text:focus{background:#f3f8f0;outline:none}.fu-text.is-empty{color:#a2aaa4}
+.fu-editing{display:flex;flex-direction:column;gap:6px}
+.fu-editor{width:100%;border:1px solid #b9c4b5;border-radius:6px;font:inherit;font-size:12px;padding:6px 8px;resize:vertical}
+.fu-edit-actions{display:flex;gap:6px}.fu-edit-actions .tp-button{min-height:30px;padding:4px 10px;font-size:12px}
+.fu-prev{display:block;margin-top:5px;padding-top:5px;border-top:1px dashed #e4ddd2;color:#7b877e;font-size:11px;overflow-wrap:anywhere}
+.fu-status{min-width:84px}
+.fu-badge{border:0;border-radius:6px;padding:3px 8px;font:inherit;font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap}
+.fu-badge:disabled{cursor:default}
+.fu-tone-done{background:#e8f4ee;color:#1c705b}.fu-tone-partial{background:#eef1fb;color:#3d528a}.fu-tone-todo{background:#fff0df;color:#a35f22}.fu-tone-none{background:#f1f0e9;color:#7b877e}
+.fu-task-list{margin:6px 0 0;padding:0;list-style:none;font-size:11px;color:#476158}.fu-task-list li{display:flex;gap:5px;align-items:baseline;margin-bottom:3px}
+.fu-dot{flex:0 0 7px;height:7px;border-radius:50%}
+.fu-week{min-width:120px;font-size:11px;color:#476158}
+.fu-flag{min-width:84px}.fu-on{display:block;color:#1c705b;font-weight:650}
+.fu-mark{min-height:28px;padding:3px 10px;font-size:12px;white-space:nowrap}
+.fu-dialog{width:min(640px,100vw)}.fu-dialog-body{display:flex;flex-direction:column;height:100%}
+.fu-import-result{font-size:12px;line-height:1.7;color:#284b43}.fu-warn{color:#a35f22;font-weight:650}
+.fu-history h3{margin:16px 0 6px;font-size:13px}
+.fu-mini{width:100%;border-collapse:collapse;font-size:11px}.fu-mini th,.fu-mini td{padding:5px 4px;border-bottom:1px solid #efece4;text-align:left;vertical-align:top}
+.fu-changes{margin:0;padding-left:16px;font-size:11px;line-height:1.7;color:#476158}
+.fu-days{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fu-pick{list-style:none;margin:10px 0 0;padding:0}.fu-pick li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #efece4;font-size:13px}
+.fu-pick .tp-button{min-height:30px;padding:4px 10px}
+@media(max-width:900px){.fu-top{grid-template-columns:1fr}.fu-tools{margin-left:0}}

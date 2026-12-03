@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block page_subtitle %}DAILY FOLLOW-UP{% endblock %}
+{% block page_title %}每日跟进{% endblock %}
+{% block page_description %}全体助教共用一张表：完成情况自动统计，只需点提醒、来机构，写备注{% endblock %}
+{% block header_search %}{% endblock %}
+{% block header_actions %}<button class="btn btn-secondary" type="button" id="fuImportOpen">导入在线表格</button> <a class="btn btn-secondary" href="/tasks">任务管理</a>{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/task_planner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/followup.css') }}">
+<script src="{{ url_for('static', filename='js/followup.js') }}" defer></script>
+{% endblock %}
+{% block content_dashboard %}
+<section class="task-planner fu-page" id="followup" aria-label="每日跟进">
+  <div class="fu-toolbar">
+    <div class="fu-date"><button class="tp-button" type="button" id="fuPrev" aria-label="前一天">‹</button><input type="date" id="fuDate" aria-label="日期"><button class="tp-button" type="button" id="fuNext" aria-label="后一天">›</button><button class="tp-button" type="button" id="fuToday">今天</button><span id="fuWeekday" class="fu-muted"></span></div>
+    <div class="fu-chips" id="fuChips" aria-live="polite"></div>
+    <div class="fu-tools"><input type="search" id="fuSearch" class="fu-input" placeholder="找学生" autocomplete="off"><label class="fu-check"><input type="checkbox" id="fuAttention"> 只看需要跟进</label><button class="tp-button" type="button" id="fuAddStudent">＋ 加学生</button></div>
+  </div>
+  <div id="fuMessage" class="tp-message" role="status" aria-live="polite" hidden></div>
+  <p id="fuReadonly" class="fu-readonly" hidden>这是较早的日期，只能查看。</p>
+
+  <div class="fu-top">
+    <section class="tp-workspace fu-panel" aria-labelledby="fuRoutineTitle">
+      <div class="fu-panel-head"><h2 id="fuRoutineTitle">今日事项</h2><button class="tp-text-button" type="button" id="fuRoutineAdd">＋ 加事项</button></div>
+      <ul id="fuRoutines" class="fu-routines"></ul>
+    </section>
+    <section class="tp-workspace fu-panel" aria-labelledby="fuAlertTitle">
+      <div class="fu-panel-head"><h2 id="fuAlertTitle">需要跟进</h2></div>
+      <div id="fuAlerts" class="fu-alerts"></div>
+      <details class="fu-guides"><summary>注意事项 <span id="fuGuideCount"></span></summary><ul id="fuGuides"></ul></details>
+      <div id="fuLinks" class="fu-links"></div>
+    </section>
+  </div>
+
+  <section class="tp-workspace fu-board" aria-label="学生跟进表">
+    <div class="fu-table-wrap">
+      <table class="fu-table">
+        <thead><tr><th scope="col">学生</th><th scope="col">今日任务（常规安排）</th><th scope="col">昨日</th><th scope="col">今日</th><th scope="col">本周</th><th scope="col">盯催</th><th scope="col">来机构</th><th scope="col">口语</th><th scope="col">特殊备注（当天）</th><th scope="col">备注</th><th scope="col"><span class="sr-only">更多</span></th></tr></thead>
+        <tbody id="fuRows"></tbody>
+      </table>
+      <div id="fuEmpty" class="tp-empty" hidden><h3>跟进名单还是空的</h3><p>点右上角「导入在线表格」，或「＋ 加学生」。</p></div>
+    </div>
+  </section>
+  <p class="tp-footnote">完成情况、本周统计、系统内口语记录和排课由系统自动读取；页面每30秒自动刷新，看得到其他助教刚做的标记。</p>
+</section>
+
+<dialog id="fuImport" class="tp-dialog fu-dialog" aria-labelledby="fuImportTitle">
+  <form method="dialog" class="fu-dialog-body">
+    <header class="tp-editor-header"><div><span class="tp-eyebrow">IMPORT</span><h2 id="fuImportTitle">导入在线表格</h2></div><button class="tp-icon-button" value="cancel" aria-label="关闭">×</button></header>
+    <div class="tp-editor-body">
+      <p class="tp-help">上传在线表格导出的 .xlsx（自动读取最新一天的工作表），或在表格里全选复制后粘贴。只认系统里已有的学生档案；导入前会先预览。</p>
+      <label class="tp-field">Excel 文件<input type="file" id="fuImportFile" accept=".xlsx"></label>
+      <label class="tp-field">或粘贴表格内容<textarea id="fuImportText" rows="5" spellcheck="false" placeholder="学生	今日任务	…"></textarea></label>
+      <label class="fu-check"><input type="checkbox" id="fuImportOverwrite" checked> 以表格为准，覆盖系统里已有的内容（试用期间在线表格仍是正式记录）</label>
+      <div id="fuImportResult" class="fu-import-result" aria-live="polite"></div>
+    </div>
+    <footer class="tp-editor-footer"><div><button class="tp-button" type="button" id="fuImportPreview">预览</button><button class="tp-button tp-button-primary" type="button" id="fuImportCommit" disabled>确认导入</button></div></footer>
+  </form>
+</dialog>
+
+<dialog id="fuDrawer" class="tp-dialog fu-dialog" aria-labelledby="fuDrawerTitle">
+  <form method="dialog" class="fu-dialog-body">
+    <header class="tp-editor-header"><div><span class="tp-eyebrow">STUDENT</span><h2 id="fuDrawerTitle">学生</h2></div><button class="tp-icon-button" value="cancel" aria-label="关闭">×</button></header>
+    <div class="tp-editor-body" id="fuDrawerBody"></div>
+  </form>
+</dialog>
+{% endblock %}

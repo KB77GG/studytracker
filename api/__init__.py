@@ -12,6 +12,7 @@ def init_app(app):
     from api.entrance import entrance_bp  # Entrance test API (新生入学测试)
     from api.exam_integrity import exam_integrity_bp
     from api.exam_sprint import exam_sprint_bp
+    from api.followup import followup_bp  # 每日跟进表
     from api.ielts_eval import eval_bp  # IELTS speaking eval API
     from api.listening_training import listening_training_bp
     from api.materials import material_bp  # New material bank API
@@ -48,6 +49,7 @@ def init_app(app):
     app.register_blueprint(task_assignments_bp)
     app.register_blueprint(task_planner_bp)
     app.register_blueprint(task_daily_desk_bp)
+    app.register_blueprint(followup_bp)
     app.register_blueprint(material_bp)  # Register material bank
     app.register_blueprint(classroom_vocabulary_bp)
     app.register_blueprint(tts_bp)  # Register TTS
@@ -77,5 +79,8 @@ def init_app(app):
         from models_task_planner import ensure_schema as ensure_task_planner_schema
 
         ensure_task_planner_schema()
+        from models_followup import ensure_schema as ensure_followup_schema
+
+        ensure_followup_schema()
         WritingTypingAttempt.__table__.create(bind=db.engine, checkfirst=True)
         QuestionTypePracticeAttempt.__table__.create(bind=db.engine, checkfirst=True)

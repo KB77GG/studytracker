@@ -1,0 +1,428 @@
+(function (root, factory) {
+  'use strict';
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else {
+    root.FollowupBoard = api;
+    if (root.document) root.document.addEventListener('DOMContentLoaded', function () { api.mount(root.document, root); });
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  var API = '/api/followup';
+  var WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  var POLL_MS = 30000;
+
+  function clock(iso) {
+    if (!iso) return '';
+    var date = new Date(iso);
+    if (!Number.isFinite(date.getTime())) return '';
+    return date.toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  function who(flag) {
+    if (!flag) return '';
+    return [flag.by, clock(flag.at)].filter(Boolean).join(' ');
+  }
+  function statusTone(label) {
+    return { '完成': 'done', '部分完成': 'partial', '未完成': 'todo' }[label] || 'none';
+  }
+  function needsAttention(row) {
+    var label = row.today && row.today.label;
+    return (label === '未完成' || label === '部分完成') && !(row.reminded && row.reminded.value);
+  }
+  function matches(row, query) {
+    var q = String(query || '').replace(/\s+/g, '').toLowerCase();
+    return !q || String(row.name || '').toLowerCase().indexOf(q) !== -1;
+  }
+  function visibleRows(rows, query, attention) {
+    return (rows || []).filter(function (row) { return matches(row, query) && (!attention || needsAttention(row)); });
+  }
+  function weekText(week) {
+    return (week || []).map(function (item) { return item.name + ' ' + item.done + '/' + item.total; }).join(' · ');
+  }
+  function examBadge(profile) {
+    if (!profile) return '';
+    if (profile.exam_date && profile.exam_days_left !== null && profile.exam_days_left !== undefined) {
+      var parts = profile.exam_date.split('-');
+      var left = profile.exam_days_left;
+      return Number(parts[1]) + '.' + Number(parts[2]) + ' 考试 · ' + (left > 0 ? '还剩' + left + '天' : left === 0 ? '今天' : '已过');
+    }
+    return profile.exam_note ? '考试：' + profile.exam_note : '';
+  }
+  function addDays(iso, amount) {
+    var date = new Date(iso + 'T12:00:00Z');
+    date.setUTCDate(date.getUTCDate() + amount);
+    return date.toISOString().slice(0, 10);
+  }
+  function createRequest(fetcher, csrf) {
+    return async function (path, body) {
+      var init = { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' } };
+      if (body) {
+        init.headers['Content-Type'] = 'application/json';
+        init.headers['X-CSRF-Token'] = csrf();
+        init.body = JSON.stringify(body);
+      }
+      var response;
+      try { response = await fetcher(path, init); } catch (error) { throw new Error('网络连接失败，请检查网络后重试。'); }
+      var data;
+      try { data = await response.json(); } catch (error) { throw new Error('登录状态可能已过期，请刷新页面或重新登录。'); }
+      if (!response.ok || data.ok === false) {
+        var failure = new Error(data.message || data.error || '操作失败，请重试。');
+        failure.status = response.status;
+        failure.code = data.error;
+        failure.current = data.current;
+        throw failure;
+      }
+      return data;
+    };
+  }
+
+  function mount(doc, win) {
+    var $ = function (id) { return doc.getElementById(id); };
+    function h(tag, attrs, children) {
+      var node = doc.createElement(tag);
+      Object.keys(attrs || {}).forEach(function (key) {
+        var value = attrs[key];
+        if (value === null || value === undefined || value === false) return;
+        if (key === 'className') node.className = value;
+        else if (key === 'text') node.textContent = value;
+        else if (key === 'onclick') node.addEventListener('click', value);
+        else node.setAttribute(key, value === true ? '' : value);
+      });
+      (children || []).forEach(function (child) { if (child) node.appendChild(typeof child === 'string' ? doc.createTextNode(child) : child); });
+      return node;
+    }
+    var state = { data: null, csrf: '', date: '', editing: false, busy: false, students: null, preview: null, importPayload: null };
+    var request = createRequest(win.fetch.bind(win), function () { return state.csrf; });
+
+    function notify(text, isError) {
+      var box = $('fuMessage');
+      box.hidden = !text;
+      box.textContent = text || '';
+      box.classList.toggle('is-error', Boolean(isError));
+    }
+    async function load(silent) {
+      try {
+        var data = await request(API + '/board?date=' + encodeURIComponent(state.date || ''));
+        state.csrf = data.csrf_token;
+        state.data = data;
+        state.date = data.date;
+        if (!state.editing) render();
+        if (!silent) notify('');
+      } catch (error) { if (!silent) notify(error.message, true); }
+    }
+    // fromEditor: only the open editor's own save closes it; other clicks that finish
+    // later must not wipe an editor someone has just opened.
+    async function save(path, body, okText, fromEditor) {
+      try {
+        await request(API + path, body);
+        if (okText) notify(okText);
+      } catch (error) {
+        notify(error.message + (error.code === 'conflict' ? '（已刷新为最新内容）' : ''), true);
+      }
+      if (fromEditor) state.editing = false;
+      await load(true);
+    }
+
+    // ---- top area ----
+    function renderTop() {
+      var data = state.data, s = data.summary;
+      $('fuDate').value = data.date;
+      $('fuWeekday').textContent = WEEKDAYS[data.weekday] + (data.date === data.today ? ' · 今天' : '');
+      $('fuReadonly').hidden = data.editable;
+      var chips = $('fuChips');
+      chips.textContent = '';
+      [['学生', s.students, ''], ['今日完成', s.done, 'done'], ['未完成', s.unfinished, 'todo'], ['已提醒', s.reminded, ''], ['来机构', s.came, '']]
+        .forEach(function (c) { chips.appendChild(h('span', { className: 'fu-chip fu-chip-' + (c[2] || 'plain') }, [c[0] + ' ', h('strong', { text: String(c[1]) })])); });
+      var list = $('fuRoutines');
+      list.textContent = '';
+      data.routines.forEach(function (item) {
+        var box = h('input', { type: 'checkbox', 'aria-label': item.title });
+        box.checked = Boolean(item.done);
+        box.disabled = !data.editable || !item.today;
+        box.addEventListener('change', function () { save('/routine/check', { id: item.id, date: data.date, done: box.checked }); });
+        list.appendChild(h('li', { className: 'fu-routine' + (item.today ? '' : ' is-off') + (item.done ? ' is-done' : '') }, [
+          box, h('span', { className: 'fu-time', text: item.time_label || '' }),
+          h('span', { className: 'fu-routine-text', text: item.title }),
+          item.done ? h('small', { className: 'fu-who', text: '✓ ' + who(item.done) }) : (!item.today ? h('small', { className: 'fu-who', text: '今天不用' }) : null),
+          h('button', { type: 'button', className: 'tp-text-button', text: '编辑', onclick: function () { openRoutine(item); } }),
+        ]));
+      });
+      if (!data.routines.length) list.appendChild(h('li', { className: 'fu-muted', text: '还没有每日事项，可导入在线表格底部的清单。' }));
+      var alerts = $('fuAlerts');
+      alerts.textContent = '';
+      var a = data.alerts;
+      alerts.appendChild(alertLine('未完成且未提醒', a.unfinished_not_reminded.join('、') || '无'));
+      alerts.appendChild(alertLine('明天有课', !data.schedule_available ? '暂时读不到排课系统' :
+        (a.classes_tomorrow.map(function (r) { return r.name + ' ' + r.lessons.map(function (l) { return (l.start ? l.start + ' ' : '') + l.course; }).join('、'); }).join('；') || '无')));
+      alerts.appendChild(alertLine('15天内考试', a.exams_soon.map(function (r) { return r.name + '（' + (r.days_left === 0 ? '今天' : '还剩' + r.days_left + '天') + '）'; }).join('、') || '无（在学生详情里填考试日期后自动提醒）'));
+      var guides = $('fuGuides');
+      guides.textContent = '';
+      data.guides.forEach(function (item) { guides.appendChild(h('li', {}, [item.title, ' ', h('button', { type: 'button', className: 'tp-text-button', text: '编辑', onclick: function () { openRoutine(item, 'guide'); } })])); });
+      $('fuGuideCount').textContent = data.guides.length ? '（' + data.guides.length + '条）' : '';
+      var links = $('fuLinks');
+      links.textContent = '';
+      data.links.forEach(function (item) { links.appendChild(h('a', { href: item.url, target: '_blank', rel: 'noopener', text: item.title })); });
+    }
+    function alertLine(label, text) { return h('p', {}, [h('strong', { text: label + '：' }), text]); }
+
+    // ---- table ----
+    function editable(row, cell, value, placeholder, onSave, multiline) {
+      var text = h('div', { className: 'fu-text' + (value ? '' : ' is-empty'), text: value || placeholder });
+      if (!state.data.editable) return text;
+      text.tabIndex = 0;
+      function open() {
+        if (state.editing) return;
+        state.editing = true;
+        var area = h(multiline ? 'textarea' : 'input', { className: 'fu-editor', rows: multiline ? '4' : null });
+        area.value = value || '';
+        var saveBtn = h('button', { type: 'button', className: 'tp-button tp-button-primary', text: '保存' });
+        var cancel = h('button', { type: 'button', className: 'tp-button', text: '取消' });
+        var wrap = h('div', { className: 'fu-editing' }, [area, h('div', { className: 'fu-edit-actions' }, [saveBtn, cancel])]);
+        cell.replaceChild(wrap, text);
+        area.focus();
+        saveBtn.addEventListener('click', function () { onSave(area.value); });
+        cancel.addEventListener('click', function () { state.editing = false; render(); });
+        area.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape') { state.editing = false; render(); }
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey || !multiline)) { event.preventDefault(); onSave(area.value); }
+        });
+      }
+      text.addEventListener('click', open);
+      text.addEventListener('keydown', function (event) { if (event.key === 'Enter') open(); });
+      return text;
+    }
+    function statusCell(summary) {
+      var cell = h('td', { className: 'fu-status' });
+      var badge = h('button', { type: 'button', className: 'fu-badge fu-tone-' + statusTone(summary.label), text: summary.label + (summary.total ? ' ' + summary.done + '/' + summary.total : '') });
+      var list = h('ul', { className: 'fu-task-list', hidden: true }, summary.tasks.map(function (t) { return h('li', {}, [h('span', { className: 'fu-dot fu-tone-' + (t.status === 'completed' || t.status === 'submitted' ? 'done' : t.status === 'pending' ? 'todo' : 'partial') }), t.title + ' · ' + t.status_label]); }));
+      badge.disabled = !summary.tasks.length;
+      badge.addEventListener('click', function () { list.hidden = !list.hidden; });
+      cell.append(badge, list);
+      return cell;
+    }
+    function flagCell(row, field, onText, hint) {
+      var flag = row[field], cell = h('td', { className: 'fu-flag' });
+      var value = flag ? flag.value : null;
+      if (value) {
+        cell.appendChild(h('span', { className: 'fu-on', text: onText }));
+        cell.appendChild(h('small', { className: 'fu-who', text: who(flag) }));
+      }
+      if (state.data.editable) {
+        var button = h('button', { type: 'button', className: value ? 'tp-text-button' : 'tp-button fu-mark', text: value ? '撤销' : '＋' + onText, 'aria-label': value ? '撤销' + onText : '标记' + onText });
+        button.addEventListener('click', function () {
+          if (value && !win.confirm('撤销「' + onText + '」？')) return;
+          save('/day', { student_id: row.student_id, date: state.data.date, field: field, value: value ? null : true, expected: value });
+        });
+        cell.appendChild(button);
+      }
+      if (hint) cell.appendChild(h('small', { className: 'fu-hint', text: hint }));
+      return cell;
+    }
+    function rowNode(row) {
+      var nameCell = h('td', { className: 'fu-name' }, [h('strong', { text: row.name })]);
+      var exam = examBadge(row.profile);
+      if (exam) nameCell.appendChild(h('small', { className: 'fu-exam' + (row.profile.exam_days_left !== null && row.profile.exam_days_left <= 15 && row.profile.exam_days_left >= 0 ? ' is-soon' : ''), text: exam }));
+      if (row.lessons_today.length) nameCell.appendChild(h('small', { className: 'fu-hint', text: '今天有课 ' + row.lessons_today.map(function (l) { return (l.start ? l.start + ' ' : '') + l.course; }).join('、') }));
+      var ruleCell = h('td', { className: 'fu-rule' });
+      ruleCell.appendChild(editable(row, ruleCell, row.profile.rule_text, '＋ 填写常规安排', function (value) {
+        save('/profile', { student_id: row.student_id, field: 'rule_text', value: value, expected: row.profile.rule_text }, '已保存', true);
+      }, true));
+      var noteCell = h('td', { className: 'fu-note' });
+      noteCell.appendChild(editable(row, noteCell, row.note.text, '＋ 写当天备注', function (value) {
+        save('/day', { student_id: row.student_id, date: state.data.date, field: 'note', value: value, expected: row.note.text }, '已保存', true);
+      }, true));
+      if (row.note.text) noteCell.appendChild(h('small', { className: 'fu-who', text: who(row.note) }));
+      if (row.previous_note) noteCell.appendChild(h('small', { className: 'fu-prev', text: '上次（' + row.previous_note.day.slice(5) + (row.previous_note.by ? ' ' + row.previous_note.by : '') + '）：' + row.previous_note.text }));
+      var longCell = h('td', { className: 'fu-note' });
+      longCell.appendChild(editable(row, longCell, row.profile.long_note, '＋ 长期备注', function (value) {
+        save('/profile', { student_id: row.student_id, field: 'long_note', value: value, expected: row.profile.long_note }, '已保存', true);
+      }, true));
+      var more = h('td', {}, [h('button', { type: 'button', className: 'tp-text-button', text: '详情', onclick: function () { openStudent(row); } })]);
+      var tr = h('tr', { className: needsAttention(row) ? 'is-attention' : '' }, [
+        nameCell, ruleCell, statusCell(row.yesterday), statusCell(row.today),
+        h('td', { className: 'fu-week', text: weekText(row.week) || '—' }),
+        flagCell(row, 'reminded', '已提醒'),
+        flagCell(row, 'came', '来了', row.lessons_today.length && !(row.came && row.came.value) ? '今天有课' : ''),
+        flagCell(row, 'speaking', '已练习', row.speaking_in_system && !(row.speaking && row.speaking.value) ? '系统里有口语练习' : ''),
+        noteCell, longCell, more,
+      ]);
+      return tr;
+    }
+    function render() {
+      if (!state.data) return;
+      renderTop();
+      var body = $('fuRows');
+      body.textContent = '';
+      var rows = visibleRows(state.data.rows, $('fuSearch').value, $('fuAttention').checked);
+      rows.forEach(function (row) { body.appendChild(rowNode(row)); });
+      $('fuEmpty').hidden = state.data.rows.length > 0;
+    }
+
+    // ---- dialogs ----
+    function drawer(title, nodes) {
+      $('fuDrawerTitle').textContent = title;
+      var body = $('fuDrawerBody');
+      body.textContent = '';
+      nodes.forEach(function (node) { body.appendChild(node); });
+      if (!$('fuDrawer').open) $('fuDrawer').showModal();
+    }
+    async function openStudent(row) {
+      var fields = [['goal', '学生目标', false], ['exam_note', '考试大概日期（原文）', false], ['weak_points', '薄弱项及重点练习', true], ['interests', '兴趣', true]];
+      var nodes = fields.map(function (f) {
+        var input = h(f[2] ? 'textarea' : 'input', { className: 'fu-input', rows: f[2] ? '3' : null, disabled: !state.data.editable });
+        input.value = row.profile[f[0]] || '';
+        var start = input.value;
+        input.addEventListener('change', function () { save('/profile', { student_id: row.student_id, field: f[0], value: input.value, expected: start }, '已保存'); start = input.value; });
+        return h('label', { className: 'tp-field' }, [f[1], input]);
+      });
+      var exam = h('input', { type: 'date', className: 'fu-input', disabled: !state.data.editable });
+      exam.value = row.profile.exam_date || '';
+      var examStart = exam.value;
+      exam.addEventListener('change', function () { save('/profile', { student_id: row.student_id, field: 'exam_date', value: exam.value, expected: examStart }, '已保存'); examStart = exam.value; });
+      nodes.push(h('label', { className: 'tp-field' }, ['确定的考试日期（填了会在考前15天、7天提醒安排模考）', exam]));
+      var hist = h('div', { className: 'fu-history' }, [h('p', { className: 'fu-muted', text: '正在读取最近7天记录…' })]);
+      nodes.push(hist);
+      var remove = h('button', { type: 'button', className: 'tp-button tp-button-danger', text: '移出跟进名单' });
+      remove.addEventListener('click', function () {
+        if (!win.confirm('把 ' + row.name + ' 移出跟进名单？历史记录会保留，可以再加回来。')) return;
+        $('fuDrawer').close();
+        save('/roster', { action: 'remove', student_id: row.student_id }, '已移出');
+      });
+      nodes.push(remove);
+      drawer(row.name, nodes);
+      try {
+        var data = await request(API + '/history/' + row.student_id + '?days=7');
+        hist.textContent = '';
+        hist.appendChild(h('h3', { text: '最近7天' }));
+        var table = h('table', { className: 'fu-mini' }, [h('tr', {}, ['日期', '任务', '盯催', '来机构', '口语', '备注'].map(function (t) { return h('th', { text: t }); }))]);
+        data.days.forEach(function (d) {
+          table.appendChild(h('tr', {}, [d.date.slice(5), d.tasks.label + (d.tasks.total ? ' ' + d.tasks.done + '/' + d.tasks.total : ''),
+            d.reminded && d.reminded.value ? who(d.reminded) || '✓' : '', d.came && d.came.value ? '来' : '', d.speaking && d.speaking.value ? '✓' : '',
+            d.note.text ? d.note.text + (d.note.by ? '（' + d.note.by + '）' : '') : ''].map(function (t) { return h('td', { text: t }); })));
+        });
+        hist.appendChild(table);
+        if (data.changes.length) {
+          hist.appendChild(h('h3', { text: '修改记录' }));
+          hist.appendChild(h('ul', { className: 'fu-changes' }, data.changes.slice(0, 20).map(function (c) {
+            return h('li', { text: (c.at ? c.at.slice(5, 10) + ' ' + clock(c.at) : '') + ' ' + (c.by || '') + ' 改了' + c.label + (c.new ? '：' + c.new.slice(0, 60) : '（清空）') });
+          })));
+        }
+      } catch (error) { hist.textContent = error.message; }
+    }
+    function openRoutine(item, kind) {
+      item = item || { title: '', time_label: '', weekdays: [], kind: kind || 'task' };
+      var title = h('textarea', { className: 'fu-input', rows: '3' });
+      title.value = item.title;
+      var time = h('input', { className: 'fu-input', placeholder: '如 17:30，可不填' });
+      time.value = item.time_label || '';
+      var type = h('select', { className: 'fu-input' }, [h('option', { value: 'task', text: '每日事项（每天要勾）' }), h('option', { value: 'guide', text: '注意事项（只看不勾）' })]);
+      type.value = item.kind || kind || (item.id && !('today' in item) ? 'guide' : 'task');
+      var days = WEEKDAYS.map(function (label, index) {
+        var box = h('input', { type: 'checkbox', value: String(index) });
+        box.checked = (item.weekdays || []).indexOf(index) !== -1;
+        return h('label', { className: 'fu-check' }, [box, label]);
+      });
+      var saveBtn = h('button', { type: 'button', className: 'tp-button tp-button-primary', text: '保存' });
+      saveBtn.addEventListener('click', function () {
+        var weekdays = days.map(function (l) { return l.firstChild; }).filter(function (b) { return b.checked; }).map(function (b) { return Number(b.value); });
+        $('fuDrawer').close();
+        save('/routine', { id: item.id || null, title: title.value, time_label: time.value, kind: type.value, weekdays: weekdays }, '已保存');
+      });
+      var nodes = [h('label', { className: 'tp-field' }, ['内容', title]), h('label', { className: 'tp-field' }, ['类型', type]),
+        h('label', { className: 'tp-field' }, ['时间', time]), h('div', { className: 'fu-days' }, [h('span', { className: 'fu-muted', text: '哪几天（都不勾 = 每天）' })].concat(days)), saveBtn];
+      if (item.id) {
+        var remove = h('button', { type: 'button', className: 'tp-button tp-button-danger', text: '删除这条' });
+        remove.addEventListener('click', function () { if (!win.confirm('删除这条？')) return; $('fuDrawer').close(); save('/routine', { id: item.id, remove: true }, '已删除'); });
+        nodes.push(remove);
+      }
+      drawer(item.id ? '编辑事项' : '加事项', nodes);
+    }
+    async function openAddStudent() {
+      var search = h('input', { className: 'fu-input', placeholder: '姓名或拼音首字母', autocomplete: 'off' });
+      var list = h('ul', { className: 'fu-pick' });
+      drawer('加学生到跟进名单', [search, list]);
+      if (!state.students) {
+        try { state.students = (await request(API + '/students')).students; } catch (error) { list.textContent = error.message; return; }
+      }
+      var onBoard = new Set(state.data.rows.map(function (r) { return r.student_id; }));
+      function draw() {
+        var q = search.value.replace(/\s+/g, '').toLowerCase();
+        list.textContent = '';
+        state.students.filter(function (s) { return !onBoard.has(s.id) && (!q || s.name.toLowerCase().indexOf(q) !== -1 || (s.initials || '').indexOf(q) === 0 || (s.pinyin || '').indexOf(q) === 0); })
+          .slice(0, 30).forEach(function (s) {
+            list.appendChild(h('li', {}, [s.name, h('button', { type: 'button', className: 'tp-button', text: '加入', onclick: function () { $('fuDrawer').close(); save('/roster', { action: 'add', student_id: s.id }, '已加入 ' + s.name); } })]));
+          });
+      }
+      search.addEventListener('input', draw);
+      draw();
+      search.focus();
+    }
+
+    // ---- import ----
+    function importBody() {
+      return Object.assign({}, state.importPayload || { text: $('fuImportText').value }, { overwrite: $('fuImportOverwrite').checked });
+    }
+    function renderPreview(p) {
+      var box = $('fuImportResult'), s = p.summary;
+      box.textContent = '';
+      box.appendChild(h('p', { text: '工作表「' + (p.sheet || '粘贴内容') + '」：学生 ' + s.students + ' 行，能对上 ' + s.matched + ' 人（新加入 ' + s.new + '，有更新 ' + s.update + '）；每日事项/注意事项新增 ' + s.routines_new + ' 条，链接新增 ' + s.links_new + ' 个。' }));
+      var problems = p.students.filter(function (r) { return ['unmatched', 'ambiguous', 'duplicate'].indexOf(r.status) !== -1; });
+      if (problems.length) {
+        box.appendChild(h('p', { className: 'fu-warn', text: '以下 ' + problems.length + ' 行不会导入：' }));
+        box.appendChild(h('ul', {}, problems.map(function (r) { return h('li', { text: r.name + ' — ' + r.message }); })));
+      }
+      if (!p.notes_allowed) box.appendChild(h('p', { className: 'fu-muted', text: '工作表日期较早，当天特殊备注不会导入。' }));
+    }
+    async function previewImport() {
+      try {
+        var data = await request(API + '/import/preview', importBody());
+        state.preview = data.preview;
+        renderPreview(data.preview);
+        $('fuImportCommit').disabled = !data.preview.summary.matched && !data.preview.summary.routines_new && !data.preview.summary.links_new;
+      } catch (error) { $('fuImportResult').textContent = error.message; $('fuImportCommit').disabled = true; }
+    }
+    async function commitImport() {
+      if (!state.preview) return;
+      try {
+        var data = await request(API + '/import/commit', Object.assign(importBody(), { preview_hash: state.preview.preview_hash }));
+        $('fuImport').close();
+        notify('已导入：学生 ' + data.applied.students + ' 人，当天备注 ' + data.applied.notes + ' 条，事项 ' + data.applied.routines + ' 条，链接 ' + data.applied.links + ' 个。');
+        state.preview = null;
+        await load(true);
+      } catch (error) { $('fuImportResult').textContent = error.message; }
+    }
+
+    // ---- wiring ----
+    function go(iso) { state.date = iso; state.editing = false; load(); }
+    $('fuDate').addEventListener('change', function () { go($('fuDate').value); });
+    $('fuPrev').addEventListener('click', function () { go(addDays(state.date, -1)); });
+    $('fuNext').addEventListener('click', function () { go(addDays(state.date, 1)); });
+    $('fuToday').addEventListener('click', function () { go(state.data ? state.data.today : ''); });
+    $('fuSearch').addEventListener('input', render);
+    $('fuAttention').addEventListener('change', render);
+    $('fuAddStudent').addEventListener('click', openAddStudent);
+    $('fuRoutineAdd').addEventListener('click', function () { openRoutine(null, 'task'); });
+    $('fuImportOpen').addEventListener('click', function () { $('fuImportResult').textContent = ''; $('fuImportCommit').disabled = true; $('fuImport').showModal(); });
+    $('fuImportPreview').addEventListener('click', previewImport);
+    $('fuImportCommit').addEventListener('click', commitImport);
+    $('fuImportText').addEventListener('input', function () { state.importPayload = null; $('fuImportFile').value = ''; $('fuImportCommit').disabled = true; });
+    $('fuImportOverwrite').addEventListener('change', function () { $('fuImportCommit').disabled = true; });
+    $('fuImportFile').addEventListener('change', function (event) {
+      var file = event.target.files && event.target.files[0];
+      if (!file) return;
+      var reader = new win.FileReader();
+      reader.onload = function () { state.importPayload = { file_b64: String(reader.result).split(',')[1] || '' }; $('fuImportCommit').disabled = true; previewImport(); };
+      reader.readAsDataURL(file);
+    });
+    win.setInterval(function () {
+      if (!state.editing && doc.visibilityState === 'visible' && !$('fuDrawer').open && !$('fuImport').open) load(true);
+    }, POLL_MS);
+    load();
+  }
+
+  return {
+    clock: clock, who: who, statusTone: statusTone, needsAttention: needsAttention, matches: matches,
+    visibleRows: visibleRows, weekText: weekText, examBadge: examBadge, addDays: addDays,
+    createRequest: createRequest, mount: mount,
+  };
+});
