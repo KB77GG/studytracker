@@ -1,0 +1,47 @@
+{
+  "backup": "/root/backups/collocation-zh-20261203/pre-migration.db",
+  "backup_bytes": 344686592,
+  "backup_quick_check": "ok",
+  "dry_run": {
+    "needs_migration": true,
+    "applied": false
+  },
+  "applied": {
+    "needs_migration": true,
+    "applied": true
+  },
+  "repeat": {
+    "needs_migration": false,
+    "applied": false
+  },
+  "preexisting_word_fields": {
+    "rows": 32523,
+    "sha256": "cf5494a7110f2c2a44b74fe07cc89cfcae143ca138079224d4da19bcfd2a4a0b",
+    "columns": [
+      "id",
+      "book_id",
+      "sequence",
+      "word",
+      "phonetic",
+      "translation",
+      "audio_us",
+      "audio_uk",
+      "created_at",
+      "updated_at",
+      "core_meaning_zh",
+      "usage_pattern",
+      "example_en",
+      "example_zh",
+      "usage_note",
+      "vocab_ai_status",
+      "vocab_ai_model",
+      "vocab_ai_generated_at",
+      "vocab_reviewed_at",
+      "vocab_report_count",
+      "usage_note_audited",
+      "accepted_answers",
+      "sense_id"
+    ]
+  },
+  "source_unchanged": true
+}

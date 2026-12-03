@@ -154,7 +154,7 @@ jobs:
         run: python -m unittest tests.test_vocabulary_error_queue tests.test_vocabulary_error_review_integration tests.test_vocabulary_error_reports tests.test_vocabulary_policy_management -v
       - name: Test web vocabulary identity, shared settlement and task integration
         run: |
-          python -m unittest tests.test_task_plan_item_sync tests.test_vocabulary_task_submission tests.test_practice_student_identity tests.test_practice_vocabulary_tasks tests.test_practice_vocabulary_web tests.test_practice_vocabulary_routes tests.test_practice_vocabulary_feedback tests.test_practice_vocabulary_recovery tests.test_vocabulary_answer_contracts tests.test_practice_vocabulary_task_list tests.test_practice_vocabulary_adversarial tests.test_miniprogram_grading tests.test_task_date_gate_display_contract -v
+          python -m unittest tests.test_task_plan_item_sync tests.test_vocabulary_task_submission tests.test_practice_student_identity tests.test_practice_vocabulary_tasks tests.test_practice_vocabulary_web tests.test_practice_vocabulary_routes tests.test_practice_vocabulary_feedback tests.test_vocabulary_collocation_glosses tests.test_practice_vocabulary_recovery tests.test_vocabulary_answer_contracts tests.test_practice_vocabulary_task_list tests.test_practice_vocabulary_adversarial tests.test_miniprogram_grading tests.test_task_date_gate_display_contract -v
           python -m pytest tests/test_task_date_gate.py -q
       - name: Test pilot graduation checkpoints, migration, metrics and bounded request work
         run: |

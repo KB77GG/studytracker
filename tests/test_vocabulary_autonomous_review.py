@@ -1081,6 +1081,12 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
             word.example_en = "The analysis supports the conclusion."
             word.example_zh = "这项分析支持该结论。"
             word.usage_note = "常与 data 搭配。"
+            from services.vocabulary_collocation_glosses import record
+            word.usage_pattern_glosses_json = record(
+                word, [{"en": "data analysis", "zh": "数据分析"}], reviewed=True
+            )
+            unanswered = get_review_session(user, claimed["session_id"], claimed["session_token"])
+            self.assertNotIn("数据分析", json.dumps(unanswered, ensure_ascii=False))
             expected_answer = json.loads(stored.answer_payload_json).get("answer")
 
             result = submit_review_answer(
@@ -1104,6 +1110,7 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
                 "phonetic": "/əˈnæləsɪs/",
                 "core_meaning_zh": "分析",
                 "usage_pattern": "data analysis",
+                "usage_pattern_glosses": [{"en": "data analysis", "zh": "数据分析"}],
                 "example_en": "The analysis supports the conclusion.",
                 "example_zh": "这项分析支持该结论。",
                 "usage_note": "常与 data 搭配。",

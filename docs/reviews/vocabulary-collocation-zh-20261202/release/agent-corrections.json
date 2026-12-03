@@ -1,0 +1,128 @@
+{
+  "reviewer": "Codex semantic sample inspection, not a human teacher review",
+  "phrases": [
+    {
+      "en": "intensive training/study/care",
+      "zh": "强化训练／深入学习／重症监护",
+      "reason": "care在此是固定医疗搭配，不套用强化护理。",
+      "source": "https://dictionary.cambridge.org/us/dictionary/english-chinese-simplified/intensive-care"
+    },
+    {
+      "en": "have/turn on/use air conditioning",
+      "zh": "配备／开启／使用空调",
+      "reason": "have不等于安装。"
+    },
+    {
+      "en": "a ray of light/sunshine/hope",
+      "zh": "一束光／一缕阳光／一线希望",
+      "reason": "分别保留三个名词的自然搭配及字面义。"
+    },
+    {
+      "en": "draw/reach a conclusion",
+      "zh": "得出结论",
+      "reason": "两个动词同译，去掉得出/得出的重复。"
+    },
+    {
+      "en": "almost never/always",
+      "zh": "几乎从不／几乎总是",
+      "reason": "明确almost修饰两个选项，避免总是被理解成绝对。"
+    },
+    {
+      "en": "nesting tables",
+      "zh": "套叠桌",
+      "reason": "使用家具名称，避免计算机式嵌套措辞。"
+    },
+    {
+      "en": "promotional/poster campaign",
+      "zh": "推广活动／海报宣传活动",
+      "reason": "补足两个短语各自的中心词。"
+    },
+    {
+      "en": "roll out the carpet",
+      "zh": "铺开地毯",
+      "reason": "按本条字面原文翻译，不自动补入red carpet的欢迎义。"
+    },
+    {
+      "en": "a unanimous decision/vote/verdict",
+      "zh": "一致的决定／全票通过的表决／一致的裁决",
+      "reason": "补全vote与verdict在搭配中的自然表达。"
+    },
+    {
+      "en": "political/economic power",
+      "zh": "政治权力／经济实力",
+      "reason": "区分两种常见语境，避免机械共享权力。"
+    },
+    {
+      "en": "economic/health recovery",
+      "zh": "经济复苏／身体康复",
+      "reason": "健康恢复用康复，不机械共享复苏。"
+    },
+    {
+      "en": "digestive biscuits",
+      "zh": "消化饼干",
+      "reason": "使用食品名称，不把名称扩写成助消化功效。"
+    },
+    {
+      "en": "vivid description/memory/color",
+      "zh": "生动的描述／清晰的记忆／鲜艳的色彩",
+      "reason": "分别用自然的中文搭配，色彩不套用生动。"
+    },
+    {
+      "en": "emit + radiation/sound/gas/light",
+      "zh": "释放辐射／发出声音／排放气体／发光",
+      "reason": "区分释放、排放与发光，不把全部宾语机械配上发出。"
+    },
+    {
+      "en": "it hailed heavily",
+      "zh": "冰雹下得很猛烈",
+      "reason": "heavily表达强度，不断言单颗冰雹尺寸很大。"
+    },
+    {
+      "en": "cater to/for someone’s needs",
+      "zh": "满足某人的需求",
+      "reason": "在needs搭配中使用自然中性表达。"
+    },
+    {
+      "en": "seek/take refuge in…",
+      "zh": "在……寻求庇护／避难",
+      "reason": "take refuge不是躲避庇护；明确固定搭配义。"
+    },
+    {
+      "en": "marginal improvement",
+      "zh": "小幅改善",
+      "reason": "表达改善幅度很小，避免机械经济术语与过强否定。"
+    },
+    {
+      "en": "suppress emotions/rebellion/information",
+      "zh": "抑制情绪／镇压叛乱／封锁信息",
+      "reason": "不同宾语对应不同的自然动词。"
+    },
+    {
+      "en": "sentimental about memories/objects",
+      "zh": "对往事／物品怀有感情",
+      "reason": "sentimental不只表达悲伤。"
+    },
+    {
+      "en": "live broadcast/performance/show",
+      "zh": "现场直播／现场演出／现场节目",
+      "reason": "live performance未必经广播，区分现场直播和现场表演。"
+    },
+    {
+      "en": "tackle someone (in sports)",
+      "zh": "（体育运动中）抢断或擒抱对手",
+      "reason": "不把所有运动中的tackle限为橄榄球擒抱。"
+    },
+    {
+      "en": "generate/harness/utilize solar power",
+      "zh": "太阳能发电／开发利用太阳能／使用太阳能",
+      "reason": "generate solar power是太阳能发电，不是产生太阳本身的能量。"
+    }
+  ],
+  "dictionary_checks": [
+    {
+      "term": "occupational therapy",
+      "decision": "职业疗法是剑桥简体词典认可的译名，保留原译，不把地区译名差异误判成错误。",
+      "source": "https://dictionary.cambridge.org/us/dictionary/english-chinese-simplified/occupational-therapy"
+    }
+  ]
+}

@@ -32,6 +32,11 @@ from models import (
     StudentWordMastery,
     Task,
 )
+from services.vocabulary_collocation_glosses import (
+    admin_payload as collocation_admin_payload, generated_record, record as collocation_record,
+    replace_record as replace_collocation_record, source_hash as collocation_source_hash,
+    revision as collocation_revision,
+)
 from api.qwen import generate_word_enrichment
 from dictation_answers import (
     canonical_vocabulary_word,
@@ -212,6 +217,7 @@ def _apply_enrichment_result(word, result, status="generated"):
     word.example_en = result.get("example_en") or None
     word.example_zh = result.get("example_zh") or None
     word.usage_note = result.get("usage_note") or None
+    word.usage_pattern_glosses_json = generated_record(word, result)
     word.vocab_ai_status = status
     word.vocab_ai_model = result.get("model") or current_app.config.get("ALIYUN_QWEN_MODEL")
     word.vocab_ai_generated_at = now
@@ -1477,6 +1483,7 @@ def _admin_word_payload(word):
         "example_en": word.example_en,
         "example_zh": word.example_zh,
         "usage_note": word.usage_note,
+        "collocations": collocation_admin_payload(word),
         "vocab_ai_status": word.vocab_ai_status or "empty",
         "vocab_ai_model": word.vocab_ai_model,
         "vocab_ai_generated_at": word.vocab_ai_generated_at.isoformat() if word.vocab_ai_generated_at else None,
@@ -1841,6 +1848,7 @@ def clear_word_enrichment(word_id):
     word = DictationWord.query.get_or_404(word_id)
     word.core_meaning_zh = None
     word.usage_pattern = None
+    word.usage_pattern_glosses_json = None
     word.example_en = None
     word.example_zh = None
     word.usage_note = None
@@ -2051,3 +2059,51 @@ def _parse_vocab_pdf(full_text):
         index += 1
 
     return entries
+
+
+@dictation_bp.route("/example/<int:word_id>/collocations", methods=["POST"])
+@login_required
+@role_required(User.ROLE_TEACHER, User.ROLE_ASSISTANT)
+def edit_collocation_translations(word_id):
+    from api.qwen import generate_collocation_glosses
+
+    word = db.session.get(DictationWord, word_id)
+    if word is None:
+        return jsonify(ok=False, error="word_not_found"), 404
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get("action") not in {"generate", "save", "clear"}:
+        return jsonify(ok=False, error="invalid_collocation_action"), 400
+    expected = dict(
+        expected_source=data.get("source_sha256"), expected_revision=data.get("revision")
+    )
+    if expected["expected_source"] != collocation_source_hash(word) or expected[
+        "expected_revision"
+    ] != collocation_revision(word.usage_pattern_glosses_json):
+        return jsonify(ok=False, error="内容已更新，请刷新后重新核对。"), 409
+    try:
+        raw = None
+        if data["action"] == "generate":
+            supplied = {
+                key: getattr(word, key)
+                for key in (
+                    "id",
+                    "word",
+                    "accepted_answers",
+                    "translation",
+                    "core_meaning_zh",
+                    "usage_pattern",
+                )
+            }
+            result = generate_collocation_glosses([supplied])[0]
+            raw = collocation_record(word, result["usage_pattern_glosses"], origin="qwen")
+        elif data["action"] == "save":
+            raw = collocation_record(word, data.get("items"), reviewed=True)
+        replace_collocation_record(word, raw, **expected)
+        db.session.commit()
+    except ValueError as error:
+        db.session.rollback()
+        return jsonify(ok=False, error=str(error)), 409
+    except RuntimeError:
+        db.session.rollback()
+        return jsonify(ok=False, error="译文暂未生成，请稍后重试或手动填写。"), 502
+    return jsonify(ok=True, item=_admin_word_payload(word))

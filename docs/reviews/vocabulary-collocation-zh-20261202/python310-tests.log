@@ -1,0 +1,60 @@
+======================================================================
+ERROR: test_vocabulary_collocation_glosses (unittest.loader._FailedTest)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_vocabulary_collocation_glosses
+Traceback (most recent call last):
+  File "/Users/zhouxin/.local/share/uv/python/cpython-3.10.20-macos-aarch64-none/lib/python3.10/unittest/loader.py", line 154, in loadTestsFromName
+    module = __import__(module_name)
+  File "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker/tests/test_vocabulary_collocation_glosses.py", line 9, in <module>
+    from models import DictationWord, User, VocabularyLearningFlow, db
+  File "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker/models.py", line 3, in <module>
+    from flask_login import UserMixin
+ImportError: cannot import name 'UserMixin' from 'flask_login' (unknown location)
+
+
+======================================================================
+ERROR: test_practice_vocabulary_web (unittest.loader._FailedTest)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_practice_vocabulary_web
+Traceback (most recent call last):
+  File "/Users/zhouxin/.local/share/uv/python/cpython-3.10.20-macos-aarch64-none/lib/python3.10/unittest/loader.py", line 154, in loadTestsFromName
+    module = __import__(module_name)
+  File "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker/tests/test_practice_vocabulary_web.py", line 9, in <module>
+    from services.practice_vocabulary_web import (
+  File "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker/services/practice_vocabulary_web.py", line 8, in <module>
+    from sqlalchemy import func
+ImportError: cannot import name 'func' from 'sqlalchemy' (unknown location)
+
+
+======================================================================
+ERROR: test_practice_vocabulary_feedback (unittest.loader._FailedTest)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_practice_vocabulary_feedback
+Traceback (most recent call last):
+  File "/Users/zhouxin/.local/share/uv/python/cpython-3.10.20-macos-aarch64-none/lib/python3.10/unittest/loader.py", line 154, in loadTestsFromName
+    module = __import__(module_name)
+  File "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker/tests/test_practice_vocabulary_feedback.py", line 13, in <module>
+    from models import (
+  File "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker/models.py", line 3, in <module>
+    from flask_login import UserMixin
+ImportError: cannot import name 'UserMixin' from 'flask_login' (unknown location)
+
+
+======================================================================
+ERROR: test_practice_vocabulary_recovery (unittest.loader._FailedTest)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_practice_vocabulary_recovery
+Traceback (most recent call last):
+  File "/Users/zhouxin/.local/share/uv/python/cpython-3.10.20-macos-aarch64-none/lib/python3.10/unittest/loader.py", line 154, in loadTestsFromName
+    module = __import__(module_name)
+  File "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker/tests/test_practice_vocabulary_recovery.py", line 7, in <module>
+    from models import VocabularyLearningQuestion, VocabularyReviewAttempt, db
+  File "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker/models.py", line 3, in <module>
+    from flask_login import UserMixin
+ImportError: cannot import name 'UserMixin' from 'flask_login' (unknown location)
+
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+FAILED (errors=4)

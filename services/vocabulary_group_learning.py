@@ -33,11 +33,17 @@ from models import (
     db,
 )
 from services.dictation_input_policy import resolve_submission_input
+from services.task_date_gate import (
+    TaskDateGateError,
+    assert_task_write_allowed,
+    task_date_access,
+)
 from services.vocabulary_autonomous_review import (
     VocabularyAutonomousReviewError,
     _schedule_related_dimension,
     review_preflight,
 )
+from services.vocabulary_collocation_glosses import display_items, hydrate_familiarity
 from services.vocabulary_context import build_context_question, grade_context_answer
 from services.vocabulary_mastery import (
     MAX_ENGLISH_ANSWER_LENGTH,
@@ -62,11 +68,6 @@ from services.vocabulary_remediation import (
     MIN_OTHER_FORMAL_QUESTIONS,
     RELATED_DIMENSION_BY_ERROR,
     correction_state,
-)
-from services.task_date_gate import (
-    TaskDateGateError,
-    assert_task_write_allowed,
-    task_date_access,
 )
 
 GROUP_SIZES = {
@@ -1385,6 +1386,7 @@ def _saved_response(flow, record):
             "core_meaning_zh": (word.core_meaning_zh or word.translation) if word else None,
             "phonetic": word.phonetic if word else None,
             "usage_pattern": word.usage_pattern if word else None,
+            "usage_pattern_glosses": display_items(word) if word else [],
             "example_en": word.example_en if word else None,
             "example_zh": word.example_zh if word else None,
             "usage_note": word.usage_note if word else None,
@@ -1428,6 +1430,10 @@ def _public_flow(flow, *, recovery_attempt_id=None):
     group = _group_payload(flow) or {"word_ids": [], "familiarity": [], "size": 0}
     viewed = set(_json_list(flow.viewed_word_ids_json))
     familiarity = [dict(item, viewed=item.get("word_id") in viewed) for item in group.get("familiarity", [])]
+    if flow.phase == PHASE_FAMILIARITY:
+        familiarity = hydrate_familiarity(familiarity)
+    else:
+        familiarity = [{k: v for k, v in item.items() if k != "usage_pattern_glosses"} for item in familiarity]
     current_question = None
     retry = False
     correction_question = None

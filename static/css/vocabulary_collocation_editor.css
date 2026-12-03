@@ -1,0 +1,21 @@
+.collocation-editor { width: min(640px, calc(100vw - 32px)); max-height: 85vh; padding: 28px; border: 1px solid #dce4e1; border-radius: 16px; color: #18243a; box-shadow: 0 24px 80px #18243a26; }
+.collocation-editor::backdrop { background: #18243a66; }
+.collocation-editor header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.collocation-editor h2 { margin: 0 0 8px; font-size: 21px; }
+.collocation-editor [data-close] { border: 0; background: transparent; padding: 4px 8px; font-size: 24px; }
+.collocation-editor [data-status] { color: #20756f; font-size: 13px; }
+.collocation-editor p { margin: 16px 0; color: #667085; font-size: 14px; }
+.collocation-editor [data-rows] { display: grid; gap: 16px; margin: 24px 0; }
+.collocation-editor label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; align-items: center; margin: 0; }
+.collocation-editor label span { font-family: Georgia, serif; font-size: 17px; overflow-wrap: anywhere; }
+.collocation-editor input { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #ccd6d2; border-radius: 7px; font-size: 14px; }
+.collocation-editor input:focus { outline: 2px solid #20756f; outline-offset: 2px; }
+.collocation-editor footer { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; margin-top: 20px; }
+.collocation-editor [data-message] { min-height: 1.5em; color: #44546a; font-size: 14px; }
+@media(max-width: 520px) { .collocation-editor { padding: 20px; } .collocation-editor label { grid-template-columns: 1fr; gap: 8px; } }
+
+.collocation-editor [data-close] { color: #667085; box-shadow: none; }
+.collocation-editor footer button { font-size: 14px; min-height: 40px; padding: 8px 14px; border-radius: 8px; }
+.collocation-editor [data-action="clear"] { margin-right: auto; border: 1px solid transparent; background: transparent; color: #667085; box-shadow: none; }
+.collocation-editor [data-action="generate"] { border: 1px solid #b7ceca; background: #fff; color: #20756f; box-shadow: none; }
+.collocation-editor [data-action="save"] { border: 1px solid #20756f; background: #20756f; color: #fff; }

@@ -268,3 +268,25 @@ body { margin: 0; }
   .pv-answers dd { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .pv * { animation: none !important; transition: none !important; } }
+
+/* Bilingual pairs share one quiet list, not a stack of nested cards. */
+.pv-collocations { min-width: 0; }
+.pv-collocation-list { margin: 0; }
+.pv-collocation-row { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(5.5em, 1fr); column-gap: 24px; align-items: baseline; padding: 11px 0; }
+.pv-collocation-row + .pv-collocation-row { border-top: 1px solid var(--pv-border); }
+.pv-collocation-row:first-child { padding-top: 4px; }
+.pv-collocation-row:last-child { padding-bottom: 0; }
+.pv-collocation-row dt { font-family: var(--pv-font-entry); font-size: 18px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.pv-collocation-row dd { margin: 0; color: var(--pv-ink-muted); font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.pv-fb .pv-collocations { margin: 7px 0 10px; }
+.pv-fb .pv-collocation-row dt { font-size: 17px; }
+@media (max-width: 520px) {
+  .pv-collocation-row { column-gap: 16px; grid-template-columns: minmax(0, 1.2fr) minmax(5.5em, 1fr); }
+  .pv-collocation-row dt { font-size: 17px; }
+  .pv-collocation-row dd { font-size: 13.5px; }
+}
+
+@media (max-width: 520px) {
+  .pv-fb { padding: 18px 0 0; border: 0; border-top: 1px solid var(--pv-border); border-radius: 0; background: transparent; }
+  .pv-fb .pv-collocation-row { grid-template-columns: minmax(0, 1.4fr) minmax(5.5em, 1fr); }
+}

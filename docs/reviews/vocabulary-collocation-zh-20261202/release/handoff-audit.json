@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-03",
+  "phase": "final-before-documentation-commit",
+  "business_head": "3d00facb8b95c847c959016ad782cac94476e70b",
+  "business_committed_pushed_deployed": true,
+  "product_hashes": {
+    ".github/workflows/ci.yml": "53daf51fee984f946014cf02f6ee97bbaa3e1fa67e1047425ecce1c773bb6599",
+    "api/dictation.py": "f2b000090f89770603179839a5f0b10ec038fb1bd5f09910baab3ce7ab7d2c82",
+    "api/qwen.py": "3e04e5284c02edfd639866b59bae76fd1c0b7b330d4a4b950dcc1ef59a848656",
+    "generate_word_enrichment.py": "d28efa62a38360a749e16f10e678b154013a0a52c85faf3310d957c6d4a0fbc1",
+    "models.py": "e2b7f6c20bb3083e9ea90a37b654b90bf6493e499bcc5a8d3e02b958492b8743",
+    "services/practice_vocabulary_web.py": "4bb5eb0061f8218ecf13d3c8882735006e8df3d68f029cf5a576ba155b434c3d",
+    "services/vocabulary_autonomous_review.py": "b870a7c320c01f45fc0c5c968041532e741b798a3a8a1165d8d101e64a5ad35f",
+    "services/vocabulary_group_learning.py": "e232d6ea07d69ed05e7d16f74bc4d227c29392c83dbaadfe90dad66c38ea1bf5",
+    "static/css/practice_vocabulary.css": "0c7d39f617f70f3fbf09b07f9956a08f0fbcb04e70e7b2db5d54df6c1938e0bf",
+    "static/js/practice_vocabulary_render_details.js": "f64b281d79b2a24f17e4f2a4f217a2d99f3de24e946ef67544e780c27c7366fd",
+    "templates/word_examples.html": "6ea30c579a977203c16a71dbb1686edb089c93a6deb1e39559c392212c70976f",
+    "tests/test_practice_vocabulary_answer_contracts.js": "7b2038fa6778726f58a0f2cebd1dd07d615a75e39c43faadf69961c41e5248ec",
+    "tests/test_vocabulary_autonomous_review.py": "6363d8ac9f25a572201a333c1ff9b9fd4f55982b722a246c9016df4d47dcadf0",
+    "scripts/backfill_vocabulary_collocation_glosses.py": "13f6e9a3c107bdbc79facd0732cfac6124f9ced00144e816847ec890e621cc28",
+    "scripts/migrate_vocabulary_collocation_glosses.py": "63ee9553f2c247ae8b876c80a47ebc2e289c7fee2bfc3d40602546bf1ad1e7bd",
+    "services/vocabulary_collocation_glosses.py": "c88197a05f074cf1a2b7eaeffddf00208e6a6098fc74275bc8682c64b6def5b5",
+    "static/css/vocabulary_collocation_editor.css": "9b547a486f3f282277b3a2dae9994a0e924de6f00fb508a0b1b2406d2a57b7c9",
+    "static/js/vocabulary_collocation_editor.js": "67374358b80cdd2ff12819002de7a87d1676dba4bd2da0c087e5fdc254fb2910",
+    "tests/test_vocabulary_collocation_glosses.py": "1a6027a67c4d8fbeabd8b2c245e3b7b53b681245af6f421d5e2f33aa9c0745f4",
+    "config.py": "69689a8363d23db25d96fbc3c7891155178673b99844257a9dfebe98ae888446"
+  },
+  "products_unchanged_since_deployment": true,
+  "source_worktree": {
+    "path": "/Users/zhouxin/Desktop/studytracker",
+    "branch": "main",
+    "head": "6ded77d24586327ad94e151e172ae4811b4a2eed",
+    "status": " M AGENTS.md\n M design-qa.md\n M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n M static/style.css\n M templates/listening/index.html\n M templates/listening/test_practice.html\n M templates/login.html\n?? .tmp/\n?? GEMINI.md\n?? artifacts/\n?? data/idictation_vocab_books/\n?? data/idictation_zyz_vocab/\n?? data/reading_study/browse.html\n?? data/reading_study/preview.html\n?? data/toefl_practice/ets-practice-2/\n?? data/toefl_practice/ets-practice-3/\n?? data/toefl_practice/ets-practice-4/\n?? data/toefl_practice/ets-practice-5/\n?? docs/GEMINI_QUICKSTART.md\n?? docs/VOCABULARY_REVIEW_PLAN.md\n?? docs/design/\n?? docs/dictation_input_policy_proposal.md\n?? docs/dictation_strict_result_layout_fix.md\n?? docs/requirements/\n?? docs/reviews/\n?? prototypes/\n?? scripts/import_idictation_vocab_book.py\n?? scripts/import_zyz_vocab.py\n?? static/brand/auth-staircase-hero.png\n?? templates/auth/\n?? tests/test_auth_entry_pages.py\n?? tests/test_import_idictation_vocab_book.py\n?? tests/test_import_zyz_vocab.py\n?? tests/test_listening_practice_context.py\n",
+    "staged": "",
+    "other_six_hashes": {
+      "AGENTS.md": "4a76ea19938b10ec6672e0cb8660b07971dca80009a0919e2025d8600ff4fda2",
+      "design-qa.md": "b644c496bbf63b78d5d98559dddd32fbbfac16965a0464ce92bfe74b7d434d40",
+      "static/style.css": "9eead60c81db7e466b3ae60add3c2948d8bd478d9d2848d7a8bd910f26344b9b",
+      "templates/listening/index.html": "ef43c9cd5176a978dbe189619dd1198c1811d37478729796a69f4028abe15f7a",
+      "templates/listening/test_practice.html": "90becb856ea1015f979ee0a50fe90ee1b043272a23dc180aa51e171ead2410af",
+      "templates/login.html": "a8ad1fc4b6701fe26007d885dca8a07889a1646fa940e572370e70c55a58ce93"
+    },
+    "baseline_status_preserved": true
+  },
+  "implementation_worktree": {
+    "path": "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker",
+    "branch": "codex/vocabulary-collocation-zh-20261202",
+    "status": " M docs/CODEX_HANDOFF.md\n M docs/VOCABULARY_COLLOCATION_GLOSSES.md\n M docs/WORKLOG.md\n M docs/requirements/vocabulary-collocation-zh-plan-20261202.md\n M docs/reviews/vocabulary-collocation-zh-20261202/README.md\n M docs/reviews/vocabulary-collocation-zh-20261202/release/README.md\n M docs/reviews/vocabulary-collocation-zh-20261202/release/run_translation.py\n M docs/reviews/vocabulary-collocation-zh-20261202/release/translate_remote.py\n M docs/reviews/vocabulary-collocation-zh-20261202/serve_fixture.py\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/agent-corrections.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/agent-direct-review.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/assemble_candidates.py\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/assembly.log\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/book-samples.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/branch-ci.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/check_long_layout.cjs\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/coverage.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/data-manifest.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/deploy.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/full-dry-run-summary.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/full-import-summary.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/full-import.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/full-inventory-import-test.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/full-repeat-summary.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/import-books-test.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/import_books.py\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/inspected-sample-ids.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/long-collocations-mobile.png\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/long-layout-check.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/long-layout-data.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/main-ci.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/migrate_production.py\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/migration.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/production-before-import.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/production-data.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/production-final.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/production-qwen-probe.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/production-sample.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/qwen-account-status.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/recheck_uncertain.py\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/sample-dry-run.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/sample-import.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/test_translation.py\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/translation-exceptions.json\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/verify_data.py\n?? docs/reviews/vocabulary-collocation-zh-20261202/release/verify_release.py\n",
+    "pending_changes": "release audit scripts/evidence and documentation only; no product changes"
+  },
+  "handoff_latest_entries_match": true,
+  "temporary_venv_symlink_removed": true,
+  "fixture_port_5122_stopped": true,
+  "archive_server_sha256": "75f25ac958ab00edddf8d4edbeabc4e904f347107c05f2e106629d770ff27dfd",
+  "archive_mode": "0600",
+  "cloud_workers_remaining": 0,
+  "final_checks": {
+    "ruff": "passed: .venv/bin/python -m ruff check docs/reviews/vocabulary-collocation-zh-20261202/release/*.py docs/reviews/vocabulary-collocation-zh-20261202/serve_fixture.py",
+    "black": "passed,9 files: .venv/bin/python -m black --check docs/reviews/vocabulary-collocation-zh-20261202/release/*.py",
+    "javascript": "passed: node --check docs/reviews/vocabulary-collocation-zh-20261202/release/check_long_layout.cjs",
+    "diff": "passed: git diff --check"
+  }
+}

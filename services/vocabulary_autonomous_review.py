@@ -46,6 +46,7 @@ from services.task_date_gate import (
     task_date,
     task_date_access,
 )
+from services.vocabulary_collocation_glosses import display_items
 from services.vocabulary_context import (
     ContextChoiceAvailability,
     _collocation_fill,
@@ -957,6 +958,7 @@ def _answer_feedback(
         "phonetic": word.phonetic,
         "core_meaning_zh": word.core_meaning_zh or word.translation,
         "usage_pattern": word.usage_pattern,
+        "usage_pattern_glosses": display_items(word),
         "example_en": word.example_en,
         "example_zh": word.example_zh,
         "usage_note": word.usage_note,

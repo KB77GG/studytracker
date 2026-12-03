@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-03",
+  "existing_explicit_model_override": false,
+  "old_default": "qwen3-max-2026-01-23",
+  "old_result": {
+    "http_status": 404,
+    "error_code": "model_not_found"
+  },
+  "replacement": "qwen3.6-plus",
+  "replacement_listed_by_account_models_api": true,
+  "probe_http_status": 200,
+  "probe_english": "nature reserve",
+  "probe_chinese": "自然保护区",
+  "secret_location": "server process only",
+  "production_config_modified": false
+}
