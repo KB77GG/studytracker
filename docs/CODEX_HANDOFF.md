@@ -1,5 +1,25 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-03 — 表格批量布置已从代码移除（分支，待部署授权）；今日处理评估与两处修复
+
+- **需求**：用户请 Claude 评估 Codex 新增的「今日处理」（每日处理台，`dba2a988`）是否可行，并去掉表格批量布置页面和功能。
+- **范围**：Claude 云端会话，分支 `claude/laughing-hypatia-s9j3rj`，基线快进到 origin/main `e958197`。
+- **移除（`3efc82e`）**：
+  - 删除 `/task-planner/batch` 页面、`/api/task-batch/*` 接口、`task_batch*` 前端脚本与样式、侧栏/任务安排/任务管理入口、`docs/TASK_BATCH_IMPORT.md`、对应测试，以及 `services/task_batch_import.py`。
+  - 今日处理仍依赖的共享部分保留并精简：`task_batch_directory.students`（拼音、我负责的）；`task_batch_progress` 续排引擎（「建议下一份」用；去掉批量生成，词汇上限改为 1200 与单任务上限一致）；`task_batch_matching` 的 `CatalogIndex.by_id`/`apply_mode`。
+  - `task_planner_resources` 去掉仅批量页用的 `payload_memo`，与第二版前一致；`catalog_items`、`ordered_candidates`、`staff_guard` 仍被使用，保留。
+  - 共享测试夹具移到 `tests/task_progress_support.py`（`ProgressFixture`），`tests.test_task_daily_desk` 改引用；新增 `tests.test_task_progress`；CI 同步。模块名暂保留 `task_batch_*`，避免与其他会话的在途改动冲突。
+- **今日处理修复（`27182fa`）**：
+  - 问题：并发重复提交同一补做时，无锁预检会读到中间态而误报「已经布置过」（不会产生重复任务）。
+  - 修复：报错行在写锁内复查，若已被并发请求完成则报 done，其他错误不变。
+  - 效果：`test_concurrent_same_source_commits_create_exactly_one_task` 原 main 上 12 次失败 7 次（CI 可能随机红），修复后 25/25 通过。
+- **评估结论（已告知用户，未改）**：
+  - 默认展开时会把 `/tasks`「布置新任务」及题型发布改为加入清单，影响所有老师。连带两个后果：不再发送原直接布置的微信订阅提醒；desk bootstrap 失败时直接布置被拦，需收起面板。
+  - 「建议下一份」一次一份、需原任务已完成，不能提前排多天。
+  - 无生产规模耗时与真实助教试用证据。
+- **验证**：CI 同款轻依赖、TZ=UTC，task-planner 作业 Python 234 项（含 test_task_progress、test_task_daily_desk）与 Node 83 项全过；改动文件 ruff/black 通过。`test_task_daily_e2e` 需全量依赖，未在本机跑，由 CI test 作业覆盖。未做浏览器验收（移除只删入口与文件）。
+- **发布状态**：业务两提交与本交接推送 `claude/laughing-hypatia-s9j3rj`；**未合入 main、未部署**，生产仍有 `/task-planner/batch`（`99ee608`），待用户授权。Claude Docs「表格批量布置使用说明」已过时，未删除，待用户决定。无生产库操作、无小程序改动。
+
 ## 2026-12-02 — 每日任务处理台已部署，可在任务管理试用
 
 - **工作树/版本**：实施树 `/Users/zhouxin/.codex/worktrees/task-daily-workbench-20261202/studytracker`，分支 `codex/task-daily-workbench-20261202`，基线4ad2e687。业务HEAD `dba2a988fb31290e682941c85c4e3f4178569d74` 已commit、push到任务分支及main并部署；本节及发布证据为基于此HEAD的skip-ci收尾文档，最终文档HEAD以`git log -1`核对。另一台电脑可拉取这些已推送内容。
