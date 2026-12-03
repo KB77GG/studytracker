@@ -1,0 +1,1451 @@
+{
+  "inspected_candidate_ids": [
+    332,
+    352,
+    353,
+    354,
+    363,
+    384,
+    427,
+    435,
+    437,
+    462,
+    466,
+    474,
+    513,
+    545,
+    556,
+    571,
+    572,
+    574,
+    603,
+    623,
+    680,
+    689,
+    708,
+    710,
+    725,
+    732,
+    744,
+    800,
+    804,
+    807,
+    811,
+    816,
+    817,
+    839,
+    842,
+    847,
+    877,
+    883,
+    885,
+    889,
+    934,
+    986,
+    997,
+    998,
+    999,
+    1000,
+    1003,
+    1007,
+    1023,
+    1063,
+    1066,
+    1079,
+    1084,
+    1109,
+    1122,
+    1151,
+    1164,
+    1204,
+    1240,
+    1251,
+    1258,
+    1283,
+    1297,
+    1302,
+    1326,
+    1330,
+    1343,
+    1348,
+    1350,
+    1359,
+    1367,
+    1386,
+    1407,
+    1469,
+    1475,
+    1498,
+    1510,
+    1524,
+    1543,
+    1546,
+    1564,
+    1575,
+    1585,
+    1591,
+    1625,
+    1632,
+    1636,
+    1645,
+    1684,
+    1702,
+    1711,
+    1720,
+    1725,
+    1728,
+    1729,
+    1745,
+    1787,
+    1830,
+    1876,
+    1890,
+    1892,
+    1922,
+    1931,
+    1998,
+    2040,
+    2147,
+    2150,
+    2197,
+    2229,
+    2247,
+    2286,
+    2338,
+    2390,
+    2396,
+    2425,
+    2432,
+    2490,
+    2510,
+    2519,
+    2522,
+    2528,
+    2559,
+    2595,
+    2601,
+    2612,
+    2619,
+    2624,
+    2794,
+    2796,
+    2797,
+    2798,
+    2842,
+    2861,
+    2875,
+    2910,
+    2962,
+    2963,
+    2964,
+    2966,
+    2967,
+    2968,
+    2969,
+    2970,
+    2971,
+    3002,
+    3021,
+    3068,
+    3089,
+    3095,
+    3097,
+    3102,
+    3147,
+    3159,
+    3166,
+    3192,
+    3197,
+    3232,
+    3247,
+    3257,
+    3268,
+    3272,
+    3286,
+    3291,
+    3294,
+    3296,
+    3306,
+    3433,
+    3494,
+    3518,
+    3569,
+    3710,
+    3712,
+    3747,
+    3831,
+    3885,
+    3888,
+    3947,
+    3954,
+    3975,
+    3978,
+    3997,
+    4029,
+    4068,
+    4095,
+    4108,
+    4117,
+    4123,
+    4129,
+    4134,
+    4136,
+    4140,
+    4206,
+    4237,
+    4241,
+    4247,
+    4267,
+    4276,
+    4304,
+    4333,
+    4334,
+    4335,
+    4336,
+    4337,
+    4338,
+    4339,
+    4340,
+    4341,
+    4342,
+    4343,
+    4344,
+    4345,
+    4385,
+    4426,
+    4480,
+    4500,
+    4548,
+    4596,
+    4654,
+    4709,
+    4773,
+    4805,
+    4840,
+    4847,
+    4876,
+    4914,
+    4934,
+    4955,
+    4995,
+    4996,
+    4998,
+    5022,
+    5040,
+    5048,
+    5050,
+    5072,
+    5078,
+    5089,
+    5104,
+    5192,
+    5193,
+    5316,
+    5323,
+    5328,
+    5363,
+    5372,
+    5383,
+    5391,
+    5426,
+    5452,
+    5487,
+    5546,
+    5548,
+    5553,
+    5598,
+    5629,
+    5633,
+    5639,
+    5770,
+    5808,
+    5825,
+    5830,
+    5835,
+    5842,
+    5845,
+    5865,
+    5870,
+    5871,
+    5890,
+    5900,
+    5902,
+    5933,
+    5936,
+    5946,
+    5988,
+    6053,
+    6090,
+    6106,
+    6116,
+    6118,
+    6187,
+    6200,
+    6235,
+    6240,
+    6288,
+    6320,
+    6327,
+    6342,
+    6368,
+    6419,
+    6439,
+    6457,
+    6461,
+    6472,
+    6505,
+    6565,
+    6586,
+    6640,
+    6699,
+    6737,
+    6750,
+    6796,
+    6836,
+    6882,
+    6959,
+    6973,
+    7000,
+    7006,
+    7029,
+    7040,
+    7051,
+    7064,
+    7087,
+    7093,
+    7106,
+    7107,
+    7110,
+    7227,
+    7290,
+    7309,
+    7311,
+    7340,
+    7342,
+    7346,
+    7350,
+    7355,
+    7362,
+    7366,
+    7400,
+    7423,
+    7434,
+    7435,
+    7441,
+    7443,
+    7480,
+    7488,
+    7489,
+    7497,
+    7498,
+    7511,
+    7551,
+    7553,
+    7555,
+    7559,
+    7573,
+    7617,
+    7653,
+    7743,
+    7954,
+    7966,
+    7977,
+    8014,
+    8019,
+    8021,
+    8031,
+    8061,
+    8089,
+    8149,
+    8164,
+    8165,
+    8166,
+    8167,
+    8168,
+    8169,
+    8170,
+    8204,
+    8235,
+    8295,
+    8386,
+    8428,
+    8488,
+    8489,
+    8530,
+    8559,
+    8571,
+    8613,
+    8640,
+    8672,
+    8741,
+    8816,
+    8888,
+    8902,
+    8920,
+    8923,
+    8963,
+    8964,
+    8971,
+    8972,
+    8985,
+    9016,
+    9023,
+    9064,
+    9072,
+    9100,
+    9133,
+    9148,
+    9169,
+    9191,
+    9266,
+    9269,
+    9271,
+    9281,
+    9288,
+    9311,
+    9328,
+    9330,
+    9332,
+    9350,
+    9377,
+    9407,
+    9449,
+    9472,
+    9553,
+    9555,
+    9561,
+    9579,
+    9585,
+    9588,
+    9624,
+    9647,
+    9661,
+    9684,
+    9718,
+    9739,
+    9746,
+    9756,
+    9759,
+    9763,
+    9772,
+    9947,
+    9967,
+    9984,
+    10051,
+    10088,
+    10115,
+    10122,
+    10126,
+    10209,
+    10230,
+    10248,
+    10266,
+    10267,
+    10268,
+    10274,
+    10276,
+    10286,
+    10296,
+    10310,
+    10314,
+    10331,
+    10349,
+    10392,
+    10395,
+    10400,
+    10410,
+    10421,
+    10447,
+    10537,
+    10549,
+    10556,
+    10564,
+    10631,
+    10652,
+    10657,
+    10740,
+    10781,
+    10796,
+    10798,
+    10811,
+    10831,
+    10834,
+    10841,
+    10875,
+    10936,
+    11019,
+    11077,
+    11119,
+    11196,
+    11253,
+    11261,
+    11284,
+    11285,
+    11286,
+    11287,
+    11288,
+    11307,
+    11372,
+    11378,
+    11392,
+    11405,
+    11422,
+    11446,
+    11454,
+    11459,
+    11460,
+    11488,
+    11493,
+    11494,
+    11496,
+    11552,
+    11553,
+    11555,
+    11556,
+    11557,
+    11700,
+    11707,
+    11711,
+    11743,
+    11775,
+    11829,
+    11862,
+    11947,
+    11950,
+    11982,
+    11991,
+    12041,
+    12048,
+    12063,
+    12117,
+    12126,
+    12145,
+    12148,
+    12229,
+    12250,
+    12251,
+    12322,
+    12334,
+    12450,
+    12453,
+    12457,
+    12458,
+    12466,
+    12477,
+    12480,
+    12544,
+    12545,
+    12548,
+    12595,
+    12599,
+    12606,
+    12660,
+    12672,
+    12697,
+    12814,
+    12815,
+    12851,
+    12874,
+    12882,
+    12889,
+    12892,
+    12894,
+    12896,
+    12901,
+    12903,
+    12905,
+    12935,
+    12942,
+    12986,
+    13041,
+    13054,
+    13156,
+    13162,
+    13165,
+    13167,
+    13168,
+    13169,
+    13170,
+    13171,
+    13172,
+    13173,
+    13174,
+    13175,
+    13199,
+    13215,
+    13228,
+    13277,
+    13280,
+    13283,
+    13302,
+    13304,
+    13305,
+    13308,
+    13314,
+    13315,
+    13319,
+    13338,
+    13341,
+    13354,
+    13366,
+    13392,
+    13403,
+    13446,
+    13462,
+    13463,
+    13495,
+    13550,
+    13591,
+    13637,
+    13656,
+    13661,
+    13670,
+    13683,
+    13695,
+    13703,
+    13719,
+    13742,
+    13746,
+    13755,
+    13758,
+    13788,
+    13799,
+    13822,
+    13842,
+    13858,
+    13868,
+    13869,
+    13905,
+    13916,
+    13926,
+    13982,
+    13985,
+    13992,
+    14001,
+    14008,
+    14016,
+    14045,
+    14047,
+    14061,
+    14090,
+    14092,
+    14097,
+    14145,
+    14178,
+    14190,
+    14197,
+    14259,
+    14262,
+    14283,
+    14297,
+    14312,
+    14346,
+    14385,
+    14395,
+    14423,
+    14431,
+    14434,
+    14462,
+    14540,
+    14561,
+    14570,
+    14576,
+    14628,
+    14636,
+    14691,
+    14705,
+    14710,
+    14722,
+    14735,
+    14763,
+    14765,
+    14801,
+    14850,
+    14858,
+    14881,
+    14882,
+    14901,
+    14919,
+    14920,
+    14931,
+    14933,
+    14956,
+    14961,
+    14988,
+    15039,
+    15110,
+    15151,
+    15201,
+    15220,
+    15242,
+    15244,
+    15254,
+    15258,
+    15261,
+    15262,
+    15265,
+    15266,
+    15293,
+    15294,
+    15300,
+    15306,
+    15311,
+    15330,
+    15332,
+    15335,
+    15351,
+    15364,
+    15379,
+    15393,
+    15420,
+    15421,
+    15422,
+    15423,
+    15433,
+    15437,
+    15445,
+    15449,
+    15473,
+    15486,
+    15495,
+    15505,
+    15510,
+    15531,
+    15555,
+    15557,
+    15573,
+    15596,
+    15600,
+    15601,
+    15606,
+    15620,
+    15625,
+    15630,
+    15631,
+    15635,
+    15644,
+    15647,
+    15649,
+    15652,
+    15659,
+    15691,
+    15693,
+    15730,
+    15747,
+    15767,
+    15779,
+    15822,
+    15823,
+    15824,
+    15825,
+    15826,
+    15828,
+    15831,
+    15884,
+    15886,
+    15887,
+    15902,
+    15936,
+    15947,
+    15950,
+    15969,
+    15972,
+    15980,
+    15990,
+    16019,
+    16028,
+    16054,
+    16057,
+    16061,
+    16078,
+    16081,
+    16099,
+    16101,
+    16103,
+    16111,
+    16115,
+    17149,
+    17160,
+    17162,
+    17166,
+    17168,
+    17173,
+    17175,
+    17242,
+    17248,
+    17256,
+    18209,
+    18261,
+    18267,
+    18272,
+    18287,
+    18288,
+    18289,
+    18290,
+    18291,
+    18292,
+    18293,
+    18294,
+    18295,
+    18319,
+    18321,
+    18327,
+    18330,
+    18331,
+    18332,
+    18333,
+    18334,
+    18337,
+    18338,
+    18339,
+    18340
+  ],
+  "excluded": [
+    {
+      "id": 545,
+      "reason": "natural nature不地道，中文不能改成自然本性掩盖原文。"
+    },
+    {
+      "id": 556,
+      "reason": "do numbers语境不明，不能可靠确定为做算术。"
+    },
+    {
+      "id": 1066,
+      "reason": "a distant/exoplanet的斜杠结构不规范，待核原文。"
+    },
+    {
+      "id": 1079,
+      "reason": "be well/prepared for展开后结构不成立，不能脑补为be well prepared for。"
+    },
+    {
+      "id": 1498,
+      "reason": "see/appear after rain中see的宾语缺失，不宜只译appear。"
+    },
+    {
+      "id": 1575,
+      "reason": "assessed for tax/purpose中for purpose结构需核查。"
+    },
+    {
+      "id": 1729,
+      "reason": "send/receive a telegraph可能混淆telegraph与telegram，待原文核查。"
+    },
+    {
+      "id": 2040,
+      "reason": "under building不能直接当作under construction的同义搭配。"
+    },
+    {
+      "id": 3021,
+      "reason": "scenic/view from the window斜杠展开后缺中心词，待核查。"
+    },
+    {
+      "id": 3433,
+      "reason": "hire/accountants prepare financial statements的斜杠连接结构不成立。"
+    },
+    {
+      "id": 3494,
+      "reason": "baked earth的补充仅称其为书名，来源用途缺乏可核实语境。"
+    },
+    {
+      "id": 3569,
+      "reason": "play cassette recorders搭配不清，不能用中文补成播放录音。"
+    },
+    {
+      "id": 3954,
+      "reason": "the history of school语境与冠词需核查。"
+    },
+    {
+      "id": 3975,
+      "reason": "in visible view不是常见地道搭配，待核原文。"
+    },
+    {
+      "id": 3978,
+      "reason": "in chemistry lab缺少冠词，待修原文。"
+    },
+    {
+      "id": 3997,
+      "reason": "instruction of handbook的结构和冠词需修正。"
+    },
+    {
+      "id": 4029,
+      "reason": "kick someone out of work不宜当作fire的标准同义搭配。"
+    },
+    {
+      "id": 4206,
+      "reason": "books in open shelves的介词不当。"
+    },
+    {
+      "id": 4237,
+      "reason": "pal group relationship作为社会学术语的说法需核查。"
+    },
+    {
+      "id": 4241,
+      "reason": "parent's meeting's aim及其用法说明需核查来源语境。"
+    },
+    {
+      "id": 4276,
+      "reason": "planting garden作为名词短语的用法需核查。"
+    },
+    {
+      "id": 4480,
+      "reason": "通过sky dome观测星星的语境不明，天穹与实体穹顶不可混用。"
+    },
+    {
+      "id": 5040,
+      "reason": "break someone's neck不能等同于break one's neck的拼命努力义。"
+    },
+    {
+      "id": 5598,
+      "reason": "enjoy/a stunning view的斜杠展开缺少必要结构。"
+    },
+    {
+      "id": 5639,
+      "reason": "family fast-line track ticket表达不规范，待核查原词。"
+    },
+    {
+      "id": 5770,
+      "reason": "coverage lettering作为术语的来源和含义不明。"
+    },
+    {
+      "id": 5871,
+      "reason": "middle term test不是常规midterm test表达。"
+    },
+    {
+      "id": 5902,
+      "reason": "fail of the braking system应核查为failure，不能中文掩盖。"
+    },
+    {
+      "id": 6053,
+      "reason": "destination desert搭配不自然，需核原文。"
+    },
+    {
+      "id": 6187,
+      "reason": "see/appear after rain中see宾语缺失，不能只译appear。"
+    },
+    {
+      "id": 6200,
+      "reason": "a distant/exoplanet/terrestrial planet斜杠结构需核原文。"
+    },
+    {
+      "id": 6472,
+      "reason": "a substantial evidence不可数名词冠词结构需核查。"
+    },
+    {
+      "id": 6836,
+      "reason": "carbon mining与碳捕获等术语的区别和语境需核查。"
+    },
+    {
+      "id": 6973,
+      "reason": "respond to/emergency situations中的斜杠结构需确认，不能默默删斜杠补成句型。"
+    },
+    {
+      "id": 7029,
+      "reason": "report/domestic violence cases的斜杠关系需核查。"
+    },
+    {
+      "id": 7040,
+      "reason": "have/exert/influence on的分隔和句型不完整。"
+    },
+    {
+      "id": 7087,
+      "reason": "enjoy/a stunning view的斜杠展开结构需核查。"
+    },
+    {
+      "id": 7227,
+      "reason": "use/binoculars for...的斜杠关系需核查。"
+    },
+    {
+      "id": 7362,
+      "reason": "baby/incubator不能直接静默合并成baby incubator。"
+    },
+    {
+      "id": 7366,
+      "reason": "face/extinction的斜杠关系需核查。"
+    },
+    {
+      "id": 7511,
+      "reason": "includes/comes in such as的句型拼接不成立。"
+    },
+    {
+      "id": 7954,
+      "reason": "go to cathedral的冠词缺失需核查。"
+    },
+    {
+      "id": 8061,
+      "reason": "trance-like entrance混淆了entrance与trance/entranced。"
+    },
+    {
+      "id": 8816,
+      "reason": "use/take/public transport的多余分隔需核查。"
+    },
+    {
+      "id": 8888,
+      "reason": "essay an attempt表达不自然，待核实。"
+    },
+    {
+      "id": 8920,
+      "reason": "set off/display/fireworks的多余分隔需核查。"
+    },
+    {
+      "id": 9449,
+      "reason": "feel urgent about的搭配需核查。"
+    },
+    {
+      "id": 9579,
+      "reason": "cause/anxiety about the future拼接了不同句型，需核原文。"
+    },
+    {
+      "id": 9661,
+      "reason": "barely + verb却以barely visible作例，语法说明自相矛盾。"
+    },
+    {
+      "id": 10349,
+      "reason": "play a fool on someone混淆play the fool与play a trick on someone。"
+    },
+    {
+      "id": 10631,
+      "reason": "feel/fill with joy的斜杠展开不成立。"
+    },
+    {
+      "id": 11460,
+      "reason": "put a stamp on envelope缺少冠词。"
+    },
+    {
+      "id": 12466,
+      "reason": "naive to something作为一般天真义搭配需核查，不能把特定专业用法当通用句型。"
+    },
+    {
+      "id": 13215,
+      "reason": "current drift语境不明，不能任意判为当前趋势或流向。"
+    },
+    {
+      "id": 13315,
+      "reason": "goddess of fury具体神话所指不明，不能直接认定为复仇女神。"
+    },
+    {
+      "id": 14008,
+      "reason": "choose/call to a vocation的斜杠结构不成立。"
+    },
+    {
+      "id": 14045,
+      "reason": "yield high crops搭配不清，不能直接等同高产作物。"
+    },
+    {
+      "id": 14434,
+      "reason": "punch a punch不地道，需核原文。"
+    },
+    {
+      "id": 15332,
+      "reason": "send/receive a telegraph可能混淆telegraph与telegram，待核查原文。"
+    },
+    {
+      "id": 9191,
+      "reason": "major/seaport的部分词斜杠结构不规范，需核原文。"
+    },
+    {
+      "id": 15620,
+      "reason": "enjoy/keep company with someone中enjoy的搭配需核查。"
+    },
+    {
+      "id": 16101,
+      "reason": "starve like you're starving表达不自然，不能仅译look like。"
+    },
+    {
+      "id": 17168,
+      "reason": "expand the universe的语境不清，不能误译为不及物的宇宙膨胀。"
+    }
+  ],
+  "corrections": [
+    {
+      "en": "project/account/office manager",
+      "zh": "项目经理/客户经理/办公室经理"
+    },
+    {
+      "en": "bathroom break, main bathroom, en-suite bathroom",
+      "zh": "如厕休息，主浴室，卧室附带的浴室"
+    },
+    {
+      "en": "computer/musical keyboard",
+      "zh": "电脑键盘/乐器键盘"
+    },
+    {
+      "en": "random act of kindness",
+      "zh": "不经意的善举"
+    },
+    {
+      "en": "advance technology",
+      "zh": "推进技术"
+    },
+    {
+      "en": "my brother-in-law",
+      "zh": "我的姐夫、妹夫或配偶的兄弟等"
+    },
+    {
+      "en": "visit/stay with one's grandmother",
+      "zh": "探望祖母或外祖母/与祖母或外祖母同住"
+    },
+    {
+      "en": "solar energy / panel / system",
+      "zh": "太阳能/太阳能板/太阳系"
+    },
+    {
+      "en": "diet",
+      "zh": "饮食"
+    },
+    {
+      "en": "be due to + noun/verb",
+      "zh": "由于……（后接名词）；预定或预计做某事（后接动词原形）"
+    },
+    {
+      "en": "physical/math exercises",
+      "zh": "体育锻炼/数学练习"
+    },
+    {
+      "en": "incoming call/email",
+      "zh": "来电/收到的电子邮件"
+    },
+    {
+      "en": "grow/shave a moustache",
+      "zh": "留小胡子/刮掉小胡子"
+    },
+    {
+      "en": "handlebar moustache",
+      "zh": "两端上翘的小胡子"
+    },
+    {
+      "en": "physical/emotional scar",
+      "zh": "身体上的伤疤/情感创伤"
+    },
+    {
+      "en": "tone of voice, formal tone, muscle tone",
+      "zh": "语气，正式语气，肌肉张力"
+    },
+    {
+      "en": "artificial intelligence/lighting/flavor",
+      "zh": "人工智能/人工照明/人工香味"
+    },
+    {
+      "en": "empty room/bottle/promise",
+      "zh": "空房间/空瓶子/空头承诺"
+    },
+    {
+      "en": "general public/opinion/trend",
+      "zh": "公众/一般看法/总体趋势"
+    },
+    {
+      "en": "non-active member/account/volcano",
+      "zh": "不活跃的成员/账户；不活动的火山"
+    },
+    {
+      "en": "Queen's speech / palace / birthday",
+      "zh": "女王的演讲/宫殿/生日"
+    },
+    {
+      "en": "visit a local medical centre",
+      "zh": "前往当地医疗中心"
+    },
+    {
+      "en": "perfect + noun",
+      "zh": "完美的+名词；使某事物完善（动词用法）"
+    },
+    {
+      "en": "selection made without bias or pattern",
+      "zh": "不带偏向、不遵循固定模式的选择"
+    },
+    {
+      "en": "use/load/run a washing machine",
+      "zh": "使用洗衣机/向洗衣机内装衣物/启动洗衣机"
+    },
+    {
+      "en": "billion dollars/people",
+      "zh": "十亿美元/十亿人"
+    },
+    {
+      "en": "running water",
+      "zh": "流动的水/自来水"
+    },
+    {
+      "en": "building/vehicle + occupant",
+      "zh": "建筑物的居住者/车辆内的乘员"
+    },
+    {
+      "en": "sole/only occupant",
+      "zh": "唯一的居住者或乘员"
+    },
+    {
+      "en": "neck of a bottle",
+      "zh": "瓶颈"
+    },
+    {
+      "en": "press/activate/hit the emergency button",
+      "zh": "按下/启动/拍下紧急按钮"
+    },
+    {
+      "en": "due to/a lack of soil",
+      "zh": "由于缺乏土壤/土壤不足"
+    },
+    {
+      "en": "prepare for/common interview questions",
+      "zh": "为面试问题做准备/常见面试问题"
+    },
+    {
+      "en": "whole-grain cereals",
+      "zh": "全谷物食品"
+    },
+    {
+      "en": "a steam/electric vent",
+      "zh": "蒸汽排气口/电动通风口"
+    },
+    {
+      "en": "a glass bottle of... / recycle glass bottles",
+      "zh": "一瓶……（玻璃瓶装）/回收玻璃瓶"
+    },
+    {
+      "en": "airplane/train cabin",
+      "zh": "飞机客舱/火车包厢"
+    },
+    {
+      "en": "documentary film / evidence / footage",
+      "zh": "纪录片/书面证据/纪实影像"
+    },
+    {
+      "en": "tree resin",
+      "zh": "树脂"
+    },
+    {
+      "en": "offer/provide free parking",
+      "zh": "提供免费停车位"
+    },
+    {
+      "en": "free parking available",
+      "zh": "可以免费停车"
+    },
+    {
+      "en": "American English: chemist often means scientist",
+      "zh": "美式英语：chemist通常指化学研究人员"
+    },
+    {
+      "en": "Maybe + clause",
+      "zh": "也许……（后接从句）"
+    },
+    {
+      "en": "out of + place/material/reason/emotion",
+      "zh": "从……出来/由……制成/出于……原因或情感（后接相应名词）"
+    },
+    {
+      "en": "so + adj./adv.",
+      "zh": "如此、这么+形容词或副词"
+    },
+    {
+      "en": "so that...",
+      "zh": "以便……；以致……"
+    },
+    {
+      "en": "ought to + verb (bare infinitive)",
+      "zh": "应该……（后接动词原形）"
+    },
+    {
+      "en": "sing/dance/painted beautifully",
+      "zh": "唱得动听/跳得优美/画得漂亮"
+    },
+    {
+      "en": "rain/snow/smoke heavily",
+      "zh": "下大雨/下大雪/大量吸烟"
+    },
+    {
+      "en": "study literature",
+      "zh": "研究文学/文献"
+    },
+    {
+      "en": "apparent reason/success/motivation",
+      "zh": "显而易见的理由/表面上的成功/明显的动机"
+    },
+    {
+      "en": "at + place/time/target",
+      "zh": "在某地点/在某时间/朝向某目标"
+    },
+    {
+      "en": "correspond with/to someone/something",
+      "zh": "与某人通信；与某事物相符或对应"
+    },
+    {
+      "en": "cruise along/at speed",
+      "zh": "沿着……平稳行驶/高速巡航"
+    },
+    {
+      "en": "extensive research/knowledge/damage/network",
+      "zh": "广泛的研究/广博的知识/大面积损害/庞大的网络"
+    },
+    {
+      "en": "really + adjective/verb/adverb",
+      "zh": "真的、非常（修饰形容词、动词或副词）"
+    },
+    {
+      "en": "used with verbs like operate, recognized, affect",
+      "zh": "与operate（运营）、recognized（获认可）、affect（影响）等动词连用"
+    },
+    {
+      "en": "increase in/at/by",
+      "zh": "在……方面增加/按……速率增加/增加了……"
+    },
+    {
+      "en": "sickness (from/of)",
+      "zh": "因……生病或恶心/……的病症"
+    },
+    {
+      "en": "solar energy / power / system",
+      "zh": "太阳能/太阳能电力/太阳系"
+    },
+    {
+      "en": "person/resource is unavailable",
+      "zh": "某人没空或联系不上/资源不可用"
+    },
+    {
+      "en": "a well-balanced diet/person/argument",
+      "zh": "均衡的饮食/情绪稳定的人/兼顾各方观点的论证"
+    },
+    {
+      "en": "social / international convention",
+      "zh": "社会惯例/国际惯例或公约"
+    },
+    {
+      "en": "a diplomatic response/person/answer",
+      "zh": "得体的回应/善于交际的人/委婉的回答"
+    },
+    {
+      "en": "impersonal tone / service / writing",
+      "zh": "冷淡的语气/缺乏人情味的服务/不带个人色彩的写作"
+    },
+    {
+      "en": "fashion mode",
+      "zh": "流行样式"
+    },
+    {
+      "en": "peasant farmer",
+      "zh": "小农"
+    },
+    {
+      "en": "university chancellor",
+      "zh": "大学校长或名誉校长"
+    },
+    {
+      "en": "eminent + person/profession (e.g., scientist, scholar)",
+      "zh": "杰出的……（指人物，如科学家、学者）"
+    },
+    {
+      "en": "gasp for air/breath",
+      "zh": "喘气/大口喘息"
+    },
+    {
+      "en": "succeed one's predecessor",
+      "zh": "接替前任"
+    },
+    {
+      "en": "romantic dinner/gesture/novel",
+      "zh": "浪漫的晚餐/浪漫的举动/爱情小说"
+    },
+    {
+      "en": "shaken confidence/emotions",
+      "zh": "动摇的信心/受到冲击的情绪"
+    },
+    {
+      "en": "commit a sin",
+      "zh": "犯下罪过/造孽"
+    },
+    {
+      "en": "tertiary education / sector / color",
+      "zh": "高等教育/第三产业/三次色"
+    },
+    {
+      "en": "stumble over/on something",
+      "zh": "被某物绊倒/偶然发现某物"
+    },
+    {
+      "en": "abandon + noun (plan, hope, child, vehicle)",
+      "zh": "放弃计划或希望/遗弃孩子/弃置车辆"
+    },
+    {
+      "en": "public personality",
+      "zh": "公众人物"
+    },
+    {
+      "en": "write/preface a book with...",
+      "zh": "用……写书/以……作为书的序言"
+    },
+    {
+      "en": "a romantic dinner/gesture/novel",
+      "zh": "浪漫的晚餐/浪漫的举动/爱情小说"
+    },
+    {
+      "en": "achieve/such success",
+      "zh": "取得成功/如此的成功"
+    },
+    {
+      "en": "deadly weapon / silence / serious",
+      "zh": "致命武器/死一般的寂静/极其认真"
+    },
+    {
+      "en": "radical change/ideas/surgery",
+      "zh": "根本性变革/激进思想/根治性手术"
+    },
+    {
+      "en": "public scene",
+      "zh": "在公共场合的吵闹或争执"
+    },
+    {
+      "en": "a session of..., parliamentary/legislative session, recording session",
+      "zh": "一场……或一段……活动时间；议会/立法会议；录音时段"
+    },
+    {
+      "en": "cost-effective / economical solution, method, approach",
+      "zh": "有成本效益的/经济实惠的解决方案、方法、途径"
+    },
+    {
+      "en": "a reality show about / featuring...",
+      "zh": "关于……/以……为主要内容的真人秀"
+    },
+    {
+      "en": "highly sought-after + noun (e.g., skill, employee, product)",
+      "zh": "非常抢手的……（如技能、员工、产品）"
+    },
+    {
+      "en": "part-time job/student/work",
+      "zh": "兼职岗位/非全日制学生/兼职工作"
+    },
+    {
+      "en": "reassure/comfort someone (about something)",
+      "zh": "就某事使某人安心/安慰某人"
+    },
+    {
+      "en": "indignant + (about/at + injustice)",
+      "zh": "因不公而愤慨（与about或at连用）"
+    },
+    {
+      "en": "rotate around/on sth",
+      "zh": "绕着某物旋转/在某物上旋转"
+    },
+    {
+      "en": "sue sb. for (doing) sth. / for damages",
+      "zh": "因（做）某事起诉某人/起诉某人要求损害赔偿"
+    },
+    {
+      "en": "in line with + noun/pronoun",
+      "zh": "符合……/与……一致（后接名词或代词）"
+    },
+    {
+      "en": "be involved in + noun/gerund",
+      "zh": "参与某事/卷入某事/与某事有关（后接名词或动名词）"
+    }
+  ],
+  "reference_checks": [
+    {
+      "word": "tarantula",
+      "decision": "保留词典支持的狼蛛译法",
+      "url": "https://dictionary.cambridge.org/dictionary/english-chinese-simplified/tarantula"
+    },
+    {
+      "word": "tertiary color",
+      "decision": "译为三次色，非三原色",
+      "url": "https://www.adobe.com/jp/creativecloud/design/discover/secondary-colors.html"
+    }
+  ]
+}

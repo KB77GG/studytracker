@@ -1,0 +1,360 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "head",
+      "ok": true,
+      "actual": "a39e9c1b78f34f6b2e27677b566aab8570cf188d",
+      "expected": "a39e9c1b78f34f6b2e27677b566aab8570cf188d"
+    },
+    {
+      "name": "tracked_clean",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "sha:.github/workflows/ci.yml",
+      "ok": true,
+      "actual": "ba5841e0518d278b3915432740a8e63dc7d567bc7421dbe265371da4f9ffdafc",
+      "expected": "ba5841e0518d278b3915432740a8e63dc7d567bc7421dbe265371da4f9ffdafc"
+    },
+    {
+      "name": "sha:api/dictation.py",
+      "ok": true,
+      "actual": "f2b000090f89770603179839a5f0b10ec038fb1bd5f09910baab3ce7ab7d2c82",
+      "expected": "f2b000090f89770603179839a5f0b10ec038fb1bd5f09910baab3ce7ab7d2c82"
+    },
+    {
+      "name": "sha:api/qwen.py",
+      "ok": true,
+      "actual": "3e04e5284c02edfd639866b59bae76fd1c0b7b330d4a4b950dcc1ef59a848656",
+      "expected": "3e04e5284c02edfd639866b59bae76fd1c0b7b330d4a4b950dcc1ef59a848656"
+    },
+    {
+      "name": "sha:generate_word_enrichment.py",
+      "ok": true,
+      "actual": "d28efa62a38360a749e16f10e678b154013a0a52c85faf3310d957c6d4a0fbc1",
+      "expected": "d28efa62a38360a749e16f10e678b154013a0a52c85faf3310d957c6d4a0fbc1"
+    },
+    {
+      "name": "sha:models.py",
+      "ok": true,
+      "actual": "e2b7f6c20bb3083e9ea90a37b654b90bf6493e499bcc5a8d3e02b958492b8743",
+      "expected": "e2b7f6c20bb3083e9ea90a37b654b90bf6493e499bcc5a8d3e02b958492b8743"
+    },
+    {
+      "name": "sha:services/practice_vocabulary_web.py",
+      "ok": true,
+      "actual": "4bb5eb0061f8218ecf13d3c8882735006e8df3d68f029cf5a576ba155b434c3d",
+      "expected": "4bb5eb0061f8218ecf13d3c8882735006e8df3d68f029cf5a576ba155b434c3d"
+    },
+    {
+      "name": "sha:services/vocabulary_autonomous_review.py",
+      "ok": true,
+      "actual": "b870a7c320c01f45fc0c5c968041532e741b798a3a8a1165d8d101e64a5ad35f",
+      "expected": "b870a7c320c01f45fc0c5c968041532e741b798a3a8a1165d8d101e64a5ad35f"
+    },
+    {
+      "name": "sha:services/vocabulary_group_learning.py",
+      "ok": true,
+      "actual": "e232d6ea07d69ed05e7d16f74bc4d227c29392c83dbaadfe90dad66c38ea1bf5",
+      "expected": "e232d6ea07d69ed05e7d16f74bc4d227c29392c83dbaadfe90dad66c38ea1bf5"
+    },
+    {
+      "name": "sha:static/css/practice_vocabulary.css",
+      "ok": true,
+      "actual": "0c7d39f617f70f3fbf09b07f9956a08f0fbcb04e70e7b2db5d54df6c1938e0bf",
+      "expected": "0c7d39f617f70f3fbf09b07f9956a08f0fbcb04e70e7b2db5d54df6c1938e0bf"
+    },
+    {
+      "name": "sha:static/js/practice_vocabulary_render_details.js",
+      "ok": true,
+      "actual": "f64b281d79b2a24f17e4f2a4f217a2d99f3de24e946ef67544e780c27c7366fd",
+      "expected": "f64b281d79b2a24f17e4f2a4f217a2d99f3de24e946ef67544e780c27c7366fd"
+    },
+    {
+      "name": "sha:templates/word_examples.html",
+      "ok": true,
+      "actual": "6ea30c579a977203c16a71dbb1686edb089c93a6deb1e39559c392212c70976f",
+      "expected": "6ea30c579a977203c16a71dbb1686edb089c93a6deb1e39559c392212c70976f"
+    },
+    {
+      "name": "sha:tests/test_practice_vocabulary_answer_contracts.js",
+      "ok": true,
+      "actual": "7b2038fa6778726f58a0f2cebd1dd07d615a75e39c43faadf69961c41e5248ec",
+      "expected": "7b2038fa6778726f58a0f2cebd1dd07d615a75e39c43faadf69961c41e5248ec"
+    },
+    {
+      "name": "sha:tests/test_vocabulary_autonomous_review.py",
+      "ok": true,
+      "actual": "6363d8ac9f25a572201a333c1ff9b9fd4f55982b722a246c9016df4d47dcadf0",
+      "expected": "6363d8ac9f25a572201a333c1ff9b9fd4f55982b722a246c9016df4d47dcadf0"
+    },
+    {
+      "name": "sha:scripts/backfill_vocabulary_collocation_glosses.py",
+      "ok": true,
+      "actual": "13f6e9a3c107bdbc79facd0732cfac6124f9ced00144e816847ec890e621cc28",
+      "expected": "13f6e9a3c107bdbc79facd0732cfac6124f9ced00144e816847ec890e621cc28"
+    },
+    {
+      "name": "sha:scripts/migrate_vocabulary_collocation_glosses.py",
+      "ok": true,
+      "actual": "63ee9553f2c247ae8b876c80a47ebc2e289c7fee2bfc3d40602546bf1ad1e7bd",
+      "expected": "63ee9553f2c247ae8b876c80a47ebc2e289c7fee2bfc3d40602546bf1ad1e7bd"
+    },
+    {
+      "name": "sha:services/vocabulary_collocation_glosses.py",
+      "ok": true,
+      "actual": "c88197a05f074cf1a2b7eaeffddf00208e6a6098fc74275bc8682c64b6def5b5",
+      "expected": "c88197a05f074cf1a2b7eaeffddf00208e6a6098fc74275bc8682c64b6def5b5"
+    },
+    {
+      "name": "sha:static/css/vocabulary_collocation_editor.css",
+      "ok": true,
+      "actual": "9b547a486f3f282277b3a2dae9994a0e924de6f00fb508a0b1b2406d2a57b7c9",
+      "expected": "9b547a486f3f282277b3a2dae9994a0e924de6f00fb508a0b1b2406d2a57b7c9"
+    },
+    {
+      "name": "sha:static/js/vocabulary_collocation_editor.js",
+      "ok": true,
+      "actual": "67374358b80cdd2ff12819002de7a87d1676dba4bd2da0c087e5fdc254fb2910",
+      "expected": "67374358b80cdd2ff12819002de7a87d1676dba4bd2da0c087e5fdc254fb2910"
+    },
+    {
+      "name": "sha:tests/test_vocabulary_collocation_glosses.py",
+      "ok": true,
+      "actual": "1a6027a67c4d8fbeabd8b2c245e3b7b53b681245af6f421d5e2f33aa9c0745f4",
+      "expected": "1a6027a67c4d8fbeabd8b2c245e3b7b53b681245af6f421d5e2f33aa9c0745f4"
+    },
+    {
+      "name": "sha:config.py",
+      "ok": true,
+      "actual": "69689a8363d23db25d96fbc3c7891155178673b99844257a9dfebe98ae888446",
+      "expected": "69689a8363d23db25d96fbc3c7891155178673b99844257a9dfebe98ae888446"
+    },
+    {
+      "name": "ActiveState",
+      "ok": true,
+      "actual": "active",
+      "expected": "active"
+    },
+    {
+      "name": "SubState",
+      "ok": true,
+      "actual": "running",
+      "expected": "running"
+    },
+    {
+      "name": "NRestarts",
+      "ok": true,
+      "actual": "0",
+      "expected": "0"
+    },
+    {
+      "name": "gunicorn_workers",
+      "ok": true,
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "name": "workers",
+      "ok": true,
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "name": "threads",
+      "ok": true,
+      "actual": 6,
+      "expected": 6
+    },
+    {
+      "name": "worker_class",
+      "ok": true,
+      "actual": "gthread",
+      "expected": "gthread"
+    },
+    {
+      "name": "port_5002",
+      "ok": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "http://127.0.0.1:5002/login:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/practice:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/api/practice/vocabulary/tasks/0/state:status",
+      "ok": true,
+      "actual": 401,
+      "expected": 401
+    },
+    {
+      "name": "http://127.0.0.1:5002/api/practice/vocabulary/tasks/0/state:no_store",
+      "ok": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/js/practice_vocabulary_render_details.js:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/js/practice_vocabulary_render_details.js:sha",
+      "ok": true,
+      "actual": "f64b281d79b2a24f17e4f2a4f217a2d99f3de24e946ef67544e780c27c7366fd",
+      "expected": "f64b281d79b2a24f17e4f2a4f217a2d99f3de24e946ef67544e780c27c7366fd"
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/css/practice_vocabulary.css:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/css/practice_vocabulary.css:sha",
+      "ok": true,
+      "actual": "0c7d39f617f70f3fbf09b07f9956a08f0fbcb04e70e7b2db5d54df6c1938e0bf",
+      "expected": "0c7d39f617f70f3fbf09b07f9956a08f0fbcb04e70e7b2db5d54df6c1938e0bf"
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/js/vocabulary_collocation_editor.js:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/js/vocabulary_collocation_editor.js:sha",
+      "ok": true,
+      "actual": "67374358b80cdd2ff12819002de7a87d1676dba4bd2da0c087e5fdc254fb2910",
+      "expected": "67374358b80cdd2ff12819002de7a87d1676dba4bd2da0c087e5fdc254fb2910"
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/css/vocabulary_collocation_editor.css:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "http://127.0.0.1:5002/static/css/vocabulary_collocation_editor.css:sha",
+      "ok": true,
+      "actual": "9b547a486f3f282277b3a2dae9994a0e924de6f00fb508a0b1b2406d2a57b7c9",
+      "expected": "9b547a486f3f282277b3a2dae9994a0e924de6f00fb508a0b1b2406d2a57b7c9"
+    },
+    {
+      "name": "https://studytracker.xin/login:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/practice:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/api/practice/vocabulary/tasks/0/state:status",
+      "ok": true,
+      "actual": 401,
+      "expected": 401
+    },
+    {
+      "name": "https://studytracker.xin/api/practice/vocabulary/tasks/0/state:no_store",
+      "ok": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "https://studytracker.xin/static/js/practice_vocabulary_render_details.js:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/static/js/practice_vocabulary_render_details.js:sha",
+      "ok": true,
+      "actual": "f64b281d79b2a24f17e4f2a4f217a2d99f3de24e946ef67544e780c27c7366fd",
+      "expected": "f64b281d79b2a24f17e4f2a4f217a2d99f3de24e946ef67544e780c27c7366fd"
+    },
+    {
+      "name": "https://studytracker.xin/static/css/practice_vocabulary.css:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/static/css/practice_vocabulary.css:sha",
+      "ok": true,
+      "actual": "0c7d39f617f70f3fbf09b07f9956a08f0fbcb04e70e7b2db5d54df6c1938e0bf",
+      "expected": "0c7d39f617f70f3fbf09b07f9956a08f0fbcb04e70e7b2db5d54df6c1938e0bf"
+    },
+    {
+      "name": "https://studytracker.xin/static/js/vocabulary_collocation_editor.js:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/static/js/vocabulary_collocation_editor.js:sha",
+      "ok": true,
+      "actual": "67374358b80cdd2ff12819002de7a87d1676dba4bd2da0c087e5fdc254fb2910",
+      "expected": "67374358b80cdd2ff12819002de7a87d1676dba4bd2da0c087e5fdc254fb2910"
+    },
+    {
+      "name": "https://studytracker.xin/static/css/vocabulary_collocation_editor.css:status",
+      "ok": true,
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "name": "https://studytracker.xin/static/css/vocabulary_collocation_editor.css:sha",
+      "ok": true,
+      "actual": "9b547a486f3f282277b3a2dae9994a0e924de6f00fb508a0b1b2406d2a57b7c9",
+      "expected": "9b547a486f3f282277b3a2dae9994a0e924de6f00fb508a0b1b2406d2a57b7c9"
+    },
+    {
+      "name": "schema_column",
+      "ok": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "reserve_display_1388",
+      "ok": true,
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "name": "reserve_display_2755",
+      "ok": true,
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "name": "reserve_display_11224",
+      "ok": true,
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "name": "reserve_display_14079",
+      "ok": true,
+      "actual": 3,
+      "expected": 3
+    }
+  ],
+  "started_at": "Thu 2026-12-03 11:34:42 CST"
+}

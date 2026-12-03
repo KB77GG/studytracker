@@ -1,5 +1,15 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-03 — 充值后补译746词条，累计13,339条已生效
+
+- **完成/外部状态**：用户完成阿里云充值并要求继续；生产真实Qwen qwen3.6-plus调用恢复，109批异常内容两轮复核完成。Codex逐条审读799个模型通过候选、剔除63个，95个短语规则修正91词条；新增746条/146书已入库，累计13,339条/187书逐条校验全过。2,487条原中文说明保留，353条仍待原文/语义核查，不能称全错。当前事实以本节与recovery报告为准，下面Arrearage记录为历史状态。新中文仅展示，未改英文/出题/成绩/进度。
+- **实施树/Git**：`/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker` / `codex/vocabulary-collocation-zh-20261202`，开工04e53f8c clean，fresh main后fast-forward至`0259a37d1ebe34fb9f7f6acef1a77ed4ed7e95b8`，保留其他任务已上线改动。本轮只新增release/recovery-20261203的云复核/组装/演练/核验脚本与审核JSON、日志、报告，更新维护手册、报告/计划入口和两交接；没有产品改动，以skip-ci提交推两分支，最终文档HEAD用git核对。
+- **发布与生产写入**：生产 `/root/apps/studytracker` HEAD `a39e9c1b78f34f6b2e27677b566aab8570cf188d` 是其他任务此前部署；本轮无新部署/重启/schema/环境修改，小程序未改未上传提审发布。746条按146书短事务只写usage_pattern_glosses_json，0冲突/invalid，repeat为0变更/746 unchanged。本轮旧字段SHA前后均b53581c00b9f324838317abb4329f1afbad110fd7c5cf4ecd2f61327becf313b；与上轮cf5494…的期间差异未归因，不覆盖其他人的更新。原12,593条和新增746条累计来源/值/展示全部匹配，无清单外写入。服务59/59通过，active/running、NRestarts0、1worker/gthread6/5002。
+- **验证与命令**：实施树使用 `/Users/zhouxin/Desktop/studytracker/.venv/bin/python`：`-m unittest tests.test_vocabulary_collocation_glosses -q` 9通过（既有sqlite ResourceWarning保留）；`docs/reviews/vocabulary-collocation-zh-20261202/release/recovery-20261203/test_recheck.py -q` 3通过；同目录rehearse.py导入/幂等/回滚746全过，verify.py累计13,339逐条全过。`docs/reviews/vocabulary-collocation-zh-20261202/release/verify_release.py --head a39e9c1b78f34f6b2e27677b566aab8570cf188d --samples`59通过。定向ruff/black/diff通过。未重跑产品未变的整套CI/浏览器，未验真实学生答题/教师UI。
+- **归档/回滚**：本轮journal SHA `ec6aff87a55593f7b4a9d3f87e2313bbd9e372a40acf1e896158980dbaafd1ed`，与来源/候选/校准/失败/拆批记录保留本机忽略tmp/collocation-recovery-20261203，缓存压缩包/journal/manifest/待办已在服务器私有 `/root/backups/collocation-zh-20261203/recovery-20261203/`，0700/0600与SHA已核验。先前备份与journal不覆盖；条件回滚仅本轮746新列值。凭据留服务器；不记录金额/支付资料/学生隐私。云请求已退出，本轮无临时.venv或本地服务。
+- **原资料树**：`/Users/zhouxin/Desktop/studytracker` / main@`6ded77d24586327ad94e151e172ae4811b4a2eed`，既有8M/27顶层U/0staged保留，包含并行助教跟进方案；只增量镜像两交接，其他6M SHA不变，不pull或覆盖。旧树仍无本轮产品代码，本机交接镜像不等于其Git已更新。
+- **下一步**：查看 `docs/reviews/vocabulary-collocation-zh-20261202/release/recovery-20261203/README.md` 与 remaining-exceptions.json。自动生成已恢复，不重复充值排障或全量跑批；教师核查353条，英文修改另审出题/任务影响。两树交接同步；本轮无未提交产品，文档/证据已随skip-ci远端同步，原始缓存仅本机与服务器私有备份可取。
+
 ## 2026-12-03 — 表格批量布置已下线；今日处理三处修复已部署，生产只读核验通过
 
 - **需求**：用户请 Claude 评估 Codex 新增的「今日处理」（每日处理台，`dba2a988`）是否可行，并去掉表格批量布置页面和功能。

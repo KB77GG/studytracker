@@ -1,0 +1,3179 @@
+[
+  {
+    "id": 356,
+    "book_id": 2,
+    "word": "clay",
+    "usage_pattern": "moldable clay, pottery made from clay, wet/dry clay",
+    "source_sha256": "31f53958d6c237f80185c4129e9ba97134de5c7279484ef93d53999ed00ee660",
+    "status": "source_issue",
+    "reason": "原文'pottery made from clay'意为'由黏土制成的陶器'，候选译文漏译核心词'陶器'，仅译'可塑黏土'也不够精准。"
+  },
+  {
+    "id": 406,
+    "book_id": 2,
+    "word": "English",
+    "usage_pattern": "speak English; English literature/culture",
+    "source_sha256": "7c1e3b690606823951f57506bb45e9308b12c05700cef480c7002136f6cef307",
+    "status": "source_issue",
+    "reason": "原文“English literature/culture”指“英语文学/文化”，候选译文“英国文学/文化”缩小了范围（English不等于British），存在语义偏差。"
+  },
+  {
+    "id": 408,
+    "book_id": 2,
+    "word": "entrance",
+    "usage_pattern": "main/exit entrance; entrance fee",
+    "source_sha256": "a3a4fa540260f0e059aa0dcd9ccbf19d43c944118a73ed4b60f7bba386c2e557",
+    "status": "source_issue",
+    "reason": "原文'main/exit entrance'中'exit entrance'搭配矛盾且不地道（出口应为exit），不能简单合并翻译，属原文错误。"
+  },
+  {
+    "id": 481,
+    "book_id": 2,
+    "word": "interview",
+    "usage_pattern": "job interview; conduct/interview someone; be interviewed for",
+    "source_sha256": "38b582c7daecb7eef10234bbd040d4696492d174985a4732c5ed89741e7cfb20",
+    "status": "source_issue",
+    "reason": "conduct/interview someone中conduct为及物动词需接名词宾语，不能直接接someone，搭配错误。"
+  },
+  {
+    "id": 521,
+    "book_id": 2,
+    "word": "media",
+    "usage_pattern": "the media; social/media coverage",
+    "source_sha256": "4f3614ecdd8b486a0c59fac613dc352268ba5828edbb945fca8d34ea88094865",
+    "status": "source_issue",
+    "reason": "social/media coverage中social与media并列修饰coverage不合逻辑，social coverage非固定搭配，疑为social media之误。"
+  },
+  {
+    "id": 530,
+    "book_id": 2,
+    "word": "minerals",
+    "usage_pattern": "essential/mineral content; rich in minerals",
+    "source_sha256": "3037ad519e20fb6d82a47db7887217d589c8dca11f2518f2394626b544afc767",
+    "status": "source_issue",
+    "reason": "essential/mineral content中essential content（必需含量）搭配不当，通常指essential minerals（必需矿物质）。"
+  },
+  {
+    "id": 545,
+    "book_id": 2,
+    "word": "nature",
+    "usage_pattern": "human/natural nature; in nature; laws of nature",
+    "source_sha256": "f46b4bfa344c643bddd172243bb3d55afdb5b9cb686e31e9608c66f4a331bb58",
+    "status": "source_issue",
+    "reason": "natural nature不地道，中文不能改成自然本性掩盖原文。"
+  },
+  {
+    "id": 549,
+    "book_id": 2,
+    "word": "network",
+    "usage_pattern": "social/computer/network infrastructure; build/expand a network",
+    "source_sha256": "b2e15742065259cf5ce75312186c1060c5daa6301abaa7c2f31ebff8ab602622",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'social/computer/network infrastructure'斜杠展开逻辑错误，social infrastructure与computer infrastructure并非network infrastructure的变体，无法合并翻译。"
+  },
+  {
+    "id": 556,
+    "book_id": 2,
+    "word": "numbers",
+    "usage_pattern": "do numbers; phone numbers; basic numbers",
+    "source_sha256": "b20f5efee1ecf3ba77ef70d03ee9f9386ebc56513ac54d56f89db87f89694938",
+    "status": "source_issue",
+    "reason": "do numbers语境不明，不能可靠确定为做算术。"
+  },
+  {
+    "id": 582,
+    "book_id": 2,
+    "word": "perfume",
+    "usage_pattern": "wear/perfume with perfume; the perfume of flowers",
+    "source_sha256": "fc81f9ebfd4f233582c14450bfb42f2a87a6340900f51aed43a40ea75c274675",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'wear/perfume with perfume'中'perfume with perfume'搭配不地道且语义重复，疑似错误，不能强行翻译。"
+  },
+  {
+    "id": 676,
+    "book_id": 3,
+    "word": "soil",
+    "usage_pattern": "fertile soil; soil erosion; rich in nutrients",
+    "source_sha256": "274e2a0d62b35834b6a1b455dd4d930e0fb729fcb1a61b69bb7ae7dbb2004e5b",
+    "status": "source_issue",
+    "reason": "soil erosion专指“土壤侵蚀”，译为“水土流失”不准确且范围不同。"
+  },
+  {
+    "id": 996,
+    "book_id": 4,
+    "word": "Judo",
+    "usage_pattern": "practice/play Judo；martial art from Japan",
+    "source_sha256": "ce92fdef949f7211eb89d1109681bf102aaf09219badc9c2067fb96554f4421f",
+    "status": "source_issue",
+    "reason": "play Judo搭配不地道，柔道通常用practice/do，不应通过翻译掩盖错误。"
+  },
+  {
+    "id": 1066,
+    "book_id": 4,
+    "word": "planet",
+    "usage_pattern": "a distant/exoplanet; planets orbit the sun",
+    "source_sha256": "4054fa74165e5e03a596e371864f77e19afecf8cb5b971e4a476ab6627b96001",
+    "status": "source_issue",
+    "reason": "a distant/exoplanet的斜杠结构不规范，待核原文。"
+  },
+  {
+    "id": 1079,
+    "book_id": 4,
+    "word": "prepared",
+    "usage_pattern": "be well/prepared for; prepared food/meals",
+    "source_sha256": "2710e67eef6d79cf4899e7b78432f403a4b6f08a086433fc60046823c1b01353",
+    "status": "source_issue",
+    "reason": "be well/prepared for展开后结构不成立，不能脑补为be well prepared for。"
+  },
+  {
+    "id": 1165,
+    "book_id": 4,
+    "word": "total",
+    "usage_pattern": "total amount/cost; total to + number; in total",
+    "source_sha256": "bea74673d25390b0f0d53f1055567bb7188b6f664cd4a80e1a0dce4f2575e4af",
+    "status": "source_issue",
+    "reason": "total to + number 搭配错误，应为 total + noun 或 amount to + number。"
+  },
+  {
+    "id": 1178,
+    "book_id": 4,
+    "word": "typing",
+    "usage_pattern": "typing speed; typing skills; be typical of (not from 'typing')",
+    "source_sha256": "a58f1096cad20cb7f8496d69d9a1788ef503759f90221d7b98b3a6dcb0f4bb66",
+    "status": "source_issue",
+    "reason": "be typical of 属于 typical 而非 typing，属录入错误。"
+  },
+  {
+    "id": 1191,
+    "book_id": 4,
+    "word": "wheelchair",
+    "usage_pattern": "use/sit in/a wheelchair-accessible building",
+    "source_sha256": "a28fa925e25f373c7680577eaf3062f6ff47a1cccea249280cb22bdfbb47542f",
+    "status": "source_issue",
+    "reason": "use/sit in a wheelchair 与 wheelchair-accessible building 结构不同，强行并列导致语义混乱。"
+  },
+  {
+    "id": 1222,
+    "book_id": 4,
+    "word": "port",
+    "usage_pattern": "enter/leave a port; busy/seaport",
+    "source_sha256": "cfecf925b2e2c0e9ed788afe398e6cf038f72ffb8a98aacfed6b474f755de155",
+    "status": "source_issue",
+    "reason": "busy/seaport斜杠展开不成立，busy seaport非固定搭配且语义冗余。"
+  },
+  {
+    "id": 1271,
+    "book_id": 5,
+    "word": "cities",
+    "usage_pattern": "major cities; cities around the world; urban cities",
+    "source_sha256": "d758ca6c5cc7c6a109e8827cd1ba4177334f1da060e7e0cb12ed493717d7b505",
+    "status": "source_issue",
+    "reason": "urban cities搭配不当，city本身含城市意，属语义重复。"
+  },
+  {
+    "id": 1292,
+    "book_id": 5,
+    "word": "customer",
+    "usage_pattern": "regular/customer service/satisfy customers",
+    "source_sha256": "e580e9b6bfe9bb52015cf9a7b2a31ab6468c7f358ea8384320ca6af0afff86d1",
+    "status": "source_issue",
+    "reason": "regular/customer service斜杠展开不成立，regular customer service非地道搭配。"
+  },
+  {
+    "id": 1308,
+    "book_id": 5,
+    "word": "eyes",
+    "usage_pattern": "keep one's eyes on; with eyes wide open; catch someone's eyes",
+    "source_sha256": "4bc5e7d9396a4fd05fc4f810c2b13e10e51fa91601c6b474105e0c166c9e6e5e",
+    "status": "source_issue",
+    "reason": "catch someone's eyes非地道搭配，应为catch someone's eye（单数）。原文错误，不能按复数翻译。"
+  },
+  {
+    "id": 1327,
+    "book_id": 5,
+    "word": "growth",
+    "usage_pattern": "economic/population/plant growth",
+    "source_sha256": "555ab79e7f00a2d6dfdd96a9a0312a18af8d5647ba60689fe19ffdb382acfe07",
+    "status": "source_issue",
+    "reason": "plant growth应译为植物生长，candidate误译为植物增长。"
+  },
+  {
+    "id": 1449,
+    "book_id": 5,
+    "word": "workbooks",
+    "usage_pattern": "math/workbook; complete a workbook",
+    "source_sha256": "7f9861e7274b7f78a784a239f504d8b23fefec27475078bfb3078eb882b88406",
+    "status": "source_issue",
+    "reason": "math/workbook斜杠展开不成立，math workbook非地道搭配，应为math workbook或workbook for math。"
+  },
+  {
+    "id": 1463,
+    "book_id": 5,
+    "word": "community",
+    "usage_pattern": "local/global community; scientific/business community",
+    "source_sha256": "87f8abb4365cedb2cee37383cad9aae7486c0ed01e2f2079c984d3115529919c",
+    "status": "source_issue",
+    "reason": "global community译为“国际社会”不准确，应为“全球社区”或“全球界”，丢失原义。"
+  },
+  {
+    "id": 1498,
+    "book_id": 5,
+    "word": "rainbow",
+    "usage_pattern": "see/appear after rain; a symbol of hope",
+    "source_sha256": "11eeb86c6161fcef3c571e7a4f6bb1f5082619d50096dc5933d26ba81c0fcf5e",
+    "status": "source_issue",
+    "reason": "see/appear after rain中see的宾语缺失，不宜只译appear。"
+  },
+  {
+    "id": 1575,
+    "book_id": 6,
+    "word": "assessed",
+    "usage_pattern": "be assessed as/to be...; assessed for tax/purpose",
+    "source_sha256": "6a572a9cc6632c662aceae8d9cdfb5ec839115772fc6d4e9487d4dfdf2e38f43",
+    "status": "source_issue",
+    "reason": "assessed for tax/purpose中for purpose结构需核查。"
+  },
+  {
+    "id": 1595,
+    "book_id": 6,
+    "word": "contact",
+    "usage_pattern": "make/contact someone by phone/email; be in contact with",
+    "source_sha256": "2c97279b5329f5300660e6a51b4006e18f96ff281069dbccb35f067c13f9143a",
+    "status": "source_issue",
+    "reason": "原文'make/contact someone'结构错误，make contact需加with，不能直接接someone。"
+  },
+  {
+    "id": 1640,
+    "book_id": 6,
+    "word": "gene",
+    "usage_pattern": "a gene for (a trait); genetic genes",
+    "source_sha256": "ba997a7701996ff96a44d0c23fad707e3b7f77ce1fb6ba877eb96c059d880441",
+    "status": "source_issue",
+    "reason": "原文'genetic genes'语义冗余且不地道，genes本身即指遗传基因。"
+  },
+  {
+    "id": 1693,
+    "book_id": 6,
+    "word": "predictable",
+    "usage_pattern": "highly/predictably predictable; outcome is predictable",
+    "source_sha256": "be16a5ff31b96b5274d3492922957fb84854406873a76cd466e0a43dbfd60f3f",
+    "status": "source_issue",
+    "reason": "highly/predictably predictable中predictably predictable语义冗余且不地道，属搭配错误。"
+  },
+  {
+    "id": 1703,
+    "book_id": 6,
+    "word": "regional",
+    "usage_pattern": "regional differences/economy/government",
+    "source_sha256": "3345455cb5cf65cd7d29a3bc77fd66baa0a397e77439c505afecb357c4db3509",
+    "status": "source_issue",
+    "reason": "原文regional government指“地区政府”，候选译“地方政府”虽意近但丢失了regional的直译对应，且与前两项结构不一致，建议改为“地区差异/地区经济/地区政府”。"
+  },
+  {
+    "id": 1707,
+    "book_id": 6,
+    "word": "responsibility",
+    "usage_pattern": "take/have/bear responsibility (for something); sense of responsibility",
+    "source_sha256": "62b64c6717f5c870b3eab3f3d629fe7170c26c7853008f8dd5c5be5ec167ba26",
+    "status": "source_issue",
+    "reason": "候选译文“承担/负有/承担责任”中“承担责任”重复出现，且括号内翻译略显生硬。优化为更简洁的动宾搭配。"
+  },
+  {
+    "id": 1729,
+    "book_id": 6,
+    "word": "telegraph",
+    "usage_pattern": "send/receive a telegraph; telegraph a message",
+    "source_sha256": "a608dec45b40d414e7b9a2976ac1cd6fdbedf9280e6bcdbcb22fa1956a376bb1",
+    "status": "source_issue",
+    "reason": "send/receive a telegraph可能混淆telegraph与telegram，待原文核查。"
+  },
+  {
+    "id": 1757,
+    "book_id": 6,
+    "word": "president",
+    "usage_pattern": "the president of [a country/company/university]",
+    "source_sha256": "0540b95bbad3a9a9d2bf5c956397a9036345009ddcd2dc8f513c93808fa4662c",
+    "status": "source_issue",
+    "reason": "中文将president统一译为“总统”不当，公司/大学负责人不应称总统。"
+  },
+  {
+    "id": 1807,
+    "book_id": 6,
+    "word": "accountants",
+    "usage_pattern": "hire/accountants prepare tax returns; certified/public accountants",
+    "source_sha256": "8fd540b7bcd7b6c67a5a16b580d24287c8c021c7ac5681b7eda6ed0629188fa6",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'hire/accountants prepare...'斜杠连接从句与动词，结构混乱且非地道搭配，无法确定确切所指。"
+  },
+  {
+    "id": 1910,
+    "book_id": 6,
+    "word": "mixer",
+    "usage_pattern": "kitchen mixer; social mixer",
+    "source_sha256": "29c2175893a54a6ed0d9d7d609538e6ce4bc68a69aa71039e9d62a4199539f62",
+    "status": "source_issue",
+    "reason": "social mixer指善于交际的人，而非社交聚会，原译文错误。"
+  },
+  {
+    "id": 1933,
+    "book_id": 6,
+    "word": "peanuts",
+    "usage_pattern": "peanut butter; salted peanuts; go nuts for peanuts (fig.)",
+    "source_sha256": "28f2b33de6fec09836231d883dd57bd560c9a7f7004231ff15d4e94096e6b12d",
+    "status": "source_issue",
+    "reason": "go nuts for peanuts是习语，意为“对某事极度热衷”，非字面“对花生着迷”。"
+  },
+  {
+    "id": 2002,
+    "book_id": 7,
+    "word": "bases",
+    "usage_pattern": "scientific bases; military bases; data bases",
+    "source_sha256": "b71f8a03b888ce1771ae3c60fffe226d976369352c67b894c1b28fb5acad7ba4",
+    "status": "source_issue",
+    "reason": "“data bases”拼写错误，标准写法为“databases”，且中文“数据库”未体现复数。"
+  },
+  {
+    "id": 2009,
+    "book_id": 7,
+    "word": "beats",
+    "usage_pattern": "heart beats; music beats; beats the record",
+    "source_sha256": "559358042f156a47a7143e97c2d2baf5f4280b9c5e404cf202c94f9f19fa5e9c",
+    "status": "source_issue",
+    "reason": "heart beats是主谓结构“心脏跳动”，非名词“心跳(heartbeats)”。"
+  },
+  {
+    "id": 2040,
+    "book_id": 7,
+    "word": "building",
+    "usage_pattern": "commercial/residential building; under construction/building",
+    "source_sha256": "1d98e2096759b20bbb2204450982caa5a2022e8857746addb28703ce98890186",
+    "status": "source_issue",
+    "reason": "under building不能直接当作under construction的同义搭配。"
+  },
+  {
+    "id": 2044,
+    "book_id": 7,
+    "word": "bus",
+    "usage_pattern": "take/catch/get on a bus; school/bus stop",
+    "source_sha256": "95790ad4df07bde28f2cf17da3cc5a0869b2e995a9eb4bbf588a8589f0ad04b5",
+    "status": "source_issue",
+    "reason": "“school/bus stop”结构歧义，若指校车应为school bus，此处搭配不地道或表述不清。"
+  },
+  {
+    "id": 2086,
+    "book_id": 8,
+    "word": "check",
+    "usage_pattern": "check your email; check into a hotel; under check; travel/traveler's check",
+    "source_sha256": "ca2b2caa5fdf65f50cb72f87e76d8ce3738511a08a6c106565ced9deb48d8d4f",
+    "status": "source_issue",
+    "reason": "under check不是地道英语搭配，应标source_issue而非强行翻译。"
+  },
+  {
+    "id": 2121,
+    "book_id": 8,
+    "word": "companion",
+    "usage_pattern": "traveling/companionship with a companion",
+    "source_sha256": "062e196574d6e115f6d639ffbff4977dce34f8ca527c5bc6055be13e76982114",
+    "status": "source_issue",
+    "reason": "traveling with a companion合理，但companionship with a companion语义冗余且不自然。"
+  },
+  {
+    "id": 2129,
+    "book_id": 8,
+    "word": "conferences",
+    "usage_pattern": "academic/professional conferences; attend/convene/held conferences",
+    "source_sha256": "a0cd323a46e676667d641964888c3bda9ec3c0fca472c71b7b61cdd7daefd155",
+    "status": "source_issue",
+    "reason": "“held conferences”是过去分词短语，不能与动词原形attend/convene并列作为谓语搭配示例。"
+  },
+  {
+    "id": 2132,
+    "book_id": 8,
+    "word": "congestion",
+    "usage_pattern": "traffic congestion; nasal/congestion in the lungs",
+    "source_sha256": "2e9e47fc77e64b1ebcb6e263fcd0a307c5861b71c89a4a3f1b09c8859449332a",
+    "status": "source_issue",
+    "reason": "nasal/congestion in the lungs斜杠展开不成立，nasal不能独立作名词与in the lungs并列，应改为nasal congestion/congestion in the lungs。"
+  },
+  {
+    "id": 2140,
+    "book_id": 8,
+    "word": "contact",
+    "usage_pattern": "make/contact someone; physical contact; be in contact with",
+    "source_sha256": "9e6f6874384d439cd39b42674754b716f174938e380b6b2b7ed793cecee39c69",
+    "status": "source_issue",
+    "reason": "make/contact someone中make someone搭配不完整且非固定用法，make contact with someone才是正确搭配，此处无法确定原意。"
+  },
+  {
+    "id": 2172,
+    "book_id": 8,
+    "word": "crop",
+    "usage_pattern": "crop yield; crop hair; crop fields",
+    "source_sha256": "c59e3c677cf90ba67c746577e6e0956ecff5c1592914d8279fff276ba00ed258",
+    "status": "source_issue",
+    "reason": "crop fields搭配不地道，crop作动词意为修剪或收割，但fields通常不与crop直接搭配表示收割，应用harvest crops。"
+  },
+  {
+    "id": 2174,
+    "book_id": 8,
+    "word": "culture",
+    "usage_pattern": "popular culture; corporate culture; culture bacteria",
+    "source_sha256": "a3637e645389bd64dd4dcd20e298f285abba788f9d5067d0b615f09a637fba4a",
+    "status": "source_issue",
+    "reason": "culture bacteria语法错误，culture作动词时宾语前需有冠词或复数，且此处应为动名词culturing bacteria或不定式to culture bacteria。"
+  },
+  {
+    "id": 2178,
+    "book_id": 8,
+    "word": "customer",
+    "usage_pattern": "regular/customer service; attract new customers",
+    "source_sha256": "9ad895fb189b93ea8cc636bb00d4ae9c40fcf9b030eb54ed3ebfd88b3a737736",
+    "status": "source_issue",
+    "reason": "regular/customer service中regular不能独立与service搭配构成常用短语，regular customer是常客，customer service是客服，斜杠逻辑混乱。"
+  },
+  {
+    "id": 2186,
+    "book_id": 8,
+    "word": "day",
+    "usage_pattern": "by day, in the day, these days, one day",
+    "source_sha256": "b972b422b8ebab9953b652644d4e28f88fd6d527716a429fb3ed27ce1bf33dac",
+    "status": "source_issue",
+    "reason": "in the day搭配不地道，通常用during the day或in the daytime，in the day极少单独使用且语义模糊。"
+  },
+  {
+    "id": 2239,
+    "book_id": 9,
+    "word": "draw",
+    "usage_pattern": "draw attention / draw a conclusion / draw water from a well",
+    "source_sha256": "5c7487399c63dc71eb042be644d6b92c23eb8f58143bf721f3145cdede97366d",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；译文准确对应原文三个短语，简洁得体。"
+  },
+  {
+    "id": 2278,
+    "book_id": 9,
+    "word": "evidence",
+    "usage_pattern": "evidence of...；present/circumstantial evidence",
+    "source_sha256": "3198c007fe234c72357f5b04ecfe1fe1bd59841e898b88f82344779c8475b0c7",
+    "status": "source_issue",
+    "reason": "circumstantial evidence译为“间接证据”或“旁证”，candidate译“直接/间接”错误，direct evidence才是直接证据。"
+  },
+  {
+    "id": 2316,
+    "book_id": 10,
+    "word": "fellowship",
+    "usage_pattern": "academic fellowship / sense of fellowship / fellowship program",
+    "source_sha256": "d8adf5d29dcbaaef414ede5247bf9c8935ede6fd3bb86eebc061d15b072fe792",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；译文准确对应fellowship在学术和社交语境下的含义。"
+  },
+  {
+    "id": 2364,
+    "book_id": 10,
+    "word": "gold",
+    "usage_pattern": "gold medal / gold jewelry / golden opportunity",
+    "source_sha256": "17eaccb0423bae32cd18a41b863ba42cc12ebf5db64f3291174e16fd7ad07094",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；译文准确，golden opportunity译为黄金机会或良机均可。"
+  },
+  {
+    "id": 2398,
+    "book_id": 10,
+    "word": "heroine",
+    "usage_pattern": "tragic heroine; literary heroine",
+    "source_sha256": "2aeb737ff0b6df732fa6c12a41572bdde78863181904a95afa2a897346958e8a",
+    "status": "source_issue",
+    "reason": "heroine含女英雄义，译文仅译女主角，丢失常见义项。"
+  },
+  {
+    "id": 2412,
+    "book_id": 10,
+    "word": "households",
+    "usage_pattern": "average/households income; households with children",
+    "source_sha256": "0d98cf0ca27144317cb11a3cea6d0bae008d59363c843ff59ce7ec954687d4de",
+    "status": "source_issue",
+    "reason": "原文average/households income中households为复数名词，不能直接修饰income，应为average household income。"
+  },
+  {
+    "id": 2672,
+    "book_id": 13,
+    "word": "potteries",
+    "usage_pattern": "collect/display potteries；ancient/local potteries",
+    "source_sha256": "2a7dbe7ea132d8e6d9fb20b1636d673e3031a1b8ea0db578668c21d104020d95",
+    "status": "source_issue",
+    "reason": "potteries通常指陶器厂或产区，作“陶器”总称时多用pottery，此处搭配不地道。"
+  },
+  {
+    "id": 2736,
+    "book_id": 13,
+    "word": "refuge",
+    "usage_pattern": "seek/take refuge; refugee camp; place of refuge",
+    "source_sha256": "72e43bc29ae10ff4243fdde5b1d6343ec99d787a996247042d2ce3f00e7bdeee",
+    "status": "source_issue",
+    "reason": "refugee camp意为“难民营”，与headword refuge（避难所）词形不同，属派生词示例但非refuge的搭配，且candidate漏译camp的“营”。"
+  },
+  {
+    "id": 2747,
+    "book_id": 13,
+    "word": "rent",
+    "usage_pattern": "pay rent; rental income; tear/rent a garment",
+    "source_sha256": "e1457a3c571b586d0d67c34f3f20bdada9ddeedd57528f0f82dc0454da9a1eac",
+    "status": "source_issue",
+    "reason": "rental income含rental而非rent，属派生词；tear/rent a garment中rent作动词“撕裂”极罕见且古旧，现代英语几乎不用，搭配不地道。"
+  },
+  {
+    "id": 2832,
+    "book_id": 14,
+    "word": "shoplifters",
+    "usage_pattern": "catch/shoplifters；shoplifters steal from stores",
+    "source_sha256": "3e9dfb1436cbe092fe752ed3afde6e87e197be9f15c1219ee20b99a225f17b01",
+    "status": "source_issue",
+    "reason": "catch/shoplifters搭配错误，动词catch后缺介词或冠词，不能直接接复数名词表泛指抓获。"
+  },
+  {
+    "id": 2853,
+    "book_id": 14,
+    "word": "Sleeping",
+    "usage_pattern": "during sleeping; sleeping bag/pill; light/heavy sleeping",
+    "source_sha256": "4c4f970157565a4b559d928443b2d3e4bbc5f8beda6eee04a655f88f09316960",
+    "status": "source_issue",
+    "reason": "during sleeping表达不地道，通常用during sleep；sleeping pill是安眠药，pill未体现复数或泛指。"
+  },
+  {
+    "id": 2874,
+    "book_id": 14,
+    "word": "sportsman",
+    "usage_pattern": "a true sportsman; amateur sportsman; sportsman spirit",
+    "source_sha256": "e3ccf3004849d7c394a5783fef9ecd11da3fcd9be66119ccd541dea1b06dc31f",
+    "status": "source_issue",
+    "reason": "sportsman spirit搭配不地道，通常为sportsmanship；sportsman指男运动员或体育家。"
+  },
+  {
+    "id": 2889,
+    "book_id": 14,
+    "word": "steam",
+    "usage_pattern": "steam from a kettle; steam vegetables; under pressure and steam",
+    "source_sha256": "8a5b13ba1bf39c4af49e5294994c5faa7d86dd4cdace32ce5af101af1fa872e9",
+    "status": "source_issue",
+    "reason": "under pressure and steam不是固定搭配，语义不明，可能是对under pressure的误扩或生造。"
+  },
+  {
+    "id": 2996,
+    "book_id": 15,
+    "word": "trolley",
+    "usage_pattern": "shopping trolley；trolley bus；get on/off a trolley",
+    "source_sha256": "170bf07db52db1b01ff9826700df2bdc8c1313a49645fbf79c80c2c17ebe1d6f",
+    "status": "source_issue",
+    "reason": "原文trolley bus意为有轨电车，候选译文无轨电车错误；get on/off a trolley中trolley指手推车时不能用上下车，指电车时才可用，原文未区分导致译文歧义且部分错误。"
+  },
+  {
+    "id": 3021,
+    "book_id": 15,
+    "word": "view",
+    "usage_pattern": "in my view; scenic/view from the window; view as evidence",
+    "source_sha256": "50c15cb10c0f7304dd730907d0989e43a46c79120f50ebadedfa48a2331a47ce",
+    "status": "source_issue",
+    "reason": "scenic/view from the window斜杠展开后缺中心词，待核查。"
+  },
+  {
+    "id": 3124,
+    "book_id": 16,
+    "word": "commonsense",
+    "usage_pattern": "commonsense solution / use commonsense",
+    "source_sha256": "43678c9e2cca35875e001fbf4cbaf783c54222bece3c90a85e7537f52fd38c5e",
+    "status": "source_issue",
+    "reason": "原文commonsense应为两个词common sense，属拼写错误。"
+  },
+  {
+    "id": 3243,
+    "book_id": 17,
+    "word": "mid",
+    "usage_pattern": "mid-20th century / mid-term / in the mid of (less common; usually 'in the middle of')",
+    "source_sha256": "fac03862272c4c9f6fef066634acbb793064e000c0cc3b848554c01ebcb7418e",
+    "status": "source_issue",
+    "reason": "原文'in the mid of'语法错误且非地道搭配，属source_issue。"
+  },
+  {
+    "id": 3263,
+    "book_id": 17,
+    "word": "optic",
+    "usage_pattern": "optic nerve, optic fiber, optic illusion",
+    "source_sha256": "592a74c5f39a745bb856e95a3071c8a7cb69eb2251acddd8ea05dfc9e47dd9bb",
+    "status": "source_issue",
+    "reason": "原文optic illusion搭配不地道，标准说法为optical illusion。"
+  },
+  {
+    "id": 3335,
+    "book_id": 18,
+    "word": "sick",
+    "usage_pattern": "feel sick / be sick (UK: vomit; US: ill)",
+    "source_sha256": "5d5cdebd449c0f8d0d40a13d95ad5bab4839c813a933c368b908d7944ec32f53",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文括号未闭合，且US: ill表述有误（sick在美语中通常指ill而非vomit）。"
+  },
+  {
+    "id": 3410,
+    "book_id": 19,
+    "word": "physically",
+    "usage_pattern": "physically demanding/impossible; physically present; physically fit",
+    "source_sha256": "dd4e026c724d1c1a394191990c9fc3c4e55516b2a090b2919c6c34ef743b6e9b",
+    "status": "source_issue",
+    "reason": "physically impossible意为“物理上不可能”，候选译“身体上不可能”错误，属语义误译。"
+  },
+  {
+    "id": 3433,
+    "book_id": 20,
+    "word": "accountants",
+    "usage_pattern": "hire/accountants prepare financial statements",
+    "source_sha256": "fc6bdda0d934d99f5125eadb085089102047b59a13d883680b0135f33567a3b4",
+    "status": "source_issue",
+    "reason": "hire/accountants prepare financial statements的斜杠连接结构不成立。"
+  },
+  {
+    "id": 3494,
+    "book_id": 20,
+    "word": "baked earth",
+    "usage_pattern": "title of a book or literary work",
+    "source_sha256": "cc039da9912c600b8b869edef387e51147c7ac60a45a0594df6ee3f4795452ff",
+    "status": "source_issue",
+    "reason": "baked earth的补充仅称其为书名，来源用途缺乏可核实语境。"
+  },
+  {
+    "id": 3569,
+    "book_id": 21,
+    "word": "cassette recorders",
+    "usage_pattern": "use/play cassette recorders; old-fashioned cassette recorders",
+    "source_sha256": "6a30ce37bc1e55dc155a589b3a22d64d247b8759afa6da17a498c43a9f454dc5",
+    "status": "source_issue",
+    "reason": "play cassette recorders搭配不清，不能用中文补成播放录音。"
+  },
+  {
+    "id": 3691,
+    "book_id": 22,
+    "word": "details",
+    "usage_pattern": "as a noun: go into details / provide details；as a verb: detail how/what...",
+    "source_sha256": "c051e6b65c5e178fecbdca7078b6e1effa29d292fd9a3bffd74afca2137bdf04",
+    "status": "source_issue",
+    "reason": "原文'as a verb: detail how/what...'中detail作动词时后接宾语从句，但how/what...为占位符未展开，且candidate_zh未翻译完整结构，属不完整表达。"
+  },
+  {
+    "id": 3724,
+    "book_id": 22,
+    "word": "disputes",
+    "usage_pattern": "resolve/settle/international disputes; legal/disputes over resources",
+    "source_sha256": "0faa6ea76ef0c6145c24090801b2bc6d93537c7c00515cbc0d60f3c3fc04db72",
+    "status": "source_issue",
+    "reason": "原文'resolve/settle/international disputes'中international是形容词修饰disputes，与动词resolve/settle并列不合逻辑；'legal/disputes over resources'中legal修饰disputes，斜杠位置易误导，应明确修饰关系。"
+  },
+  {
+    "id": 3744,
+    "book_id": 22,
+    "word": "electronic director",
+    "usage_pattern": "used in navigation or automation contexts",
+    "source_sha256": "942362b9ed5fa0e27319b726c93cf2fe94664c1a5ae3a738e43c33d839f03f1b",
+    "status": "source_issue",
+    "reason": "display_word 'electronic director' 极大概率为 'electronic directory' (电子目录) 或 'GPS navigator' 等误拼，director意为导演或主管，与navigation语境不符，属明显用词错误。"
+  },
+  {
+    "id": 3751,
+    "book_id": 22,
+    "word": "email address",
+    "usage_pattern": "provide/share your email address; valid/email address required",
+    "source_sha256": "ceb9dcd55b0f9c35b84e111694767162862237dc81b0c98b83616b10a992abad",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'valid/email address required'中斜杠连接形容词与名词短语，结构混乱且语义不明，无法确定是'valid email address'还是其他组合。"
+  },
+  {
+    "id": 3774,
+    "book_id": 23,
+    "word": "experimental for construction",
+    "usage_pattern": "experimental for construction (typically modifies a material or method)",
+    "source_sha256": "645a295d5bc8795637ad7cda1df43c361c237c9614352742e78f1c0558528e6c",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'experimental for construction'搭配极不地道，通常说'experimental construction materials/methods'，此处修饰关系不清。"
+  },
+  {
+    "id": 3777,
+    "book_id": 23,
+    "word": "express train",
+    "usage_pattern": "take/catch/an express train",
+    "source_sha256": "3b3455d02fb5f8b4db57fc377e09e5feee97ec65555488a7da31fa4917725988",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'take/catch/an express train'中'an'为冠词而非动词变体，斜杠用法错误，导致无法按规则展开翻译。"
+  },
+  {
+    "id": 3786,
+    "book_id": 23,
+    "word": "eye contacts",
+    "usage_pattern": "make/avoid eye contact(s)",
+    "source_sha256": "72ed7b070873578c26479d2f9affb856685602ad25f661e301385817d6aa4699",
+    "status": "source_issue",
+    "reason": "display_word 'eye contacts' 错误，固定搭配为不可数名词 'eye contact'，无复数形式contacts（除非指联系人）。原文phrases中 'eye contact(s)' 已暗示不确定性，但主词条错误。"
+  },
+  {
+    "id": 3954,
+    "book_id": 24,
+    "word": "history of school",
+    "usage_pattern": "study / research the history of school",
+    "source_sha256": "db1da0eb3b12a2839626405ff710c83ff60728bb7831d96aad2f5753dc707c06",
+    "status": "source_issue",
+    "reason": "the history of school语境与冠词需核查。"
+  },
+  {
+    "id": 3959,
+    "book_id": 24,
+    "word": "hothouse effect",
+    "usage_pattern": "contribute to / mitigate the greenhouse effect",
+    "source_sha256": "db56e24d9c19b8a7b4affdcf99dcfb126f525d7e32d737c42b6dca84c00e9db8",
+    "status": "source_issue",
+    "reason": "display_word“hothouse effect”与短语中“greenhouse effect”不一致，属术语错误。"
+  },
+  {
+    "id": 3975,
+    "book_id": 25,
+    "word": "in visible view",
+    "usage_pattern": "keep something in visible view",
+    "source_sha256": "6ef628d1076b202af79167d717dba240b4366a0d68a2d96984076470d959dcd8",
+    "status": "source_issue",
+    "reason": "in visible view不是常见地道搭配，待核原文。"
+  },
+  {
+    "id": 3978,
+    "book_id": 25,
+    "word": "in chemistry lab",
+    "usage_pattern": "work/conduct experiments in chemistry lab",
+    "source_sha256": "d31f68dd36295f5134797154a9c02a9572dfecb81a69ba6ded58d1d3f4283ab9",
+    "status": "source_issue",
+    "reason": "in chemistry lab缺少冠词，待修原文。"
+  },
+  {
+    "id": 3997,
+    "book_id": 25,
+    "word": "instruction of handbook",
+    "usage_pattern": "follow the instruction of handbook",
+    "source_sha256": "222bcc0a8a8aa60190c448c7b6224d8c55c8ade9afb80654196348aa0c913e48",
+    "status": "source_issue",
+    "reason": "instruction of handbook的结构和冠词需修正。"
+  },
+  {
+    "id": 4029,
+    "book_id": 25,
+    "word": "kick sb. out of work",
+    "usage_pattern": "informal phrase; kick someone out of work = fire/dismiss",
+    "source_sha256": "3f3a6c0e9b8582fa8e7426beac5a919f47f5cd44689fcfc4192063edd1c34401",
+    "status": "source_issue",
+    "reason": "kick someone out of work不宜当作fire的标准同义搭配。"
+  },
+  {
+    "id": 4206,
+    "book_id": 27,
+    "word": "open shelves",
+    "usage_pattern": "browse books in open shelves",
+    "source_sha256": "da84cf5dae2fb7abf3504fc0d6f8d8081d857c07873724b92a58beaa2e7081ab",
+    "status": "source_issue",
+    "reason": "books in open shelves的介词不当。"
+  },
+  {
+    "id": 4208,
+    "book_id": 27,
+    "word": "optic examination",
+    "usage_pattern": "undergo/have an optic examination",
+    "source_sha256": "3fd26d33f46e15996f0fbb2f7d3dfce258a7063fa85178dac2309b5967392e7d",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；optic examination搭配不地道，应为eye examination或vision test。optic多指视神经或光学仪器，不用于常规视力检查。"
+  },
+  {
+    "id": 4237,
+    "book_id": 27,
+    "word": "pal group relationship",
+    "usage_pattern": "academic/sociological term; often used in studies of social networks",
+    "source_sha256": "e2ac182d011642ab00a540384f8e68796664ea1b1e8ab9d11c76f38f64462f79",
+    "status": "source_issue",
+    "reason": "pal group relationship作为社会学术语的说法需核查。"
+  },
+  {
+    "id": 4241,
+    "book_id": 27,
+    "word": "parent's meeting's aim",
+    "usage_pattern": "used in educational/administrative contexts; often in discussions of school policy",
+    "source_sha256": "e89d77755607e305f23182d7e844b05c9f7854f7ab5a5fb24a0a74e561995fb0",
+    "status": "source_issue",
+    "reason": "parent's meeting's aim及其用法说明需核查来源语境。"
+  },
+  {
+    "id": 4245,
+    "book_id": 27,
+    "word": "party wears",
+    "usage_pattern": "wear/buy party wears",
+    "source_sha256": "c50bf9b4eece850e2ab219fc384a89c05506c259ed1262df8d93ca34eca3f5cb",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；party wears非标准英语，wear作名词时通常不可数或指特定服装类别，此处应为party clothes/outfits。"
+  },
+  {
+    "id": 4264,
+    "book_id": 27,
+    "word": "photocopy office",
+    "usage_pattern": "go to the photocopy office",
+    "source_sha256": "1c2c081b792d3b38156faf0e094e89e090450a30eefac441f558b7d22b97a12e",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；photocopy office搭配生硬，通常为copy room, photocopying room或office with a copier。"
+  },
+  {
+    "id": 4276,
+    "book_id": 27,
+    "word": "Planting Garden",
+    "usage_pattern": "a planting garden for vegetables/herbs",
+    "source_sha256": "387dc57a6445ffc858aa43e3a3279289d9668ef29299c60943093aba38ea49a1",
+    "status": "source_issue",
+    "reason": "planting garden作为名词短语的用法需核查。"
+  },
+  {
+    "id": 4326,
+    "book_id": 27,
+    "word": "public skills",
+    "usage_pattern": "develop public skills; essential public skills for leaders",
+    "source_sha256": "76a0a5f5376bb41000f9863a08e7c9a20a75c1a6d85b9426c0585443d9d9fad4",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；public skills搭配模糊且不地道，通常指public speaking skills或social skills。public skills本身极少使用。"
+  },
+  {
+    "id": 4480,
+    "book_id": 29,
+    "word": "sky dome",
+    "usage_pattern": "under the sky dome; observe stars through a sky dome",
+    "source_sha256": "58936373200c127b7c7fe1e39955ca8947c08f94c6f9e7fafe5fe039329c4236",
+    "status": "source_issue",
+    "reason": "通过sky dome观测星星的语境不明，天穹与实体穹顶不可混用。"
+  },
+  {
+    "id": 4494,
+    "book_id": 29,
+    "word": "social workers",
+    "usage_pattern": "provide/counsel/support + social workers; work as social workers",
+    "source_sha256": "9361fae2a9e6461e90ce6c4e365ca282733fb031c49c791ddc6818e7f270c071",
+    "status": "source_issue",
+    "reason": "provide/counsel/support + social workers结构歧义，通常指社工提供服务而非被提供，搭配逻辑存疑。"
+  },
+  {
+    "id": 4580,
+    "book_id": 29,
+    "word": "suntan block",
+    "usage_pattern": "apply/use suntan block; high-factor suntan block",
+    "source_sha256": "f4de97fdbffd1b49ed8180350f352d1ddbfe5b358715f4b7343c95dcef8a6418",
+    "status": "source_issue",
+    "reason": "suntan block为非标准或错误用词，通常为sunblock或sunscreen，且block译为块易误导。"
+  },
+  {
+    "id": 4587,
+    "book_id": 29,
+    "word": "swimming in waterfall",
+    "usage_pattern": "go swimming in waterfall(s)",
+    "source_sha256": "5d5932f7ab1c23abaf87aa6f75250b64013cc13736904bd7d5d8491d6b759a25",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'waterfall'为可数名词，单数形式前缺冠词，应为'in a waterfall'或'in waterfalls'。"
+  },
+  {
+    "id": 4645,
+    "book_id": 30,
+    "word": "tones",
+    "usage_pattern": "in a ... tone; change one's tones",
+    "source_sha256": "e2ef76952228a8998a1ea6eb687cbd18ffd9425d924cf57bf84e23ba9c2afe88",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文含英文占位符及括号解释，非纯中文译文，且格式不统一。"
+  },
+  {
+    "id": 4754,
+    "book_id": 31,
+    "word": "assume",
+    "usage_pattern": "assume (that)…; assume responsibility/role",
+    "source_sha256": "06896d82905284fbcef68f0c6b1fd4192234881d07f750a14cea958e558a14f9",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文含英文占位符及括号解释，非纯中文译文。"
+  },
+  {
+    "id": 4758,
+    "book_id": 31,
+    "word": "according",
+    "usage_pattern": "according to…",
+    "source_sha256": "10998001a5a85e843e6b2789eef355005d99226d7b38396881752b7c55b7a835",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文含英文占位符及括号解释，非纯中文译文。"
+  },
+  {
+    "id": 4763,
+    "book_id": 31,
+    "word": "accountancy",
+    "usage_pattern": "study/accountancy; career in accountancy",
+    "source_sha256": "c0815aaa5886b4de96c5adae8405aa9ba53143989220f375a80a01a0a338e6f7",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'study/accountancy'中斜杠用法错误，study与accountancy不能构成并列搭配变体，应为'study accountancy'。"
+  },
+  {
+    "id": 4887,
+    "book_id": 31,
+    "word": "notebook",
+    "usage_pattern": "take notes in a notebook; digital/notebook paper",
+    "source_sha256": "8136c029e235815bb2b9a5675293a8ea449cb2c1570798bbfa2fb8b2c34e2c9c",
+    "status": "source_issue",
+    "reason": "digital/notebook paper搭配生硬，digital paper非常见固定搭配，语义不明。"
+  },
+  {
+    "id": 4888,
+    "book_id": 31,
+    "word": "newsletters",
+    "usage_pattern": "subscribe to/receive newsletters; company/newsletter updates",
+    "source_sha256": "db1975c6bba750bcc9f4510d22d5c77ec7b0c69c33e4283bec58e7b20ccd993f",
+    "status": "source_issue",
+    "reason": "company/newsletter updates中company update常见，但newsletter update作为并列修饰语结构松散，易歧义。"
+  },
+  {
+    "id": 4892,
+    "book_id": 31,
+    "word": "hall",
+    "usage_pattern": "concert/town hall; entrance/hall door",
+    "source_sha256": "cf2a091c2d2d7a0c2b41b0d4da8f7908e76f8068b124c2eb9d83293c50790f18",
+    "status": "source_issue",
+    "reason": "entrance/hall door中hall door非标准固定搭配，通常指大厅的门，但组合略显生硬。"
+  },
+  {
+    "id": 5006,
+    "book_id": 32,
+    "word": "postage",
+    "usage_pattern": "pay/postage stamps; insufficient postage",
+    "source_sha256": "bfb548969dd89affd946c6bc15bcabf23bdeefb487098fca5ff4bed8672637d8",
+    "status": "source_issue",
+    "reason": "pay postage stamps搭配错误，应为buy/postage stamps或pay postage。"
+  },
+  {
+    "id": 5040,
+    "book_id": 32,
+    "word": "neck",
+    "usage_pattern": "neck pain; break someone's neck (idiom); neck of a bottle",
+    "source_sha256": "2ebf751bb5daf69da19b9ccb1ba764a39378a8e7791317281fca48b9d86744f4",
+    "status": "source_issue",
+    "reason": "break someone's neck不能等同于break one's neck的拼命努力义。"
+  },
+  {
+    "id": 5046,
+    "book_id": 32,
+    "word": "critic",
+    "usage_pattern": "film/literary/art critic; harsh/positive critic",
+    "source_sha256": "627739680616182aa4db5d6bd16cd8898eee8769283160ffee08fe17d0352814",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文“harsh/positive critic”搭配不当，critic指人，不能被形容为positive，应为criticism或review。"
+  },
+  {
+    "id": 5125,
+    "book_id": 32,
+    "word": "locker",
+    "usage_pattern": "school/gym/locker room locker",
+    "source_sha256": "f7f4ccfc571265bdde16341c03d85a5ba3721e810c415028215e2a0e63cd10ba",
+    "status": "source_issue",
+    "reason": "原文school/gym/locker room locker结构歧义，易误读为三类并列，实为两类地点修饰locker。"
+  },
+  {
+    "id": 5199,
+    "book_id": 32,
+    "word": "name cards",
+    "usage_pattern": "exchange/give out/hand someone name cards",
+    "source_sha256": "3cb3cc1117ed69e03f3a58bb2b6c62f9f14a6f0a4fc68395ade7087d01fae359",
+    "status": "source_issue",
+    "reason": "原文'hand someone name cards'语法错误，缺介词to或结构不当，无法直接翻译为地道中文搭配。"
+  },
+  {
+    "id": 5279,
+    "book_id": 32,
+    "word": "golf court",
+    "usage_pattern": "play at a golf court/course",
+    "source_sha256": "5c975967e63082b8443f759d2bd061d52268bb3954a97b22bcd187d6f3d27b87",
+    "status": "source_issue",
+    "reason": "原文'golf court'用词错误，高尔夫球场应为course，court通常指网球场等。"
+  },
+  {
+    "id": 5369,
+    "book_id": 33,
+    "word": "acknowledgement",
+    "usage_pattern": "letter of acknowledgement; express acknowledgement",
+    "source_sha256": "620d2e4b85bbd7b372805b3fb681164bb928a4ed98b01342225baaa7b6dbcba0",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；letter of acknowledgement通常指“致谢信”或“确认收到函”，候选译“确认函”丢失“致谢”义且过窄。"
+  },
+  {
+    "id": 5416,
+    "book_id": 33,
+    "word": "fume",
+    "usage_pattern": "fume (about something); toxic fumes; in a fume",
+    "source_sha256": "66fe26d301b9d782f7acc890b0e042cfc0212b59ae80bba447b3749a501e0b76",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；in a fume搭配错误，应为in a fury或复数fumes指烟雾，此处无法确定所指。"
+  },
+  {
+    "id": 5422,
+    "book_id": 33,
+    "word": "avoidance",
+    "usage_pattern": "avoidance of conflict/risk/taxes",
+    "source_sha256": "fc7087e219c382af16496b281b884a79894589daf7f8b2a57436a7fdad327a64",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；avoidance of taxes译为“逃税”不准确，应为“避税”；且原文为名词短语，译文动词化需统一。"
+  },
+  {
+    "id": 5463,
+    "book_id": 33,
+    "word": "subcommittee",
+    "usage_pattern": "a finance/subcommittee of the board; report to a subcommittee",
+    "source_sha256": "40f52b9d21a1738f071e4bc9df0a574b4618672698c29cc7efff1b7504e18b51",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；a finance/subcommittee结构歧义，finance后缺名词，无法确定是财务委员会还是小组委员会。"
+  },
+  {
+    "id": 5484,
+    "book_id": 33,
+    "word": "room services",
+    "usage_pattern": "order/request/use room service",
+    "source_sha256": "283c26085b8b31ce03905ac4b6ed4d0b955952e95a4aae8bc6519a7130294dd7",
+    "status": "source_issue",
+    "reason": "display_word为复数room services，但短语中为单数room service，且services通常指多项服务而非客房送餐，搭配不一致。"
+  },
+  {
+    "id": 5491,
+    "book_id": 33,
+    "word": "quarantine service",
+    "usage_pattern": "contact/pass through quarantine service",
+    "source_sha256": "23aae88278b3d92658da8581dfed0ff919e5367a24b834377a7bfbf10582339c",
+    "status": "source_issue",
+    "reason": "pass through quarantine service搭配不地道，通常为pass through quarantine（通过检疫），service多余或指代不明。"
+  },
+  {
+    "id": 5595,
+    "book_id": 33,
+    "word": "experience skills",
+    "usage_pattern": "develop/gain experience skills through practice",
+    "source_sha256": "0c83d68932e40e727f2c945ef562f5e9e15ebd3b20e64f1ba4cfe0026795c5f3",
+    "status": "source_issue",
+    "reason": "experience skills搭配生硬，通常为practical skills或experience，二者并列或修饰关系不明，非标准搭配。"
+  },
+  {
+    "id": 5598,
+    "book_id": 33,
+    "word": "stunning view",
+    "usage_pattern": "enjoy/a stunning view of...; with a stunning view",
+    "source_sha256": "a9a19ce99ba9f92a53a1a1ce0c3336bfce7d2657a77175d58151fe8187178662",
+    "status": "source_issue",
+    "reason": "enjoy/a stunning view的斜杠展开缺少必要结构。"
+  },
+  {
+    "id": 5638,
+    "book_id": 33,
+    "word": "hot balloon",
+    "usage_pattern": "ride/fly in a hot air balloon",
+    "source_sha256": "b9594e97f6bd18c0df8cdecd33189e6521271bb727467005b6fce327ee48ff5a",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文短语为'hot air balloon'，但display_word及短语中混用'hot balloon'，属术语错误，应统一为'hot air balloon'。"
+  },
+  {
+    "id": 5639,
+    "book_id": 33,
+    "word": "family-fast-line track ticket",
+    "usage_pattern": "buy/use a family fast-line track ticket",
+    "source_sha256": "ac080598d40567fbce4797afd0d0b068ef45d288c096487a25f1c2434e771aab",
+    "status": "source_issue",
+    "reason": "family fast-line track ticket表达不规范，待核查原词。"
+  },
+  {
+    "id": 5770,
+    "book_id": 34,
+    "word": "coverage lettering",
+    "usage_pattern": "coverage lettering on a map or service guide",
+    "source_sha256": "8c0318411dd08e4e8bd4c2bf514f35d771c71d297361219a5211baf2d3f62157",
+    "status": "source_issue",
+    "reason": "coverage lettering作为术语的来源和含义不明。"
+  },
+  {
+    "id": 5789,
+    "book_id": 34,
+    "word": "connectives",
+    "usage_pattern": "use/connectives to link ideas; logical/cohesive connectives",
+    "source_sha256": "12fbdfa56c9ad85343e5044ca55eb06499663715275339423cb46d43e082ea37",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；第一条'use/connectives'语法错误，动词后缺宾语或结构混乱；斜杠用法不当，无法确定确切搭配。"
+  },
+  {
+    "id": 5797,
+    "book_id": 34,
+    "word": "firewood",
+    "usage_pattern": "gather/burn firewood; dry/firewood for cooking",
+    "source_sha256": "87cd773436f31306f3f3f4c9fcb6042c321db2bb5817a606ba8ce7379aae5a64",
+    "status": "source_issue",
+    "reason": "第二条'dry/firewood'斜杠展开不成立，dry firewood意为干柴，非dry与firewood并列。"
+  },
+  {
+    "id": 5811,
+    "book_id": 34,
+    "word": "novice",
+    "usage_pattern": "a novice in/at...; complete/novice driver/player",
+    "source_sha256": "81d3503274bf43c6448371f0eefe5e4063b62db36312ada5810dc1e3feb74997",
+    "status": "source_issue",
+    "reason": "第二条'complete/novice driver'中complete novice是固定搭配，complete driver不成立，斜杠误用。"
+  },
+  {
+    "id": 5817,
+    "book_id": 34,
+    "word": "specimen",
+    "usage_pattern": "a blood/specimen sample; museum specimen",
+    "source_sha256": "56671d5270b949a94ceef4ecae61228c35a4ebe5ee397d7bc8116cc2efa5f8c0",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；'a blood/specimen sample'中specimen与sample语义重复且搭配别扭，通常说blood specimen或blood sample，斜杠展开逻辑不清。"
+  },
+  {
+    "id": 5829,
+    "book_id": 34,
+    "word": "profile",
+    "usage_pattern": "public/profile on social media; low/high profile; build a professional profile",
+    "source_sha256": "37302ddc614539193c79e5b08ab891e70a908fa94984ae6c2bff7b5a0bd28576",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；'public/profile on social media'搭配错误，public profile指公众形象，不能简单拆解为public/profile；且profile on social media通常指个人资料，二者混淆。"
+  },
+  {
+    "id": 5859,
+    "book_id": 34,
+    "word": "competitors",
+    "usage_pattern": "fierce/strong/international competitors",
+    "source_sha256": "c029d48f61e3844ac4f241447c5b9c8e1fb1af8b97ed23b7caa40f2cdc812b85",
+    "status": "source_issue",
+    "reason": "原文漏译strong；中文未体现“强烈/强大”之意，信息缺失。"
+  },
+  {
+    "id": 5871,
+    "book_id": 34,
+    "word": "middle term test",
+    "usage_pattern": "take/sit for a middle term test; prepare for the middle term test",
+    "source_sha256": "4c63be069d100b9f26cf257f918c7ba20f63bf198f1e967bc063c9d3a2713e33",
+    "status": "source_issue",
+    "reason": "middle term test不是常规midterm test表达。"
+  },
+  {
+    "id": 5877,
+    "book_id": 34,
+    "word": "secretary of department",
+    "usage_pattern": "the secretary of the department; contact the secretary of department",
+    "source_sha256": "e32f7704ea0e5e91e6628516f23aa0bd6e3d529b729e7732e22596a77d31c95e",
+    "status": "source_issue",
+    "reason": "原文'contact the secretary of department'缺冠词，应为'the department'或'a department'。"
+  },
+  {
+    "id": 5888,
+    "book_id": 34,
+    "word": "eye contacts",
+    "usage_pattern": "make/avoid eye contact (with someone)",
+    "source_sha256": "dc455dbcc90a43d7ee413a245b88f58d58808cab52cee96772e8ed6975deabd8",
+    "status": "source_issue",
+    "reason": "display_word'eye contacts'复数错误，固定搭配为不可数'eye contact'；但短语内原文正确。鉴于词条头错误，标source_issue。"
+  },
+  {
+    "id": 5902,
+    "book_id": 34,
+    "word": "braking system",
+    "usage_pattern": "car/train/vehicle braking system; fail/effectiveness of the braking system",
+    "source_sha256": "f2660d2b918b8ffa9e402aac710e24684a1ad0514be817eaab1f6b189c454de5",
+    "status": "source_issue",
+    "reason": "fail of the braking system应核查为failure，不能中文掩盖。"
+  },
+  {
+    "id": 5994,
+    "book_id": 34,
+    "word": "community reference",
+    "usage_pattern": "serve as a community reference; local community reference",
+    "source_sha256": "d698286ce9bdfba0ea8b2b4414ee5e3b3766eab1c108325a626e8e215d1a5409",
+    "status": "uncertain",
+    "reason": "community reference含义模糊，可能指社区参照物或推荐人，需上下文确认。"
+  },
+  {
+    "id": 6049,
+    "book_id": 34,
+    "word": "commercial applications",
+    "usage_pattern": "have/wide/range of commercial applications",
+    "source_sha256": "6d7bdd4dcdca139845299b618c0e0b8fc305830df3be55e106b439b4b297fdcf",
+    "status": "source_issue",
+    "reason": "原文have/wide/range of commercial applications语法结构混乱，wide修饰range时缺a，且have与wide/range并列不合逻辑。"
+  },
+  {
+    "id": 6053,
+    "book_id": 34,
+    "word": "destination desert",
+    "usage_pattern": "travel to a destination desert",
+    "source_sha256": "aa8345e70a492665df73898473568190f7edecb881b681526c1a6527da793c50",
+    "status": "source_issue",
+    "reason": "destination desert搭配不自然，需核原文。"
+  },
+  {
+    "id": 6056,
+    "book_id": 34,
+    "word": "unexpected noise",
+    "usage_pattern": "cause/disturb with unexpected noise",
+    "source_sha256": "a3b5231295774b2b97359fb9a32a275097b363ba5bea7469d36f5ffdd0c4dfd2",
+    "status": "source_issue",
+    "reason": "disturb with unexpected noise搭配不地道，disturb通常接人作宾语，此处语义不明，无法准确翻译。"
+  },
+  {
+    "id": 6094,
+    "book_id": 35,
+    "word": "shipping",
+    "usage_pattern": "shipping industry / cost / container; often uncountable",
+    "source_sha256": "42a91ff18454d119cbe5b0069869c06468b6b73f908ff9082dff67e6219d375b",
+    "status": "source_issue",
+    "reason": "shipping cost译为运费不准确，应为运输费/运费（广义）；container译为海运集装箱过窄，应为集装箱。"
+  },
+  {
+    "id": 6108,
+    "book_id": 35,
+    "word": "gravity",
+    "usage_pattern": "the force of gravity; a matter of gravity",
+    "source_sha256": "c9398c1218f26f3f32cdf90a51e29b78228a1f88a784fe5643bd08b4b0f11dd0",
+    "status": "source_issue",
+    "reason": "a matter of gravity表达错误，表示严重性应为a matter of great gravity或the gravity of the matter。"
+  },
+  {
+    "id": 6145,
+    "book_id": 35,
+    "word": "Perfumes",
+    "usage_pattern": "wear/perfume with a fragrance; floral/citrus perfumes",
+    "source_sha256": "0881334882b247c7de42061933264b54be77a4ba525c9c69a2ec27e8fb25c4e2",
+    "status": "source_issue",
+    "reason": "wear/perfume with a fragrance结构混乱，wear perfume是搭配，但with a fragrance修饰不明，且perfume在此处动词名词混用，原文有误。"
+  },
+  {
+    "id": 6187,
+    "book_id": 35,
+    "word": "rainbow",
+    "usage_pattern": "see/appear after rain; symbol of hope",
+    "source_sha256": "a33fe0b376d2e79ad8651fd70b8e43f299dca396a85f90e6dfe039142592c86e",
+    "status": "source_issue",
+    "reason": "see/appear after rain中see宾语缺失，不能只译appear。"
+  },
+  {
+    "id": 6200,
+    "book_id": 35,
+    "word": "planet",
+    "usage_pattern": "a distant/exoplanet/terrestrial planet",
+    "source_sha256": "6a89f73e26cb9e87ba763c4100855785da490001784df1d1545fc77b06937648",
+    "status": "source_issue",
+    "reason": "a distant/exoplanet/terrestrial planet斜杠结构需核原文。"
+  },
+  {
+    "id": 6201,
+    "book_id": 35,
+    "word": "ethnics",
+    "usage_pattern": "study/research in ethnics; ethnic groups",
+    "source_sha256": "e124d4eae47163cc25adcaf7e8d8d9924bbd8c4c585cddc15099c7b895368f00",
+    "status": "source_issue",
+    "reason": "原文ethnics拼写错误，应为ethnicity或ethnics(民族服饰)但释义为人种学，搭配study in ethnics不地道，通常说study of ethnicity/ethnography。"
+  },
+  {
+    "id": 6249,
+    "book_id": 35,
+    "word": "documentation",
+    "usage_pattern": "technical/documentation requirements; provide documentation",
+    "source_sha256": "02ea0912703d1cac7b7f4ae3f2c07c51ff8ec66649b597a3f6650f7e1d4215cc",
+    "status": "source_issue",
+    "reason": "technical/documentation requirements中documentation指证明文件，非文档格式要求；译文“文档要求”易误导，应译为“技术/证明文件要求”。"
+  },
+  {
+    "id": 6263,
+    "book_id": 35,
+    "word": "critics",
+    "usage_pattern": "film / literary / art critics; harsh / positive critics",
+    "source_sha256": "1201fbe0966e57438d4565a178f2437b310d53cbaff0ec338ce90c61f2012b10",
+    "status": "source_issue",
+    "reason": "第二条harsh/positive critics中critics指人（评论家），不能译为“批评”（行为/内容）。应译为“严厉/正面的评论家”或指出原文搭配不当（若意指评论应为comments/criticism）。"
+  },
+  {
+    "id": 6293,
+    "book_id": 35,
+    "word": "disinfectant",
+    "usage_pattern": "use/disinfectant spray; household disinfectant",
+    "source_sha256": "ccf182f919e4f907d7b7d2840c9da207ae964b83974ce609152e7678211832cc",
+    "status": "source_issue",
+    "reason": "第一条use/disinfectant spray结构混乱，若为use disinfectant spray则译为使用消毒喷雾；若为use/disinfectant则不通。此处按use disinfectant spray理解，但原文斜杠位置易误导。暂标问题，建议核实原文是否为use disinfectant/spray。"
+  },
+  {
+    "id": 6423,
+    "book_id": 35,
+    "word": "entrance",
+    "usage_pattern": "main entrance; entrance fee; be entranced by",
+    "source_sha256": "203a7b05b36eb64811990459af8713b403aa1d2d22892c79ddb1a9d74f9b76d9",
+    "status": "source_issue",
+    "reason": "原文'be entranced by'含拼写错误（多词根n），与词条entrance不符，属source_issue。"
+  },
+  {
+    "id": 6442,
+    "book_id": 35,
+    "word": "hobbies",
+    "usage_pattern": "collect hobbies; share common hobbies",
+    "source_sha256": "d25995563e1f5dabe3ad833711537cc4d78d17de305546506f032eac3c1b5ea4",
+    "status": "source_issue",
+    "reason": "collect hobbies搭配不地道，通常用take up/pursue hobbies；collect指收集物品。"
+  },
+  {
+    "id": 6472,
+    "book_id": 35,
+    "word": "substantial",
+    "usage_pattern": "a substantial amount/increase/evidence",
+    "source_sha256": "4b15bb09d558330b26a8c9318ca661ae12cce84c97cd36fc5508f108264fa7c4",
+    "status": "source_issue",
+    "reason": "a substantial evidence不可数名词冠词结构需核查。"
+  },
+  {
+    "id": 6497,
+    "book_id": 35,
+    "word": "tangible",
+    "usage_pattern": "tangible evidence/benefits/results",
+    "source_sha256": "4958e833b7307a69e0ea2bd52debeb39a568a3319f15e2d682a79efb7a4627aa",
+    "status": "source_issue",
+    "reason": "中文译文残留英文'tangible'，未翻译完全，属于译文错误导致的审核不通过，但按规则需标source_issue或修正。此处为译文未完，应修正。"
+  },
+  {
+    "id": 6538,
+    "book_id": 35,
+    "word": "inspiring",
+    "usage_pattern": "an inspiring speech/leader/story; deeply inspiring",
+    "source_sha256": "1765b3de670baad44001f26c1ea437825532a6174a08793f74d0f7d750994b14",
+    "status": "source_issue",
+    "reason": "原文'an inspiring leader'中inspiring修饰人，意为'鼓舞人心的领导者'；候选译文'深受鼓舞的'主语通常是人（感到鼓舞），语义方向错误。"
+  },
+  {
+    "id": 6550,
+    "book_id": 35,
+    "word": "steep",
+    "usage_pattern": "steep slope/hill; steep tea/herbs",
+    "source_sha256": "c577fc9b58ef0c8b6da918dcb2b68ea2ee7ffbb1b713b77f4615089ad8786e0e",
+    "status": "source_issue",
+    "reason": "原文'steep tea/herbs'中steep为动词'浸泡'，宾语是tea或herbs。候选译文'浓茶'将结果当作释义且丢失动词义，'浸泡草药'漏译tea。"
+  },
+  {
+    "id": 6621,
+    "book_id": 35,
+    "word": "genius",
+    "usage_pattern": "a genius for music / child prodigy / artistic genius",
+    "source_sha256": "d9706435ab0d8c6f0e18b095a841097851a8706697250e1ed6facbec064561dc",
+    "status": "source_issue",
+    "reason": "原文'a genius for music'意为'音乐天才'，候选译'音乐天赋'丢失核心词genius的人称含义，且斜杠项语义层级不一。"
+  },
+  {
+    "id": 6638,
+    "book_id": 35,
+    "word": "coordinator",
+    "usage_pattern": "event/project/coordinator; serve as coordinator",
+    "source_sha256": "a4842588ef540cd349715e92d6b235f1ca3325b73f340489453a493eadc92138",
+    "status": "source_issue",
+    "reason": "原文'event/project/coordinator'含斜杠，应展开为'活动协调员/项目协调员/协调员'。候选译文合并了前两项，未逐一译全斜杠变体。"
+  },
+  {
+    "id": 6671,
+    "book_id": 35,
+    "word": "swimmer",
+    "usage_pattern": "a strong/competitive/swimming instructor or swimmer",
+    "source_sha256": "8cc0a4388ec8a541ef7bae881019582e31f942c16c69cbd0a7023af15c9a6cae",
+    "status": "source_issue",
+    "reason": "原文结构歧义，'swimming instructor'与'swimmer'并列，但修饰语'strong/competitive'是否同时修饰instructor不明确，且'instructor'非'swimmer'变体。"
+  },
+  {
+    "id": 6680,
+    "book_id": 35,
+    "word": "distraction",
+    "usage_pattern": "a source of distraction; cause/distraction from something",
+    "source_sha256": "7f47d18d97dc5356e85b3dc5d261bfbb257b03bba0431b694b1b0fa78030bd27",
+    "status": "source_issue",
+    "reason": "原文'cause/distraction from something'中cause为动词，distraction为名词短语核心。候选译文'引起分心'尚可，但后半部分结构混乱，未清晰对应from something。"
+  },
+  {
+    "id": 6799,
+    "book_id": 35,
+    "word": "video cameras",
+    "usage_pattern": "use/video cameras for recording",
+    "source_sha256": "b5c078435ee924ab475ed6282b9150ce7a341cffac5cbd65de69c04f31ad523f",
+    "status": "source_issue",
+    "reason": "原文use/video cameras结构歧义，若为use video cameras则缺宾语，若为use / video cameras则语义断裂，无法确定确切搭配。"
+  },
+  {
+    "id": 6833,
+    "book_id": 35,
+    "word": "ship building",
+    "usage_pattern": "ship building industry / engage in ship building",
+    "source_sha256": "881b0575cd9e410e015853fba3bf35d4875fb085914571d5dd3058909f1a76c7",
+    "status": "source_issue",
+    "reason": "原文ship building应为合成词shipbuilding，属拼写规范错误。"
+  },
+  {
+    "id": 6836,
+    "book_id": 35,
+    "word": "carbon mining",
+    "usage_pattern": "carbon mining operations / carbon mining and storage",
+    "source_sha256": "8334ea48ddd8b28519eac55c3e4de0c5b30cdfa099e8038c2af9ffe7a3625271",
+    "status": "source_issue",
+    "reason": "carbon mining与碳捕获等术语的区别和语境需核查。"
+  },
+  {
+    "id": 6875,
+    "book_id": 35,
+    "word": "restricted regulations",
+    "usage_pattern": "impose / comply with restricted regulations",
+    "source_sha256": "f210e7435fd4e490fce7ad3c01188adb78de7a40af44b1c0fadd131cffa8f444",
+    "status": "source_issue",
+    "reason": "restricted regulations搭配不地道，通常用strict regulations或restrictions；impose restricted regulations语义别扭。"
+  },
+  {
+    "id": 6886,
+    "book_id": 35,
+    "word": "fibre diet",
+    "usage_pattern": "a fibre-rich diet / follow a fibre diet",
+    "source_sha256": "8718dac2da25b6188194859aec2d5eb176906a93fc8c4ec3288c2f5dc81bbd9d",
+    "status": "source_issue",
+    "reason": "follow a fibre diet搭配不地道，通常为high-fibre diet；原文fibre diet本身略显生硬，但candidate已修正为高纤维，然而原文短语本身存在搭配瑕疵。"
+  },
+  {
+    "id": 6973,
+    "book_id": 35,
+    "word": "emergency situations",
+    "usage_pattern": "respond to/emergency situations; trained for emergency situations",
+    "source_sha256": "f47a1ed1826ea0a276a16f097a2b9fcb1fc19cafe3f7d500ffbab88d356d0d43",
+    "status": "source_issue",
+    "reason": "respond to/emergency situations中的斜杠结构需确认，不能默默删斜杠补成句型。"
+  },
+  {
+    "id": 7004,
+    "book_id": 36,
+    "word": "entrance",
+    "usage_pattern": "main entrance; gain entrance to; be in a trance-like entrance",
+    "source_sha256": "18b7ea616f9627bd5908b7bdaf920fd989f163189cecfbd204f2533df178708a",
+    "status": "source_issue",
+    "reason": "“be in a trance-like entrance”搭配错误，entrance无“着迷状态”义，应为trance。"
+  },
+  {
+    "id": 7015,
+    "book_id": 36,
+    "word": "romance",
+    "usage_pattern": "a sense of romance; historical romance; fall in romance",
+    "source_sha256": "923816817347e11831f435da0c9e41fe839b11775f8b62d50a6944f1113d89d6",
+    "status": "source_issue",
+    "reason": "“fall in romance”搭配不地道，通常为fall in love或romance作动词，此处疑为错误。"
+  },
+  {
+    "id": 7029,
+    "book_id": 36,
+    "word": "domestic violence",
+    "usage_pattern": "victim of domestic violence; report/domestic violence cases",
+    "source_sha256": "5ea2b86f0ce8dda767e6b2ae929785c09d94a667dc9fa73689eb1a5283fa288d",
+    "status": "source_issue",
+    "reason": "report/domestic violence cases的斜杠关系需核查。"
+  },
+  {
+    "id": 7032,
+    "book_id": 36,
+    "word": "evidence",
+    "usage_pattern": "provide/present/circumstantial evidence",
+    "source_sha256": "c3e2be5090bab3985a56e736d280d347e4d84b052b8fa24e9819df59f7aba232",
+    "status": "source_issue",
+    "reason": "provide/present与circumstantial evidence并列不合逻辑，前两者为动词，后者为形容词+名词，结构混乱。"
+  },
+  {
+    "id": 7040,
+    "book_id": 36,
+    "word": "influence",
+    "usage_pattern": "have/exert/influence on; influence someone to do something",
+    "source_sha256": "352812c021465423611fcd2f803263ced099bd673ae06155066c89ade1e3c29a",
+    "status": "source_issue",
+    "reason": "have/exert/influence on的分隔和句型不完整。"
+  },
+  {
+    "id": 7043,
+    "book_id": 36,
+    "word": "police offence",
+    "usage_pattern": "commit a police offence; charged with a police offence",
+    "source_sha256": "57521c6a0afbdd9c6869b966c75c0fc98c04e812405c0c45db0e0b22f82236c7",
+    "status": "uncertain",
+    "reason": "“police offence”非标准法律术语，通常指assaulting a police officer等，需确认具体所指。"
+  },
+  {
+    "id": 7046,
+    "book_id": 36,
+    "word": "reference",
+    "usage_pattern": "make/reference to; provide a reference; job reference",
+    "source_sha256": "46c47d9a3d81d01a686df7a7480d4391c3b033fc0982cdae724dbf6df608e876",
+    "status": "source_issue",
+    "reason": "“make/reference to”格式错误，若意为mention应为make reference to，斜杠用法导致歧义。"
+  },
+  {
+    "id": 7087,
+    "book_id": 36,
+    "word": "stunning view",
+    "usage_pattern": "enjoy/a stunning view of the mountains/ocean",
+    "source_sha256": "a4084ad5f2e0e30d89064aac140928af0219b6980d46449633791d486f72df64",
+    "status": "source_issue",
+    "reason": "enjoy/a stunning view的斜杠展开结构需核查。"
+  },
+  {
+    "id": 7118,
+    "book_id": 37,
+    "word": "dismissal",
+    "usage_pattern": "face/dismissal from work; grounds for dismissal",
+    "source_sha256": "bd1bb3e1f49437023444d5320601ec8b6bd4b7c36792e1e0878d8368338678c1",
+    "status": "source_issue",
+    "reason": "face/dismissal from work语法错误，face后缺宾语或介词，无法直接翻译。"
+  },
+  {
+    "id": 7130,
+    "book_id": 37,
+    "word": "contact",
+    "usage_pattern": "make/contact someone by phone/email; be in contact with",
+    "source_sha256": "2c97279b5329f5300660e6a51b4006e18f96ff281069dbccb35f067c13f9143a",
+    "status": "source_issue",
+    "reason": "原文'make/contact someone'结构错误，make contact需加with，不能直接接someone。"
+  },
+  {
+    "id": 7183,
+    "book_id": 37,
+    "word": "realism",
+    "usage_pattern": "literary/artistic realism; political realism; adopt a realism",
+    "source_sha256": "6a1fb868824b4a861b041cff599dd3bc4835e2a1ad6cdca915733a862a1f86de",
+    "status": "source_issue",
+    "reason": "adopt a realism搭配错误，realism为不可数名词，不应加a。"
+  },
+  {
+    "id": 7186,
+    "book_id": 37,
+    "word": "concentration",
+    "usage_pattern": "lack/concentration of attention; high concentration; concentration on sth",
+    "source_sha256": "a7b4b7b353b5fd3b380ff422025ea0f32d5b9a7c2d973892b23cebdcc152acba",
+    "status": "source_issue",
+    "reason": "lack/concentration of attention结构混乱，lack后缺of，无法作为固定搭配翻译。"
+  },
+  {
+    "id": 7195,
+    "book_id": 37,
+    "word": "fountain",
+    "usage_pattern": "public/fountain pen; fountain of youth/knowledge",
+    "source_sha256": "e2454e976a988d1e9ec47a12981190738546e5ee8258463e8dcd2d1edff68040",
+    "status": "source_issue",
+    "reason": "原文'public/fountain pen'斜杠展开后'public pen'搭配不成立，且fountain pen为钢笔，与public fountain（公共喷泉）无直接构词关系，属错误组合。"
+  },
+  {
+    "id": 7227,
+    "book_id": 37,
+    "word": "binoculars",
+    "usage_pattern": "use/binoculars for birdwatching or stargazing",
+    "source_sha256": "9af719b9861e33e7be801d41bd6b6e508feb47e7313cff23f0b91450bc553481",
+    "status": "source_issue",
+    "reason": "use/binoculars for...的斜杠关系需核查。"
+  },
+  {
+    "id": 7253,
+    "book_id": 37,
+    "word": "duration",
+    "usage_pattern": "duration of...; short/long duration",
+    "source_sha256": "dc852df33276e449bbe89448aaee5d459a9bb612c5f6827892838e3bcad97e53",
+    "status": "source_issue",
+    "reason": "short/long duration指持续时间长短，译为短期/长期混淆了duration与period。"
+  },
+  {
+    "id": 7258,
+    "book_id": 37,
+    "word": "fiancé",
+    "usage_pattern": "my fiancé; engaged to one’s fiancé",
+    "source_sha256": "059eb2c20eba450632150a04ddbb0e0c93e01a875568df3c634b20789c8d936a",
+    "status": "source_issue",
+    "reason": "原文'engaged to one’s fiancé'中fiancé仅指未婚夫，不包含未婚妻，候选译文补充'妻'属于过度脑补，且engaged to fiancé语义冗余但语法无误，主要问题在译文越界。"
+  },
+  {
+    "id": 7357,
+    "book_id": 37,
+    "word": "exhibition",
+    "usage_pattern": "art/science exhibition; hold/an exhibition",
+    "source_sha256": "4fe6d34e4f66ba6e756cd4623f3eb555d2ba14032201bbfa5b16bbfbb42c0748",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'hold/an exhibition'中'an'为冠词非动词，与hold并列不合逻辑，无法确定是否漏词或误写。"
+  },
+  {
+    "id": 7362,
+    "book_id": 37,
+    "word": "incubator",
+    "usage_pattern": "baby/incubator; use an incubator for premature infants",
+    "source_sha256": "071524563682a97e0f80d873623079ce7d99b5b2427413a1c370b2432b480948",
+    "status": "source_issue",
+    "reason": "baby/incubator不能直接静默合并成baby incubator。"
+  },
+  {
+    "id": 7366,
+    "book_id": 37,
+    "word": "extinction",
+    "usage_pattern": "face/extinction; on the brink of extinction",
+    "source_sha256": "3dfa4642a5593284935f3b31311514df5644cab57ca3eae2a2ff709be15cd639",
+    "status": "source_issue",
+    "reason": "face/extinction的斜杠关系需核查。"
+  },
+  {
+    "id": 7456,
+    "book_id": 38,
+    "word": "enthusiastic",
+    "usage_pattern": "enthusiastic about something / response / supporter",
+    "source_sha256": "54485fb59af7186f8916a0cbd9696238fff8f34c971fdc4218be25a3c70b56a0",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；enthusiastic为形容词，不能直接修饰名词response或supporter，搭配不成立。"
+  },
+  {
+    "id": 7511,
+    "book_id": 39,
+    "word": "automatic gear type",
+    "usage_pattern": "automatic gear type includes/comes in such as...",
+    "source_sha256": "2865be3b816a5acf8210c18b3ee9caf45f4184af89ce402db17c72f9d5cef4a8",
+    "status": "source_issue",
+    "reason": "includes/comes in such as的句型拼接不成立。"
+  },
+  {
+    "id": 7576,
+    "book_id": 39,
+    "word": "gas tank",
+    "usage_pattern": "fill/drained the gas tank; gas tank capacity",
+    "source_sha256": "b5ee7ba2358ce0c298a1331c4671b299484616e71187cced9bf64709f2111f36",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文fill/drained时态不一致且搭配不当，fill通常不与drained并列作为原形变体。"
+  },
+  {
+    "id": 7587,
+    "book_id": 39,
+    "word": "missed appointment",
+    "usage_pattern": "have/cancel/a missed appointment",
+    "source_sha256": "b5cdb61dceb012da82d49ae197ec0cb7e90633665104ecaa32e07ed72e5d9ea1",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文have/cancel/a结构混乱，cancel a missed appointment逻辑不通，应为cancel an appointment。"
+  },
+  {
+    "id": 7594,
+    "book_id": 39,
+    "word": "electronic cars",
+    "usage_pattern": "drive/buy/develop electronic cars",
+    "source_sha256": "e1c578279dc4620168cedf17d5965bfff72153d4b1403b6f12708d2567d0edd9",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文electronic cars用词错误，应为electric cars；electronic指电子的，非电动。"
+  },
+  {
+    "id": 7602,
+    "book_id": 39,
+    "word": "core food discipline",
+    "usage_pattern": "maintain/practice core food discipline; part of one’s core food discipline",
+    "source_sha256": "a4d2e847b7938179d435ef72d6d08d0d9152255c1d985a1c291a2c5538c28554",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；core food discipline非地道固定搭配，语义模糊，难以确定确切中文对应。"
+  },
+  {
+    "id": 7626,
+    "book_id": 39,
+    "word": "skating boards",
+    "usage_pattern": "ride / buy skating boards",
+    "source_sha256": "04516880a3aad75c69173a7c3a1ab53a37e0640a14c77af9246b145493575704",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文skating boards用词不地道，标准说法为skateboards；skating board极少使用。"
+  },
+  {
+    "id": 7628,
+    "book_id": 39,
+    "word": "postal by mail",
+    "usage_pattern": "postal by mail service / option",
+    "source_sha256": "28d1d38b517857df703fa9f7a752e3ec89d6b65a3ac9a8bc613fece51616c284",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文postal by mail冗余且搭配错误，postal即邮局的，不应与by mail连用修饰service。"
+  },
+  {
+    "id": 7684,
+    "book_id": 39,
+    "word": "beach liens",
+    "usage_pattern": "place a beach lien on property; enforce beach liens",
+    "source_sha256": "dbecdc0ce49e70f7a0bc0a29e4b7682ee8b6592eb4dbda0fd35d3e8581e9412b",
+    "status": "source_issue",
+    "reason": "beach liens（海滩留置权）极可能是beacon liens或mechanic's liens等法律术语的误植，非通用搭配。"
+  },
+  {
+    "id": 7689,
+    "book_id": 39,
+    "word": "management strategies",
+    "usage_pattern": "implement/develop/effective management strategies; long-term management strategies",
+    "source_sha256": "caef75637b076c33bbc45f46f43b1631e8354e15ad55e95560da2db5bdeff621",
+    "status": "source_issue",
+    "reason": "implement/develop/effective中effective为形容词，不能与动词implement/develop并列作为同一语法位置的变体。"
+  },
+  {
+    "id": 7704,
+    "book_id": 39,
+    "word": "free caring",
+    "usage_pattern": "provide/offer free caring (services/support)",
+    "source_sha256": "b16c8d33be8defd57c6fd9cfcd90665460ece1428cd873de6854210fe9b65f05",
+    "status": "source_issue",
+    "reason": "free caring搭配不地道，通常用free care或unpaid caring。caring作名词时多指关怀行为，较少直接接services。"
+  },
+  {
+    "id": 7749,
+    "book_id": 39,
+    "word": "insufficient banknote",
+    "usage_pattern": "an insufficient banknote (for payment)",
+    "source_sha256": "eb394d9e89163c78999d1e411d730019fd63203ffaf65ff60da229df6d34a195",
+    "status": "source_issue",
+    "reason": "insufficient banknote搭配不合逻辑。纸币面额是固定的，不能说纸币本身不足，通常指change insufficient或denomination too large。"
+  },
+  {
+    "id": 7837,
+    "book_id": 39,
+    "word": "health international",
+    "usage_pattern": "work in health international; global health initiatives",
+    "source_sha256": "0f65c8b07ce0ab4f24ef920dbc2db45cc792ab55985bd570a1edf1950b5ca09e",
+    "status": "source_issue",
+    "reason": "health international语序错误，应为international health。work in health international不符合英语习惯。"
+  },
+  {
+    "id": 7846,
+    "book_id": 39,
+    "word": "pressure heat",
+    "usage_pattern": "used in geology or physics; often in phrases like 'generated by pressure heat'",
+    "source_sha256": "ac0c536b4d17ff9f5fb840f18f865adb8d7470549bdd76746ee601886ef9aeed",
+    "status": "source_issue",
+    "reason": "pressure heat非标准术语，地质/物理中通常为heat and pressure或pressure-generated heat。原文搭配生硬。"
+  },
+  {
+    "id": 7954,
+    "book_id": 41,
+    "word": "cathedral",
+    "usage_pattern": "go to cathedral; historic cathedral; cathedral choir",
+    "source_sha256": "737875db63a46e6f76b2e1e7709958af029178f7fabbabfda4805861579fcd5e",
+    "status": "source_issue",
+    "reason": "go to cathedral的冠词缺失需核查。"
+  },
+  {
+    "id": 7992,
+    "book_id": 41,
+    "word": "contact",
+    "usage_pattern": "make/contact/have contact with; contact someone by email/phone",
+    "source_sha256": "11df7a21ce3ea897661eb242d7be7c9fedf50be509fda39e543020b013c47eda",
+    "status": "source_issue",
+    "reason": "短语1中'make/contact/have'结构混乱，'contact'为动词不能与名词make/have并列作宾语搭配。"
+  },
+  {
+    "id": 8008,
+    "book_id": 41,
+    "word": "customer",
+    "usage_pattern": "regular/customer service/satisfied customer；serve customers",
+    "source_sha256": "e908021a75338d6b72d4bcf09ba1214860ed041a41f3eef3ab9a85e3549bd6f2",
+    "status": "source_issue",
+    "reason": "短语1中'regular/customer service/satisfied customer'混合了形容词、名词短语和名词短语，非平行结构，无法作为统一搭配翻译。"
+  },
+  {
+    "id": 8061,
+    "book_id": 42,
+    "word": "entrance",
+    "usage_pattern": "entrance to...; be in a trance-like entrance",
+    "source_sha256": "b1645542e333f2cf5be8bbe0178032e0a06f294ef8082570f85548ff3521b697",
+    "status": "source_issue",
+    "reason": "trance-like entrance混淆了entrance与trance/entranced。"
+  },
+  {
+    "id": 8082,
+    "book_id": 42,
+    "word": "fast food",
+    "usage_pattern": "eat/fast food; fast-food restaurant",
+    "source_sha256": "85adf10b388dc53386ed8aa80ac822350efb136f35ca711875fd399cb31b9d2d",
+    "status": "source_issue",
+    "reason": "短语1'eat/fast food'中eat是动词，fast food是名词，斜杠表示变体但词性不同且非固定搭配变体，结构不合理。"
+  },
+  {
+    "id": 8181,
+    "book_id": 43,
+    "word": "island",
+    "usage_pattern": "a tropical/island nation; island in the middle of a lake",
+    "source_sha256": "a52f0e494c348a3fcb44608cd531939d4ad527ad468935e32815286259b8b9ab",
+    "status": "source_issue",
+    "reason": "原文'a tropical/island nation'中tropical与island非等同变体，斜杠展开逻辑错误，不能互译。"
+  },
+  {
+    "id": 8242,
+    "book_id": 43,
+    "word": "menu",
+    "usage_pattern": "on the menu; choose from the menu; digital/menu options",
+    "source_sha256": "de68536e8058b185159e00ebcba5b26024073fc73f8be0c222f26eee77af4e83",
+    "status": "source_issue",
+    "reason": "digital/menu options结构歧义，无法确定是数字与菜单选项并列，还是数字菜单选项。"
+  },
+  {
+    "id": 8245,
+    "book_id": 43,
+    "word": "midnight",
+    "usage_pattern": "at midnight; strike/midnight bell; midnight deadline",
+    "source_sha256": "f396bb7a5bf8a870a09c3f26d771ad4c8974924add765d800af2f60965dec331",
+    "status": "source_issue",
+    "reason": "strike/midnight bell搭配不成立，strike bell为动宾，midnight bell为名词短语，斜杠逻辑混乱。"
+  },
+  {
+    "id": 8333,
+    "book_id": 44,
+    "word": "pop",
+    "usage_pattern": "pop music; a pop sound; drink a pop",
+    "source_sha256": "ea059235b212f72280eab9c7164f63dcc820e96a18e2c745b0258f71e6d118a0",
+    "status": "source_issue",
+    "reason": "原文'drink a pop'搭配不地道，pop作汽水通常为不可数或具体品牌，且a pop sound译为'砰的一声'缺失量词'a'的对应，建议改为'a popping sound'或调整中文。"
+  },
+  {
+    "id": 8345,
+    "book_id": 44,
+    "word": "program",
+    "usage_pattern": "computer TV/education program; program a device",
+    "source_sha256": "b8db956797d9bf1b11896672353e45956ef793b87e65a3fe47a79fc275a7731a",
+    "status": "source_issue",
+    "reason": "computer TV/education program结构不清，computer修饰范围不明，易误导。"
+  },
+  {
+    "id": 8366,
+    "book_id": 45,
+    "word": "rent",
+    "usage_pattern": "pay rent; rent a car/apartment; torn by grief (rent as past of rend)",
+    "source_sha256": "2c16bd7e31127caa69810b39a157bb9cf465ecd95ef7be35b8d239795626ad5e",
+    "status": "source_issue",
+    "reason": "torn by grief中torn是tear的过去分词，非rent（rend的过去式），原文语法/词源解释错误。"
+  },
+  {
+    "id": 8533,
+    "book_id": 46,
+    "word": "walking",
+    "usage_pattern": "go for a walking / walking distance / walking tour",
+    "source_sha256": "ebe3957b07b4c2bbba6ad190ff87c825bd942ee7b4ab98fd03be14e1a186e880",
+    "status": "source_issue",
+    "reason": "原文'go for a walking'语法错误，应为'go for a walk'。不能按错误原文直译，需指出错误。"
+  },
+  {
+    "id": 8553,
+    "book_id": 47,
+    "word": "wool",
+    "usage_pattern": "wool sweater / pull on wool / made of wool",
+    "source_sha256": "369e80cc908e49adfaa5dce0ef75ac8cd7a72c20c2335d1602358f13e5719038",
+    "status": "source_issue",
+    "reason": "原文'pull on wool'搭配不成立。习语为'pull the wool over someone's eyes'（欺骗）。单独'pull on wool'无此义，属source_issue。"
+  },
+  {
+    "id": 8581,
+    "book_id": 48,
+    "word": "Fire station",
+    "usage_pattern": "call / visit / locate near a fire station",
+    "source_sha256": "717ecb0b2eaf64772e235b24d4ec717f1a56c2b3f90900bb181249798fa94467",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'locate near a fire station'中locate为及物动词，缺宾语或被动语态，搭配不完整且歧义，无法确定是指'定位某物在消防站附近'还是'位于消防站附近'。"
+  },
+  {
+    "id": 8756,
+    "book_id": 49,
+    "word": "competitor",
+    "usage_pattern": "a strong/fierce/main competitor; business competitors",
+    "source_sha256": "9952ae71fff3aad3d666a766058342f30fbc228aafee6989f234ce423377b83b",
+    "status": "source_issue",
+    "reason": "漏译fierce（激烈的/强劲的），且main competitor译为“主要”易歧义，应补全变体。"
+  },
+  {
+    "id": 8816,
+    "book_id": 50,
+    "word": "public transport",
+    "usage_pattern": "use/take/public transport; efficient public transport",
+    "source_sha256": "2d238353eb5678309f92361979decb4541fd7771ddb3a164f43ba282226cfc41",
+    "status": "source_issue",
+    "reason": "use/take/public transport的多余分隔需核查。"
+  },
+  {
+    "id": 8880,
+    "book_id": 51,
+    "word": "engineering",
+    "usage_pattern": "civil/mechanical/electrical engineering; study/engineer in engineering",
+    "source_sha256": "04a51f32dc4e61f6b909bab316201eb8f803e6c92315e438380e233598d68781",
+    "status": "source_issue",
+    "reason": "study/engineer in engineering结构混乱，engineer作动词意为“设计/策划”，非“从事工程工作”，且介词搭配不当。"
+  },
+  {
+    "id": 8888,
+    "book_id": 51,
+    "word": "essay",
+    "usage_pattern": "write an essay; essay an attempt (rare)",
+    "source_sha256": "90d86a37af0bfc8bac8910925ab35fb16a01da21431e58b24cad8f49d305ed94",
+    "status": "source_issue",
+    "reason": "essay an attempt表达不自然，待核实。"
+  },
+  {
+    "id": 8920,
+    "book_id": 51,
+    "word": "firework",
+    "usage_pattern": "set off/display/fireworks; colorful/loud fireworks",
+    "source_sha256": "33af9c9d48804016abdc99706b58493abc0b7efe25178c7b1d6a4e051ae67dec",
+    "status": "source_issue",
+    "reason": "set off/display/fireworks的多余分隔需核查。"
+  },
+  {
+    "id": 8979,
+    "book_id": 52,
+    "word": "happiness",
+    "usage_pattern": "pursue happiness; true/genuine happiness",
+    "source_sha256": "3d2fe96e82d2249016040415d805d54e1b6d5c76f60ea54706ebc67246490559",
+    "status": "source_issue",
+    "reason": "原文true/genuine为两个变体，候选译文漏译genuine。"
+  },
+  {
+    "id": 9041,
+    "book_id": 52,
+    "word": "kindly",
+    "usage_pattern": "kindly advice; kindly do this (polite request); a kindly old man",
+    "source_sha256": "498ba499fb4a93e7afc4479699bf656716bed7e533200f2faaa3f8c9b003ad9e",
+    "status": "source_issue",
+    "reason": "kindly advice搭配不地道，通常用kind advice。"
+  },
+  {
+    "id": 9191,
+    "book_id": 54,
+    "word": "port",
+    "usage_pattern": "major/seaport; arrive at/depart from a port",
+    "source_sha256": "d7294194d7b245775eb97f3f0217fca97817e9248e4bd01d14aceb77f6bbfd53",
+    "status": "source_issue",
+    "reason": "major/seaport的部分词斜杠结构不规范，需核原文。"
+  },
+  {
+    "id": 9344,
+    "book_id": 55,
+    "word": "specially",
+    "usage_pattern": "specially + past participle / for + purpose",
+    "source_sha256": "2252a2b6064eedc3ba804fe8df86b8648b21d193c13e92b4d9e4c89587ea43fd",
+    "status": "source_issue",
+    "reason": "原文“specially + past participle”为语法结构描述而非固定搭配，且中文译文生硬，不符合短语翻译规范。"
+  },
+  {
+    "id": 9430,
+    "book_id": 56,
+    "word": "unemployment",
+    "usage_pattern": "high/low unemployment; unemployment rate; tackle unemployment",
+    "source_sha256": "0ecf51b607ba5c315842f9c56e0eea9fd42effb065692c9a07addaefd39986da",
+    "status": "source_issue",
+    "reason": "原文high/low unemployment指失业率高/低（现象），候选译文“高/低失业率”混淆了现象与指标，且tackle译为解决尚可但前一处有误。"
+  },
+  {
+    "id": 9449,
+    "book_id": 56,
+    "word": "urgent",
+    "usage_pattern": "an urgent matter/request/need; feel urgent about",
+    "source_sha256": "0882b306e7aa4f75d026c6783453951f9b4166a2f5d485c56527d3cc504511aa",
+    "status": "source_issue",
+    "reason": "feel urgent about的搭配需核查。"
+  },
+  {
+    "id": 9458,
+    "book_id": 56,
+    "word": "vehicle",
+    "usage_pattern": "motor vehicle; public vehicle; vehicle for expression",
+    "source_sha256": "bba552ff3a63258b9c34419a22746763221e25313d80dd9b6b8e7c2d781f1eef",
+    "status": "source_issue",
+    "reason": "public vehicle非地道搭配，通常用public transport或public transportation；vehicle for expression虽可理解但略显生硬，建议标疑或修正。"
+  },
+  {
+    "id": 9525,
+    "book_id": 58,
+    "word": "additional",
+    "usage_pattern": "additional + noun",
+    "source_sha256": "033e13852097e43265dc58425e310cc9aaea8353489bef5aa7d1eedf2214a3c5",
+    "status": "source_issue",
+    "reason": "原文“additional + noun”为语法结构说明，非固定搭配短语，且candidate_zh未翻译，不符合添加中文译文的要求。"
+  },
+  {
+    "id": 9545,
+    "book_id": 58,
+    "word": "after",
+    "usage_pattern": "after + noun/pronoun/gerund；later time or sequence",
+    "source_sha256": "63fdcd2f94604a37c3573d2c70a25d9740eb05fd88b1971b6f1916b587aa03a3",
+    "status": "source_issue",
+    "reason": "第一条为语法结构；第二条“later time or sequence”是释义而非搭配短语，不应作为phrase列出并翻译。"
+  },
+  {
+    "id": 9579,
+    "book_id": 58,
+    "word": "anxiety",
+    "usage_pattern": "feel/experience anxiety; cause/anxiety about the future",
+    "source_sha256": "3072c80b78a5665089a46a21cc5534e69c41c716ff33cd2addd79d280a583402",
+    "status": "source_issue",
+    "reason": "cause/anxiety about the future拼接了不同句型，需核原文。"
+  },
+  {
+    "id": 9582,
+    "book_id": 58,
+    "word": "anyhow",
+    "usage_pattern": "anyhow, anyway (sentence-initial or -final); used to resume or dismiss",
+    "source_sha256": "c9ee9316cecf304272db9dfd203ed9051a1054f19d0f3ff90727634d4cfb8df0",
+    "status": "source_issue",
+    "reason": "两条均为用法说明（语体/功能），非具体搭配短语。且candidate_zh保留英文未翻译，不符合任务要求。"
+  },
+  {
+    "id": 9586,
+    "book_id": 58,
+    "word": "apparently",
+    "usage_pattern": "apparently + clause；used at sentence start for reported info",
+    "source_sha256": "a75f31b9344a65ce0e1cf1c5fd2c3cfb9a390fffdddb1977b806829b55f982ca",
+    "status": "source_issue",
+    "reason": "两条均为语法/用法说明，非固定搭配。且candidate_zh保留英文未翻译，不符合添加中文译文的任务目标。"
+  },
+  {
+    "id": 9594,
+    "book_id": 59,
+    "word": "approach",
+    "usage_pattern": "approach a problem/method; approach the door",
+    "source_sha256": "623905a9953d764280d976d07f810569042e363e810365bc2ac9779c0c3ce096",
+    "status": "source_issue",
+    "reason": "approach a method搭配不地道，通常说adopt/use a method；approach a problem意为着手处理问题。"
+  },
+  {
+    "id": 9661,
+    "book_id": 59,
+    "word": "barely",
+    "usage_pattern": "barely + verb (e.g., barely passed, barely visible)",
+    "source_sha256": "bcc72e561133b79f07c7886c9f20bc955b82be85ff3bfe843b95cbc7dbf4098c",
+    "status": "source_issue",
+    "reason": "barely + verb却以barely visible作例，语法说明自相矛盾。"
+  },
+  {
+    "id": 9675,
+    "book_id": 59,
+    "word": "bell",
+    "usage_pattern": "ring a bell; church bell; doorbell",
+    "source_sha256": "741ad0c927cfc9d44a5bad5eccf94535a30f105005f3f5558e2b983619bb1495",
+    "status": "source_issue",
+    "reason": "ring a bell意为“听起来耳熟”，不含“敲钟”义；敲钟应为ring the bell。"
+  },
+  {
+    "id": 9830,
+    "book_id": 61,
+    "word": "client",
+    "usage_pattern": "a law firm’s client; loyal/client base",
+    "source_sha256": "2d0d1ab38d225c3ca72eeae37bfa23d0c1a2f416ced490c17696053f02ad9801",
+    "status": "source_issue",
+    "reason": "loyal/client base原文有误，应为loyal client base，斜杠展开不成立。"
+  },
+  {
+    "id": 9955,
+    "book_id": 62,
+    "word": "courage",
+    "usage_pattern": "show/display courage; moral/physical courage",
+    "source_sha256": "2220584fc77e2563a8ada44ea9f11073e94e4b8a7d55753e5866afac4667540e",
+    "status": "source_issue",
+    "reason": "physical courage应译为“肉体勇气”或“生理勇气”，而非身体勇气。"
+  },
+  {
+    "id": 9974,
+    "book_id": 62,
+    "word": "critic",
+    "usage_pattern": "film/literary critic; harsh/favorable critic",
+    "source_sha256": "d8a3bfdb8424bb265e485f0f386d77e03a18c815ea67f2e4db510b8a6038cca9",
+    "status": "source_issue",
+    "reason": "harsh/favorable修饰critic（人）搭配不当，应为criticism。"
+  },
+  {
+    "id": 10037,
+    "book_id": 63,
+    "word": "definition",
+    "usage_pattern": "definition of...; in definition; high/low definition",
+    "source_sha256": "f7111a8bc606167aef0cd0f33fac7eab7cf0a7999f51171e5724c165b01cb11b",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；in definition非地道搭配，通常用by definition或in high/low definition；candidate漏译且原文有误。"
+  },
+  {
+    "id": 10065,
+    "book_id": 63,
+    "word": "Desktop",
+    "usage_pattern": "computer/desktop publishing; clear your desktop",
+    "source_sha256": "db090c37e42c4c8d8c5ac853a743f868c204bffbb39621a43d1091849e9aca23",
+    "status": "source_issue",
+    "reason": "computer/desktop publishing中computer publishing不成立，应为desktop publishing；原文搭配错误。"
+  },
+  {
+    "id": 10078,
+    "book_id": 63,
+    "word": "device",
+    "usage_pattern": "electronic/device for...; a device to do something",
+    "source_sha256": "7c5ed312041b2b2772920d13d7a4a0f0ce67603eacf5999c02b7457ea734d219",
+    "status": "source_issue",
+    "reason": "electronic/device for...中electronic为形容词，不能与名词device并列作为of前成分，结构错误。"
+  },
+  {
+    "id": 10171,
+    "book_id": 64,
+    "word": "editor",
+    "usage_pattern": "chief/news/editor-in-chief",
+    "source_sha256": "89122c2676284828c9740b8733650aea8423a56038415033f86f3c056952435a",
+    "status": "source_issue",
+    "reason": "chief/news/editor-in-chief中news editor合理，但chief editor与editor-in-chief重复且chief单独作定语少见，原文列举混乱。"
+  },
+  {
+    "id": 10204,
+    "book_id": 65,
+    "word": "enemy",
+    "usage_pattern": "make enemies; bitter/enemy forces; an enemy of the state",
+    "source_sha256": "fef225945787d2c2ca24ced07539c91413a7ee59b1ec4b1d8414b642d127813b",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；bitter/enemy forces结构混乱，bitter修饰forces不成立，无法确定原意。"
+  },
+  {
+    "id": 10272,
+    "book_id": 65,
+    "word": "extend",
+    "usage_pattern": "extend a deadline/offering/help; extend into the future",
+    "source_sha256": "9ed45fd7993ff429adf3508ef34579d86655c06b86438c14224f030a7ceceef7",
+    "status": "source_issue",
+    "reason": "原文extend a deadline/offering/help中offering未译出，候选中文漏译该变体。"
+  },
+  {
+    "id": 10306,
+    "book_id": 66,
+    "word": "father-in-law",
+    "usage_pattern": "my father-in-law；plural: fathers-in-law",
+    "source_sha256": "22e82eccaf6ca529f45cbaf1c9964a0c224350ce1abf8768003f9d28b133e7fb",
+    "status": "source_issue",
+    "reason": "第二条为语法说明非短语，且中文未翻译英文术语fathers-in-law。"
+  },
+  {
+    "id": 10349,
+    "book_id": 66,
+    "word": "fool",
+    "usage_pattern": "fool someone into doing something; play a fool on someone",
+    "source_sha256": "e1f0b7183b00f82cc13d62f343c43bea9c5163130d0357eccd1f4eb462152104",
+    "status": "source_issue",
+    "reason": "play a fool on someone混淆play the fool与play a trick on someone。"
+  },
+  {
+    "id": 10355,
+    "book_id": 66,
+    "word": "foreign",
+    "usage_pattern": "foreign language/country/policy",
+    "source_sha256": "c0eaaf2da43b5480cc6c93da6e84ec82623d1688dee6f18ea60f0fe6f4524320",
+    "status": "source_issue",
+    "reason": "foreign policy译为“外交政策”不准确，应为“对外政策”；foreign country译为“外国”略显冗余但可接受，主要错误在policy。"
+  },
+  {
+    "id": 10417,
+    "book_id": 67,
+    "word": "govern",
+    "usage_pattern": "govern a country / behavior / by laws",
+    "source_sha256": "3f3c0d6a9ed91cf446a6ab1b35615b199b4cecd90a19a4607c6ec0688d197406",
+    "status": "source_issue",
+    "reason": "govern by laws结构错误，应为be governed by laws或govern according to laws；by laws不能直接作govern宾语。"
+  },
+  {
+    "id": 10631,
+    "book_id": 69,
+    "word": "joy",
+    "usage_pattern": "feel/fill with joy; tears of joy",
+    "source_sha256": "016bee48acdbf42cb80fa9b5299475675a535e51a0534dac9be302c3d30fb69c",
+    "status": "source_issue",
+    "reason": "feel/fill with joy的斜杠展开不成立。"
+  },
+  {
+    "id": 10762,
+    "book_id": 70,
+    "word": "measure",
+    "usage_pattern": "take measures; measure of; measure against",
+    "source_sha256": "4e6b8c919bc6e24a2e1e9eaba04e69dde57c45513fc716d9eb38ad2911d59689",
+    "status": "source_issue",
+    "reason": "measure against搭配不成立或极不地道，通常用measure for/against sth表示针对某事的措施，原文片段有误。"
+  },
+  {
+    "id": 10765,
+    "book_id": 70,
+    "word": "medal",
+    "usage_pattern": "win/gold/silver/bronze medal; Olympic medal",
+    "source_sha256": "775d3d2fa490bc1b98a9d29d8fe5682aeea17c01aee16d7cf8bfa5360b13bcd0",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'win/gold/silver/bronze medal'结构混乱，win是动词，其余为名词修饰语，无法作为并列短语处理。"
+  },
+  {
+    "id": 10812,
+    "book_id": 71,
+    "word": "motorist",
+    "usage_pattern": "a careless/motorist, motorists on the highway",
+    "source_sha256": "4eb8b0ea8cdde34e345cf9fab370726d40e0db9b06447f1233b6028818635b9b",
+    "status": "source_issue",
+    "reason": "a careless/motorist语法错误，careless是形容词不能与名词motorist构成斜杠选择关系，应为careless motorist。"
+  },
+  {
+    "id": 10848,
+    "book_id": 71,
+    "word": "nerves",
+    "usage_pattern": "get on someone's nerves; lose one's nerves; have the nerves to do",
+    "source_sha256": "e470d9f3717d3d774ad4d39c2a17ad69c1a602b08820b3774904d685824effb7",
+    "status": "source_issue",
+    "reason": "lose one's nerves非地道搭配，应为lose one's nerve（丧失勇气/惊慌）。"
+  },
+  {
+    "id": 10881,
+    "book_id": 71,
+    "word": "occur",
+    "usage_pattern": "sth occurs (to sb); it occurs to sb that...",
+    "source_sha256": "6eccbab87b90dee07f9d4f5646fc9cb4266f2b9dfeb0ef0df63ca48e5ee149b3",
+    "status": "source_issue",
+    "reason": "sth occurs (to sb)意为某事被想起，主语是物；译文误为主语是人。"
+  },
+  {
+    "id": 11042,
+    "book_id": 73,
+    "word": "powerfully",
+    "usage_pattern": "argue/speak/move powerfully",
+    "source_sha256": "6d0d1d470ef3895afa62dfc86ac6ce92af51f8c0c51c1f87962a918d0647871e",
+    "status": "source_issue",
+    "reason": "move powerfully语境不明，可能指感人至深或动作有力，译文遗漏该变体。"
+  },
+  {
+    "id": 11046,
+    "book_id": 73,
+    "word": "prawn",
+    "usage_pattern": "cook/eat/prawn; go prawning",
+    "source_sha256": "c077a9ca4ebec169c6705f1d532c88981e644f75404a52d4e375ccdc7f089fbb",
+    "status": "source_issue",
+    "reason": "cook/eat/prawn结构错误，prawn为名词，不能与动词并列，应为cook/eat prawns。"
+  },
+  {
+    "id": 11058,
+    "book_id": 73,
+    "word": "prepared",
+    "usage_pattern": "be well/prepared for...",
+    "source_sha256": "167501c0e95fc3c3e6986e4192500c8101848493722cfe126da481d8470950de",
+    "status": "source_issue",
+    "reason": "be well/prepared for斜杠展开不合逻辑，well修饰prepared，不应拆分为并列选项。"
+  },
+  {
+    "id": 11100,
+    "book_id": 74,
+    "word": "prompt",
+    "usage_pattern": "prompt response; prompt someone to act; on the prompt",
+    "source_sha256": "a7f785390838327c53578d16c22b262e0ddde82e6a7bfba5156dc68d5fbe1fee",
+    "status": "source_issue",
+    "reason": "on the prompt非地道搭配，通常用on prompt或at the prompt，此处标疑。"
+  },
+  {
+    "id": 11122,
+    "book_id": 74,
+    "word": "punch",
+    "usage_pattern": "throw/punch a punch; punch a hole in...",
+    "source_sha256": "19c78e1cddc528870ec893ec31d56d4817bd89c681c55645d2cf561d28e5ff12",
+    "status": "source_issue",
+    "reason": "throw/punch a punch中throw a punch地道，但punch a punch属冗余错误搭配。"
+  },
+  {
+    "id": 11154,
+    "book_id": 74,
+    "word": "react",
+    "usage_pattern": "react to something; react with someone",
+    "source_sha256": "6e976b5f34c74295979d24663c67d0fcdd9fc1ffc43e823ebf2e450aa9c79770",
+    "status": "source_issue",
+    "reason": "react with someone非标准搭配，通常为react to someone或与someone interact。"
+  },
+  {
+    "id": 11184,
+    "book_id": 74,
+    "word": "reference",
+    "usage_pattern": "in reference to；provide a reference；reference book",
+    "source_sha256": "98baff99a50fb4f2bb01272d39966992250bdf083fbc486a62c708468fb55728",
+    "status": "source_issue",
+    "reason": "provide a reference在职场语境常指提供推荐信，candidate漏译此义；in reference to译为关于不精准。"
+  },
+  {
+    "id": 11347,
+    "book_id": 76,
+    "word": "severely",
+    "usage_pattern": "criticized/severely injured/punished severely",
+    "source_sha256": "6244aa7cc9654eca6a94802af286f695b28baa2e8961b4d83d4d07e17b0bd1b6",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文criticized/severely injured/punished severely结构混乱，severely位置不一致且criticized前缺副词，无法确定统一修饰关系。"
+  },
+  {
+    "id": 11426,
+    "book_id": 77,
+    "word": "somehow",
+    "usage_pattern": "somehow manage / succeed / find",
+    "source_sha256": "44d452c7f235cea5a94d00776b5d4291f91dccd659cfc2b715566c59baf3c35e",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；somehow find语义不明（find what?），且candidate将副词语义强行合并至动词译文中，结构混乱。"
+  },
+  {
+    "id": 11460,
+    "book_id": 77,
+    "word": "stamp",
+    "usage_pattern": "put a stamp on envelope; stamp feet in anger",
+    "source_sha256": "c4cc6d41befd661ff91f71b31a0c733edd0f6868830cbfe388a862b7c289f397",
+    "status": "source_issue",
+    "reason": "put a stamp on envelope缺少冠词。"
+  },
+  {
+    "id": 11515,
+    "book_id": 78,
+    "word": "substantial",
+    "usage_pattern": "a substantial amount/increase/evidence",
+    "source_sha256": "4b15bb09d558330b26a8c9318ca661ae12cce84c97cd36fc5508f108264fa7c4",
+    "status": "source_issue",
+    "reason": "a substantial evidence不可数名词冠词结构需核查。"
+  },
+  {
+    "id": 11694,
+    "book_id": 80,
+    "word": "trolley",
+    "usage_pattern": "shopping trolley; trolley bus",
+    "source_sha256": "8d15956457992128e798c9573c33ac90e5d29d2b8db66bd295a1edd043baf188",
+    "status": "source_issue",
+    "reason": "candidate_zh中“无轨电车”错误，trolley bus应为有轨电车或无轨电车需视语境，但通常trolley指有轨或手推，trolleybus特指无轨。此处原文trolley bus对应中文候选错误。"
+  },
+  {
+    "id": 11876,
+    "book_id": 81,
+    "word": "would",
+    "usage_pattern": "would like / would rather / used to (would + verb)",
+    "source_sha256": "6f969e18bde0660f661d12a88a4f4f305e0702964daa8d3ba758a21d035cb9a4",
+    "status": "source_issue",
+    "reason": "原文'used to (would + verb)'语法概念混淆，used to与would用法不同，不能并列作为would的短语。"
+  },
+  {
+    "id": 11882,
+    "book_id": 81,
+    "word": "wrongly",
+    "usage_pattern": "wrongly accused / believed / interpreted",
+    "source_sha256": "28a702ec002ba520ceb87da5d8d78dfbd18b6fa90a845a64df23b6273a475cba",
+    "status": "source_issue",
+    "reason": "原文有三个变体accused/believed/interpreted，译文漏译believed（被错误地相信）。"
+  },
+  {
+    "id": 11923,
+    "book_id": 83,
+    "word": "adviser",
+    "usage_pattern": "financial/legal/adviser; act as an adviser to",
+    "source_sha256": "6ec5597f23ca9cd80b40b9815930e4fbf1a8e9e8fd2d1fae99e358015c93c003",
+    "status": "source_issue",
+    "reason": "原文'financial/legal/adviser'结构混乱，斜杠分隔不清，无法确定是修饰关系还是并列错误。"
+  },
+  {
+    "id": 11941,
+    "book_id": 83,
+    "word": "alternate",
+    "usage_pattern": "alternate days/routes; serve as an alternate",
+    "source_sha256": "e8a12ee33898bfab29894103179424d68ff4b14d8c633a826315b316c41a787e",
+    "status": "source_issue",
+    "reason": "alternate days意为“每隔一天”，译为“隔日”易歧义；routes意为“交替路线”，非备用。"
+  },
+  {
+    "id": 11967,
+    "book_id": 83,
+    "word": "assurance",
+    "usage_pattern": "give/receive assurance; with assurance; insurance assurance",
+    "source_sha256": "e98c1b518cd769fe3933c7c54c4dd2f3ad01bba4549b06b6f3881d28aa96087d",
+    "status": "source_issue",
+    "reason": "原文'insurance assurance'搭配不当且含义不明，通常为人寿保险life assurance，此处疑似错误。"
+  },
+  {
+    "id": 12060,
+    "book_id": 84,
+    "word": "continually",
+    "usage_pattern": "continually changing / improving / interrupting",
+    "source_sha256": "aa6511dbc90240da74d357e872d1172d7e2bcdeb6e38f4d33037689d93777ca7",
+    "status": "source_issue",
+    "reason": "continually interrupting搭配不当，continually表频繁持续，interrupt为瞬时动作，语义冲突。"
+  },
+  {
+    "id": 12074,
+    "book_id": 84,
+    "word": "coverage lettering",
+    "usage_pattern": "coverage lettering on a map or service guide",
+    "source_sha256": "995c93a8de6bedb1a83a47a0e592b27e2acf0ae180c2e79d798e9ed07ea515a3",
+    "status": "uncertain",
+    "reason": "coverage lettering非通用固定术语，虽字面可译，但地道性存疑，暂标不确定。"
+  },
+  {
+    "id": 12141,
+    "book_id": 85,
+    "word": "distraction",
+    "usage_pattern": "a source of distraction; cause/distraction from work",
+    "source_sha256": "595f0960f472bc6d038730a4f3921c0b472669a20dcda56a9366bd3c56289667",
+    "status": "source_issue",
+    "reason": "cause/distraction from work结构错误，cause为动词，distraction为名词，斜杠并列不成立。"
+  },
+  {
+    "id": 12175,
+    "book_id": 85,
+    "word": "empire",
+    "usage_pattern": "build/expand/collapse of an empire",
+    "source_sha256": "20e2e04d85d8a2b382593f8d90bb35d0f48e245e8ae0ec4c83d8bffd1a25fccd",
+    "status": "source_issue",
+    "reason": "原文含介词of，意为“帝国的建立/扩张/覆灭”，候选译文丢失of导致语义变为动宾结构，不符。"
+  },
+  {
+    "id": 12191,
+    "book_id": 85,
+    "word": "evaluation",
+    "usage_pattern": "conduct/an evaluation; under evaluation",
+    "source_sha256": "a2b8b4677d0fac42d230d881aa45c996598b4bce369c850565f5edd9f5210a06",
+    "status": "source_issue",
+    "reason": "conduct/an evaluation中conduct为动词，an evaluation为名词短语，斜杠连接词性不同且无法构成合理变体并列，属原文错误。"
+  },
+  {
+    "id": 12210,
+    "book_id": 86,
+    "word": "extinct",
+    "usage_pattern": "an extinct species, extinct volcano",
+    "source_sha256": "fab20d990cb5130de3f08bec5616663a059414042db315c5935d8e40af9ee6e2",
+    "status": "source_issue",
+    "reason": "extinct volcano应译为“休眠火山”或“死火山”（地质学通常指不再喷发），但candidate译“死火山”尚可；主要问题是标点与格式：原文是逗号分隔的两个名词短语，候选用顿号连接且未体现并列结构的独立性，建议改为数组或明确分隔。不过更严重的是extinct volcano在地质学中常指“死火山”，但在普通英语教学中有时混淆dormant/extinct。此处暂判source_issue因为“死火山”对应extinct volcano在严格科学定义上可能有争议（extinct指不可能再喷发，dormant指暂时休眠但可能再喷发，中文“死火山”常对应extinct，“休眠火山”对应dormant）。考虑到教学场景，extinct volcano译为“死火山”是可以接受的。但是，candidate_zh只有一个元素，而phrases是一个包含两个项目的字符串（"
+  },
+  {
+    "id": 12254,
+    "book_id": 86,
+    "word": "gene",
+    "usage_pattern": "a gene for eye color; genetic gene",
+    "source_sha256": "92f2749b0f6a6e00888cad3563b7ce2fb1675bb5d5890366072d323b2c26d56b",
+    "status": "uncertain",
+    "reason": "genetic gene表述冗余且不地道，通常直接用gene或specific gene，疑似原文有误。"
+  },
+  {
+    "id": 12294,
+    "book_id": 86,
+    "word": "hence",
+    "usage_pattern": "hence the reason; hence + noun (no verb)",
+    "source_sha256": "32c12b74a874a5267e2b144960ac1c7f875db73141d0f5407127a08acd2b2d61",
+    "status": "source_issue",
+    "reason": "hence the reason是冗余表达（pleonasm），通常视为错误或不地道，不应作为标准搭配教授；且候选译文重复且未指出语病。"
+  },
+  {
+    "id": 12314,
+    "book_id": 87,
+    "word": "idol",
+    "usage_pattern": "pop/idol worship; childhood idol",
+    "source_sha256": "0014df73c5794799fd0ec478dfac30a972d5b04fe8cb5a0bd31b36dde29df80e",
+    "status": "source_issue",
+    "reason": "原文'pop/idol worship'斜杠展开逻辑错误，'pop worship'非地道搭配，不能简单合并为'流行偶像崇拜'。"
+  },
+  {
+    "id": 12373,
+    "book_id": 87,
+    "word": "intensively",
+    "usage_pattern": "studied/worked/intensively researched",
+    "source_sha256": "a12a584d185f9e0fd7db3fcccaf60de368b9e6d14b0249c1518b6f64888e6ff5",
+    "status": "source_issue",
+    "reason": "原文'studied/worked/intensively researched'中'intensively'仅修饰'researched'，前两者无副词，候选译文将'密集'错误分配给所有项。"
+  },
+  {
+    "id": 12411,
+    "book_id": 88,
+    "word": "liberation",
+    "usage_pattern": "national/liberation movement; liberation from oppression",
+    "source_sha256": "3e3c5efd7c387aeedd713461fb932a766d6fdb0dec27a35672d667bc60dca974",
+    "status": "source_issue",
+    "reason": "原文'national/liberation movement'斜杠展开错误，'national movement'与'liberation movement'是不同概念，不能合并为'民族解放运动'。"
+  },
+  {
+    "id": 12421,
+    "book_id": 88,
+    "word": "long-time",
+    "usage_pattern": "long-time friend/colleague/user; long-time effects",
+    "source_sha256": "be77a6622471ad93091414bd316da111824c871f49371209eb06110106b95cbc",
+    "status": "source_issue",
+    "reason": "原文'long-time effects'搭配不当，通常用'long-term effects'。候选译文虽指出但未按规则标错原文，且'long-time'不修饰effects。"
+  },
+  {
+    "id": 12466,
+    "book_id": 88,
+    "word": "naive",
+    "usage_pattern": "naive about/to something; naive belief/assumption",
+    "source_sha256": "c167e35b0a48c76a7059aecd1e47c625d47843b13b8f051a7570772a73e02da8",
+    "status": "source_issue",
+    "reason": "naive to something作为一般天真义搭配需核查，不能把特定专业用法当通用句型。"
+  },
+  {
+    "id": 12469,
+    "book_id": 88,
+    "word": "narrow",
+    "usage_pattern": "narrow street/escape/margin; narrow down options",
+    "source_sha256": "e38937a96938d545b04deff8499e08fd192817c936ca3c9b8abee9458752f6e0",
+    "status": "source_issue",
+    "reason": "narrow escape意为死里逃生，非街道；narrow margin指微弱优势/差距，原译混淆词义。"
+  },
+  {
+    "id": 12472,
+    "book_id": 88,
+    "word": "necessity",
+    "usage_pattern": "basic/necessity of life; out of necessity",
+    "source_sha256": "39d39847b1ee87c86e14204b60be98f247b804e39ec7d34c28445a0071eb8601",
+    "status": "source_issue",
+    "reason": "basic necessity of life结构断裂，应为basic necessities或necessity of life，原短语不成立。"
+  },
+  {
+    "id": 12736,
+    "book_id": 91,
+    "word": "shine",
+    "usage_pattern": "shine brightly; shoes shine; shine in/at something",
+    "source_sha256": "2e5e0267d7433719a53c78a2a78f12dc9188312c92b4a16d849f7b31448e4289",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；shoes shine搭配不地道，应为shine shoes（擦鞋）或shoes that shine（闪亮的鞋），原文语序错误。"
+  },
+  {
+    "id": 12845,
+    "book_id": 92,
+    "word": "techno",
+    "usage_pattern": "used in compounds like techno music, techno culture",
+    "source_sha256": "5bee5b34b9a75b6f302c2e34c0d20f3f6078237044af9a316222b47ebfd6d4b8",
+    "status": "source_issue",
+    "reason": "原文释义错误：techno特指“泰克诺音乐”，非通用“技术”缩写。"
+  },
+  {
+    "id": 12951,
+    "book_id": 93,
+    "word": "walker",
+    "usage_pattern": "elderly walker; use a walker",
+    "source_sha256": "46a1e18702688f394cc1756cc587ae59843cad7066415107bbba3bc71936f072",
+    "status": "source_issue",
+    "reason": "elderly walker搭配不地道，通常指人用older person/walker或指物用walker for the elderly，且原意混淆人与物。"
+  },
+  {
+    "id": 13097,
+    "book_id": 102,
+    "word": "concession",
+    "usage_pattern": "make a concession; grant/concede a concession",
+    "source_sha256": "224f5773d9394d4811594e773da6e147225e223797b8663cec55bc0b1fbe3c70",
+    "status": "source_issue",
+    "reason": "grant/concede a concession中concede a concession搭配冗余且不地道，通常用make/grant a concession。"
+  },
+  {
+    "id": 13215,
+    "book_id": 110,
+    "word": "drift",
+    "usage_pattern": "drift apart, drift into, current drift",
+    "source_sha256": "c5363643c481fcf9c1db8867cacb08914505d2b73af21efb1d97a3264c95e09b",
+    "status": "source_issue",
+    "reason": "current drift语境不明，不能任意判为当前趋势或流向。"
+  },
+  {
+    "id": 13315,
+    "book_id": 116,
+    "word": "fury",
+    "usage_pattern": "fly into a fury; blind fury; goddess of fury",
+    "source_sha256": "75439e8ebb3340259755e2398be42b48f3aa1652d0a1a283585b9ed342a84f65",
+    "status": "source_issue",
+    "reason": "goddess of fury具体神话所指不明，不能直接认定为复仇女神。"
+  },
+  {
+    "id": 13355,
+    "book_id": 119,
+    "word": "hostility",
+    "usage_pattern": "show/display/hostility toward someone; armed hostility",
+    "source_sha256": "b985e278f146fad49b5212250808f549904ebdf089ef5bbc21b017a50b1faff0",
+    "status": "source_issue",
+    "reason": "原文'show/display/hostility'斜杠逻辑错误，display与hostility非并列关系，应为show/display hostility。"
+  },
+  {
+    "id": 13380,
+    "book_id": 121,
+    "word": "implicit",
+    "usage_pattern": "implicit trust/agreement/assumption",
+    "source_sha256": "259a69aa556783a112eff0eea4225342d821134a1c794c3c2cb8b52ee41ef508",
+    "status": "source_issue",
+    "reason": "implicit trust意为“无条件的信任”或“完全信任”，candidate译为“绝对的信任”虽意近但implicit核心义为“含蓄/不言明”，此处trust为特指用法，通常译为“完全信任”。更严重的是agreement译为“默示协议”尚可，但assumption译为“不言而喻的假设”正确。然而implicit trust在词典中常指complete trust，candidate用“绝对”稍偏，但可接受。主要问题：implicit agreement常指“默契”，candidate用“默示”偏法律。不过整体可通。等等，检查implicit trust：Oxford定义为complete trust。Candidate用“绝对”是可以的。但是implicit assumption是“隐含的假设”。Candidate“不言而喻”也可以。暂定approved？不，implicit trust更强调“不加怀疑的信任”，译为“完全信任”更好，“绝对”略有偏差但非错误。再看agreement，implicit agreement是“默契”，candidate“默示协议”太法律化。建议修正。"
+  },
+  {
+    "id": 13434,
+    "book_id": 124,
+    "word": "intellectually",
+    "usage_pattern": "intellectually stimulating; intellectually honest",
+    "source_sha256": "a04426452064f6968c2441ac5631ad075e4ea1a897e3c7844a2811c1c01a6e77",
+    "status": "source_issue",
+    "reason": "intellectually stimulating意为“激发智力的/富有智力挑战的”，candidate“激发思考的”略宽泛但可接受。intellectually honest意为“在学术/智力上诚实的”，candidate“求知上诚实的”表述生硬且不准确，应译为“治学诚实的”或“理智上诚实的”。"
+  },
+  {
+    "id": 13582,
+    "book_id": 134,
+    "word": "orphan",
+    "usage_pattern": "war orphan; orphaned children; become an orphan",
+    "source_sha256": "1a5c1cbbbec4009ad29f57af8c7ed66150550b2dde4bbceb5147e288075aea1e",
+    "status": "source_issue",
+    "reason": "candidate_zh中“孤儿童”用词不当，应为“孤儿”或“成为孤儿的儿童”。"
+  },
+  {
+    "id": 13587,
+    "book_id": 134,
+    "word": "output",
+    "usage_pattern": "increase/output production; energy output; output per worker",
+    "source_sha256": "63f1d9b62136f3b25d52a355a149c750e154e5855d088b180bfd8739131d6f23",
+    "status": "source_issue",
+    "reason": "increase/output production搭配错误，output为名词不能直接修饰production作动词宾语，且candidate漏译后两项。"
+  },
+  {
+    "id": 13635,
+    "book_id": 138,
+    "word": "precede",
+    "usage_pattern": "A precedes B; be preceded by...",
+    "source_sha256": "3f87913aa53fd938be6b6ed8f8fd91e620779df6ce9302ec9ae5a1af2d5e5c53",
+    "status": "source_issue",
+    "reason": "candidate_zh第二项“在……之后发生”逻辑错误，be preceded by意为“被……先于/在……之前”。"
+  },
+  {
+    "id": 13639,
+    "book_id": 138,
+    "word": "predominantly",
+    "usage_pattern": "predominantly + adj./noun; used to modify composition or tendency",
+    "source_sha256": "6732c9ca6abc18bb2f772154a2415c1de10b886c8d17c7b579303721a13aae3d",
+    "status": "source_issue",
+    "reason": "predominantly不修饰动词，candidate误译为动词；noun未译出。"
+  },
+  {
+    "id": 13775,
+    "book_id": 147,
+    "word": "self-discipline",
+    "usage_pattern": "practice/self-discipline; strong/poor self-discipline",
+    "source_sha256": "3bca61948b9928e6efa6e914b55fc62d91edf8a7c8066543095656dd2504f3d2",
+    "status": "source_issue",
+    "reason": "practice/self-discipline中practice为动词，self-discipline为名词，斜杠连接词性不同且无法构成合理并列搭配，属原文错误。"
+  },
+  {
+    "id": 13981,
+    "book_id": 161,
+    "word": "useless",
+    "usage_pattern": "useless to do sth; useless at/in doing sth",
+    "source_sha256": "0299deccfa9f590619fd09a34d15885ee239843a5f21af9a4209089d8de39800",
+    "status": "source_issue",
+    "reason": "useless at/in doing sth意为“做某事无能/无效”，候选译“不擅长”偏离原词义且丢失in变体。"
+  },
+  {
+    "id": 14008,
+    "book_id": 162,
+    "word": "vocation",
+    "usage_pattern": "choose/call to a vocation",
+    "source_sha256": "35d916766c4b1cb45e9ee9b3fb1ef915d6e62ec875d9c3804bda5a94bc1d0013",
+    "status": "source_issue",
+    "reason": "choose/call to a vocation的斜杠结构不成立。"
+  },
+  {
+    "id": 14037,
+    "book_id": 164,
+    "word": "workaholic",
+    "usage_pattern": "a compulsive/workaholic personality",
+    "source_sha256": "a5a062602161fee740c3adabb407a210e594c94e895615222ea2761d115dd96a",
+    "status": "source_issue",
+    "reason": "compulsive/workaholic personality中compulsive修饰personality，非独立名词，候选译拆分错误。"
+  },
+  {
+    "id": 14045,
+    "book_id": 165,
+    "word": "yield",
+    "usage_pattern": "yield high returns/crops; yield to pressure/demand",
+    "source_sha256": "32b45b58aa629a4740fabd4eacf98a8c9347931f73bd30068bf0ca252a759fbf",
+    "status": "source_issue",
+    "reason": "yield high crops搭配不清，不能直接等同高产作物。"
+  },
+  {
+    "id": 14055,
+    "book_id": 166,
+    "word": "grateful",
+    "usage_pattern": "be grateful for/to someone for something",
+    "source_sha256": "06814210066e4b7bb400c9644f2c9780fc6b285b89c13b3952020f01fef01a04",
+    "status": "source_issue",
+    "reason": "原文be grateful for/to someone for something结构混乱，介词搭配逻辑错误，无法确定确切结构。"
+  },
+  {
+    "id": 14060,
+    "book_id": 166,
+    "word": "operator",
+    "usage_pattern": "telephone/radio/operator; machine operator",
+    "source_sha256": "5e71b3ff0b995fafa47adf6b1c91d119649f69aa1d16eb2c755aaba8705d246b",
+    "status": "source_issue",
+    "reason": "原文telephone/radio/operator中operator为独立项而非修饰语，斜杠展开逻辑错误，不能译为电话操作员。"
+  },
+  {
+    "id": 14071,
+    "book_id": 166,
+    "word": "disgust",
+    "usage_pattern": "disgust at/by sth; feel/disgust sb with sth",
+    "source_sha256": "b93081a7e12a8523e2ffd534e3c4f3b834d3724200317192e36382e2bb581c1b",
+    "status": "source_issue",
+    "reason": "原文feel/disgust sb with sth中feel与disgust sb结构不同，强行并列导致语法错误，feel不接sb。"
+  },
+  {
+    "id": 14081,
+    "book_id": 166,
+    "word": "foss",
+    "usage_pattern": "a dry/wet foss surrounding a castle",
+    "source_sha256": "dfcfc4bef49c3c4946d45f7bf45fe33292466432d0a42118fabb91944c13b9b3",
+    "status": "source_issue",
+    "reason": "foss非标准通用英语词汇（通常为moat/ditch），属生僻或错误用词。"
+  },
+  {
+    "id": 14128,
+    "book_id": 167,
+    "word": "leap",
+    "usage_pattern": "leap over/frog/into; take a leap",
+    "source_sha256": "c5119b26411de36fdcb68c6d0f1cf8c7c0cbb1c155625816bb13563a0d3f388d",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'leap over/frog/into'中'frog'无法与leap构成合理搭配或变体，疑似错误，不能强行翻译。"
+  },
+  {
+    "id": 14332,
+    "book_id": 171,
+    "word": "entitle",
+    "usage_pattern": "entitle sb to sth; be entitled to; title a book...",
+    "source_sha256": "910af29b15ff728c4673f77362a2fdac3d7d9f4d5950213646612091711ce4af",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'title a book...'与词条entitle不符，属搭配错误；且候选译文未覆盖entitle的'命名'义项。"
+  },
+  {
+    "id": 14351,
+    "book_id": 171,
+    "word": "toss",
+    "usage_pattern": "toss something into/onto...; toss and turn (in bed)",
+    "source_sha256": "09b8c678fc6be59bc11625cb0b2744a4d193968febad47be76aa70e72bb9d660",
+    "status": "source_issue",
+    "reason": "中文保留英文onto未翻译，属于译文错误而非原文错误。"
+  },
+  {
+    "id": 14358,
+    "book_id": 171,
+    "word": "painful",
+    "usage_pattern": "a painful injury/experience/memory",
+    "source_sha256": "172457a0ab57c7d3d65d10676e8cd98e90f2884bd13aab3eb1e96e1e7285a698",
+    "status": "source_issue",
+    "reason": "中文将三个名词合并为偏正短语，丢失了“受伤的”这一独立修饰关系，且结构不对应。"
+  },
+  {
+    "id": 14434,
+    "book_id": 173,
+    "word": "punch",
+    "usage_pattern": "throw/punch a punch; punch a hole in...",
+    "source_sha256": "43c44d0e8d3458137293541591b1bf24942e38d55cdf9742ce10e2d17c0effbb",
+    "status": "source_issue",
+    "reason": "punch a punch不地道，需核原文。"
+  },
+  {
+    "id": 14449,
+    "book_id": 173,
+    "word": "uncover",
+    "usage_pattern": "uncover evidence/secrets/truth；uncover during/in...",
+    "source_sha256": "7b085b31c392d131b96e3c06ce741d2648e79bbd7405278182fc2457eb6254cb",
+    "status": "source_issue",
+    "reason": "第二条uncover是主动动词，中文译为被动“被发现”且漏译during/in的具体指向，不准确。"
+  },
+  {
+    "id": 14521,
+    "book_id": 175,
+    "word": "gross",
+    "usage_pattern": "gross income/profit; gross behavior/remark",
+    "source_sha256": "0ecfd2691b984a41e5eed816d505da81468e69839d2684b377b70da61c7d3a06",
+    "status": "source_issue",
+    "reason": "gross behavior/remark中gross意为“粗俗下流”，candidate译“粗俗”力度不足且未涵盖冒犯性含义。"
+  },
+  {
+    "id": 14548,
+    "book_id": 175,
+    "word": "resemblance",
+    "usage_pattern": "bear/resemble a resemblance to...",
+    "source_sha256": "d79f4abd0379272a9a25a1a206e4c232d8feb0c2710c70cc0410019ecd23d49b",
+    "status": "source_issue",
+    "reason": "原文bear/resemble a resemblance to...中resemble a resemblance搭配错误，应为bear a resemblance to。"
+  },
+  {
+    "id": 14587,
+    "book_id": 176,
+    "word": "advocate",
+    "usage_pattern": "advocate for/against; strong/public advocate",
+    "source_sha256": "55690bdbe88c0ab4ef8a3011275fb4d33a6356440009c237d8419acb53d37bf3",
+    "status": "source_issue",
+    "reason": "advocate for/against是动词用法，strong/public advocate是名词用法，候选中文将动词短语误译为名词修饰语，且丢失动词义。"
+  },
+  {
+    "id": 14591,
+    "book_id": 176,
+    "word": "neutral",
+    "usage_pattern": "neutral stance / position; neutral color; remain neutral",
+    "source_sha256": "29f2f09ce6cdb2e628751d8dfd5cf1a70fecd31809bc2fcc5466042a1fc430bb",
+    "status": "source_issue",
+    "reason": "position在此语境指“立场”而非“地位”，candidate译文有误，需修正。"
+  },
+  {
+    "id": 14642,
+    "book_id": 177,
+    "word": "attendance",
+    "usage_pattern": "attendance at an event; high/low attendance",
+    "source_sha256": "a4dd6b7654d0013aca4fb15a63733f012ebe1ce652a72209ddcde68483040666",
+    "status": "source_issue",
+    "reason": "原文'attendance at an event'中at为介词，译文漏译介词结构，应体现'出席某活动'。"
+  },
+  {
+    "id": 14926,
+    "book_id": 182,
+    "word": "investigate",
+    "usage_pattern": "investigate a crime/claim/phenomenon; investigate into sth",
+    "source_sha256": "e6c6601efaced4f2437094fc281aa38c2911011432b351a3a1b3251a3bd6f58b",
+    "status": "source_issue",
+    "reason": "investigate为及物动词，直接接宾语，investigate into sth属常见错误搭配，不应作为正确条目收录。"
+  },
+  {
+    "id": 14949,
+    "book_id": 183,
+    "word": "minority",
+    "usage_pattern": "ethnic minority; minority group; hold/minority opinion",
+    "source_sha256": "ef2f10f48e9beb332b11b2c6565671523cb75b9dee92093ad8bc753bd727bd5b",
+    "status": "source_issue",
+    "reason": "原文'hold/minority opinion'斜杠展开不成立，'minority opinion'非'hold'的变体，属搭配错误。"
+  },
+  {
+    "id": 15018,
+    "book_id": 184,
+    "word": "kettle",
+    "usage_pattern": "boil water in a kettle; electric/kettle whistling",
+    "source_sha256": "c38f0d713662ac15311e0c5f3492b9aae8dbbe2b49e7147ecc42b787998ad2b0",
+    "status": "source_issue",
+    "reason": "原文'electric/kettle whistling'斜杠展开逻辑混乱，'electric'与'kettle whistling'无法构成合理并列或修饰关系。"
+  },
+  {
+    "id": 15095,
+    "book_id": 186,
+    "word": "awake",
+    "usage_pattern": "stay awake; awake to danger; awaken someone",
+    "source_sha256": "12b7773bc4709235de57112c1edb9e502fb190a0b004999a09f290bf23d031f0",
+    "status": "source_issue",
+    "reason": "第三项awaken someone中awaken非display_word awake的变形，属不同词条，不应混排。"
+  },
+  {
+    "id": 15206,
+    "book_id": 188,
+    "word": "team spirit",
+    "usage_pattern": "develop/foster/build team spirit",
+    "source_sha256": "ee712c86edeb2d9f5e4871b52743b5810c1aac3d9df8b1cd9e7f8fb562b4a09f",
+    "status": "source_issue",
+    "reason": "候选译文混入英文“fostering”且未翻译，格式错误。"
+  },
+  {
+    "id": 15209,
+    "book_id": 188,
+    "word": "students’ feedback",
+    "usage_pattern": "collect/gather/consider students’ feedback",
+    "source_sha256": "bb0ad7e22c26c91e73d06cbd996bf9b30a28888eaf122563379b3b5dc32173bb",
+    "status": "source_issue",
+    "reason": "候选译文混入英文“gather”且未翻译，格式错误。"
+  },
+  {
+    "id": 15230,
+    "book_id": 188,
+    "word": "n. participation ≈ involvement",
+    "usage_pattern": "student/participation in (an activity); encourage participation",
+    "source_sha256": "f2500bea8cebf1b84d0575a7eaea096d225fc5fadccca1b89312edbe83536f05",
+    "status": "source_issue",
+    "reason": "原文“student/participation”斜杠展开不合逻辑，无法确定是指“学生参与”还是其他搭配。"
+  },
+  {
+    "id": 15231,
+    "book_id": 188,
+    "word": "n. distraction",
+    "usage_pattern": "a source/distraction from...; cause/distraction during...",
+    "source_sha256": "e56e7d85d6171cd3307b861696dca3c98a59eb593be49aea77eb323dd83ddd37",
+    "status": "source_issue",
+    "reason": "原文“a source/distraction”和“cause/distraction”斜杠展开不成立，source与distraction非同义替换，cause与distraction亦非。"
+  },
+  {
+    "id": 15273,
+    "book_id": 188,
+    "word": "psychological soundness/ well- ‐being/ welfare",
+    "usage_pattern": "psychological well-being / mental welfare",
+    "source_sha256": "979ff061501038162ce7a097beceabe36e4c624e0c80f3ba6d26e735b79d4d8f",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文mental welfare搭配不地道，通常用mental health或psychological welfare。"
+  },
+  {
+    "id": 15275,
+    "book_id": 188,
+    "word": "impart/ inculcate knowledge 灌",
+    "usage_pattern": "impart/inсulcate knowledge (to students)",
+    "source_sha256": "d58597514fd6eaf2e26255f43b7ac08be3c6ba03b1cb10c09e20dc76b8cc1311",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文inculcate含非法字符'с'，且该词常含贬义，与impart并列需谨慎。"
+  },
+  {
+    "id": 15332,
+    "book_id": 188,
+    "word": "n. telegraph",
+    "usage_pattern": "send/receive a telegraph",
+    "source_sha256": "c75640440bea3d34cf48cab15eed8fbe9340c4cb9e6bb8f82669271fccbb1fa3",
+    "status": "source_issue",
+    "reason": "send/receive a telegraph可能混淆telegraph与telegram，待核查原文。"
+  },
+  {
+    "id": 15408,
+    "book_id": 188,
+    "word": "objective and balanced",
+    "usage_pattern": "objective and balanced reporting / coverage",
+    "source_sha256": "57e25028a22b4036348ee0db0a5938b7733e175744b2d00463e3a46c2ad6e4e6",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；coverage在新闻语境意为“报道”，candidate译“报道范围”错误且漏译reporting。"
+  },
+  {
+    "id": 15438,
+    "book_id": 188,
+    "word": "n. prestige",
+    "usage_pattern": "enjoy/prestige; international prestige",
+    "source_sha256": "dab50ad005dfacbbd13c92d2c79c43073eb889162dcb3f995ac0586728c76249",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；enjoy/prestige搭配错误，enjoy为动词，prestige为名词，中间缺失宾语或介词，无法构成合法短语。"
+  },
+  {
+    "id": 15515,
+    "book_id": 188,
+    "word": "n. assessment/ evaluation 时间",
+    "usage_pattern": "conduct/an assessment; student/course evaluation",
+    "source_sha256": "1355022eda46b5aee51c95e8ec260831adac984c884588642a3f34e4fa413489",
+    "status": "source_issue",
+    "reason": "conduct/an assessment语法错误，conduct为动词不能与名词assessment用斜杠并列作宾语。"
+  },
+  {
+    "id": 15616,
+    "book_id": 188,
+    "word": "n. attraction 喜欢",
+    "usage_pattern": "have/feel/exert attraction; tourist/natural attraction",
+    "source_sha256": "bb332b683877d9f8ffaa97b8a0fc5c58c588031607613925d7dcc7df4c1bd8fd",
+    "status": "source_issue",
+    "reason": "tourist/natural attraction指景点本身（旅游胜地/自然景观），而非仅指“景点”这一类别，原译丢失核心语义。"
+  },
+  {
+    "id": 15620,
+    "book_id": 188,
+    "word": "n. company",
+    "usage_pattern": "in someone's company; enjoy/keep company with someone",
+    "source_sha256": "4157b7291f60d3235eeb997ad0c090072d655c2e05a32cb3d2a02f5e280c0fb0",
+    "status": "source_issue",
+    "reason": "enjoy/keep company with someone中enjoy的搭配需核查。"
+  },
+  {
+    "id": 15639,
+    "book_id": 188,
+    "word": "adj. modest 尴尬",
+    "usage_pattern": "a modest person/achievement/response",
+    "source_sha256": "c6937489333d54be68ae08eeba7fbf785e5f80b5052968cc4e86a5e15d730383",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；候选译文保留英文未翻译，且modest achievement通常译为“不大的成就”。"
+  },
+  {
+    "id": 15679,
+    "book_id": 188,
+    "word": "adj. touch",
+    "usage_pattern": "a touch situation/subject/person",
+    "source_sha256": "fdb5e8ce5ae4a3b7e3c2d1ce7e7fdd2a1607f253efde91bcc199e456453b2fa8",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文“a touch situation”错误，应为“a touchy situation”，touch无此形容词用法。"
+  },
+  {
+    "id": 15733,
+    "book_id": 188,
+    "word": "vt. recall",
+    "usage_pattern": "recall + that-clause / recall doing sth",
+    "source_sha256": "393a563cc0a05cad20a4635e7c7cf196a232e6707cfa8aae2d48b6a32b6fd91c",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文含语法结构占位符，非固定搭配短语，且candidate_zh未翻译recall，格式不符。"
+  },
+  {
+    "id": 15734,
+    "book_id": 188,
+    "word": "reminisce about 温情回顾（名词版）",
+    "usage_pattern": "reminisce about + noun (often past experiences)",
+    "source_sha256": "e7b33ecfc1becf6a9d9a0ed4c6f50ac0d0cdf530997f96c5ffd25b595e51611f",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文含语法结构说明(+ noun)，非固定搭配短语，无法按短语格式翻译。"
+  },
+  {
+    "id": 15737,
+    "book_id": 188,
+    "word": "traffic jam= traffic congestion",
+    "usage_pattern": "be stuck in a traffic jam; cause/congestion leads to delays",
+    "source_sha256": "cb96b11638703a34396e63eecbc2fb4992a4a9463212bbadff2a12979e97b527",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；第二条原文“cause/congestion leads to delays”语法混乱且搭配不当，无法确定确切所指。"
+  },
+  {
+    "id": 15772,
+    "book_id": 188,
+    "word": "adj. steam-",
+    "usage_pattern": "steam-powered/engine",
+    "source_sha256": "990ad8a8b88a9ffd95a5de86cc53f36cbcd4c3f4649f9a8b9d25ea2e6f9208eb",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'steam-powered/engine'结构混乱，斜杠两侧词性/结构不对等，无法确定是指'steam-powered engine'还是其他组合。"
+  },
+  {
+    "id": 15773,
+    "book_id": 188,
+    "word": "adj. petrol-",
+    "usage_pattern": "petrol-driven/engine vehicle",
+    "source_sha256": "360a18d9fd63db61d505b5a40772b4eee59bb24059e9e0eb38169028703f4a26",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'petrol-driven/engine vehicle'结构歧义，斜杠展开逻辑不清，无法确定是'petrol-driven vehicle'还是'petrol engine vehicle'等。"
+  },
+  {
+    "id": 15796,
+    "book_id": 188,
+    "word": "immune system 一次性",
+    "usage_pattern": "immune system fights/weakens/supports",
+    "source_sha256": "e0f9b663aed34cde34b40697f9b66a526ad3054a86b96f4f658cf83188adca81",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'immune system fights/weakens/supports'中，免疫系统通常不会'weakens'（削弱）自身或他物作为固定搭配，语义逻辑存疑，且缺少宾语。"
+  },
+  {
+    "id": 15829,
+    "book_id": 188,
+    "word": "vt. alter 适当",
+    "usage_pattern": "alter + (something slightly)",
+    "source_sha256": "e9b792f58d728f9ab2b3bfce576c19be2a7442f1dc298f7985b096ea3ffa90ea",
+    "status": "source_issue",
+    "reason": "中文“改变+（某事少许）”搭配生硬且语序不符合中文习惯，应调整为更自然的表达。"
+  },
+  {
+    "id": 15830,
+    "book_id": 188,
+    "word": "adj. appropriate",
+    "usage_pattern": "appropriate + (for/to + noun)",
+    "source_sha256": "6baecfafe794c4b93ebbd249a82c75c683619b74a69ff8868e19b8e944a50f32",
+    "status": "source_issue",
+    "reason": "中文“对于/向 + 名词”中“向”对应to在此语境下不准确，appropriate to通常指“适合于”，而非方向。"
+  },
+  {
+    "id": 15840,
+    "book_id": 188,
+    "word": "barren/ infertile land 肥沃",
+    "usage_pattern": "barren/infertile land (adjective + noun collocation)",
+    "source_sha256": "50b6685f529359c92f34bdf515c12dcee508e79ff0ccdf0bcb87daff57c03fcf",
+    "status": "source_issue",
+    "reason": "infertile land译为“不毛之地”程度过重且不完全等价，infertile侧重“不育/贫瘠”，建议统一译为贫瘠。"
+  },
+  {
+    "id": 15860,
+    "book_id": 188,
+    "word": "v. consume/ deplete",
+    "usage_pattern": "consume/deplete natural/resources",
+    "source_sha256": "d074de7a5f33d54cd6e9516d6009df76d5dfc1edff07356e47eff5e898e73001",
+    "status": "source_issue",
+    "reason": "原文consume/deplete natural/resources斜杠展开后natural resources合理，但natural单独作宾语或resources单独与deplete搭配语境不明，且natural作为名词指代自然资源不地道，存在歧义。"
+  },
+  {
+    "id": 15889,
+    "book_id": 188,
+    "word": "adj. impoverished/ needy 富人与穷",
+    "usage_pattern": "impoverished/needy + people/communities/families",
+    "source_sha256": "6ca0a05e1237c50f6893310e143bc23d8a83d745b6d62287d535cd9dee3091b3",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文'富人与穷'与词义'贫穷的'矛盾且语义不通；译文未翻译needy，占位符处理不当。"
+  },
+  {
+    "id": 15916,
+    "book_id": 188,
+    "word": "n. ecotourism 背包",
+    "usage_pattern": "promote/ecotourism; engage in ecotourism",
+    "source_sha256": "420bc10e7ff747f5dccbd495a4c4e8fa69664fa112740eba4873ee931755ff57",
+    "status": "source_issue",
+    "reason": "promote/ecotourism中promote为动词，ecotourism为名词，斜杠连接词性不同且非变体关系，搭配不成立。"
+  },
+  {
+    "id": 15917,
+    "book_id": 188,
+    "word": "n. backpacker",
+    "usage_pattern": "budget/backpacking backpacker; independent backpacker",
+    "source_sha256": "7e4c3da8d5097818b98fc858684e7a88db0186730ab007be996babb95aecf4e2",
+    "status": "source_issue",
+    "reason": "budget/backpacking backpacker中backpacking与backpacker语义重复，且budget backpacker与backpacking backpacker非标准并列变体，搭配混乱。"
+  },
+  {
+    "id": 16049,
+    "book_id": 188,
+    "word": "animal right activists",
+    "usage_pattern": "animal rights activists protest against…",
+    "source_sha256": "805444089f1322edd401dfdb5b9fd109725fbb15eb648a2b899ca3192ccf646f",
+    "status": "source_issue",
+    "reason": "原文animal right activists存在语法错误，应为animal rights activists。"
+  },
+  {
+    "id": 16101,
+    "book_id": 188,
+    "word": "adj. starving",
+    "usage_pattern": "be starving; I'm starving!; look/starve like you're starving",
+    "source_sha256": "5222ed9c17fbca6e3b927dc6b094edbf0dc7dcfe4473066d74012b35b7dde713",
+    "status": "source_issue",
+    "reason": "starve like you're starving表达不自然，不能仅译look like。"
+  },
+  {
+    "id": 17120,
+    "book_id": 192,
+    "word": "treatment",
+    "usage_pattern": "medical treatment; receive/undergo treatment",
+    "source_sha256": "6d26ede9d38d091951c70b6084b6c4a101a07977e7616075f7883f3842b79d58",
+    "status": "source_issue",
+    "reason": "候选译文“接受/ undergoing 治疗”混入英文，未翻译完整，属译文错误。"
+  },
+  {
+    "id": 17158,
+    "book_id": 192,
+    "word": "gravitational",
+    "usage_pattern": "gravitational force/field/pull; gravitational waves",
+    "source_sha256": "ec41cbac8c2bfb99ef990ac3fb1e93f9fde02d47cff3efa4f214c9e5ec147c43",
+    "status": "source_issue",
+    "reason": "原文gravitational pull译为“引力”与force重复且丢失“拉力/牵引”义，应区分。"
+  },
+  {
+    "id": 17168,
+    "book_id": 192,
+    "word": "universe",
+    "usage_pattern": "the universe; expand/explore the universe",
+    "source_sha256": "ee947c4ddb2d30bdf82ca6e147c483b2b9960f40660f8607d5715bf8667da160",
+    "status": "source_issue",
+    "reason": "expand the universe的语境不清，不能误译为不及物的宇宙膨胀。"
+  },
+  {
+    "id": 17198,
+    "book_id": 192,
+    "word": "footprint",
+    "usage_pattern": "carbon footprint; ecological footprint; leave a small footprint",
+    "source_sha256": "d1f903f72f287259e68e41739ff2a5d0b5d888f1f9e61cb3943eeca98aaf0d50",
+    "status": "source_issue",
+    "reason": "原文leave a small footprint意为留下小足迹，候选译减少生态足迹偏离原意且未译全。"
+  },
+  {
+    "id": 17255,
+    "book_id": 192,
+    "word": "gain",
+    "usage_pattern": "gain experience/knowledge/weight/support",
+    "source_sha256": "152f3e2747c40a15027365335238df859d31f6e1c5d7570dea5d7cab7bf5bc76",
+    "status": "source_issue",
+    "reason": "gain weight意为体重增加，是动宾结构，候选译将其列为名词并列不当，应统一为动宾。"
+  },
+  {
+    "id": 18210,
+    "book_id": 194,
+    "word": "charge sb with sth.",
+    "usage_pattern": "charge sb. with sth.",
+    "source_sha256": "0e4ee9195d26d14721ca812facdc4cb763adabd328d6a18eaf3c104ea4af90e0",
+    "status": "source_issue",
+    "reason": "原文charge sb. with sth.中sth.泛指事物或罪行，候选译文限定为“某罪/不当行为”，缩小了原意范围且添加了原文没有的限定。"
+  },
+  {
+    "id": 18324,
+    "book_id": 194,
+    "word": "in harmony with",
+    "usage_pattern": "live/work/be in harmony with",
+    "source_sha256": "7e643cddad42a5ce9767fd7bb7a07456c854e51b9c2f227e0c0eea72de154ac7",
+    "status": "source_issue",
+    "reason": "原文live/work/be为并列动词，译文漏译“工作”，且“与…和谐相处”未体现be状态。"
+  },
+  {
+    "id": 18326,
+    "book_id": 194,
+    "word": "in comparison to",
+    "usage_pattern": "in comparison to/with + noun",
+    "source_sha256": "71d6db90bf682c28e57f841c03727095462829f8711acf2fc7cd6e83e8241ebe",
+    "status": "source_issue",
+    "reason": "原文含to/with两个介词变体，候选译文未体现with的对应译法，需补全。"
+  },
+  {
+    "id": 18341,
+    "book_id": 194,
+    "word": "keep abreast with/keep up with",
+    "usage_pattern": "keep up with / keep abreast of + noun",
+    "source_sha256": "cdbb706f7f964ed794c2ec99f5293e29deee72e771a4e96e44896ce4d7e5fb13",
+    "status": "uncertain",
+    "reason": "未通过条数/中文格式校验；原文phrases中keep abreast后误用with，正确搭配应为keep abreast of。"
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "journals": [
+    {
+      "file": "reviewed-import.json",
+      "folder": "collocation-zh-20261203",
+      "count": 12593,
+      "sha256": "71f557b90673773f17585805a6b122142587ccb9ec01f06c5e353f17ac2434c2"
+    },
+    {
+      "file": "reviewed-import.json",
+      "folder": "recovery-20261203",
+      "count": 746,
+      "sha256": "ec6aff87a55593f7b4a9d3f87e2313bbd9e372a40acf1e896158980dbaafd1ed"
+    }
+  ],
+  "expected_words": 13339,
+  "display_valid_words": 13339,
+  "books": 187,
+  "missing": [],
+  "mismatches": [],
+  "unexpected_newfield_rows": [],
+  "read_only": true
+}
