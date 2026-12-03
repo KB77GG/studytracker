@@ -1,6 +1,6 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-03 — 表格批量布置已从代码移除（分支，待部署授权）；今日处理评估与三处修复
+## 2026-12-03 — 表格批量布置已下线；今日处理三处修复已部署，生产只读核验通过
 
 - **需求**：用户请 Claude 评估 Codex 新增的「今日处理」（每日处理台，`dba2a988`）是否可行，并去掉表格批量布置页面和功能。
 - **范围**：Claude 云端会话，分支 `claude/laughing-hypatia-s9j3rj`，基线快进到 origin/main `e958197`。
@@ -23,7 +23,7 @@
   - 「建议下一份」一次一份、需原任务已完成，不能提前排多天。
   - 无生产规模耗时与真实助教试用证据。
 - **验证**：CI 同款轻依赖、TZ=UTC，task-planner 作业 Python 234 项（含 test_task_progress、test_task_daily_desk）与 Node 83 项全过；改动文件 ruff/black 通过。`test_task_daily_e2e` 需全量依赖，未在本机跑，由 CI test 作业覆盖。未做浏览器验收（移除只删入口与文件）。
-- **发布状态**：业务两提交与本交接推送 `claude/laughing-hypatia-s9j3rj`；**未合入 main、未部署**，生产仍有 `/task-planner/batch`（`99ee608`），待用户授权。Claude Docs「表格批量布置使用说明」已过时，未删除，待用户决定。无生产库操作、无小程序改动。
+- **发布状态（最终）**：用户授权部署。推 main 前发现 main 已有 Codex 搭配中文提交（`3d00fac`/`04e53f8`），合并为 `a39e9c1`（仅两份交接文件冲突，保留双方条目）；合并后本机复跑 progress/desk/搭配测试与 Node 20 项、真实应用沙箱启动（/tasks 302、批量页404）后推分支与 main。[Deploy47028632618](https://github.com/KB77GG/studytracker/actions/runs/47028632618) success；[mainCI47028632911](https://github.com/KB77GG/studytracker/actions/runs/47028632911) 与分支CI47028629337 三个业务作业全成功，lint 仍为既有 advisory 失败。生产公网只读：`/task-planner/batch`、`/api/task-batch/bootstrap`、`task_batch.js` 均404；`/tasks` 302→登录；`/api/task-daily/bootstrap` 匿名401；`task_daily_desk.js` 与本地修复版 SHA 一致；任务安排302、login 200。云端无 SSH，未查服务器 HEAD/systemd；未登录做真实布置。无生产库写入、无 schema 变更、无小程序改动。Claude Docs「表格批量布置使用说明」已过时，未删除，待用户决定。下一步：请助教刷新任务管理后用顶部「布置新任务」确认直接布置恢复。
 
 ## 2026-12-03 — 搭配中文已上线，12,593词条回填与逐条验收完成
 
