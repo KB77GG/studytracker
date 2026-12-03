@@ -322,6 +322,21 @@ def preview(rows, actor_id, now=None):
     return result
 
 
+def _settled_elsewhere(raw, actor_id, now):
+    """An unlocked pre-check can observe a concurrent publish of this same row
+    half-way (no idempotent task yet, but already in history). Re-read under the
+    writer lock: if that request finished the row, report it as done; any other
+    error, including batch overlap found by preview, stands unchanged."""
+    try:
+        begin_assignment_transaction()
+        row = _draft(raw, actor_id, now)
+        return row if row["status"] == "done" else None
+    except (ValueError, planner.TaskPlannerError):
+        return None
+    finally:
+        db.session.rollback()
+
+
 def commit(rows, expected, actor_id, now=None):
     """Each item has a writer transaction and a fresh preview; successful items survive retry."""
     checked = preview(rows, actor_id, now)
@@ -333,7 +348,7 @@ def commit(rows, expected, actor_id, now=None):
     )
     for raw, initial in ordered:
         if initial["status"] == "error":
-            result.append(public(initial))
+            result.append(public(_settled_elsewhere(raw, actor_id, now) or initial))
             continue
         try:
             begin_assignment_transaction()
