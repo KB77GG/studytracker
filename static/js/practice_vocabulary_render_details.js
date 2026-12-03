@@ -20,6 +20,26 @@
     node.append(el('span', 'ic', '▶'), el('span', 'pv-audio-label', '播放音频'));
     return node;
   }
+  function collocations(data) {
+    const block = el('section', 'pv-collocations');
+    block.setAttribute('aria-label', '常用搭配');
+    block.append(el('div', 'pv-label', '常用搭配'));
+    const items = Array.isArray(data.usage_pattern_glosses) ? data.usage_pattern_glosses : [];
+    const phrases = String(data.usage_pattern || '').split(/[;；\r\n]+/).map(s => s.trim()).filter(Boolean);
+    const valid = items.length === phrases.length && items.length > 0 && items.every((item, i) =>
+      item && item.en === phrases[i] && typeof item.zh === 'string' && item.zh.trim());
+    if (valid) {
+      const list = el('dl', 'pv-collocation-list');
+      items.forEach(item => {
+        const row = el('div', 'pv-collocation-row');
+        const en = el('dt', '', item.en), zh = el('dd', '', item.zh);
+        en.lang = 'en'; zh.lang = 'zh-CN';
+        row.append(en, zh); list.append(row);
+      });
+      block.append(list);
+    } else block.append(el('p', 'pv-colloc', data.usage_pattern));
+    return block;
+  }
   function material(data, target) {
     const panel = el('aside', 'pv-card pv-material');
     if (data.example_en) {
@@ -31,15 +51,15 @@
       if (data.example_zh) block.append(el('p', 'pv-trans', data.example_zh));
       panel.append(block);
     }
+    if (data.usage_pattern) panel.append(collocations(data));
     [
-      ['usage_pattern', '搭配'],
       ['usage_note', '用法'],
     ].forEach(([key, label]) => {
       if (data[key]) {
         const block = el('div');
         block.append(
           el('div', 'pv-label', label),
-          el('p', key === 'usage_pattern' ? 'pv-colloc' : 'pv-note', data[key]),
+          el('p', 'pv-note', data[key]),
         );
         panel.append(block);
       }
@@ -146,7 +166,7 @@
       if (top.childNodes.length) panel.append(top);
       if (d.core_meaning_zh || d.translation)
         panel.append(el('p', '', d.core_meaning_zh || d.translation));
-      if (d.usage_pattern) panel.append(el('p', 'pv-colloc', d.usage_pattern));
+      if (d.usage_pattern) panel.append(collocations(d));
       if (d.example_en) {
         const sentence = el('p', 'pv-example');
         highlight(sentence, d.example_en, d.word);
@@ -269,6 +289,7 @@
     button,
     audio,
     material,
+    collocations,
     highlight,
     stats,
     feedbackCard,

@@ -5,6 +5,7 @@
 {% block page_description %}集中处理学生判分申诉与词汇增强内容，确保评估公平与词库质量{% endblock %}
 
 {% block content_dashboard %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vocabulary_collocation_editor.css') }}">
 <style>
   .review-toolbar {
     display: flex;
@@ -147,6 +148,18 @@
   </div>
 </div>
 
+<dialog id="collocation-dialog" class="collocation-editor" aria-labelledby="collocation-editor-title">
+  <header><div><h2 id="collocation-editor-title">搭配中文</h2><span data-status></span></div><button type="button" data-close aria-label="关闭">×</button></header>
+  <p>逐条核对搭配的含义。保存后用于学习材料和答后解析。</p>
+  <div data-rows></div>
+  <div data-message role="status" aria-live="polite"></div>
+  <footer>
+    <button class="btn btn-outline" type="button" data-action="clear">撤回中文</button>
+    <button class="btn btn-outline" type="button" data-action="generate">生成待校对译文</button>
+    <button class="btn" type="button" data-action="save">保存并用于学习页</button>
+  </footer>
+</dialog>
+<script src="{{ url_for('static', filename='js/vocabulary_collocation_editor.js') }}" defer></script>
 <script>
   const state = {
     status: 'pending',
@@ -342,6 +355,7 @@
         </td>
         <td>
           <span class="status-pill">${escapeHtml(statusLabel(item))}</span>
+          <div class="word-sub">搭配中文：${escapeHtml(({missing: "待补充", pending: "待校对", reviewed: "已审核", stale: "需重新校对"})[item.collocations?.status] || "待补充")}</div>
           <div class="word-sub mt-1">模型：${escapeHtml(item.vocab_ai_model || '-')}</div>
           <div class="word-sub">生成：${escapeHtml(fmtDate(item.vocab_ai_generated_at))}</div>
           <div class="word-sub">审核：${escapeHtml(fmtDate(item.vocab_reviewed_at))}</div>
@@ -352,6 +366,7 @@
             <button class="btn btn-outline-primary" onclick="event.stopPropagation(); openEdit(${item.id})">编辑</button>
             <button class="btn btn-outline-warning" onclick="event.stopPropagation(); regenerateItem(${item.id})">重生成</button>
           </div>
+          <button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation(); CollocationReview.open(findItem(${item.id}), loadItems)">搭配中文</button>
           <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); clearItem(${item.id})">清空</button>
         </td>
       </tr>

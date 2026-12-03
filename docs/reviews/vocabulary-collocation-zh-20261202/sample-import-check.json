@@ -1,0 +1,54 @@
+{
+  "dry_run": {
+    "mode": "dry-run",
+    "rollback": false,
+    "changed": [
+      1388,
+      2755,
+      11224,
+      14079
+    ],
+    "unchanged": [],
+    "conflicts": [],
+    "invalid": []
+  },
+  "apply": {
+    "mode": "apply",
+    "rollback": false,
+    "changed": [
+      1388,
+      2755,
+      11224,
+      14079
+    ],
+    "unchanged": [],
+    "conflicts": [],
+    "invalid": []
+  },
+  "repeat": {
+    "mode": "apply",
+    "rollback": false,
+    "changed": [],
+    "unchanged": [
+      1388,
+      2755,
+      11224,
+      14079
+    ],
+    "conflicts": [],
+    "invalid": []
+  },
+  "rollback": {
+    "mode": "apply",
+    "rollback": true,
+    "changed": [
+      1388,
+      2755,
+      11224,
+      14079
+    ],
+    "unchanged": [],
+    "conflicts": [],
+    "invalid": []
+  }
+}

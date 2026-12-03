@@ -1,0 +1,83 @@
+{
+  "worktree": "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker",
+  "branch": "codex/vocabulary-collocation-zh-20261202",
+  "head": "e9581971b92eeb66aa188d8a0bdc0c9ea1f1b4a0",
+  "products": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "53daf51fee984f946014cf02f6ee97bbaa3e1fa67e1047425ecce1c773bb6599"
+    },
+    {
+      "path": "api/dictation.py",
+      "sha256": "f2b000090f89770603179839a5f0b10ec038fb1bd5f09910baab3ce7ab7d2c82"
+    },
+    {
+      "path": "api/qwen.py",
+      "sha256": "ac40f39a72c529648f2b297a4c87313eb6c493799f0900a839fa77c7d04f5b19"
+    },
+    {
+      "path": "generate_word_enrichment.py",
+      "sha256": "d28efa62a38360a749e16f10e678b154013a0a52c85faf3310d957c6d4a0fbc1"
+    },
+    {
+      "path": "models.py",
+      "sha256": "e2b7f6c20bb3083e9ea90a37b654b90bf6493e499bcc5a8d3e02b958492b8743"
+    },
+    {
+      "path": "services/practice_vocabulary_web.py",
+      "sha256": "4bb5eb0061f8218ecf13d3c8882735006e8df3d68f029cf5a576ba155b434c3d"
+    },
+    {
+      "path": "services/vocabulary_autonomous_review.py",
+      "sha256": "b870a7c320c01f45fc0c5c968041532e741b798a3a8a1165d8d101e64a5ad35f"
+    },
+    {
+      "path": "services/vocabulary_group_learning.py",
+      "sha256": "e232d6ea07d69ed05e7d16f74bc4d227c29392c83dbaadfe90dad66c38ea1bf5"
+    },
+    {
+      "path": "static/css/practice_vocabulary.css",
+      "sha256": "0c7d39f617f70f3fbf09b07f9956a08f0fbcb04e70e7b2db5d54df6c1938e0bf"
+    },
+    {
+      "path": "static/js/practice_vocabulary_render_details.js",
+      "sha256": "f64b281d79b2a24f17e4f2a4f217a2d99f3de24e946ef67544e780c27c7366fd"
+    },
+    {
+      "path": "templates/word_examples.html",
+      "sha256": "6ea30c579a977203c16a71dbb1686edb089c93a6deb1e39559c392212c70976f"
+    },
+    {
+      "path": "tests/test_practice_vocabulary_answer_contracts.js",
+      "sha256": "7b2038fa6778726f58a0f2cebd1dd07d615a75e39c43faadf69961c41e5248ec"
+    },
+    {
+      "path": "tests/test_vocabulary_autonomous_review.py",
+      "sha256": "6363d8ac9f25a572201a333c1ff9b9fd4f55982b722a246c9016df4d47dcadf0"
+    },
+    {
+      "path": "scripts/backfill_vocabulary_collocation_glosses.py",
+      "sha256": "13f6e9a3c107bdbc79facd0732cfac6124f9ced00144e816847ec890e621cc28"
+    },
+    {
+      "path": "scripts/migrate_vocabulary_collocation_glosses.py",
+      "sha256": "63ee9553f2c247ae8b876c80a47ebc2e289c7fee2bfc3d40602546bf1ad1e7bd"
+    },
+    {
+      "path": "services/vocabulary_collocation_glosses.py",
+      "sha256": "c88197a05f074cf1a2b7eaeffddf00208e6a6098fc74275bc8682c64b6def5b5"
+    },
+    {
+      "path": "static/css/vocabulary_collocation_editor.css",
+      "sha256": "9b547a486f3f282277b3a2dae9994a0e924de6f00fb508a0b1b2406d2a57b7c9"
+    },
+    {
+      "path": "static/js/vocabulary_collocation_editor.js",
+      "sha256": "67374358b80cdd2ff12819002de7a87d1676dba4bd2da0c087e5fdc254fb2910"
+    },
+    {
+      "path": "tests/test_vocabulary_collocation_glosses.py",
+      "sha256": "1a6027a67c4d8fbeabd8b2c245e3b7b53b681245af6f421d5e2f33aa9c0745f4"
+    }
+  ]
+}

@@ -1253,6 +1253,7 @@ class DictationWord(db.Model, TimestampMixin):
     audio_uk = db.Column(db.String(200))  # British English audio path
     core_meaning_zh = db.Column(db.Text)  # Short, teaching-focused Chinese meaning
     usage_pattern = db.Column(db.Text)  # Common collocation or sentence pattern
+    usage_pattern_glosses_json = db.Column(db.Text)  # Reviewed display-only translations
     example_en = db.Column(db.Text)  # Example sentence
     example_zh = db.Column(db.Text)  # Chinese translation of example sentence
     usage_note = db.Column(db.Text)  # Short usage/collocation note

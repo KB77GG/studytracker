@@ -1,5 +1,18 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-02 — 搭配中文释义本机实现完成，待全量译文与发布
+
+- **授权/范围**：用户批准实施，并要求页面整洁。网页熟悉材料、普通/订正/复习答后及恢复增加逐条中英；桌面留白、轻分隔、窄屏两列，手机反馈减少嵌套边框。保留原英文出题、判分、任务 hash、学习进度；小程序界面未改。
+- **实施树/Git**：`/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker` / `codex/vocabulary-collocation-zh-20261202` / HEAD及基线 `e9581971b92eeb66aa188d8a0bdc0c9ea1f1b4a0`，开工clean，当前未提交。13个既有产品/测试/CI文件修改、6个新文件，完整路径/SHA见该树 `docs/reviews/vocabulary-collocation-zh-20261202/product-manifest.json`；加本轮两交接后15M，未跟踪详见worktree-status。无staged。
+- **新增路径/用途**：`services/vocabulary_collocation_glosses.py`（指纹/校验/审核/批量补熟悉/CAS）；`scripts/{migrate,backfill}_vocabulary_collocation_glosses.py`（独立迁移、导出/生成/审核/导入/条件回滚）；`static/js/vocabulary_collocation_editor.js`、`static/css/vocabulary_collocation_editor.css`（教师校对弹窗）；`tests/test_vocabulary_collocation_glosses.py`（行为回归）；`docs/VOCABULARY_COLLOCATION_GLOSSES.md`（维护/发布手册）、`docs/requirements/vocabulary-collocation-zh-plan-20261202.md`（历史计划与当前状态入口）、`docs/reviews/vocabulary-collocation-zh-20261202/`（日志、真实截图、复现脚本、只读盘点和4词条样本）。
+- **机制**：新增可空Text字段，原英文/来源指纹匹配且独立已审才显示；生成永远pending，旧整词批准不代审。旧熟悉快照返回时批量补译文，不改groups_json；译文修正/撤回/源变化均生效。后台旧请求兼容，并发更新409；回填只写新增列且幂等/条件回滚。新词增强两入口接候选。
+- **验证**：Python3.13主回归213通过，补去重断点测试后新模块9通过（重叠不相加）；Node92通过；原生3.10.20独立环境28通过。真实Chromium13项/0 pageErrors，综合完整错答→反馈→刷新→订正→完成，复习反馈→刷新→结算→返回，后台真实保存；320/390/768/1280/1440无横溢出。4个真实reserve来源样本仅在临时合成库迁移/dry-run4/import4/repeat unchanged4/rollback4通过。定向ruff/black、JS语法/diff通过。精确命令和首次失败/修复保留于报告README及logs；已加入CI，未运行远端CI。
+- **数据/阻塞**：通过既有SSH alias用sqlite mode=ro，只读词书/词条必要字段；生产`/root/apps/studytracker/app.db`未删除词书30,282词条，其中16,179带搭配，新列不存在。4个reserve已审样本由本轮agent核对，尚未业务老师复核/导入；2个无搭配reserve跳过。本机无可用Qwen key，未真实调用模型/全量生成，未取用服务器密钥；全量语义审核、分书覆盖与异常待办。不得称全部译文已补齐。
+- **发布边界**：本轮后端/网页/数据库均未部署或写生产，无commit/push，全部新增仅本机；同macOS用户可读，其他电脑不可通过Git取得。无小程序改动/上传/提审/发布。本轮未核服务器HEAD/systemd/部署脚本，之前任务的发布记录不作本功能上线证据。只读词库盘点不等于生产UI验收。
+- **资料树保护**：`/Users/zhouxin/Desktop/studytracker`仍main@`6ded77d24586327ad94e151e172ae4811b4a2eed`、behind193，原8M/27顶层U/0staged保留。M=AGENTS.md、design-qa.md、两交接、static/style.css、templates/listening/{index,test_practice}.html、templates/login.html；既有U详细路径与SHA审计在本轮worktree-status。此树本轮仅两交接顶部镜像，没有产品代码；其余6M的SHA与进入本任务基线一致，不pull或覆盖。
+- **清理/限制/下一步**：临时5122合成服务已停，.venv软链接已删；没有真实学生写入。未验Safari/真机/真实音频/完整后台外壳，Qwen仅mock。下一位进入实施树核Git，配置本机凭据后按书生成并语义复核；获得对应commit/push/生产写入/发布授权后，按手册先私有备份并独立加列、再发布新ORM、先样本再分书导入。先迁移是硬顺序，缺列不可启动新ORM。两树两交接已更新。
+
+
 ## 2026-12-02 — 每日任务处理台已部署，可在任务管理试用
 
 - **工作树/版本**：实施树 `/Users/zhouxin/.codex/worktrees/task-daily-workbench-20261202/studytracker`，分支 `codex/task-daily-workbench-20261202`，基线4ad2e687。业务HEAD `dba2a988fb31290e682941c85c4e3f4178569d74` 已commit、push到任务分支及main并部署；本节及发布证据为基于此HEAD的skip-ci收尾文档，最终文档HEAD以`git log -1`核对。另一台电脑可拉取这些已推送内容。

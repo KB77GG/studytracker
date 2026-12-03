@@ -170,3 +170,31 @@ test('target labels are literal text and collocation instructions remain intact'
   assert.ok(stage.textContent.includes('选择本词书收录的目标搭配'));
   assert.equal(stage.walk().some(node => node.tagName === 'IMG'), false);
 });
+
+test('bilingual material and feedback preserve paired order and render content as text', () => {
+  const material = {word:'reserve', usage_pattern:'reserve a table/seat; nature reserve; in reserve',
+    usage_pattern_glosses:[{en:'reserve a table/seat',zh:'预订餐桌／座位'}, {en:'nature reserve',zh:'自然保护区'}, {en:'in reserve',zh:'留作备用 <img src=x>'}]};
+  for (const state of ['familiarity', 'feedback', 'review_feedback']) {
+    const {view,stage}=renderHarness();
+    view.show({state, q:{mode:'en_to_zh'}, familiarIndex:0,
+      feedback:{is_correct:false,student_answer:'wrong',answer_feedback:material},
+      data:{task:{}, flow:{phase:'familiarity',familiarity:[material]}}});
+    const rows=stage.querySelectorAll('.pv-collocation-row');
+    assert.equal(rows.length,3);
+    assert.equal(rows[0].children[0].textContent,'reserve a table/seat');
+    assert.equal(rows[0].children[1].textContent,'预订餐桌／座位');
+    assert.ok(rows[2].textContent.includes('<img src=x>'));
+    assert.equal(stage.walk().some(node=>node.tagName==='IMG'),false);
+  }
+});
+
+test('missing or mismatched Chinese never hides the original English or shows an empty pair', () => {
+  for (const glosses of [null, [], [{en:'other phrase',zh:'错误释义'}], [{en:'depend on',zh:''}]]) {
+    const {view,stage}=renderHarness();
+    view.show({state:'feedback',q:{mode:'en_to_zh'},data:{task:{},flow:{}},
+      feedback:{answer_feedback:{word:'depend',usage_pattern:'depend on',usage_pattern_glosses:glosses}}});
+    assert.equal(stage.querySelectorAll('.pv-collocation-row').length,0);
+    assert.ok(stage.textContent.includes('depend on'));
+    assert.ok(!stage.textContent.includes('错误释义'));
+  }
+});

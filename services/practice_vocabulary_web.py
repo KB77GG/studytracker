@@ -19,6 +19,7 @@ from services import vocabulary_group_learning as learning
 from services.practice_vocabulary_tasks import vocabulary_task_metadata as task_metadata
 from services.task_date_gate import task_date_access
 from services.vocabulary_autonomous_review import review_preflight
+from services.vocabulary_collocation_glosses import display_items
 from services.vocabulary_mastery import is_vocabulary_v2_task
 
 PROMPT_FIELDS = {
@@ -129,6 +130,7 @@ def sanitize_question(question, *, reveal=False):
             "revealed_answer",
             "revealed_answer_option_id",
             "answer_feedback",
+            "usage_pattern_glosses",
         }:
             if not reveal:
                 question.pop(key, None)
@@ -215,6 +217,7 @@ def answer_feedback(word, question=None):
         "phonetic": word.phonetic,
         "core_meaning_zh": word.core_meaning_zh or word.translation,
         "usage_pattern": word.usage_pattern,
+        "usage_pattern_glosses": display_items(word),
         "example_en": word.example_en,
         "example_zh": word.example_zh,
         "usage_note": word.usage_note,

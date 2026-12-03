@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app import app  # noqa: E402
+from services.vocabulary_collocation_glosses import generated_record
 from api.qwen import generate_vocab_enrichment  # noqa: E402
 from models import db, DictationBook, DictationWord  # noqa: E402
 
@@ -85,6 +86,7 @@ def _apply_result(word, result, now):
     word.example_en = result.get("example_en") or None
     word.example_zh = result.get("example_zh") or None
     word.usage_note = result.get("usage_note") or None
+    word.usage_pattern_glosses_json = generated_record(word, result)
     word.vocab_ai_status = "generated"
     word.vocab_ai_model = result.get("model")
     word.vocab_ai_generated_at = now
