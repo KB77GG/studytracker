@@ -10,7 +10,7 @@ async function harness({stored = new Map(), actor=7} = {}) {
   function el(id) {
     if (!elements.has(id)) elements.set(id, {id, value:'', checked:false, dataset:{}, listeners:{}, textContent:'', innerHTML:'',
       addEventListener(type, fn){this.listeners[type]=fn;}, querySelectorAll(){return [];},
-      prepend(){}, click(){}, scrollIntoView(){}});
+      prepend(){}, click(){ this.listeners.click?.(); }, scrollIntoView(){}});
     return elements.get(id);
   }
   let n=0, mode='normal', confirm=true;
@@ -32,7 +32,8 @@ async function harness({stored = new Map(), actor=7} = {}) {
     }};
   context.window=context;vm.createContext(context);vm.runInContext(code,context);await flush();
   return {el,calls,stored,context,mode:v=>mode=v,confirm:v=>confirm=v,
-    add:title=>context.taskDailyCaptureForm({student_name:'合成学生',source:'custom',category:'口语',detail:title,date:'2026-12-02'}),
+    capture:title=>context.taskDailyCaptureForm({student_name:'合成学生',source:'custom',category:'口语',detail:title,date:'2026-12-02'}),
+    add:title=>{el('dailyAdd').onclick();return context.taskDailyCaptureForm({student_name:'合成学生',source:'custom',category:'口语',detail:title,date:'2026-12-02'});},
     rows:()=>JSON.parse(stored.get(`studytracker.daily-desk.v1:${actor}`)||'[]'),
     click:id=>el(id).listeners.click()};
 }
@@ -66,4 +67,11 @@ test('partial success removes only successful rows and preserves failed draft id
 test('captured text is escaped in the review queue',async()=>{
   const h=await harness();h.add('<img src=x onerror=alert(1)>');
   assert.match(h.el('dailyDrafts').innerHTML,/&lt;img/);assert.doesNotMatch(h.el('dailyDrafts').innerHTML,/<img/);
+});
+
+test('the ordinary assignment button publishes directly; only desk-opened selections are queued',async()=>{
+  const h=await harness();
+  h.click('openTaskAssignment');assert.equal(h.capture('普通布置'),false);assert.equal(h.rows().length,0);
+  assert.equal(h.add('机动选题'),true);assert.equal(h.rows().length,1);
+  h.click('openTaskAssignment');assert.equal(h.capture('再次普通布置'),false);assert.equal(h.rows().length,1);
 });

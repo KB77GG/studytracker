@@ -9,7 +9,7 @@
   if (!root.document) return;
   const $ = id => document.getElementById(id);
   if (!$('dailyDesk')) return;
-  let boot, rows = [], checked = [], students = [], page = 0, revision = 0, busy = false, boardVersion = 0, capture = true;
+  let boot, rows = [], checked = [], students = [], page = 0, revision = 0, busy = false, boardVersion = 0, capture = false, fromDesk = false;
   const tell = (message, error=false) => { $('dailyMessage').textContent = message; $('dailyMessage').className = error ? 'daily-error' : ''; };
   const storageKey = () => `studytracker.daily-desk.v1:${boot?.actor_id}`;
   const save = () => { try { sessionStorage.setItem(storageKey(), JSON.stringify(rows)); } catch (_) { tell('草稿暂时无法保存在浏览器中，请保持本页打开。'); } };
@@ -67,7 +67,7 @@
   }
   function openForm(s,t) {
     if (busy) return;
-    capture=true;
+    fromDesk=true;  // only drawers opened from 今日处理 add to the queue
     $('openTaskAssignment').click();
     if(s){$('taskStudent').value=s.name;document.querySelectorAll('[name="question_type_student_names"]').forEach(el=>{el.checked=el.value===s.name;});}
     $('taskDate').value=$('dailyDate').value;
@@ -131,8 +131,9 @@
     finally{setBusy(false);}
   });
   $('dailyAdd').onclick=()=>openForm(null,null);
-  $('dailyToggle').onclick=()=>{const hidden=!$('dailyBody').hidden;$('dailyBody').hidden=hidden;capture=!hidden;$('dailyToggle').textContent=hidden?'展开今日处理':'收起今日处理';updateCaptureNote();};
-  $('openTaskAssignment').addEventListener('click',updateCaptureNote);
+  $('dailyToggle').onclick=()=>{const hidden=!$('dailyBody').hidden;$('dailyBody').hidden=hidden;if(hidden)capture=false;$('dailyToggle').textContent=hidden?'展开今日处理':'收起今日处理';updateCaptureNote();};
+  // The ordinary 布置新任务 button keeps publishing directly (with its WeChat reminder).
+  $('openTaskAssignment').addEventListener('click',()=>{capture=fromDesk;fromDesk=false;updateCaptureNote();});
   $('dailyRefresh').onclick=loadBoard;
   $('dailyAttention').onchange=renderStudents;
   for(const id of ['dailyMine','dailyDate'])$(id).onchange=()=>{page=0;loadBoard();};
