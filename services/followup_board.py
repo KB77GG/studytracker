@@ -46,6 +46,7 @@ FIELD_LABELS = {
     "roster_add": "加入跟进名单",
     "roster_remove": "移出跟进名单",
     "roster_move": "调整顺序",
+    "assign": "布置任务",
 }
 DONE = {"completed", "submitted"}
 CATEGORY_ORDER = ("词汇", "听力", "精听", "阅读", "写作", "口语", "其他")

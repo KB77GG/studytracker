@@ -7,6 +7,7 @@
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/task_planner.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/followup.css') }}">
+<script src="{{ url_for('static', filename='js/followup_assign.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/followup.js') }}" defer></script>
 {% endblock %}
 {% block content_dashboard %}
@@ -14,10 +15,14 @@
   <div class="fu-toolbar">
     <div class="fu-date"><button class="tp-button" type="button" id="fuPrev" aria-label="前一天">‹</button><input type="date" id="fuDate" aria-label="日期"><button class="tp-button" type="button" id="fuNext" aria-label="后一天">›</button><button class="tp-button" type="button" id="fuToday">今天</button><span id="fuWeekday" class="fu-muted"></span></div>
     <div class="fu-chips" id="fuChips" aria-live="polite"></div>
-    <div class="fu-tools"><input type="search" id="fuSearch" class="fu-input" placeholder="找学生" autocomplete="off"><label class="fu-check"><input type="checkbox" id="fuAttention"> 只看需要跟进</label><button class="tp-button" type="button" id="fuAddStudent">＋ 加学生</button></div>
+    <div class="fu-tools"><input type="search" id="fuSearch" class="fu-input" placeholder="找学生" autocomplete="off"><label class="fu-check"><input type="checkbox" id="fuAttention"> 只看需要跟进</label><button class="tp-button" type="button" id="fuAddStudent">＋ 加学生</button><button class="tp-button tp-button-primary" type="button" id="fuAssignToggle">布置任务</button></div>
   </div>
   <div id="fuMessage" class="tp-message" role="status" aria-live="polite" hidden></div>
   <p id="fuReadonly" class="fu-readonly" hidden>这是较早的日期，只能查看。</p>
+  <div id="fuAssignIntro" class="fu-assign-intro" hidden>
+    <strong>布置模式</strong>：每个学生下面列出可以布置的内容，勾选后点页面底部「检查并布置」，一次给所有人布置。
+    规则：<b>没开始做</b>的任务可以补做（原任务那天照样记“未完成”）；<b>做了一部分</b>的不补做，下一份照常排；还在作答时间内的先不处理。
+  </div>
 
   <div class="fu-top">
     <section class="tp-workspace fu-panel" aria-labelledby="fuRoutineTitle">
@@ -41,8 +46,22 @@
       <div id="fuEmpty" class="tp-empty" hidden><h3>跟进名单还是空的</h3><p>点右上角「导入在线表格」，或「＋ 加学生」。</p></div>
     </div>
   </section>
-  <p class="tp-footnote">完成情况、本周统计、系统内口语记录和排课由系统自动读取；页面每30秒自动刷新，看得到其他助教刚做的标记。</p>
+  <p class="tp-footnote">完成情况、本周统计、系统内口语记录和排课由系统自动读取；页面每30秒自动刷新，看得到其他助教刚做的标记（布置模式中暂停刷新）。</p>
+  <div id="fuAssignBar" class="fu-assign-bar" hidden>
+    <span id="fuAssignCount">还没有勾选</span>
+    <button class="tp-button" type="button" id="fuAssignAll">勾选全部建议</button>
+    <button class="tp-button" type="button" id="fuAssignClear">清空</button>
+    <button class="tp-button tp-button-primary" type="button" id="fuAssignCheck" disabled>检查并布置</button>
+  </div>
 </section>
+
+<dialog id="fuAssignDialog" class="tp-dialog fu-dialog" aria-labelledby="fuAssignDialogTitle">
+  <form method="dialog" class="fu-dialog-body">
+    <header class="tp-editor-header"><div><span class="tp-eyebrow">ASSIGN</span><h2 id="fuAssignDialogTitle">检查后布置</h2></div><button class="tp-icon-button" value="cancel" aria-label="关闭">×</button></header>
+    <div class="tp-editor-body" id="fuAssignDialogBody"></div>
+    <footer class="tp-editor-footer"><div><button class="tp-button" type="button" id="fuAssignBack">返回修改</button><button class="tp-button tp-button-primary" type="button" id="fuAssignConfirm">确认布置</button></div></footer>
+  </form>
+</dialog>
 
 <dialog id="fuImport" class="tp-dialog fu-dialog" aria-labelledby="fuImportTitle">
   <form method="dialog" class="fu-dialog-body">

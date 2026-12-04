@@ -8,6 +8,7 @@ from flask import Blueprint, jsonify, render_template, request, session
 from flask_login import current_user
 
 from api.task_planner import invalid_input, planner_error, staff_guard
+from services import followup_assign as assign
 from services import followup_board as board
 from services import followup_import as importer
 from services import task_batch_directory as directory
@@ -134,3 +135,23 @@ def import_preview():
 def import_commit():
     data = _body()
     return jsonify(ok=True, **importer.commit(data, data.get("preview_hash"), current_user.id))
+
+
+@followup_bp.post("/api/followup/assign/plan")
+def assign_plan():
+    data = _body()
+    return jsonify(
+        ok=True, **assign.plan(data.get("student_ids"), current_user.id, data.get("date"))
+    )
+
+
+@followup_bp.post("/api/followup/assign/preview")
+def assign_preview():
+    return jsonify(ok=True, rows=assign.check(_body().get("rows"), current_user.id))
+
+
+@followup_bp.post("/api/followup/assign/commit")
+def assign_commit():
+    data = _body()
+    results = assign.publish(data.get("rows"), data.get("fingerprints"), current_user.id)
+    return jsonify(ok=True, results=results)

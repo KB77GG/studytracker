@@ -1,0 +1,392 @@
+// Assign mode for the follow-up board: tick makeup / next items / picked content per
+// student, then one "检查并布置" for everyone. Publishing goes through the daily desk's
+// checks on the server; this file only collects choices. UMD: pure helpers are
+// exported for `node --test`, the browser gets window.FollowupAssign.
+(function (root, factory) {
+  'use strict';
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.FollowupAssign = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  var API = '/api/followup/assign';
+  var CATALOG = '/api/task-planner/catalog';
+  var PLAN_CHUNK = 30;
+  var KINDS = [
+    ['reading_passage', '阅读（单篇 Passage）'],
+    ['listening_test', '听力（整套或 Section）'],
+    ['intensive', '精听'],
+    ['dictation', '词汇（词书 + 词序范围）'],
+    ['custom', '自定义任务（自己写内容）'],
+  ];
+  var CATEGORIES = [
+    '基础-每日记忆计划', '基础-语法单选练习', '基础-翻译句子练习', '基础-口语素材朗读',
+    '雅思-听力-精听', '雅思-阅读-精读', '雅思-口语-常见题库问答', '雅思-写作-句型与语法', '雅思-写作-逻辑链',
+    '托福-听力-精听', '托福-阅读-精读', '托福-口语-完整演练', '托福-写作-观点论据',
+  ];
+
+  function draftId(random) {
+    var next = random || Math.random, text = 'fu_';
+    while (text.length < 24) text += Math.floor(next() * 36).toString(36);
+    return text;
+  }
+  function canAssign(data) {
+    return Boolean(data && data.editable && data.date >= data.today);
+  }
+  // Catalog row -> the daily desk's form (same shapes as task_daily_resources.prepare_form).
+  function formFromCatalog(kind, item, range) {
+    var sel = (item && item.selection) || {};
+    if (kind === 'reading_passage') return { source: 'reading', reading_test_id: sel.test_id, reading_passage_number: sel.passage_number };
+    if (kind === 'listening_test') return { source: 'listening', listening_resource_type: 'cambridge_test', listening_exercise_id: sel.test_id, listening_section_number: sel.section_number === undefined ? null : sel.section_number };
+    if (kind === 'intensive') return { source: 'listening', listening_resource_type: 'intensive', listening_exercise_id: sel.exercise_id, listening_training_mode: sel.training_mode || 'system' };
+    if (kind === 'dictation') {
+      var start = Number(range && range.start), end = Number(range && range.end);
+      var first = Number(item.first_sequence || sel.word_start || 1), last = Number(item.last_sequence || sel.word_end || start);
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < first || end > last || start > end) throw new Error('词序范围要在 ' + first + '–' + last + ' 之间，且起点不大于终点');
+      if (end - start + 1 > 1200) throw new Error('一次最多布置1200个词');
+      return { source: 'material', material_id: 'dictation-' + sel.book_id, dictation_word_start: start, dictation_word_end: end,
+        vocabulary_goal: sel.vocabulary_goal || 'reading', dictation_mode: sel.dictation_mode || 'audio_to_en', dictation_order: sel.dictation_order || 'sequence' };
+    }
+    throw new Error('暂不支持这类内容');
+  }
+  function customForm(category, detail) {
+    var text = String(detail || '').trim();
+    if (!text) throw new Error('请写任务内容');
+    if (text.length > 200) throw new Error('任务内容最多200字');
+    if (CATEGORIES.indexOf(category) === -1) throw new Error('请选择类别');
+    return { source: 'custom', category: category, detail: text };
+  }
+  function makeupPick(student, item) {
+    return { key: 'm:' + student.student_id + ':' + item.task_id, action: 'makeup', student_id: student.student_id, student_name: student.name,
+      source_task_id: item.task_id, minutes: item.minutes || 20, title: '补做 ' + item.date.slice(5) + '「' + item.title + '」' };
+  }
+  function nextPick(student, item) {
+    return { key: 'n:' + student.student_id + ':' + JSON.stringify(item.form), action: 'new', student_id: student.student_id, student_name: student.name,
+      form: item.form, minutes: item.minutes || 20, title: item.kind_label + ' · ' + item.title };
+  }
+  function addedPick(student, form, title, minutes) {
+    return { key: 'a:' + student.student_id + ':' + JSON.stringify(form), action: 'new', student_id: student.student_id, student_name: student.name,
+      form: form, minutes: minutes || 20, title: title, added: true };
+  }
+  // "勾选全部建议": makeup from the student's last assignment day plus every next item.
+  function suggestedPicks(students) {
+    var out = [];
+    (students || []).forEach(function (s) {
+      if (s.error) return;
+      s.makeup.forEach(function (m) { if (m.suggested && !m.blocked) out.push(makeupPick(s, m)); });
+      s.next.forEach(function (n) { out.push(nextPick(s, n)); });
+    });
+    return out;
+  }
+  function summarize(picks) {
+    var students = new Set(picks.map(function (p) { return p.student_id; }));
+    return { items: picks.length, students: students.size };
+  }
+  // Draft ids stay stable per pick until it is settled, so a retry is idempotent.
+  function toRows(picks, date, ids, random) {
+    return picks.map(function (p) {
+      if (!ids[p.key]) ids[p.key] = draftId(random);
+      var row = { id: ids[p.key], action: p.action, student_id: p.student_id, date: date, minutes: p.minutes };
+      if (p.action === 'makeup') row.source_task_id = p.source_task_id;
+      else row.form = p.form;
+      return row;
+    });
+  }
+  // Published or already-done picks leave the list; failed ones stay with their reason.
+  function settle(picks, ids, results) {
+    var byId = {};
+    Object.keys(ids).forEach(function (key) { byId[ids[key]] = key; });
+    var out = { published: 0, done: 0, failed: 0, errors: {} };
+    (results || []).forEach(function (r) {
+      var key = byId[r.id];
+      if (!key) return;
+      if (r.status === 'published' || r.status === 'done') {
+        out[r.status] += 1;
+        picks.delete(key);
+        delete ids[key];
+      } else if (r.status === 'error') {
+        out.failed += 1;
+        out.errors[key] = r.message || '没布置成功';
+      }
+    });
+    return out;
+  }
+
+  function create(ctx) {
+    var h = ctx.h, $ = ctx.$, win = ctx.win;
+    var state = { on: false, loading: false, date: '', plans: new Map(), picks: new Map(), ids: {}, errors: {}, checked: null, busy: false };
+    var bar = $('fuAssignBar'), toggleBtn = $('fuAssignToggle');
+
+    function list() { return Array.from(state.picks.values()); }
+    function isOn() { return state.on; }
+    function sync(data) {
+      var ok = canAssign(data);
+      toggleBtn.disabled = !ok && !state.on;
+      toggleBtn.title = ok ? '' : '只能给今天或以后（7天内）布置';
+      toggleBtn.textContent = state.on ? '退出布置' : '布置任务';
+      toggleBtn.classList.toggle('tp-button-primary', !state.on);
+      $('fuAssignIntro').hidden = !state.on;
+      bar.hidden = !state.on;
+      if (state.on) drawBar();
+    }
+    function drawBar() {
+      var s = summarize(list());
+      $('fuAssignCount').textContent = s.items ? '已选 ' + s.items + ' 项（' + s.students + ' 名学生）' : '还没有勾选';
+      $('fuAssignCheck').disabled = !s.items || state.busy;
+      $('fuAssignClear').disabled = !s.items;
+    }
+    async function loadPlans(studentIds) {
+      state.loading = true;
+      ctx.render();
+      var failure = null;
+      for (var i = 0; i < studentIds.length; i += PLAN_CHUNK) {
+        try {
+          var data = await ctx.request(API + '/plan', { student_ids: studentIds.slice(i, i + PLAN_CHUNK), date: state.date });
+          data.students.forEach(function (s) { state.plans.set(s.student_id, s); });
+        } catch (error) { failure = error; }
+      }
+      state.loading = false;
+      if (failure) ctx.notify('有学生的布置建议没读出来：' + failure.message, true);
+      ctx.render();
+    }
+    function start() {
+      var data = ctx.data();
+      if (!canAssign(data)) return;
+      state.on = true;
+      state.date = data.date;
+      state.plans = new Map();
+      ctx.notify('');
+      loadPlans(data.rows.map(function (r) { return r.student_id; }));
+    }
+    // Returns false when the assistant wants to stay (unsent ticks).
+    function leave() {
+      if (!state.on) return true;
+      if (state.picks.size && !win.confirm('还有 ' + state.picks.size + ' 项勾选了但没布置，确定退出？')) return false;
+      state.on = false;
+      state.picks = new Map();
+      state.ids = {};
+      state.errors = {};
+      ctx.render();
+      return true;
+    }
+    function toggle(pick, on) {
+      if (on) state.picks.set(pick.key, pick);
+      else { state.picks.delete(pick.key); delete state.ids[pick.key]; delete state.errors[pick.key]; }
+      drawBar();
+    }
+    function choice(pick, text, meta, disabled) {
+      var box = h('input', { type: 'checkbox', disabled: disabled });
+      box.checked = state.picks.has(pick.key);
+      box.addEventListener('change', function () { toggle(pick, box.checked); if (pick.added && !box.checked) ctx.render(); });
+      var error = state.errors[pick.key];
+      return h('li', {}, [h('label', { className: 'fu-check fu-choice' }, [box, h('span', { text: text })]),
+        meta ? h('small', { className: 'fu-muted', text: meta }) : null,
+        error ? h('small', { className: 'fu-edit-error', text: '没布置：' + error }) : null]);
+    }
+    function group(title, items, hint) {
+      if (!items.length) return null;
+      return h('div', { className: 'fu-assign-group' }, [h('strong', { text: title }), hint ? h('small', { className: 'fu-muted', text: hint }) : null, h('ul', {}, items)]);
+    }
+    function extraRow(row) {
+      var cell = h('td', { colspan: '11', className: 'fu-assign-cell' });
+      var plan = state.plans.get(row.student_id);
+      if (!plan) cell.appendChild(h('p', { className: 'fu-muted', text: state.loading ? '正在读取布置建议…' : '没读到这名学生的布置建议，可点「退出布置」后重试。' }));
+      else if (plan.error) cell.appendChild(h('p', { className: 'fu-edit-error', text: plan.error }));
+      else cell.appendChild(planNode(plan));
+      return h('tr', { className: 'fu-assign-row' }, [cell]);
+    }
+    function planNode(plan) {
+      var wrap = h('div', { className: 'fu-assign' });
+      wrap.appendChild(h('p', { className: 'fu-assign-today' }, [h('strong', { text: state.date.slice(5) + ' 已有：' }),
+        plan.today.length ? plan.today.map(function (t) { return t.title + '（' + t.label + '）'; }).join('；') : '还没有任务']));
+      var groups = [
+        group('补做', plan.makeup.map(function (m) {
+          var pick = makeupPick(plan, m);
+          return choice(pick, pick.title, m.blocked || m.label, Boolean(m.blocked));
+        }), '没开始做的任务完整重做一次；原任务那天照样记“未完成”'),
+        group('下一份', plan.next.map(function (n) { return choice(nextPick(plan, n), n.kind_label + ' · ' + n.title, n.basis); })),
+        group('自己加的', list().filter(function (p) { return p.added && p.student_id === plan.student_id; }).map(function (p) { return choice(p, p.title, '取消勾选即移除'); })),
+      ];
+      groups.forEach(function (g) { if (g) wrap.appendChild(g); });
+      var notes = [];
+      plan.partial.forEach(function (p) { notes.push(p.date.slice(5) + '「' + p.title + '」做了一部分（' + p.progress + '）：按规则不补做，下一份照常排'); });
+      plan.open.forEach(function (p) { notes.push(p.date.slice(5) + '「' + p.title + '」还在作答时间内（截至次日03:00），先不处理'); });
+      if (plan.older_unfinished) notes.push('两周前还有 ' + plan.older_unfinished + ' 项没开始做的任务，需要时到任务管理处理');
+      plan.skipped.forEach(function (text) { notes.push(text); });
+      if (!plan.makeup.length && !plan.next.length) {
+        notes.unshift(plan.today.length ? '这天已经有任务，没有新的建议；还要加可以点「＋ 选内容」或「＋ 自定义」'
+          : '没有可自动建议的内容（最近两周没有按教材顺序的练习），可点「＋ 选内容」或「＋ 自定义」');
+      }
+      if (notes.length) wrap.appendChild(h('ul', { className: 'fu-assign-notes' }, notes.map(function (t) { return h('li', { text: t }); })));
+      wrap.appendChild(h('div', { className: 'fu-assign-actions' }, [
+        h('button', { type: 'button', className: 'tp-button', text: '＋ 选内容', onclick: function () { openPicker(plan, 'reading_passage'); } }),
+        h('button', { type: 'button', className: 'tp-button', text: '＋ 自定义', onclick: function () { openPicker(plan, 'custom'); } }),
+      ]));
+      return wrap;
+    }
+
+    // ---- picker (inside the shared drawer dialog) ----
+    function openPicker(plan, kind) {
+      var type = h('select', { className: 'fu-input' }, KINDS.map(function (k) { return h('option', { value: k[0], text: k[1] }); }));
+      type.value = kind;
+      var body = h('div', { className: 'fu-picker' });
+      var timer = null;
+      function add(form, title, minutes) {
+        var pick = addedPick(plan, form, title, minutes);
+        state.picks.set(pick.key, pick);
+        $('fuDrawer').close();
+        ctx.notify('已给 ' + plan.name + ' 加入「' + title + '」，记得最后点底部「检查并布置」。');
+        ctx.render();
+      }
+      function drawCustom() {
+        body.textContent = '';
+        var category = h('select', { className: 'fu-input' }, CATEGORIES.map(function (c) { return h('option', { value: c, text: c }); }));
+        var detail = h('textarea', { className: 'fu-input', rows: '3', placeholder: '如：作文第二段按批改意见重写' });
+        var minutes = h('input', { type: 'number', className: 'fu-input', min: '1', max: '180', value: '20' });
+        var problem = h('small', { className: 'fu-edit-error' });
+        var button = h('button', { type: 'button', className: 'tp-button tp-button-primary', text: '加入' });
+        button.addEventListener('click', function () {
+          try { add(customForm(category.value, detail.value), detail.value.trim(), Number(minutes.value) || 20); } catch (error) { problem.textContent = error.message; }
+        });
+        [h('label', { className: 'tp-field' }, ['类别', category]), h('label', { className: 'tp-field' }, ['任务内容', detail]),
+          h('label', { className: 'tp-field' }, ['预计分钟', minutes]), problem, button].forEach(function (n) { body.appendChild(n); });
+      }
+      function drawCatalog() {
+        body.textContent = '';
+        var search = h('input', { type: 'search', className: 'fu-input', placeholder: '输入书名、Test 编号或关键词', autocomplete: 'off' });
+        var results = h('ul', { className: 'fu-pick' });
+        var info = h('small', { className: 'fu-muted' });
+        body.appendChild(search);
+        body.appendChild(info);
+        body.appendChild(results);
+        async function run() {
+          var current = type.value;
+          info.textContent = '正在搜索…';
+          try {
+            var data = await ctx.request(CATALOG + '?kind=' + encodeURIComponent(current) + '&limit=30&scope=all&query=' + encodeURIComponent(search.value.trim()));
+            if (type.value !== current) return;
+            results.textContent = '';
+            info.textContent = data.total > data.items.length ? '共 ' + data.total + ' 项，只显示前 ' + data.items.length + ' 项，输入关键词缩小范围' : '共 ' + data.total + ' 项';
+            data.items.forEach(function (item) { results.appendChild(resultNode(current, item)); });
+          } catch (error) { info.textContent = error.message; }
+        }
+        search.addEventListener('input', function () { win.clearTimeout(timer); timer = win.setTimeout(run, 250); });
+        run();
+        search.focus();
+      }
+      function resultNode(current, item) {
+        var button = h('button', { type: 'button', className: 'tp-button', text: '加入' });
+        if (current !== 'dictation') {
+          button.addEventListener('click', function () { add(formFromCatalog(current, item), item.label, 20); });
+          return h('li', {}, [h('span', { text: item.label }), button]);
+        }
+        var first = Number(item.first_sequence || 1), last = Number(item.last_sequence || first);
+        var from = h('input', { type: 'number', className: 'fu-input fu-range', min: String(first), max: String(last), value: String(first) });
+        var to = h('input', { type: 'number', className: 'fu-input fu-range', min: String(first), max: String(last), value: String(Math.min(first + 29, last)) });
+        var problem = h('small', { className: 'fu-edit-error' });
+        button.addEventListener('click', function () {
+          try {
+            var form = formFromCatalog(current, item, { start: Number(from.value), end: Number(to.value) });
+            add(form, item.label + ' · 第' + form.dictation_word_start + '–' + form.dictation_word_end + '词', 20);
+          } catch (error) { problem.textContent = error.message; }
+        });
+        return h('li', { className: 'fu-pick-words' }, [h('span', { text: item.label + '（第' + first + '–' + last + '词）' }),
+          h('span', { className: 'fu-days' }, ['第', from, '到', to, '词', button]), problem]);
+      }
+      function draw() { if (type.value === 'custom') drawCustom(); else drawCatalog(); }
+      type.addEventListener('change', draw);
+      ctx.drawer('给 ' + plan.name + ' 加内容（' + state.date.slice(5) + '）', [h('label', { className: 'tp-field' }, ['类型', type]), body]);
+      draw();
+    }
+
+    // ---- check and assign ----
+    async function check() {
+      var picks = list();
+      if (!picks.length || state.busy) return;
+      state.busy = true;
+      drawBar();
+      var rows = toRows(picks, state.date, state.ids);
+      try {
+        var data = await ctx.request(API + '/preview', { rows: rows });
+        state.checked = { rows: rows, results: data.rows, picks: picks };
+        state.errors = {};
+        drawCheck();
+        $('fuAssignDialog').showModal();
+      } catch (error) {
+        ctx.notify('检查没完成：' + error.message, true);
+      } finally {
+        state.busy = false;
+        drawBar();
+      }
+    }
+    function drawCheck() {
+      var checked = state.checked, body = $('fuAssignDialogBody');
+      body.textContent = '';
+      var byStudent = new Map();
+      checked.results.forEach(function (r, i) {
+        var pick = checked.picks[i];
+        if (!byStudent.has(pick.student_id)) byStudent.set(pick.student_id, { name: pick.student_name, lines: [] });
+        var line = r.status === 'ok' ? '✓ ' + (r.title || pick.title) + (pick.action === 'makeup' ? '（补做，从头开始）' : '')
+          : r.status === 'done' ? '· ' + pick.title + '：已经布置过，不会重复'
+            : '✗ ' + pick.title + '：' + (r.message || '不能布置');
+        byStudent.get(pick.student_id).lines.push(h('li', { className: r.status === 'error' ? 'fu-edit-error' : '', text: line }));
+      });
+      var ok = checked.results.filter(function (r) { return r.status === 'ok'; }).length;
+      var bad = checked.results.filter(function (r) { return r.status === 'error'; }).length;
+      body.appendChild(h('p', { text: '布置日期 ' + state.date + '。可以布置 ' + ok + ' 项' + (bad ? '；' + bad + ' 项不能布置（下面标 ✗ 的会跳过）' : '') + '。确认后任务立即生效，学生在小程序里能看到。' }));
+      byStudent.forEach(function (group) { body.appendChild(h('h3', { text: group.name })); body.appendChild(h('ul', { className: 'fu-check-list' }, group.lines)); });
+      var confirm = $('fuAssignConfirm');
+      confirm.disabled = !ok;
+      confirm.textContent = ok ? '确认布置 ' + ok + ' 项' : '没有可布置的项';
+    }
+    async function commit() {
+      var checked = state.checked;
+      if (!checked || state.busy) return;
+      var rows = [], prints = {};
+      checked.results.forEach(function (r, i) { if (r.status === 'ok') { rows.push(checked.rows[i]); prints[r.id] = r.fingerprint; } });
+      state.busy = true;
+      $('fuAssignConfirm').disabled = true;
+      $('fuAssignConfirm').textContent = '正在布置…';
+      try {
+        var data = await ctx.request(API + '/commit', { rows: rows, fingerprints: prints });
+        var skipped = checked.results.filter(function (r) { return r.status !== 'ok'; });
+        var outcome = settle(state.picks, state.ids, data.results.concat(skipped));
+        state.errors = outcome.errors;
+        $('fuAssignDialog').close();
+        ctx.notify('已布置 ' + outcome.published + ' 项' + (outcome.done ? '，' + outcome.done + ' 项之前已布置' : '') +
+          (outcome.failed ? '；' + outcome.failed + ' 项没布置成功，原因写在对应学生下面' : '') + '。', outcome.failed > 0);
+        var touched = Array.from(new Set(checked.picks.map(function (p) { return p.student_id; })));
+        await ctx.reload();
+        await loadPlans(touched);
+      } catch (error) {
+        $('fuAssignDialog').close();
+        ctx.notify('布置没完成：' + error.message + '（已成功的不会重复，勾选还在，可以再点检查并布置）', true);
+      } finally {
+        state.busy = false;
+        state.checked = null;
+        drawBar();
+      }
+    }
+
+    toggleBtn.addEventListener('click', function () { if (state.on) leave(); else start(); });
+    $('fuAssignAll').addEventListener('click', function () {
+      suggestedPicks(Array.from(state.plans.values())).forEach(function (p) { state.picks.set(p.key, p); });
+      ctx.render();
+    });
+    $('fuAssignClear').addEventListener('click', function () {
+      if (!win.confirm('清空全部勾选？')) return;
+      state.picks = new Map(); state.ids = {}; state.errors = {};
+      ctx.render();
+    });
+    $('fuAssignCheck').addEventListener('click', check);
+    $('fuAssignConfirm').addEventListener('click', commit);
+    $('fuAssignBack').addEventListener('click', function () { $('fuAssignDialog').close(); });
+    return { isOn: isOn, sync: sync, leave: leave, extraRow: extraRow, busy: function () { return state.busy || $('fuAssignDialog').open; } };
+  }
+
+  return {
+    draftId: draftId, canAssign: canAssign, formFromCatalog: formFromCatalog, customForm: customForm,
+    makeupPick: makeupPick, nextPick: nextPick, addedPick: addedPick, suggestedPicks: suggestedPicks,
+    summarize: summarize, toRows: toRows, settle: settle, create: create, CATEGORIES: CATEGORIES,
+  };
+});

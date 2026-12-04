@@ -1,4 +1,8 @@
-"""One opt-in suggestion after verified completion; never writes or guesses a task."""
+"""Next-in-line suggestions; never write or guess a task.
+
+`suggest` is the daily desk's opt-in suggestion after verified completion;
+`line_of` / `next_form` are shared with the follow-up board's assign plan.
+"""
 
 from services import task_batch_matching as matching
 from services import task_batch_progress as progress
@@ -14,38 +18,9 @@ def suggest(data, actor_id, now=None):
     target = planner._date(data.get("date"), now).isoformat()
     if desk.workflow(source, profile)[0] != "completed":
         raise ValueError("这项尚未完成，先处理原任务后再继续新内容")
-    original = adapters.form_from_task(source)
-    item = _item(source, original)
-    seqs, vocab = progress.Sequences(), progress._Vocabulary()
-    state = progress._StudentState(profile, [], seqs, vocab, matching.CatalogIndex())
-    normalized = progress._item(item)
-    if normalized["kind"] == "dictation":
-        family = vocab.family(vocab.by_id[source.dictation_book_id])
-        relevant = [
-            t
-            for t in state.tasks
-            if t.dictation_book_id in vocab.by_id
-            and vocab.family(vocab.by_id[t.dictation_book_id]) == family
-        ]
-    else:
-        entries = seqs.entries(normalized["kind"], normalized["unit"])
-        hits = [
-            i
-            for locator in progress._task_locators(source)
-            for i in seqs.hits(normalized["kind"], normalized["unit"], locator)
-        ]
-        if not hits:
-            raise ValueError("这份内容没有可靠的教材顺序，请原位选题")
-        series = entries[hits[0]]["series"]
-        normalized["start_id"] = entries[hits[0]]["id"]
-        relevant = [
-            t
-            for t in state.tasks
-            if any(
-                seqs.hits(normalized["kind"], normalized["unit"], loc, series)
-                for loc in progress._task_locators(t)
-            )
-        ]
+    seqs, vocab, index = progress.Sequences(), progress._Vocabulary(), matching.CatalogIndex()
+    state = progress._StudentState(profile, [], seqs, vocab, index)
+    _key, original, normalized, relevant = line_of(source, state, seqs, vocab)
     if not relevant or relevant[0].id != source.id:
         raise ValueError("该系列已有更新的布置记录，请先核对今天和未来的安排")
     from services.task_daily_history import parent_graph
@@ -60,23 +35,69 @@ def suggest(data, actor_id, now=None):
         if t.id not in ancestors
     ):
         raise ValueError("同一系列还有未完成任务，请先核对补做或原位选题")
-    pick, problem = state.next(0, normalized)
-    if problem:
-        raise ValueError(problem)
-    selected = matching.CatalogIndex().by_id(normalized["kind"], None, pick["content_id"])
-    if not selected:
-        raise ValueError("下一份资源不可用，请原位选题")
-    form = _form(normalized["kind"], selected["selection"], pick, original)
-    trusted = adapters.prepare_form(form)
+    form, title = next_form(state, normalized, original, index)
     return {
         "student_id": profile.id,
         "student_name": profile.full_name,
         "date": target,
         "minutes": source.planned_minutes or 20,
-        "title": trusted["title"],
+        "title": title,
         "form": form,
         "basis": f"依据已完成任务：{source.date} · {source.detail}",
     }
+
+
+def line_of(source, state, seqs, vocab):
+    """The learning line a task belongs to.
+
+    Returns (line key, the task's own form, progress item, line tasks newest first).
+    Raises ValueError for tasks without a reliable textbook order.
+    """
+    original = adapters.form_from_task(source)
+    normalized = progress._item(_item(source, original))
+    if normalized["kind"] == "dictation":
+        book = vocab.by_id.get(source.dictation_book_id)
+        if not book:
+            raise ValueError("原词书已停用，请原位选择下一段")
+        family = vocab.family(book)
+        relevant = [
+            t
+            for t in state.tasks
+            if t.dictation_book_id in vocab.by_id
+            and vocab.family(vocab.by_id[t.dictation_book_id]) == family
+        ]
+        return ("dictation", family), original, normalized, relevant
+    entries = seqs.entries(normalized["kind"], normalized["unit"])
+    hits = [
+        i
+        for locator in progress._task_locators(source)
+        for i in seqs.hits(normalized["kind"], normalized["unit"], locator)
+    ]
+    if not hits:
+        raise ValueError("这份内容没有可靠的教材顺序，请原位选题")
+    series = entries[hits[0]]["series"]
+    normalized["start_id"] = entries[hits[0]]["id"]
+    relevant = [
+        t
+        for t in state.tasks
+        if any(
+            seqs.hits(normalized["kind"], normalized["unit"], loc, series)
+            for loc in progress._task_locators(t)
+        )
+    ]
+    return (normalized["kind"], normalized["unit"], series), original, normalized, relevant
+
+
+def next_form(state, normalized, original, index, cursor=0):
+    """The next unassigned item after the line's latest task, as a desk form + title."""
+    pick, problem = state.next(cursor, normalized)
+    if problem:
+        raise ValueError(problem)
+    selected = index.by_id(normalized["kind"], None, pick["content_id"])
+    if not selected:
+        raise ValueError("下一份资源不可用，请原位选题")
+    form = _form(normalized["kind"], selected["selection"], pick, original)
+    return form, adapters.prepare_form(form)["title"]
 
 
 def _item(task, form):

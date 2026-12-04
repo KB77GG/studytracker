@@ -111,6 +111,7 @@
     }
     var state = { data: null, csrf: '', date: '', editing: false, busy: false, students: null, preview: null, importPayload: null };
     var request = createRequest(win.fetch.bind(win), function () { return state.csrf; });
+    var assign = null; // assign mode (static/js/followup_assign.js), created once the helpers exist
 
     function notify(text, isError) {
       var box = $('fuMessage');
@@ -303,7 +304,11 @@
       var body = $('fuRows');
       body.textContent = '';
       var rows = visibleRows(state.data.rows, $('fuSearch').value, $('fuAttention').checked);
-      rows.forEach(function (row) { body.appendChild(rowNode(row)); });
+      if (assign) assign.sync(state.data);
+      rows.forEach(function (row) {
+        body.appendChild(rowNode(row));
+        if (assign && assign.isOn()) body.appendChild(assign.extraRow(row));
+      });
       $('fuEmpty').hidden = state.data.rows.length > 0;
     }
 
@@ -362,7 +367,8 @@
         if (data.changes.length) {
           hist.appendChild(h('h3', { text: '修改记录' }));
           hist.appendChild(h('ul', { className: 'fu-changes' }, data.changes.slice(0, 20).map(function (c) {
-            return h('li', { text: (c.at ? c.at.slice(5, 10) + ' ' + clock(c.at) : '') + ' ' + (c.by || '') + ' 改了' + c.label + (c.new ? '：' + c.new.slice(0, 60) : '（清空）') });
+            var what = c.field === 'assign' ? ' ' + c.new.slice(0, 120) : ' 改了' + c.label + (c.new ? '：' + c.new.slice(0, 60) : '（清空）');
+            return h('li', { text: (c.at ? c.at.slice(5, 10) + ' ' + clock(c.at) : '') + ' ' + (c.by || '') + what });
           })));
         }
       } catch (error) { hist.textContent = error.message; }
@@ -485,7 +491,10 @@
     }
 
     // ---- wiring ----
-    function go(iso) { state.date = iso; state.editing = false; load(); }
+    function go(iso) {
+      if (assign && !assign.leave()) { $('fuDate').value = state.date; return; }
+      state.date = iso; state.editing = false; load();
+    }
     $('fuDate').addEventListener('change', function () { go($('fuDate').value); });
     $('fuPrev').addEventListener('click', function () { go(addDays(state.date, -1)); });
     $('fuNext').addEventListener('click', function () { go(addDays(state.date, 1)); });
@@ -515,7 +524,13 @@
       reader.onload = function () { state.importPayload = { file_b64: String(reader.result).split(',')[1] || '' }; $('fuImportCommit').disabled = true; previewImport(); };
       reader.readAsDataURL(file);
     });
+    if (win.FollowupAssign) {
+      assign = win.FollowupAssign.create({ h: h, $: $, win: win, request: request, notify: notify, drawer: drawer, render: render,
+        data: function () { return state.data; }, reload: function () { return load(true); } });
+    }
     win.setInterval(function () {
+      // Assign mode keeps its ticks on screen; refreshing happens after publishing.
+      if (assign && assign.isOn()) return;
       if (!state.editing && doc.visibilityState === 'visible' && !$('fuDrawer').open && !$('fuImport').open) load(true);
     }, POLL_MS);
     load();
