@@ -6,7 +6,9 @@ assistant may tick:
 - 补做: an unfinished task the student never started (or one a teacher's review sent
   back) is offered as a full redo. The original stays "未完成" on its own day.
 - 做了一部分: a task the student started but did not finish is not offered for redo;
-  its learning line moves on and the next item is suggested instead.
+  its learning line moves on and the next item is suggested instead. A task opened
+  only briefly (recorded time under 2 minutes and completion under 10%) still counts
+  as not started.
 - 下一份: for each learning line used in the last two weeks, the next unassigned item
   in textbook order (shared with the daily desk's suggestion engine).
 
@@ -36,18 +38,40 @@ LOOKBACK_DAYS = 14
 MAX_STUDENTS = 60
 ACTIONS = {"makeup", "new"}
 REDO_REVIEW = {"partial", "rejected"}
+# An accidental open is not "做了一部分": below both thresholds the task can be redone.
+MIN_SECONDS = 120
+MIN_COMPLETION = 10  # percent
+SUBMIT_ONLY_NOTE = "阅读/听力套题只在提交时记录：做了一半没提交也会显示没开始，请按实际情况判断"
 
 
 def _title(task):
     return task.detail or task.category or f"任务 #{task.id}"
 
 
+def _seconds(task):
+    """Recorded time; mini-program timer sessions may only roll up to the PlanItem."""
+    item = getattr(task, "plan_item", None)
+    return max(int(task.actual_seconds or 0), int(getattr(item, "actual_seconds", 0) or 0))
+
+
+def _barely_touched(task):
+    return _seconds(task) < MIN_SECONDS and (task.completion_rate or 0) < MIN_COMPLETION
+
+
+def _submit_only(task):
+    """Reading / Cambridge and 机经 listening pages record nothing until submission."""
+    return bool(task.reading_test_id) or (
+        bool(task.listening_exercise_id)
+        and task.listening_resource_type in {"cambridge_test", "jijing"}
+    )
+
+
 def _progress_text(task):
     parts = []
     if task.completion_rate:
         parts.append(f"完成约 {round(task.completion_rate)}%")
-    if task.actual_seconds:
-        parts.append(f"用时 {max(1, round(task.actual_seconds / 60))} 分钟")
+    if _seconds(task):
+        parts.append(f"用时 {max(1, round(_seconds(task) / 60))} 分钟")
     return "，".join(parts) or "已开始作答"
 
 
@@ -60,9 +84,9 @@ def classify(task, profile, now=None):
         return "open", label
     if state in REDO_REVIEW:
         return "makeup", label
-    if state == "pending":
-        return "makeup", "没开始做"
-    if state == "unsettled" and not (task.actual_seconds or task.completion_rate):
+    if _barely_touched(task):
+        if _seconds(task) or task.completion_rate or state == "in_progress":
+            return "makeup", "只打开过（记录的用时不到2分钟），按没开始处理"
         return "makeup", "没开始做"
     return "partial", label
 
@@ -161,6 +185,7 @@ def _student_plan(profile, day, shared, now):
                     item,
                     minutes=task.planned_minutes or 20,
                     suggested=task.date == last_day,
+                    note=SUBMIT_ONLY_NOTE if _submit_only(task) else "",
                     blocked=(
                         f"属于自动安排「{line.name}」：请先在任务管理「今日处理」改为人工，再补做"
                         if line

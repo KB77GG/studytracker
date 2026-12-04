@@ -202,8 +202,8 @@
       var groups = [
         group('补做', plan.makeup.map(function (m) {
           var pick = makeupPick(plan, m);
-          return choice(pick, pick.title, m.blocked || m.label, Boolean(m.blocked));
-        }), '没开始做的任务完整重做一次；原任务那天照样记“未完成”'),
+          return choice(pick, pick.title, m.blocked || [m.label, m.note].filter(Boolean).join('；'), Boolean(m.blocked));
+        }), '没开始做（或只打开过不到2分钟）的任务完整重做一次；原任务那天照样记“未完成”'),
         group('下一份', plan.next.map(function (n) { return choice(nextPick(plan, n), n.kind_label + ' · ' + n.title, n.basis); })),
         group('自己加的', list().filter(function (p) { return p.added && p.student_id === plan.student_id; }).map(function (p) { return choice(p, p.title, '取消勾选即移除'); })),
       ];

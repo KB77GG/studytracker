@@ -124,7 +124,7 @@ class AssignPlanTest(AssignBase):
         self.assertEqual(result["next"], [])
 
     def test_vocabulary_partial_continues_words_and_today_skips_line(self):
-        self.words(self.alpha, 1, 10, YESTERDAY, seconds=90)
+        self.words(self.alpha, 1, 10, YESTERDAY, seconds=150)
         result = self.plan()
         self.assertEqual(result["makeup"], [])
         nxt = result["next"][0]
@@ -142,6 +142,31 @@ class AssignPlanTest(AssignBase):
         result = self.plan()
         self.assertEqual([m["task_id"] for m in result["makeup"]], [task.id])
         self.assertEqual(result["next"], [])
+
+    def test_brief_open_below_both_thresholds_counts_as_not_started(self):
+        def started(passage, seconds=0, rate=None, item_seconds=0):
+            task = self.task(self.alpha, YESTERDAY, "progress", passage=passage, test=2)
+            task.actual_seconds, task.completion_rate = seconds, rate
+            task.plan_item.actual_seconds = item_seconds
+            db.session.commit()
+            return task.id
+
+        brief = started(1, seconds=60)
+        answered = started(2, seconds=60, rate=20)
+        timed = started(3, item_seconds=300)  # mini-program timer rolled up to the plan item
+        result = self.plan()
+        self.assertEqual([m["task_id"] for m in result["makeup"]], [brief])
+        self.assertIn("不到2分钟", result["makeup"][0]["label"])
+        self.assertEqual({p["task_id"] for p in result["partial"]}, {answered, timed})
+        self.assertIn(
+            "用时 5 分钟", next(p for p in result["partial"] if p["task_id"] == timed)["progress"]
+        )
+
+    def test_submit_only_reading_makeup_is_flagged_for_judgment(self):
+        self.task(self.alpha, YESTERDAY, "pending", passage=1, test=3)
+        self.words(self.beta, 1, 10, YESTERDAY)
+        self.assertIn("只在提交时记录", self.plan()["makeup"][0]["note"])
+        self.assertEqual(self.plan(self.beta)["makeup"][0]["note"], "")
 
     def test_still_open_task_is_not_makeup_or_next(self):
         # Planning tomorrow at 10:00 today: today's task can still be done until 03:00.

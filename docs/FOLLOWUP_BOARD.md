@@ -50,6 +50,8 @@
 2. 规则（2026-12-04 与用户确认）：
    - 一天几项任务，没开始做的那几项可以补做；那天的记录照样显示没完成。
    - 单项任务做了一部分（比如一套听力做了一半）**不补做**，下一份照常排。
+   - 误点不算“做了一部分”（2026-12-04 用户确认门槛）：记录的用时不到 2 分钟、且完成率不到 10% 的，按没开始处理，可以补做，旁边标“只打开过”。
+   - 阅读题、剑桥听力、听力机经只在**提交时**记录：做了一半没提交，系统里也显示没开始。这类补做项旁边会写明，由助教按实际情况决定勾不勾。
    - 还在作答时间内（截至次日 03:00）的任务先不处理：不补做，也不排下一份。
    - 一条线最新一份没开始做时，只给补做，不同时给下一份。
    - 属于自动安排（任务安排里的学习线）的任务，这里不补做、不续排；需要时到任务管理「今日处理」先改为人工。
@@ -101,7 +103,7 @@
 - 接口：`api/followup.py` 蓝图，`/api/followup/{board,students,profile,day,roster,routine,routine/check,history/<id>,import/preview,import/commit}`；写接口走 `task_planner_csrf`。
 - 任务完成判定复用 `services.task_daily_desk.workflow`，与任务管理一致；北京日期用 `task_date_gate`。
 - 前端：`templates/followup.html`、`static/js/followup.js`（UMD，纯函数可 `node --test`）、`static/css/followup.css`。编辑中或弹窗打开时暂停轮询。
-- 布置任务：`services/followup_assign.py`。`plan` 按上面规则列出补做/下一份（“没开始做”= 任务状态未开始且无用时，词汇另看完成率；“做了一部分”= 进行中或有用时）；续排复用 `services/task_daily_suggestions.py` 的 `line_of` / `next_form`（与今日处理「建议下一份」同一引擎）。`check` / `publish` 只接受补做与新任务、学生须在跟进名单、日期为今天至 7 天内，然后调用 `task_daily_desk.preview` / `commit`，校验、幂等键、审计与今日处理完全一致；成功后写 `followup_log`（field=`assign`）。接口 `/api/followup/assign/{plan,preview,commit}`，选内容用 `/api/task-planner/catalog`。前端 `static/js/followup_assign.js`（UMD）。
+- 布置任务：`services/followup_assign.py`。`plan` 按上面规则列出补做/下一份（“做了一部分”= 进行中或有记录，且用时 ≥2 分钟或完成率 ≥10%；用时取任务与 PlanItem 两处的较大值，因为小程序计时可能只汇总到 PlanItem；低于两个门槛按没开始；阅读/剑桥听力/机经补做项带“只在提交时记录”说明）；续排复用 `services/task_daily_suggestions.py` 的 `line_of` / `next_form`（与今日处理「建议下一份」同一引擎）。`check` / `publish` 只接受补做与新任务、学生须在跟进名单、日期为今天至 7 天内，然后调用 `task_daily_desk.preview` / `commit`，校验、幂等键、审计与今日处理完全一致；成功后写 `followup_log`（field=`assign`）。接口 `/api/followup/assign/{plan,preview,commit}`，选内容用 `/api/task-planner/catalog`。前端 `static/js/followup_assign.js`（UMD）。
 - 看板本身不发通知；除「布置任务」新建任务外，不改任务、不写学生数据；只读排课与口语练习记录。布置不发微信提醒（与今日处理相同）。
 - 测试：`python -m unittest tests.test_followup tests.test_followup_assign`、`node --test tests/test_followup_client.js tests/test_followup_assign_client.js`（均已加入 CI task-planner 作业）。
 
