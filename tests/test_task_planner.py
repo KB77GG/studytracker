@@ -505,34 +505,29 @@ class TaskPlannerAPITest(PlannerFixture):
             400,
         )
         self.assertEqual(
-            self.client.post("/api/task-planner/entries", json=[], headers=headers).status_code, 400
+            self.client.post("/api/task-planner/entries", json=[], headers=headers).status_code, 410
         )
         self.assertEqual(TaskPlannerEntry.query.count(), 0)
 
-    def test_api_save_confirm_edit_and_stale_version_contract(self):
+    def test_retired_entry_routes_preserve_existing_arrangements(self):
+        row = self.ready()
+        before = (row.status, row.version, TaskPlannerEvent.query.count())
         self.login()
         headers = self.csrf_headers()
-        today = datetime.now(SHANGHAI).date().isoformat()
-        payload = self.data(target_date=today)
-        created = self.client.post("/api/task-planner/entries", json=payload, headers=headers)
-        self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
-        entry = created.get_json()["entry"]
-        base = f"/api/task-planner/entries/{entry['id']}"
-        confirmed = self.client.post(
-            base + "/confirm", json={"version": entry["version"]}, headers=headers
-        )
-        self.assertEqual(confirmed.status_code, 200, confirmed.get_data(as_text=True))
-        new_entry = confirmed.get_json()["entry"]
-        self.assertEqual(new_entry["status"], "ready")
-        stale = self.client.patch(
-            base, json=dict(payload, version=entry["version"]), headers=headers
-        )
-        self.assertEqual(stale.status_code, 409)
-        edited = self.client.patch(
-            base, json=dict(payload, version=new_entry["version"], note="编辑"), headers=headers
-        )
-        self.assertEqual(edited.status_code, 200)
-        self.assertEqual(edited.get_json()["entry"]["status"], "draft")
+        base = f"/api/task-planner/entries/{row.id}"
+        requests = [
+            ("POST", "/api/task-planner/entries", self.data()),
+            ("POST", base + "/confirm", {"version": row.version}),
+            ("PATCH", base, dict(self.data(), version=row.version, note="编辑")),
+            ("POST", base + "/publish", {"version": row.version}),
+            ("POST", base + "/cancel", {"version": row.version}),
+        ]
+        for verb, path, data in requests:
+            response = self.client.open(path, method=verb, json=data, headers=headers)
+            self.assertEqual(response.status_code, 410)
+            self.assertEqual(response.get_json()["error"], "retired")
+        db.session.refresh(row)
+        self.assertEqual((row.status, row.version, TaskPlannerEvent.query.count()), before)
         self.assertEqual(Task.query.count(), 0)
         self.assertEqual(PlanItem.query.count(), 0)
 
@@ -560,11 +555,12 @@ class TaskPlannerAPITest(PlannerFixture):
             self.assertEqual(self.client.get("/api/task-planner/entries?" + query).status_code, 400)
         path = f"/api/task-planner/students/{self.student_id}/enable"
         self.assertEqual(
-            self.client.post(path, json={"enabled": "false"}, headers=headers).status_code, 400
+            self.client.post(path, json={"enabled": "false"}, headers=headers).status_code, 410
         )
         response = self.client.post(path, json={"enabled": True}, headers=headers)
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.get_json()["enabled"])
+        self.assertEqual(response.status_code, 410)
+        self.assertEqual(response.get_json()["error"], "retired")
+        self.assertEqual(TaskPlannerStudent.query.count(), 0)
 
 
 if __name__ == "__main__":

@@ -227,21 +227,14 @@ class TaskPlannerVocabularyTest(PlannerFixture):
             series.create_series(data, self.staff_id, now=NOW)
         self.assertEqual((TaskPlannerSeries.query.count(), TaskPlannerEntry.query.count(), TaskPlannerEvent.query.count()), (0, 0, 0))
 
-    def test_api_preserves_auth_and_saves_frozen_single_book_selections(self):
+    def test_vocabulary_series_api_preserves_auth_and_retires_creation(self):
         url = "/api/task-planner/series/preview"
         self.assertEqual(self.client.post(url, json=self.data()).status_code, 401)
         self.login()
         headers = self.csrf_headers()
-        with patch.object(planner, "beijing_now", return_value=NOW):
-            data = self.data()
-            response = self.client.post(url, json=data, headers=headers)
-            self.assertEqual(response.status_code, 200)
-            data["preview_hash"] = response.get_json()["preview"]["preview_hash"]
-            saved = self.client.post("/api/task-planner/series", json=data, headers=headers)
-            self.assertEqual(saved.status_code, 201)
-            line_id = saved.get_json()["series"]["id"]
-            result = self.client.get(f"/api/task-planner/series/{line_id}").get_json()
-            self.assertEqual(len(result["entries"]), 3)
-            self.assertTrue(all("book_ids" not in entry["selection"] for entry in result["entries"]))
-            definition = json.loads(db.session.get(TaskPlannerSeries, line_id).definition_json)
-            self.assertEqual(definition["ordered_book_ids"], [self.day1, self.day2, self.day10])
+        for retired_url in (url, "/api/task-planner/series"):
+            response = self.client.post(retired_url, json=self.data(), headers=headers)
+            self.assertEqual(response.status_code, 410)
+            self.assertEqual(response.get_json()["error"], "retired")
+        self.assertEqual(TaskPlannerSeries.query.count(), 0)
+        self.assertEqual(TaskPlannerEntry.query.count(), 0)

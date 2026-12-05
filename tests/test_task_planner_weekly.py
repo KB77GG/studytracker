@@ -262,7 +262,7 @@ class TaskPlannerWeeklyTest(PlannerFixture):
         self.assertEqual(Task.query.count(), 3)
         self.assertEqual(third.target_date.isoformat(), "2026-10-30")
 
-    def test_weekly_api_permissions_csrf_preview_create_and_details(self):
+    def test_weekly_api_preserves_permissions_and_retires_creation(self):
         endpoint = "/api/task-planner/series/preview"
         data = self.payload(end_date="2026-11-08")
         self.assertEqual(self.client.post(endpoint, json=data).status_code, 401)
@@ -271,15 +271,10 @@ class TaskPlannerWeeklyTest(PlannerFixture):
         self.login()
         self.assertEqual(self.client.post(endpoint, json=data).status_code, 403)
         headers = self.csrf_headers()
-        with patch.object(planner, "beijing_now", return_value=NOW):
-            response = self.client.post(endpoint, json=data, headers=headers)
-            self.assertEqual(response.status_code, 200)
-            data["preview_hash"] = response.get_json()["preview"]["preview_hash"]
-            result = self.client.post("/api/task-planner/series", json=data, headers=headers)
-            self.assertEqual(result.status_code, 201)
-            row = result.get_json()["series"]
-            details = self.client.get(f"/api/task-planner/series/{row['id']}").get_json()
-            self.assertEqual(details["series"]["week_rules"], data["week_rules"])
-            self.assertEqual(details["series"]["cycle_anchor"], "2026-11-02")
-            self.assertEqual(len(details["entries"]), 6)
+        for retired_endpoint in (endpoint, "/api/task-planner/series"):
+            response = self.client.post(retired_endpoint, json=data, headers=headers)
+            self.assertEqual(response.status_code, 410)
+            self.assertEqual(response.get_json()["error"], "retired")
+        self.assertEqual(TaskPlannerSeries.query.count(), 0)
+        self.assertEqual(TaskPlannerEntry.query.count(), 0)
         self.assertFalse(self.network_mock.called)

@@ -21,7 +21,14 @@ task_planner_bp = Blueprint("task_planner", __name__)
 
 @task_planner_bp.before_request
 def staff_and_csrf():
-    return staff_guard("/task-planner")
+    denied = staff_guard("/task-planner")
+    if denied is not None:
+        return denied
+    # Keep shared catalog/history reads, but reject stale tabs and direct writes.
+    # This belongs to the retired blueprint, not the guard reused by follow-up.
+    if request.method in {"POST", "PATCH", "DELETE"}:
+        return jsonify(ok=False, error="retired", message="自动布置已停用，请到每日跟进布置任务"), 410
+    return None
 
 
 def staff_guard(page_path, max_bytes=65536):
@@ -80,7 +87,8 @@ def bootstrap():
     return jsonify(ok=True, today=beijing_now().date().isoformat(), csrf_token=token,
                    students=[{"id": row.id, "name": row.full_name,
                               "enabled": bool(settings.get(row.id))} for row in profiles],
-                   kinds=planner.KINDS, schedule_label="每天03:05布置，09:00前补跑")
+                   kinds=planner.KINDS, retired=True,
+                   schedule_label="自动布置已停用，请到每日跟进布置任务")
 
 
 @task_planner_bp.get("/api/task-planner/catalog")

@@ -11,6 +11,8 @@ lock, with a planner event per change; running it again finds nothing to do.
 
 from __future__ import annotations
 
+import json
+
 from models import db
 from models_task_planner import (
     TaskPlannerEntry,
@@ -82,6 +84,26 @@ def retire(actor_id, apply=False):
                 )
             )
         for row in lines:
+            detail = json.dumps(
+                {
+                    "reason": NOTE,
+                    "series_id": row.id,
+                    "previous_status": row.status,
+                    "previous_version": row.version,
+                    "status": "cancelled",
+                    "version": row.version + 1,
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            )
+            db.session.add(
+                TaskPlannerEvent(
+                    student_id=row.student_id,
+                    actor_id=actor_id,
+                    action="series_cancel",
+                    detail=detail,
+                )
+            )
             row.status, row.version, row.updated_by = "cancelled", row.version + 1, actor_id
         for row in entries:
             row.status, row.last_error = "cancelled", ""

@@ -271,7 +271,7 @@ class TaskPlannerSeriesTest(PlannerFixture):
         self.assertEqual(error.exception.code, "duplicate_plan")
         self.assertEqual(TaskPlannerEntry.query.count(), 0)
 
-    def test_new_sequence_api_permissions_and_preview_create_confirm(self):
+    def test_sequence_sources_remain_readable_but_creation_is_retired(self):
         self.seed_sequence_resources()
         endpoint = "/api/task-planner/sequence-sources?kind=listening_test&section_number=1&source_scope=cambridge:10"
         self.assertEqual(self.client.get(endpoint).status_code, 401)
@@ -282,18 +282,13 @@ class TaskPlannerSeriesTest(PlannerFixture):
         sources = self.client.get(endpoint)
         self.assertEqual(sources.status_code, 200)
         self.assertEqual(len(sources.get_json()["items"]), 3)
-        with patch.object(planner, "beijing_now", return_value=NOW):
-            data = self.sequence_data("reading_passage", weekday_counts=[2] * 7)
-            preview = self.client.post("/api/task-planner/series/preview", json=data, headers=headers).get_json()["preview"]
-            self.assertEqual((preview["totals"]["days"], len(preview["rows"])), (2, 4))
-            data["preview_hash"] = preview["preview_hash"]
-            response = self.client.post("/api/task-planner/series", json=data, headers=headers)
-            self.assertEqual(response.status_code, 201)
-            created = response.get_json()["series"]
-            url = f"/api/task-planner/series/{created['id']}"
-            self.assertEqual(self.client.post(url + "/confirm", json={"version": created["version"]}, headers=headers).status_code, 200)
-            entries = self.client.get(url).get_json()["entries"]
-            self.assertEqual([entry["content_labels"] for entry in entries], [item["content_labels"] for item in preview["rows"]])
+        data = self.sequence_data("reading_passage", weekday_counts=[2] * 7)
+        for endpoint in ("/api/task-planner/series/preview", "/api/task-planner/series"):
+            response = self.client.post(endpoint, json=data, headers=headers)
+            self.assertEqual(response.status_code, 410)
+            self.assertEqual(response.get_json()["error"], "retired")
+        self.assertEqual(TaskPlannerSeries.query.count(), 0)
+        self.assertEqual(TaskPlannerEntry.query.count(), 0)
         self.assertEqual(Task.query.count(), 0)
         self.assertFalse(self.network_mock.called)
 
@@ -526,7 +521,7 @@ class TaskPlannerSeriesTest(PlannerFixture):
         self.assertEqual(before, [column["name"] for column in inspect(db.engine).get_columns("task_planner_entry")])
         self.assertIn("task_planner_series_item", inspect(db.engine).get_table_names())
 
-    def test_api_permissions_csrf_and_complete_series_flow(self):
+    def test_series_api_preserves_auth_and_retires_writes(self):
         routes = ("/api/task-planner/series", "/api/task-planner/series/preview",
                   "/api/task-planner/series/1/confirm", "/api/task-planner/series/1/cancel")
         for route in routes:
@@ -540,25 +535,12 @@ class TaskPlannerSeriesTest(PlannerFixture):
         for route in routes:
             self.assertEqual(self.client.post(route, json={}).status_code, 403)
         headers = self.csrf_headers()
-        with patch.object(planner, "beijing_now", return_value=NOW):
-            data = self.series_data()
-            response = self.client.post("/api/task-planner/series/preview", json=data, headers=headers)
-            self.assertEqual(response.status_code, 200)
-            data["preview_hash"] = response.get_json()["preview"]["preview_hash"]
-            response = self.client.post("/api/task-planner/series", json=data, headers=headers)
-            self.assertEqual(response.status_code, 201)
-            created = response.get_json()["series"]
-            response = self.client.post("/api/task-planner/series", json=data, headers=headers)
-            self.assertEqual(response.get_json()["series"]["id"], created["id"])
-            line_url = f"/api/task-planner/series/{created['id']}"
-            self.assertEqual(len(self.client.get(line_url).get_json()["entries"]), 7)
-            self.assertEqual(len(self.client.get(f"/api/task-planner/entries?from=2026-10-29&to=2026-11-04&series_id={created['id']}").get_json()["entries"]), 7)
-            response = self.client.post(line_url + "/confirm", json={"version": created["version"]}, headers=headers)
-            self.assertEqual(response.status_code, 200)
-            confirmed = response.get_json()["series"]
-            self.assertEqual(confirmed["status_counts"], {"ready": 7})
-            self.assertEqual(self.client.post(line_url + "/cancel", json={"version": created["version"]}, headers=headers).status_code, 409)
-            self.assertEqual(self.client.post(line_url + "/cancel", json={"version": confirmed["version"]}, headers=headers).status_code, 200)
+        for route in routes:
+            response = self.client.post(route, json=self.series_data(), headers=headers)
+            self.assertEqual(response.status_code, 410)
+            self.assertEqual(response.get_json()["error"], "retired")
         self.assertEqual(self.client.get("/api/task-planner/series-sources?subject=reading&source_scope=cambridge:10").status_code, 200)
+        self.assertEqual(TaskPlannerSeries.query.count(), 0)
+        self.assertEqual(TaskPlannerEntry.query.count(), 0)
         self.assertEqual(Task.query.count(), 0)
         self.assertFalse(self.network_mock.called)

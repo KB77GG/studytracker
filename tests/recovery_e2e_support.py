@@ -4,6 +4,8 @@ Run with ``python -m tests.recovery_e2e_support --serve`` for a disposable
 loopback browser sandbox. The /__e2e controls exist only in this test module.
 Business routes, templates, database writes, grading and scheduler are real.
 Only the clock, resource directory, configuration and external I/O are replaced.
+Planner writes are retired; historical task fixtures use the retained services.
+The student requests and the ``staff`` HTTP helper remain real HTTP requests.
 """
 
 from __future__ import annotations
@@ -36,6 +38,8 @@ from models import (
     db,
 )
 from services import task_date_gate, task_planner
+from services import task_planner_recovery as recovery
+from services import task_planner_series as series
 
 ROOT = Path(__file__).resolve().parents[1]
 DAY_ONE = datetime(2026, 11, 1, 10, 0, tzinfo=task_date_gate.SHANGHAI)
@@ -255,22 +259,20 @@ class RecoverySandbox:
             "skip_assigned": True,
             "request_key": str(uuid.uuid4()),
         }
-        data["preview_hash"] = self.staff("/api/task-planner/series/preview", data)["preview"][
-            "preview_hash"
-        ]
-        line = self.staff("/api/task-planner/series", data, 201)["series"]
-        line = self.staff(
-            f"/api/task-planner/series/{line['id']}/confirm", {"version": line["version"]}
-        )["series"]
-        self.staff(
-            f"/api/task-planner/students/{student_id or self.student_id}/enable", {"enabled": True}
-        )
-        entries = self.entries(line["id"])
-        self.staff(
-            f"/api/task-planner/entries/{entries[0]['id']}/publish",
-            {"version": entries[0]["version"]},
-        )
-        return line["id"], self.entries(line["id"])
+        # Build historical fixtures directly; do not reopen retired HTTP routes.
+        actor_id = self.users["assistant"]
+        with self.app.app_context():
+            data["preview_hash"] = series.preview_series(data, actor_id)["preview_hash"]
+            line = series.create_series(data, actor_id)
+            line = series.confirm_series(line.id, line.version, actor_id)
+            line_id = line.id
+            task_planner.set_student_enabled(student_id or self.student_id, True, actor_id)
+        entries = self.entries(line_id)
+        with self.app.app_context():
+            task_planner.publish_entry(
+                entries[0]["id"], actor_id=actor_id, expected_version=entries[0]["version"]
+            )
+        return line_id, self.entries(line_id)
 
     def entries(self, line_id):
         response = self.clients["assistant"].get(f"/api/task-planner/series/{line_id}")
@@ -284,10 +286,11 @@ class RecoverySandbox:
 
     def recover(self, line_id, source_date, action="makeup"):
         data = {"series_id": line_id, "source_date": source_date, "action": action}
-        preview = self.staff("/api/task-planner/inbox/preview", data)["preview"]
-        assert preview["can_apply"], preview
-        data.update(preview_hash=preview["preview_hash"], request_key=str(uuid.uuid4()))
-        return preview, self.staff("/api/task-planner/inbox/apply", data)["result"]
+        with self.app.app_context():
+            preview = recovery.preview_recovery(data, self.users["assistant"])
+            assert preview["can_apply"], preview
+            data.update(preview_hash=preview["preview_hash"], request_key=str(uuid.uuid4()))
+            return preview, recovery.apply_recovery(data, self.users["assistant"])
 
     def tasks(self, role="student"):
         response = self.clients[role].get("/api/practice/tasks")

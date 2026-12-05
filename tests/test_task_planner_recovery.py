@@ -321,7 +321,7 @@ class TaskPlannerRecoveryTest(PlannerFixture):
             with self.subTest(action=action), self.assertRaises(planner.TaskPlannerError):
                 self.preview(line, action)
 
-    def test_api_auth_csrf_and_result_shapes(self):
+    def test_recovery_api_preserves_auth_and_retires_mutations(self):
         line, _entries = self.line()
         self.assertEqual(self.client.get("/api/task-planner/inbox").status_code, 401)
         self.login(self.user_id)
@@ -330,22 +330,16 @@ class TaskPlannerRecoveryTest(PlannerFixture):
         headers = self.csrf_headers()
         data = {"series_id": line.id, "source_date": NOW.date().isoformat(), "action": "makeup"}
         self.assertEqual(self.client.post("/api/task-planner/inbox/preview", json=data).status_code, 403)
-        for invalid in ([], {}, None, 1):
-            bad = dict(data, action=invalid)
-            self.assertEqual(self.client.post("/api/task-planner/inbox/preview", json=bad, headers=headers).status_code, 400)
+        before = (Task.query.count(), TaskPlannerRecoveryDecision.query.count())
         with patch.object(recovery, "beijing_now", return_value=NOW + timedelta(days=1)):
             items = self.client.get("/api/task-planner/inbox").get_json()["items"]
             self.assertEqual(items[0]["series_id"], line.id)
-            response = self.client.post("/api/task-planner/inbox/preview", json=data, headers=headers)
-            self.assertEqual(response.status_code, 200)
-            preview = response.get_json()["preview"]
-            data.update(preview_hash=preview["preview_hash"], request_key=str(uuid.uuid4()))
-            response = self.client.post("/api/task-planner/inbox/apply", json=data, headers=headers)
-            self.assertEqual(response.status_code, 200, response.get_json())
-            self.assertEqual(response.get_json()["message"], response.get_json()["result"]["message"])
-            resolved = self.client.get("/api/task-planner/inbox?view=resolved").get_json()["items"]
-            self.assertEqual(resolved[0]["status"], "resolved")
-            self.assertEqual(resolved[0]["decision"]["action"], "makeup")
+            for endpoint in ("preview", "apply"):
+                response = self.client.post("/api/task-planner/inbox/" + endpoint, json=data, headers=headers)
+                self.assertEqual(response.status_code, 410)
+                self.assertEqual(response.get_json()["error"], "retired")
+            self.assertEqual(self.client.get("/api/task-planner/inbox").get_json()["items"], items)
+        self.assertEqual((Task.query.count(), TaskPlannerRecoveryDecision.query.count()), before)
 
     def test_legacy_single_kind_frozen_rows_without_kind_remain_recoverable(self):
         line, entries = self.line(skip_assigned=False)

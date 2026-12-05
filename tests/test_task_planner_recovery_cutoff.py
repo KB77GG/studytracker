@@ -112,7 +112,7 @@ class RecoveryCutoffTest(unittest.TestCase):
     def test_direct_continue_apply_cannot_bypass_cutoff(self):
         self.assert_apply_rejected_during_grace("continue")
 
-    def test_api_inbox_and_previews_enforce_cutoff_with_staff_and_csrf(self):
+    def test_api_inbox_remains_readable_and_preview_is_retired(self):
         self.fixture.login()
         before = self.state()
         with patch("services.task_date_gate._local_now", return_value=self.grace):
@@ -126,11 +126,11 @@ class RecoveryCutoffTest(unittest.TestCase):
                         "/api/task-planner/inbox/preview",
                         json=self.payload(action), headers=headers,
                     )
-                    self.assertEqual(response.status_code, 409)
-                    self.assertEqual(response.get_json()["error"], "source_still_open")
+                    self.assertEqual(response.status_code, 410)
+                    self.assertEqual(response.get_json()["error"], "retired")
         self.assertEqual(self.state(), before)
 
-    def test_api_apply_returns_recoverable_conflict_without_writes(self):
+    def test_api_apply_is_retired_without_writes(self):
         payload = self.apply_payload("makeup")
         self.fixture.login()
         before = self.state()
@@ -139,8 +139,8 @@ class RecoveryCutoffTest(unittest.TestCase):
                 "/api/task-planner/inbox/apply", json=payload,
                 headers=self.fixture.csrf_headers(),
             )
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.get_json()["error"], "source_still_open")
+        self.assertEqual(response.status_code, 410)
+        self.assertEqual(response.get_json()["error"], "retired")
         self.assertEqual(self.state(), before)
 
     def assert_action_available_at_cutoff(self, action):

@@ -1,9 +1,11 @@
-"""Cross-module acceptance: real assistant and student HTTP routes + scheduler.
+"""Historical recovery services with real student HTTP routes and grading.
 
 Unlike recovery unit fixtures, this suite never marks a student's task done or
 inserts settlements to stand in for completion: reading is submitted and graded
 by the real app.py route. Synthetic identities/resources and a controlled clock
 are the only data used; no production config, database or service is opened.
+Retired planner writes are tested as 410; historical arrangements are built via
+services so existing student task compatibility remains covered after retirement.
 """
 
 import unittest
@@ -11,6 +13,7 @@ import uuid
 
 from models import PlanItem, Task, db
 from models_task_planner import TaskPlannerRecoveryDecision
+from services import task_planner_recovery as recovery
 from tests.recovery_e2e_support import RecoverySandbox
 
 
@@ -18,6 +21,14 @@ class RecoveryJourneyE2ETest(unittest.TestCase):
     def setUp(self):
         self.s = RecoverySandbox()
         self.addCleanup(self.s.close)
+
+    def preview_legacy_recovery(self, data):
+        with self.s.app.app_context():
+            return recovery.preview_recovery(data, self.s.users["assistant"])
+
+    def apply_legacy_recovery(self, data):
+        with self.s.app.app_context():
+            return recovery.apply_recovery(data, self.s.users["assistant"])
 
     def test_makeup_student_submits_and_next_0305_resumes_only_its_line(self):
         s = self.s
@@ -42,7 +53,7 @@ class RecoveryJourneyE2ETest(unittest.TestCase):
                 TaskPlannerRecoveryDecision.query.count(),
             )
         request_data = {"series_id": line, "source_date": "2026-11-01", "action": "makeup"}
-        preview = s.staff("/api/task-planner/inbox/preview", request_data)["preview"]
+        preview = self.preview_legacy_recovery(request_data)
         with s.app.app_context():
             self.assertEqual(
                 before,
@@ -56,8 +67,8 @@ class RecoveryJourneyE2ETest(unittest.TestCase):
             [change["to"] for change in preview["changes"]], ["2026-11-03", "2026-11-04"]
         )
         request_data.update(preview_hash=preview["preview_hash"], request_key=str(uuid.uuid4()))
-        applied = s.staff("/api/task-planner/inbox/apply", request_data)["result"]
-        self.assertEqual(s.staff("/api/task-planner/inbox/apply", request_data)["result"], applied)
+        applied = self.apply_legacy_recovery(request_data)
+        self.assertEqual(self.apply_legacy_recovery(request_data), applied)
         self.assertEqual(s.original_snapshot([old_id]), old)
         self.assertEqual(s.entries(other_line), other_entries)
         self.assertEqual(s.original_snapshot(other_tasks), other)
@@ -194,10 +205,9 @@ class RecoveryJourneyE2ETest(unittest.TestCase):
         s.set_time("2026-11-02T03:05:00+08:00")
         self.assertEqual(s.run_due()["published"], 1)
         old_tasks = s.tasks()
-        preview = s.staff(
-            "/api/task-planner/inbox/preview",
-            {"series_id": line, "source_date": "2026-11-01", "action": "makeup"},
-        )["preview"]
+        preview = self.preview_legacy_recovery(
+            {"series_id": line, "source_date": "2026-11-01", "action": "makeup"}
+        )
         self.assertFalse(preview["can_apply"])
         self.assertTrue(any("不能撤回" in blocker for blocker in preview["blockers"]))
         self.assertEqual(s.tasks(), old_tasks)
@@ -216,8 +226,8 @@ class RecoveryJourneyE2ETest(unittest.TestCase):
             response = s.clients["assistant"].post(
                 "/api/task-planner/inbox/preview", json=data, headers={"X-CSRF-Token": s.csrf}
             )
-            self.assertEqual(response.status_code, 409, response.get_json())
-            self.assertEqual(response.get_json()["error"], "source_still_open")
+            self.assertEqual(response.status_code, 410, response.get_json())
+            self.assertEqual(response.get_json()["error"], "retired")
         s.set_time("2026-11-02T03:00:00+08:00")
         self.assertFalse(next(row for row in s.tasks() if row["id"] == old_id)["can_write"])
         rejected = s.submit(old_id, expected=403)
