@@ -1,0 +1,172 @@
+{
+  "all_published_related_equal": true,
+  "live_vocabulary_changes": {
+    "dictation_record": {
+      "added": 25,
+      "changed_rows_linked_to_published_tasks": 0,
+      "deleted": 0,
+      "modified": 0,
+      "students": 1
+    },
+    "student_vocabulary_mastery": {
+      "added": 0,
+      "deleted": 0,
+      "modified": 11,
+      "modified_columns": [
+        "meaning_recall_stage",
+        "meaning_recall_next_due_at",
+        "audio_form_recall_stage",
+        "audio_form_recall_next_due_at",
+        "meaning_recall_last_answered_at",
+        "audio_form_recall_last_answered_at",
+        "updated_at"
+      ],
+      "students": 1
+    },
+    "vocabulary_learning_flow": {
+      "added": 0,
+      "changed_rows_linked_to_published_tasks": 0,
+      "deleted": 0,
+      "modified": 1,
+      "modified_columns": [
+        "group_results_json",
+        "context_applied_json",
+        "current_group_index",
+        "phase",
+        "phase_index",
+        "viewed_word_ids_json",
+        "status",
+        "state_version",
+        "completed_at",
+        "updated_at"
+      ],
+      "students": 1
+    },
+    "vocabulary_learning_question": {
+      "added": 0,
+      "changed_rows_linked_to_published_tasks": 0,
+      "deleted": 0,
+      "modified": 20,
+      "modified_columns": [
+        "mastery_applied",
+        "first_attempt_id",
+        "first_is_correct",
+        "first_answer",
+        "retry_attempt_id",
+        "retry_is_correct",
+        "retry_answer",
+        "updated_at"
+      ],
+      "students": 1
+    }
+  },
+  "mastery_changes_belong_to_recent_answering_students": true,
+  "published_related_tables": {
+    "dictation_answer_appeal": {
+      "after_rows": 11,
+      "before_rows": 11,
+      "equal": true
+    },
+    "dictation_input_grant": {
+      "after_rows": 0,
+      "before_rows": 0,
+      "equal": true
+    },
+    "dictation_record": {
+      "after_rows": 2710,
+      "before_rows": 2710,
+      "equal": true
+    },
+    "dictation_task_review": {
+      "after_rows": 0,
+      "before_rows": 0,
+      "equal": true
+    },
+    "listening_repeat_result": {
+      "after_rows": 0,
+      "before_rows": 0,
+      "equal": true
+    },
+    "listening_segment_result": {
+      "after_rows": 8,
+      "before_rows": 8,
+      "equal": true
+    },
+    "listening_test_submission": {
+      "after_rows": 7,
+      "before_rows": 7,
+      "equal": true
+    },
+    "plan_item": {
+      "after_rows": 83,
+      "before_rows": 83,
+      "equal": true
+    },
+    "practice_submission_attempt": {
+      "after_rows": 7,
+      "before_rows": 7,
+      "equal": true
+    },
+    "question_type_practice_attempt": {
+      "after_rows": 0,
+      "before_rows": 0,
+      "equal": true
+    },
+    "reading_test_submission": {
+      "after_rows": 0,
+      "before_rows": 0,
+      "equal": true
+    },
+    "score_record": {
+      "after_rows": 846,
+      "before_rows": 846,
+      "equal": true
+    },
+    "student_answer": {
+      "after_rows": 0,
+      "before_rows": 0,
+      "equal": true
+    },
+    "student_vocabulary_mastery": {
+      "after_rows": 19732,
+      "before_rows": 19732,
+      "equal": true
+    },
+    "study_session": {
+      "after_rows": 0,
+      "before_rows": 0,
+      "equal": true
+    },
+    "task": {
+      "after_rows": 83,
+      "before_rows": 83,
+      "equal": true
+    },
+    "task_planner_entry": {
+      "after_rows": 83,
+      "before_rows": 83,
+      "equal": true
+    },
+    "vocabulary_learning_flow": {
+      "after_rows": 48,
+      "before_rows": 48,
+      "equal": true
+    },
+    "vocabulary_learning_question": {
+      "after_rows": 2508,
+      "before_rows": 2508,
+      "equal": true
+    },
+    "vocabulary_task_review": {
+      "after_rows": 0,
+      "before_rows": 0,
+      "equal": true
+    },
+    "vocabulary_task_settlement": {
+      "after_rows": 42,
+      "before_rows": 42,
+      "equal": true
+    }
+  },
+  "read_only": true
+}

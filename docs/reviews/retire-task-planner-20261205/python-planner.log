@@ -1,0 +1,446 @@
+test_anonymous_and_non_staff_cannot_read_or_write (tests.test_task_planner.TaskPlannerAPITest.test_anonymous_and_non_staff_cannot_read_or_write) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/sql/schema.py:3624: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore
+ok
+test_attention_finds_old_unpublished_entries_without_rescheduling (tests.test_task_planner.TaskPlannerAPITest.test_attention_finds_old_unpublished_entries_without_rescheduling) ... ok
+test_csrf_origin_and_json_are_required (tests.test_task_planner.TaskPlannerAPITest.test_csrf_origin_and_json_are_required) ... ok
+test_invalid_query_and_non_boolean_enrollment_are_rejected (tests.test_task_planner.TaskPlannerAPITest.test_invalid_query_and_non_boolean_enrollment_are_rejected) ... ok
+test_retired_entry_routes_preserve_existing_arrangements (tests.test_task_planner.TaskPlannerAPITest.test_retired_entry_routes_preserve_existing_arrangements) ... ok
+test_staff_bootstrap_has_minimal_profile_and_stable_csrf (tests.test_task_planner.TaskPlannerAPITest.test_staff_bootstrap_has_minimal_profile_and_stable_csrf) ... ok
+test_automatic_dispatch_is_opt_in_and_dry_run_does_not_write (tests.test_task_planner.TaskPlannerServiceTest.test_automatic_dispatch_is_opt_in_and_dry_run_does_not_write) ... ok
+test_cancelled_entry_never_publishes (tests.test_task_planner.TaskPlannerServiceTest.test_cancelled_entry_never_publishes) ... ok
+test_cancelled_prerequisite_blocks_linked_arrangement (tests.test_task_planner.TaskPlannerServiceTest.test_cancelled_prerequisite_blocks_linked_arrangement) ... ok
+test_concurrent_dispatchers_create_only_one_task (tests.test_task_planner.TaskPlannerServiceTest.test_concurrent_dispatchers_create_only_one_task) ... ok
+test_confirming_actor_is_rechecked_at_execution (tests.test_task_planner.TaskPlannerServiceTest.test_confirming_actor_is_rechecked_at_execution) ... ok
+test_draft_and_confirmation_do_not_create_formal_tasks_or_enable_student (tests.test_task_planner.TaskPlannerServiceTest.test_draft_and_confirmation_do_not_create_formal_tasks_or_enable_student) ... ok
+test_duplicate_ready_plan_and_formal_task_are_blocked (tests.test_task_planner.TaskPlannerServiceTest.test_duplicate_ready_plan_and_formal_task_are_blocked) ... ok
+test_edit_revokes_confirmation_and_stale_version_is_rejected (tests.test_task_planner.TaskPlannerServiceTest.test_edit_revokes_confirmation_and_stale_version_is_rejected) ... ok
+test_flush_failure_rolls_back_both_tables_and_retry_succeeds (tests.test_task_planner.TaskPlannerServiceTest.test_flush_failure_rolls_back_both_tables_and_retry_succeeds) ... [2026-12-05 02:47:55,595] ERROR in task_planner: Task planner publish failed for entry 1
+Traceback (most recent call last):
+  File "/private/tmp/studytracker-retire-planner-20261205/services/task_planner.py", line 367, in publish_entry
+    task = resources.create_resource_task(
+        profile, prepared, creator_id=row.confirmed_by,
+        due_date=row.target_date.isoformat(), planned_minutes=row.planned_minutes,
+        note=row.note, idempotency_key=f"planner:{row.id}:{profile.id}",
+    )
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1234, in _execute_mock_call
+    result = effect(*args, **kwargs)
+  File "/private/tmp/studytracker-retire-planner-20261205/tests/test_task_planner.py", line 397, in fail_after_flush
+    raise RuntimeError("synthetic failure after both rows")
+RuntimeError: synthetic failure after both rows
+ok
+test_generated_unstarted_task_can_be_cancelled_without_republishing (tests.test_task_planner.TaskPlannerServiceTest.test_generated_unstarted_task_can_be_cancelled_without_republishing) ... ok
+test_incomplete_dependency_blocks_only_its_arrangement (tests.test_task_planner.TaskPlannerServiceTest.test_incomplete_dependency_blocks_only_its_arrangement) ... ok
+test_non_staff_cannot_save_or_enable_and_enable_requires_boolean (tests.test_task_planner.TaskPlannerServiceTest.test_non_staff_cannot_save_or_enable_and_enable_requires_boolean) ... ok
+test_publish_creates_linked_task_once_and_old_version_replay_returns_it (tests.test_task_planner.TaskPlannerServiceTest.test_publish_creates_linked_task_once_and_old_version_replay_returns_it) ... ok
+test_resource_disabled_after_confirmation_blocks_without_substitution (tests.test_task_planner.TaskPlannerServiceTest.test_resource_disabled_after_confirmation_blocks_without_substitution) ... ok
+test_runner_never_backfills_or_publishes_future_dates (tests.test_task_planner.TaskPlannerServiceTest.test_runner_never_backfills_or_publishes_future_dates) ... ok
+test_same_name_profiles_are_rejected_before_saving (tests.test_task_planner.TaskPlannerServiceTest.test_same_name_profiles_are_rejected_before_saving) ... ok
+test_submitted_pending_review_allows_progress_but_rejected_blocks (tests.test_task_planner.TaskPlannerServiceTest.test_submitted_pending_review_allows_progress_but_rejected_blocks) ... ok
+test_unconfirmed_cannot_publish_and_formal_entry_is_immutable (tests.test_task_planner.TaskPlannerServiceTest.test_unconfirmed_cannot_publish_and_formal_entry_is_immutable) ... ok
+test_window_includes_0305_to_085959_and_excludes_other_times (tests.test_task_planner.TaskPlannerServiceTest.test_window_includes_0305_to_085959_and_excludes_other_times) ... ok
+test_word_dependency_needs_own_student_settlement (tests.test_task_planner.TaskPlannerServiceTest.test_word_dependency_needs_own_student_settlement) ... ok
+test_wrong_student_and_later_prerequisites_are_rejected (tests.test_task_planner.TaskPlannerServiceTest.test_wrong_student_and_later_prerequisites_are_rejected) ... ok
+test_cache_reuses_index_but_changed_file_is_not_cached (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_cache_reuses_index_but_changed_file_is_not_cached) ... ok
+test_catalog_is_bounded_answer_free_and_types_are_available (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_catalog_is_bounded_answer_free_and_types_are_available) ... ok
+test_create_only_flushes_and_no_network_or_notifications (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_create_only_flushes_and_no_network_or_notifications) ... ok
+test_cross_kind_overlap_against_formal_tasks_and_cancellation (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_cross_kind_overlap_against_formal_tasks_and_cancellation) ... ok
+test_dictation_changed_word_contents_rejected (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_dictation_changed_word_contents_rejected) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/loading.py:812: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109f5cc70>
+  def _instance_processor(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/loading.py:812: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109f5c9a0>
+  def _instance_processor(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/loading.py:812: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109f5c7c0>
+  def _instance_processor(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/loading.py:812: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109fd2980>
+  def _instance_processor(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_dictation_range_uses_real_words_and_preserves_metadata (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_dictation_range_uses_real_words_and_preserves_metadata) ... ok
+test_dictation_rejects_inactive_out_of_range_empty_range_and_invalid_modes (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_dictation_rejects_inactive_out_of_range_empty_range_and_invalid_modes) ... ok
+test_existing_locked_plan_and_bad_date_are_rejected_without_tasks (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_existing_locked_plan_and_bad_date_are_rejected_without_tasks) ... ok
+test_formal_intensive_alias_uses_existing_repeat_and_cancellation_rules (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_formal_intensive_alias_uses_existing_repeat_and_cancellation_rules) ... ok
+test_frozen_intensive_is_rejected_after_exercise_or_parent_test_goes_offline (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_frozen_intensive_is_rejected_after_exercise_or_parent_test_goes_offline) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/sql/cache_key.py:299: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109fd18a0>
+  elif obj:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/sql/cache_key.py:299: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10af21210>
+  elif obj:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/sql/cache_key.py:299: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10af234c0>
+  elif obj:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/sql/cache_key.py:299: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b59d50>
+  elif obj:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_incomplete_listening_sources_are_not_offered_as_full_tests (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_incomplete_listening_sources_are_not_offered_as_full_tests) ... ok
+test_intensive_alias_respects_embedded_exercise_and_parent_offline (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_intensive_alias_respects_embedded_exercise_and_parent_offline) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/_collections.py:344: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b5b010>
+  def __missing__(self, key: Any) -> Any:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_intensive_aliases_overlap_across_modes_without_changing_frozen_snapshot (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_intensive_aliases_overlap_across_modes_without_changing_frozen_snapshot) ... ok
+test_intensive_identity_cache_reuses_reads_and_invalidates_changed_source (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_intensive_identity_cache_reuses_reads_and_invalidates_changed_source) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/topological.py:35: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b586d0>
+  edges[child].add(parent)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_intensive_requires_registered_resource_and_audio (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_intensive_requires_registered_resource_and_audio) ... ok
+test_jijing_reading_has_existing_category_and_offline_policy (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_jijing_reading_has_existing_category_and_offline_policy) ... ok
+test_listening_catalog_explicit_full_test_or_section_without_answers (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_listening_catalog_explicit_full_test_or_section_without_answers) ... ok
+test_listening_dedupes_full_section_and_specialty_in_both_directions (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_listening_dedupes_full_section_and_specialty_in_both_directions) ... ok
+test_listening_missing_section_audio_blocks_whole_but_not_other_section (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_listening_missing_section_audio_blocks_whole_but_not_other_section) ... ok
+test_listening_overlap_normalizes_source_id_and_legacy_section_string (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_listening_overlap_normalizes_source_id_and_legacy_section_string) ... ok
+test_listening_rejects_bad_selection_hidden_offline_and_changed_content (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_listening_rejects_bad_selection_hidden_offline_and_changed_content) ... ok
+test_listening_rejects_escaping_audio_empty_invalid_or_duplicate_questions (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_listening_rejects_escaping_audio_empty_invalid_or_duplicate_questions) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b5be20>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b5bb50>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b5b010>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b5b880>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b59030>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b58a90>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b5bc40>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_listening_specialty_requires_available_audio_even_after_cached_catalog (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_listening_specialty_requires_available_audio_even_after_cached_catalog) ... ok
+test_listening_task_and_plan_item_preserve_full_test_and_section_scope (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_listening_task_and_plan_item_preserve_full_test_and_section_scope) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/topological.py:35: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b5bc40>
+  edges[child].add(parent)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_listening_whole_playback_does_not_require_individual_cue_points (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_listening_whole_playback_does_not_require_individual_cue_points) ... ok
+test_overlap_planner_same_kind_and_whole_vs_question_group (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_overlap_planner_same_kind_and_whole_vs_question_group) ... ok
+test_publish_idempotency_constraint_and_schema_consistency (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_publish_idempotency_constraint_and_schema_consistency) ... ok
+test_question_selection_must_be_explicit_complete_and_correct_type (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_question_selection_must_be_explicit_complete_and_correct_type) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/_collections.py:344: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b58a90>
+  def __missing__(self, key: Any) -> Any:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/_collections.py:344: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b30c6d0>
+  def __missing__(self, key: Any) -> Any:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/_collections.py:344: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b30ca90>
+  def __missing__(self, key: Any) -> Any:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/_collections.py:344: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b30eb60>
+  def __missing__(self, key: Any) -> Any:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_question_snapshot_ignores_client_forgery_and_creates_matching_task (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_question_snapshot_ignores_client_forgery_and_creates_matching_task) ... ok
+test_reading_and_listening_aliases_cannot_bypass_embedded_id_offline (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_reading_and_listening_aliases_cannot_bypass_embedded_id_offline) ... ok
+test_reading_passage_creation_has_live_consumer_fields (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_reading_passage_creation_has_live_consumer_fields) ... ok
+test_reading_rejects_bad_path_unknown_passage_hidden_and_offline (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_reading_rejects_bad_path_unknown_passage_hidden_and_offline) ... ok
+test_resource_changes_and_tampered_prepared_are_rejected (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_resource_changes_and_tampered_prepared_are_rejected) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/unitofwork.py:495: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b3a55d0>
+  return iter(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_same_kind_listening_alias_is_symmetric_and_distinguishes_sections (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_same_kind_listening_alias_is_symmetric_and_distinguishes_sections) ... ok
+test_same_kind_reading_alias_obeys_formal_task_repeat_policy (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_same_kind_reading_alias_obeys_formal_task_repeat_policy) ... ok
+test_specialty_hidden_or_offline_sources_cannot_be_selected (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_specialty_hidden_or_offline_sources_cannot_be_selected) ... ok
+test_vocabulary_catalog_sorts_split_books_before_paging_and_uses_real_bounds (tests.test_task_planner_resources.TaskPlannerResourcesTest.test_vocabulary_catalog_sorts_split_books_before_paging_and_uses_real_bounds) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b3a7b50>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_alias_overlap_in_same_preview_is_rejected_before_any_writes (tests.test_task_planner_series.TaskPlannerSeriesTest.test_alias_overlap_in_same_preview_is_rejected_before_any_writes) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b3a5120>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b3a4d60>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b3a57b0>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b3a5b70>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b3a5c60>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b3a5a80>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/orm/writeonly.py:135: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b3a7880>
+  return attributes.History(list(added), list(unchanged), list(deleted))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_cancel_preserves_published_task_and_cancels_only_future_entries (tests.test_task_planner_series.TaskPlannerSeriesTest.test_cancel_preserves_published_task_and_cancels_only_future_entries) ... ok
+test_create_is_idempotent_and_preview_is_frozen (tests.test_task_planner_series.TaskPlannerSeriesTest.test_create_is_idempotent_and_preview_is_frozen) ... ok
+test_create_rolls_back_the_entire_batch_when_later_write_fails (tests.test_task_planner_series.TaskPlannerSeriesTest.test_create_rolls_back_the_entire_batch_when_later_write_fails) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/_collections.py:327: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109fd2f20>
+  self._members = OrderedDict()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/_collections.py:327: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b58310>
+  self._members = OrderedDict()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/_collections.py:327: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x109b58c70>
+  self._members = OrderedDict()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/util/_collections.py:327: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10b480220>
+  self._members = OrderedDict()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_default_schedule_proceeds_if_previous_was_not_published (tests.test_task_planner_series.TaskPlannerSeriesTest.test_default_schedule_proceeds_if_previous_was_not_published) ... ok
+test_expired_confirmation_fails_atomically_but_cancel_still_works (tests.test_task_planner_series.TaskPlannerSeriesTest.test_expired_confirmation_fails_atomically_but_cancel_still_works) ... ok
+test_explicit_book_and_start_groups_use_natural_order (tests.test_task_planner_series.TaskPlannerSeriesTest.test_explicit_book_and_start_groups_use_natural_order) ... ok
+test_fixed_listening_part_spans_multiple_books_in_natural_order (tests.test_task_planner_series.TaskPlannerSeriesTest.test_fixed_listening_part_spans_multiple_books_in_natural_order) ... ok
+test_full_listening_multiple_daily_tasks_publish_exact_contract (tests.test_task_planner_series.TaskPlannerSeriesTest.test_full_listening_multiple_daily_tasks_publish_exact_contract) ... ok
+test_invalid_ranges_quotas_scope_and_insufficient_content_fail_before_write (tests.test_task_planner_series.TaskPlannerSeriesTest.test_invalid_ranges_quotas_scope_and_insufficient_content_fail_before_write) ... ok
+test_late_conflict_rolls_back_confirmation_and_different_lines_are_independent (tests.test_task_planner_series.TaskPlannerSeriesTest.test_late_conflict_rolls_back_confirmation_and_different_lines_are_independent) ... ok
+test_managed_entries_require_whole_line_operations (tests.test_task_planner_series.TaskPlannerSeriesTest.test_managed_entries_require_whole_line_operations) ... ok
+test_new_sequence_validation_hash_and_late_failure_are_atomic (tests.test_task_planner_series.TaskPlannerSeriesTest.test_new_sequence_validation_hash_and_late_failure_are_atomic) ... ok
+test_previous_learning_day_requires_every_task_and_never_same_day (tests.test_task_planner_series.TaskPlannerSeriesTest.test_previous_learning_day_requires_every_task_and_never_same_day) ... ok
+test_reading_and_intensive_daily_sequence_preserve_exact_resource (tests.test_task_planner_series.TaskPlannerSeriesTest.test_reading_and_intensive_daily_sequence_preserve_exact_resource) ... ok
+test_resource_changes_between_preview_create_and_confirm_are_rejected (tests.test_task_planner_series.TaskPlannerSeriesTest.test_resource_changes_between_preview_create_and_confirm_are_rejected) ... ok
+test_rest_days_and_actual_word_sequence_gaps (tests.test_task_planner_series.TaskPlannerSeriesTest.test_rest_days_and_actual_word_sequence_gaps) ... ok
+test_schema_setup_keeps_deployed_entry_columns_unchanged (tests.test_task_planner_series.TaskPlannerSeriesTest.test_schema_setup_keeps_deployed_entry_columns_unchanged) ... ok
+test_sequence_sources_remain_readable_but_creation_is_retired (tests.test_task_planner_series.TaskPlannerSeriesTest.test_sequence_sources_remain_readable_but_creation_is_retired) ... ok
+test_series_api_preserves_auth_and_retires_writes (tests.test_task_planner_series.TaskPlannerSeriesTest.test_series_api_preserves_auth_and_retires_writes) ... ok
+test_simultaneous_replays_create_exactly_one_line (tests.test_task_planner_series.TaskPlannerSeriesTest.test_simultaneous_replays_create_exactly_one_line) ... ok
+test_unpublished_or_cancelled_prior_day_item_is_not_skipped (tests.test_task_planner_series.TaskPlannerSeriesTest.test_unpublished_or_cancelled_prior_day_item_is_not_skipped) ... ok
+test_wait_previous_blocks_unpublished_and_does_not_shift (tests.test_task_planner_series.TaskPlannerSeriesTest.test_wait_previous_blocks_unpublished_and_does_not_shift) ... ok
+test_wait_previous_requires_matching_settlement_and_honors_returned_review (tests.test_task_planner_series.TaskPlannerSeriesTest.test_wait_previous_requires_matching_settlement_and_honors_returned_review) ... ok
+test_weekday_weekend_share_one_sequence_and_preview_has_no_writes (tests.test_task_planner_series.TaskPlannerSeriesTest.test_weekday_weekend_share_one_sequence_and_preview_has_no_writes) ... ok
+test_duplicate_paths_are_not_repeated_and_each_candidate_is_prepared_once (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_duplicate_paths_are_not_repeated_and_each_candidate_is_prepared_once) ... ok
+test_hidden_offline_and_malformed_resources_do_not_break_other_books (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_hidden_offline_and_malformed_resources_do_not_break_other_books) ... ok
+test_intensive_uses_registered_book_section_order_and_preserves_training_mode (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_intensive_uses_registered_book_section_order_and_preserves_training_mode) ... ok
+test_missing_audio_or_incomplete_test_is_skipped_and_unmatched_scope_errors (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_missing_audio_or_incomplete_test_is_skipped_and_unmatched_scope_errors) ... ok
+test_multiple_books_have_natural_order_and_never_include_an_unselected_book (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_multiple_books_have_natural_order_and_never_include_an_unselected_book) ... ok
+test_options_and_scope_lists_are_strict (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_options_and_scope_lists_are_strict) ... ok
+test_reading_all_passages_or_fixed_passage_follow_test_then_passage_order (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_reading_all_passages_or_fixed_passage_follow_test_then_passage_order) ... ok
+test_recognized_jijing_books_and_unknown_sources_are_bounded (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_recognized_jijing_books_and_unknown_sources_are_bounded) ... ok
+test_whole_listening_has_stable_ids_and_forty_question_selections (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_whole_listening_has_stable_ids_and_forty_question_selections) ... ok
+test_without_scope_only_returns_all_explicit_book_choices (tests.test_task_planner_sequence.TaskPlannerSequenceTest.test_without_scope_only_returns_all_explicit_book_choices) ... ok
+test_book_titles_have_numeric_case_insensitive_order_and_stable_ties (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_book_titles_have_numeric_case_insensitive_order_and_stable_ties) ... ok
+test_daily_quota_crosses_volumes_and_uses_actual_rows_with_gaps (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_daily_quota_crosses_volumes_and_uses_actual_rows_with_gaps) ... ok
+test_empty_deleted_disabled_and_duplicate_sequence_books_are_rejected (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_empty_deleted_disabled_and_duplicate_sequence_books_are_rejected) ... ok
+test_full_month_can_continue_through_small_daily_volumes (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_full_month_can_continue_through_small_daily_volumes) ... ok
+test_insufficient_total_rejects_instead_of_using_cached_count_or_partial_save (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_insufficient_total_rejects_instead_of_using_cached_count_or_partial_save) ... ok
+test_invalid_book_choices_and_missing_start_do_not_write (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_invalid_book_choices_and_missing_start_do_not_write) ... ok
+test_legacy_single_book_payload_and_request_hash_are_unchanged (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_legacy_single_book_payload_and_request_hash_are_unchanged) ... ok
+test_replay_and_cross_volume_native_task_contract_and_cancel (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_replay_and_cross_volume_native_task_contract_and_cancel) ... ok
+test_rest_days_weekend_quota_share_one_cross_volume_cursor (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_rest_days_weekend_quota_share_one_cross_volume_cursor) ... ok
+test_same_day_volumes_do_not_wait_but_next_day_requires_both_settlements (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_same_day_volumes_do_not_wait_but_next_day_requires_both_settlements) ... ok
+test_scope_or_resource_change_invalidates_preview_and_confirmation (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_scope_or_resource_change_invalidates_preview_and_confirmation) ... ok
+test_split_creation_rolls_back_all_volumes_on_failure (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_split_creation_rolls_back_all_volumes_on_failure) ... ok
+test_start_volume_and_explicit_selection_do_not_pick_unselected_books (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_start_volume_and_explicit_selection_do_not_pick_unselected_books) ... ok
+test_vocabulary_series_api_preserves_auth_and_retires_creation (tests.test_task_planner_vocabulary.TaskPlannerVocabularyTest.test_vocabulary_series_api_preserves_auth_and_retires_creation) ... ok
+test_changed_rules_or_skip_policy_cannot_reuse_request_key (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_changed_rules_or_skip_policy_cannot_reuse_request_key) ... ok
+test_confirm_conflict_keeps_entire_weekly_batch_as_draft (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_confirm_conflict_keeps_entire_weekly_batch_as_draft) ... ok
+test_duplicate_same_day_activity_and_empty_selected_window_rejected (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_duplicate_same_day_activity_and_empty_selected_window_rejected) ... ok
+test_failed_batch_create_rolls_back_all_entries (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_failed_batch_create_rolls_back_all_entries) ... ok
+test_history_change_between_preview_and_save_requires_new_preview (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_history_change_between_preview_and_save_requires_new_preview) ... ok
+test_invalid_weekly_definition_rejected_before_writes (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_invalid_weekly_definition_rejected_before_writes) ... ok
+test_mixed_activities_wait_for_entire_previous_learning_day (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_mixed_activities_wait_for_entire_previous_learning_day) ... ok
+test_one_week_uses_calendar_days_and_independent_progress (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_one_week_uses_calendar_days_and_independent_progress) ... ok
+test_reading_full_single_line_also_creates_native_passages (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_reading_full_single_line_also_creates_native_passages) ... ok
+test_save_confirm_cancel_keeps_native_entries_and_replay (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_save_confirm_cancel_keeps_native_entries_and_replay) ... ok
+test_skip_flag_invalid_type_is_rejected_on_ordinary_line (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_skip_flag_invalid_type_is_rejected_on_ordinary_line) ... ok
+test_two_week_rotation_is_anchored_to_start_week_monday (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_two_week_rotation_is_anchored_to_start_week_monday) ... ok
+test_weekly_api_preserves_permissions_and_retires_creation (tests.test_task_planner_weekly.TaskPlannerWeeklyTest.test_weekly_api_preserves_permissions_and_retires_creation) ... ok
+test_any_native_passage_validation_failure_excludes_whole_test (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_any_native_passage_validation_failure_excludes_whole_test) ... ok
+test_books_and_tests_use_numeric_order_and_explicit_scope (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_books_and_tests_use_numeric_order_and_explicit_scope) ... ok
+test_duplicate_passage_or_malformed_group_rejects_only_bad_test (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_duplicate_passage_or_malformed_group_rejects_only_bad_test) ... ok
+test_global_ids_cannot_stand_in_for_missing_exam_numbers (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_global_ids_cannot_stand_in_for_missing_exam_numbers) ... ok
+test_hidden_and_canonical_offline_alias_are_not_offered (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_hidden_and_canonical_offline_alias_are_not_offered) ... ok
+test_incomplete_duplicate_or_non_exam_question_numbers_reject_whole_test (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_incomplete_duplicate_or_non_exam_question_numbers_reject_whole_test) ... ok
+test_jijing_and_standalone_scope_and_duplicate_paths_follow_existing_catalog (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_jijing_and_standalone_scope_and_duplicate_paths_follow_existing_catalog) ... ok
+test_missing_passages_are_never_combined_across_tests (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_missing_passages_are_never_combined_across_tests) ... ok
+test_one_test_is_one_catalog_unit_with_three_native_selections (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_one_test_is_one_catalog_unit_with_three_native_selections) ... ok
+test_reordered_passages_produce_ordered_native_tasks (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_reordered_passages_produce_ordered_native_tasks) ... ok
+test_whole_test_rejects_partial_options_and_invalid_scope (tests.test_task_planner_reading_test.ReadingTestSequenceTest.test_whole_test_rejects_partial_options_and_invalid_scope) ... ok
+test_blocked_and_failed_arrangements_still_occupy_content (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_blocked_and_failed_arrangements_still_occupy_content) ... ok
+test_cancelled_task_and_cancelled_arrangement_release_content (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_cancelled_task_and_cancelled_arrangement_release_content) ... ok
+test_completed_whole_listening_excludes_fixed_part (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_completed_whole_listening_excludes_fixed_part) ... ok
+test_confirm_rechecks_strict_history_without_replacing_frozen_questions (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_confirm_rechecks_strict_history_without_replacing_frozen_questions) ... ok
+test_disable_skip_keeps_duplicate_protection (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_disable_skip_keeps_duplicate_protection) ... ok
+test_earlier_unfinished_question_groups_are_strictly_skipped (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_earlier_unfinished_question_groups_are_strictly_skipped) ... ok
+test_group_identity_survives_changed_type_label (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_group_identity_survives_changed_type_label) ... ok
+test_insufficient_fresh_content_does_not_save_partial_plan (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_insufficient_fresh_content_does_not_save_partial_plan) ... ok
+test_new_history_between_preview_and_save_requires_fresh_preview (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_new_history_between_preview_and_save_requires_fresh_preview) ... ok
+test_partial_reading_history_skips_entire_same_passage (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_partial_reading_history_skips_entire_same_passage) ... ok
+test_publish_rechecks_strict_history_and_blocks_without_replacing (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_publish_rechecks_strict_history_and_blocks_without_replacing) ... ok
+test_reading_whole_test_skips_any_previously_assigned_passage (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_reading_whole_test_skips_any_previously_assigned_passage) ... ok
+test_within_batch_whole_and_partial_keep_native_units (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_within_batch_whole_and_partial_keep_native_units) ... ok
+test_words_skip_history_and_ready_ranges_but_keep_drafts_and_other_students (tests.test_task_planner_auto_skip.TaskPlannerAutoSkipTest.test_words_skip_history_and_ready_ranges_but_keep_drafts_and_other_students) ... ok
+test_any_member_publishes_complete_bundle_and_all_retries_are_idempotent (tests.test_task_planner_bundles.TaskPlannerBundlesTest.test_any_member_publishes_complete_bundle_and_all_retries_are_idempotent) ... ok
+test_automatic_gates_and_wrong_date_leave_bundle_ready (tests.test_task_planner_bundles.TaskPlannerBundlesTest.test_automatic_gates_and_wrong_date_leave_bundle_ready) ... ok
+test_late_p2_conflict_blocks_all_three_without_creating_tasks (tests.test_task_planner_bundles.TaskPlannerBundlesTest.test_late_p2_conflict_blocks_all_three_without_creating_tasks) ... ok
+test_late_p2_resource_change_blocks_p1_and_p3_too (tests.test_task_planner_bundles.TaskPlannerBundlesTest.test_late_p2_resource_change_blocks_p1_and_p3_too) ... ok
+test_missing_member_fails_closed_without_publishing_remaining_passages (tests.test_task_planner_bundles.TaskPlannerBundlesTest.test_missing_member_fails_closed_without_publishing_remaining_passages) ... ok
+test_old_unmarked_three_passages_still_publish_independently (tests.test_task_planner_bundles.TaskPlannerBundlesTest.test_old_unmarked_three_passages_still_publish_independently) ... ok
+test_runner_counts_bundle_entries_once_and_does_not_retry_failure_in_same_run (tests.test_task_planner_bundles.TaskPlannerBundlesTest.test_runner_counts_bundle_entries_once_and_does_not_retry_failure_in_same_run) ... [2026-12-05 02:48:13,544] ERROR in task_planner_bundles: Task planner full-reading bundle failed for entry 1
+Traceback (most recent call last):
+  File "/private/tmp/studytracker-retire-planner-20261205/services/task_planner_bundles.py", line 130, in publish_reading_bundle
+    task = resources.create_resource_task(
+        profile, prepared, creator_id=entry.confirmed_by,
+        due_date=entry.target_date.isoformat(), planned_minutes=entry.planned_minutes,
+        note=entry.note, idempotency_key=f"planner:{entry.id}:{profile.id}",
+    )
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1228, in _execute_mock_call
+    raise effect
+RuntimeError: synthetic failure
+ok
+test_second_task_write_failure_rolls_back_entire_bundle_then_retries (tests.test_task_planner_bundles.TaskPlannerBundlesTest.test_second_task_write_failure_rolls_back_entire_bundle_then_retries) ... [2026-12-05 02:48:13,749] ERROR in task_planner_bundles: Task planner full-reading bundle failed for entry 1
+Traceback (most recent call last):
+  File "/private/tmp/studytracker-retire-planner-20261205/services/task_planner_bundles.py", line 130, in publish_reading_bundle
+    task = resources.create_resource_task(
+        profile, prepared, creator_id=entry.confirmed_by,
+        due_date=entry.target_date.isoformat(), planned_minutes=entry.planned_minutes,
+        note=entry.note, idempotency_key=f"planner:{entry.id}:{profile.id}",
+    )
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1234, in _execute_mock_call
+    result = effect(*args, **kwargs)
+  File "/private/tmp/studytracker-retire-planner-20261205/tests/test_task_planner_bundles.py", line 104, in fail_second
+    raise RuntimeError("synthetic second write failure")
+RuntimeError: synthetic second write failure
+ok
+test_two_full_tests_same_day_are_separate_atomic_bundles (tests.test_task_planner_bundles.TaskPlannerBundlesTest.test_two_full_tests_same_day_are_separate_atomic_bundles) ... ok
+test_competing_different_actions_have_only_one_winner (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_competing_different_actions_have_only_one_winner) ... ok
+test_competing_requests_use_writer_lock_and_only_one_decision_wins (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_competing_requests_use_writer_lock_and_only_one_decision_wins) ... ok
+test_continue_lists_and_audits_overdue_skip_then_publishes_today (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_continue_lists_and_audits_overdue_skip_then_publishes_today) ... ok
+test_continue_recovers_today_blocked_without_auto_enrollment_or_time_window (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_continue_recovers_today_blocked_without_auto_enrollment_or_time_window) ... ok
+test_continue_refuses_partial_cancelled_bundle (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_continue_refuses_partial_cancelled_bundle) ... ok
+test_explicit_unfinished_prerequisite_is_not_waived_by_series_decision (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_explicit_unfinished_prerequisite_is_not_waived_by_series_decision) ... ok
+test_full_reading_makeup_gets_new_atomic_bundle_and_continue_checks_all_three (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_full_reading_makeup_gets_new_atomic_bundle_and_continue_checks_all_three) ... ok
+test_inbox_excludes_manual_work_valid_submission_and_cancelled_invalid_students (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_inbox_excludes_manual_work_valid_submission_and_cancelled_invalid_students) ... ok
+test_late_returned_completed_sibling_reopens_same_day_without_waiving_it (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_late_returned_completed_sibling_reopens_same_day_without_waiving_it) ... ok
+test_legacy_single_kind_frozen_rows_without_kind_remain_recoverable (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_legacy_single_kind_frozen_rows_without_kind_remain_recoverable) ... ok
+test_makeup_three_day_gate_then_completed_new_task_resumes_shifted_plan (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_makeup_three_day_gate_then_completed_new_task_resumes_shifted_plan) ... ok
+test_overdue_makeup_moves_earliest_pending_to_tomorrow_with_uniform_delta (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_overdue_makeup_moves_earliest_pending_to_tomorrow_with_uniform_delta) ... ok
+test_partial_reading_bundle_becomes_one_native_makeup_and_future_bundle_stays_valid (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_partial_reading_bundle_becomes_one_native_makeup_and_future_bundle_stays_valid) ... ok
+test_published_today_blocks_makeup_but_continue_preserves_date_mode (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_published_today_blocks_makeup_but_continue_preserves_date_mode) ... ok
+test_recovery_api_preserves_auth_and_retires_mutations (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_recovery_api_preserves_auth_and_retires_mutations) ... ok
+test_resolved_record_uses_valid_vocabulary_settlement_status (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_resolved_record_uses_valid_vocabulary_settlement_status) ... ok
+test_resource_failure_is_not_cleared_by_continue_or_makeup (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_resource_failure_is_not_cleared_by_continue_or_makeup) ... ok
+test_same_request_key_replays_once_and_reuse_for_other_action_is_rejected (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_same_request_key_replays_once_and_reuse_for_other_action_is_rejected) ... ok
+test_second_makeup_write_failure_rolls_back_tasks_planitems_dates_and_decision (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_second_makeup_write_failure_rolls_back_tasks_planitems_dates_and_decision) ... ok
+test_shift_over_90_days_is_blocked_without_writes (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_shift_over_90_days_is_blocked_without_writes) ... ok
+test_source_task_wrong_student_or_date_rejected_for_both_actions (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_source_task_wrong_student_or_date_rejected_for_both_actions) ... ok
+test_state_change_and_request_key_payload_reuse_are_rejected (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_state_change_and_request_key_payload_reuse_are_rejected) ... ok
+test_success_retry_across_beijing_day_is_idempotent_and_unapplied_old_preview_is_stale (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_success_retry_across_beijing_day_is_idempotent_and_unapplied_old_preview_is_stale) ... ok
+test_unfinished_makeup_reappears_and_chain_only_exempts_ancestors (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_unfinished_makeup_reappears_and_chain_only_exempts_ancestors) ... ok
+test_unrelated_same_content_task_blocks_makeup_even_when_ancestor_is_exempt (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_unrelated_same_content_task_blocks_makeup_even_when_ancestor_is_exempt) ... ok
+test_waived_nearest_day_does_not_fall_back_to_older_unfinished_work (tests.test_task_planner_recovery.TaskPlannerRecoveryTest.test_waived_nearest_day_does_not_fall_back_to_older_unfinished_work) ... ok
+test_api_apply_is_retired_without_writes (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_api_apply_is_retired_without_writes) ... ok
+test_api_inbox_remains_readable_and_preview_is_retired (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_api_inbox_remains_readable_and_preview_is_retired) ... ok
+test_committed_request_replays_across_midnight_without_duplicate_tasks (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_committed_request_replays_across_midnight_without_duplicate_tasks) ... ok
+test_continue_is_available_at_exact_cutoff (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_continue_is_available_at_exact_cutoff) ... ok
+test_direct_continue_apply_cannot_bypass_cutoff (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_direct_continue_apply_cannot_bypass_cutoff) ... ok
+test_direct_makeup_apply_cannot_bypass_cutoff (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_direct_makeup_apply_cannot_bypass_cutoff) ... ok
+test_direct_previews_reject_both_actions_during_grace (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_direct_previews_reject_both_actions_during_grace) ... ok
+test_makeup_is_available_at_exact_cutoff (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_makeup_is_available_at_exact_cutoff) ... ok
+test_older_backlog_remains_recoverable_before_todays_cutoff (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_older_backlog_remains_recoverable_before_todays_cutoff) ... ok
+test_pending_inbox_opens_at_exact_cutoff_in_local_utc_and_naive_utc (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_pending_inbox_opens_at_exact_cutoff_in_local_utc_and_naive_utc) ... ok
+test_pending_inbox_waits_for_cutoff_even_across_beijing_midnight (tests.test_task_planner_recovery_cutoff.RecoveryCutoffTest.test_pending_inbox_waits_for_cutoff_even_across_beijing_midnight) ... ok
+test_catalog_lookup_by_stable_id (tests.test_task_progress.DirectoryAndCatalogTest.test_catalog_lookup_by_stable_id) ... ok
+test_students_have_pinyin_and_mine_flags_and_skip_inactive (tests.test_task_progress.DirectoryAndCatalogTest.test_students_have_pinyin_and_mine_flags_and_skip_inactive) ... ok
+test_known_labels_map_and_unknown_are_rejected (tests.test_task_progress.ModeLabelTest.test_known_labels_map_and_unknown_are_rejected) ... ok
+test_continues_after_latest_assignment_and_skips_used_content (tests.test_task_progress.ProgressTest.test_continues_after_latest_assignment_and_skips_used_content) ... ok
+test_fixed_passage_taken_rows_and_end_of_series (tests.test_task_progress.ProgressTest.test_fixed_passage_taken_rows_and_end_of_series) ... ok
+test_item_validation (tests.test_task_progress.ProgressTest.test_item_validation) ... ok
+test_no_history_needs_a_start_point_and_history_wins_in_its_series (tests.test_task_progress.ProgressTest.test_no_history_needs_a_start_point_and_history_wins_in_its_series) ... ok
+test_vocabulary_continues_words_then_next_volume_in_same_series (tests.test_task_progress.ProgressTest.test_vocabulary_continues_words_then_next_volume_in_same_series) ... ok
+test_audited_old_reassignments_are_ancestors_only_for_identical_content (tests.test_task_daily_desk.DailyDeskTest.test_audited_old_reassignments_are_ancestors_only_for_identical_content) ... ok
+test_auth_csrf_and_no_store (tests.test_task_daily_desk.DailyDeskTest.test_auth_csrf_and_no_store) ... ok
+test_board_old_unfinished_and_new_makeup_not_both_actionable (tests.test_task_daily_desk.DailyDeskTest.test_board_old_unfinished_and_new_makeup_not_both_actionable) ... ok
+test_changed_content_or_minutes_after_preview_rejected (tests.test_task_daily_desk.DailyDeskTest.test_changed_content_or_minutes_after_preview_rejected) ... ok
+test_changed_source_after_preview_rejected (tests.test_task_daily_desk.DailyDeskTest.test_changed_source_after_preview_rejected) ... ok
+test_completed_repeat_allowed_with_reason_but_pending_never_waived (tests.test_task_daily_desk.DailyDeskTest.test_completed_repeat_allowed_with_reason_but_pending_never_waived) ... ok
+test_concurrent_same_source_commits_create_exactly_one_task (tests.test_task_daily_desk.DailyDeskTest.test_concurrent_same_source_commits_create_exactly_one_task) ... ok
+test_custom_and_new_reading_same_batch (tests.test_task_daily_desk.DailyDeskTest.test_custom_and_new_reading_same_batch) ... ok
+test_cutoff_at_0300_and_independent_subjects (tests.test_task_daily_desk.DailyDeskTest.test_cutoff_at_0300_and_independent_subjects) ... ok
+test_duplicate_in_batch_and_failure_isolation (tests.test_task_daily_desk.DailyDeskTest.test_duplicate_in_batch_and_failure_isolation) ... ok
+test_failed_takeover_also_blocks_makeup (tests.test_task_daily_desk.DailyDeskTest.test_failed_takeover_also_blocks_makeup) ... ok
+test_intensive_zero_based_sentences_and_writing_roundtrip (tests.test_task_daily_desk.DailyDeskTest.test_intensive_zero_based_sentences_and_writing_roundtrip) ... ok
+test_legacy_words_do_not_switch_to_vocabulary_v2 (tests.test_task_daily_desk.DailyDeskTest.test_legacy_words_do_not_switch_to_vocabulary_v2) ... ok
+test_lost_response_retry_and_other_browser_do_not_duplicate (tests.test_task_daily_desk.DailyDeskTest.test_lost_response_retry_and_other_browser_do_not_duplicate) ... ok
+test_makeup_preserves_source_scores_and_links_new_plan (tests.test_task_daily_desk.DailyDeskTest.test_makeup_preserves_source_scores_and_links_new_plan) ... ok
+test_malformed_rows_and_non_staff_cannot_publish (tests.test_task_daily_desk.DailyDeskTest.test_malformed_rows_and_non_staff_cannot_publish) ... ok
+test_manual_takeover_explicit_preview_and_atomic_makeup (tests.test_task_daily_desk.DailyDeskTest.test_manual_takeover_explicit_preview_and_atomic_makeup) ... ok
+test_new_key_content_mismatch_is_not_reported_as_success (tests.test_task_daily_desk.DailyDeskTest.test_new_key_content_mismatch_is_not_reported_as_success) ... ok
+test_new_selection_cross_type_whole_reading_overlap (tests.test_task_daily_desk.DailyDeskTest.test_new_selection_cross_type_whole_reading_overlap) ... ok
+test_new_task_retry (tests.test_task_daily_desk.DailyDeskTest.test_new_task_retry) ... ok
+test_other_independent_overlap_is_not_exempt (tests.test_task_daily_desk.DailyDeskTest.test_other_independent_overlap_is_not_exempt) ... ok
+test_partial_review_overrides_old_submitted_state (tests.test_task_daily_desk.DailyDeskTest.test_partial_review_overrides_old_submitted_state) ... ok
+test_preview_has_no_writes_or_credentials (tests.test_task_daily_desk.DailyDeskTest.test_preview_has_no_writes_or_credentials) ... ok
+test_source_student_mismatch_rejected (tests.test_task_daily_desk.DailyDeskTest.test_source_student_mismatch_rejected) ... ok
+test_speaking_and_material_are_native_tasks (tests.test_task_daily_desk.DailyDeskTest.test_speaking_and_material_are_native_tasks) ... ok
+test_submitted_completed_current_and_future_are_not_makeup (tests.test_task_daily_desk.DailyDeskTest.test_submitted_completed_current_and_future_are_not_makeup) ... ok
+test_suggestion_refuses_unfinished_and_newer_assignment (tests.test_task_daily_desk.DailyDeskTest.test_suggestion_refuses_unfinished_and_newer_assignment) ... ok
+test_suggestion_uses_completed_source_and_preserves_one_passage (tests.test_task_daily_desk.DailyDeskTest.test_suggestion_uses_completed_source_and_preserves_one_passage) ... ok
+test_takeover_changed_after_preview_does_not_cancel (tests.test_task_daily_desk.DailyDeskTest.test_takeover_changed_after_preview_does_not_cancel) ... ok
+test_auto_columns_from_tasks_speaking_and_schedule (tests.test_followup.BoardTest.test_auto_columns_from_tasks_speaking_and_schedule) ... ok
+test_categories_use_resource_fields_before_text (tests.test_followup.BoardTest.test_categories_use_resource_fields_before_text) ... ok
+test_edit_windows_and_validation (tests.test_followup.BoardTest.test_edit_windows_and_validation) ... ok
+test_marks_carry_author_time_and_refuse_stale_overwrites (tests.test_followup.BoardTest.test_marks_carry_author_time_and_refuse_stale_overwrites) ... ok
+test_past_day_shows_status_as_seen_that_day_and_later_completion (tests.test_followup.BoardTest.test_past_day_shows_status_as_seen_that_day_and_later_completion) ... ok
+test_profile_fields_exam_alert_and_history (tests.test_followup.BoardTest.test_profile_fields_exam_alert_and_history) ... ok
+test_reminded_but_unfinished_stays_in_follow_up_and_can_be_reminded_again (tests.test_followup.BoardTest.test_reminded_but_unfinished_stays_in_follow_up_and_can_be_reminded_again) ... ok
+test_roster_and_routines (tests.test_followup.BoardTest.test_roster_and_routines) ... ok
+test_tomorrow_schedule_failure_is_not_no_class (tests.test_followup.BoardTest.test_tomorrow_schedule_failure_is_not_no_class) ... ok
+test_true_concurrent_same_cell_saves_one_wins (tests.test_followup.BoardTest.test_true_concurrent_same_cell_saves_one_wins) ... ok
+test_import_only_selected_trial_students (tests.test_followup.ImportTest.test_import_only_selected_trial_students) ... ok
+test_overwrite_mirrors_routine_list (tests.test_followup.ImportTest.test_overwrite_mirrors_routine_list) ... ok
+test_parse_routines_links_and_unmatched (tests.test_followup.ImportTest.test_parse_routines_links_and_unmatched) ... ok
+test_preview_commit_and_repeat (tests.test_followup.ImportTest.test_preview_commit_and_repeat) ... ok
+test_stale_preview_cannot_overwrite_newer_edits (tests.test_followup.ImportTest.test_stale_preview_cannot_overwrite_newer_edits) ... ok
+test_xlsx_newest_sheet_and_day_notes (tests.test_followup.ImportTest.test_xlsx_newest_sheet_and_day_notes) ... ok
+test_staff_only_csrf_and_round_trip (tests.test_followup.RouteTest.test_staff_only_csrf_and_round_trip) ... /Users/zhouxin/Desktop/studytracker/.venv/lib/python3.13/site-packages/sqlalchemy/sql/schema.py:3624: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore
+ok
+test_csrf_and_plan_round_trip (tests.test_followup_assign.AssignApiTest.test_csrf_and_plan_round_trip) ... ok
+test_already_redone_source_is_marked_and_not_offered_again (tests.test_followup_assign.AssignPlanTest.test_already_redone_source_is_marked_and_not_offered_again) ... ok
+test_any_recorded_progress_counts_as_partly_done (tests.test_followup_assign.AssignPlanTest.test_any_recorded_progress_counts_as_partly_done) ... ok
+test_auto_series_blocks_makeup_and_next (tests.test_followup_assign.AssignPlanTest.test_auto_series_blocks_makeup_and_next) ... ok
+test_nothing_on_the_previous_day (tests.test_followup_assign.AssignPlanTest.test_nothing_on_the_previous_day) ... ok
+test_only_the_previous_day_is_shown (tests.test_followup_assign.AssignPlanTest.test_only_the_previous_day_is_shown) ... ok
+test_partly_done_task_gets_next_and_no_makeup (tests.test_followup_assign.AssignPlanTest.test_partly_done_task_gets_next_and_no_makeup) ... ok
+test_paused_auto_entries_are_labelled_and_do_not_hide_next (tests.test_followup_assign.AssignPlanTest.test_paused_auto_entries_are_labelled_and_do_not_hide_next) ... ok
+test_plan_rejects_past_days_and_students_off_board (tests.test_followup_assign.AssignPlanTest.test_plan_rejects_past_days_and_students_off_board) ... ok
+test_previous_day_progress_and_only_untouched_can_be_redone (tests.test_followup_assign.AssignPlanTest.test_previous_day_progress_and_only_untouched_can_be_redone) ... ok
+test_still_open_task_is_shown_without_makeup_or_next (tests.test_followup_assign.AssignPlanTest.test_still_open_task_is_shown_without_makeup_or_next) ... ok
+test_untouched_latest_offers_makeup_instead_of_next (tests.test_followup_assign.AssignPlanTest.test_untouched_latest_offers_makeup_instead_of_next) ... ok
+test_untouched_vocabulary_is_makeup (tests.test_followup_assign.AssignPlanTest.test_untouched_vocabulary_is_makeup) ... ok
+test_vocabulary_partial_continues_words_and_today_skips_line (tests.test_followup_assign.AssignPlanTest.test_vocabulary_partial_continues_words_and_today_skips_line) ... ok
+test_completed_source_check_reports_desk_reason_unchanged (tests.test_followup_assign.AssignPublishTest.test_completed_source_check_reports_desk_reason_unchanged) ... ok
+test_publish_makeup_and_next_keeps_yesterday_unfinished_and_logs (tests.test_followup_assign.AssignPublishTest.test_publish_makeup_and_next_keeps_yesterday_unfinished_and_logs) ... ok
+test_rows_must_be_board_students_and_simple_actions (tests.test_followup_assign.AssignPublishTest.test_rows_must_be_board_students_and_simple_actions) ... ok
+test_all_pending_states_cancel_but_published_and_cancelled_stay_unchanged (tests.test_task_planner_retire.RetireTest.test_all_pending_states_cancel_but_published_and_cancelled_stay_unchanged) ... ok
+test_apply_cancels_everything_once_and_frees_old_auto_tasks (tests.test_task_planner_retire.RetireTest.test_apply_cancels_everything_once_and_frees_old_auto_tasks) ... ok
+test_dry_run_reports_without_writing (tests.test_task_planner_retire.RetireTest.test_dry_run_reports_without_writing) ... ok
+test_mid_transaction_failure_rolls_back_changes_and_audits (tests.test_task_planner_retire.RetireTest.test_mid_transaction_failure_rolls_back_changes_and_audits) ... ok
+test_requires_a_staff_account (tests.test_task_planner_retire.RetireTest.test_requires_a_staff_account) ... ok
+test_series_only_cancellation_has_traceable_audit (tests.test_task_planner_retire.RetireTest.test_series_only_cancellation_has_traceable_audit) ... ok
+test_all_registered_planner_writes_are_gone_without_database_changes (tests.test_task_planner_retired_routes.RetiredRouteTest.test_all_registered_planner_writes_are_gone_without_database_changes) ... ok
+test_retirement_cannot_be_undone_by_old_enable_create_or_publish_requests (tests.test_task_planner_retired_routes.RetiredRouteTest.test_retirement_cannot_be_undone_by_old_enable_create_or_publish_requests) ... ok
+test_catalog_makeup_next_and_daily_manual_publish_survive_retirement (tests.test_task_planner_retired_routes.RetiredSharedAssignmentTest.test_catalog_makeup_next_and_daily_manual_publish_survive_retirement) ... ok
+
+----------------------------------------------------------------------
+Ran 277 tests in 46.398s
+
+OK

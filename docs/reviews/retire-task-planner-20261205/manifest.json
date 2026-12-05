@@ -1,0 +1,39 @@
+{
+  "root": "/private/tmp/studytracker-retire-planner-20261205",
+  "head": "487600d5cb283a6bc3e07b45720d10604e4428bb",
+  "branch": "detached",
+  "changed_files": {
+    ".github/workflows/ci.yml": "d5d954bca995a0c28af4214f32750887b2cab9a655edb01985de64459ff95d2d",
+    "api/task_planner.py": "dd75bbcc248384693c2d77b0d2a376afa0897c00b77c2d06b788e8d85b37b974",
+    "docs/CODEX_HANDOFF.md": "b073d20e4fb6e376b8b9d4b39d66be691556af23b73336c62eeeb65af08e1b86",
+    "docs/FOLLOWUP_BOARD.md": "fe4522e01db93898e5608410b717e6b1134020157cd244b9a0b5829e93b8e8c4",
+    "docs/WORKLOG.md": "ac0dfe1edab96b87c148b07379bf43494ffb81d521145a9011c34080111d4788",
+    "services/task_planner_retire.py": "c60def6f1af75a3aecb2616ea79042832dcfc2c59c00f9568a470bfa4771845e",
+    "tests/recovery_e2e_support.py": "0330256589d3d69b4c50eaaaf287bd6c27b66b293df450f5fffe1456eb4e26a3",
+    "tests/test_task_planner.py": "daf505b57a09ba5d76f21ac2e0c212a80b5f9c30e1d82479dd8d7b55897cc013",
+    "tests/test_task_planner_recovery.py": "6798197aada8bda1e6a9c66cb303b5f31d762f6b061983109ddfd431ed668a7d",
+    "tests/test_task_planner_recovery_cutoff.py": "2d7ef6cc52fd6dbea28b4cd1655ca9f4df3a606e90872e7dfee3bca8ae59c4f7",
+    "tests/test_task_planner_recovery_e2e.py": "7b9f7ab176cafc82927c514d21f6320d84bea960f419181ffb8d071b589fae60",
+    "tests/test_task_planner_retire.py": "2e4b5000f0ae36207c14a74d47db6c658f74e119e1ad016b0682507552d861e3",
+    "tests/test_task_planner_series.py": "3c7d3726bc17eed8d469a8d9eaaf46747708b1f1d62a89e4dbeed960d526bd60",
+    "tests/test_task_planner_vocabulary.py": "b2e498b001fb5f30c302ce189336f76e6c71fe955b0173da98e14a50f4bc5f04",
+    "tests/test_task_planner_weekly.py": "b059412c76ab8683b8349a5163c61e842efc816db571c80668d0dce8eb082813",
+    "tests/test_task_planner_retired_routes.py": "2effc5683a2900bfc2206b645ff884c47d264a0c478432512b1982eec0b0a0e9"
+  },
+  "new_evidence_directory": "docs/reviews/retire-task-planner-20261205/",
+  "source_non_handoff_unchanged": {
+    "AGENTS.md": true,
+    "design-qa.md": true,
+    "static/style.css": true,
+    "templates/listening/index.html": true,
+    "templates/listening/test_practice.html": true,
+    "templates/login.html": true
+  },
+  "source_status": "## main...origin/main [behind 215]\n M AGENTS.md\n M design-qa.md\n M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n M static/style.css\n M templates/listening/index.html\n M templates/listening/test_practice.html\n M templates/login.html\n?? .tmp/\n?? GEMINI.md\n?? artifacts/\n?? data/idictation_vocab_books/\n?? data/idictation_zyz_vocab/\n?? data/reading_study/browse.html\n?? data/reading_study/preview.html\n?? data/toefl_practice/ets-practice-2/\n?? data/toefl_practice/ets-practice-3/\n?? data/toefl_practice/ets-practice-4/\n?? data/toefl_practice/ets-practice-5/\n?? docs/GEMINI_QUICKSTART.md\n?? docs/VOCABULARY_REVIEW_PLAN.md\n?? docs/design/\n?? docs/dictation_input_policy_proposal.md\n?? docs/dictation_strict_result_layout_fix.md\n?? docs/requirements/\n?? docs/reviews/\n?? prototypes/\n?? scripts/import_idictation_vocab_book.py\n?? scripts/import_zyz_vocab.py\n?? static/brand/auth-staircase-hero.png\n?? templates/auth/\n?? tests/test_auth_entry_pages.py\n?? tests/test_import_idictation_vocab_book.py\n?? tests/test_import_zyz_vocab.py\n?? tests/test_listening_practice_context.py\n",
+  "implementation_status": "## HEAD (no branch)\n M .github/workflows/ci.yml\n M api/task_planner.py\n M docs/CODEX_HANDOFF.md\n M docs/FOLLOWUP_BOARD.md\n M docs/WORKLOG.md\n M services/task_planner_retire.py\n M tests/recovery_e2e_support.py\n M tests/test_task_planner.py\n M tests/test_task_planner_recovery.py\n M tests/test_task_planner_recovery_cutoff.py\n M tests/test_task_planner_recovery_e2e.py\n M tests/test_task_planner_retire.py\n M tests/test_task_planner_series.py\n M tests/test_task_planner_vocabulary.py\n M tests/test_task_planner_weekly.py\n?? docs/reviews/retire-task-planner-20261205/\n?? tests/test_task_planner_retired_routes.py\n",
+  "committed": false,
+  "pushed": false,
+  "deployed": false,
+  "production_database_written": false,
+  "stage": "Historical candidate snapshot before authorization and release; current state is in README and cleanup-resolution.json"
+}

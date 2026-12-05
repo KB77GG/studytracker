@@ -1,0 +1,39 @@
+{
+  "commit": "367986daa30dfd505a50a5a2f24df592d7ecf00e",
+  "run": {
+    "workflow_runs": [
+      {
+        "id": 47474427397,
+        "name": "CI",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 382,
+        "jobs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/47474427397/jobs",
+        "logs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/47474427397/logs",
+        "workflow_id": 303185680
+      }
+    ]
+  },
+  "jobs": [
+    {
+      "name": "lint",
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    {
+      "name": "task-planner",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "test",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "account-provisioning",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ]
+}

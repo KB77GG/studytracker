@@ -1,0 +1,50 @@
+{
+  "events_since_inventory": [
+    {
+      "action": "cancel",
+      "count": 25,
+      "first_utc": "2026-12-05 03:34:24.352586",
+      "last_utc": "2026-12-05 03:34:38.351293"
+    }
+  ],
+  "events_total": 2028,
+  "new_event_reason_groups": [
+    {
+      "action": "cancel",
+      "count": 25,
+      "manual_handoff_note": 0,
+      "retirement_note": 0
+    }
+  ],
+  "new_event_staff_roles": [
+    {
+      "action": "cancel",
+      "count": 25,
+      "role": "admin"
+    }
+  ],
+  "task_planner_entry": [
+    {
+      "count": 413,
+      "latest_update": "2026-12-05 03:34:38.351101",
+      "status": "cancelled"
+    },
+    {
+      "count": 83,
+      "latest_update": "2026-11-21 19:05:02.984755",
+      "status": "published"
+    }
+  ],
+  "task_planner_series": [
+    {
+      "count": 17,
+      "latest_update": "2026-12-05 03:34:38.352510",
+      "status": "cancelled"
+    },
+    {
+      "count": 1,
+      "latest_update": "2026-11-09 01:20:12.055087",
+      "status": "ready"
+    }
+  ]
+}

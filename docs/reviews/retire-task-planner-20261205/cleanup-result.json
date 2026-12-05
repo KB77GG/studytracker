@@ -1,0 +1,32 @@
+{
+  "after": {
+    "enabled_students": 0,
+    "entries": 0,
+    "series": 0
+  },
+  "applied": true,
+  "audit": {
+    "cancel": 0,
+    "disable": 8,
+    "series_cancel": 1
+  },
+  "backup_dir": "/root/backups/studytracker/retire-task-planner-20261205-367986da",
+  "backup_sha256": "fd355af345fc0efa974373d32753d3449681559a6a2177357e089b69e9668ce7",
+  "before": {
+    "enabled_students": 8,
+    "entries": 0,
+    "series": 1
+  },
+  "changed_tables": [
+    "dictation_record",
+    "student_vocabulary_mastery",
+    "vocabulary_learning_flow",
+    "vocabulary_learning_question"
+  ],
+  "head": "367986daa30dfd505a50a5a2f24df592d7ecf00e",
+  "note": "Any protected-table difference requires private review; concurrent legitimate student writes are possible and this is not attribution of damage.",
+  "ok": false,
+  "protected_tables": 34,
+  "published_after": 83,
+  "published_before": 83
+}

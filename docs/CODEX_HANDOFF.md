@@ -1,5 +1,26 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-05 — 自动布置已部署停用，遗留清理与定时器关闭完成
+
+- **发布**：用户明确授权全部六步，业务 `367986daa30dfd505a50a5a2f24df592d7ecf00e` 在Claude487600d5之上，已commit/push Claude分支及main并部署。分支CI47474427397、main CI47475017237三个业务job全success（旧advisory lint failure仍保留），Deploy47475017245 success。入口隐藏、旧planner写API鉴权/CSRF后410、runner空跑；catalog/历史去重和daily/followup人工布置保留。
+- **实际数据处理**：初始8开关/3线/25待发；部署后预检安全退出。聚合事件证实管理员已于11:34取消25安排和2线（本轮部署前），未归为本轮操作。随后明确按8/1/0剩余范围预检、私有备份、真实CLI报告→apply→报告，最终开关/未取消线/待发 **0/0/0**；本轮新增8disable+1series_cancel共9审计，保留此前25cancel。
+- **旧任务保护**：包含83 published安排、83 Task、83 PlanItem在内的共21组关联数据与备份摘要全等，含2710答题、2508学习题目、846成绩等。首次34组全库摘要发现4词汇表有正常并发变化而退出3；保留原结果并只读复核，变化关联其他任务，旧83关联变化0，未重跑apply/整库还原。不能说全库没有变化。证据 `cleanup-result.json`、`protected-reconciliation.json`、`cleanup-resolution.json`。
+- **生产/备份/定时器**：`/root/apps/studytracker` HEAD367986da、tracked clean，active/running/NRestarts0、5002/1worker/gthread6；9文件SHA/14HTTP通过。`studytracker-task-planner.timer` **disabled/inactive/dead，无下次触发**，oneshot inactive/dead。备份 `/root/backups/studytracker/retire-task-planner-20261205-367986da/before.db` 356425728字节、quick_check=ok、目录0700/文件0600，SHA `fd355af345fc0efa974373d32753d3449681559a6a2177357e089b69e9668ce7`。完整CLI报告仅服务器私有目录，不入Git。
+- **实施树/提交范围**：`/private/tmp/studytracker-retire-planner-20261205`，detached，业务HEAD367986da；14修复/测试/CI/说明已提交推送，收尾两交接和 `docs/reviews/retire-task-planner-20261205/` 以独立skip-ci提交同步两分支，生产保持业务HEAD；最终文档提交以Git当前HEAD及同步条为准。report目录包含脱敏聚合、CLI/备份协调/验收脚本与合成日志，不含学生明细或凭据。
+- **本机验证**：实施树 `TZ=UTC PYTHONDONTWRITEBYTECODE=1 /Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/retire-task-planner-20261205/run_validation.py` 得277+11通过；Node95，CLI演练、8/3/25与8/1/0协调工具演练通过；27收尾与专项9均与277重叠。目标Ruff/Black/diff通过，完整展开命令及生产操作见report README/validation-commands.json。真实登录浏览器/助教实际交互未再验，不冒称真人验收。
+- **原资料树保护**：`/Users/zhouxin/Desktop/studytracker` / main@6ded77d24586327ad94e151e172ae4811b4a2eed，原8M/27顶层U/0staged保持，仅增量镜像两交接，六个非交接修改SHA不变；未pull或覆盖旧业务。此旧树没有新代码/report目录，新的产品和报告可由远端main/Claude分支取得，原树镜像与其他未提交内容仍仅本机。其他并行树未改。
+- **下一步/边界**：已完成本次停用，无清理/发布阻塞；正常使用每日跟进表格补做/续排，不重复清理或启timer。共享代码/表保留，纯自动逻辑删除另行评估。无消息、真实代答、小程序改动/上传/提审/发布；Claude Docs外部说明未获文档链接，未改，仓库说明已同步。
+
+## 2026-12-05 — 自动布置停用接手核验与补漏（审查阶段历史，已发布见上）
+
+- **事实与范围**：接手 Claude 已推 `claude/laughing-hypatia-s9j3rj@487600d5cb283a6bc3e07b45720d10604e4428bb`；fresh origin/main `fa498787c11104a5055f0b4cccf6294e297cf8d9`，该停用提交尚未合 main。表格简化版已在线，不能把此次停用候选误写为已部署。
+- **两处补漏**：合成复现旧 API 在清理后仍能 enable/create/confirm/publish 新任务，现仅在 retired planner 蓝图鉴权/CSRF 后拦所有 POST/PATCH/DELETE，返回410；共享 catalog、history 和 daily/followup 蓝图不受影响。取消学习线现在逐项写 series_cancel 事件，含线ID/前后状态与版本，不含姓名。底层共享代码/表保留，未大删除。
+- **线上只读盘点**：2026-12-05 10:42 CST，8个 enabled、3条 ready 学习线、25条 blocked 待发；83条 published保留；待取消项 published_task_id 均空。与“全部暂停”的转述不符，以此聚合结果为准，执行前须再预览。生产 `/root/apps/studytracker` HEAD `f2123c18189e8d6ff29b590690b98eea628f5aac`、tracked clean（旧未跟踪备份/资源保持）、active/running/0重启，5002/单worker/gthread6、login200；timer仍enabled/active/waiting，下一次12月6日03:05，service inactive/dead。
+- **实施树**：`/private/tmp/studytracker-retire-planner-20261205`，detached HEAD487600d5，建树clean；现15M/2顶层U（无暂存）：本轮未提交产品API/retire service、CI、相关旧HTTP测试适配、FOLLOWUP_BOARD及两交接；新 `tests/test_task_planner_retired_routes.py` 验证所有写入口和共享布置；新 `docs/reviews/retire-task-planner-20261205/` 存脱敏报告、只读聚合脚本/结果、真实CLI合成烟测及日志。完整路径以该目录manifest和git status为准。未commit/push，不能在其他电脑获取本轮补丁。
+- **原资料树**：`/Users/zhouxin/Desktop/studytracker` / main@`6ded77d24586327ad94e151e172ae4811b4a2eed`，原8M/27顶层U/0staged保留；仅增量镜像两交接，六个非交接修改文件SHA与source-worktree-before.json保持，不pull/覆盖旧业务，不代表此树已有新版产品。其他并行树未改。
+- **验证**：专项9项、Node95项通过；真实CLI临时SQLite预览→执行→再次零增量→不存在账号退出2，runner隔离执行发布0；故障flush后整事务回滚、四种待发状态、已发布Task全字段保持与逐项审计覆盖。完整回归 `TZ=UTC PYTHONDONTWRITEBYTECODE=1 /Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/retire-task-planner-20261205/run_validation.py` 为277+11通过；Node95、CLI演练、目标Ruff/diff检查通过（专项9包含于277，不重复计数）；精确展开命令及日志见实施树README/validation-commands.json。Claude原提交CI47467897837三业务job success、advisory lint failure；不冒称本轮补丁已过远端CI。
+- **发布边界/下一步**：本轮仅本机代码/文档与只读生产统计，无新commit/push/merge/deploy、生产写入、停timer、学生代答/消息、小程序上传提审发布。按根AGENTS明确授权边界，待用户批准本轮修复提交/推送及合并部署、私有数据库备份、关timer和retire --apply后再执行。实施树README已有顺序：fresh refs→分支CI→服务器一致性备份+停timer→main部署→预览/apply/复查零待发与审计→交接。真实登录浏览器/助教操作、Claude Docs外部说明未验/未更新（无文档链接）。
+
 ## 2026-12-05 — 自动布置（任务安排）停用：入口移除、定时发布停止、遗留安排一次性取消脚本（已推分支，未部署）
 
 - **需求**：用户告知自动推送已全部暂停、助教觉得不好用，决定“以后彻底不用这个自动布置的功能”。布置任务统一用「每日跟进」表格。

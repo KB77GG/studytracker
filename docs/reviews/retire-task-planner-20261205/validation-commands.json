@@ -1,0 +1,41 @@
+[
+  {
+    "label": "python-planner",
+    "command": [
+      "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+      "-m",
+      "unittest",
+      "tests.test_task_planner",
+      "tests.test_task_planner_resources",
+      "tests.test_task_planner_series",
+      "tests.test_task_planner_sequence",
+      "tests.test_task_planner_vocabulary",
+      "tests.test_task_planner_weekly",
+      "tests.test_task_planner_reading_test",
+      "tests.test_task_planner_auto_skip",
+      "tests.test_task_planner_bundles",
+      "tests.test_task_planner_recovery",
+      "tests.test_task_planner_recovery_cutoff",
+      "tests.test_task_progress",
+      "tests.test_task_daily_desk",
+      "tests.test_followup",
+      "tests.test_followup_assign",
+      "tests.test_task_planner_retire",
+      "tests.test_task_planner_retired_routes",
+      "-v"
+    ],
+    "exit_code": 0
+  },
+  {
+    "label": "python-recovery",
+    "command": [
+      "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+      "-m",
+      "unittest",
+      "tests.test_task_planner_recovery_e2e",
+      "tests.test_task_planner_recovery_student_contract_e2e",
+      "-v"
+    ],
+    "exit_code": 0
+  }
+]
