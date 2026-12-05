@@ -6,6 +6,7 @@ must keep working after the next weekly update. No answers are serialized here.
 
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import urlencode
 
@@ -13,6 +14,44 @@ from services.exam_sprint import _valid_import_assets, state_directory
 from services.exam_sprint_store import VERSIONED_ID, load_ninefen_document
 
 IMAGE_PATH = re.compile(r"/practice/sprint/assets/([a-f0-9]{64}\.(?:png|jpg|jpeg|webp|gif))\Z")
+ASSET_PATH = re.compile(r"/practice/sprint/assets/([a-f0-9]{64}\.(?:mp3|png|jpg|jpeg|webp|gif))")
+
+
+def load_student_ninefen_listening(root, part_id) -> dict | None:
+    """Verify an assigned version and its media without consulting the new ranking."""
+    payload = load_ninefen_document(root, "listening", part_id)
+    if payload is None:
+        return None
+    try:
+        audio = payload.get("audio", {}).get("local_path")
+        if (
+            not isinstance(audio, str)
+            or not audio.endswith(".mp3")
+            or not ASSET_PATH.fullmatch(audio)
+        ):
+            return None
+        if not payload.get("groups"):
+            return None
+        assets = state_directory(root) / "assets"
+        if assets.is_symlink():
+            return None
+        manifest = []
+        for filename in set(ASSET_PATH.findall(json.dumps(payload))):
+            path = assets / filename
+            if path.is_symlink() or not path.is_file():
+                return None
+            manifest.append(
+                {
+                    "filename": filename,
+                    "sha256": filename.split(".", 1)[0],
+                    "byte_count": path.stat().st_size,
+                }
+            )
+        if not _valid_import_assets(root, payload, manifest):
+            return None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    return payload
 
 
 def sprint_reading_image_url(root, value) -> str:

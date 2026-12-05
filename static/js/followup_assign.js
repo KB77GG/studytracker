@@ -16,9 +16,17 @@
   var TONES = { done: 'done', partial: 'partial', open: 'partial', makeup: 'todo', redone: 'none' };
   var KINDS = [
     ['reading_passage', '阅读（单篇 Passage）'],
-    ['listening_test', '听力（整套或 Section）'],
-    ['intensive', '精听'],
+    ['listening_test', '听力（剑桥 / 九分达人，整套或 Section）'],
+    ['intensive', '精听（剑桥 / 九分达人）'],
+    ['exam_sprint_reading', '7天热榜 · 阅读'],
+    ['exam_sprint_listening', '7天热榜 · 听力'],
+    ['listening_jijing', '虾滑听力'],
     ['dictation', '词汇（词书 + 词序范围）'],
+    ['writing', '写作练习'],
+    ['speaking', '口语材料'],
+    ['material', '材料库'],
+    ['question_type_reading', '阅读题型专项（完整题组）'],
+    ['question_type_listening', '听力题型专项（完整题组）'],
     ['custom', '自定义任务（自己写内容）'],
   ];
   var CATEGORIES = [
@@ -38,6 +46,13 @@
   // Catalog row -> the daily desk's form (same shapes as task_daily_resources.prepare_form).
   function formFromCatalog(kind, item, range) {
     var sel = (item && item.selection) || {};
+    if (kind === 'speaking' && range) {
+      var phraseStart = Number(range.start), phraseEnd = Number(range.end);
+      if (!Number.isInteger(phraseStart) || !Number.isInteger(phraseEnd) || phraseStart < item.first_sequence || phraseEnd > item.last_sequence || phraseStart > phraseEnd) throw new Error('句序范围要在 ' + item.first_sequence + '–' + item.last_sequence + ' 之间，且起点不大于终点');
+      return Object.assign({}, sel.form, { speaking_phrase_start: phraseStart, speaking_phrase_end: phraseEnd });
+    }
+    if (sel.form) return Object.assign({}, sel.form);
+    if (kind.indexOf('question_type_') === 0) return Object.assign({ source: 'question_type' }, sel);
     if (kind === 'reading_passage') return { source: 'reading', reading_test_id: sel.test_id, reading_passage_number: sel.passage_number };
     if (kind === 'listening_test') return { source: 'listening', listening_resource_type: 'cambridge_test', listening_exercise_id: sel.test_id, listening_section_number: sel.section_number === undefined ? null : sel.section_number };
     if (kind === 'intensive') return { source: 'listening', listening_resource_type: 'intensive', listening_exercise_id: sel.exercise_id, listening_training_mode: sel.training_mode || 'system' };
@@ -229,7 +244,7 @@
       var type = h('select', { className: 'fu-input' }, KINDS.map(function (k) { return h('option', { value: k[0], text: k[1] }); }));
       type.value = kind;
       var body = h('div', { className: 'fu-picker' });
-      var timer = null;
+      var timer = null, revision = 0;
       function add(form, title, minutes) {
         var pick = addedPick(plan, form, title, minutes);
         state.picks.set(pick.key, pick);
@@ -252,47 +267,84 @@
       }
       function drawCatalog() {
         body.textContent = '';
-        var search = h('input', { type: 'search', className: 'fu-input', placeholder: '输入书名、Test 编号或关键词', autocomplete: 'off' });
+        var current = type.value;
+        var search = h('input', { type: 'search', className: 'fu-input', 'aria-label': '搜索练习', placeholder: '输入书名、Test 编号或关键词，如九分达人', autocomplete: 'off' });
         var results = h('ul', { className: 'fu-pick' });
-        var info = h('small', { className: 'fu-muted' });
+        var info = h('small', { className: 'fu-muted', role: 'status' });
+        var previous = h('button', { type: 'button', className: 'tp-button', text: '上一页', disabled: true });
+        var next = h('button', { type: 'button', className: 'tp-button', text: '下一页', disabled: true });
+        var offset = 0, limit = 30;
+        var specialty = current.indexOf('question_type_') === 0;
+        var questionType = specialty ? h('select', { className: 'fu-input', 'aria-label': '题型' }, [h('option', { value: 'all', text: '全部题型' })]) : null;
         body.appendChild(search);
+        if (questionType) body.appendChild(questionType);
         body.appendChild(info);
         body.appendChild(results);
-        async function run() {
-          var current = type.value;
+        body.appendChild(h('div', { className: 'fu-days' }, [previous, next]));
+        async function run(pageOffset) {
+          var requestRevision = ++revision;
+          offset = pageOffset;
+          previous.disabled = next.disabled = true;
+          results.textContent = '';
           info.textContent = '正在搜索…';
           try {
-            var data = await ctx.request(CATALOG + '?kind=' + encodeURIComponent(current) + '&limit=30&scope=all&query=' + encodeURIComponent(search.value.trim()));
-            if (type.value !== current) return;
-            results.textContent = '';
-            info.textContent = data.total > data.items.length ? '共 ' + data.total + ' 项，只显示前 ' + data.items.length + ' 项，输入关键词缩小范围' : '共 ' + data.total + ' 项';
+            var url = CATALOG + '?kind=' + encodeURIComponent(specialty ? 'question_type' : current) + '&limit=' + limit + '&offset=' + offset + '&scope=all&query=' + encodeURIComponent(search.value.trim());
+            if (specialty) url += '&subject=' + current.slice('question_type_'.length) + '&standard_type=' + encodeURIComponent(questionType.value);
+            var data = await ctx.request(url);
+            if (requestRevision !== revision) return;
+            if (questionType && questionType.children.length === 1) {
+              (data.types || []).forEach(function (t) { questionType.appendChild(h('option', { value: t.id, text: t.label })); });
+            }
+            info.textContent = data.total ? '共 ' + data.total + ' 项 · 显示第 ' + (offset + 1) + '–' + (offset + data.items.length) + ' 项' : '没有找到可布置的练习，请换个关键词或类型';
             data.items.forEach(function (item) { results.appendChild(resultNode(current, item)); });
-          } catch (error) { info.textContent = error.message; }
+            previous.disabled = offset === 0;
+            next.disabled = offset + data.items.length >= data.total;
+          } catch (error) {
+            if (requestRevision !== revision) return;
+            info.textContent = error.message;
+            previous.disabled = offset === 0;
+          }
         }
-        search.addEventListener('input', function () { win.clearTimeout(timer); timer = win.setTimeout(run, 250); });
-        run();
+        function resetSearch() {
+          ++revision; // Invalidate in-flight responses before the debounce expires.
+          win.clearTimeout(timer);
+          previous.disabled = next.disabled = true;
+          results.textContent = '';
+          info.textContent = '正在搜索…';
+          timer = win.setTimeout(function () { run(0); }, 250);
+        }
+        search.addEventListener('input', resetSearch);
+        if (questionType) questionType.addEventListener('change', resetSearch);
+        previous.addEventListener('click', function () { run(Math.max(0, offset - limit)); });
+        next.addEventListener('click', function () { run(offset + limit); });
+        run(0);
         search.focus();
       }
       function resultNode(current, item) {
         var button = h('button', { type: 'button', className: 'tp-button', text: '加入' });
-        if (current !== 'dictation') {
-          button.addEventListener('click', function () { add(formFromCatalog(current, item), item.label, 20); });
+        if (current !== 'dictation' && current !== 'speaking') {
+          button.addEventListener('click', function () { add(formFromCatalog(current, item), item.label, item.planned_minutes || 20); });
           return h('li', {}, [h('span', { text: item.label }), button]);
         }
+        var speaking = current === 'speaking', unit = speaking ? '句' : '词';
         var first = Number(item.first_sequence || 1), last = Number(item.last_sequence || first);
         var from = h('input', { type: 'number', className: 'fu-input fu-range', min: String(first), max: String(last), value: String(first) });
-        var to = h('input', { type: 'number', className: 'fu-input fu-range', min: String(first), max: String(last), value: String(Math.min(first + 29, last)) });
+        var to = h('input', { type: 'number', className: 'fu-input fu-range', min: String(first), max: String(last), value: String(speaking ? last : Math.min(first + 29, last)) });
         var problem = h('small', { className: 'fu-edit-error' });
         button.addEventListener('click', function () {
           try {
             var form = formFromCatalog(current, item, { start: Number(from.value), end: Number(to.value) });
-            add(form, item.label + ' · 第' + form.dictation_word_start + '–' + form.dictation_word_end + '词', 20);
+            add(form, item.label + ' · 第' + Number(from.value) + '–' + Number(to.value) + unit, item.planned_minutes || 20);
           } catch (error) { problem.textContent = error.message; }
         });
-        return h('li', { className: 'fu-pick-words' }, [h('span', { text: item.label + '（第' + first + '–' + last + '词）' }),
-          h('span', { className: 'fu-days' }, ['第', from, '到', to, '词', button]), problem]);
+        return h('li', { className: 'fu-pick-words' }, [h('span', { text: item.label + '（第' + first + '–' + last + unit + '）' }),
+          h('span', { className: 'fu-days' }, ['第', from, '到', to, unit, button]), problem]);
       }
-      function draw() { if (type.value === 'custom') drawCustom(); else drawCatalog(); }
+      function draw() {
+        ++revision;
+        win.clearTimeout(timer);
+        if (type.value === 'custom') drawCustom(); else drawCatalog();
+      }
       type.addEventListener('change', draw);
       ctx.drawer('给 ' + plan.name + ' 加内容（' + state.date.slice(5) + '）', [h('label', { className: 'tp-field' }, ['类型', type]), body]);
       draw();

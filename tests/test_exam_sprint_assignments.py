@@ -16,7 +16,16 @@ from config import Config
 with patch.object(Config, "SQLALCHEMY_DATABASE_URI", "sqlite:///:memory:"):
     from tests import test_task_assignment_routes as routes
 
-from models import ListeningTestSubmission, ReadingTestSubmission, Task, db
+from api.task_planner import task_planner_bp
+from models import (
+    ListeningTestSubmission,
+    PlanItem,
+    ReadingTestSubmission,
+    StudentProfile,
+    Task,
+    db,
+)
+from services import task_daily_desk as desk
 from services.exam_sprint import publish_snapshot
 from services.exam_sprint_catalog import sprint_assignment_options
 from services.exam_sprint_store import load_ninefen_document
@@ -128,6 +137,71 @@ class SprintAssignmentRouteTests(unittest.TestCase):
                     tasks[1].listening_access_token,
                 ),
             ]
+        self.assert_bound_submissions(bindings)
+
+    def test_daily_catalog_tasks_submit_through_existing_student_routes(self):
+        self.app.config["TASK_PLANNER_ROOT"] = str(self.fixture.root)
+        self.app.register_blueprint(task_planner_bp)
+        self.harness._login()
+        selections = []
+        for subject in ("reading", "listening"):
+            response = self.harness.client.get(
+                "/api/task-planner/catalog", query_string={"kind": "exam_sprint_" + subject}
+            )
+            self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+            selections.append((subject, response.get_json()["items"][0]))
+
+        with self.app.app_context():
+            profile = StudentProfile.query.filter_by(full_name=self.harness.student_name).one()
+            rows = [
+                {
+                    "id": "daily_sprint_" + subject,
+                    "action": "new",
+                    "student_id": profile.id,
+                    "date": beijing_today().isoformat(),
+                    "minutes": item["planned_minutes"],
+                    "form": item["selection"]["form"],
+                }
+                for subject, item in selections
+            ]
+            checked = desk.preview(rows, self.harness.staff_id)
+            self.assertEqual([row["status"] for row in checked], ["ok", "ok"], checked)
+            results = desk.commit(
+                rows,
+                {row["id"]: row["_fingerprint"] for row in checked},
+                self.harness.staff_id,
+            )
+            self.assertEqual(
+                [row["status"] for row in results], ["published", "published"], results
+            )
+            bindings = []
+            for (subject, item), result in zip(selections, results, strict=True):
+                task = db.session.get(Task, result["task_id"])
+                target = (
+                    task.reading_test_id if subject == "reading" else task.listening_exercise_id
+                )
+                token = (
+                    task.reading_access_token
+                    if subject == "reading"
+                    else task.listening_access_token
+                )
+                self.assertEqual(target, self.options[subject][0]["target_id"])
+                self.assertTrue(token)
+                self.assertEqual(task.planned_minutes, item["planned_minutes"])
+                plan_item = db.session.get(PlanItem, task.plan_item_id)
+                self.assertEqual((plan_item.resource_id, plan_item.access_token), (target, token))
+                bindings.append((subject, task.id, target, token))
+
+        # These newly exposed selections retain their assigned version after a refresh.
+        newer = copy.deepcopy(self.fixture.snapshot)
+        for groups in newer["subjects"].values():
+            for group in groups:
+                for row in group["items"]:
+                    row["source_available"] = False
+        publish_snapshot(self.fixture.state, newer)
+        self.assert_bound_submissions(bindings)
+
+    def assert_bound_submissions(self, bindings):
         client = self.app.test_client()
         for subject, task_id, target, token in bindings:
             payload = load_ninefen_document(self.fixture.root, subject, target)

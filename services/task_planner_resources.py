@@ -15,7 +15,7 @@ from flask import current_app
 from sqlalchemy import func
 from werkzeug.utils import secure_filename
 
-from api.listening_series import parse_intensive_id
+from api.listening_series import parse_intensive_id, parse_test_id
 from models import (
     DictationBook,
     DictationWord,
@@ -25,6 +25,7 @@ from models import (
     db,
     utcnow_naive,
 )
+from services import task_daily_catalog, task_followup_catalog_extra
 from services.dictation_assignment_range import dictation_range_error
 from services.listening_training import TRAINING_MODE_OPTIONS, VALID_TRAINING_MODES
 from services.practice_library_offline import load_offline_test_ids
@@ -48,6 +49,7 @@ from services.task_assignment_duplicates import (
 KINDS = frozenset(
     {"question_type", "reading_passage", "listening_test", "intensive", "dictation"}
 )
+CATALOG_KINDS = KINDS | task_daily_catalog.KINDS | task_followup_catalog_extra.EXTRA_KINDS
 GOALS = frozenset({"reading", "writing", "listening", "comprehensive"})
 DICTATION_MODES = frozenset({"audio_to_en", "zh_to_en", "en_to_zh", "spelling_drill"})
 
@@ -190,6 +192,13 @@ def _question_catalog(filters):
 def _reading_payload(test_id):
     if not test_id or secure_filename(test_id) != test_id:
         raise ValueError("阅读资源标识无效")
+    if test_id.startswith("ninefen_"):
+        from services.exam_sprint_student import load_student_ninefen_reading
+
+        payload = load_student_ninefen_reading(_root(), test_id)
+        if payload is None:
+            raise ValueError("热榜阅读不可用，请重新选题")
+        return payload
     roots = _roots()
     for directory in (roots.reading, roots.reading_jijing):
         if test_id in load_offline_test_ids(directory):
@@ -337,6 +346,7 @@ def _listening_catalog(filters):
                     "test_id": path.stem,
                     "section_number": number,
                     "question_count": count,
+                    "search_terms": (parse_test_id(path.stem) or {}).get("search_terms", ""),
                     "selection": {"test_id": path.stem, "section_number": number},
                 }
             )
@@ -380,6 +390,7 @@ def _intensive_catalog():
                     "id": path.stem,
                     "label": payload.get("title") or path.stem,
                     "segment_count": count,
+                    "search_terms": (parse_intensive_id(path.stem) or {}).get("search_terms", ""),
                     "selection": {"exercise_id": path.stem, "training_mode": "system"},
                 }
             )
@@ -436,8 +447,12 @@ def _dictation_catalog():
 def catalog_items(kind, filters=None):
     """Full, unpaginated picker rows (and kind extras) for one assignment kind."""
     filters = dict(filters or {})
-    if kind not in KINDS:
+    if kind not in CATALOG_KINDS:
         raise ValueError("暂不支持此任务类型")
+    if kind in task_daily_catalog.KINDS:
+        return task_daily_catalog.catalog_items(_root(), kind)
+    if kind in task_followup_catalog_extra.EXTRA_KINDS:
+        return task_followup_catalog_extra.catalog_items(kind, _root())
     if kind == "question_type":
         return _question_catalog(filters)
     if kind == "listening_test":
@@ -452,7 +467,7 @@ def catalog_items(kind, filters=None):
 def catalog(kind, filters=None):
     """Bounded staff picker output with no answers or arbitrary file paths."""
     filters = dict(filters or {})
-    if kind not in KINDS:
+    if kind not in CATALOG_KINDS:
         raise ValueError("暂不支持此任务类型")
     limit = _integer(filters.get("limit", 50), "每页数量", maximum=100)
     offset = _integer(filters.get("offset", 0), "偏移量", minimum=0)
@@ -464,6 +479,7 @@ def catalog(kind, filters=None):
             for row in items
             if query in str(row["label"]).casefold()
             or query in str(row["id"]).casefold()
+            or query in str(row.get("search_terms", "")).casefold()
         ]
     return {
         "items": items[offset : offset + limit],
@@ -991,9 +1007,13 @@ def create_resource_task(
             "grading_mode": "reading_test",
         }
         category = (
-            "雅思-阅读-ZYZ"
-            if prepared["metadata"].get("source") == "idictation_reading_jijing"
-            else "雅思-阅读-整套"
+            "雅思-阅读-7天热榜"
+            if prepared["metadata"].get("source") == "ninefen"
+            else (
+                "雅思-阅读-ZYZ"
+                if prepared["metadata"].get("source") == "idictation_reading_jijing"
+                else "雅思-阅读-整套"
+            )
         )
     elif prepared["kind"] == "listening_test":
         number = selection["section_number"]
