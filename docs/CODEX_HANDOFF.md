@@ -9,7 +9,7 @@
 - **实施树/提交范围**：`/private/tmp/studytracker-retire-planner-20261205`，detached，业务HEAD367986da；14修复/测试/CI/说明已提交推送，收尾两交接和 `docs/reviews/retire-task-planner-20261205/` 以独立skip-ci提交同步两分支，生产保持业务HEAD；最终文档提交以Git当前HEAD及同步条为准。report目录包含脱敏聚合、CLI/备份协调/验收脚本与合成日志，不含学生明细或凭据。
 - **本机验证**：实施树 `TZ=UTC PYTHONDONTWRITEBYTECODE=1 /Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/retire-task-planner-20261205/run_validation.py` 得277+11通过；Node95，CLI演练、8/3/25与8/1/0协调工具演练通过；27收尾与专项9均与277重叠。目标Ruff/Black/diff通过，完整展开命令及生产操作见report README/validation-commands.json。真实登录浏览器/助教实际交互未再验，不冒称真人验收。
 - **原资料树保护**：`/Users/zhouxin/Desktop/studytracker` / main@6ded77d24586327ad94e151e172ae4811b4a2eed，原8M/27顶层U/0staged保持，仅增量镜像两交接，六个非交接修改SHA不变；未pull或覆盖旧业务。此旧树没有新代码/report目录，新的产品和报告可由远端main/Claude分支取得，原树镜像与其他未提交内容仍仅本机。其他并行树未改。
-- **下一步/边界**：已完成本次停用，无清理/发布阻塞；正常使用每日跟进表格补做/续排，不重复清理或启timer。共享代码/表保留，纯自动逻辑删除另行评估。无消息、真实代答、小程序改动/上传/提审/发布；Claude Docs外部说明未获文档链接，未改，仓库说明已同步。
+- **下一步/边界**：已完成本次停用，无清理/发布阻塞；正常使用每日跟进表格补做/续排，不重复清理或启timer。共享代码/表保留，纯自动逻辑删除另行评估。无消息、真实代答、小程序改动/上传/提审/发布；仓库说明已同步；Claude Docs「每日跟进使用说明」（https://claude.ai/artifact/Htzukff8wXWbV9t7UEGbNq）已由 Claude 会话在「布置任务」中改为“自动布置已于 2026-12-05 停用，遗留安排已取消，以前自动发出的任务可在表格里补做、续排”。
 
 ## 2026-12-05 — 自动布置停用接手核验与补漏（审查阶段历史，已发布见上）
 
