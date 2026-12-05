@@ -5,7 +5,12 @@ from datetime import date, timedelta
 
 from models import AuditLogEntry, Task, db
 from models_followup import FollowupLog, FollowupStudent
-from models_task_planner import TaskPlannerEntry, TaskPlannerSeries, TaskPlannerSeriesItem
+from models_task_planner import (
+    TaskPlannerEntry,
+    TaskPlannerSeries,
+    TaskPlannerSeriesItem,
+    TaskPlannerStudent,
+)
 from services import followup_assign as assign
 from services import followup_board as board
 from services import task_daily_resources as adapters
@@ -223,6 +228,35 @@ class AssignPlanTest(AssignBase):
         self.assertFalse(shown["can_makeup"])
         self.assertIn("自动安排", shown["label"])
         self.assertEqual(self.plan(self.beta)["next"], [])
+
+    def test_paused_auto_entries_are_labelled_and_do_not_hide_next(self):
+        self.task(self.beta, YESTERDAY, "completed", passage=1, test=2)
+        db.session.add(
+            TaskPlannerEntry(
+                student_id=self.beta.id,
+                target_date=DAY,
+                kind="reading_passage",
+                title="合成待发阅读",
+                selection_json="{}",
+                prepared_json="{}",
+                status="ready",
+                created_by=self.staff_id,
+                updated_by=self.staff_id,
+            )
+        )
+        db.session.commit()
+        paused = self.plan(self.beta)
+        self.assertEqual(
+            [t["label"] for t in paused["today"]], ["自动安排已暂停，不会发"], paused["today"]
+        )
+        self.assertEqual(len(paused["next"]), 1)
+        db.session.add(
+            TaskPlannerStudent(student_id=self.beta.id, enabled=True, updated_by=self.staff_id)
+        )
+        db.session.commit()
+        running = self.plan(self.beta)
+        self.assertEqual([t["label"] for t in running["today"]], ["自动安排待发"])
+        self.assertEqual(running["next"], [])
 
     def test_plan_rejects_past_days_and_students_off_board(self):
         with self.assertRaises(board.FollowupError):

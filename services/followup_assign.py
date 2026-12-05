@@ -18,7 +18,7 @@ from flask import current_app
 
 from models import db
 from models_followup import FollowupStudent
-from models_task_planner import TaskPlannerEntry
+from models_task_planner import TaskPlannerEntry, TaskPlannerStudent
 from services import followup_board as board
 from services import task_batch_matching as matching
 from services import task_batch_progress as progress
@@ -132,11 +132,15 @@ def _student_plan(profile, day, shared, now):
         .order_by(TaskPlannerEntry.id)
         .all()
     )
+    # Pausing auto-publish only flips the student's switch; ready entries stay but never send.
+    setting = db.session.get(TaskPlannerStudent, profile.id)
+    auto_on = bool(setting and setting.enabled)
+    entry_label = "自动安排待发" if auto_on else "自动安排已暂停，不会发"
     today = [
         {"task_id": t.id, "title": _title(t), "label": desk.workflow(t, profile)[1]}
         for t in reversed(state.tasks)
         if t.date == iso
-    ] + [{"entry_id": e.id, "title": e.title, "label": "自动安排待发"} for e in pending_entries]
+    ] + [{"entry_id": e.id, "title": e.title, "label": entry_label} for e in pending_entries]
     previous = []
     for task in reversed(state.tasks):
         if task.date != prev:
@@ -161,7 +165,7 @@ def _student_plan(profile, day, shared, now):
         "name": profile.full_name,
         "today": today,
         "previous": {"date": prev, "tasks": previous},
-        "next": _next_items(profile, state, shared, day, pending_entries, now),
+        "next": _next_items(profile, state, shared, day, pending_entries if auto_on else [], now),
     }
 
 
