@@ -2,6 +2,7 @@
 
 import json
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from models import AuditLogEntry, Task, db
 from models_followup import FollowupLog, FollowupStudent
@@ -184,15 +185,34 @@ class AssignPlanTest(AssignBase):
         self.assertIn("完成约 20%", tasks[answered]["label"])
         self.assertIn("用时 5 分钟", tasks[timed]["label"])
 
-    def test_still_open_task_is_shown_without_makeup_or_next(self):
-        # Planning tomorrow at 10:00 today: today's task can still be done until 03:00.
+    def test_planning_tomorrow_while_today_is_open_offers_next(self):
+        # Planning tomorrow at 10:00 today: today's task can still be done until 03:00,
+        # so it is not 补做, but the line continues after it.
         self.task(self.alpha, DAY, "pending", passage=1, test=3)
         result = self.plan(day=DAY + timedelta(days=1))
         self.assertEqual(result["previous"]["date"], DAY.isoformat())
         shown = result["previous"]["tasks"][0]
         self.assertEqual((shown["status"], shown["can_makeup"]), ("open", False))
         self.assertIn("03:00", shown["label"])
+        nxt = result["next"][0]
+        self.assertEqual(
+            (nxt["form"]["reading_test_id"], nxt["form"]["reading_passage_number"]),
+            ("ielts18_test3_reading", 2),
+        )
+
+    def test_unexpected_errors_stay_inside_one_line_or_one_student(self):
+        self.task(self.alpha, YESTERDAY, "completed", passage=1, test=3)
+        with patch.object(assign.suggestions, "line_of", side_effect=RuntimeError("odd data")):
+            result = self.plan()
+        self.assertEqual(len(result["previous"]["tasks"]), 1)
         self.assertEqual(result["next"], [])
+        with patch.object(assign, "_student_plan", side_effect=RuntimeError("odd data")):
+            data = assign.plan(
+                [self.alpha.id, self.beta.id], self.staff_id, DAY.isoformat(), now=NOW
+            )
+        self.assertEqual(
+            [s["error"] for s in data["students"]], ["读取布置建议出错，请稍后重试"] * 2
+        )
 
     def test_only_the_previous_day_is_shown(self):
         self.task(self.beta, YESTERDAY - timedelta(days=2), "pending", passage=2, test=3)

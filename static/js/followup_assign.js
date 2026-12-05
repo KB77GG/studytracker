@@ -214,6 +214,9 @@
       [group('下一份', plan.next.map(function (n) { return choice(nextPick(plan, n), n.kind_label + ' · ' + n.title, n.basis); })),
         group('自己加的', list().filter(function (p) { return p.added && p.student_id === plan.student_id; }).map(function (p) { return choice(p, p.title, '取消勾选即移除'); })),
       ].forEach(function (g) { if (g) wrap.appendChild(g); });
+      if (!anyMakeup && !plan.next.length) {
+        wrap.appendChild(h('p', { className: 'fu-muted fu-assign-empty', text: '没有自动建议（这天已经布置过，或最近没有按教材顺序的练习），可以点「＋ 选内容」或「＋ 自定义」布置。' }));
+      }
       wrap.appendChild(h('div', { className: 'fu-assign-actions' }, [
         h('button', { type: 'button', className: 'tp-button', text: '＋ 选内容', onclick: function () { openPicker(plan, 'reading_passage'); } }),
         h('button', { type: 'button', className: 'tp-button', text: '＋ 自定义', onclick: function () { openPicker(plan, 'custom'); } }),

@@ -114,6 +114,14 @@ def _student(student_id, day, shared, now):
         return _student_plan(profile, day, shared, now)
     except (ValueError, planner.TaskPlannerError) as exc:
         return {"student_id": profile.id, "name": profile.full_name, "error": str(exc)}
+    except Exception:  # one student's odd data must not blank the other rows
+        db.session.rollback()
+        current_app.logger.exception("Follow-up assign plan failed for student %s", profile.id)
+        return {
+            "student_id": profile.id,
+            "name": profile.full_name,
+            "error": "读取布置建议出错，请稍后重试",
+        }
 
 
 def _student_plan(profile, day, shared, now):
@@ -172,9 +180,10 @@ def _student_plan(profile, day, shared, now):
 def _next_items(profile, state, shared, day, pending_entries, now):
     """One 下一份 per recent learning line.
 
-    Not offered when the line already has work on or after the day, its latest task can
-    still be continued or was not started at all (that one is 补做), or the automatic
-    planner runs the line.
+    Offered when the line's latest task is done, partly done or still within its answer
+    window (planning tomorrow in the evening). Not offered when the line already has work
+    on or after the day, its latest task was not started at all (that one is 补做), or the
+    automatic planner runs the line.
     """
     iso, floor = day.isoformat(), (day - timedelta(days=LINE_DAYS)).isoformat()
     auto_kinds = {e.kind for e in pending_entries}
@@ -183,35 +192,37 @@ def _next_items(profile, state, shared, day, pending_entries, now):
         if not task.date or task.date < floor:
             continue
         try:
-            key, original, normalized, relevant = suggestions.line_of(
-                task, state, shared.seqs, shared.vocab
-            )
+            item = _next_for(task, profile, state, shared, iso, auto_kinds, seen, now)
         except (ValueError, planner.TaskPlannerError):
             continue
-        if key in seen:
+        except Exception:  # one odd task must not hide the other suggestions
+            current_app.logger.exception("Follow-up next item failed for task %s", task.id)
             continue
-        seen.add(key)
-        latest = relevant[0] if relevant else task
-        if latest.date >= iso or classify(latest, profile, now)[0] in {"makeup", "open"}:
-            continue
-        if desk._line_for(latest.id) or normalized["kind"] in auto_kinds:
-            continue
-        try:
-            form, title = suggestions.next_form(
-                state, normalized, original, shared.index, cursor=len(seen)
-            )
-        except (ValueError, planner.TaskPlannerError):
-            continue
-        out.append(
-            {
-                "kind_label": progress.KIND_LABELS.get(normalized["kind"], "练习"),
-                "title": title,
-                "form": form,
-                "minutes": latest.planned_minutes or 20,
-                "basis": f"接着 {latest.date[5:]}「{_title(latest)}」",
-            }
-        )
+        if item:
+            out.append(item)
     return out
+
+
+def _next_for(task, profile, state, shared, iso, auto_kinds, seen, now):
+    key, original, normalized, relevant = suggestions.line_of(
+        task, state, shared.seqs, shared.vocab
+    )
+    if key in seen:
+        return None
+    seen.add(key)
+    latest = relevant[0] if relevant else task
+    if not latest.date or latest.date >= iso or classify(latest, profile, now)[0] == "makeup":
+        return None
+    if desk._line_for(latest.id) or normalized["kind"] in auto_kinds:
+        return None
+    form, title = suggestions.next_form(state, normalized, original, shared.index, cursor=len(seen))
+    return {
+        "kind_label": progress.KIND_LABELS.get(normalized["kind"], "练习"),
+        "title": title,
+        "form": form,
+        "minutes": latest.planned_minutes or 20,
+        "basis": f"接着 {latest.date[5:]}「{_title(latest)}」",
+    }
 
 
 # ---- publishing (daily desk preview/commit) ----
