@@ -1,0 +1,122 @@
+{
+  "file_sha256": {
+    "api/followup.py": "9333a6fb8d04f02d21afac03e5f2658c847e388c95363af38988e4070e51a26b",
+    "api/task_planner.py": "dd75bbcc248384693c2d77b0d2a376afa0897c00b77c2d06b788e8d85b37b974",
+    "services/exam_sprint_student.py": "c9a2e74891e7d4f9fe6e3080bc219c38f90fc26f3ef7a833ba05b0c89179f4c2",
+    "services/followup_assign.py": "8339bc41e83d8ffd32d0381b5d0e6c89fa04d611e25d99a46afe3676782d28be",
+    "services/task_daily_catalog.py": "6a8ec14f466755a995e4c527d544929ed5e91f9820283f7ad645b7108e360c1d",
+    "services/task_daily_resources.py": "0dc9ae007ac8364da2fa9251234c9b0e31442e7533d39453ee7480487a679122",
+    "services/task_followup_catalog_extra.py": "cabc8fba339556056e4ad2830da8a010094cf205c0a45d5e6f58f7dc02f250b9",
+    "services/task_planner_resources.py": "e12ccbb76dc75b5b32f4f4c24455497e785b82d0d18638db9761b524bb658f81",
+    "static/js/followup_assign.js": "f44beb24ffad710b208b179652d2a0a55931441108c2d39512d322063f823449"
+  },
+  "head": "98e94f7ee7ce9aee84742c04a8b66cd3ce0a1a7a",
+  "http": [
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/followup",
+      "status": 302
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/task-planner",
+      "status": 302
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/task-planner/bootstrap",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/task-planner/catalog?kind=listening_test",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/task-planner/catalog?kind=exam_sprint_reading",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/task-planner/catalog?kind=exam_sprint_listening",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/followup/board",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/followup_assign.js",
+      "sha256": "f44beb24ffad710b208b179652d2a0a55931441108c2d39512d322063f823449",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/followup",
+      "status": 302
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/task-planner",
+      "status": 302
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/task-planner/bootstrap",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/task-planner/catalog?kind=listening_test",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/task-planner/catalog?kind=exam_sprint_reading",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/task-planner/catalog?kind=exam_sprint_listening",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/followup/board",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/followup_assign.js",
+      "sha256": "f44beb24ffad710b208b179652d2a0a55931441108c2d39512d322063f823449",
+      "status": 200
+    }
+  ],
+  "runner": {
+    "failed": 0,
+    "published": 0,
+    "retired": true
+  },
+  "runtime_config": {
+    "bind": "bind = \"127.0.0.1:5002\"",
+    "threads": "threads = 6",
+    "worker_class": "worker_class = \"gthread\"",
+    "workers": "workers = 1"
+  },
+  "service": "NRestarts=0\nActiveState=active\nSubState=running",
+  "timer": "ActiveState=inactive\nSubState=dead\nUnitFileState=disabled",
+  "tracked_clean": true
+}

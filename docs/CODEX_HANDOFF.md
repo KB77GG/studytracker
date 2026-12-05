@@ -1,5 +1,16 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-05 — 表格选题修复已部署，线上布置验收完成
+
+- **发布**：用户明确授权提交/推送/部署及线上验收。业务 `98e94f7ee7ce9aee84742c04a8b66cd3ce0a1a7a` 已推 `codex/followup-catalog-20261205`、快进main并部署。分支CI47529276072、main CI47529886127三个业务job全success（整体success；旧advisory lint failure保留），Deploy47529886056 success。
+- **线上选择/布置**：公网HTTPS真实HTTP目录→表格preview→commit→Task/PlanItem/范围/token绑定→学生列表/页面五场景全过：九分达人整套12可选/实测40题、Section48可选/10题、精听48可选/75句；热榜阅读60可选/13题、听力80可选/10题。每项学生页面200。不是浏览器视觉验收；前端picker DOM事件回归已通过。
+- **测试数据与备份**：先私有一致性备份，再1临时助教+5独立测试学生真实建5任务；最终按精确身份/ID及新旧行保护清理8表41行（Task/PlanItem/StudyPlan/profile/roster/followup_log/audit各5，user6），cleanup成功，额外只读确认账号/档案/任务残留0。没有给真实学生布置或代答。服务器 `/root/backups/studytracker/followup-catalog-20261205-98e94f7e/before.db` 358313984字节、0600（目录0700）、SHA `adbf3b0715404bd1efe405df6ba2370828ecf9fc8d69dbb20d96785f2b28c5f4`；私有journal不入Git。
+- **生产状态**：`/root/apps/studytracker` HEAD98e94f7e、tracked clean，9文件SHA/18HTTP检查通过；验收后active/running/NRestarts0，5002/1worker/gthread6，公网login200。自动布置runner仍空跑、timer disabled/inactive；未重跑退役清理。无小程序改动/上传/提审/发布。
+- **修复/验证**：分页、九分达人中文别名、热榜与写作/材料/口语/机经/专项入口、建议分钟、口语句序；版本化阅读、掉榜听力补做与机经提交前下线重验。Python307、Node101、学生route专项11（有重叠），目标Ruff/Black/JS语法/diff通过。发布工具合成五场景真实loopback HTTP及重复清理通过，独立安全清理3/3通过。精确命令和聚合证据见 `docs/reviews/followup-catalog-20261205/README.md` 与 `release/`；不含凭据或真实学生明细。
+- **实施树/同步**：`/private/tmp/studytracker-followup-catalog-20261205`，branch `codex/followup-catalog-20261205`，业务HEAD98e94f7e，基线e2610338。业务12文件已commit/push/deploy；收尾两交接及review证据用独立skip-ci文档提交同步main/任务分支，最终文档HEAD以Git实际为准，不重复部署。源码工作树在业务提交后仅两交接M及本review目录U，收尾提交后核clean；无其他用户改动。
+- **原资料树保护**：`/Users/zhouxin/Desktop/studytracker` 仍是旧 `main@6ded77d24586327ad94e151e172ae4811b4a2eed`，原8M/27顶层U/0staged保留，本轮只增量镜像两交接。六个非交接修改（AGENTS.md、design-qa.md、static/style.css、templates/listening/index.html、templates/listening/test_practice.html、templates/login.html）SHA保持；27U完整路径见source-worktree.json。新代码可在远端main或实施树取得，此旧main树没有新产品；两份镜像及原用户未提交文件仍仅本机。
+- **下一步/边界**：无剩余发布或清理阻塞，刷新每日跟进→布置任务→＋选内容即可。普通阅读整套、精听片段/模式、词汇模式/顺序/目标、材料逐题配置仍用任务管理页，不声称全部配置等价。用户询问以后每天发助教表格由Codex后台布置，可按明确表格指令执行并返回逐行结果；尚无新表格、定时任务或微信提醒授权。
+
 ## 2026-12-05 — 表格布置：晚上排明天时补回「下一份」（已推分支，未部署）
 
 - **问题**：用户在线上点「布置任务」后反馈“还是只显示”。原因是规则：一条线最新任务还在作答时间内（截至次日 03:00）就不给下一份。晚上排明天时，今天的任务基本都还在作答时间内，所以几乎没有可勾选项；排今天时今天已布置过的线本来也不给。

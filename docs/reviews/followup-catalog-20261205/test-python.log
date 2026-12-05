@@ -1,0 +1,115 @@
+[2026-12-05 22:04:02,091] ERROR in task_planner: Task planner publish failed for entry 1
+Traceback (most recent call last):
+  File "/private/tmp/studytracker-followup-catalog-20261205/services/task_planner.py", line 367, in publish_entry
+    task = resources.create_resource_task(
+        profile, prepared, creator_id=row.confirmed_by,
+        due_date=row.target_date.isoformat(), planned_minutes=row.planned_minutes,
+        note=row.note, idempotency_key=f"planner:{row.id}:{profile.id}",
+    )
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1234, in _execute_mock_call
+    result = effect(*args, **kwargs)
+  File "/private/tmp/studytracker-followup-catalog-20261205/tests/test_task_planner.py", line 397, in fail_after_flush
+    raise RuntimeError("synthetic failure after both rows")
+RuntimeError: synthetic failure after both rows
+[2026-12-05 22:04:20,791] ERROR in task_planner_bundles: Task planner full-reading bundle failed for entry 1
+Traceback (most recent call last):
+  File "/private/tmp/studytracker-followup-catalog-20261205/services/task_planner_bundles.py", line 130, in publish_reading_bundle
+    task = resources.create_resource_task(
+        profile, prepared, creator_id=entry.confirmed_by,
+        due_date=entry.target_date.isoformat(), planned_minutes=entry.planned_minutes,
+        note=entry.note, idempotency_key=f"planner:{entry.id}:{profile.id}",
+    )
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1228, in _execute_mock_call
+    raise effect
+RuntimeError: synthetic failure
+[2026-12-05 22:04:21,007] ERROR in task_planner_bundles: Task planner full-reading bundle failed for entry 1
+Traceback (most recent call last):
+  File "/private/tmp/studytracker-followup-catalog-20261205/services/task_planner_bundles.py", line 130, in publish_reading_bundle
+    task = resources.create_resource_task(
+        profile, prepared, creator_id=entry.confirmed_by,
+        due_date=entry.target_date.isoformat(), planned_minutes=entry.planned_minutes,
+        note=entry.note, idempotency_key=f"planner:{entry.id}:{profile.id}",
+    )
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1234, in _execute_mock_call
+    result = effect(*args, **kwargs)
+  File "/private/tmp/studytracker-followup-catalog-20261205/tests/test_task_planner_bundles.py", line 104, in fail_second
+    raise RuntimeError("synthetic second write failure")
+RuntimeError: synthetic second write failure
+[2026-12-05 22:04:47,666] ERROR in followup_assign: Follow-up next item failed for task 1
+Traceback (most recent call last):
+  File "/private/tmp/studytracker-followup-catalog-20261205/services/followup_assign.py", line 195, in _next_items
+    item = _next_for(task, profile, state, shared, iso, auto_kinds, seen, now)
+  File "/private/tmp/studytracker-followup-catalog-20261205/services/followup_assign.py", line 207, in _next_for
+    key, original, normalized, relevant = suggestions.line_of(
+                                          ~~~~~~~~~~~~~~~~~~~^
+        task, state, shared.seqs, shared.vocab
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1228, in _execute_mock_call
+    raise effect
+RuntimeError: odd data
+[2026-12-05 22:04:47,669] ERROR in followup_assign: Follow-up assign plan failed for student 1
+Traceback (most recent call last):
+  File "/private/tmp/studytracker-followup-catalog-20261205/services/followup_assign.py", line 114, in _student
+    return _student_plan(profile, day, shared, now)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1228, in _execute_mock_call
+    raise effect
+RuntimeError: odd data
+[2026-12-05 22:04:47,670] ERROR in followup_assign: Follow-up assign plan failed for student 2
+Traceback (most recent call last):
+  File "/private/tmp/studytracker-followup-catalog-20261205/services/followup_assign.py", line 114, in _student
+    return _student_plan(profile, day, shared, now)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1228, in _execute_mock_call
+    raise effect
+  File "/private/tmp/studytracker-followup-catalog-20261205/services/followup_assign.py", line 114, in _student
+    return _student_plan(profile, day, shared, now)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 1228, in _execute_mock_call
+    raise effect
+RuntimeError: odd data
+----------------------------------------------------------------------
+Ran 307 tests in 52.341s
+
+OK

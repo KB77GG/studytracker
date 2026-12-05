@@ -1,0 +1,8 @@
+test_declared_fk_cleans_legacy_schema_and_preserves_existing_rows (__main__.CleanupSafetyTests.test_declared_fk_cleans_legacy_schema_and_preserves_existing_rows) ... ok
+test_old_profile_teacher_fk_collision_deletes_nothing (__main__.CleanupSafetyTests.test_old_profile_teacher_fk_collision_deletes_nothing) ... ok
+test_old_shared_resource_fk_collision_deletes_nothing (__main__.CleanupSafetyTests.test_old_shared_resource_fk_collision_deletes_nothing) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.183s
+
+OK

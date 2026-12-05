@@ -1,0 +1,25 @@
+{
+  "worktree": "/private/tmp/studytracker-followup-catalog-20261205",
+  "branch": "codex/followup-catalog-20261205",
+  "business_head": "98e94f7ee7ce9aee84742c04a8b66cd3ce0a1a7a",
+  "parent": "e261033874a676fc73b07b022e506dde974d82dd",
+  "files": {
+    ".github/workflows/ci.yml": "61fe9549adec4fa711ad0512433358a75fd812e2a7b6ec0ec662bde46e746575",
+    "docs/FOLLOWUP_BOARD.md": "600985dbb6c8bd607c3f94d7bb0eaa1007c5268305c2759eb7c1ed86d7c3e807",
+    "services/exam_sprint_student.py": "c9a2e74891e7d4f9fe6e3080bc219c38f90fc26f3ef7a833ba05b0c89179f4c2",
+    "services/task_daily_catalog.py": "6a8ec14f466755a995e4c527d544929ed5e91f9820283f7ad645b7108e360c1d",
+    "services/task_daily_resources.py": "0dc9ae007ac8364da2fa9251234c9b0e31442e7533d39453ee7480487a679122",
+    "services/task_followup_catalog_extra.py": "cabc8fba339556056e4ad2830da8a010094cf205c0a45d5e6f58f7dc02f250b9",
+    "services/task_planner_resources.py": "e12ccbb76dc75b5b32f4f4c24455497e785b82d0d18638db9761b524bb658f81",
+    "static/js/followup_assign.js": "f44beb24ffad710b208b179652d2a0a55931441108c2d39512d322063f823449",
+    "tests/test_exam_sprint_assignments.py": "c7a88c2199029e6cd34b9aef6005691755bbd7e3c245ccd45444355c58add7f3",
+    "tests/test_followup_assign_client.js": "1b71ee02adfae4a585be72e0b0a94bc17069bae397bc6c3a3ebc55f84430052b",
+    "tests/test_followup_catalog_extra.py": "3b5ff1991816b305386e3617bc649dda2db18a2ffc14c6a5dbef5f076f72b089",
+    "tests/test_task_daily_catalog.py": "fa15139fb0c826910df5fa2eb4afa3c3e7a31ac199c754a0a7d7487b6f0a440b"
+  },
+  "branch_ci_run": 47529276072,
+  "source_worktree": "/Users/zhouxin/Desktop/studytracker",
+  "server_before_head": "e261033874a676fc73b07b022e506dde974d82dd",
+  "server_before_service": "active/running/NRestarts0",
+  "server_before_timer": "disabled/inactive/dead"
+}
