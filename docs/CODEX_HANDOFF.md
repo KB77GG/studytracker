@@ -1,5 +1,24 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-05 — 自动布置（任务安排）停用：入口移除、定时发布停止、遗留安排一次性取消脚本（已推分支，未部署）
+
+- **需求**：用户告知自动推送已全部暂停、助教觉得不好用，决定“以后彻底不用这个自动布置的功能”。布置任务统一用「每日跟进」表格。
+- **范围**：Claude 云端会话，分支 `claude/laughing-hypatia-s9j3rj`（基线 main `fa49878`）。
+- **实现**：
+  - 入口：侧栏「任务安排 试用」和任务管理页「提前安排任务」按钮已删；`/task-planner` 改为 302 到 `/followup`。
+  - 定时发布：`scripts/run_task_planner.py` 改为只输出 `{"retired": true, "published": 0}`，不读写数据（服务器 timer 未关前空跑无害）；`deploy/task-planner/*` 单元文件加停用注释。
+  - 遗留数据：新增 `services/task_planner_retire.py` + `scripts/retire_task_planner.py`，默认只出报告；`--apply` 在写锁下一次事务：关掉所有学生的自动布置开关、所有未取消学习线改 cancelled、所有 draft/ready/blocked/failed 安排改 cancelled，每项写 `task_planner_event`（detail “自动布置功能停用”）；已发布任务、答案、成绩不动；重复执行为空操作。取消后 `_line_for` 不再命中，旧自动任务在表格和今日处理里可正常补做、续排。
+  - 文档：`TASK_PLANNER_*.md` 顶部标“已停用，仅作历史记录”；`TASK_DAILY_DESK.md`、`FOLLOWUP_BOARD.md` 同步。
+- **刻意未做**：没删任务安排代码和表。目录/选题（`/api/task-planner/catalog`）、`task_planner_resources`、`HistoryIndex`、`planner._student` 等仍被今日处理和表格使用；纯自动布置部分（任务安排页 JS、学习线/周计划/收件箱/allocator 及其测试）等遗留数据取消并确认无人使用后再单独清理。启用自动布置的 API 仍在但已无入口，且定时脚本不发布。
+- **服务器手动步骤（部署本次代码后执行；需有服务器权限的人并经用户授权，本会话无 SSH）**：
+  1. 按惯例先备份数据库。
+  2. `cd /root/apps/studytracker && .venv/bin/python scripts/retire_task_planner.py --actor <教师或助教账号用户名>`：只出报告（要关的学生、学习线、待发安排），保存输出备查。
+  3. 核对无误后同一命令加 `--apply`；再跑一次报告应全为空。
+  4. `systemctl disable --now studytracker-task-planner.timer`（脚本已不发布，此步只是停掉空跑）。
+- **验证**：CI 同款轻依赖 task-planner 作业 Python 271 项（新增 `tests.test_task_planner_retire` 3 项，已加入 CI）、Node 95 项全过；改动 Python 文件 ruff/black 通过。脚本在临时 SQLite 上冒烟：报告 → `--apply` → 再次为空 → 不存在的账号退出码 2。
+- **发布状态**：仅推任务分支，**未合并 main、未部署**；无生产库写入、无服务器操作、无小程序改动。
+- **下一步**：用户授权部署 → 服务器执行上面 4 步 → 助教使用说明（Claude Docs）把“自动布置已暂停”改为“已停用、旧自动任务可正常补做” → 之后评估删除纯自动布置代码。
+
 ## 2026-12-04（12-05 简化并部署）— 「今日处理」并入每日跟进表格：前一天进度 + 没做的补做 + 下一份/选内容，底部一次布置（已部署）
 
 - **需求**：用户反馈表格除登记外没有功能、今日处理“点了勾选加入补做没有清晰指引、用不起来”，要求把今日处理直接并入表格：每个学生下勾选昨天没做的和今天要做的，表格最下方一次「全部布置」；新任务可下拉选。规则由用户确定：一天多项只做了部分 → 没做的那几项可补做、那天记录照样显示没完成；单项做了一半（如听力做一半）→ 不补做，照常排下一份。

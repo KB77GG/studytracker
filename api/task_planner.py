@@ -6,7 +6,7 @@ import secrets
 from datetime import date, timedelta
 from urllib.parse import urlsplit
 
-from flask import Blueprint, jsonify, redirect, render_template, request, session
+from flask import Blueprint, jsonify, redirect, request, session
 from flask_login import current_user
 from sqlalchemy import and_, or_
 
@@ -68,7 +68,8 @@ def _body():
 
 @task_planner_bp.get("/task-planner")
 def workbench():
-    return render_template("task_planner.html")
+    # Automatic planning is retired (2026-12-05); assignments are made on the follow-up board.
+    return redirect("/followup")
 
 
 @task_planner_bp.get("/api/task-planner/bootstrap")

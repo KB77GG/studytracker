@@ -1,3 +1,5 @@
+# Retired 2026-12-05: automatic task planning is off. Disable on the server with
+# systemctl disable --now studytracker-task-planner.timer
 [Unit]
 Description=Publish opted-in StudyTracker plans each morning
 
