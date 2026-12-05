@@ -68,7 +68,8 @@
     return { key: 'a:' + student.student_id + ':' + JSON.stringify(form), action: 'new', student_id: student.student_id, student_name: student.name,
       form: form, minutes: minutes || 20, title: title, added: true };
   }
-  // "勾选全部建议": makeup from the student's last assignment day plus every next item.
+  // "勾选全部建议": not-started makeup from the student's last assignment day plus every
+  // next item. Partly done tasks are listed for the assistant but never pre-selected.
   function suggestedPicks(students) {
     var out = [];
     (students || []).forEach(function (s) {
@@ -203,15 +204,14 @@
         group('补做', plan.makeup.map(function (m) {
           var pick = makeupPick(plan, m);
           return choice(pick, pick.title, m.blocked || [m.label, m.note].filter(Boolean).join('；'), Boolean(m.blocked));
-        }), '没开始做（或只打开过不到2分钟）的任务完整重做一次；原任务那天照样记“未完成”'),
+        }), '没做完的都列在这里，补不补由你决定；勾上会完整重做一次，原任务那天照样记“未完成”'),
         group('下一份', plan.next.map(function (n) { return choice(nextPick(plan, n), n.kind_label + ' · ' + n.title, n.basis); })),
         group('自己加的', list().filter(function (p) { return p.added && p.student_id === plan.student_id; }).map(function (p) { return choice(p, p.title, '取消勾选即移除'); })),
       ];
       groups.forEach(function (g) { if (g) wrap.appendChild(g); });
       var notes = [];
-      plan.partial.forEach(function (p) { notes.push(p.date.slice(5) + '「' + p.title + '」做了一部分（' + p.progress + '）：按规则不补做，下一份照常排'); });
       plan.open.forEach(function (p) { notes.push(p.date.slice(5) + '「' + p.title + '」还在作答时间内（截至次日03:00），先不处理'); });
-      if (plan.older_unfinished) notes.push('两周前还有 ' + plan.older_unfinished + ' 项没开始做的任务，需要时到任务管理处理');
+      if (plan.older_unfinished) notes.push('两周前还有 ' + plan.older_unfinished + ' 项没做完的任务，需要时到任务管理处理');
       plan.skipped.forEach(function (text) { notes.push(text); });
       if (!plan.makeup.length && !plan.next.length) {
         notes.unshift(plan.today.length ? '这天已经有任务，没有新的建议；还要加可以点「＋ 选内容」或「＋ 自定义」'

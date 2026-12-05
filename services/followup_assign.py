@@ -3,12 +3,10 @@
 For each student on the board this lists what the day already has, then what the
 assistant may tick:
 
-- 补做: an unfinished task the student never started (or one a teacher's review sent
-  back) is offered as a full redo. The original stays "未完成" on its own day.
-- 做了一部分: a task the student started but did not finish is not offered for redo;
-  its learning line moves on and the next item is suggested instead. A task opened
-  only briefly (recorded time under 2 minutes and completion under 10%) still counts
-  as not started.
+- 补做: every unfinished task whose answer window has closed, marked 没开始做 or
+  做了一部分 (with completion / time). The assistant decides whether to redo it in
+  full; the original stays "未完成" on its own day. Only not-started ones are
+  pre-selected by 「勾选全部建议」; a partly done line moves on to its next item.
 - 下一份: for each learning line used in the last two weeks, the next unassigned item
   in textbook order (shared with the daily desk's suggestion engine).
 
@@ -38,9 +36,6 @@ LOOKBACK_DAYS = 14
 MAX_STUDENTS = 60
 ACTIONS = {"makeup", "new"}
 REDO_REVIEW = {"partial", "rejected"}
-# An accidental open is not "做了一部分": below both thresholds the task can be redone.
-MIN_SECONDS = 120
-MIN_COMPLETION = 10  # percent
 SUBMIT_ONLY_NOTE = "阅读/听力套题只在提交时记录：做了一半没提交也会显示没开始，请按实际情况判断"
 
 
@@ -52,10 +47,6 @@ def _seconds(task):
     """Recorded time; mini-program timer sessions may only roll up to the PlanItem."""
     item = getattr(task, "plan_item", None)
     return max(int(task.actual_seconds or 0), int(getattr(item, "actual_seconds", 0) or 0))
-
-
-def _barely_touched(task):
-    return _seconds(task) < MIN_SECONDS and (task.completion_rate or 0) < MIN_COMPLETION
 
 
 def _submit_only(task):
@@ -84,11 +75,9 @@ def classify(task, profile, now=None):
         return "open", label
     if state in REDO_REVIEW:
         return "makeup", label
-    if _barely_touched(task):
-        if _seconds(task) or task.completion_rate or state == "in_progress":
-            return "makeup", "只打开过（记录的用时不到2分钟），按没开始处理"
-        return "makeup", "没开始做"
-    return "partial", label
+    if state == "in_progress" or _seconds(task) or task.completion_rate:
+        return "partial", f"做了一部分（{_progress_text(task)}）"
+    return "makeup", "没开始做"
 
 
 def _roster_ids(student_ids):
@@ -163,7 +152,7 @@ def _student_plan(profile, day, shared, now):
     ] + [{"entry_id": e.id, "title": e.title, "label": "自动安排待发"} for e in pending_entries]
     past = [t for t in state.tasks if t.date and t.date < iso and t.id not in redone]
     last_day = past[0].date if past else None
-    makeup, partial, still_open, older = [], [], [], 0
+    makeup, still_open, older = [], [], 0
     handled = {}
     for task in past:
         kind, label = classify(task, profile, now)
@@ -171,21 +160,20 @@ def _student_plan(profile, day, shared, now):
         if kind == "done":
             continue
         if task.date < floor:
-            older += kind == "makeup"
+            older += kind != "open"
             continue
         item = {"task_id": task.id, "date": task.date, "title": _title(task), "label": label}
         if kind == "open":
             still_open.append(item)
-        elif kind == "partial":
-            partial.append(dict(item, progress=_progress_text(task)))
         else:
             line = desk._line_for(task.id)
             makeup.append(
                 dict(
                     item,
+                    started=kind == "partial",
                     minutes=task.planned_minutes or 20,
-                    suggested=task.date == last_day,
-                    note=SUBMIT_ONLY_NOTE if _submit_only(task) else "",
+                    suggested=kind == "makeup" and task.date == last_day,
+                    note=SUBMIT_ONLY_NOTE if kind == "makeup" and _submit_only(task) else "",
                     blocked=(
                         f"属于自动安排「{line.name}」：请先在任务管理「今日处理」改为人工，再补做"
                         if line
@@ -193,13 +181,15 @@ def _student_plan(profile, day, shared, now):
                     ),
                 )
             )
+    # Newest day first; within a day, not-started before partly done, in assignment order.
+    makeup.sort(key=lambda m: (m["started"], m["task_id"]))
+    makeup.sort(key=lambda m: m["date"], reverse=True)
     nexts, skipped = _next_items(profile, state, shared, day, handled, pending_entries, now)
     return {
         "student_id": profile.id,
         "name": profile.full_name,
         "today": today,
         "makeup": makeup,
-        "partial": partial,
         "open": still_open,
         "older_unfinished": older,
         "next": nexts,
@@ -252,7 +242,7 @@ def _next_items(profile, state, shared, day, handled, pending_entries, now):
                 "form": form,
                 "minutes": latest.planned_minutes or 20,
                 "basis": f"接着 {latest.date[5:]}「{name}」"
-                + ("（做了一部分，按规则不补做）" if status == "partial" else ""),
+                + ("（上一份做了一部分）" if status == "partial" else ""),
             }
         )
     return out, skipped
