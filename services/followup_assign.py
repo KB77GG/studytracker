@@ -1,14 +1,10 @@
 """Assign a day's work from the follow-up board.
 
-For each student on the board this lists what the day already has, then what the
-assistant may tick:
-
-- 补做: every unfinished task whose answer window has closed, marked 没开始做 or
-  做了一部分 (with completion / time). The assistant decides whether to redo it in
-  full; the original stays "未完成" on its own day. Only not-started ones are
-  pre-selected by 「勾选全部建议」; a partly done line moves on to its next item.
-- 下一份: for each learning line used in the last two weeks, the next unassigned item
-  in textbook order (shared with the daily desk's suggestion engine).
+For each student this shows what the day already has, the previous day's tasks with
+their progress, and the next item of each learning line. A previous-day task the
+student did not start at all can be ticked for 补做: a full redo, while the original
+stays "未完成" on its own day. Older days are viewed by switching the board date or
+in task management.
 
 Nothing is written here. Publishing goes through the daily desk's preview/commit, so
 duplicate checks, idempotency and the audit trail are the same as 今日处理.
@@ -32,11 +28,10 @@ from services import task_planner as planner
 from services.task_daily_history import ancestors, parent_graph
 from services.task_date_gate import task_date_access
 
-LOOKBACK_DAYS = 14
+LINE_DAYS = 14  # learning lines used within this window get a 下一份
 MAX_STUDENTS = 60
 ACTIONS = {"makeup", "new"}
 REDO_REVIEW = {"partial", "rejected"}
-SUBMIT_ONLY_NOTE = "阅读/听力套题只在提交时记录：做了一半没提交也会显示没开始，请按实际情况判断"
 
 
 def _title(task):
@@ -49,35 +44,27 @@ def _seconds(task):
     return max(int(task.actual_seconds or 0), int(getattr(item, "actual_seconds", 0) or 0))
 
 
-def _submit_only(task):
-    """Reading / Cambridge and 机经 listening pages record nothing until submission."""
-    return bool(task.reading_test_id) or (
-        bool(task.listening_exercise_id)
-        and task.listening_resource_type in {"cambridge_test", "jijing"}
-    )
-
-
 def _progress_text(task):
     parts = []
     if task.completion_rate:
         parts.append(f"完成约 {round(task.completion_rate)}%")
     if _seconds(task):
         parts.append(f"用时 {max(1, round(_seconds(task) / 60))} 分钟")
-    return "，".join(parts) or "已开始作答"
+    return "，".join(parts) or "已开始"
 
 
 def classify(task, profile, now=None):
-    """How a past, unsettled task is handled: done / open / makeup / partial."""
+    """done / open (still writable) / makeup (not started at all, or sent back) / partial."""
     state, label = desk.workflow(task, profile)
     if state in board.DONE:
         return "done", label
     if task_date_access(task, now).can_write:
-        return "open", label
+        return "open", "还能继续做（截至次日03:00）"
     if state in REDO_REVIEW:
         return "makeup", label
     if state == "in_progress" or _seconds(task) or task.completion_rate:
         return "partial", f"做了一部分（{_progress_text(task)}）"
-    return "makeup", "没开始做"
+    return "makeup", "没做"
 
 
 def _roster_ids(student_ids):
@@ -130,7 +117,7 @@ def _student(student_id, day, shared, now):
 
 
 def _student_plan(profile, day, shared, now):
-    iso, floor = day.isoformat(), (day - timedelta(days=LOOKBACK_DAYS)).isoformat()
+    iso, prev = day.isoformat(), (day - timedelta(days=1)).isoformat()
     state = progress._StudentState(profile, [], shared.seqs, shared.vocab, shared.index)
     graph = parent_graph(profile.full_name, state.tasks)
     redone = set()
@@ -150,58 +137,44 @@ def _student_plan(profile, day, shared, now):
         for t in reversed(state.tasks)
         if t.date == iso
     ] + [{"entry_id": e.id, "title": e.title, "label": "自动安排待发"} for e in pending_entries]
-    past = [t for t in state.tasks if t.date and t.date < iso and t.id not in redone]
-    last_day = past[0].date if past else None
-    makeup, still_open, older = [], [], 0
-    handled = {}
-    for task in past:
+    previous = []
+    for task in reversed(state.tasks):
+        if task.date != prev:
+            continue
         kind, label = classify(task, profile, now)
-        handled[task.id] = kind
-        if kind == "done":
-            continue
-        if task.date < floor:
-            older += kind != "open"
-            continue
-        item = {"task_id": task.id, "date": task.date, "title": _title(task), "label": label}
-        if kind == "open":
-            still_open.append(item)
-        else:
-            line = desk._line_for(task.id)
-            makeup.append(
-                dict(
-                    item,
-                    started=kind == "partial",
-                    minutes=task.planned_minutes or 20,
-                    suggested=kind == "makeup" and task.date == last_day,
-                    note=SUBMIT_ONLY_NOTE if kind == "makeup" and _submit_only(task) else "",
-                    blocked=(
-                        f"属于自动安排「{line.name}」：请先在任务管理「今日处理」改为人工，再补做"
-                        if line
-                        else ""
-                    ),
-                )
-            )
-    # Newest day first; within a day, not-started before partly done, in assignment order.
-    makeup.sort(key=lambda m: (m["started"], m["task_id"]))
-    makeup.sort(key=lambda m: m["date"], reverse=True)
-    nexts, skipped = _next_items(profile, state, shared, day, handled, pending_entries, now)
+        if kind != "done" and task.id in redone:
+            kind, label = "redone", "已补做"
+        line = desk._line_for(task.id) if kind == "makeup" else None
+        previous.append(
+            {
+                "task_id": task.id,
+                "date": task.date,
+                "title": _title(task),
+                "status": kind,
+                "label": f"{label}（自动安排，补做请到任务管理）" if line else label,
+                "minutes": task.planned_minutes or 20,
+                "can_makeup": kind == "makeup" and not line,
+            }
+        )
     return {
         "student_id": profile.id,
         "name": profile.full_name,
         "today": today,
-        "makeup": makeup,
-        "open": still_open,
-        "older_unfinished": older,
-        "next": nexts,
-        "skipped": skipped,
+        "previous": {"date": prev, "tasks": previous},
+        "next": _next_items(profile, state, shared, day, pending_entries, now),
     }
 
 
-def _next_items(profile, state, shared, day, handled, pending_entries, now):
-    """One suggestion per recent learning line whose latest task is settled or partly done."""
-    iso, floor = day.isoformat(), (day - timedelta(days=LOOKBACK_DAYS)).isoformat()
+def _next_items(profile, state, shared, day, pending_entries, now):
+    """One 下一份 per recent learning line.
+
+    Not offered when the line already has work on or after the day, its latest task can
+    still be continued or was not started at all (that one is 补做), or the automatic
+    planner runs the line.
+    """
+    iso, floor = day.isoformat(), (day - timedelta(days=LINE_DAYS)).isoformat()
     auto_kinds = {e.kind for e in pending_entries}
-    seen, out, skipped = set(), [], []
+    seen, out = set(), []
     for task in state.tasks:
         if not task.date or task.date < floor:
             continue
@@ -215,25 +188,15 @@ def _next_items(profile, state, shared, day, handled, pending_entries, now):
             continue
         seen.add(key)
         latest = relevant[0] if relevant else task
-        name = _title(latest)
-        if latest.date >= iso:
+        if latest.date >= iso or classify(latest, profile, now)[0] in {"makeup", "open"}:
             continue
-        status = handled.get(latest.id) or classify(latest, profile, now)[0]
-        if status == "makeup":
-            continue
-        if status == "open":
-            skipped.append(f"「{name}」还在作答时间内（截至次日03:00），先不排下一份")
-            continue
-        line = desk._line_for(latest.id)
-        if line or normalized["kind"] in auto_kinds:
-            skipped.append(f"「{name}」由自动安排续排，这里不重复建议")
+        if desk._line_for(latest.id) or normalized["kind"] in auto_kinds:
             continue
         try:
             form, title = suggestions.next_form(
                 state, normalized, original, shared.index, cursor=len(seen)
             )
-        except (ValueError, planner.TaskPlannerError) as exc:
-            skipped.append(f"「{name}」之后：{exc}")
+        except (ValueError, planner.TaskPlannerError):
             continue
         out.append(
             {
@@ -241,11 +204,10 @@ def _next_items(profile, state, shared, day, handled, pending_entries, now):
                 "title": title,
                 "form": form,
                 "minutes": latest.planned_minutes or 20,
-                "basis": f"接着 {latest.date[5:]}「{name}」"
-                + ("（上一份做了一部分）" if status == "partial" else ""),
+                "basis": f"接着 {latest.date[5:]}「{_title(latest)}」",
             }
         )
-    return out, skipped
+    return out
 
 
 # ---- publishing (daily desk preview/commit) ----

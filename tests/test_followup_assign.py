@@ -83,62 +83,64 @@ class AssignBase(FollowupFixture):
 
 
 class AssignPlanTest(AssignBase):
-    def makeups(self, result):
-        return {m["task_id"]: m for m in result["makeup"]}
+    def previous(self, result):
+        return {t["task_id"]: t for t in result["previous"]["tasks"]}
 
-    def test_all_unfinished_listed_only_not_started_preselected(self):
+    def test_previous_day_progress_and_only_untouched_can_be_redone(self):
         # Yesterday: three reading passages; P1 never opened, P2 half done, P3 done.
         untouched = self.task(self.alpha, YESTERDAY, "pending", passage=1)
         half = self.task(self.alpha, YESTERDAY, "pending", passage=2)
         half.actual_seconds = 600
         half.completion_rate = 50
-        self.task(self.alpha, YESTERDAY, "completed", passage=3)
+        done = self.task(self.alpha, YESTERDAY, "completed", passage=3)
         db.session.commit()
         result = self.plan()
-        makeups = self.makeups(result)
-        self.assertEqual(set(makeups), {untouched.id, half.id})
-        fresh, partial = makeups[untouched.id], makeups[half.id]
+        self.assertEqual(result["previous"]["date"], YESTERDAY.isoformat())
+        tasks = self.previous(result)
+        self.assertEqual(list(tasks), [untouched.id, half.id, done.id])
         self.assertEqual(
-            (fresh["label"], fresh["started"], fresh["suggested"]), ("没开始做", False, True)
+            {tid: (t["status"], t["can_makeup"]) for tid, t in tasks.items()},
+            {
+                untouched.id: ("makeup", True),
+                half.id: ("partial", False),
+                done.id: ("done", False),
+            },
         )
-        self.assertEqual(fresh["blocked"], "")
-        # The assistant decides: a partly done task is offered but never pre-selected.
-        self.assertTrue(partial["started"])
-        self.assertFalse(partial["suggested"])
-        self.assertIn("做了一部分", partial["label"])
-        self.assertIn("50%", partial["label"])
-        self.assertEqual([m["task_id"] for m in result["makeup"]], [untouched.id, half.id])
-        self.assertIn("只在提交时记录", fresh["note"])
-        self.assertEqual(partial["note"], "", "a recorded partial needs no submit-only caveat")
+        self.assertEqual(tasks[untouched.id]["label"], "没做")
+        self.assertEqual(tasks[half.id]["label"], "做了一部分（完成约 50%，用时 10 分钟）")
+        for gone in ("makeup", "open", "older_unfinished", "skipped"):
+            self.assertNotIn(gone, result)
         # The line continues after the newest item (test 2 P3 done) into test 3.
         self.assertEqual(len(result["next"]), 1, result)
         self.assertEqual(result["next"][0]["form"]["reading_test_id"], "ielts18_test3_reading")
         self.assertEqual(result["next"][0]["form"]["reading_passage_number"], 1)
 
-    def test_single_partly_done_task_gets_next_and_optional_makeup(self):
+    def test_partly_done_task_gets_next_and_no_makeup(self):
         half = self.task(self.alpha, YESTERDAY, "pending", passage=1, test=3)
         half.actual_seconds = 300
         db.session.commit()
         result = self.plan()
-        self.assertEqual(list(self.makeups(result)), [half.id])
-        self.assertFalse(result["makeup"][0]["suggested"])
+        self.assertEqual(
+            [(t["status"], t["can_makeup"]) for t in result["previous"]["tasks"]],
+            [("partial", False)],
+        )
         nxt = result["next"][0]
         self.assertEqual(
             (nxt["form"]["reading_test_id"], nxt["form"]["reading_passage_number"]),
             ("ielts18_test3_reading", 2),
         )
-        self.assertIn("做了一部分", nxt["basis"])
+        self.assertTrue(nxt["basis"].startswith("接着 "), nxt["basis"])
 
     def test_untouched_latest_offers_makeup_instead_of_next(self):
         self.task(self.alpha, YESTERDAY, "pending", passage=1, test=3)
         result = self.plan()
-        self.assertEqual(len(result["makeup"]), 1)
+        self.assertTrue(result["previous"]["tasks"][0]["can_makeup"])
         self.assertEqual(result["next"], [])
 
     def test_vocabulary_partial_continues_words_and_today_skips_line(self):
         self.words(self.alpha, 1, 10, YESTERDAY, seconds=150)
         result = self.plan()
-        self.assertTrue(result["makeup"][0]["started"])
+        self.assertEqual(result["previous"]["tasks"][0]["status"], "partial")
         nxt = result["next"][0]
         self.assertEqual(
             (nxt["form"]["dictation_word_start"], nxt["form"]["dictation_word_end"]), (11, 20)
@@ -152,7 +154,10 @@ class AssignPlanTest(AssignBase):
     def test_untouched_vocabulary_is_makeup(self):
         task = self.words(self.alpha, 1, 10, YESTERDAY)
         result = self.plan()
-        self.assertEqual([m["task_id"] for m in result["makeup"]], [task.id])
+        self.assertEqual(
+            [(t["task_id"], t["can_makeup"]) for t in result["previous"]["tasks"]],
+            [(task.id, True)],
+        )
         self.assertEqual(result["next"], [])
 
     def test_any_recorded_progress_counts_as_partly_done(self):
@@ -166,45 +171,47 @@ class AssignPlanTest(AssignBase):
         brief = started(1, seconds=30)
         answered = started(2, rate=20)
         timed = started(3, item_seconds=300)  # mini-program timer rolled up to the plan item
-        makeups = self.makeups(self.plan())
-        self.assertEqual(set(makeups), {brief, answered, timed})
-        self.assertTrue(all(m["started"] and not m["suggested"] for m in makeups.values()))
-        self.assertIn("用时 1 分钟", makeups[brief]["label"])
-        self.assertIn("完成约 20%", makeups[answered]["label"])
-        self.assertIn("用时 5 分钟", makeups[timed]["label"])
+        tasks = self.previous(self.plan())
+        self.assertTrue(
+            all(t["status"] == "partial" and not t["can_makeup"] for t in tasks.values())
+        )
+        self.assertIn("用时 1 分钟", tasks[brief]["label"])
+        self.assertIn("完成约 20%", tasks[answered]["label"])
+        self.assertIn("用时 5 分钟", tasks[timed]["label"])
 
-    def test_submit_only_reading_makeup_is_flagged_for_judgment(self):
-        self.task(self.alpha, YESTERDAY, "pending", passage=1, test=3)
-        self.words(self.beta, 1, 10, YESTERDAY)
-        self.assertIn("只在提交时记录", self.plan()["makeup"][0]["note"])
-        self.assertEqual(self.plan(self.beta)["makeup"][0]["note"], "")
-
-    def test_still_open_task_is_not_makeup_or_next(self):
+    def test_still_open_task_is_shown_without_makeup_or_next(self):
         # Planning tomorrow at 10:00 today: today's task can still be done until 03:00.
         self.task(self.alpha, DAY, "pending", passage=1, test=3)
         result = self.plan(day=DAY + timedelta(days=1))
-        self.assertEqual(result["makeup"], [])
-        self.assertEqual(len(result["open"]), 1)
+        self.assertEqual(result["previous"]["date"], DAY.isoformat())
+        shown = result["previous"]["tasks"][0]
+        self.assertEqual((shown["status"], shown["can_makeup"]), ("open", False))
+        self.assertIn("03:00", shown["label"])
         self.assertEqual(result["next"], [])
-        self.assertIn("作答时间内", result["skipped"][0])
 
-    def test_completed_older_makeup_and_window(self):
+    def test_only_the_previous_day_is_shown(self):
         self.task(self.beta, YESTERDAY - timedelta(days=2), "pending", passage=2, test=3)
-        self.task(self.beta, YESTERDAY, "completed", passage=1, test=2)
+        done = self.task(self.beta, YESTERDAY, "completed", passage=1, test=2)
         self.task(self.beta, DAY - timedelta(days=20), "pending", passage=3, test=3)
         result = self.plan(self.beta)
-        self.assertEqual(len(result["makeup"]), 1)
-        self.assertFalse(result["makeup"][0]["suggested"], "not from the last assignment day")
-        self.assertEqual(result["older_unfinished"], 1)
+        self.assertEqual(list(self.previous(result)), [done.id])
         self.assertEqual(result["next"][0]["form"]["reading_passage_number"], 2)
 
-    def test_already_redone_source_is_not_offered_again(self):
+    def test_nothing_on_the_previous_day(self):
+        self.task(self.beta, YESTERDAY - timedelta(days=1), "pending", passage=1, test=3)
+        result = self.plan(self.beta)
+        self.assertEqual(result["previous"], {"date": YESTERDAY.isoformat(), "tasks": []})
+
+    def test_already_redone_source_is_marked_and_not_offered_again(self):
         source = self.task(self.alpha, YESTERDAY, "pending", passage=1, test=3)
         row = self.makeup_row(source)
         checked = assign.check([row], self.staff_id, now=NOW)
         assign.publish([row], {row["id"]: checked[0]["fingerprint"]}, self.staff_id, now=NOW)
         result = self.plan()
-        self.assertEqual(result["makeup"], [])
+        shown = result["previous"]["tasks"][0]
+        self.assertEqual(
+            (shown["status"], shown["label"], shown["can_makeup"]), ("redone", "已补做", False)
+        )
         self.assertEqual(len(result["today"]), 1)
 
     def test_auto_series_blocks_makeup_and_next(self):
@@ -212,11 +219,10 @@ class AssignPlanTest(AssignBase):
         done = self.task(self.beta, YESTERDAY, "completed", passage=1, test=1)
         self.series(self.alpha, source)
         self.series(self.beta, done, key="synthetic_line_key_002")
-        alpha = self.plan()
-        self.assertIn("自动安排", alpha["makeup"][0]["blocked"])
-        beta = self.plan(self.beta)
-        self.assertEqual(beta["next"], [])
-        self.assertIn("自动安排", beta["skipped"][0])
+        shown = self.plan()["previous"]["tasks"][0]
+        self.assertFalse(shown["can_makeup"])
+        self.assertIn("自动安排", shown["label"])
+        self.assertEqual(self.plan(self.beta)["next"], [])
 
     def test_plan_rejects_past_days_and_students_off_board(self):
         with self.assertRaises(board.FollowupError):
@@ -290,20 +296,6 @@ class AssignPublishTest(AssignBase):
         with self.assertRaises(board.FollowupError):
             assign.check([self.makeup_row(source)], self.staff_id, now=NOW)
 
-    def test_assistant_may_redo_a_partly_done_task(self):
-        half = self.task(self.alpha, YESTERDAY, "progress", passage=1)
-        half.actual_seconds = 900
-        db.session.commit()
-        row = self.makeup_row(half)
-        checked = assign.check([row], self.staff_id, now=NOW)
-        self.assertEqual(checked[0]["status"], "ok", checked)
-        result = assign.publish(
-            [row], {row["id"]: checked[0]["fingerprint"]}, self.staff_id, now=NOW
-        )
-        self.assertEqual(result[0]["status"], "published", result)
-        db.session.refresh(half)
-        self.assertEqual((half.status, half.actual_seconds), ("progress", 900))
-
     def test_completed_source_check_reports_desk_reason_unchanged(self):
         # The desk still decides; a stale or tampered draft gets its normal error.
         source = self.task(self.alpha, YESTERDAY, "completed", passage=1)
@@ -335,12 +327,13 @@ class AssignApiTest(FollowupFixture):
         data = self.client.post("/api/followup/assign/plan", json=body, headers=headers).get_json()
         self.assertTrue(data["ok"], data)
         student = data["students"][0]
-        self.assertEqual(len(student["makeup"]), 1)
+        offered = [t for t in student["previous"]["tasks"] if t["can_makeup"]]
+        self.assertEqual(len(offered), 1, student)
         row = {
             "id": "fu_api_makeup_001",
             "action": "makeup",
             "student_id": self.alpha.id,
-            "source_task_id": student["makeup"][0]["task_id"],
+            "source_task_id": offered[0]["task_id"],
             "date": today.isoformat(),
         }
         checked = self.client.post(

@@ -1,7 +1,8 @@
-// Assign mode for the follow-up board: tick makeup / next items / picked content per
-// student, then one "检查并布置" for everyone. Publishing goes through the daily desk's
-// checks on the server; this file only collects choices. UMD: pure helpers are
-// exported for `node --test`, the browser gets window.FollowupAssign.
+// Assign mode for the follow-up board: per student, the previous day's progress (tick a
+// not-started task for 补做), next items and picked content, then one "检查并布置" for
+// everyone. Publishing goes through the daily desk's checks on the server; this file only
+// collects choices. UMD: pure helpers are exported for `node --test`, the browser gets
+// window.FollowupAssign.
 (function (root, factory) {
   'use strict';
   var api = factory();
@@ -12,6 +13,7 @@
   var API = '/api/followup/assign';
   var CATALOG = '/api/task-planner/catalog';
   var PLAN_CHUNK = 30;
+  var TONES = { done: 'done', partial: 'partial', open: 'partial', makeup: 'todo', redone: 'none' };
   var KINDS = [
     ['reading_passage', '阅读（单篇 Passage）'],
     ['listening_test', '听力（整套或 Section）'],
@@ -68,13 +70,12 @@
     return { key: 'a:' + student.student_id + ':' + JSON.stringify(form), action: 'new', student_id: student.student_id, student_name: student.name,
       form: form, minutes: minutes || 20, title: title, added: true };
   }
-  // "勾选全部建议": not-started makeup from the student's last assignment day plus every
-  // next item. Partly done tasks are listed for the assistant but never pre-selected.
+  // "勾选全部建议": the previous day's not-started tasks (补做) plus every next item.
   function suggestedPicks(students) {
     var out = [];
     (students || []).forEach(function (s) {
       if (s.error) return;
-      s.makeup.forEach(function (m) { if (m.suggested && !m.blocked) out.push(makeupPick(s, m)); });
+      s.previous.tasks.forEach(function (t) { if (t.can_makeup) out.push(makeupPick(s, t)); });
       s.next.forEach(function (n) { out.push(nextPick(s, n)); });
     });
     return out;
@@ -200,24 +201,19 @@
       var wrap = h('div', { className: 'fu-assign' });
       wrap.appendChild(h('p', { className: 'fu-assign-today' }, [h('strong', { text: state.date.slice(5) + ' 已有：' }),
         plan.today.length ? plan.today.map(function (t) { return t.title + '（' + t.label + '）'; }).join('；') : '还没有任务']));
-      var groups = [
-        group('补做', plan.makeup.map(function (m) {
-          var pick = makeupPick(plan, m);
-          return choice(pick, pick.title, m.blocked || [m.label, m.note].filter(Boolean).join('；'), Boolean(m.blocked));
-        }), '没做完的都列在这里，补不补由你决定；勾上会完整重做一次，原任务那天照样记“未完成”'),
-        group('下一份', plan.next.map(function (n) { return choice(nextPick(plan, n), n.kind_label + ' · ' + n.title, n.basis); })),
+      var prev = plan.previous;
+      var anyMakeup = prev.tasks.some(function (t) { return t.can_makeup; });
+      var prevItems = prev.tasks.map(function (t) {
+        if (t.can_makeup) return choice(makeupPick(plan, t), '补做「' + t.title + '」', t.label);
+        return h('li', { className: 'fu-prev-task' }, [h('span', { className: 'fu-dot fu-tone-' + (TONES[t.status] || 'none') }),
+          h('span', { text: t.title + ' · ' + t.label })]);
+      });
+      wrap.appendChild(h('div', { className: 'fu-assign-group' }, [h('strong', { text: '前一天（' + prev.date.slice(5) + '）' }),
+        anyMakeup ? h('small', { className: 'fu-muted', text: '没做的可以勾选补做：完整重做一次，原任务那天照样记“未完成”' }) : null,
+        prevItems.length ? h('ul', {}, prevItems) : h('p', { className: 'fu-muted', text: '没有任务' })]));
+      [group('下一份', plan.next.map(function (n) { return choice(nextPick(plan, n), n.kind_label + ' · ' + n.title, n.basis); })),
         group('自己加的', list().filter(function (p) { return p.added && p.student_id === plan.student_id; }).map(function (p) { return choice(p, p.title, '取消勾选即移除'); })),
-      ];
-      groups.forEach(function (g) { if (g) wrap.appendChild(g); });
-      var notes = [];
-      plan.open.forEach(function (p) { notes.push(p.date.slice(5) + '「' + p.title + '」还在作答时间内（截至次日03:00），先不处理'); });
-      if (plan.older_unfinished) notes.push('两周前还有 ' + plan.older_unfinished + ' 项没做完的任务，需要时到任务管理处理');
-      plan.skipped.forEach(function (text) { notes.push(text); });
-      if (!plan.makeup.length && !plan.next.length) {
-        notes.unshift(plan.today.length ? '这天已经有任务，没有新的建议；还要加可以点「＋ 选内容」或「＋ 自定义」'
-          : '没有可自动建议的内容（最近两周没有按教材顺序的练习），可点「＋ 选内容」或「＋ 自定义」');
-      }
-      if (notes.length) wrap.appendChild(h('ul', { className: 'fu-assign-notes' }, notes.map(function (t) { return h('li', { text: t }); })));
+      ].forEach(function (g) { if (g) wrap.appendChild(g); });
       wrap.appendChild(h('div', { className: 'fu-assign-actions' }, [
         h('button', { type: 'button', className: 'tp-button', text: '＋ 选内容', onclick: function () { openPicker(plan, 'reading_passage'); } }),
         h('button', { type: 'button', className: 'tp-button', text: '＋ 自定义', onclick: function () { openPicker(plan, 'custom'); } }),

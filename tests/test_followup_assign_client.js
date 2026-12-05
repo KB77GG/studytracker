@@ -43,14 +43,14 @@ test('custom tasks need a known category and short text', () => {
   assert.throws(() => assign.customForm('雅思-写作-逻辑链', 'x'.repeat(201)), /200/);
 });
 
-test('suggested picks: last-day makeup that is not blocked, plus every next item', () => {
+test('suggested picks: previous-day tasks that can be redone, plus every next item', () => {
   const plans = [
     Object.assign({}, student, {
-      makeup: [
-        { task_id: 1, date: '2026-11-30', title: 'P1', minutes: 25, suggested: true, blocked: '' },
-        { task_id: 2, date: '2026-11-28', title: 'P2', suggested: false, blocked: '' },
-        { task_id: 3, date: '2026-11-30', title: 'P3', suggested: true, blocked: '属于自动安排' },
-      ],
+      previous: { date: '2026-11-30', tasks: [
+        { task_id: 1, date: '2026-11-30', title: 'P1', minutes: 25, status: 'makeup', can_makeup: true },
+        { task_id: 2, date: '2026-11-30', title: 'P2', status: 'partial', can_makeup: false },
+        { task_id: 3, date: '2026-11-30', title: 'P3', status: 'makeup', can_makeup: false },
+      ] },
       next: [{ kind_label: '阅读', title: 'T3 P1', form: { source: 'reading', reading_test_id: 't3', reading_passage_number: 1 }, minutes: 20 }],
     }),
     { student_id: 8, error: '同名档案' },
