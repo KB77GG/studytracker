@@ -252,3 +252,22 @@ test('catalog info says how many rows were hidden as done', () => {
   assert.equal(assign.catalogInfo({ items: [], total: 0, hidden: 3 }, 0), '符合条件的 3 项都已做完，已隐藏；取消勾选「隐藏」可以看到');
   assert.equal(assign.catalogInfo({ items: [], total: 0, hidden: 0 }, 0), '没有找到可布置的练习，请换个关键词或类型');
 });
+
+test('复习: refused-as-assigned items can be re-sent with the desk repeat confirmation', () => {
+  const pick = assign.addedPick(student, { source: 'material', material_id: 'dictation-5', dictation_word_start: 1, dictation_word_end: 10 }, '词书 · 第1–10词', 20);
+  const refused = { status: 'error', message: '已经布置过；请核对已有任务/待发安排，不会自动重复添加' };
+  assert.equal(assign.repeatable(pick, refused), true);
+  assert.match(assign.resultText(pick, refused), /以前布置过。如果是复习，点「这是复习，重新布置」/);
+  assert.equal(assign.repeatable(pick, { status: 'error', message: '当天已有相同自定义任务' }), false);
+  assert.equal(assign.repeatable(assign.makeupPick(student, { task_id: 3, date: '2026-12-04', title: 'P1' }), refused), false);
+  assert.equal(assign.toRows([pick], '2026-12-05', {})[0].form.confirm_repeat, undefined);
+  assign.markRepeat(pick); assign.markRepeat(pick);
+  assert.equal(pick.title, '词书 · 第1–10词（复习）', 'marked once');
+  assert.equal(assign.repeatable(pick, refused), false);
+  const row = assign.toRows([pick], '2026-12-05', {})[0];
+  assert.deepEqual([row.form.confirm_repeat, row.form.force_reason, row.form.dictation_word_end], [true, assign.REPEAT_REASON, 10]);
+  assert.match(assign.resultText(pick, refused), /还没完成.*不能当复习再布置/);
+  assert.equal(assign.resultText(pick, { status: 'ok', title: '词书 · 第1–10词' }), '✓ 词书 · 第1–10词（复习）');
+  const finished = assign.addedPick(student, { source: 'reading', reading_test_id: 't', reading_passage_number: 1 }, 'P1', 20, true);
+  assert.equal(finished.repeat, true, '仍要加入 on a finished row is a 复习');
+});

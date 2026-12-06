@@ -162,6 +162,66 @@ class AssignPlanTest(AssignBase):
         }
         self.assertEqual(assign.check([row], self.staff_id, now=NOW)[0]["status"], "ok")
 
+    def test_review_of_finished_words_needs_explicit_repeat_and_is_audited(self):
+        from datetime import datetime
+
+        from models import VocabularyTaskSettlement
+
+        done = self.words(self.alpha, 1, 10, YESTERDAY)
+        self.words(self.alpha, 11, 20, YESTERDAY)  # assigned, never finished
+        db.session.add(
+            VocabularyTaskSettlement(
+                student_id=self.alpha.user_id,
+                task_id=done.id,
+                queue_token="synthetic-review",
+                result_json="{}",
+                settled_at=datetime(2026, 11, 30, 12, 0),
+            )
+        )
+        db.session.commit()
+
+        def row(start, end, repeat=False, draft="fu_review_draft_01"):
+            form = {
+                "source": "material",
+                "material_id": f"dictation-{self.book.id}",
+                "dictation_word_start": start,
+                "dictation_word_end": end,
+                "vocabulary_goal": "reading",
+                "dictation_mode": "audio_to_en",
+                "dictation_order": "sequence",
+            }
+            if repeat:  # what the table sends after 「这是复习，重新布置」
+                form.update(confirm_repeat=True, force_reason="复习已做完的内容（每日跟进表格）")
+            return {
+                "id": draft,
+                "action": "new",
+                "student_id": self.alpha.id,
+                "date": DAY.isoformat(),
+                "minutes": 20,
+                "form": form,
+            }
+
+        plain = assign.check([row(1, 10)], self.staff_id, now=NOW)[0]
+        self.assertEqual(plain["status"], "error")
+        self.assertIn("已经布置过", plain["message"])
+        unfinished = assign.check([row(11, 20, True)], self.staff_id, now=NOW)[0]
+        self.assertEqual(unfinished["status"], "error", "unfinished words still go through 补做")
+        self.assertIn("已经布置过", unfinished["message"])
+        review = row(1, 10, True)
+        checked = assign.check([review], self.staff_id, now=NOW)
+        self.assertEqual(checked[0]["status"], "ok", checked)
+        result = assign.publish(
+            [review], {review["id"]: checked[0]["fingerprint"]}, self.staff_id, now=NOW
+        )
+        self.assertEqual(result[0]["status"], "published", result)
+        new = db.session.get(Task, result[0]["task_id"])
+        self.assertEqual(
+            (new.dictation_word_start, new.dictation_word_end, new.date), (1, 10, DAY.isoformat())
+        )
+        audit = AuditLogEntry.query.filter_by(field="assignment_repeat", entity_id=new.id).one()
+        self.assertEqual(audit.metadata_payload["source_task_ids"], [done.id])
+        self.assertEqual(audit.metadata_payload["reason"], "复习已做完的内容（每日跟进表格）")
+
     def test_partly_done_task_gets_next_and_no_makeup(self):
         half = self.task(self.alpha, YESTERDAY, "pending", passage=1, test=3)
         half.actual_seconds = 300

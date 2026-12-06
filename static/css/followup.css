@@ -80,6 +80,7 @@
 .fu-range{width:76px;min-height:30px;padding:4px 6px}
 .fu-pick-label{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fu-mark{font-size:12px}.fu-mark-done{color:#2f7a57}.fu-mark-open{color:#a3521b}.fu-mark-part{color:#7b877e}
+.fu-repeat{margin-left:8px;min-height:26px;padding:2px 8px;font-size:12px}
 .fu-check-list{list-style:none;margin:0 0 8px;padding-left:4px;font-size:12px;line-height:1.7}
 #fuAssignDialogBody h3{margin:12px 0 4px;font-size:13px}
 @media(max-width:900px){.fu-top{grid-template-columns:1fr}.fu-tools{margin-left:0}}

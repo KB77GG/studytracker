@@ -12,6 +12,9 @@
   'use strict';
   var API = '/api/followup/assign';
   var PLAN_CHUNK = 30;
+  // Sent with an explicit 复习 choice; the desk then lets finished history be assigned again
+  // (unfinished or pending work still blocks) and writes its repeat audit.
+  var REPEAT_REASON = '复习已做完的内容（每日跟进表格）';
   var TONES = { done: 'done', partial: 'partial', open: 'partial', makeup: 'todo', redone: 'none' };
   var KINDS = [
     ['reading_passage', '阅读（单篇 Passage）'],
@@ -95,9 +98,25 @@
     return { key: 'n:' + student.student_id + ':' + JSON.stringify(item.form), action: 'new', student_id: student.student_id, student_name: student.name,
       form: item.form, minutes: item.minutes || 20, title: item.kind_label + ' · ' + item.title };
   }
-  function addedPick(student, form, title, minutes) {
-    return { key: 'a:' + student.student_id + ':' + JSON.stringify(form), action: 'new', student_id: student.student_id, student_name: student.name,
+  function addedPick(student, form, title, minutes, repeat) {
+    var pick = { key: 'a:' + student.student_id + ':' + JSON.stringify(form), action: 'new', student_id: student.student_id, student_name: student.name,
       form: form, minutes: minutes || 20, title: title, added: true };
+    return repeat ? markRepeat(pick) : pick;
+  }
+  function markRepeat(pick) {
+    if (!pick.repeat) { pick.repeat = true; pick.title += '（复习）'; }
+    return pick;
+  }
+  // A new item refused only because the content was assigned before can be offered as 复习.
+  function repeatable(pick, result) {
+    return pick.action === 'new' && !pick.repeat && result.status === 'error' && /已经布置过/.test(result.message || '');
+  }
+  function resultText(pick, result) {
+    if (result.status === 'ok') return '✓ ' + (result.title || pick.title) + (pick.action === 'makeup' ? '（补做，从头开始）' : '') + (pick.repeat && result.title ? '（复习）' : '');
+    if (result.status === 'done') return '· ' + pick.title + '：已经布置过，不会重复';
+    if (repeatable(pick, result)) return '✗ ' + pick.title + '：以前布置过。如果是复习，点「这是复习，重新布置」（只有已完成的部分能再布置）';
+    if (pick.repeat && /已经布置过/.test(result.message || '')) return '✗ ' + pick.title + '：以前布置的这部分还没完成（或在等批改），不能当复习再布置；请先补做，或只选已完成的部分';
+    return '✗ ' + pick.title + '：' + (result.message || '不能布置');
   }
   // "勾选全部建议": the previous day's not-started tasks (补做) plus every next item.
   function suggestedPicks(students) {
@@ -119,7 +138,7 @@
       if (!ids[p.key]) ids[p.key] = draftId(random);
       var row = { id: ids[p.key], action: p.action, student_id: p.student_id, date: date, minutes: p.minutes };
       if (p.action === 'makeup') row.source_task_id = p.source_task_id;
-      else row.form = p.form;
+      else row.form = p.repeat ? Object.assign({}, p.form, { confirm_repeat: true, force_reason: REPEAT_REASON }) : p.form;
       return row;
     });
   }
@@ -259,8 +278,8 @@
       type.value = kind;
       var body = h('div', { className: 'fu-picker' });
       var timer = null, revision = 0;
-      function add(form, title, minutes) {
-        var pick = addedPick(plan, form, title, minutes);
+      function add(form, title, minutes, repeat) {
+        var pick = addedPick(plan, form, title, minutes, repeat);
         state.picks.set(pick.key, pick);
         $('fuDrawer').close();
         ctx.notify('已给 ' + plan.name + ' 加入「' + title + '」，记得最后点底部「检查并布置」。');
@@ -349,7 +368,8 @@
         var button = h('button', { type: 'button', className: 'tp-button', text: item.done_full ? '仍要加入' : '加入' });
         var mark = markNode(item);
         if (current !== 'dictation' && current !== 'speaking') {
-          button.addEventListener('click', function () { add(formFromCatalog(current, item), item.label, item.planned_minutes || 20); });
+          // 仍要加入 on a finished row is an explicit 复习.
+          button.addEventListener('click', function () { add(formFromCatalog(current, item), item.label, item.planned_minutes || 20, item.done_full); });
           return h('li', {}, [h('span', { className: 'fu-pick-label' }, [h('span', { text: item.label }), mark]), button]);
         }
         var speaking = current === 'speaking', unit = speaking ? '句' : '词';
@@ -388,7 +408,7 @@
         state.checked = { rows: rows, results: data.rows, picks: picks };
         state.errors = {};
         drawCheck();
-        $('fuAssignDialog').showModal();
+        if (!$('fuAssignDialog').open) $('fuAssignDialog').showModal();
       } catch (error) {
         ctx.notify('检查没完成：' + error.message, true);
       } finally {
@@ -403,10 +423,12 @@
       checked.results.forEach(function (r, i) {
         var pick = checked.picks[i];
         if (!byStudent.has(pick.student_id)) byStudent.set(pick.student_id, { name: pick.student_name, lines: [] });
-        var line = r.status === 'ok' ? '✓ ' + (r.title || pick.title) + (pick.action === 'makeup' ? '（补做，从头开始）' : '')
-          : r.status === 'done' ? '· ' + pick.title + '：已经布置过，不会重复'
-            : '✗ ' + pick.title + '：' + (r.message || '不能布置');
-        byStudent.get(pick.student_id).lines.push(h('li', { className: r.status === 'error' ? 'fu-edit-error' : '', text: line }));
+        var li = h('li', { className: r.status === 'error' ? 'fu-edit-error' : '', text: resultText(pick, r) });
+        if (repeatable(pick, r)) {
+          li.appendChild(h('button', { type: 'button', className: 'tp-button fu-repeat', text: '这是复习，重新布置',
+            onclick: function () { markRepeat(pick); check(); } }));
+        }
+        byStudent.get(pick.student_id).lines.push(li);
       });
       var ok = checked.results.filter(function (r) { return r.status === 'ok'; }).length;
       var bad = checked.results.filter(function (r) { return r.status === 'error'; }).length;
@@ -463,6 +485,7 @@
 
   return {
     draftId: draftId, canAssign: canAssign, formFromCatalog: formFromCatalog, customForm: customForm, wordRange: wordRange, catalogInfo: catalogInfo,
+    markRepeat: markRepeat, repeatable: repeatable, resultText: resultText, REPEAT_REASON: REPEAT_REASON,
     makeupPick: makeupPick, nextPick: nextPick, addedPick: addedPick, suggestedPicks: suggestedPicks,
     summarize: summarize, toRows: toRows, settle: settle, create: create, CATEGORIES: CATEGORIES,
   };
