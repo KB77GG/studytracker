@@ -3,9 +3,10 @@
 ## 2026-12-06 — 表格「＋ 选内容」标出学生做过的内容（已推分支，未部署）
 
 - **问题**：用户反馈表格里「＋ 选内容」能拉出全部篇章，但不显示这名学生做没做过，助教没法判断能不能直接布置。
-- **改动**：新增只读 `services/followup_catalog.py` 和接口 `POST /api/followup/assign/catalog`（`api/followup.py`，staff_guard + CSRF，参数 student_id/kind/query/hide_done/limit）。每行标「做过：MM-DD 布置过 · 当前状态」（该生未取消的任务）或「MM-DD 模考做过（模考名）」（已交卷的模考科目）；题型练习、整套 Test 里单独做过的 Section、词书已布置的词序范围算「做过部分」。默认「隐藏这名学生整篇做过的」并提示隐藏几项，取消勾选显示且按钮为「仍要加入」；词汇不隐藏，起始词序接在已布置的最大词序之后。任务状态只给显示出来的 ≤30 行查（懒加载）。前端 `static/js/followup_assign.js` 不再调用 `/api/task-planner/catalog`，并忽略过期的搜索响应。
-- **边界**：只认系统里的任务和模考，学生在系统外做的看不到（页面上有一行说明）。纯只读，不写库，不改布置/补做/下一份规则。
-- **验证**：新增 `tests/test_followup_catalog.py` 9 项（任务/取消/他人、隐藏计数、模考 UTC→北京日期、题型部分、听力 Section 与整套不累加、词汇续接、条数上限、错误输入、路由鉴权 CSRF）已加入 CI 第 193 行；Node 新增 `wordRange` / `catalogInfo` 两项。CI 同款 task-planner 作业 Python 287、Node 97 全过；ruff/black 改动文件干净。合成沙箱浏览器：隐藏/显示、状态文字、词汇起始 21、另一学生无标记、控制台无错误。
+- **改动**：新增只读 `services/followup_catalog.py` 和接口 `POST /api/followup/assign/catalog`（`api/followup.py`，staff_guard + CSRF，参数 student_id/kind/query/hide_done/limit）。每行一个短标签：绿「做过 · MM-DD」（已完成/已提交，和表格“完成”同一规则；词汇=已结算；模考交卷写「模考」；多次写「等N次」）、橙「布置过 · MM-DD 未完成/进行中…」（布置了没做完，应补做）、灰「做过部分 · Section N / 题型练习」。默认「隐藏这名学生已做完的」只隐藏绿色整篇做完的并提示数量，取消勾选显示且按钮为「仍要加入」；词汇不隐藏，标签「已布置到第N词 · 最近没做完的一段」，起始词序接在已布置的最大词序之后。前端 `static/js/followup_assign.js` 不再调用 `/api/task-planner/catalog`，并忽略过期的搜索响应。
+- **用户澄清（12-06）**：“做过”指完成率达成，不是布置过；担心页面繁复。已按此改为“做完才算做过、只隐藏做完的、每行一个短标签”（第二个提交）。
+- **边界**：只认系统里的任务和模考，学生在系统外做的看不到（页面上有一行说明）。纯只读，不写库，不改布置/补做/下一份规则。已知：表格的「下一份」续排引擎不看模考，学生模考做过的篇章仍可能被建议为下一份（沙箱复现：模考做过 Test 3，阅读下一份建议 Test 3 Passage 1），未改，待用户决定。
+- **验证**：新增 `tests/test_followup_catalog.py` 9 项（做完/未完成/已提交/取消/他人、只隐藏做完的及计数、模考 UTC→北京日期、题型部分、听力 Section 与整套不累加且做完后整套为部分、词汇续接与结算、多次合并、错误输入、路由鉴权 CSRF）已加入 CI 第 193 行；Node 新增 `wordRange` / `catalogInfo` 两项。CI 同款 task-planner 作业 Python 287、Node 97 全过；ruff/black 改动文件干净。合成沙箱浏览器：隐藏只去掉已完成的、未完成的显示橙色标签、词汇起始 21、词汇「下一份」正常出现、另一学生无标记、控制台无错误。
 - **发布状态**：仅在 `claude/laughing-hypatia-s9j3rj` commit/push，**未合 main、未部署**；需用户明确授权后快进 main（触发后端部署）。只改后端与网页静态文件，不涉及小程序。
 - **下一步**：用户授权后合 main 部署，线上只读核对 `/api/followup/assign/catalog` 匿名 401、静态 JS/CSS 与分支一致；之后请助教试用，看标记是否够用。
 

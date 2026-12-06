@@ -61,8 +61,8 @@
     var shown = data.items.length, text = '共 ' + data.total + ' 项';
     if (data.total > shown) text += '，只显示前 ' + shown + ' 项，输入关键词缩小范围';
     if (!data.hidden) return text;
-    if (!data.total) return '符合条件的 ' + data.hidden + ' 项都做过，已隐藏；取消勾选「隐藏」可以看到';
-    return text + '（已隐藏 ' + data.hidden + ' 项做过的）';
+    if (!data.total) return '符合条件的 ' + data.hidden + ' 项都已做完，已隐藏；取消勾选「隐藏」可以看到';
+    return text + '（已隐藏 ' + data.hidden + ' 项做完的）';
   }
   function customForm(category, detail) {
     var text = String(detail || '').trim();
@@ -268,10 +268,10 @@
         var search = h('input', { type: 'search', className: 'fu-input', placeholder: '输入书名、Test 编号或关键词', autocomplete: 'off' });
         var hide = h('input', { type: 'checkbox' });
         hide.checked = state.hideDone !== false;
-        var hideLabel = h('label', { className: 'fu-check' }, [hide, ' 隐藏这名学生整篇做过的']);
+        var hideLabel = h('label', { className: 'fu-check' }, [hide, ' 隐藏这名学生已做完的']);
         var results = h('ul', { className: 'fu-pick' });
         var info = h('small', { className: 'fu-muted' });
-        var note = h('small', { className: 'fu-muted', text: '「做过」只按系统里布置过的任务和模考判断，学生在系统外做的看不到。' });
+        var note = h('small', { className: 'fu-muted', text: '「做过」= 已完成或已提交（和表格里的“完成”一样），只认系统里的任务和模考，系统外做的看不到。' });
         [search, h('div', { className: 'fu-pick-head' }, [hideLabel, info]), note, results].forEach(function (n) { body.appendChild(n); });
         var latest = 0;
         async function run() {
@@ -292,8 +292,8 @@
         search.focus();
       }
       function doneNode(item) {
-        if (!item.done || !item.done.length) return null;
-        return h('small', { className: item.done_full ? 'fu-done-mark' : 'fu-done-mark fu-done-part', text: (item.done_full ? '做过：' : '做过部分：') + item.done.join('；') });
+        if (!item.mark) return null;
+        return h('small', { className: 'fu-mark fu-mark-' + (item.mark_tone || 'open'), text: item.mark });
       }
       function resultNode(current, item) {
         var button = h('button', { type: 'button', className: 'tp-button', text: item.done_full ? '仍要加入' : '加入' });

@@ -3,7 +3,7 @@
 import json
 from datetime import datetime
 
-from models import MockExam, MockExamSession, Task, db
+from models import MockExam, MockExamSession, Task, VocabularyTaskSettlement, db
 from services import followup_catalog as catalog
 from services import task_planner as planner
 from tests.task_progress_support import NOW
@@ -57,29 +57,43 @@ class CatalogTest(FollowupFixture):
     def row(self, data, item_id):
         return next(row for row in data["items"] if str(row["id"]) == str(item_id))
 
-    def test_assigned_passage_is_marked_for_that_student_only(self):
+    def test_finished_passage_is_done_and_unfinished_is_only_assigned(self):
         self.task(self.alpha, YESTERDAY, "completed", test=2, passage=1)
-        self.task(self.alpha, YESTERDAY, "pending", test=2, passage=2).cancelled_at = datetime(
+        self.task(self.alpha, YESTERDAY, "pending", test=2, passage=2)
+        self.task(self.alpha, YESTERDAY, "pending", test=2, passage=3).cancelled_at = datetime(
             2026, 11, 30
         )
+        submitted = self.task(self.alpha, YESTERDAY, "pending", test=1, passage=1)
+        submitted.student_submitted = True
         db.session.commit()
         data = self.page("reading_passage")
         done = self.row(data, "ielts18_test2_reading:1")
-        self.assertTrue(done["done_full"])
-        self.assertEqual(len(done["done"]), 1)
-        self.assertTrue(done["done"][0].startswith("11-30 布置过 · "), done["done"])
-        self.assertEqual(self.row(data, "ielts18_test2_reading:2")["done"], [], "cancelled")
-        self.assertEqual(self.row(data, "ielts18_test2_reading:3")["done"], [])
+        self.assertEqual(
+            (done["mark"], done["mark_tone"], done["done_full"]), ("做过 · 11-30", "done", True)
+        )
+        open_ = self.row(data, "ielts18_test2_reading:2")
+        self.assertEqual(
+            (open_["mark"], open_["mark_tone"], open_["done_full"]),
+            ("布置过 · 11-30 未完成", "open", False),
+        )
+        self.assertEqual(self.row(data, "ielts18_test2_reading:3")["mark"], "", "cancelled")
+        waiting = self.row(data, "ielts18_test1_reading:1")
+        self.assertEqual(
+            (waiting["mark"], waiting["done_full"]), ("做过 · 11-30", True), "submitted"
+        )
         other = self.page("reading_passage", profile=self.beta)
-        self.assertEqual(self.row(other, "ielts18_test2_reading:1")["done"], [])
+        self.assertEqual(self.row(other, "ielts18_test2_reading:1")["mark"], "")
 
-    def test_hide_done_drops_fully_done_rows_and_counts_them(self):
-        self.task(self.alpha, YESTERDAY, "pending", test=2, passage=1)
+    def test_hide_done_drops_only_finished_rows_and_counts_them(self):
+        self.task(self.alpha, YESTERDAY, "completed", test=2, passage=1)
+        self.task(self.alpha, YESTERDAY, "pending", test=2, passage=2)
         shown = self.page("reading_passage")
         hidden = self.page("reading_passage", hide_done=True)
         self.assertEqual((shown["total"], shown["hidden"]), (8, 0))
         self.assertEqual((hidden["total"], hidden["hidden"]), (7, 1))
-        self.assertNotIn("ielts18_test2_reading:1", [row["id"] for row in hidden["items"]])
+        ids = [row["id"] for row in hidden["items"]]
+        self.assertNotIn("ielts18_test2_reading:1", ids)
+        self.assertIn("ielts18_test2_reading:2", ids, "assigned but unfinished stays")
         narrow = self.page("reading_passage", hide_done=True, query="test2", limit=1)
         self.assertEqual((narrow["total"], narrow["hidden"], len(narrow["items"])), (2, 1, 1))
 
@@ -105,10 +119,9 @@ class CatalogTest(FollowupFixture):
         data = self.page("reading_passage")
         for passage in (1, 2, 3):
             row = self.row(data, f"ielts18_test3_reading:{passage}")
-            self.assertEqual(row["done"], ["11-21 模考做过（十二月模考）"])
-            self.assertTrue(row["done_full"])
+            self.assertEqual((row["mark"], row["done_full"]), ("做过 · 11-21 模考", True))
         listening = self.page("listening_test")
-        self.assertEqual(self.row(listening, f"{LISTENING}:all")["done"], [], "not submitted")
+        self.assertEqual(self.row(listening, f"{LISTENING}:all")["mark"], "", "not submitted")
 
     def test_question_type_practice_is_partial_and_never_hidden(self):
         task = self.task(self.alpha, YESTERDAY, "completed", test=2, passage=3)
@@ -127,11 +140,13 @@ class CatalogTest(FollowupFixture):
         )
         db.session.commit()
         row = self.row(self.page("reading_passage", hide_done=True), "ielts18_test2_reading:3")
-        self.assertEqual(row["done"], ["11-30 题型练习做过其中部分题"])
-        self.assertFalse(row["done_full"])
+        self.assertEqual(
+            (row["mark"], row["mark_tone"], row["done_full"]),
+            ("做过部分 · 题型练习 11-30", "part", False),
+        )
 
     def test_listening_section_marks_section_and_whole_test_without_piling_up(self):
-        self.assign(
+        task = self.assign(
             self.alpha,
             "listening_test",
             {"test_id": LISTENING, "section_number": 2},
@@ -139,38 +154,43 @@ class CatalogTest(FollowupFixture):
             "listening-s2",
         )
         history = catalog.StudentHistory(self.alpha, NOW)
+        items, _extra = catalog.resources.catalog_items("listening_test", {"scope": "all"})
         for _ in range(2):  # the same history serves many rows; marks must not pile up
-            data = {"items": []}
-            items, _extra = catalog.resources.catalog_items("listening_test", {"scope": "all"})
-            data["items"] = [history.annotate("listening_test", row) for row in items]
+            data = {"items": [history.annotate("listening_test", row) for row in items]}
             section = self.row(data, f"{LISTENING}:2")
             whole = self.row(data, f"{LISTENING}:all")
-            self.assertTrue(section["done_full"])
-            self.assertEqual(len(section["done"]), 1)
-            self.assertFalse(whole["done_full"])
-            self.assertEqual(len(whole["done"]), 1)
-            self.assertTrue(whole["done"][0].startswith("Section 2：11-30 布置过"), whole)
-            self.assertEqual(self.row(data, f"{LISTENING}:1")["done"], [])
+            self.assertEqual(section["mark"], "布置过 · 11-30 未完成")
+            self.assertEqual(whole["mark"], "布置过 Section 2 · 11-30 未完成")
+            self.assertEqual(self.row(data, f"{LISTENING}:1")["mark"], "")
+        task.status = "completed"
+        db.session.commit()
+        data = self.page("listening_test", hide_done=True)
+        self.assertEqual(data["hidden"], 1, "only Section 2 is finished as a whole")
+        whole = self.row(data, f"{LISTENING}:all")
+        self.assertEqual((whole["mark"], whole["done_full"]), ("做过部分 · Section 2 11-30", False))
 
-    def test_dictation_shows_ranges_and_continues_after_the_furthest_word(self):
-        self.words_task(1, 30, YESTERDAY)
+    def test_dictation_tag_continues_after_the_furthest_word(self):
+        first = self.words_task(1, 30, YESTERDAY)
         self.words_task(31, 35, DAY)
         row = self.row(self.page("dictation", hide_done=True), self.book.id)
-        self.assertEqual(row["done"], ["12-01 布置过第31–35词", "11-30 布置过第1–30词"])
-        self.assertEqual((row["next_word"], row["done_full"]), (36, False))
-        self.words_task(36, 40, DAY, key="rest")
-        row = self.row(self.page("dictation", hide_done=True), self.book.id)
-        self.assertEqual((row["next_word"], row["done_full"]), (None, True))
+        self.assertEqual(row["mark"], "已布置到第35词 · 12-01 第31–35词未完成")
+        self.assertEqual(
+            (row["mark_tone"], row["next_word"], row["done_full"]), ("open", 36, False)
+        )
+        rest = self.words_task(36, 40, DAY, key="rest")
+        for task in (first, rest):
+            self.settle(task)
+        row = self.row(self.page("dictation"), self.book.id)
+        self.assertEqual(row["mark"], "整本已布置完 · 12-01 第31–35词未完成")
+        self.assertEqual((row["next_word"], row["done_full"]), (None, False))
         fresh = self.row(self.page("dictation"), self.next_book.id)
-        self.assertEqual((fresh["done"], fresh["next_word"]), ([], None))
+        self.assertEqual((fresh["mark"], fresh["next_word"]), ("", None))
 
-    def test_many_assignments_are_capped(self):
+    def test_repeated_finishes_are_counted_in_one_tag(self):
         for day in range(20, 26):
             self.task(self.alpha, YESTERDAY.replace(day=day), "completed", test=1, passage=1)
         row = self.row(self.page("reading_passage"), "ielts18_test1_reading:1")
-        self.assertEqual(len(row["done"]), catalog.MAX_MARKS + 1)
-        self.assertTrue(row["done"][0].startswith("11-25"))
-        self.assertEqual(row["done"][-1], "等共 6 次")
+        self.assertEqual(row["mark"], "做过 · 11-25 等6次")
 
     def test_rejects_bad_input(self):
         with self.assertRaises(ValueError):
@@ -197,6 +217,18 @@ class CatalogTest(FollowupFixture):
         data = self.client.post(url, json=body, headers={"X-CSRF-Token": token}).get_json()
         self.assertTrue(data["ok"], data)
         self.assertEqual(data["total"], 8)
+
+    def settle(self, task):
+        db.session.add(
+            VocabularyTaskSettlement(
+                student_id=self.alpha.user_id,
+                task_id=task.id,
+                queue_token=f"synthetic-{task.id}",
+                result_json="{}",
+                settled_at=datetime(2026, 12, 1, 2, 0),
+            )
+        )
+        db.session.commit()
 
     def words_task(self, start, end, day, key=None):
         return self.assign(

@@ -1,8 +1,10 @@
-"""Picker rows for the follow-up board, marked with what this student already did.
+"""Picker rows for the follow-up board, tagged with what this student already did.
 
-Sources are the student's own records in this system: assigned tasks (any status but
-cancelled, with their current state) and submitted mock-exam sections. Work done
-outside the system cannot be known. Read only.
+"做过" means finished the way the board counts it: completed, or submitted and waiting
+for grading (vocabulary: settled), or a submitted mock-exam section. Assigned but not
+finished is tagged separately and never hidden. Sources are this system's tasks
+(cancelled ones excluded) and mock exams; work done outside the system cannot be known.
+Read only. Each row gets one short tag.
 """
 
 from __future__ import annotations
@@ -16,21 +18,18 @@ from models import MockExam, MockExamSession, Task, db
 from services import task_daily_desk as desk
 from services import task_planner as planner
 from services import task_planner_resources as resources
+from services.followup_board import DONE
 from services.task_date_gate import beijing_now
 from services.task_planner_history import HistoryIndex
 
-MAX_MARKS = 3
-
 
 class Mark(NamedTuple):
-    """One past occurrence. For an assigned task `text` is empty and the status is looked
-    up only for rows actually shown (a few queries per task)."""
+    """One past occurrence of a row's content."""
 
     day: str
-    text: str
-    full: bool = True
-    task: Task | None = None
-    prefix: str = ""
+    whole: bool = True  # covers the whole row, not only some questions or one Section
+    task: Task | None = None  # None: a submitted mock-exam section
+    note: str = ""
 
 
 def _snapshot(task):
@@ -48,7 +47,7 @@ class StudentHistory:
     def __init__(self, profile, now=None):
         self.year = beijing_now(now).date().isoformat()[:4]
         self.canon = HistoryIndex()
-        self.profile, self.labels = profile, {}
+        self.profile, self.states = profile, {}
         self.marks = defaultdict(list)
         self.words = defaultdict(list)
         tasks = Task.query.filter_by(student_name=profile.full_name).all()
@@ -57,35 +56,43 @@ class StudentHistory:
                 continue
             self._task(task)
         self._mocks(profile)
-        for rows in self.marks.values():
-            rows.sort(key=lambda row: row[0], reverse=True)
 
     def _day(self, iso):
         return iso[5:] if iso[:4] == self.year else iso
 
-    def _add(self, key, day, text, full=True, task=None):
-        self.marks[key].append(Mark(day, text, full, task))
+    def _state(self, task):
+        """(finished, label); looked up lazily, a few queries per task."""
+        if task.id not in self.states:
+            state, label = desk.workflow(task, self.profile)
+            self.states[task.id] = (state in DONE, label)
+        return self.states[task.id]
+
+    def _done(self, mark):
+        return mark.task is None or self._state(mark.task)[0]
 
     def _task(self, task):
-        day = task.date
         if task.grading_mode == "question_type_practice":
             for row in self.canon._task_coverage(task):
                 key = (row["subject"], row["test_id"], row.get("unit_number"))
-                self._add(key, day, f"{self._day(day)} 题型练习做过其中部分题", full=False)
+                self.marks[key].append(Mark(task.date, False, task, "题型练习"))
         elif task.reading_test_id:
             test = self.canon._canonical_id("reading", task.reading_test_id)
-            self._add(("reading", test, task.reading_passage_number), day, "", task=task)
+            self.marks[("reading", test, task.reading_passage_number)].append(
+                Mark(task.date, task=task)
+            )
         elif task.listening_exercise_id and task.listening_resource_type == "cambridge_test":
             test = self.canon._canonical_id("listening", task.listening_exercise_id)
             section = _snapshot(task).get("listening_section_number")
             key = ("listening", test, int(section) if section else None)
-            self._add(key, day, "", task=task)
+            self.marks[key].append(Mark(task.date, task=task))
         elif task.listening_exercise_id:
             exercise = self.canon._canonical_id("intensive", task.listening_exercise_id)
-            self._add(("intensive", exercise, None), day, "", task=task)
+            self.marks[("intensive", exercise, None)].append(Mark(task.date, task=task))
         elif task.dictation_book_id and task.dictation_word_end:
             start = task.dictation_word_start or 1
-            self.words[task.dictation_book_id].append((day, start, task.dictation_word_end))
+            self.words[task.dictation_book_id].append(
+                (task.date, start, task.dictation_word_end, task)
+            )
 
     def _mocks(self, profile):
         rows = (
@@ -107,7 +114,7 @@ class StudentHistory:
                 if test and submitted:
                     day = (submitted + timedelta(hours=8)).date().isoformat()
                     key = (subject, self.canon._canonical_id(subject, test), None)
-                    self._add(key, day, f"{self._day(day)} 模考做过（{exam.name}）")
+                    self.marks[key].append(Mark(day, note="模考"))
 
     def row_marks(self, kind, item):
         """Marks for one picker row, newest first."""
@@ -125,48 +132,63 @@ class StudentHistory:
             if section is None:  # a whole test: sections done on their own are partial
                 for number in range(1, 5):
                     for mark in self.marks.get(("listening", test, number), []):
-                        marks.append(mark._replace(full=False, prefix=f"Section {number}："))
+                        marks.append(mark._replace(whole=False, note=f"Section {number}"))
         elif kind == "intensive":
             exercise = self.canon._canonical_id("intensive", str(sel.get("exercise_id") or ""))
             marks += self.marks.get(("intensive", exercise, None), [])
         return sorted(marks, key=lambda mark: mark.day, reverse=True)
 
+    def finished(self, marks):
+        """Whole content finished at least once: hidden by 隐藏已做完的."""
+        return any(mark.whole and self._done(mark) for mark in marks)
+
     def annotate(self, kind, item, marks=None):
-        """The item plus `done` (texts, newest first) and `done_full` (whole content)."""
+        """The item plus one short `mark`, its `mark_tone` and `done_full`."""
         if kind == "dictation":
             return self._words(item)
         marks = self.row_marks(kind, item) if marks is None else marks
-        return dict(item, done=_texts(map(self._text, marks)), done_full=_full(marks))
+        whole_done = [m for m in marks if m.whole and self._done(m)]
+        text, tone = "", ""
+        if whole_done:
+            latest = whole_done[0]
+            text, tone = f"做过 · {self._day(latest.day)}", "done"
+            if latest.note:
+                text += f" {latest.note}"
+            if len(whole_done) > 1:
+                text += f" 等{len(whole_done)}次"
+        else:
+            for whole, done in ((True, False), (False, True), (False, False)):
+                found = next((m for m in marks if m.whole == whole and self._done(m) == done), None)
+                if found:
+                    text, tone = self._other(found, done), "part" if done else "open"
+                    break
+        return dict(item, mark=text, mark_tone=tone, done_full=bool(whole_done))
 
-    def _text(self, mark):
-        if mark.task is None:
-            return mark.prefix + mark.text
-        if mark.task.id not in self.labels:
-            self.labels[mark.task.id] = desk.workflow(mark.task, self.profile)[1]
-        return f"{mark.prefix}{self._day(mark.day)} 布置过 · {self.labels[mark.task.id]}"
+    def _other(self, mark, done):
+        note = f" {mark.note}" if mark.note else ""
+        if done:
+            return f"做过部分 ·{note} {self._day(mark.day)}"
+        return f"布置过{note} · {self._day(mark.day)} {self._state(mark.task)[1]}"
 
     def _words(self, item):
-        ranges = sorted(self.words.get(item.get("id"), []), reverse=True)
+        ranges = sorted(self.words.get(item.get("id"), []), key=lambda r: r[0], reverse=True)
         last = int(item.get("last_sequence") or 0)
-        covered = max((end for _day, _start, end in ranges), default=0)
-        texts = [f"{self._day(day)} 布置过第{start}–{end}词" for day, start, end in ranges]
+        covered = max((end for _day, _start, end, _task in ranges), default=0)
+        text, tone = "", ""
+        if ranges:
+            text = "整本已布置完" if covered >= last else f"已布置到第{covered}词"
+            unfinished = [r for r in ranges if not self._state(r[3])[0]]
+            tone = "open" if unfinished else "done"
+            if unfinished:
+                day, start, end, _task = unfinished[0]
+                text += f" · {self._day(day)} 第{start}–{end}词未完成"
         return dict(
             item,
-            done=_texts(texts),
-            done_full=bool(ranges) and covered >= last,
+            mark=text,
+            mark_tone=tone,
+            done_full=bool(ranges) and covered >= last and tone == "done",
             next_word=covered + 1 if ranges and covered < last else None,
         )
-
-
-def _full(marks):
-    return any(mark.full for mark in marks)
-
-
-def _texts(texts):
-    texts = list(dict.fromkeys(texts))
-    if len(texts) > MAX_MARKS:
-        return texts[:MAX_MARKS] + [f"等共 {len(texts)} 次"]
-    return texts
 
 
 def page(data, actor_id, now=None):
@@ -193,7 +215,7 @@ def page(data, actor_id, now=None):
     marked = [(row, history.row_marks(kind, row)) for row in items]
     hidden = 0
     if data.get("hide_done"):
-        kept = [(row, marks) for row, marks in marked if not _full(marks)]
+        kept = [(row, marks) for row, marks in marked if not history.finished(marks)]
         hidden, marked = len(marked) - len(kept), kept
     return {
         "items": [history.annotate(kind, row, marks) for row, marks in marked[:limit]],

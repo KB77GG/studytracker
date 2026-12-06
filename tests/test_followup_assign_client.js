@@ -95,6 +95,6 @@ test('word range continues after the words already assigned', () => {
 
 test('catalog info says how many rows were hidden as done', () => {
   assert.equal(assign.catalogInfo({ items: [1, 2], total: 2, hidden: 0 }), '共 2 项');
-  assert.equal(assign.catalogInfo({ items: [1], total: 5, hidden: 3 }), '共 5 项，只显示前 1 项，输入关键词缩小范围（已隐藏 3 项做过的）');
-  assert.equal(assign.catalogInfo({ items: [], total: 0, hidden: 3 }), '符合条件的 3 项都做过，已隐藏；取消勾选「隐藏」可以看到');
+  assert.equal(assign.catalogInfo({ items: [1], total: 5, hidden: 3 }), '共 5 项，只显示前 1 项，输入关键词缩小范围（已隐藏 3 项做完的）');
+  assert.equal(assign.catalogInfo({ items: [], total: 0, hidden: 3 }), '符合条件的 3 项都已做完，已隐藏；取消勾选「隐藏」可以看到');
 });
