@@ -8,8 +8,9 @@ the database for every candidate word or question group.
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 
-from models import Task
+from models import MockExam, MockExamSession, Task, db
 from models_task_planner import TaskPlannerEntry
 from services import task_planner_resources as resources
 from services.task_assignment_duplicates import (
@@ -25,6 +26,22 @@ def _json(value):
         return result if isinstance(result, dict) else {}
     except (ValueError, TypeError):
         return {}
+
+
+def submitted_mock_sections(profile):
+    """(subject, test id, Beijing date, exam name) for each mock-exam section submitted."""
+    rows = (db.session.query(MockExamSession, MockExam)
+            .join(MockExam, MockExam.id == MockExamSession.exam_id)
+            .filter(db.or_(MockExamSession.student_profile_id == profile.id,
+                           MockExamSession.student_name == profile.full_name))
+            .all())
+    sections = []
+    for session, exam in rows:
+        for subject, test_id, submitted in (("listening", exam.listening_test_id, session.listening_submitted_at),
+                                            ("reading", exam.reading_test_id, session.reading_submitted_at)):
+            if test_id and submitted:  # stored as naive UTC
+                sections.append((subject, test_id, (submitted + timedelta(hours=8)).date().isoformat(), exam.name))
+    return sections
 
 
 class HistoryIndex:
@@ -48,6 +65,13 @@ class HistoryIndex:
         ).all():
             if entry.id not in excluded:
                 self.reserve(_json(entry.prepared_json), "已确认的待布置内容")
+
+    def add_mock_exams(self, profile):
+        """Count submitted mock-exam tests as done. Used for next-item suggestions only;
+        explicit assignment checks keep their own rules, so staff can still assign one."""
+        for subject, test_id, _day, _name in submitted_mock_sections(profile):
+            coverage = self._coverage([{"subject": subject, "test_id": test_id, "unit_number": None, "whole": True}])
+            self.records.append(({"kind": "mock_exam", "certain": False}, coverage, "模考做过"))
 
     def _canonical_id(self, subject, value):
         key = (subject, value)

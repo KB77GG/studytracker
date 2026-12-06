@@ -179,6 +179,7 @@ class _StudentState:
     def __init__(self, profile, taken, seqs, vocab, index):
         self.profile, self.seqs, self.vocab = profile, seqs, vocab
         self.history = HistoryIndex(profile)
+        self.history.add_mock_exams(profile)  # suggestions skip tests done in a mock exam
         self.tasks = sorted((task for task in Task.query.filter_by(student_name=profile.full_name).all()
                              if not task.cancelled_at and task.status != Task.STATUS_CANCELLED),
                             key=lambda task: (str(task.date or ""), task.id), reverse=True)

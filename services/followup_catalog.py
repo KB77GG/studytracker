@@ -11,16 +11,15 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from datetime import timedelta
 from typing import NamedTuple
 
-from models import MockExam, MockExamSession, Task, db
+from models import Task
 from services import task_daily_desk as desk
 from services import task_planner as planner
 from services import task_planner_resources as resources
 from services.followup_board import DONE
 from services.task_date_gate import beijing_now
-from services.task_planner_history import HistoryIndex
+from services.task_planner_history import HistoryIndex, submitted_mock_sections
 
 
 class Mark(NamedTuple):
@@ -95,26 +94,9 @@ class StudentHistory:
             )
 
     def _mocks(self, profile):
-        rows = (
-            db.session.query(MockExamSession, MockExam)
-            .join(MockExam, MockExam.id == MockExamSession.exam_id)
-            .filter(
-                db.or_(
-                    MockExamSession.student_profile_id == profile.id,
-                    MockExamSession.student_name == profile.full_name,
-                )
-            )
-            .all()
-        )
-        for session, exam in rows:
-            for subject, test, submitted in (
-                ("listening", exam.listening_test_id, session.listening_submitted_at),
-                ("reading", exam.reading_test_id, session.reading_submitted_at),
-            ):
-                if test and submitted:
-                    day = (submitted + timedelta(hours=8)).date().isoformat()
-                    key = (subject, self.canon._canonical_id(subject, test), None)
-                    self.marks[key].append(Mark(day, note="模考"))
+        for subject, test_id, day, _name in submitted_mock_sections(profile):
+            key = (subject, self.canon._canonical_id(subject, test_id), None)
+            self.marks[key].append(Mark(day, note="模考"))
 
     def row_marks(self, kind, item):
         """Marks for one picker row, newest first."""

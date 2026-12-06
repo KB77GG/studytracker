@@ -121,6 +121,47 @@ class AssignPlanTest(AssignBase):
         self.assertEqual(result["next"][0]["form"]["reading_test_id"], "ielts18_test3_reading")
         self.assertEqual(result["next"][0]["form"]["reading_passage_number"], 1)
 
+    def test_next_skips_a_test_done_in_a_mock_exam_but_it_can_still_be_assigned(self):
+        from datetime import datetime
+
+        from models import MockExam, MockExamSession
+
+        self.task(self.alpha, YESTERDAY, "completed", passage=2, test=1)
+        nxt = self.plan()["next"][0]["form"]
+        self.assertEqual(nxt["reading_test_id"], "ielts18_test2_reading")
+        exam = MockExam(
+            name="合成模考",
+            listening_test_id="ielts18_test2",
+            reading_test_id="ielts18_test2_reading",
+            pincode="0000",
+        )
+        db.session.add(exam)
+        db.session.flush()
+        db.session.add(
+            MockExamSession(
+                exam_id=exam.id,
+                student_name=self.alpha.full_name,
+                student_profile_id=self.alpha.id,
+                access_token="synthetic-mock-token",
+                reading_submitted_at=datetime(2026, 11, 20, 3, 0),
+            )
+        )
+        db.session.commit()
+        skipped = self.plan()["next"][0]["form"]
+        self.assertEqual(
+            (skipped["reading_test_id"], skipped["reading_passage_number"]),
+            ("ielts18_test3_reading", 1),
+        )
+        row = {
+            "id": "fu_mock_draft_001",
+            "action": "new",
+            "student_id": self.alpha.id,
+            "date": DAY.isoformat(),
+            "minutes": 20,
+            "form": nxt,
+        }
+        self.assertEqual(assign.check([row], self.staff_id, now=NOW)[0]["status"], "ok")
+
     def test_partly_done_task_gets_next_and_no_makeup(self):
         half = self.task(self.alpha, YESTERDAY, "pending", passage=1, test=3)
         half.actual_seconds = 300
