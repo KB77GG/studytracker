@@ -85,3 +85,16 @@ test('rows keep stable draft ids; settle removes done items and keeps failures',
   assert.equal(outcome.errors[added.key], '当天已有相同自定义任务');
   assert.deepEqual(Object.keys(ids), [added.key]);
 });
+
+test('word range continues after the words already assigned', () => {
+  const book = { first_sequence: 1, last_sequence: 40 };
+  assert.deepEqual(assign.wordRange(book), { first: 1, last: 40, start: 1, end: 30 });
+  assert.deepEqual(assign.wordRange(Object.assign({ next_word: 31 }, book)), { first: 1, last: 40, start: 31, end: 40 });
+  assert.deepEqual(assign.wordRange(Object.assign({ next_word: 99 }, book)), { first: 1, last: 40, start: 1, end: 30 }, 'out of range falls back');
+});
+
+test('catalog info says how many rows were hidden as done', () => {
+  assert.equal(assign.catalogInfo({ items: [1, 2], total: 2, hidden: 0 }), '共 2 项');
+  assert.equal(assign.catalogInfo({ items: [1], total: 5, hidden: 3 }), '共 5 项，只显示前 1 项，输入关键词缩小范围（已隐藏 3 项做过的）');
+  assert.equal(assign.catalogInfo({ items: [], total: 0, hidden: 3 }), '符合条件的 3 项都做过，已隐藏；取消勾选「隐藏」可以看到');
+});

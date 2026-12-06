@@ -10,6 +10,7 @@ from flask_login import current_user
 from api.task_planner import invalid_input, planner_error, staff_guard
 from services import followup_assign as assign
 from services import followup_board as board
+from services import followup_catalog
 from services import followup_import as importer
 from services import task_batch_directory as directory
 from services import task_planner as planner
@@ -143,6 +144,11 @@ def assign_plan():
     return jsonify(
         ok=True, **assign.plan(data.get("student_ids"), current_user.id, data.get("date"))
     )
+
+
+@followup_bp.post("/api/followup/assign/catalog")
+def assign_catalog():
+    return jsonify(ok=True, **followup_catalog.page(_body(), current_user.id))
 
 
 @followup_bp.post("/api/followup/assign/preview")

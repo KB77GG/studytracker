@@ -46,6 +46,7 @@
    - **前一天（x-x）**：只显示前一天的任务和完成情况（已完成 / 做了一部分（完成约 x%，用时 y 分钟）/ 没做 / 还能继续做 / 已补做 / 老师退回需补做）。**完全没做**的（以及老师退回的）前面有勾选框，勾上会在这天布置一份完整的新任务，从头做；原任务那天照样记“未完成”，原答案和成绩保留。
    - **下一份**：最近两周按教材顺序在做的每条线（阅读单篇、剑桥听力整套/Section、精听、词汇书），接着最新一份往下的下一份，已布置过的内容自动跳过。
    - **自己加的**：用「＋ 选内容」（阅读 / 听力 / 精听 / 词汇，可搜索；词汇填词序范围）或「＋ 自定义」（选类别、写内容）加的。
+     「＋ 选内容」里每一项会标出**这名学生做过没有**：橙色「做过：11-04 布置过 · 已完成」（布置日期 + 现在的状态）、「模考做过（模考名）」；只做过其中几题的题型练习、整套 Test 里单独做过的 Section、词书里已布置过的词序范围显示「做过部分：…」。默认勾选「隐藏这名学生整篇做过的」，整篇做过的不列出（会提示隐藏了几项），取消勾选可以看到，按钮变成「仍要加入」。词汇的起始词序自动接在已布置过的最后一个词之后。**只认系统里布置过的任务（取消的不算）和模考**，学生在系统外做的看不到。
 2. 规则（2026-12-05 与用户确认，刻意保持简单）：
    - 只看前一天。更早没做完的不在这里堆积，需要时切换日期或到任务管理查看、处理。
    - 完全没做 → 可以补做；做了一部分（有任何用时或完成记录）→ 不补做，下一份照常排。
@@ -100,7 +101,7 @@
 - 接口：`api/followup.py` 蓝图，`/api/followup/{board,students,profile,day,roster,routine,routine/check,history/<id>,import/preview,import/commit}`；写接口走 `task_planner_csrf`。
 - 任务完成判定复用 `services.task_daily_desk.workflow`，与任务管理一致；北京日期用 `task_date_gate`。
 - 前端：`templates/followup.html`、`static/js/followup.js`（UMD，纯函数可 `node --test`）、`static/css/followup.css`。编辑中或弹窗打开时暂停轮询。
-- 布置任务：`services/followup_assign.py`。`plan` 每人返回 `today`、`previous`（布置日前一天的任务，`status` 为 done/partial/makeup/open/redone，`can_makeup` 只给完全没做或老师退回、且不属于自动安排的）和 `next`；“做了一部分”= 进行中，或有任何用时/完成率记录，用时取任务与 PlanItem 两处的较大值（小程序计时可能只汇总到 PlanItem）。续排复用 `services/task_daily_suggestions.py` 的 `line_of` / `next_form`（与今日处理「建议下一份」同一引擎）。`check` / `publish` 只接受补做与新任务、学生须在跟进名单、日期为今天至 7 天内，然后调用 `task_daily_desk.preview` / `commit`，校验、幂等键、审计与今日处理完全一致；成功后写 `followup_log`（field=`assign`）。接口 `/api/followup/assign/{plan,preview,commit}`，选内容用 `/api/task-planner/catalog`。前端 `static/js/followup_assign.js`（UMD）。
+- 布置任务：`services/followup_assign.py`。`plan` 每人返回 `today`、`previous`（布置日前一天的任务，`status` 为 done/partial/makeup/open/redone，`can_makeup` 只给完全没做或老师退回、且不属于自动安排的）和 `next`；“做了一部分”= 进行中，或有任何用时/完成率记录，用时取任务与 PlanItem 两处的较大值（小程序计时可能只汇总到 PlanItem）。续排复用 `services/task_daily_suggestions.py` 的 `line_of` / `next_form`（与今日处理「建议下一份」同一引擎）。`check` / `publish` 只接受补做与新任务、学生须在跟进名单、日期为今天至 7 天内，然后调用 `task_daily_desk.preview` / `commit`，校验、幂等键、审计与今日处理完全一致；成功后写 `followup_log`（field=`assign`）。接口 `/api/followup/assign/{plan,catalog,preview,commit}`。选内容 `catalog`（`services/followup_catalog.py`，只读）：按学生给目录行加 `done`（最多 3 条，新的在前）/`done_full`，来源为该生未取消的任务（阅读/听力按规范化 Test ID + Passage/Section，题型练习按 coverage 只算部分）与已交卷的模考科目（UTC 转北京日期）；`hide_done` 去掉 `done_full` 行并返回 `hidden`；词汇不隐藏，返回 `next_word` = 已布置最大词序 + 1。前端 `static/js/followup_assign.js`（UMD）。
 - 看板本身不发通知；除「布置任务」新建任务外，不改任务、不写学生数据；只读排课与口语练习记录。布置不发微信提醒（与今日处理相同）。
 - 测试：`python -m unittest tests.test_followup tests.test_followup_assign`、`node --test tests/test_followup_client.js tests/test_followup_assign_client.js`（均已加入 CI task-planner 作业）。
 

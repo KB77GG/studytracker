@@ -11,7 +11,6 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   var API = '/api/followup/assign';
-  var CATALOG = '/api/task-planner/catalog';
   var PLAN_CHUNK = 30;
   var TONES = { done: 'done', partial: 'partial', open: 'partial', makeup: 'todo', redone: 'none' };
   var KINDS = [
@@ -50,6 +49,20 @@
         vocabulary_goal: sel.vocabulary_goal || 'reading', dictation_mode: sel.dictation_mode || 'audio_to_en', dictation_order: sel.dictation_order || 'sequence' };
     }
     throw new Error('暂不支持这类内容');
+  }
+  // Default word range for a book: continue after the furthest word already assigned.
+  function wordRange(item) {
+    var first = Number(item.first_sequence || 1), last = Number(item.last_sequence || first);
+    var start = Number(item.next_word) || first;
+    if (start < first || start > last) start = first;
+    return { first: first, last: last, start: start, end: Math.min(start + 29, last) };
+  }
+  function catalogInfo(data) {
+    var shown = data.items.length, text = '共 ' + data.total + ' 项';
+    if (data.total > shown) text += '，只显示前 ' + shown + ' 项，输入关键词缩小范围';
+    if (!data.hidden) return text;
+    if (!data.total) return '符合条件的 ' + data.hidden + ' 项都做过，已隐藏；取消勾选「隐藏」可以看到';
+    return text + '（已隐藏 ' + data.hidden + ' 项做过的）';
   }
   function customForm(category, detail) {
     var text = String(detail || '').trim();
@@ -253,35 +266,45 @@
       function drawCatalog() {
         body.textContent = '';
         var search = h('input', { type: 'search', className: 'fu-input', placeholder: '输入书名、Test 编号或关键词', autocomplete: 'off' });
+        var hide = h('input', { type: 'checkbox' });
+        hide.checked = state.hideDone !== false;
+        var hideLabel = h('label', { className: 'fu-check' }, [hide, ' 隐藏这名学生整篇做过的']);
         var results = h('ul', { className: 'fu-pick' });
         var info = h('small', { className: 'fu-muted' });
-        body.appendChild(search);
-        body.appendChild(info);
-        body.appendChild(results);
+        var note = h('small', { className: 'fu-muted', text: '「做过」只按系统里布置过的任务和模考判断，学生在系统外做的看不到。' });
+        [search, h('div', { className: 'fu-pick-head' }, [hideLabel, info]), note, results].forEach(function (n) { body.appendChild(n); });
+        var latest = 0;
         async function run() {
-          var current = type.value;
+          var current = type.value, mine = ++latest;
           info.textContent = '正在搜索…';
           try {
-            var data = await ctx.request(CATALOG + '?kind=' + encodeURIComponent(current) + '&limit=30&scope=all&query=' + encodeURIComponent(search.value.trim()));
-            if (type.value !== current) return;
+            var data = await ctx.request(API + '/catalog', { student_id: plan.student_id, kind: current, query: search.value.trim(), hide_done: hide.checked, limit: 30 });
+            if (mine !== latest || type.value !== current) return;
             results.textContent = '';
-            info.textContent = data.total > data.items.length ? '共 ' + data.total + ' 项，只显示前 ' + data.items.length + ' 项，输入关键词缩小范围' : '共 ' + data.total + ' 项';
+            info.textContent = catalogInfo(data);
             data.items.forEach(function (item) { results.appendChild(resultNode(current, item)); });
           } catch (error) { info.textContent = error.message; }
         }
         search.addEventListener('input', function () { win.clearTimeout(timer); timer = win.setTimeout(run, 250); });
+        hide.addEventListener('change', function () { state.hideDone = hide.checked; run(); });
+        hideLabel.hidden = type.value === 'dictation';
         run();
         search.focus();
       }
+      function doneNode(item) {
+        if (!item.done || !item.done.length) return null;
+        return h('small', { className: item.done_full ? 'fu-done-mark' : 'fu-done-mark fu-done-part', text: (item.done_full ? '做过：' : '做过部分：') + item.done.join('；') });
+      }
       function resultNode(current, item) {
-        var button = h('button', { type: 'button', className: 'tp-button', text: '加入' });
+        var button = h('button', { type: 'button', className: 'tp-button', text: item.done_full ? '仍要加入' : '加入' });
+        var mark = doneNode(item);
         if (current !== 'dictation') {
           button.addEventListener('click', function () { add(formFromCatalog(current, item), item.label, 20); });
-          return h('li', {}, [h('span', { text: item.label }), button]);
+          return h('li', {}, [h('span', { className: 'fu-pick-label' }, [h('span', { text: item.label }), mark]), button]);
         }
-        var first = Number(item.first_sequence || 1), last = Number(item.last_sequence || first);
-        var from = h('input', { type: 'number', className: 'fu-input fu-range', min: String(first), max: String(last), value: String(first) });
-        var to = h('input', { type: 'number', className: 'fu-input fu-range', min: String(first), max: String(last), value: String(Math.min(first + 29, last)) });
+        var range = wordRange(item);
+        var from = h('input', { type: 'number', className: 'fu-input fu-range', min: String(range.first), max: String(range.last), value: String(range.start) });
+        var to = h('input', { type: 'number', className: 'fu-input fu-range', min: String(range.first), max: String(range.last), value: String(range.end) });
         var problem = h('small', { className: 'fu-edit-error' });
         button.addEventListener('click', function () {
           try {
@@ -289,7 +312,7 @@
             add(form, item.label + ' · 第' + form.dictation_word_start + '–' + form.dictation_word_end + '词', 20);
           } catch (error) { problem.textContent = error.message; }
         });
-        return h('li', { className: 'fu-pick-words' }, [h('span', { text: item.label + '（第' + first + '–' + last + '词）' }),
+        return h('li', { className: 'fu-pick-words' }, [h('span', { className: 'fu-pick-label' }, [h('span', { text: item.label + '（第' + range.first + '–' + range.last + '词）' }), mark]),
           h('span', { className: 'fu-days' }, ['第', from, '到', to, '词', button]), problem]);
       }
       function draw() { if (type.value === 'custom') drawCustom(); else drawCatalog(); }
@@ -384,7 +407,7 @@
   }
 
   return {
-    draftId: draftId, canAssign: canAssign, formFromCatalog: formFromCatalog, customForm: customForm,
+    draftId: draftId, canAssign: canAssign, formFromCatalog: formFromCatalog, customForm: customForm, wordRange: wordRange, catalogInfo: catalogInfo,
     makeupPick: makeupPick, nextPick: nextPick, addedPick: addedPick, suggestedPicks: suggestedPicks,
     summarize: summarize, toRows: toRows, settle: settle, create: create, CATEGORIES: CATEGORIES,
   };
