@@ -1,6 +1,6 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-06 — 表格「＋ 选内容」标出学生做过的内容；「下一份」跳过模考（部署中）
+## 2026-12-06 — 表格「＋ 选内容」标出学生做过的内容；「下一份」跳过模考（已部署）
 
 - **问题**：用户反馈表格里「＋ 选内容」能拉出全部篇章，但不显示这名学生做没做过，助教没法判断能不能直接布置。
 - **改动**：新增只读 `services/followup_catalog.py` 和接口 `POST /api/followup/assign/catalog`（`api/followup.py`，staff_guard + CSRF；参数 student_id/kind/query/subject/standard_type/hide_done/limit/offset，过滤与分页同 `task_planner_resources.catalog`）。每行一个短标签：绿「做过 · MM-DD」（已完成/已提交，和表格“完成”同一规则；词汇=已结算；模考交卷写「模考」；多次写「等N次」）、橙「布置过 · MM-DD 未完成/进行中…」（应补做）、灰「做过部分 · Section N / 题型练习」。默认「隐藏这名学生已做完的」只隐藏绿色并提示数量，取消勾选按钮为「仍要加入」；词汇/口语不隐藏，词汇起始词序续接，口语句序不标。前端 `static/js/followup_assign.js` 改为 POST 新接口，保留 main 的分页、题型筛选与过期响应保护。
@@ -8,8 +8,8 @@
 - **合并**：main 已有用户 Codex 的 `98e94f7`（九分达人/热榜/写作/材料/口语/虾滑/题型专项选题 + 分页）和 `c6bc76e` 文档；已 merge 进本分支，冲突在 picker JS、Node 测试、CI 行与三份文档，均保留双方。标签扩到上述新类型（热榜阅读按 ninefen 阅读 ID；热榜/虾滑听力按资源类型+ID；写作、材料库、题组）。
 - **边界**：只认系统里的任务和模考，学生在系统外做的看不到（页面上有一行说明）。纯只读，不写库，不改补做规则。
 - **验证**：`tests/test_followup_catalog.py` 13 项（做完/未完成/已提交/取消/他人、只隐藏做完的、模考 UTC→北京、题型部分、听力 Section 与整套、词汇续接与结算、多次合并、热榜/虾滑、写作与材料库、题组、分页与共享目录一致、错误输入、路由 CSRF）；`tests/test_followup_assign.py` 新增模考跳过且仍可手动布置；Node 新增标签/隐藏选择/续词与 POST 参数（改写 main 的 harness 读 POST body）。合并后 CI 同款 task-planner 作业 Python 304、Node 104 全过；ruff 改动文件干净；合成沙箱浏览器：隐藏只去掉做完的、橙色未完成标签、词汇起始 21、模考做过的 Test 3 被跳过（下一份为 Test 4）、另一学生无标签、控制台无错误。
-- **发布状态**：用户 12-06 明确授权“模考的也一起改了，然后部署”。见本节末尾更新。
-- **下一步**：部署后线上只读核对 `/api/followup/assign/catalog` 匿名 401、静态 JS/CSS 与提交一致；请助教试用标签。
+- **发布状态（已部署）**：用户 12-06 明确授权“模考的也一起改了，然后部署”。main 由 `c6bc76e` 快进到 `1b4bd7a`（含本分支 a605bcd/de77211/714c24c 与合并提交）；Deploy 47606159274 success；分支 CI 47605683778 与 main CI 47606159223 的 test / task-planner / account-provisioning 全 success，lint 仍为旧根目录脚本的既有失败（本次改动文件无告警）。公网只读：`/followup` 302、`/api/followup/board` 401、`POST /api/followup/assign/catalog` 匿名 401；`followup_assign.js`、`followup.css`、`followup.js` 线上 sha256 与 `1b4bd7a` 一致。未写生产库、未 SSH。
+- **下一步**：请助教试用标签与「下一份」跳过模考；如需，把 Claude Docs 助教使用说明「布置任务」一节补上标签说明。本交接记录提交只推 Claude 分支，main 的交接文档随下次授权合并同步。
 
 ## 2026-12-05 — 表格选题修复已部署，线上布置验收完成
 
