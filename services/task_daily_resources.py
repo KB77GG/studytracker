@@ -6,7 +6,6 @@ import json
 import secrets
 from datetime import date
 
-from flask import current_app
 from sqlalchemy import func
 
 from models import (
@@ -141,17 +140,37 @@ def _material(form):
 def _reading(form):
     value = str(form.get("reading_test_id") or "")
     number = form.get("reading_passage_number")
-    if "@" in value or value.startswith("ninefen_"):
+    assigned = None
+    # Picker selections recheck the current ranking; an existing task keeps its
+    # canonical immutable ID when a later weekly refresh removes the entry.
+    if "@" in value:
         from services.exam_sprint_catalog import sprint_assignment
 
-        assigned = sprint_assignment(current_app.root_path, "reading", value)
+        assigned = sprint_assignment(resources._root(), "reading", value)
         if not assigned:
             raise ValueError("热榜阅读不可用，请重新选题")
         value, number = assigned["id"], assigned["passage"]
     if number not in (None, ""):
-        return resources.prepare_resource(
+        prepared = resources.prepare_resource(
             "reading_passage", {"test_id": value, "passage_number": number}
         )
+        if assigned:
+            fields = {
+                "reading_test_id": value,
+                "reading_passage_number": prepared["selection"]["passage_number"],
+                "grading_mode": "reading_test",
+                "category": assigned["category"],
+            }
+            result = _generic(
+                assigned["detail"],
+                fields,
+                ["cambridge_reading_test", value, fields],
+                prepared["duplicate_payload"],
+                prepared["content_hash"],
+            )
+            result["coverage_units"] = prepared["coverage_units"]
+            return result
+        return prepared
     source = resources._reading_payload(value)
     if not source.get("passages"):
         raise ValueError("阅读内容不可用")
@@ -178,6 +197,47 @@ def _reading(form):
     return out
 
 
+def _jijing_assignment(value):
+    from api.teacher_practice_catalog import (
+        build_listening_jijing_assignment,
+        load_listening_jijing_part,
+    )
+    from services.exam_sprint_student import load_student_ninefen_listening
+    from services.practice_library_offline import load_offline_test_ids
+
+    root = resources._root()
+    directory = root / "static/listening_jijing"
+    if value.startswith("ninefen_"):
+        payload = load_student_ninefen_listening(root, value)
+        if not payload:
+            raise ValueError("听力机经不可用，请重新选题")
+        assigned = {
+            "id": value,
+            "detail": f"7天热榜 · {payload['source_version_title']} · Part {payload['part_number']}",
+            "category": "雅思-听力-7天热榜",
+        }
+    else:
+        # sprint: is a new picker selection and must still belong to the current list.
+        assigned = build_listening_jijing_assignment(directory, value, app_root=root)
+        if not assigned:
+            raise ValueError("听力机经不可用，请重新选题")
+        canonical = assigned["id"]
+        payload = (
+            load_student_ninefen_listening(root, canonical)
+            if canonical.startswith("ninefen_")
+            else load_listening_jijing_part(directory, canonical)[0]
+        )
+    offline = load_offline_test_ids(directory)
+    if (
+        not payload
+        or payload.get("hidden_from_catalog")
+        or assigned["id"] in offline
+        or str(payload.get("id") or "").strip() in offline
+    ):
+        raise ValueError("听力机经已下线或不可用，请重新选题")
+    return assigned, payload
+
+
 def _listening(form):
     value = str(form.get("listening_exercise_id") or "")
     kind = form.get("listening_resource_type") or "intensive"
@@ -187,24 +247,19 @@ def _listening(form):
             {"test_id": value, "section_number": form.get("listening_section_number") or None},
         )
     if kind == "jijing":
-        from api.teacher_practice_catalog import build_listening_jijing_assignment
-
-        assigned = build_listening_jijing_assignment(
-            resources._root() / "static/listening_jijing", value, app_root=current_app.root_path
-        )
-        if not assigned:
-            raise ValueError("听力机经不可用，请重新选题")
+        assigned, payload = _jijing_assignment(value)
         fields = {
             "listening_exercise_id": assigned["id"],
             "listening_resource_type": "jijing",
             "grading_mode": "image",
+            "category": assigned["category"],
         }
         return _generic(
             assigned["detail"],
             fields,
             ["listening_jijing", assigned["id"], {}],
             {"source": "listening", **fields},
-            assigned,
+            [assigned, payload],
         )
     if kind != "intensive":
         raise ValueError("听力类型无效")

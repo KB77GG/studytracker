@@ -1,0 +1,90 @@
+{
+  "applied": true,
+  "backup_dir": "/root/backups/studytracker/followup-catalog-20261205-98e94f7e",
+  "backup_sha256": "adbf3b0715404bd1efe405df6ba2370828ecf9fc8d69dbb20d96785f2b28c5f4",
+  "cases": [
+    {
+      "binding": true,
+      "canonical_resource": "jfdr6_test1",
+      "case": "jfdr_whole",
+      "catalog_choice": "jfdr6_test1:all",
+      "catalog_total": 12,
+      "published": true,
+      "quantity": 40,
+      "section": null,
+      "student_page_http": 200,
+      "token": true
+    },
+    {
+      "binding": true,
+      "canonical_resource": "jfdr6_test1",
+      "case": "jfdr_section",
+      "catalog_choice": "jfdr6_test1:1",
+      "catalog_total": 48,
+      "published": true,
+      "quantity": 10,
+      "section": 1,
+      "student_page_http": 200,
+      "token": true
+    },
+    {
+      "binding": true,
+      "canonical_resource": "jfdr6_test1_s1",
+      "case": "jfdr_intensive",
+      "catalog_choice": "jfdr6_test1_s1",
+      "catalog_total": 48,
+      "published": true,
+      "quantity": 75,
+      "section": null,
+      "student_page_http": 200,
+      "token": true
+    },
+    {
+      "binding": true,
+      "canonical_resource": "ninefen_2102715008296194050_7e3957ada52c",
+      "case": "sprint_reading",
+      "catalog_choice": "ninefen_2102715008296194050_7e3957ada52c@1",
+      "catalog_total": 60,
+      "published": true,
+      "quantity": 13,
+      "section": null,
+      "student_page_http": 200,
+      "token": true
+    },
+    {
+      "binding": true,
+      "canonical_resource": "ninefen_2068912409113329665_8bc75b9ccc3f_p1",
+      "case": "sprint_listening",
+      "catalog_choice": "ninefen_2068912409113329665_8bc75b9ccc3f_p1",
+      "catalog_total": 80,
+      "published": true,
+      "quantity": 10,
+      "section": null,
+      "student_page_http": 200,
+      "token": true
+    }
+  ],
+  "catalogs": {
+    "jfdr_intensive": 48,
+    "jfdr_section": 48,
+    "jfdr_whole": 12,
+    "sprint_listening": 80,
+    "sprint_reading": 60
+  },
+  "cleanup": {
+    "deleted_by_table": {
+      "audit_log_entry": 5,
+      "followup_log": 5,
+      "followup_student": 5,
+      "plan_item": 5,
+      "student_profile": 5,
+      "study_plan": 5,
+      "task": 5,
+      "user": 6
+    },
+    "ok": true,
+    "remaining_roots": 0
+  },
+  "head": "98e94f7ee7ce9aee84742c04a8b66cd3ce0a1a7a",
+  "ok": true
+}

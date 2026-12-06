@@ -1,0 +1,77 @@
+{
+  "synthetic_only": true,
+  "real_loopback_http": true,
+  "cases": [
+    {
+      "binding": true,
+      "canonical_resource": "jfdr6_test1",
+      "case": "jfdr_whole",
+      "catalog_total": 1,
+      "published": true,
+      "quantity": 40,
+      "section": null,
+      "student_page_http": 200,
+      "token": true
+    },
+    {
+      "binding": true,
+      "canonical_resource": "jfdr6_test1",
+      "case": "jfdr_section",
+      "catalog_total": 4,
+      "published": true,
+      "quantity": 10,
+      "section": 1,
+      "student_page_http": 200,
+      "token": true
+    },
+    {
+      "binding": true,
+      "canonical_resource": "jfdr6_test1_s1",
+      "case": "jfdr_intensive",
+      "catalog_total": 1,
+      "published": true,
+      "quantity": 1,
+      "section": null,
+      "student_page_http": 200,
+      "token": true
+    },
+    {
+      "binding": true,
+      "canonical_resource": "ninefen_1201_e28b6432a3af",
+      "case": "sprint_reading",
+      "catalog_total": 1,
+      "published": true,
+      "quantity": 4,
+      "section": null,
+      "student_page_http": 200,
+      "token": true
+    },
+    {
+      "binding": true,
+      "canonical_resource": "ninefen_2201_60ab6fc1f840_p2",
+      "case": "sprint_listening",
+      "catalog_total": 1,
+      "published": true,
+      "quantity": 4,
+      "section": null,
+      "student_page_http": 200,
+      "token": true
+    }
+  ],
+  "preflight_readonly": true,
+  "cleanup": {
+    "deleted_by_table": {
+      "audit_log_entry": 5,
+      "followup_log": 5,
+      "followup_student": 5,
+      "plan_item": 5,
+      "student_profile": 5,
+      "study_plan": 5,
+      "task": 5,
+      "user": 6
+    },
+    "ok": true,
+    "remaining_roots": 0
+  },
+  "repeat_cleanup": true
+}

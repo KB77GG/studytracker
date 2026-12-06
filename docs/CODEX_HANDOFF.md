@@ -1,14 +1,26 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-06 — 表格「＋ 选内容」标出学生做过的内容（已推分支，未部署）
+## 2026-12-06 — 表格「＋ 选内容」标出学生做过的内容；「下一份」跳过模考（部署中）
 
 - **问题**：用户反馈表格里「＋ 选内容」能拉出全部篇章，但不显示这名学生做没做过，助教没法判断能不能直接布置。
-- **改动**：新增只读 `services/followup_catalog.py` 和接口 `POST /api/followup/assign/catalog`（`api/followup.py`，staff_guard + CSRF，参数 student_id/kind/query/hide_done/limit）。每行一个短标签：绿「做过 · MM-DD」（已完成/已提交，和表格“完成”同一规则；词汇=已结算；模考交卷写「模考」；多次写「等N次」）、橙「布置过 · MM-DD 未完成/进行中…」（布置了没做完，应补做）、灰「做过部分 · Section N / 题型练习」。默认「隐藏这名学生已做完的」只隐藏绿色整篇做完的并提示数量，取消勾选显示且按钮为「仍要加入」；词汇不隐藏，标签「已布置到第N词 · 最近没做完的一段」，起始词序接在已布置的最大词序之后。前端 `static/js/followup_assign.js` 不再调用 `/api/task-planner/catalog`，并忽略过期的搜索响应。
-- **用户澄清（12-06）**：“做过”指完成率达成，不是布置过；担心页面繁复。已按此改为“做完才算做过、只隐藏做完的、每行一个短标签”（第二个提交）。
-- **边界**：只认系统里的任务和模考，学生在系统外做的看不到（页面上有一行说明）。纯只读，不写库，不改布置/补做/下一份规则。已知：表格的「下一份」续排引擎不看模考，学生模考做过的篇章仍可能被建议为下一份（沙箱复现：模考做过 Test 3，阅读下一份建议 Test 3 Passage 1），未改，待用户决定。
-- **验证**：新增 `tests/test_followup_catalog.py` 9 项（做完/未完成/已提交/取消/他人、只隐藏做完的及计数、模考 UTC→北京日期、题型部分、听力 Section 与整套不累加且做完后整套为部分、词汇续接与结算、多次合并、错误输入、路由鉴权 CSRF）已加入 CI 第 193 行；Node 新增 `wordRange` / `catalogInfo` 两项。CI 同款 task-planner 作业 Python 287、Node 97 全过；ruff/black 改动文件干净。合成沙箱浏览器：隐藏只去掉已完成的、未完成的显示橙色标签、词汇起始 21、词汇「下一份」正常出现、另一学生无标记、控制台无错误。
-- **发布状态**：仅在 `claude/laughing-hypatia-s9j3rj` commit/push，**未合 main、未部署**；需用户明确授权后快进 main（触发后端部署）。只改后端与网页静态文件，不涉及小程序。
-- **下一步**：用户授权后合 main 部署，线上只读核对 `/api/followup/assign/catalog` 匿名 401、静态 JS/CSS 与分支一致；之后请助教试用，看标记是否够用。
+- **改动**：新增只读 `services/followup_catalog.py` 和接口 `POST /api/followup/assign/catalog`（`api/followup.py`，staff_guard + CSRF；参数 student_id/kind/query/subject/standard_type/hide_done/limit/offset，过滤与分页同 `task_planner_resources.catalog`）。每行一个短标签：绿「做过 · MM-DD」（已完成/已提交，和表格“完成”同一规则；词汇=已结算；模考交卷写「模考」；多次写「等N次」）、橙「布置过 · MM-DD 未完成/进行中…」（应补做）、灰「做过部分 · Section N / 题型练习」。默认「隐藏这名学生已做完的」只隐藏绿色并提示数量，取消勾选按钮为「仍要加入」；词汇/口语不隐藏，词汇起始词序续接，口语句序不标。前端 `static/js/followup_assign.js` 改为 POST 新接口，保留 main 的分页、题型筛选与过期响应保护。
+- **用户澄清（12-06）**：“做过”指完成率达成，不是布置过；担心页面繁复。已改为“做完才算做过、只隐藏做完的、每行一个短标签”。随后用户要求「下一份」也跳过模考并授权部署：`task_planner_history.submitted_mock_sections` + `HistoryIndex.add_mock_exams` 只加到 `_StudentState`（表格与今日处理的「下一份」），手动布置检查不变，可有意布置模考做过的。
+- **合并**：main 已有用户 Codex 的 `98e94f7`（九分达人/热榜/写作/材料/口语/虾滑/题型专项选题 + 分页）和 `c6bc76e` 文档；已 merge 进本分支，冲突在 picker JS、Node 测试、CI 行与三份文档，均保留双方。标签扩到上述新类型（热榜阅读按 ninefen 阅读 ID；热榜/虾滑听力按资源类型+ID；写作、材料库、题组）。
+- **边界**：只认系统里的任务和模考，学生在系统外做的看不到（页面上有一行说明）。纯只读，不写库，不改补做规则。
+- **验证**：`tests/test_followup_catalog.py` 13 项（做完/未完成/已提交/取消/他人、只隐藏做完的、模考 UTC→北京、题型部分、听力 Section 与整套、词汇续接与结算、多次合并、热榜/虾滑、写作与材料库、题组、分页与共享目录一致、错误输入、路由 CSRF）；`tests/test_followup_assign.py` 新增模考跳过且仍可手动布置；Node 新增标签/隐藏选择/续词与 POST 参数（改写 main 的 harness 读 POST body）。合并后 CI 同款 task-planner 作业 Python 304、Node 104 全过；ruff 改动文件干净；合成沙箱浏览器：隐藏只去掉做完的、橙色未完成标签、词汇起始 21、模考做过的 Test 3 被跳过（下一份为 Test 4）、另一学生无标签、控制台无错误。
+- **发布状态**：用户 12-06 明确授权“模考的也一起改了，然后部署”。见本节末尾更新。
+- **下一步**：部署后线上只读核对 `/api/followup/assign/catalog` 匿名 401、静态 JS/CSS 与提交一致；请助教试用标签。
+
+## 2026-12-05 — 表格选题修复已部署，线上布置验收完成
+
+- **发布**：用户明确授权提交/推送/部署及线上验收。业务 `98e94f7ee7ce9aee84742c04a8b66cd3ce0a1a7a` 已推 `codex/followup-catalog-20261205`、快进main并部署。分支CI47529276072、main CI47529886127三个业务job全success（整体success；旧advisory lint failure保留），Deploy47529886056 success。
+- **线上选择/布置**：公网HTTPS真实HTTP目录→表格preview→commit→Task/PlanItem/范围/token绑定→学生列表/页面五场景全过：九分达人整套12可选/实测40题、Section48可选/10题、精听48可选/75句；热榜阅读60可选/13题、听力80可选/10题。每项学生页面200。不是浏览器视觉验收；前端picker DOM事件回归已通过。
+- **测试数据与备份**：先私有一致性备份，再1临时助教+5独立测试学生真实建5任务；最终按精确身份/ID及新旧行保护清理8表41行（Task/PlanItem/StudyPlan/profile/roster/followup_log/audit各5，user6），cleanup成功，额外只读确认账号/档案/任务残留0。没有给真实学生布置或代答。服务器 `/root/backups/studytracker/followup-catalog-20261205-98e94f7e/before.db` 358313984字节、0600（目录0700）、SHA `adbf3b0715404bd1efe405df6ba2370828ecf9fc8d69dbb20d96785f2b28c5f4`；私有journal不入Git。
+- **生产状态**：`/root/apps/studytracker` HEAD98e94f7e、tracked clean，9文件SHA/18HTTP检查通过；验收后active/running/NRestarts0，5002/1worker/gthread6，公网login200。自动布置runner仍空跑、timer disabled/inactive；未重跑退役清理。无小程序改动/上传/提审/发布。
+- **修复/验证**：分页、九分达人中文别名、热榜与写作/材料/口语/机经/专项入口、建议分钟、口语句序；版本化阅读、掉榜听力补做与机经提交前下线重验。Python307、Node101、学生route专项11（有重叠），目标Ruff/Black/JS语法/diff通过。发布工具合成五场景真实loopback HTTP及重复清理通过，独立安全清理3/3通过。精确命令和聚合证据见 `docs/reviews/followup-catalog-20261205/README.md` 与 `release/`；不含凭据或真实学生明细。
+- **实施树/同步**：`/private/tmp/studytracker-followup-catalog-20261205`，branch `codex/followup-catalog-20261205`，业务HEAD98e94f7e，基线e2610338。业务12文件已commit/push/deploy；收尾两交接及review证据用独立skip-ci文档提交同步main/任务分支，最终文档HEAD以Git实际为准，不重复部署。源码工作树在业务提交后仅两交接M及本review目录U，收尾提交后核clean；无其他用户改动。
+- **原资料树保护**：`/Users/zhouxin/Desktop/studytracker` 仍是旧 `main@6ded77d24586327ad94e151e172ae4811b4a2eed`，原8M/27顶层U/0staged保留，本轮只增量镜像两交接。六个非交接修改（AGENTS.md、design-qa.md、static/style.css、templates/listening/index.html、templates/listening/test_practice.html、templates/login.html）SHA保持；27U完整路径见source-worktree.json。新代码可在远端main或实施树取得，此旧main树没有新产品；两份镜像及原用户未提交文件仍仅本机。
+- **下一步/边界**：无剩余发布或清理阻塞，刷新每日跟进→布置任务→＋选内容即可。普通阅读整套、精听片段/模式、词汇模式/顺序/目标、材料逐题配置仍用任务管理页，不声称全部配置等价。用户询问以后每天发助教表格由Codex后台布置，可按明确表格指令执行并返回逐行结果；尚无新表格、定时任务或微信提醒授权。
 
 ## 2026-12-05 — 表格布置：晚上排明天时补回「下一份」（已部署）
 

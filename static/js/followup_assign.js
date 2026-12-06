@@ -15,9 +15,17 @@
   var TONES = { done: 'done', partial: 'partial', open: 'partial', makeup: 'todo', redone: 'none' };
   var KINDS = [
     ['reading_passage', '阅读（单篇 Passage）'],
-    ['listening_test', '听力（整套或 Section）'],
-    ['intensive', '精听'],
+    ['listening_test', '听力（剑桥 / 九分达人，整套或 Section）'],
+    ['intensive', '精听（剑桥 / 九分达人）'],
+    ['exam_sprint_reading', '7天热榜 · 阅读'],
+    ['exam_sprint_listening', '7天热榜 · 听力'],
+    ['listening_jijing', '虾滑听力'],
     ['dictation', '词汇（词书 + 词序范围）'],
+    ['writing', '写作练习'],
+    ['speaking', '口语材料'],
+    ['material', '材料库'],
+    ['question_type_reading', '阅读题型专项（完整题组）'],
+    ['question_type_listening', '听力题型专项（完整题组）'],
     ['custom', '自定义任务（自己写内容）'],
   ];
   var CATEGORIES = [
@@ -37,6 +45,13 @@
   // Catalog row -> the daily desk's form (same shapes as task_daily_resources.prepare_form).
   function formFromCatalog(kind, item, range) {
     var sel = (item && item.selection) || {};
+    if (kind === 'speaking' && range) {
+      var phraseStart = Number(range.start), phraseEnd = Number(range.end);
+      if (!Number.isInteger(phraseStart) || !Number.isInteger(phraseEnd) || phraseStart < item.first_sequence || phraseEnd > item.last_sequence || phraseStart > phraseEnd) throw new Error('句序范围要在 ' + item.first_sequence + '–' + item.last_sequence + ' 之间，且起点不大于终点');
+      return Object.assign({}, sel.form, { speaking_phrase_start: phraseStart, speaking_phrase_end: phraseEnd });
+    }
+    if (sel.form) return Object.assign({}, sel.form);
+    if (kind.indexOf('question_type_') === 0) return Object.assign({ source: 'question_type' }, sel);
     if (kind === 'reading_passage') return { source: 'reading', reading_test_id: sel.test_id, reading_passage_number: sel.passage_number };
     if (kind === 'listening_test') return { source: 'listening', listening_resource_type: 'cambridge_test', listening_exercise_id: sel.test_id, listening_section_number: sel.section_number === undefined ? null : sel.section_number };
     if (kind === 'intensive') return { source: 'listening', listening_resource_type: 'intensive', listening_exercise_id: sel.exercise_id, listening_training_mode: sel.training_mode || 'system' };
@@ -57,12 +72,13 @@
     if (start < first || start > last) start = first;
     return { first: first, last: last, start: start, end: Math.min(start + 29, last) };
   }
-  function catalogInfo(data) {
-    var shown = data.items.length, text = '共 ' + data.total + ' 项';
-    if (data.total > shown) text += '，只显示前 ' + shown + ' 项，输入关键词缩小范围';
-    if (!data.hidden) return text;
-    if (!data.total) return '符合条件的 ' + data.hidden + ' 项都已做完，已隐藏；取消勾选「隐藏」可以看到';
-    return text + '（已隐藏 ' + data.hidden + ' 项做完的）';
+  function catalogInfo(data, offset) {
+    if (!data.total) {
+      if (data.hidden) return '符合条件的 ' + data.hidden + ' 项都已做完，已隐藏；取消勾选「隐藏」可以看到';
+      return '没有找到可布置的练习，请换个关键词或类型';
+    }
+    var text = '共 ' + data.total + ' 项 · 显示第 ' + (offset + 1) + '–' + (offset + data.items.length) + ' 项';
+    return data.hidden ? text + '（已隐藏 ' + data.hidden + ' 项做完的）' : text;
   }
   function customForm(category, detail) {
     var text = String(detail || '').trim();
@@ -242,7 +258,7 @@
       var type = h('select', { className: 'fu-input' }, KINDS.map(function (k) { return h('option', { value: k[0], text: k[1] }); }));
       type.value = kind;
       var body = h('div', { className: 'fu-picker' });
-      var timer = null;
+      var timer = null, revision = 0;
       function add(form, title, minutes) {
         var pick = addedPick(plan, form, title, minutes);
         state.picks.set(pick.key, pick);
@@ -265,57 +281,96 @@
       }
       function drawCatalog() {
         body.textContent = '';
-        var search = h('input', { type: 'search', className: 'fu-input', placeholder: '输入书名、Test 编号或关键词', autocomplete: 'off' });
+        var current = type.value;
+        var search = h('input', { type: 'search', className: 'fu-input', 'aria-label': '搜索练习', placeholder: '输入书名、Test 编号或关键词，如九分达人', autocomplete: 'off' });
+        var results = h('ul', { className: 'fu-pick' });
+        var info = h('small', { className: 'fu-muted', role: 'status' });
         var hide = h('input', { type: 'checkbox' });
         hide.checked = state.hideDone !== false;
         var hideLabel = h('label', { className: 'fu-check' }, [hide, ' 隐藏这名学生已做完的']);
-        var results = h('ul', { className: 'fu-pick' });
-        var info = h('small', { className: 'fu-muted' });
+        hideLabel.hidden = current === 'dictation' || current === 'speaking';
         var note = h('small', { className: 'fu-muted', text: '「做过」= 已完成或已提交（和表格里的“完成”一样），只认系统里的任务和模考，系统外做的看不到。' });
-        [search, h('div', { className: 'fu-pick-head' }, [hideLabel, info]), note, results].forEach(function (n) { body.appendChild(n); });
-        var latest = 0;
-        async function run() {
-          var current = type.value, mine = ++latest;
+        var previous = h('button', { type: 'button', className: 'tp-button', text: '上一页', disabled: true });
+        var next = h('button', { type: 'button', className: 'tp-button', text: '下一页', disabled: true });
+        var offset = 0, limit = 30;
+        var specialty = current.indexOf('question_type_') === 0;
+        var questionType = specialty ? h('select', { className: 'fu-input', 'aria-label': '题型' }, [h('option', { value: 'all', text: '全部题型' })]) : null;
+        body.appendChild(search);
+        if (questionType) body.appendChild(questionType);
+        body.appendChild(h('div', { className: 'fu-pick-head' }, [hideLabel, info]));
+        body.appendChild(note);
+        body.appendChild(results);
+        body.appendChild(h('div', { className: 'fu-days' }, [previous, next]));
+        async function run(pageOffset) {
+          var requestRevision = ++revision;
+          offset = pageOffset;
+          previous.disabled = next.disabled = true;
+          results.textContent = '';
           info.textContent = '正在搜索…';
           try {
-            var data = await ctx.request(API + '/catalog', { student_id: plan.student_id, kind: current, query: search.value.trim(), hide_done: hide.checked, limit: 30 });
-            if (mine !== latest || type.value !== current) return;
-            results.textContent = '';
-            info.textContent = catalogInfo(data);
+            var params = { student_id: plan.student_id, kind: specialty ? 'question_type' : current, query: search.value.trim(), hide_done: hide.checked, limit: limit, offset: offset };
+            if (specialty) { params.subject = current.slice('question_type_'.length); params.standard_type = questionType.value; }
+            var data = await ctx.request(API + '/catalog', params);
+            if (requestRevision !== revision) return;
+            if (questionType && questionType.children.length === 1) {
+              (data.types || []).forEach(function (t) { questionType.appendChild(h('option', { value: t.id, text: t.label })); });
+            }
+            info.textContent = catalogInfo(data, offset);
             data.items.forEach(function (item) { results.appendChild(resultNode(current, item)); });
-          } catch (error) { info.textContent = error.message; }
+            previous.disabled = offset === 0;
+            next.disabled = offset + data.items.length >= data.total;
+          } catch (error) {
+            if (requestRevision !== revision) return;
+            info.textContent = error.message;
+            previous.disabled = offset === 0;
+          }
         }
-        search.addEventListener('input', function () { win.clearTimeout(timer); timer = win.setTimeout(run, 250); });
-        hide.addEventListener('change', function () { state.hideDone = hide.checked; run(); });
-        hideLabel.hidden = type.value === 'dictation';
-        run();
+        function resetSearch() {
+          ++revision; // Invalidate in-flight responses before the debounce expires.
+          win.clearTimeout(timer);
+          previous.disabled = next.disabled = true;
+          results.textContent = '';
+          info.textContent = '正在搜索…';
+          timer = win.setTimeout(function () { run(0); }, 250);
+        }
+        search.addEventListener('input', resetSearch);
+        if (questionType) questionType.addEventListener('change', resetSearch);
+        hide.addEventListener('change', function () { state.hideDone = hide.checked; resetSearch(); });
+        previous.addEventListener('click', function () { run(Math.max(0, offset - limit)); });
+        next.addEventListener('click', function () { run(offset + limit); });
+        run(0);
         search.focus();
       }
-      function doneNode(item) {
+      function markNode(item) {
         if (!item.mark) return null;
         return h('small', { className: 'fu-mark fu-mark-' + (item.mark_tone || 'open'), text: item.mark });
       }
       function resultNode(current, item) {
         var button = h('button', { type: 'button', className: 'tp-button', text: item.done_full ? '仍要加入' : '加入' });
-        var mark = doneNode(item);
-        if (current !== 'dictation') {
-          button.addEventListener('click', function () { add(formFromCatalog(current, item), item.label, 20); });
+        var mark = markNode(item);
+        if (current !== 'dictation' && current !== 'speaking') {
+          button.addEventListener('click', function () { add(formFromCatalog(current, item), item.label, item.planned_minutes || 20); });
           return h('li', {}, [h('span', { className: 'fu-pick-label' }, [h('span', { text: item.label }), mark]), button]);
         }
-        var range = wordRange(item);
-        var from = h('input', { type: 'number', className: 'fu-input fu-range', min: String(range.first), max: String(range.last), value: String(range.start) });
-        var to = h('input', { type: 'number', className: 'fu-input fu-range', min: String(range.first), max: String(range.last), value: String(range.end) });
+        var speaking = current === 'speaking', unit = speaking ? '句' : '词';
+        var range = wordRange(item), first = range.first, last = range.last;
+        var from = h('input', { type: 'number', className: 'fu-input fu-range', min: String(first), max: String(last), value: String(speaking ? first : range.start) });
+        var to = h('input', { type: 'number', className: 'fu-input fu-range', min: String(first), max: String(last), value: String(speaking ? last : range.end) });
         var problem = h('small', { className: 'fu-edit-error' });
         button.addEventListener('click', function () {
           try {
             var form = formFromCatalog(current, item, { start: Number(from.value), end: Number(to.value) });
-            add(form, item.label + ' · 第' + form.dictation_word_start + '–' + form.dictation_word_end + '词', 20);
+            add(form, item.label + ' · 第' + Number(from.value) + '–' + Number(to.value) + unit, item.planned_minutes || 20);
           } catch (error) { problem.textContent = error.message; }
         });
-        return h('li', { className: 'fu-pick-words' }, [h('span', { className: 'fu-pick-label' }, [h('span', { text: item.label + '（第' + range.first + '–' + range.last + '词）' }), mark]),
-          h('span', { className: 'fu-days' }, ['第', from, '到', to, '词', button]), problem]);
+        return h('li', { className: 'fu-pick-words' }, [h('span', { className: 'fu-pick-label' }, [h('span', { text: item.label + '（第' + first + '–' + last + unit + '）' }), mark]),
+          h('span', { className: 'fu-days' }, ['第', from, '到', to, unit, button]), problem]);
       }
-      function draw() { if (type.value === 'custom') drawCustom(); else drawCatalog(); }
+      function draw() {
+        ++revision;
+        win.clearTimeout(timer);
+        if (type.value === 'custom') drawCustom(); else drawCatalog();
+      }
       type.addEventListener('change', draw);
       ctx.drawer('给 ' + plan.name + ' 加内容（' + state.date.slice(5) + '）', [h('label', { className: 'tp-field' }, ['类型', type]), body]);
       draw();

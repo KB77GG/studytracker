@@ -21,6 +21,8 @@ from services.followup_board import DONE
 from services.task_date_gate import beijing_now
 from services.task_planner_history import HistoryIndex, submitted_mock_sections
 
+NEVER_HIDDEN = {"dictation", "speaking"}  # assigned range by range
+
 
 class Mark(NamedTuple):
     """One past occurrence of a row's content."""
@@ -40,8 +42,10 @@ def _snapshot(task):
 
 
 class StudentHistory:
-    """Content keys -> marks: ("reading", test, passage|None), ("listening", test,
-    section|None), ("intensive", exercise); dictation keeps word ranges per book."""
+    """Content keys -> marks. Keys: ("reading", test, passage|None), ("listening",
+    test, section|None), ("listen", resource type, exercise), ("writing", type, id),
+    ("material", id), ("group", question group id). Dictation keeps word ranges per
+    book; speaking phrase ranges are not tagged."""
 
     def __init__(self, profile, now=None):
         self.year = beijing_now(now).date().isoformat()[:4]
@@ -69,29 +73,51 @@ class StudentHistory:
     def _done(self, mark):
         return mark.task is None or self._state(mark.task)[0]
 
+    def _add(self, key, task, whole=True, note=""):
+        self.marks[key].append(Mark(task.date, whole, task, note))
+
+    def _listen_key(self, resource_type, exercise_id):
+        kind = resource_type or "intensive"
+        if kind == "intensive":
+            exercise_id = self.canon._canonical_id("intensive", str(exercise_id or ""))
+        return ("listen", kind, str(exercise_id or ""))
+
     def _task(self, task):
+        """Same order as task_assignment_history._resource_source."""
         if task.grading_mode == "question_type_practice":
             for row in self.canon._task_coverage(task):
                 key = (row["subject"], row["test_id"], row.get("unit_number"))
-                self.marks[key].append(Mark(task.date, False, task, "题型练习"))
-        elif task.reading_test_id:
-            test = self.canon._canonical_id("reading", task.reading_test_id)
-            self.marks[("reading", test, task.reading_passage_number)].append(
-                Mark(task.date, task=task)
+                self._add(key, task, whole=False, note="题型练习")
+                if row.get("group_id"):
+                    self._add(("group", str(row["group_id"])), task, note="题型练习")
+        elif task.grading_mode == "writing_practice":
+            snapshot = _snapshot(task)
+            key = (
+                "writing",
+                snapshot.get("writing_resource_type"),
+                snapshot.get("writing_resource_id"),
             )
+            self._add(key, task)
+        elif task.dictation_book_id:
+            if task.dictation_word_end:
+                start = task.dictation_word_start or 1
+                self.words[task.dictation_book_id].append(
+                    (task.date, start, task.dictation_word_end, task)
+                )
+        elif task.speaking_book_id:
+            return
+        elif task.material_id:
+            self._add(("material", str(task.material_id)), task)
         elif task.listening_exercise_id and task.listening_resource_type == "cambridge_test":
             test = self.canon._canonical_id("listening", task.listening_exercise_id)
             section = _snapshot(task).get("listening_section_number")
-            key = ("listening", test, int(section) if section else None)
-            self.marks[key].append(Mark(task.date, task=task))
+            self._add(("listening", test, int(section) if section else None), task)
         elif task.listening_exercise_id:
-            exercise = self.canon._canonical_id("intensive", task.listening_exercise_id)
-            self.marks[("intensive", exercise, None)].append(Mark(task.date, task=task))
-        elif task.dictation_book_id and task.dictation_word_end:
-            start = task.dictation_word_start or 1
-            self.words[task.dictation_book_id].append(
-                (task.date, start, task.dictation_word_end, task)
-            )
+            key = self._listen_key(task.listening_resource_type, task.listening_exercise_id)
+            self._add(key, task)
+        elif task.reading_test_id:
+            test = self.canon._canonical_id("reading", task.reading_test_id)
+            self._add(("reading", test, task.reading_passage_number), task)
 
     def _mocks(self, profile):
         for subject, test_id, day, _name in submitted_mock_sections(profile):
@@ -100,25 +126,57 @@ class StudentHistory:
 
     def row_marks(self, kind, item):
         """Marks for one picker row, newest first."""
-        sel = item.get("selection") or {}
-        marks = []
-        if kind == "reading_passage":
-            test = self.canon._canonical_id("reading", str(sel.get("test_id") or ""))
-            for key in (("reading", test, sel.get("passage_number")), ("reading", test, None)):
-                marks += self.marks.get(key, [])
-        elif kind == "listening_test":
-            test = self.canon._canonical_id("listening", str(sel.get("test_id") or ""))
-            section = sel.get("section_number")
-            for key in {("listening", test, section), ("listening", test, None)}:
-                marks += self.marks.get(key, [])
+        if kind == "question_type":
+            marks = self._group_marks(item)
+        else:
+            marks = self._form_marks(_row_form(kind, item))
+        return sorted(marks, key=lambda mark: mark.day, reverse=True)
+
+    def _form_marks(self, form):
+        source = form.get("source")
+        resource_type = form.get("listening_resource_type")
+        if source == "reading":
+            test = self.canon._canonical_id("reading", str(form.get("reading_test_id") or ""))
+            passage = form.get("reading_passage_number")
+            return self._get(("reading", test, passage), ("reading", test, None))
+        if source == "listening" and resource_type == "cambridge_test":
+            test = self.canon._canonical_id(
+                "listening", str(form.get("listening_exercise_id") or "")
+            )
+            section = form.get("listening_section_number")
+            marks = self._get(*{("listening", test, section), ("listening", test, None)})
             if section is None:  # a whole test: sections done on their own are partial
                 for number in range(1, 5):
-                    for mark in self.marks.get(("listening", test, number), []):
-                        marks.append(mark._replace(whole=False, note=f"Section {number}"))
-        elif kind == "intensive":
-            exercise = self.canon._canonical_id("intensive", str(sel.get("exercise_id") or ""))
-            marks += self.marks.get(("intensive", exercise, None), [])
-        return sorted(marks, key=lambda mark: mark.day, reverse=True)
+                    marks += [
+                        mark._replace(whole=False, note=f"Section {number}")
+                        for mark in self.marks.get(("listening", test, number), [])
+                    ]
+            return marks
+        if source == "listening":
+            return self._get(self._listen_key(resource_type, form.get("listening_exercise_id")))
+        if source == "writing":
+            return self._get(
+                ("writing", form.get("writing_resource_type"), form.get("writing_resource_id"))
+            )
+        if source == "material" and str(form.get("material_id") or "").isdigit():
+            return self._get(("material", str(form["material_id"])))
+        return []
+
+    def _group_marks(self, item):
+        """A question group is done by practising it, or by doing its whole passage/Section."""
+        subject = (item.get("selection") or {}).get("subject") or "reading"
+        test = self.canon._canonical_id(subject, str(item.get("test_id") or ""))
+        try:
+            unit = int(item.get("unit_number")) if item.get("unit_number") else None
+        except (TypeError, ValueError):
+            unit = None
+        marks = self._get(("group", str(item.get("id"))))
+        return marks + [
+            m for m in self._get((subject, test, unit), (subject, test, None)) if m.whole
+        ]
+
+    def _get(self, *keys):
+        return [mark for key in dict.fromkeys(keys) for mark in self.marks.get(key, [])]
 
     def finished(self, marks):
         """Whole content finished at least once: hidden by 隐藏已做完的."""
@@ -173,34 +231,63 @@ class StudentHistory:
         )
 
 
+def _row_form(kind, item):
+    """The daily-desk form a picker row stands for (mirrors formFromCatalog in JS)."""
+    sel = item.get("selection") or {}
+    if isinstance(sel.get("form"), dict):
+        return sel["form"]
+    if kind == "reading_passage":
+        return {
+            "source": "reading",
+            "reading_test_id": sel.get("test_id"),
+            "reading_passage_number": sel.get("passage_number"),
+        }
+    if kind == "listening_test":
+        return {
+            "source": "listening",
+            "listening_resource_type": "cambridge_test",
+            "listening_exercise_id": sel.get("test_id"),
+            "listening_section_number": sel.get("section_number"),
+        }
+    if kind == "intensive":
+        return {
+            "source": "listening",
+            "listening_resource_type": "intensive",
+            "listening_exercise_id": sel.get("exercise_id"),
+        }
+    return {}
+
+
 def page(data, actor_id, now=None):
+    """Same filters and paging as task_planner_resources.catalog, plus per-student tags."""
     planner._actor(actor_id)
     profile = planner._student(data.get("student_id"))
     kind = str(data.get("kind") or "")
-    filters = {"scope": "all"}
+    filters = {key: str(data[key]) for key in ("subject", "standard_type") if data.get(key)}
+    filters["scope"] = "all"
     limit = planner._integer(data.get("limit", 30), "每页数量", 1, 100)
-    items, _extra = resources.catalog_items(kind, filters)
+    offset = planner._integer(data.get("offset", 0), "偏移量", 0)
+    items, extra = resources.catalog_items(kind, filters)
     query = str(data.get("query") or "").strip().casefold()
     if query:
-        items = [
-            r
-            for r in items
-            if query in str(r["label"]).casefold() or query in str(r["id"]).casefold()
-        ]
+        items = [row for row in items if query in _haystack(row)]
     history = StudentHistory(profile, now)
-    if kind == "dictation":  # never hidden: a book is assigned range by range
-        return {
-            "items": [history.annotate(kind, row) for row in items[:limit]],
-            "total": len(items),
-            "hidden": 0,
-        }
     marked = [(row, history.row_marks(kind, row)) for row in items]
     hidden = 0
-    if data.get("hide_done"):
+    if data.get("hide_done") and kind not in NEVER_HIDDEN:
         kept = [(row, marks) for row, marks in marked if not history.finished(marks)]
         hidden, marked = len(marked) - len(kept), kept
+    rows = [history.annotate(kind, row, marks) for row, marks in marked[offset : offset + limit]]
     return {
-        "items": [history.annotate(kind, row, marks) for row, marks in marked[:limit]],
+        "types": [],
+        **extra,
+        "items": rows,
         "total": len(marked),
+        "limit": limit,
+        "offset": offset,
         "hidden": hidden,
     }
+
+
+def _haystack(row):
+    return " ".join(str(row.get(key, "")) for key in ("label", "id", "search_terms")).casefold()

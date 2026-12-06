@@ -3,7 +3,15 @@
 import json
 from datetime import datetime
 
-from models import MockExam, MockExamSession, Task, VocabularyTaskSettlement, db
+from models import (
+    MaterialBank,
+    MockExam,
+    MockExamSession,
+    Question,
+    Task,
+    VocabularyTaskSettlement,
+    db,
+)
 from services import followup_catalog as catalog
 from services import task_planner as planner
 from tests.task_progress_support import NOW
@@ -192,9 +200,102 @@ class CatalogTest(FollowupFixture):
         row = self.row(self.page("reading_passage"), "ielts18_test1_reading:1")
         self.assertEqual(row["mark"], "做过 · 11-25 等6次")
 
+    def retarget(self, status="completed", passage=2, **fields):
+        """A synthetic task whose resource fields are replaced."""
+        task = self.task(self.alpha, YESTERDAY, status, test=1, passage=passage)
+        task.reading_test_id, task.reading_passage_number = None, None
+        for name, value in fields.items():
+            setattr(task, name, value)
+        db.session.commit()
+        return task
+
+    def tag(self, kind, item):
+        history = catalog.StudentHistory(self.alpha, NOW)
+        row = history.annotate(kind, item)
+        return row["mark"], row["done_full"]
+
+    def test_hot_list_and_jijing_listening_are_tagged_by_resource(self):
+        self.retarget(
+            listening_exercise_id="sprint:ninefen_l1_p2", listening_resource_type="jijing"
+        )
+        form = {
+            "source": "listening",
+            "listening_resource_type": "jijing",
+            "listening_exercise_id": "sprint:ninefen_l1_p2",
+        }
+        item = {"id": "x", "label": "热榜", "selection": {"form": form}}
+        self.assertEqual(self.tag("exam_sprint_listening", item), ("做过 · 11-30", True))
+        other = dict(item, selection={"form": dict(form, listening_exercise_id="sprint:other")})
+        self.assertEqual(self.tag("exam_sprint_listening", other), ("", False))
+
+    def test_writing_and_material_bank_are_tagged(self):
+        snapshot = {"writing_resource_type": "task2", "writing_resource_id": "t7"}
+        self.retarget(grading_mode="writing_practice", question_ids=json.dumps(snapshot))
+        writing = {
+            "id": "task2:t7",
+            "label": "写作",
+            "selection": {"form": dict(snapshot, source="writing")},
+        }
+        self.assertEqual(self.tag("writing", writing), ("做过 · 11-30", True))
+        material = MaterialBank(title="合成语法材料", type="grammar")
+        db.session.add(material)
+        db.session.flush()
+        db.session.add(
+            Question(material_id=material.id, sequence=1, question_type="text", content="Q")
+        )
+        db.session.commit()
+        self.retarget("pending", passage=1, material_id=material.id)
+        row = self.page("material", hide_done=True)["items"][0]
+        self.assertEqual((row["mark"], row["mark_tone"]), ("布置过 · 11-30 未完成", "open"))
+
+    def test_question_group_is_done_by_practice_or_by_its_whole_passage(self):
+        task = self.task(self.alpha, YESTERDAY, "completed", test=2, passage=3)
+        task.grading_mode = "question_type_practice"
+        task.question_ids = json.dumps(
+            {
+                "subject": "reading",
+                "group_refs": [
+                    {
+                        "test_id": "ielts18_test2_reading",
+                        "unit_number": 3,
+                        "question_group_id": "g3",
+                    }
+                ],
+            }
+        )
+        self.task(self.alpha, YESTERDAY, "completed", test=1, passage=1)
+        db.session.commit()
+
+        def group(group_id, test, unit):
+            return {
+                "id": group_id,
+                "test_id": f"ielts18_test{test}_reading",
+                "unit_number": unit,
+                "selection": {"subject": "reading", "group_ids": [group_id]},
+            }
+
+        self.assertEqual(
+            self.tag("question_type", group("g3", 2, 3)), ("做过 · 11-30 题型练习", True)
+        )
+        self.assertEqual(self.tag("question_type", group("g4", 2, 3)), ("", False), "other group")
+        self.assertEqual(self.tag("question_type", group("g1", 1, 1)), ("做过 · 11-30", True))
+
+    def test_paging_matches_the_shared_catalog(self):
+        data = self.page("reading_passage", limit=3, offset=3)
+        self.assertEqual((data["total"], data["limit"], data["offset"]), (8, 3, 3))
+        self.assertEqual(
+            [row["id"] for row in data["items"]],
+            [
+                row["id"]
+                for row in catalog.resources.catalog("reading_passage", {"limit": 3, "offset": 3})[
+                    "items"
+                ]
+            ],
+        )
+
     def test_rejects_bad_input(self):
         with self.assertRaises(ValueError):
-            self.page("speaking")
+            self.page("no_such_kind")
         with self.assertRaises(planner.TaskPlannerError):
             catalog.page({"student_id": 999999, "kind": "reading_passage"}, self.staff_id)
         with self.assertRaises(planner.TaskPlannerError):

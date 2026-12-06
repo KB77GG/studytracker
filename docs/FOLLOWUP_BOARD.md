@@ -45,8 +45,9 @@
    - **x-x 已有**：这天已经布置的任务。
    - **前一天（x-x）**：只显示前一天的任务和完成情况（已完成 / 做了一部分（完成约 x%，用时 y 分钟）/ 没做 / 还能继续做 / 已补做 / 老师退回需补做）。**完全没做**的（以及老师退回的）前面有勾选框，勾上会在这天布置一份完整的新任务，从头做；原任务那天照样记“未完成”，原答案和成绩保留。
    - **下一份**：最近两周按教材顺序在做的每条线（阅读单篇、剑桥听力整套/Section、精听、词汇书），接着最新一份往下的下一份，已布置过的内容自动跳过。
-   - **自己加的**：用「＋ 选内容」（阅读 / 听力 / 精听 / 词汇，可搜索；词汇填词序范围）或「＋ 自定义」（选类别、写内容）加的。
-     「＋ 选内容」里每一项后面有一个短标签，说明**这名学生**的情况：绿色「做过 · 11-04」= 已完成或已提交（和表格里的“完成”一样；模考交卷的写「做过 · 11-21 模考」，做过多次写「等N次」）；橙色「布置过 · 11-04 未完成」= 布置了但没做完（这种应该勾补做，不要重复新布置）；灰色「做过部分 · Section 2 / 题型练习」= 只做完了其中一部分。默认勾选「隐藏这名学生已做完的」，只隐藏绿色那种，会提示隐藏了几项；取消勾选能看到，按钮变成「仍要加入」。词汇显示「已布置到第N词」和最近一段没做完的范围，起始词序自动接在已布置的最后一个词之后，词汇不隐藏。**只认系统里的任务（取消的不算）和模考**，学生在系统外做的看不到。
+   - **自己加的**：用「＋ 选内容」或「＋ 自定义」（选类别、写内容）加的。选内容支持阅读单篇、剑桥/九分达人听力整套或 Section、精听、7天热榜阅读/听力、虾滑听力、词汇、写作、口语材料、材料库、阅读/听力题型专项。
+   - **找练习**：先选类型，再输入书名或关键词；九分达人可搜「九分达人」「9分达人」或 `jfdr`。每页 30 项，可点上一页/下一页；换关键词回到第一页。词汇填词序，口语材料填句序；题型专项按科目、题型选完整题组。选中先加入清单，最后仍需「检查并布置」。
+   - **做过标签**：「＋ 选内容」里每一项后面有一个短标签，说明**这名学生**的情况：绿色「做过 · 11-04」= 已完成或已提交（和表格里的“完成”一样；模考交卷的写「做过 · 11-21 模考」，题型专项写「题型练习」，做过多次写「等N次」）；橙色「布置过 · 11-04 未完成」= 布置了但没做完（这种应该勾补做，不要重复新布置）；灰色「做过部分 · Section 2 / 题型练习」= 只做完了其中一部分。默认勾选「隐藏这名学生已做完的」，只隐藏绿色那种，会提示隐藏了几项；取消勾选能看到，按钮变成「仍要加入」。词汇显示「已布置到第N词」和最近一段没做完的范围，起始词序自动接在已布置的最后一个词之后；词汇和口语材料不隐藏，口语句序不打标签。**只认系统里的任务（取消的不算）和模考**，学生在系统外做的看不到。
 2. 规则（2026-12-05 与用户确认，刻意保持简单）：
    - 只看前一天。更早没做完的不在这里堆积，需要时切换日期或到任务管理查看、处理。
    - 完全没做 → 可以补做；做了一部分（有任何用时或完成记录）→ 不补做，下一份照常排。
@@ -101,9 +102,10 @@
 - 接口：`api/followup.py` 蓝图，`/api/followup/{board,students,profile,day,roster,routine,routine/check,history/<id>,import/preview,import/commit}`；写接口走 `task_planner_csrf`。
 - 任务完成判定复用 `services.task_daily_desk.workflow`，与任务管理一致；北京日期用 `task_date_gate`。
 - 前端：`templates/followup.html`、`static/js/followup.js`（UMD，纯函数可 `node --test`）、`static/css/followup.css`。编辑中或弹窗打开时暂停轮询。
-- 布置任务：`services/followup_assign.py`。`plan` 每人返回 `today`、`previous`（布置日前一天的任务，`status` 为 done/partial/makeup/open/redone，`can_makeup` 只给完全没做或老师退回、且不属于自动安排的）和 `next`；“做了一部分”= 进行中，或有任何用时/完成率记录，用时取任务与 PlanItem 两处的较大值（小程序计时可能只汇总到 PlanItem）。续排复用 `services/task_daily_suggestions.py` 的 `line_of` / `next_form`（与今日处理「建议下一份」同一引擎）。`check` / `publish` 只接受补做与新任务、学生须在跟进名单、日期为今天至 7 天内，然后调用 `task_daily_desk.preview` / `commit`，校验、幂等键、审计与今日处理完全一致；成功后写 `followup_log`（field=`assign`）。接口 `/api/followup/assign/{plan,catalog,preview,commit}`。选内容 `catalog`（`services/followup_catalog.py`，只读）：按学生给目录行加一个 `mark` 短标签、`mark_tone`（done/open/part）和 `done_full`。“做完”= `task_daily_desk.workflow` 状态属于 `followup_board.DONE`（completed/submitted；词汇=已结算），或已交卷的模考科目（UTC 转北京日期）；来源为该生未取消的任务（阅读/听力按规范化 Test ID + Passage/Section，题型练习按 coverage 只算部分）。状态按需查询并缓存。`hide_done` 只去掉整篇做完的行并返回 `hidden`；词汇不隐藏，返回 `next_word` = 已布置最大词序 + 1。前端 `static/js/followup_assign.js`（UMD）。
+- 布置任务：`services/followup_assign.py`。`plan` 每人返回 `today`、`previous`（布置日前一天的任务，`status` 为 done/partial/makeup/open/redone，`can_makeup` 只给完全没做或老师退回、且不属于自动安排的）和 `next`；“做了一部分”= 进行中，或有任何用时/完成率记录，用时取任务与 PlanItem 两处的较大值（小程序计时可能只汇总到 PlanItem）。续排复用 `services/task_daily_suggestions.py` 的 `line_of` / `next_form`（与今日处理「建议下一份」同一引擎）。`check` / `publish` 只接受补做与新任务、学生须在跟进名单、日期为今天至 7 天内，然后调用 `task_daily_desk.preview` / `commit`，校验、幂等键、审计与今日处理完全一致；成功后写 `followup_log`（field=`assign`）。接口 `/api/followup/assign/{plan,catalog,preview,commit}`。选内容 `catalog`（`services/followup_catalog.py`，只读，参数与分页同 `task_planner_resources.catalog`：kind/query/subject/standard_type/limit/offset，另加 student_id/hide_done）：按学生给目录行加一个 `mark` 短标签、`mark_tone`（done/open/part）和 `done_full`。“做完”= `task_daily_desk.workflow` 状态属于 `followup_board.DONE`（completed/submitted；词汇=已结算），或已交卷的模考科目（UTC 转北京日期）；来源为该生未取消的任务，按与 `task_assignment_history._resource_source` 相同的顺序归到内容键：阅读/剑桥听力按规范化 Test ID + Passage/Section，其他听力（精听/热榜/虾滑）按资源类型+ID，写作按资源类型+ID，材料库按 ID，题型专项按题组 ID（整篇/整 Section 做完也算该题组做完；对整篇只算部分），口语句序不标。「下一份」续排的 `_StudentState` 历史另加已交卷模考科目（`HistoryIndex.add_mock_exams`），手动布置检查不受影响。状态按需查询并缓存。`hide_done` 只去掉整篇做完的行并返回 `hidden`；词汇不隐藏，返回 `next_word` = 已布置最大词序 + 1。前端 `static/js/followup_assign.js`（UMD）。
 - 看板本身不发通知；除「布置任务」新建任务外，不改任务、不写学生数据；只读排课与口语练习记录。布置不发微信提醒（与今日处理相同）。
 - 测试：`python -m unittest tests.test_followup tests.test_followup_assign`、`node --test tests/test_followup_client.js tests/test_followup_assign_client.js`（均已加入 CI task-planner 作业）。
+- 选题目录补齐：`services/task_daily_catalog.py` 复用当前7天热榜可布置资源；`services/task_followup_catalog_extra.py` 复用写作、材料库、口语、虾滑目录；只扩只读 `CATALOG_KINDS`，不恢复自动安排写入口。新增 `tests.test_task_daily_catalog`、`tests.test_followup_catalog_extra` 已纳入 CI。表格仍不提供普通阅读整套、精听片段/训练方式、词汇方式/顺序/目标、材料逐题配置，需要这些细项时到任务管理页。
 
 ## 后续（待试用反馈）
 
