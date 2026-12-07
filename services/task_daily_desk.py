@@ -13,9 +13,9 @@ from services import task_planner as planner
 from services import task_planner_resources as resources
 from services.task_assignment_duplicates import (
     begin_assignment_transaction,
-    resource_identity_from_task,
     write_repeat_audit,
 )
+from services.task_daily_conflicts import AssignmentConflict, repeat_history
 from services.task_date_gate import task_date_access, task_workflow_status
 from services.task_planner_history import HistoryIndex
 
@@ -210,35 +210,19 @@ def _draft(raw, actor_id, now, excluded_entries=()):
         excluded_tasks = _ancestry(task)
         source_hash = _source_fingerprint(task, profile)
     prepared = adapters.prepare_form(form)
-    repeat_ids = []
-    repeat_reason = str(form.get("force_reason") or "").strip()
-    if (
-        action == "new"
-        and form.get("confirm_repeat") in {True, "1", "true", "on"}
-        and len(repeat_reason) >= 2
-    ):
-        # Only explicitly confirmed, finished history is exempt. Active/pending work never is.
-        for old in Task.query.filter_by(student_name=profile.full_name).all():
-            if workflow(old, profile)[0] != "completed":
-                continue
-            index = HistoryIndex()
-            index.records.append(
-                (
-                    index._identity(resource_identity_from_task(old)),
-                    index._task_coverage(old),
-                    "历史复训",
-                )
-            )
-            if index.reason(prepared):
-                repeat_ids.append(old.id)
-        excluded_tasks.update(repeat_ids)
-    # Block every other occupied resource, including future planner entries and whole/part overlaps.
-    history = HistoryIndex(
-        profile, exclude_entry_ids=excluded_entries, exclude_task_ids=excluded_tasks
+    repeat_form = raw if action == "makeup" else form
+    repeat_reason = str(repeat_form.get("force_reason") or "").strip()
+    repeat_ids = repeat_history(
+        prepared,
+        profile,
+        workflow,
+        excluded_tasks=excluded_tasks,
+        excluded_entries=excluded_entries,
+        confirmed=(
+            repeat_form.get("confirm_repeat") in {True, "1", "true", "on"}
+            and len(repeat_reason) >= 2
+        ),
     )
-    reason = history.reason(prepared)
-    if reason:
-        raise ValueError(f"{reason}；请核对已有任务/待发安排，不会自动重复添加")
     if (
         prepared["kind"] == "daily_generic"
         and prepared["duplicate_payload"].get("source") == "custom"
@@ -299,7 +283,7 @@ def preview(rows, actor_id, now=None):
             checked[raw["id"]] = row
         except (ValueError, planner.TaskPlannerError) as exc:
             checked[raw["id"]] = {"id": raw["id"], "status": "error", "message": str(exc)}
-    reservations = {}
+    reservations, conflict_candidates = {}, {}
     for raw in rows:
         if raw["id"] in checked:
             continue
@@ -313,11 +297,28 @@ def preview(rows, actor_id, now=None):
             if row["status"] == "ok":
                 index = reservations.setdefault(row["student_id"], HistoryIndex())
                 if index.reason(row["_prepared"]):
-                    raise ValueError("与本批已选内容重叠，请移除重复项")
+                    raise AssignmentConflict(
+                        "与本批已选内容重叠，请移除重复项",
+                        row["_prepared"],
+                        code="batch_overlap",
+                    )
                 index.reserve(row["_prepared"])
             checked[raw["id"]] = row
         except (ValueError, planner.TaskPlannerError) as exc:
             checked[raw["id"]] = {"id": raw["id"], "status": "error", "message": str(exc)}
+            if isinstance(exc, AssignmentConflict):
+                checked[raw["id"]].update(exc.public())
+                conflict_candidates[raw["id"]] = (int(raw["student_id"]), exc.prepared)
+    # Check both orders: a repeat candidate may occur before the successful pick
+    # occupying the same content. Never offer a confirmation that cannot succeed.
+    for row_id, (student_id, prepared) in conflict_candidates.items():
+        index = reservations.get(student_id)
+        if index and index.reason(prepared):
+            checked[row_id].update(
+                code="batch_overlap",
+                can_repeat=False,
+                message="与本批已选内容重叠，请移除重复项",
+            )
     result = [checked[r["id"]] for r in rows]
     return result
 
@@ -394,7 +395,7 @@ def commit(rows, expected, actor_id, now=None):
                         source_task_id=row["_source"].id,
                         mode="daily_makeup",
                     )
-                elif row["_repeat_ids"]:
+                if row["_repeat_ids"]:
                     write_repeat_audit(
                         [task],
                         actor_id=actor_id,
@@ -421,7 +422,10 @@ def commit(rows, expected, actor_id, now=None):
             result.append(public(row))
         except (ValueError, planner.TaskPlannerError) as exc:
             db.session.rollback()
-            result.append({"id": raw["id"], "status": "error", "message": str(exc)})
+            error = {"id": raw["id"], "status": "error", "message": str(exc)}
+            if isinstance(exc, AssignmentConflict):
+                error.update(exc.public())
+            result.append(error)
         except Exception:
             db.session.rollback()
             from flask import current_app

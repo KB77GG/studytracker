@@ -15,6 +15,7 @@
   // Sent with an explicit 复习 choice; the desk then lets finished history be assigned again
   // (unfinished or pending work still blocks) and writes its repeat audit.
   var REPEAT_REASON = '复习已做完的内容（每日跟进表格）';
+  var MAKEUP_REPEAT_REASON = '确认补做曾完成的内容（每日跟进表格）';
   var TONES = { done: 'done', partial: 'partial', open: 'partial', makeup: 'todo', redone: 'none' };
   var KINDS = [
     ['reading_passage', '阅读（单篇 Passage）'],
@@ -104,18 +105,17 @@
     return repeat ? markRepeat(pick) : pick;
   }
   function markRepeat(pick) {
-    if (!pick.repeat) { pick.repeat = true; pick.title += '（复习）'; }
+    if (!pick.repeat) { pick.repeat = true; if (pick.action === 'new') pick.title += '（复习）'; }
     return pick;
   }
-  // A new item refused only because the content was assigned before can be offered as 复习.
+  // Only the server can determine whether the history can be deliberately repeated.
   function repeatable(pick, result) {
-    return pick.action === 'new' && !pick.repeat && result.status === 'error' && /已经布置过/.test(result.message || '');
+    return result.status === 'error' && result.can_repeat === true;
   }
   function resultText(pick, result) {
-    if (result.status === 'ok') return '✓ ' + (result.title || pick.title) + (pick.action === 'makeup' ? '（补做，从头开始）' : '') + (pick.repeat && result.title ? '（复习）' : '');
+    if (result.status === 'ok') return '✓ ' + (result.title || pick.title) + (pick.action === 'makeup' ? '（补做，从头开始）' : '') + (pick.action === 'new' && pick.repeat && result.title ? '（复习）' : '');
     if (result.status === 'done') return '· ' + pick.title + '：已经布置过，不会重复';
-    if (repeatable(pick, result)) return '✗ ' + pick.title + '：以前布置过。如果是复习，点「这是复习，重新布置」（只有已完成的部分能再布置）';
-    if (pick.repeat && /已经布置过/.test(result.message || '')) return '✗ ' + pick.title + '：以前布置的这部分还没完成（或在等批改），不能当复习再布置；请先补做，或只选已完成的部分';
+    if (repeatable(pick, result)) return '✗ ' + pick.title + '：' + (result.message || '这份内容以前做过，请确认是否再次布置');
     return '✗ ' + pick.title + '：' + (result.message || '不能布置');
   }
   // "勾选全部建议": the previous day's not-started tasks (补做) plus every next item.
@@ -137,7 +137,10 @@
     return picks.map(function (p) {
       if (!ids[p.key]) ids[p.key] = draftId(random);
       var row = { id: ids[p.key], action: p.action, student_id: p.student_id, date: date, minutes: p.minutes };
-      if (p.action === 'makeup') row.source_task_id = p.source_task_id;
+      if (p.action === 'makeup') {
+        row.source_task_id = p.source_task_id;
+        if (p.repeat) { row.confirm_repeat = true; row.force_reason = MAKEUP_REPEAT_REASON; }
+      }
       else row.form = p.repeat ? Object.assign({}, p.form, { confirm_repeat: true, force_reason: REPEAT_REASON }) : p.form;
       return row;
     });
@@ -402,17 +405,18 @@
       if (!picks.length || state.busy) return;
       state.busy = true;
       drawBar();
+      if (state.checked) drawCheck();
       var rows = toRows(picks, state.date, state.ids);
       try {
         var data = await ctx.request(API + '/preview', { rows: rows });
         state.checked = { rows: rows, results: data.rows, picks: picks };
         state.errors = {};
-        drawCheck();
         if (!$('fuAssignDialog').open) $('fuAssignDialog').showModal();
       } catch (error) {
         ctx.notify('检查没完成：' + error.message, true);
       } finally {
         state.busy = false;
+        if (state.checked) drawCheck();
         drawBar();
       }
     }
@@ -425,8 +429,9 @@
         if (!byStudent.has(pick.student_id)) byStudent.set(pick.student_id, { name: pick.student_name, lines: [] });
         var li = h('li', { className: r.status === 'error' ? 'fu-edit-error' : '', text: resultText(pick, r) });
         if (repeatable(pick, r)) {
-          li.appendChild(h('button', { type: 'button', className: 'tp-button fu-repeat', text: '这是复习，重新布置',
-            onclick: function () { markRepeat(pick); check(); } }));
+          li.appendChild(h('button', { type: 'button', className: 'tp-button fu-repeat', disabled: state.busy,
+            text: pick.action === 'makeup' ? '确认补做这份内容' : '这是复习，重新布置',
+            onclick: function () { if (state.busy) return; markRepeat(pick); return check(); } }));
         }
         byStudent.get(pick.student_id).lines.push(li);
       });
@@ -435,8 +440,8 @@
       body.appendChild(h('p', { text: '布置日期 ' + state.date + '。可以布置 ' + ok + ' 项' + (bad ? '；' + bad + ' 项不能布置（下面标 ✗ 的会跳过）' : '') + '。确认后任务立即生效，学生在小程序里能看到。' }));
       byStudent.forEach(function (group) { body.appendChild(h('h3', { text: group.name })); body.appendChild(h('ul', { className: 'fu-check-list' }, group.lines)); });
       var confirm = $('fuAssignConfirm');
-      confirm.disabled = !ok;
-      confirm.textContent = ok ? '确认布置 ' + ok + ' 项' : '没有可布置的项';
+      confirm.disabled = state.busy || !ok;
+      confirm.textContent = state.busy ? '正在检查…' : (ok ? '确认布置 ' + ok + ' 项' : '没有可布置的项');
     }
     async function commit() {
       var checked = state.checked;
@@ -485,7 +490,7 @@
 
   return {
     draftId: draftId, canAssign: canAssign, formFromCatalog: formFromCatalog, customForm: customForm, wordRange: wordRange, catalogInfo: catalogInfo,
-    markRepeat: markRepeat, repeatable: repeatable, resultText: resultText, REPEAT_REASON: REPEAT_REASON,
+    markRepeat: markRepeat, repeatable: repeatable, resultText: resultText, REPEAT_REASON: REPEAT_REASON, MAKEUP_REPEAT_REASON: MAKEUP_REPEAT_REASON,
     makeupPick: makeupPick, nextPick: nextPick, addedPick: addedPick, suggestedPicks: suggestedPicks,
     summarize: summarize, toRows: toRows, settle: settle, create: create, CATEGORIES: CATEGORIES,
   };

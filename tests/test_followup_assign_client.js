@@ -68,7 +68,7 @@ test('speaking selections keep a valid explicit phrase range', () => {
 const params = body => ({ searchParams: new Map(Object.entries(body || {}).map(([k, v]) => [k, String(v)])) });
 
 // Exercise the real picker event handlers without a browser dependency in CI.
-async function pickerHarness(catalogRequest) {
+async function pickerHarness(catalogRequest, options = {}) {
   class Element {
     constructor(tag, attrs = {}, children = []) {
       this.tag = tag; this.value = ''; this.children = []; this.listeners = {}; this.classList = { toggle() {} };
@@ -85,21 +85,22 @@ async function pickerHarness(catalogRequest) {
     showModal() { this.open = true; }
     fire(name) { return (this.listeners[name] || this['on' + name] || (() => {}))(); }
   }
-  const elements = {}, timers = new Map(), calls = [];
+  const elements = {}, timers = new Map(), calls = [], notices = [];
   let timerId = 0, drawer;
   const h = (tag, attrs, children) => new Element(tag, attrs, children);
   const $ = id => elements[id] || (elements[id] = h('div'));
-  const plan = { ...student, today: [], previous: { date: '2026-12-04', tasks: [] }, next: [] };
+  const plan = { ...student, today: [], previous: { date: '2026-12-04', tasks: [] }, next: [], ...options.plan };
   const ui = assign.create({ h, $, win: {
     setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); },
   }, data: () => ({ editable: true, date: '2026-12-05', today: '2026-12-05', rows: [student] }),
   request: async (url, body) => {
     calls.push({ url, body });
     if (url.endsWith('/plan')) return { students: [plan] };
-    if (url.endsWith('/preview')) return { rows: [] };
+    if (url.endsWith('/preview')) return options.preview ? options.preview(body) : { rows: [] };
+    if (url.endsWith('/commit')) return options.commit(body);
     assert.equal(url, '/api/followup/assign/catalog');
     return catalogRequest(params(body));
-  }, notify() {}, render() {}, drawer(title, nodes) { drawer = h('div', {}, nodes); } });
+  }, notify(text, error) { notices.push({ text, error }); }, render() {}, reload: async () => {}, drawer(title, nodes) { drawer = h('div', {}, nodes); } });
   const find = (node, predicate) => {
     if (!node || typeof node !== 'object') return null;
     return predicate(node) ? node : node.children.map(child => find(child, predicate)).find(Boolean);
@@ -109,7 +110,7 @@ async function pickerHarness(catalogRequest) {
   await flush();
   find(ui.extraRow(student), n => n.text === '＋ 选内容').fire('click');
   await flush();
-  return { calls, $, flush, last: () => params(calls.at(-1).body).searchParams,
+  return { calls, $, flush, notices, extraRow: () => ui.extraRow(student), findIn: find, last: () => params(calls.at(-1).body).searchParams,
     find: predicate => find(drawer, predicate),
     type: async value => { const select = find(drawer, n => n.tag === 'select'); select.value = value; select.fire('change'); await flush(); },
     search: async value => { const input = find(drawer, n => n.type === 'search'); input.value = value; input.fire('input'); },
@@ -255,19 +256,200 @@ test('catalog info says how many rows were hidden as done', () => {
 
 test('复习: refused-as-assigned items can be re-sent with the desk repeat confirmation', () => {
   const pick = assign.addedPick(student, { source: 'material', material_id: 'dictation-5', dictation_word_start: 1, dictation_word_end: 10 }, '词书 · 第1–10词', 20);
-  const refused = { status: 'error', message: '已经布置过；请核对已有任务/待发安排，不会自动重复添加' };
+  const refused = { status: 'error', code: 'repeat_confirmation_required', can_repeat: true, message: '这份内容以前已完成；请确认复习后重新布置' };
   assert.equal(assign.repeatable(pick, refused), true);
-  assert.match(assign.resultText(pick, refused), /以前布置过。如果是复习，点「这是复习，重新布置」/);
+  assert.match(assign.resultText(pick, refused), /这份内容以前已完成；请确认复习后重新布置/);
+  assert.equal(assign.repeatable(pick, { status: 'error', message: '已经布置过' }), false, 'message text cannot grant repeat permission');
   assert.equal(assign.repeatable(pick, { status: 'error', message: '当天已有相同自定义任务' }), false);
-  assert.equal(assign.repeatable(assign.makeupPick(student, { task_id: 3, date: '2026-12-04', title: 'P1' }), refused), false);
+  assert.equal(assign.repeatable(assign.makeupPick(student, { task_id: 3, date: '2026-12-04', title: 'P1' }), refused), true);
   assert.equal(assign.toRows([pick], '2026-12-05', {})[0].form.confirm_repeat, undefined);
   assign.markRepeat(pick); assign.markRepeat(pick);
   assert.equal(pick.title, '词书 · 第1–10词（复习）', 'marked once');
-  assert.equal(assign.repeatable(pick, refused), false);
+  assert.equal(assign.repeatable(pick, refused), true, 'a failed network recheck can retry the server confirmation');
   const row = assign.toRows([pick], '2026-12-05', {})[0];
   assert.deepEqual([row.form.confirm_repeat, row.form.force_reason, row.form.dictation_word_end], [true, assign.REPEAT_REASON, 10]);
-  assert.match(assign.resultText(pick, refused), /还没完成.*不能当复习再布置/);
+  assert.equal(assign.resultText(pick, { status: 'error', code: 'batch_overlap', can_repeat: false, message: '本批已有相同内容' }), '✗ 词书 · 第1–10词（复习）：本批已有相同内容');
   assert.equal(assign.resultText(pick, { status: 'ok', title: '词书 · 第1–10词' }), '✓ 词书 · 第1–10词（复习）');
   const finished = assign.addedPick(student, { source: 'reading', reading_test_id: 't', reading_passage_number: 1 }, 'P1', 20, true);
   assert.equal(finished.repeat, true, '仍要加入 on a finished row is a 复习');
+});
+
+const duplicateMessage = '这份内容以前已完成；请确认后重新布置';
+const repeatPreview = rows => ({ rows: rows.map(row => (row.action === 'makeup' ? row.confirm_repeat : row.form.confirm_repeat)
+  ? { id: row.id, status: 'ok', title: '已完成的练习', fingerprint: 'repeat-' + row.id }
+  : { id: row.id, status: 'error', code: 'repeat_confirmation_required', can_repeat: true, message: duplicateMessage }) });
+
+test('repeat button rechecks and commits the confirmed form with its returned fingerprint', async () => {
+  const ui = await pickerHarness(() => ({ total: 1, items: [catalogItem('finished', '已完成的练习')] }), {
+    preview: ({ rows }) => repeatPreview(rows),
+    commit: ({ rows }) => ({ results: rows.map(row => ({ id: row.id, status: 'published' })) }),
+  });
+  ui.find(n => n.text === '加入').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  const first = ui.calls.at(-1).body.rows[0];
+  assert.equal(ui.$('fuAssignConfirm').disabled, true);
+  const repeat = ui.findIn(ui.$('fuAssignDialogBody'), n => n.text === '这是复习，重新布置');
+  assert.ok(repeat, 'the duplicate confirmation exposes the repeat action');
+  repeat.fire('click'); await ui.flush();
+  const second = ui.calls.at(-1).body.rows[0];
+  assert.equal(second.id, first.id, 'rechecking retains the draft id');
+  assert.equal(second.form.confirm_repeat, true);
+  assert.equal(second.form.force_reason, assign.REPEAT_REASON);
+  assert.equal(ui.$('fuAssignDialog').open, true);
+  assert.equal(ui.$('fuAssignConfirm').textContent, '确认布置 1 项');
+  assert.equal(ui.$('fuAssignConfirm').disabled, false);
+  await ui.$('fuAssignConfirm').fire('click');
+  const committed = ui.calls.find(call => call.url.endsWith('/commit')).body;
+  assert.deepEqual(committed.rows, [second]);
+  assert.deepEqual(committed.fingerprints, { [second.id]: 'repeat-' + second.id });
+  assert.equal(ui.$('fuAssignDialog').open, false);
+  assert.match(ui.notices.at(-1).text, /已布置 1 项/);
+  assert.equal(ui.$('fuAssignCount').textContent, '还没有勾选');
+});
+
+test('a newly unfinished conflict after repeat confirmation stays out of the commit payload', async () => {
+  let checks = 0;
+  const ui = await pickerHarness(() => ({ total: 1, items: [catalogItem('unfinished', '未完成的练习')] }), {
+    preview: ({ rows }) => ++checks === 1 ? repeatPreview(rows) : ({ rows: rows.map(row => ({ id: row.id, status: 'error', code: 'assignment_conflict', can_repeat: false, message: '已有未完成的任务，请先补做' })) }),
+  });
+  ui.find(n => n.text === '加入').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  ui.findIn(ui.$('fuAssignDialogBody'), n => n.text === '这是复习，重新布置').fire('click'); await ui.flush();
+  assert.equal(ui.calls.at(-1).body.rows[0].form.confirm_repeat, true, 'the click reaches the server');
+  assert.equal(ui.$('fuAssignConfirm').disabled, true, 'server refusal still blocks assignment');
+  assert.ok(ui.findIn(ui.$('fuAssignDialogBody'), n => /已有未完成的任务/.test(n.textContent)));
+  assert.equal(ui.calls.some(call => call.url.endsWith('/commit')), false);
+});
+
+test('a second repeat click while checking must not silently mark an unsent confirmation', async () => {
+  let resolveCheck, checks = 0;
+  const ui = await pickerHarness(() => ({ total: 0, items: [] }), {
+    plan: { next: ['one', 'two'].map(id => ({ kind_label: '精听', title: id,
+      form: { source: 'listening', listening_resource_type: 'intensive', listening_exercise_id: id } })) },
+    preview: ({ rows }) => ++checks === 2
+      ? new Promise(resolve => { resolveCheck = () => resolve(repeatPreview(rows)); })
+      : repeatPreview(rows),
+  });
+  ui.$('fuAssignAll').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  const body = ui.$('fuAssignDialogBody');
+  const first = ui.findIn(body, n => n.tag === 'li' && /one/.test(n.textContent));
+  const second = ui.findIn(body, n => n.tag === 'li' && /two/.test(n.textContent));
+  ui.findIn(first, n => n.tag === 'button').fire('click');
+  assert.equal(ui.$('fuAssignConfirm').disabled, true, 'confirmation is disabled during the recheck');
+  assert.equal(ui.findIn(ui.$('fuAssignDialogBody'), n => n.tag === 'button').disabled, true, 'repeat actions show the busy state');
+  ui.findIn(second, n => n.tag === 'button').fire('click');
+  resolveCheck(); await ui.flush();
+  assert.equal(ui.calls.at(-1).body.rows[1].form.confirm_repeat, undefined, 'second confirmation was not sent during the in-flight check');
+  const retry = ui.findIn(body, n => n.tag === 'li' && /two/.test(n.textContent));
+  assert.doesNotMatch(retry.textContent, /（复习）/, 'ignored busy clicks cannot change the selected item');
+  const repeat = ui.findIn(retry, n => n.text === '这是复习，重新布置');
+  assert.ok(repeat, 'unsent repeat choice must remain available');
+  await repeat.fire('click');
+  assert.equal(ui.calls.at(-1).body.rows[1].form.confirm_repeat, true);
+  assert.equal(ui.$('fuAssignConfirm').textContent, '确认布置 2 项');
+});
+
+test('vocabulary makeup requiring history confirmation keeps its source task through preview and commit', async () => {
+  const ui = await pickerHarness(() => ({ total: 0, items: [] }), {
+    plan: { previous: { date: '2026-12-04', tasks: [{ task_id: 31, date: '2026-12-04', title: '词汇 Day19', can_makeup: true }] } },
+    preview: ({ rows }) => repeatPreview(rows),
+    commit: ({ rows }) => ({ results: rows.map(row => ({ id: row.id, status: 'published' })) }),
+  });
+  ui.$('fuAssignAll').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  const first = ui.calls.at(-1).body.rows[0];
+  const button = ui.findIn(ui.$('fuAssignDialogBody'), n => n.text === '确认补做这份内容');
+  assert.ok(button, 'makeup has its own explicit confirmation instead of being a dead end');
+  await button.fire('click');
+  const repeated = ui.calls.at(-1).body.rows[0];
+  assert.deepEqual(repeated, { ...first, confirm_repeat: true, force_reason: assign.MAKEUP_REPEAT_REASON });
+  assert.equal(repeated.source_task_id, 31);
+  assert.equal(repeated.form, undefined, 'the backend reconstructs the makeup form from its source');
+  assert.ok(ui.findIn(ui.$('fuAssignDialogBody'), n => n.tag === 'li' && /补做，从头开始/.test(n.textContent)));
+  await ui.$('fuAssignConfirm').fire('click');
+  const committed = ui.calls.find(call => call.url.endsWith('/commit')).body;
+  assert.deepEqual(committed.rows, [repeated]);
+  assert.deepEqual(committed.fingerprints, { [repeated.id]: 'repeat-' + repeated.id });
+});
+
+test('a same-batch makeup and new selection exposes the overlap and commits only one task', async () => {
+  const ui = await pickerHarness(() => ({ total: 0, items: [] }), {
+    plan: {
+      previous: { date: '2026-12-04', tasks: [{ task_id: 32, date: '2026-12-04', title: '精听 Section1', can_makeup: true }] },
+      next: [{ kind_label: '精听', title: 'Section1', form: { source: 'listening', listening_resource_type: 'intensive', listening_exercise_id: 'section1' } }],
+    },
+    preview: ({ rows }) => ({ rows: rows.map(row => row.action === 'makeup'
+      ? { id: row.id, status: 'ok', title: '精听 Section1', fingerprint: 'single-makeup' }
+      : { id: row.id, status: 'error', code: 'batch_overlap', can_repeat: false, message: '本批已勾选相同内容，请只保留一份' }) }),
+    commit: ({ rows }) => ({ results: rows.map(row => ({ id: row.id, status: 'published' })) }),
+  });
+  ui.$('fuAssignAll').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  assert.equal(ui.findIn(ui.$('fuAssignDialogBody'), n => n.tag === 'button'), undefined);
+  assert.ok(ui.findIn(ui.$('fuAssignDialogBody'), n => /本批已勾选相同内容/.test(n.textContent)));
+  assert.equal(ui.$('fuAssignConfirm').textContent, '确认布置 1 项');
+  await ui.$('fuAssignConfirm').fire('click');
+  const rows = ui.calls.find(call => call.url.endsWith('/commit')).body.rows;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].source_task_id, 32);
+  assert.equal(rows[0].confirm_repeat, undefined);
+});
+
+test('a failed repeat recheck keeps the confirmation available for a safe retry', async () => {
+  let checks = 0;
+  const ui = await pickerHarness(() => ({ total: 1, items: [catalogItem('retry', '复习练习')] }), {
+    preview: ({ rows }) => { if (++checks === 2) throw new Error('临时断网'); return repeatPreview(rows); },
+  });
+  ui.find(n => n.text === '加入').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  await ui.findIn(ui.$('fuAssignDialogBody'), n => n.text === '这是复习，重新布置').fire('click');
+  assert.match(ui.notices.at(-1).text, /检查没完成.*临时断网/);
+  const retry = ui.findIn(ui.$('fuAssignDialogBody'), n => n.text === '这是复习，重新布置');
+  assert.equal(retry.disabled, false);
+  await retry.fire('click');
+  assert.equal(ui.$('fuAssignConfirm').textContent, '确认布置 1 项');
+  assert.equal(ui.$('fuAssignConfirm').disabled, false);
+});
+
+
+test('still-add on a finished catalog row reaches preview as an explicit repeat choice', async () => {
+  const ui = await pickerHarness(() => ({ total: 1, items: [{ ...catalogItem('done', '已完成篇章'), done_full: true }] }), {
+    preview: ({ rows }) => repeatPreview(rows),
+  });
+  ui.find(n => n.text === '仍要加入').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  const row = ui.calls.at(-1).body.rows[0];
+  assert.equal(row.form.confirm_repeat, true);
+  assert.equal(row.form.force_reason, assign.REPEAT_REASON);
+  assert.equal(ui.$('fuAssignConfirm').textContent, '确认布置 1 项');
+});
+
+test('a failed recheck cannot leak the newly marked repeat into an older successful commit', async () => {
+  let checks = 0;
+  const ui = await pickerHarness(() => ({ total: 0, items: [] }), {
+    plan: { next: ['new', 'review'].map(id => ({ kind_label: '阅读', title: id,
+      form: { source: 'reading', reading_test_id: id, reading_passage_number: 1 } })) },
+    preview: ({ rows }) => {
+      if (++checks === 2) throw new Error('临时断网');
+      return { rows: rows.map(row => row.form.reading_test_id === 'new'
+        ? { id: row.id, status: 'ok', title: '新内容', fingerprint: 'first-check' }
+        : { id: row.id, status: 'error', code: 'repeat_confirmation_required', can_repeat: true, message: duplicateMessage }) };
+    },
+    commit: ({ rows }) => ({ results: rows.map(row => ({ id: row.id, status: 'published' })) }),
+  });
+  ui.$('fuAssignAll').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  const firstRows = ui.calls.at(-1).body.rows;
+  await ui.findIn(ui.$('fuAssignDialogBody'), n => n.text === '这是复习，重新布置').fire('click');
+  assert.equal(ui.$('fuAssignConfirm').textContent, '确认布置 1 项');
+  await ui.$('fuAssignConfirm').fire('click');
+  const committed = ui.calls.find(call => call.url.endsWith('/commit')).body;
+  assert.deepEqual(committed.rows, [firstRows[0]], 'only the originally approved row is sent');
+  assert.deepEqual(committed.fingerprints, { [firstRows[0].id]: 'first-check' });
+  assert.equal(ui.$('fuAssignCount').textContent, '已选 1 项（1 名学生）', 'the unchecked repeat remains selected for retry');
+  await ui.$('fuAssignCheck').fire('click');
+  const retry = ui.calls.at(-1).body.rows[0];
+  assert.equal(retry.id, firstRows[1].id);
+  assert.equal(retry.form.confirm_repeat, true);
 });

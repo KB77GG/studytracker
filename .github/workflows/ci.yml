@@ -169,7 +169,7 @@ jobs:
       - name: Test optional exam integrity and unchanged exam journeys
         run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes -v
       - name: Test recovery assistant and student journeys with isolated data
-        run: python -m unittest tests.test_task_planner_recovery_e2e tests.test_task_planner_recovery_student_contract_e2e tests.test_task_daily_e2e -v
+        run: python -m unittest tests.test_task_planner_recovery_e2e tests.test_task_planner_recovery_student_contract_e2e tests.test_task_daily_e2e tests.test_followup_retrain_e2e -v
 
   task-planner:
     runs-on: ubuntu-latest
@@ -190,7 +190,7 @@ jobs:
             'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
             'requests>=2.31' 'PyJWT>=2.9' 'pypinyin>=0.55' 'openpyxl>=3.1'
       - name: Test scheduled assignment transactions and resources
-        run: python -m unittest tests.test_task_planner tests.test_task_planner_resources tests.test_task_planner_series tests.test_task_planner_sequence tests.test_task_planner_vocabulary tests.test_task_planner_weekly tests.test_task_planner_reading_test tests.test_task_planner_auto_skip tests.test_task_planner_bundles tests.test_task_planner_recovery tests.test_task_planner_recovery_cutoff tests.test_task_progress tests.test_task_daily_desk tests.test_task_daily_catalog tests.test_followup_catalog_extra tests.test_followup tests.test_followup_assign tests.test_followup_catalog tests.test_task_planner_retire tests.test_task_planner_retired_routes -v
+        run: python -m unittest tests.test_task_planner tests.test_task_planner_resources tests.test_task_planner_series tests.test_task_planner_sequence tests.test_task_planner_vocabulary tests.test_task_planner_weekly tests.test_task_planner_reading_test tests.test_task_planner_auto_skip tests.test_task_planner_bundles tests.test_task_planner_recovery tests.test_task_planner_recovery_cutoff tests.test_task_progress tests.test_task_daily_desk tests.test_task_daily_conflicts tests.test_task_daily_history tests.test_task_daily_catalog tests.test_followup_catalog_extra tests.test_followup tests.test_followup_assign tests.test_followup_catalog tests.test_task_planner_retire tests.test_task_planner_retired_routes -v
       - name: Test planner client behavior
         run: node --test tests/test_task_planner_client.js tests/test_task_planner_series_client.js tests/test_task_planner_weekly_client.js tests/test_task_planner_recovery_client.js tests/test_task_daily_client.js tests/test_followup_client.js tests/test_followup_assign_client.js
 
