@@ -1,5 +1,42 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-07 — 复习/连续补做修复已部署；错词复习规则已核实
+
+- **授权/发布**：用户明确要求“把已经修复的都部署上线”。业务 `c63e74e0e01e04ec4c2d95c93a9be08697da3f7e` 已 commit、push 到 `codex/followup-retrain-20261207` 及 main；[Deploy47756325540](https://github.com/KB77GG/studytracker/actions/runs/47756325540) success。下面“仅本机/待授权”是开发阶段历史，现以本节为准。
+- **线上核验**：`/root/apps/studytracker` HEAD c63e74e0、tracked clean；10个文件SHA与本机一致（含未改的4个错词服务），公网/回环18个HTTP检查通过，页面脚本含本次按钮/资格/防连点修复。service active/running/NRestarts0，5002、1 worker、gthread、6 threads；自动布置runner仍retired/0发布、timer disabled/inactive。生产Python下单独临时SQLite回归15/15通过（32.814s），没有读取或写入生产学生任务/答案，也没有新建测试账号、推任务或发通知。无schema、小程序上传/提审/发布。
+- **CI/回归**：[分支CI47756124790](https://github.com/KB77GG/studytracker/actions/runs/47756124790) 三个业务job全success；[main CI47756325746](https://github.com/KB77GG/studytracker/actions/runs/47756325746)三个业务job同样全success，两次CI整体success。两次旧advisory lint仍报根目录历史迁移脚本问题，本次修改文件无命中，目标Ruff/Black/JS语法/diff通过。本地最终完整planner **320Python/113Node**，完整应用流程 **14/14**，另错词规则精选 **8/8**（不重复累计）。服务器运行同一新代码做15项合成测试通过；不是对真实学生布置的验收。
+- **已上线效果**：服务端资格决定复习/补做按钮；补做撞更早已完成历史可明确确认；连续点击、断网重试和同批重复反馈修复；已完成补做的可靠祖先及旧词汇范围规范化链不再误拦。已验证首轮完成→昨天复习完全没做→连续三天补做，无次数上限，原记录保留。独立未完成/待批改/待发仍拦；截图中多个独立旧任务不能声称全部已放行，不做无审计的历史清洗。
+- **错词复习回答**：没有关闭或修改该功能。只读核实线上全局开关true、4名已生效入组活跃学生使用新策略，正式首次错误按北京时间下一自然日到期；每日20题总额（最多4抽查），未做保留但受上限/过载策略约束。其他词汇v2学生仍为错误时间+24小时到期，不能说所有人第二天一早都有或所有错词次日全出。新策略答对后隔2自然日再测、两次独立成功退出；三次复习失败暂停7天，过载且逾期>7天可转可选巩固。未扩大试点或改配置，聚合与精确回归命令见review，不含身份/凭据。
+- **证据与命令**：`docs/reviews/followup-retrain-20261207/README.md`、`deployment.json`、`wrong-word-policy.json`、`source-worktree.json`、`verify_deployment.py`；以及`ci.json`。完整本地命令仍见下方开发条目/CI yaml；生产核验命令可直接按review复跑。核验脚本首轮沿用旧GET分页字符串检查而退出，按现有POST参数更新后完整通过，未改产品或重部署。
+- **实施树与同步**：`/private/tmp/studytracker-followup-retrain-20261207`，branch `codex/followup-retrain-20261207`，基线aa011f69，业务HEAD c63e74e0；开发时无既有改动，11个产品/测试/使用说明文件已提交推送部署。收尾两交接和review证据用独立`[skip ci]`提交推送main及任务分支，文档HEAD以Git为准，不重复部署；收尾提交后核对clean，无未提交/未跟踪业务改动。
+- **原资料树保护**：`/Users/zhouxin/Desktop/studytracker` 仍是旧 `main@6ded77d24586327ad94e151e172ae4811b4a2eed`，原8M/27顶层U/0staged保留，本轮只增量镜像两交接；六个非交接文件SHA不变。完整脏路径与SHA见source-worktree.json。该旧main树没有本次业务代码；两交接镜像与原用户改动仅本机，已发布代码可从远端main/任务分支或实施树取得。
+- **下一步**：刷新每日跟进页面使用。昨天的复习完全没做，勾昨天那份“补做”；若仍被提示独立旧历史冲突，按具体学生/范围只读核对，不能把次数限制当成原因。没有剩余生产清理步骤；错词复习继续按现有分组政策运行。
+
+## 2026-12-07 — 表格复习/补做按钮修复（仅本机；已核实连续补做无次数限制）
+
+- **当前实施树**：`/private/tmp/studytracker-followup-retrain-20261207`，branch `codex/followup-retrain-20261207`，HEAD/基线 `aa011f69aa54825a01c76ced64d31f3547567d91`（本轮 fetch 后的 origin/main）。新建时 clean，无既有用户修改。本轮尚未 commit/push/deploy，不能在另一台电脑取得这些修复。
+- **问题与修复**：旧前端只凭“已经布置过”字样给 new 行按钮，makeup 行没有入口；快速点击两项时第二项可能标成复习却没发送确认。现在服务端计算 `code`/`can_repeat`，前端仅显示可用确认，补做撞到更早已完成历史时显示「确认补做这份内容」，原内容仍由服务端重建。复检期间禁用按钮，断网后能重试且不会误发未通过项。同批补做+新选同份内容无论顺序都提示移除重复项，字符串学生 ID 同样处理。已完成补做的可靠同内容祖先不再误挡复习。旧词汇无终点→明确词序的补做关系，仅凭真实 key、补做审计、发布收据、PlanItem 冻结快照恢复；不拿今天词书大小猜旧范围。补做/复习各自审计，提交仍锁内重验、校验指纹并幂等。
+- **用户后续澄清**：首轮正常背完，昨天布置复习但“完全没做”，不是答题未通过。代码没有复训次数上限；昨天未做的复习应作为 source 走补做，有可靠同内容审计关系时可连续多天，不必再把它当 new 复习。新增 `test_unstarted_word_review_can_be_made_up_on_successive_days`：真实服务创建首轮结算→昨天复习未开始→连续三天 plan 提供补做并发布，每次重试幂等且原 Task 全列不变；直接 new 复习仍被未完成那份拦住。命令 `/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m unittest tests.test_task_daily_conflicts -v` **11/11** 通过（原10+新增1）；本文件 Ruff/Black 与 diff 检查通过，日志 `/tmp/followup-retrain-20261207-unstarted-review.log`。本轮仅追加测试、说明与交接，没有新增业务代码/生产访问，发布状态仍未 commit/push/deploy。
+- **独立旧历史的边界（未扩大）**：仍只有 completed 历史能作为复习豁免；词汇需要有效结算，独立未完成/待批改/待发仍拦。已异步询问是否允许“已过期但未完成”的任务经明确确认后再次布置，尚无答复；不能把未答当作放宽授权。截图词汇实际还有连续多日独立未完成记录，目标日亦已有同范围任务，因此当前补丁不能声称已放行该例；目标日已有任务应继续使用。用户如允许过期未完成重布，后续须单独实现到期判断/同日与待发保护、结构化反馈、审计和测试。未实施图片中其他需求（整套阅读、提醒列、错词重推等）。
+- **本轮文件**：修改 `.github/workflows/ci.yml`、`services/task_daily_desk.py`、`services/task_daily_history.py`、`static/js/followup_assign.js`、`tests/test_followup_assign_client.js`、`docs/FOLLOWUP_BOARD.md`、`docs/TASK_DAILY_DESK.md`、两份交接；新增 `services/task_daily_conflicts.py`、`tests/test_task_daily_conflicts.py`、`tests/test_task_daily_history.py`、`tests/test_followup_retrain_e2e.py`。无 staged 改动。新测试已加入对应 CI job。
+- **验证**：下列完整 planner Python **319/319**、Node **113/113**、完整应用隔离数据库路由/学生答题流程 **14/14**；收尾微调后专项重跑 `tests.test_task_daily_conflicts tests.test_task_daily_history tests.test_followup_retrain_e2e` **15/15**（与前述有重叠，不另累计）。真实应用流程验证原任务未做→补做并实际答题→次日复习并重新答题，原任务、答案、成绩逐列快照不变，其他学生看不到任务，重试不重复。Node 包含实际 DOM handler 的复检/确认、连续点击、断网、同批冲突等；并非浏览器视觉验收。六个 Python 文件 Ruff/Black、JS 语法、`git diff --check` 全过。测试仅合成库，禁止外网，没有测试学生写入生产。日志保存在本机 `/tmp/followup-retrain-20261207-{python,node,e2e,final-focus}.log`。
+
+```sh
+cd /private/tmp/studytracker-followup-retrain-20261207
+/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m unittest tests.test_task_planner tests.test_task_planner_resources tests.test_task_planner_series tests.test_task_planner_sequence tests.test_task_planner_vocabulary tests.test_task_planner_weekly tests.test_task_planner_reading_test tests.test_task_planner_auto_skip tests.test_task_planner_bundles tests.test_task_planner_recovery tests.test_task_planner_recovery_cutoff tests.test_task_progress tests.test_task_daily_desk tests.test_task_daily_conflicts tests.test_task_daily_history tests.test_task_daily_catalog tests.test_followup_catalog_extra tests.test_followup tests.test_followup_assign tests.test_followup_catalog tests.test_task_planner_retire tests.test_task_planner_retired_routes -v
+node --test tests/test_task_planner_client.js tests/test_task_planner_series_client.js tests/test_task_planner_weekly_client.js tests/test_task_planner_recovery_client.js tests/test_task_daily_client.js tests/test_followup_client.js tests/test_followup_assign_client.js
+/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m unittest tests.test_task_planner_recovery_e2e tests.test_task_planner_recovery_student_contract_e2e tests.test_task_daily_e2e tests.test_followup_retrain_e2e -v
+/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m unittest tests.test_task_daily_conflicts tests.test_task_daily_history tests.test_followup_retrain_e2e -v
+/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m ruff check services/task_daily_desk.py services/task_daily_conflicts.py services/task_daily_history.py tests/test_task_daily_conflicts.py tests/test_task_daily_history.py tests/test_followup_retrain_e2e.py
+/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m black --check services/task_daily_desk.py services/task_daily_conflicts.py services/task_daily_history.py tests/test_task_daily_conflicts.py tests/test_task_daily_history.py tests/test_followup_retrain_e2e.py
+node --check static/js/followup_assign.js
+git diff --check
+```
+
+- **线上事实纠正**：本轮 SSH 只读确认 `/root/apps/studytracker` HEAD 已是 `aa011f69`、tracked clean（保留服务器原 untracked 备份/资料），`studytracker` active，自动布置 timer disabled。下文 12-06“复习未部署”是旧记录，现已不准确；本次修复尚未部署。对用户截图对应记录仅用 SQLite `mode=ro` + `PRAGMA query_only=ON` + 只读事务核对，不输出姓名到交接，不保存学生明细；未改生产库、未重启服务、未发布任务或通知。小程序无修改/上传/提审/发布。
+- **原资料树保护**：`/Users/zhouxin/Desktop/studytracker` 仍为 `main@6ded77d24586327ad94e151e172ae4811b4a2eed`（本轮 fetch 后 behind 229），原 8M/27 顶层 U/0 staged 保留，仅增量镜像本节到两份交接；六个非交接修改文件 SHA 与前轮记录一致。未跟踪仍是 `.tmp/`、`GEMINI.md`、`artifacts/`、`data/idictation_vocab_books/`、`data/idictation_zyz_vocab/`、`data/reading_study/{browse,preview}.html`、`data/toefl_practice/ets-practice-{2,3,4,5}/`、`docs/GEMINI_QUICKSTART.md`、`docs/VOCABULARY_REVIEW_PLAN.md`、`docs/design/`、`docs/dictation_input_policy_proposal.md`、`docs/dictation_strict_result_layout_fix.md`、`docs/requirements/`、`docs/reviews/`、`prototypes/`、`scripts/import_idictation_vocab_book.py`、`scripts/import_zyz_vocab.py`、`static/brand/auth-staircase-hero.png`、`templates/auth/`、`tests/test_auth_entry_pages.py`、`tests/test_import_idictation_vocab_book.py`、`tests/test_import_zyz_vocab.py`、`tests/test_listening_practice_context.py`，均未覆盖。旧资料树没有本轮业务修复代码，另一账号请从本节实施树继续。
+- **下一步**：用户澄清的连续未做复习用补做即可，无需再为这一场景询问宽泛放行规则。仍不能将澄清理解成允许绕过任意独立未完成历史；实际老数据若补做仍被拦，应按具体冲突继续核对。当前补丁/新增回归可供审阅，等待本次 commit/push/deploy 明确授权；此前九分达人/热榜发布授权已经完成。发布前 fetch 核对 main 是否前进，再完成 CI/部署/线上核验及交接。
+
 ## 2026-12-06 — 表格布置支持“复习”：已完成的内容可再布置（已推分支，未部署）
 
 - **问题**：用户反馈几个学生在复习已背过的单词，以前完成过的任务在表格里布置不了。原因：表格「检查并布置」走 `task_daily_desk.preview`，重复内容报“已经布置过”；今日处理/任务管理有“有意复训”确认（`confirm_repeat` + `force_reason`），表格没接。

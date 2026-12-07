@@ -1,0 +1,102 @@
+{
+  "commit": "c63e74e0e01e04ec4c2d95c93a9be08697da3f7e",
+  "runs": [
+    {
+      "id": 47756325540,
+      "name": "Deploy to Alibaba Cloud",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 475,
+      "jobs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/47756325540/jobs",
+      "logs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/47756325540/logs",
+      "workflow_id": 215506171
+    },
+    {
+      "id": 47756325746,
+      "name": "CI",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 395,
+      "jobs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/47756325746/jobs",
+      "logs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/47756325746/logs",
+      "workflow_id": 303185680
+    },
+    {
+      "id": 47756124790,
+      "name": "CI",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 394,
+      "jobs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/47756124790/jobs",
+      "logs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/47756124790/logs",
+      "workflow_id": 303185680
+    }
+  ],
+  "branch": {
+    "run_id": 47756124790,
+    "jobs": [
+      {
+        "id": 146419785720,
+        "name": "lint",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 146419785850,
+        "name": "account-provisioning",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 146419785880,
+        "name": "test",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 146419786000,
+        "name": "task-planner",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "main": {
+    "run_id": 47756325746,
+    "jobs": [
+      {
+        "id": 146420418725,
+        "name": "account-provisioning",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 146420418943,
+        "name": "task-planner",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 146420418949,
+        "name": "test",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 146420419059,
+        "name": "lint",
+        "status": "completed",
+        "conclusion": "failure"
+      }
+    ]
+  },
+  "lint": {
+    "advisory": true,
+    "changed_file_findings": [],
+    "existing_examples": [
+      "2026-12-07T05:25:22.2122158Z ##[error]add_class_feedback_image.py:1:1: I001 Import block is un-sorted or un-formatted",
+      "2026-12-07T05:25:22.2130054Z ##[error]add_dictation_book_id.py:4:1: I001 Import block is un-sorted or un-formatted",
+      "2026-12-07T05:25:22.2131306Z ##[error]add_dictation_mode_column.py:1:1: I001 Import block is un-sorted or un-formatted"
+    ]
+  }
+}

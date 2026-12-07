@@ -1,0 +1,26 @@
+{
+  "checked_date": "2026-12-07",
+  "source": "SSH read-only configuration allowlist and SQLite mode=ro/query_only aggregate",
+  "global_enabled": true,
+  "enrollment_total": 4,
+  "enabled_started_enrollments": 4,
+  "enabled_active_students": 4,
+  "new_policy": {
+    "timezone": "Asia/Shanghai",
+    "first_error_due": "next local calendar date",
+    "missed_work": "remains eligible; daily quota and overdue policy apply",
+    "daily_limit": 20,
+    "sample_limit": 4,
+    "maintenance_limit": 10,
+    "success_interval_days": 2,
+    "failure_limit": 3,
+    "pause_days": 7,
+    "overdue_days": 7
+  },
+  "legacy_vocabulary_v2": {
+    "wrong_answer_due": "answer time plus 24 hours"
+  },
+  "settings_changed": false,
+  "production_rows_changed": false,
+  "policy_regression_tests": 8
+}

@@ -1,0 +1,123 @@
+{
+  "file_sha256": {
+    "api/followup.py": "be0cdb71fb2ba3a61e2107ee8f114d1e121382d9876bd3cebb71d88d9a2d7254",
+    "services/followup_assign.py": "8339bc41e83d8ffd32d0381b5d0e6c89fa04d611e25d99a46afe3676782d28be",
+    "services/task_daily_conflicts.py": "56dacb70a45a7838af8e33ac4b9179bb2974cf490e1e1bf5cf8ea9ac40a2e81b",
+    "services/task_daily_desk.py": "cf3282ee74dd17fc19b948b622625c82609cd100ae616e20787d8c6e714561fb",
+    "services/task_daily_history.py": "a9587feaf29f2f6ba515bc16d8d0016a85ee31acd8dd6cde40978e009739e704",
+    "services/vocabulary_error_queue.py": "e4ee1f1cbd44a0949e7493cf0e177eca055ecbba96eb5af51f8a18ec69dd979c",
+    "services/vocabulary_error_review.py": "9877196596553464b10ac05a2c4e54855bf5bfd8d22e3e59f5df97e0ea3cdbb6",
+    "services/vocabulary_mastery.py": "232416232874db4b16bf3beec87634d0eea7a0c6d14fe3397924c656ebe4f97e",
+    "services/vocabulary_policy_planning.py": "fd0fa957a80f79257e5d606d802b09f38e02b7a298d20414cd7a3225592cec16",
+    "static/js/followup_assign.js": "be5d65d0307dd7c9890e6c5d9b02ba6e66a1a733b46d61975e75d3f979ce2ebf"
+  },
+  "head": "c63e74e0e01e04ec4c2d95c93a9be08697da3f7e",
+  "http": [
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/followup",
+      "status": 302
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/task-planner",
+      "status": 302
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/task-planner/bootstrap",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/task-planner/catalog?kind=listening_test",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/task-planner/catalog?kind=exam_sprint_reading",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/task-planner/catalog?kind=exam_sprint_listening",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/followup/board",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/followup_assign.js",
+      "sha256": "be5d65d0307dd7c9890e6c5d9b02ba6e66a1a733b46d61975e75d3f979ce2ebf",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/followup",
+      "status": 302
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/task-planner",
+      "status": 302
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/task-planner/bootstrap",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/task-planner/catalog?kind=listening_test",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/task-planner/catalog?kind=exam_sprint_reading",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/task-planner/catalog?kind=exam_sprint_listening",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/followup/board",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/followup_assign.js",
+      "sha256": "be5d65d0307dd7c9890e6c5d9b02ba6e66a1a733b46d61975e75d3f979ce2ebf",
+      "status": 200
+    }
+  ],
+  "runner": {
+    "failed": 0,
+    "published": 0,
+    "retired": true
+  },
+  "runtime_config": {
+    "bind": "bind = \"127.0.0.1:5002\"",
+    "threads": "threads = 6",
+    "worker_class": "worker_class = \"gthread\"",
+    "workers": "workers = 1"
+  },
+  "service": "NRestarts=0\nActiveState=active\nSubState=running",
+  "timer": "ActiveState=inactive\nSubState=dead\nUnitFileState=disabled",
+  "tracked_clean": true
+}
