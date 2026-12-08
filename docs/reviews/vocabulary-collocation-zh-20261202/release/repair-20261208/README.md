@@ -54,7 +54,7 @@ preflight.json、backup.json、staging.json、dry-run.json、import.json、repea
 
 ## 工作树与发布记录
 
-本轮新树 /Users/zhouxin/.codex/worktrees/vocabulary-collocation-repair-release-20261208/studytracker，分支 codex/vocabulary-collocation-repair-release-20261208，基线213609e2af5769e8b6eaac7da204ccb6cb44bee5，开工clean。只有审核数据、一次性发布工具/证据、维护手册及交接变更，以 [skip ci] 提交推任务分支和main，不触发代码重部署。最终文档提交以git log为准。
+本轮新树 /Users/zhouxin/.codex/worktrees/vocabulary-collocation-repair-release-20261208/studytracker，分支 codex/vocabulary-collocation-repair-release-20261208，基线213609e2af5769e8b6eaac7da204ccb6cb44bee5，开工clean。只有审核数据、一次性发布工具/证据、维护手册及交接变更，以 [skip ci] 提交推任务分支和main，不触发代码重部署。发布记录提交 f91c6803bb0e0f0bd8dd20b90c49de67d57a230a 已推任务分支及main，远端引用一致；最终收尾文档提交以git log为准。
 
 旧审阅树 /Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker 保持560ac95f及原两交接M、三审阅目录U；已复制审阅成果至新发布树，勿将旧基线整体合回main。原资料树 /Users/zhouxin/Desktop/studytracker 保持main@6ded77d2、8M/27顶层U/0staged；只增量镜像交接，六个非交接修改SHA保持。三树记录各自状态，新结果不能当作旧树代码已经更新。
 
