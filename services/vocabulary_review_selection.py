@@ -22,12 +22,18 @@ from models import (
 from services.dictation_review import SHANGHAI, local_date
 from services.vocabulary_mastery import DIMENSIONS
 from services.vocabulary_remediation import MAX_REMEDIATION_PER_WORD, dimension_priority
+from services.vocabulary_review_timing import due_condition, review_day_start
 
 SELECTION_PAGE_SIZE = 128
 
 
 def _due_metadata_query(
-    user_id, now, only_sense_ids=None, exclude_sense_ids=None, extra_mastery_condition=None
+    user_id,
+    now,
+    only_sense_ids=None,
+    exclude_sense_ids=None,
+    extra_mastery_condition=None,
+    calendar_errors=False,
 ):
     mastery = StudentVocabularyMastery
     item = VocabularyReviewItem
@@ -105,7 +111,7 @@ def _due_metadata_query(
         )
         filters = [
             mastery.student_id == user_id,
-            due_at <= now,
+            due_condition(mastery, dimension, now, calendar_errors=calendar_errors),
             word.sense_id.is_not(None),
             ~mastery.sense_id.in_(select(cooled.c.sense_id)),
             ~and_(
@@ -132,6 +138,17 @@ def _due_metadata_query(
                 stage.label("stage"),
                 last_answer.label("last_answered_at"),
                 priority.label("remediation_priority"),
+                case(
+                    (
+                        and_(
+                            stage == 0,
+                            last_answer >= review_day_start(now) - timedelta(days=1),
+                            last_answer < review_day_start(now),
+                        ),
+                        1,
+                    ),
+                    else_=0,
+                ).label("recent_error_priority"),
                 case((and_(stage == 0, last_answer.is_not(None)), 1), else_=0).label(
                     "error_priority"
                 ),
@@ -152,9 +169,17 @@ def _due_metadata_query(
             .where(*filters)
         )
     candidates = union_all(*branches).subquery("review_due_metadata")
+    priorities = (
+        [
+            candidates.c.recent_error_priority.desc(),
+            candidates.c.error_priority.desc(),
+            candidates.c.remediation_priority.desc(),
+        ]
+        if calendar_errors
+        else [candidates.c.remediation_priority.desc(), candidates.c.error_priority.desc()]
+    )
     return select(candidates).order_by(
-        candidates.c.remediation_priority.desc(),
-        candidates.c.error_priority.desc(),
+        *priorities,
         candidates.c.untested_priority.desc(),
         candidates.c.due_at,
         func.coalesce(candidates.c.last_answered_at, datetime.min),
@@ -176,6 +201,7 @@ def due_metadata_pages(
     page_size=SELECTION_PAGE_SIZE,
     extra_mastery_condition=None,
     subsequent_page_size=None,
+    calendar_errors=False,
 ):
     """Yield ordered scalar pages; close the cursor when callers stop early."""
 
@@ -185,7 +211,12 @@ def due_metadata_pages(
             return
     result = db.session.execute(
         _due_metadata_query(
-            user_id, now, only_sense_ids, exclude_sense_ids, extra_mastery_condition
+            user_id,
+            now,
+            only_sense_ids,
+            exclude_sense_ids,
+            extra_mastery_condition,
+            calendar_errors=calendar_errors,
         )
     )
     try:

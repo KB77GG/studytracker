@@ -110,7 +110,7 @@
           cache: 'no-store',
           signal: controller.signal,
           headers: readOnly
-            ? { Accept: 'application/json' }
+            ? { Accept: 'application/json', 'X-Practice-Identity': this.boot.identity_key }
             : {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',

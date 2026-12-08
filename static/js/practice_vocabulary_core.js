@@ -245,6 +245,7 @@
           'retry_intro',
           'group_done',
           'review_gate',
+          'review_home',
           'not_started',
           'save_failed',
           'settle_failed',
@@ -291,6 +292,7 @@
   }
   function decideView(data) {
     if (data.stage === 'blocked') return 'blocked';
+    if (data.review_only && ['review_home', 'review_done'].includes(data.stage)) return data.stage;
     const access = data.access || {};
     if (access.task_date_state === 'future' || access.state === 'future') return 'locked_future';
     if (data.settlement || (data.flow || {}).settlement) return 'result';

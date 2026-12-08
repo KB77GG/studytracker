@@ -35,6 +35,11 @@
         return false;
       }
       const review = receipt.kind.startsWith('review/');
+      if (this.boot.review_only && (!review || state.stage !== 'review' ||
+          !state.review?.session_id || state.review.session_id !== receipt.review?.session_id)) {
+        this.storage.remove('feedback');
+        return false;
+      }
       this.model.data = { ...this.boot, ...state, stage: review ? 'review' : 'learning' };
       if (review) this.model.data.review = receipt.review;
       this.model.q = receipt.question;
@@ -153,7 +158,7 @@
         }
       }
       const data = await this.request(
-        review ? 'review/claim' : 'sync',
+        review && !this.boot.review_only ? 'review/claim' : 'sync',
         review ? {} : { attempt_id: pending.attempt_id || '' },
       );
       if (!data) return;
@@ -218,6 +223,7 @@
           'feedback',
           'review_feedback',
           'result',
+          'review_done',
           'read_only',
           'locked_future',
         ].includes(this.model.state)

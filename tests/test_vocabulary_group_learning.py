@@ -20,6 +20,7 @@ from models import (
     VocabularyReviewItem,
     db,
 )
+from services.task_date_gate import beijing_today
 from services.vocabulary_autonomous_review import (
     VocabularyAutonomousReviewError,
     claim_today_review,
@@ -43,7 +44,6 @@ from services.vocabulary_group_learning import (
     submit_vocabulary_group_answer,
     submit_vocabulary_group_correction,
 )
-from services.task_date_gate import beijing_today
 from services.vocabulary_mastery import ensure_mastery, ensure_word_sense
 
 
@@ -1178,16 +1178,57 @@ class VocabularyGroupLearningTest(unittest.TestCase):
                 )
             self.assertEqual(readonly.exception.error, "task_completed_read_only")
             self.assertEqual(DictationRecord.query.filter_by(task_id=task.id).count(), 18)
-            related_review = claim_today_review(user, now=now + timedelta(days=1, minutes=1))
+            review_at = now + timedelta(days=1, minutes=1)
+            primary_review = claim_today_review(user, now=review_at)
+            self.assertEqual(len(primary_review["items"]), 6)
+            self.assertEqual(
+                {item["dimension"] for item in primary_review["items"]},
+                {"form_recall"},
+            )
+            # Yesterday's original errors are reviewed first. The deferred
+            # related exercise stays scheduled and is available after that.
+            self.assertEqual(first_mastery.review_related_dimension, "context_use")
+            self.assertEqual(first_mastery.review_related_due_at, earlier_related_due)
+            for item in primary_review["items"]:
+                stored = db.session.get(VocabularyReviewItem, item["review_item_id"])
+                answer_key = json.loads(stored.answer_payload_json)
+                response = submit_review_answer(
+                    user,
+                    primary_review["session_id"],
+                    {
+                        **{
+                            key: item[key]
+                            for key in (
+                                "review_item_id", "question_id", "word_id", "sense_id", "dimension"
+                            )
+                        },
+                        "session_token": primary_review["session_token"],
+                        "attempt_id": f"deferred-primary-{item['review_item_id']}",
+                        "answer": answer_key.get("answer_option_id") or answer_key["answer"],
+                    },
+                    now=review_at,
+                )
+                self.assertTrue(response["is_correct"])
+            settle_review_session(
+                user,
+                primary_review["session_id"],
+                {"queue_token": primary_review["queue_token"]},
+                session_token=primary_review["session_token"],
+                now=review_at,
+            )
+            self.assertEqual(first_mastery.review_related_dimension, "context_use")
+            self.assertEqual(first_mastery.review_related_due_at, earlier_related_due)
+            self.assertTrue(claim_today_review(user, now=review_at)["empty"])
+            related_review = claim_today_review(user, now=now + timedelta(days=2, minutes=2))
             self.assertEqual(len(related_review["items"]), 6)
             self.assertEqual(
-                {item["dimension"] for item in related_review["items"]},
-                {"context_use"},
+                {item["dimension"] for item in related_review["items"]}, {"context_use"}
             )
             self.assertEqual(
                 {item["remediation_kind"] for item in related_review["items"]},
                 {"related_dimension"},
             )
+            self.assertEqual(DictationRecord.query.filter_by(task_id=task.id).count(), 18)
 
     def test_comprehensive_mixed_retry_only_normal_wrong_gets_group_related_wave(self):
         with self.app.app_context():

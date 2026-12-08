@@ -1,0 +1,45 @@
+{
+  "scheduler": {
+    "passed": 159,
+    "seconds": 22.6
+  },
+  "web": {
+    "passed": 143,
+    "seconds": 20.538
+  },
+  "policy": {
+    "passed": 152,
+    "seconds": 22.909
+  },
+  "node": {
+    "passed": 161
+  },
+  "pytest_task_date_gate": {
+    "passed": 20
+  },
+  "python_total": 474,
+  "baseline": "55250d58d5836445a22fb141e38f543787cf0774",
+  "implementation_status": "local_uncommitted",
+  "production_writes": 0,
+  "browser": {
+    "synthetic_only": true,
+    "full_batch": 20,
+    "wrong_answer_and_correction": true,
+    "return_to_completed_task": true,
+    "console_errors": 0,
+    "final_cross_day_and_identity_delta": "DOM and HTTP regression passed"
+  },
+  "checks": {
+    "ruff_target_files": "pass",
+    "black_target_files": "pass",
+    "javascript_syntax": "pass",
+    "git_diff_check": "pass"
+  },
+  "publication": {
+    "commit": false,
+    "push": false,
+    "deploy": false,
+    "schema_change": false,
+    "miniapp_upload_review_release": false
+  }
+}

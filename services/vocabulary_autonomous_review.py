@@ -80,6 +80,12 @@ from services.vocabulary_remediation import (
     remediation_priority,
 )
 from services.vocabulary_review_selection import due_metadata_pages
+from services.vocabulary_review_timing import (
+    due_condition,
+    effective_due_at,
+    priority_key,
+    recent_error_priority,
+)
 from services.vocabulary_synonyms import build_synonym_question, is_synonym_word
 
 MAX_REVIEW_BATCH = 20
@@ -267,13 +273,10 @@ def _latest_review_items_by_key(
         .group_by(VocabularyReviewItem.sense_id, VocabularyReviewItem.dimension)
         .subquery()
     )
-    rows = (
-        VocabularyReviewItem.query.join(
-            latest_ids,
-            VocabularyReviewItem.id == latest_ids.c.item_id,
-        )
-        .all()
-    )
+    rows = VocabularyReviewItem.query.join(
+        latest_ids,
+        VocabularyReviewItem.id == latest_ids.c.item_id,
+    ).all()
     return {(item.sense_id, item.dimension): item for item in rows}
 
 
@@ -344,10 +347,7 @@ def _candidate_is_eligible(
         goal = _goal_for_dimension(dimension, mastery, word)
         return bool(
             meaning
-            and (
-                goal == "listening"
-                or canonical_vocabulary_word(word.word, word.accepted_answers)
-            )
+            and (goal == "listening" or canonical_vocabulary_word(word.word, word.accepted_answers))
         )
     if dimension in {"form_recall", "audio_form_recall"}:
         meaning = str(word.core_meaning_zh or word.translation or "").strip()
@@ -445,21 +445,28 @@ def _due_candidates(user: User, now: datetime | None = None) -> list[dict]:
     Several dimension timestamps can legitimately be due together after a
     comprehensive first exposure. They are a backlog, not four questions to
     freeze into one batch. Select one dimension per sense using the shared
-    remediation priority, then untested-stage priority, due time, last-answer
-    age, and the stable dimension order. A formal answer cools the whole sense
+    calendar-error priority, then remediation/untested priority and stable
+    stored scheduling order. The opt-in policy keeps its previous order.
+    A formal answer cools the whole sense
     until the next local date, so ``continue`` cannot immediately reopen the
     other dimensions of the same word.
     """
 
     now = utc_naive(now)
-    due_columns = [
-        getattr(StudentVocabularyMastery, f"{dimension}_next_due_at")
-        for dimension in DIMENSIONS
-    ]
+    from services.vocabulary_error_review import enabled
+
+    calendar_errors = not enabled(user, now)
     rows = (
         StudentVocabularyMastery.query.filter(
             StudentVocabularyMastery.student_id == user.id,
-            or_(*(column <= now for column in due_columns)),
+            or_(
+                *(
+                    due_condition(
+                        StudentVocabularyMastery, dimension, now, calendar_errors=calendar_errors
+                    )
+                    for dimension in DIMENSIONS
+                )
+            ),
         )
         .order_by(StudentVocabularyMastery.sense_id.asc())
         .all()
@@ -487,7 +494,13 @@ def _due_candidates(user: User, now: datetime | None = None) -> list[dict]:
         if mastery.sense_id in cooled_senses:
             continue
         for dimension in DIMENSIONS:
-            due_at = _dimension_due(mastery, dimension)
+            scheduled_due_at = _dimension_due(mastery, dimension)
+            due_at = effective_due_at(
+                _dimension_stage(mastery, dimension),
+                getattr(mastery, f"{dimension}_last_answered_at"),
+                scheduled_due_at,
+                calendar_errors=calendar_errors,
+            )
             if not due_at or due_at > now:
                 continue
             if not _candidate_is_eligible(
@@ -506,10 +519,7 @@ def _due_candidates(user: User, now: datetime | None = None) -> list[dict]:
                 if getattr(mastery, "review_remediation_date", None) == local_date(now)
                 else 0
             )
-            if (
-                remediation_kind
-                and existing_remediation_count >= MAX_REMEDIATION_PER_WORD
-            ):
+            if remediation_kind and existing_remediation_count >= MAX_REMEDIATION_PER_WORD:
                 # Keep the bounded budget explicit. The existing due timestamp
                 # remains intact; the next claim after the date boundary can
                 # pick it up instead of spinning on the same word today.
@@ -527,6 +537,7 @@ def _due_candidates(user: User, now: datetime | None = None) -> list[dict]:
                     "mastery": mastery,
                     "dimension": dimension,
                     "due_at": due_at,
+                    "scheduled_due_at": scheduled_due_at,
                     "stage": stage,
                     "remediation_kind": remediation_kind,
                     "overdue_seconds": overdue_seconds,
@@ -535,6 +546,9 @@ def _due_candidates(user: User, now: datetime | None = None) -> list[dict]:
                     # real wrong answer is distinguishable because it records
                     # ``last_answered_at`` before resetting the stage.
                     "error_priority": 1 if stage == 0 and last_answered_at else 0,
+                    "recent_error_priority": recent_error_priority(
+                        stage, last_answered_at, now, calendar_errors=calendar_errors
+                    ),
                     "untested_priority": int(stage == 0 and not last_answered_at),
                     "remediation_priority": remediation_priority(remediation_kind),
                     "dimension_priority": dimension_priority(dimension),
@@ -545,10 +559,8 @@ def _due_candidates(user: User, now: datetime | None = None) -> list[dict]:
     for sense_id, options in candidates_by_sense.items():
         options.sort(
             key=lambda item: (
-                -item["remediation_priority"],
-                -item["error_priority"],
-                -item["untested_priority"],
-                item["due_at"],
+                *priority_key(item, calendar_errors=calendar_errors),
+                item["scheduled_due_at"],
                 item["last_answered_at"] or datetime.min,
                 item["dimension_priority"],
             )
@@ -556,10 +568,7 @@ def _due_candidates(user: User, now: datetime | None = None) -> list[dict]:
         selected = None
         for candidate in options:
             if candidate["remediation_kind"]:
-                if (
-                    planned_remediation_counts.get(sense_id, 0)
-                    >= MAX_REMEDIATION_PER_WORD
-                ):
+                if planned_remediation_counts.get(sense_id, 0) >= MAX_REMEDIATION_PER_WORD:
                     continue
                 planned_remediation_counts[sense_id] = (
                     planned_remediation_counts.get(sense_id, 0) + 1
@@ -570,10 +579,8 @@ def _due_candidates(user: User, now: datetime | None = None) -> list[dict]:
             result.append(selected)
     result.sort(
         key=lambda item: (
-            -item["remediation_priority"],
-            -item["error_priority"],
-            -item["untested_priority"],
-            item["due_at"],
+            *priority_key(item, calendar_errors=calendar_errors),
+            item["scheduled_due_at"],
             item["last_answered_at"] or datetime.min,
             item["word"].book_id,
             item["word"].sequence,
@@ -588,11 +595,18 @@ def _iter_due_candidates(user, now, *, only_sense_ids=None, exclude_sense_ids=No
     """Fresh candidates in the legacy order, with paged eligibility work."""
 
     catalogs = {}
+    from services.vocabulary_error_review import enabled
+
+    calendar_errors = not enabled(user, now)
     context_choices = {}
     seen = set()
     with closing(
         due_metadata_pages(
-            user.id, now, only_sense_ids=only_sense_ids, exclude_sense_ids=exclude_sense_ids
+            user.id,
+            now,
+            only_sense_ids=only_sense_ids,
+            exclude_sense_ids=exclude_sense_ids,
+            calendar_errors=calendar_errors,
         )
     ) as pages:
         for rows in pages:
@@ -625,18 +639,23 @@ def _iter_due_candidates(user, now, *, only_sense_ids=None, exclude_sense_ids=No
                 ):
                     continue
                 seen.add(row.sense_id)
+                due_at = effective_due_at(
+                    row.stage, row.last_answered_at, row.due_at, calendar_errors=calendar_errors
+                )
                 yield {
                     "word": word,
                     "mastery": mastery,
                     "dimension": row.dimension,
-                    "due_at": row.due_at,
+                    "due_at": due_at,
+                    "scheduled_due_at": row.due_at,
                     "stage": row.stage,
                     "remediation_kind": {3: "related_dimension", 2: "same_dimension"}.get(
                         row.remediation_priority
                     ),
-                    "overdue_seconds": max(0, int((now - row.due_at).total_seconds())),
+                    "overdue_seconds": max(0, int((now - due_at).total_seconds())),
                     "last_answered_at": row.last_answered_at,
                     "error_priority": row.error_priority,
+                    "recent_error_priority": row.recent_error_priority if calendar_errors else 0,
                     "untested_priority": row.untested_priority,
                     "remediation_priority": row.remediation_priority,
                     "dimension_priority": row.dimension_priority,
@@ -653,11 +672,16 @@ def _has_due(user, now, *, exclude_sense_ids=None):
 def _eligible_due_sense_ids(user, now):
     """Exact count membership without choosing/sorting a winning dimension."""
 
+    from services.vocabulary_error_review import enabled
+
+    calendar_errors = not enabled(user, now)
     rows = StudentVocabularyMastery.query.filter(
         StudentVocabularyMastery.student_id == user.id,
         or_(
             *(
-                getattr(StudentVocabularyMastery, f"{dimension}_next_due_at") <= now
+                due_condition(
+                    StudentVocabularyMastery, dimension, now, calendar_errors=calendar_errors
+                )
                 for dimension in DIMENSIONS
             )
         ),
@@ -685,7 +709,12 @@ def _eligible_due_sense_ids(user, now):
         if word is None or word.sense_id is None:
             continue
         for dimension in DIMENSIONS:
-            due_at = _dimension_due(mastery, dimension)
+            due_at = effective_due_at(
+                _dimension_stage(mastery, dimension),
+                getattr(mastery, f"{dimension}_last_answered_at"),
+                _dimension_due(mastery, dimension),
+                calendar_errors=calendar_errors,
+            )
             if not due_at or due_at > now:
                 continue
             if not _candidate_is_eligible(word, mastery, dimension, catalogs, context_choices):
@@ -730,8 +759,7 @@ def _session_due_counts(
     session_senses = {item.sense_id for item in session.items}
     outside_due = len(due_sense_ids - session_senses)
     unanswered = sum(
-        item.first_attempt_id is None or _correction_required(item)
-        for item in session.items
+        item.first_attempt_id is None or _correction_required(item) for item in session.items
     )
     return unanswered + outside_due, outside_due
 
@@ -847,12 +875,18 @@ def _assert_review_session_write_allowed(
     user: User,
     session: VocabularyReviewSession,
     now: datetime,
+    *,
+    independent_review: bool = False,
 ) -> None:
-    """Apply the review-day and task-day gates to a claimed session."""
+    """Apply review-day and task-day gates to a claimed session.
+
+    ``independent_review`` is a trusted adapter argument, never a payload field.
+    Independent entry preserves the source task but cannot write a prior day's batch.
+    """
 
     task = (
         _validate_origin_task(user, session.origin_task_id)
-        if session.origin_task_id
+        if session.origin_task_id and not independent_review
         else None
     )
     has_assignment_date = task is not None and task_date(task) is not None
@@ -860,7 +894,9 @@ def _assert_review_session_write_allowed(
     from services.vocabulary_error_review import session_mode
 
     policy_session = session_mode(user, session, now) is not None
-    if (policy_session or not has_assignment_date) and session.review_date != current_date:
+    if (
+        independent_review or policy_session or not has_assignment_date
+    ) and session.review_date != current_date:
         future = session.review_date > current_date
         state = "future" if future else "expired"
         raise VocabularyAutonomousReviewError(
@@ -973,10 +1009,16 @@ def _public_item(
 ) -> dict:
     snapshot = _safe_json(item.question_snapshot_json)
     answer_payload = _safe_json(item.answer_payload_json)
-    if snapshot.get("mode") == "audio_to_zh" and not snapshot.get("options") and not snapshot.get("catalog_options_frozen"):
+    if (
+        snapshot.get("mode") == "audio_to_zh"
+        and not snapshot.get("options")
+        and not snapshot.get("catalog_options_frozen")
+    ):
         word = word or db.session.get(DictationWord, item.word_id)
         if word:
-            candidates = _candidate_words(word, candidate_cache if candidate_cache is not None else {})
+            candidates = _candidate_words(
+                word, candidate_cache if candidate_cache is not None else {}
+            )
             snapshot = dict(snapshot)
             snapshot["options"] = build_meaning_recall_options(
                 word,
@@ -1053,13 +1095,10 @@ def _session_payload(
             .all()
         }
     items = [
-        _public_item(item, candidate_cache, words_by_id.get(item.word_id))
-        for item in item_rows
+        _public_item(item, candidate_cache, words_by_id.get(item.word_id)) for item in item_rows
     ]
     due_count, remaining_due_count = _session_due_counts(user, session, now, due_sense_ids)
-    answered_count = sum(
-        item["answered"] and not item["correction_required"] for item in items
-    )
+    answered_count = sum(item["answered"] and not item["correction_required"] for item in items)
     payload = {
         "ok": True,
         "supports_forgot_response": True,
@@ -1392,9 +1431,7 @@ def claim_today_review(
             question_snapshot_json=json.dumps(
                 candidate["public"], ensure_ascii=False, sort_keys=True
             ),
-            answer_payload_json=json.dumps(
-                candidate["answer"], ensure_ascii=False, sort_keys=True
-            ),
+            answer_payload_json=json.dumps(candidate["answer"], ensure_ascii=False, sort_keys=True),
         )
         db.session.add(item)
     db.session.flush()
@@ -1570,6 +1607,7 @@ def submit_review_answer(
     *,
     session_token: str | None = None,
     now: datetime | None = None,
+    independent_review: bool = False,
 ) -> dict:
     now = utc_naive(now)
     session_token = session_token or str(payload.get("session_token") or "").strip() or None
@@ -1580,7 +1618,7 @@ def submit_review_answer(
         lock=True,
         require_token=True,
     )
-    _assert_review_session_write_allowed(user, session, now)
+    _assert_review_session_write_allowed(user, session, now, independent_review=independent_review)
     try:
         item_id = int(payload.get("review_item_id") or payload.get("queue_item_id"))
     except (TypeError, ValueError) as error:
@@ -1689,7 +1727,8 @@ def submit_review_answer(
         is_correct = grade_context_answer(snapshot, expected, answer)
     elif expected.get("answer_type") == "chinese":
         is_correct = is_chinese_answer_correct(
-            answer, expected.get("answer") or "",
+            answer,
+            expected.get("answer") or "",
             options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
             choice=snapshot.get("mode") == "audio_to_zh",
         )
@@ -1767,6 +1806,7 @@ def submit_review_correction(
     *,
     session_token: str | None = None,
     now: datetime | None = None,
+    independent_review: bool = False,
 ) -> dict:
     """Record a bounded, non-formal correction for a wrong review answer."""
 
@@ -1779,7 +1819,7 @@ def submit_review_correction(
         lock=True,
         require_token=True,
     )
-    _assert_review_session_write_allowed(user, session, now)
+    _assert_review_session_write_allowed(user, session, now, independent_review=independent_review)
     try:
         item_id = int(payload.get("review_item_id") or payload.get("queue_item_id"))
     except (TypeError, ValueError) as error:
@@ -1846,7 +1886,8 @@ def submit_review_correction(
         is_correct = grade_context_answer(snapshot, expected, answer)
     elif expected.get("answer_type") == "chinese":
         is_correct = is_chinese_answer_correct(
-            answer, expected.get("answer") or "",
+            answer,
+            expected.get("answer") or "",
             options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
             choice=snapshot.get("mode") == "audio_to_zh",
         )
@@ -1915,7 +1956,8 @@ def _correction_result(
     result = _answer_result(item, attempt, idempotent=idempotent)
     result.update(
         {
-            "correction_completed": bool(item.correction_is_correct) or bool(item.correction_exhausted),
+            "correction_completed": bool(item.correction_is_correct)
+            or bool(item.correction_exhausted),
             "correction_required": _correction_required(item),
             "correction_is_correct": item.correction_is_correct,
             "correction_answer": item.correction_answer,
@@ -1944,6 +1986,7 @@ def settle_review_session(
     *,
     session_token: str | None = None,
     now: datetime | None = None,
+    independent_review: bool = False,
 ) -> dict:
     now = utc_naive(now)
     payload = payload or {}
@@ -1955,7 +1998,7 @@ def settle_review_session(
         lock=True,
         require_token=True,
     )
-    _assert_review_session_write_allowed(user, session, now)
+    _assert_review_session_write_allowed(user, session, now, independent_review=independent_review)
     existing = _settlement_result(session)
     if existing:
         return existing
@@ -1989,8 +2032,7 @@ def settle_review_session(
     missing = [
         item.id
         for item in items
-        if item.id not in skipped_ids
-        and (not item.first_attempt_id or _correction_required(item))
+        if item.id not in skipped_ids and (not item.first_attempt_id or _correction_required(item))
     ]
     if missing:
         raise VocabularyAutonomousReviewError(
@@ -2172,14 +2214,22 @@ def continue_review(
     *,
     session_token: str | None = None,
     now: datetime | None = None,
+    independent_review: bool = False,
 ) -> dict:
     session = _session_for_user(user, session_id, session_token, require_token=True)
+    if independent_review:
+        _assert_review_session_write_allowed(user, session, utc_naive(now), independent_review=True)
     if session.status != VocabularyReviewSession.STATUS_SETTLED:
         raise VocabularyAutonomousReviewError("review_session_not_settled", 409)
     from services.vocabulary_error_review import session_mode
 
     options = {"optional": True} if session_mode(user, session, now) == "maintenance" else {}
-    return claim_today_review(user, now=now, origin_task_id=session.origin_task_id, **options)
+    return claim_today_review(
+        user,
+        now=now,
+        origin_task_id=None if independent_review else session.origin_task_id,
+        **options,
+    )
 
 
 def review_preflight(
@@ -2273,8 +2323,7 @@ def review_summary(user: User, *, now: datetime | None = None) -> dict:
             student_id=user.id,
         ).all()
         active_remaining = sum(
-            item.first_attempt_id is None or _correction_required(item)
-            for item in active_items
+            item.first_attempt_id is None or _correction_required(item) for item in active_items
         )
     # Even an all-answered session still needs its once-only settlement. Keep
     # Home's entry visible so a crash between the final answer and settle does

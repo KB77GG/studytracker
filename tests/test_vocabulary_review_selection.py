@@ -1,4 +1,4 @@
-"""Compare incremental entry work with the unchanged full-scan reference."""
+"""Compare paged selection with the full-scan implementation of the same policy."""
 
 import importlib.util
 import json

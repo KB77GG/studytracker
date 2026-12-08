@@ -30,13 +30,15 @@
       this.lastFailed = null;
       this.stale = false;
       this.events = root.PracticeVocabularyEvents.install(this);
-      this.shell = root.PracticeShell
+      this.shell = !boot.review_only && root.PracticeShell
         ? root.PracticeShell.init({
             fallbackUrl: '/practice#practiceAssignedTasks',
             initialSaved: true,
           })
         : null;
-      document.querySelector('[data-practice-back]').textContent = '← 返回任务列表';
+      const back = document.querySelector('[data-practice-back]');
+      back.textContent = '← ' + (boot.return_label || '返回任务列表');
+      if (boot.review_only) back.href = boot.return_url || '/practice#practiceAssignedTasks';
     }
     async start() {
       if (this.boot.stage === 'blocked') {
@@ -59,12 +61,18 @@
         this.apply(state);
         return;
       }
+      if (this.boot.review_only && pending && ['sync', 'review/claim', 'review/continue'].includes(pending.kind)) {
+        this.storage.remove('pending');
+        this.apply(state);
+        return;
+      }
       if (pending) {
         await this.recover(pending);
         return;
       }
       if (this.restoreFeedback(this.storage.get('feedback'), state)) return;
-      await this.sync();
+      if (this.boot.review_only) this.apply(state);
+      else await this.sync();
     }
     saveDraft() {
       if (this.model.q)
@@ -93,13 +101,18 @@
           readOnly,
           context,
         );
+        if (data.identity_key !== undefined && data.identity_key !== this.boot.identity_key)
+          throw new T.RequestError('identity_changed', 409);
+        if (this.boot.review_only && ['review_home', 'review_done'].includes(data.stage)
+            && root.PracticeVocabularyReview?.validSummary(data) === false)
+          throw new T.RequestError('invalid_response', 502);
         this.lastFailed = null;
         this.view.status(reading ? '已同步' : '已保存', reading ? '' : 'saved');
         if (!reading && this.broadcast) this.broadcast(C.position(data.flow, data.review));
         return data;
       } catch (error) {
         this.lastFailed = { kind, payload, readOnly, context };
-        this.view.status('保存失败 · 重试', 'error');
+        this.view.status(reading ? '读取失败 · 重试' : '保存失败 · 重试', 'error');
         this.pendingError = error;
         return null;
       } finally {
@@ -121,6 +134,14 @@
         this.storage.remove('feedback');
         this.storage.remove('correction-draft');
         this.show('blocked');
+        return;
+      }
+      if (this.boot.review_only && ['task_expired', 'review_other_mode_active', 'review_policy_changed', 'review_claim_changed'].includes(error.code)) {
+        this.storage.remove('pending');
+        this.storage.remove('feedback');
+        if (this.lastFailed?.kind === 'sync') { this.show('save_failed'); return; }
+        this.view.toast('复习状态已更新，正在读取当前进度。');
+        this.sync();
         return;
       }
       if (error.code === 'task_expired' || error.code === 'task_not_open') {
@@ -170,7 +191,8 @@
         oldKey = C.questionKey(this.model.q, this.model.data.review);
       const oldPosition = C.position(this.model.data.flow, this.model.data.review);
       this.saveDraft();
-      this.model.data = { ...this.boot, ...data };
+      data = { ...this.boot, ...data };
+      this.model.data = data;
       this.timing.observe(data);
       let state = C.decideView(data),
         f = data.flow,
@@ -223,8 +245,12 @@
     }
     action(action, target) {
       if (this.model.busy) return;
+      const reviewAction = root.PracticeVocabularyReview?.action(this, action);
+      if (reviewAction !== undefined && reviewAction !== false) return reviewAction;
       if (action === 'back') {
-        if (this.shell) this.shell.leave('back');
+        this.saveDraft();
+        if (this.boot.review_only) location.assign(this.boot.return_url || '/practice#practiceAssignedTasks');
+        else if (this.shell) this.shell.leave('back');
         else location.assign('/practice#practiceAssignedTasks');
         return;
       }
@@ -350,11 +376,14 @@
         this.show(kind.startsWith('review/') ? 'review_feedback' : 'feedback');
       } else if (kind.endsWith('corrections')) {
         await this.acceptCorrection(kind, data, payload, q);
-      } else if (kind === 'review/settle') await this.sync();
+      } else if (kind === 'review/settle') {
+        if (this.boot.review_only) this.apply(data);
+        else await this.sync();
+      }
       else this.apply(data);
     }
     async claimReview() {
-      const data = await this.request('review/claim', {});
+      const data = await this.request(this.boot.review_only ? 'sync' : 'review/claim', {});
       if (data) {
         this.apply(data);
       }

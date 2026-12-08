@@ -237,6 +237,8 @@
       case 'review_settling':
         return inter('正在提交结果…', '作答记录已保存，请稍候。');
       case 'save_failed':
+        if (model.data.review_only && !model.q)
+          return inter('复习状态读取失败', '暂时无法确认待复习数量，请重试。');
         return inter('保存失败', '网络暂时不可用，输入已保留。请重试；重试不会重复记分。');
       case 'not_started':
         return inter('准备开始', '先熟悉本组材料，再凭记忆完成练习。学习进度会随作答保存。');
@@ -265,8 +267,9 @@
       if (dateLabel) chips.append(el('span', 'pv-chip', dateLabel));
       document.getElementById('pv-title').textContent = task.title || '背单词';
       D.rail(model.data, model.state);
-      let content;
-      if (model.state === 'familiarity') content = familiarity(model);
+      let content = model.data.review_only && root.PracticeVocabularyReview?.render(model);
+      if (content) { /* Independent review summary; questions use the shared renderers below. */ }
+      else if (model.state === 'familiarity') content = familiarity(model);
       else if (model.state.endsWith('question')) content = question(model);
       else if (model.state.endsWith('correction')) content = correction(model);
       else if (model.state.endsWith('feedback')) content = D.feedbackCard(model.feedback, model.q);
@@ -306,6 +309,11 @@
           'hint',
           model.state === 'familiarity' ? '← 回看已浏览的词 · Enter 下一词' : '作答后自动保存',
         );
+      if (model.data.review_only && root.PracticeVocabularyReview?.controls(model, left, right, hint)) {
+        this.bar.replaceChildren(left, hint, right);
+        this.busy(model.busy);
+        return;
+      }
       if (model.state === 'familiarity') {
         const previous = button('上一词', 'previous', 'pv-btn pv-btn--ghost');
         previous.disabled = model.familiarIndex < 1;
@@ -325,7 +333,7 @@
         group_done: '开始下一组',
         not_started: '开始学习',
         review_gate: '开始复习',
-        save_failed: '重试保存',
+        save_failed: model.data.review_only && !model.q ? '重试读取' : '重试保存',
         settle_failed: '重试结算',
       };
       if (labels[model.state]) {
@@ -333,7 +341,7 @@
         primary.append(el('span', 'pv-primary-label', labels[model.state]), el('kbd', '', '↵'));
         right.append(primary);
       } else if (['result', 'blocked', 'read_only', 'locked_future'].includes(model.state))
-        right.append(button('返回任务列表', 'back', 'pv-btn pv-btn--primary'));
+        right.append(button(model.data.return_label || '返回任务列表', 'back', 'pv-btn pv-btn--primary'));
       this.bar.replaceChildren(left, hint, right);
       this.busy(model.busy);
     }

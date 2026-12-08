@@ -74,6 +74,14 @@
     });
     document.addEventListener('click', (event) => {
       app.player.interacted = true;
+      const reviewLink = event.target.closest('[data-vocabulary-review]');
+      if (reviewLink) {
+        if (app.model.busy) {
+          event.preventDefault();
+          app.view.toast('正在保存当前答案，请稍后再进入复习。');
+        } else app.saveDraft();
+        return;
+      }
       const target = event.target.closest('[data-action]');
       if (target) {
         event.preventDefault();

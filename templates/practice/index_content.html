@@ -302,6 +302,7 @@ a.practice-resource:hover {
   font-weight: 700;
   white-space: nowrap;
 }
+.practice-vocabulary-review-entry { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin: 14px 0; color: var(--muted); font-size: var(--fs-sm); }
 .practice-mock-reviews {
   display: none;
   margin: 0 0 22px;
@@ -545,6 +546,12 @@ a.practice-resource:hover {
       <h3>当前任务</h3>
       <div class="practice-assigned__meta" id="practiceAssignedMeta">加载中</div>
     </div>
+    {% if not is_practice_staff_mode %}
+    <p class="practice-vocabulary-review-entry">
+      <a class="practice-mock-review-row__action" href="/practice/vocabulary/review">今日错词复习</a>
+      <span>到期错词单独复习，完成后可继续原任务。</span>
+    </p>
+    {% endif %}
     <div class="practice-task-empty" id="practiceCurrentEmpty" hidden>当前没有待完成任务，可以从下方题库自由练习。</div>
     <div class="practice-assigned__groups" id="practiceCurrentGroups">
       <article class="practice-task-group" id="practiceAssistantGroup">

@@ -208,6 +208,12 @@
     card.append(
       el('p', 'note', '首答成绩已记录；再测用于巩固，不改变首答成绩；仍待复习的词会进入后续复习。'),
     );
+    if (!data.review_only && data.task_id) {
+      const next = el('a', 'pv-review-link', '查看今日错词复习');
+      next.href = '/practice/vocabulary/review?return_to=' + encodeURIComponent('/practice/vocabulary/tasks/' + data.task_id);
+      next.setAttribute('data-vocabulary-review', '');
+      card.append(el('p', 'note', '今天新答错的词明天进入复习；之前到期的错词现在可以复习。'), next);
+    }
     wrap.append(card);
     if ((r.forgot_items || []).length) {
       const list = el('aside', 'pv-card pv-list');
@@ -235,12 +241,12 @@
     let done = 0,
       total = 0;
     if (state.startsWith('review')) {
-      const r = data.review || data.preflight || {};
+      const r = data.review || data.preflight || data.summary || {};
       done = Number(r.answered_count || 0);
       total = C.reviewCount(r);
       steps.append(
-        el('span', 'pv-step pv-step--current', `↻ 今日复习 ${done} / ${total}`),
-        el('span', 'pv-step', '→ 回到本任务'),
+        el('span', 'pv-step pv-step--current', state === 'review_home' ? '↻ 今日错词复习' : state === 'review_done' ? '✓ 本批已完成' : `↻ 今日复习 ${done} / ${total}`),
+        el('span', 'pv-step', data.review_only ? '→ ' + (data.return_label || '返回任务列表') : '→ 回到本任务'),
       );
     } else {
       const counts = f.phase_counts || {},

@@ -464,7 +464,14 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
             )
             related_day = claim_today_review(user, now=self.now + timedelta(days=2))
             dimensions = [candidate["dimension"] for candidate in related_day["items"]]
-            self.assertEqual(dimensions, ["context_use"])
+            # The original failed ability now wins over the related exercise.
+            # Keep the related scheduling marker; it has not been completed.
+            self.assertEqual(dimensions, ["form_recall"])
+            mastery = StudentVocabularyMastery.query.filter_by(
+                student_id=user.id, sense_id=item["sense_id"]
+            ).one()
+            self.assertEqual(mastery.review_related_dimension, "context_use")
+            self.assertIsNotNone(mastery.review_related_due_at)
             self.assertLessEqual(
                 sum(candidate["remediation_kind"] is not None for candidate in related_day["items"]),
                 2,

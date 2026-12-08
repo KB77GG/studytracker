@@ -1,5 +1,23 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-08 — 网页错词复习已获发布授权，发布核验进行中
+
+- 用户明确授权“处理好了就部署上线”；继续提交、推送和部署，不再等待授权。实施树 `/private/tmp/studytracker-vocabulary-review-20261207`，分支 `codex/vocabulary-review-visibility-20261207`，发布前HEAD `55250d58d5836445a22fb141e38f543787cf0774`，昨日实现/验证和31项工作区记录仍在，0 staged；下方12-07的“待授权”现已解除。
+- `git fetch origin` 后 origin/main 仍55250d58，HEAD...origin/main为0/0，无合并冲突；不改其他Claude分支。服务器只读确认仍c63e74e0、tracked clean（保留既有未跟踪备份/静态资源/training_scheduler.db），service active/running/NRestarts0，自动布置timer inactive/disabled。
+- 本轮没有改动业务逻辑、生产学生数据、schema或小程序；沿用昨日474 Python/161 Node及浏览器验收，新增独立发布审查与部署核验。下一步：任务分支commit/push→CI→main部署→静态/HTTP/服务/服务器临时SQLite核验→同步最终交接。
+
+## 2026-12-07 — 网页错词复习流程补齐（本机完成，待本次发布授权）
+
+- **工作树/分支/HEAD**：`/private/tmp/studytracker-vocabulary-review-20261207`，`codex/vocabulary-review-visibility-20261207`，HEAD/基线 `55250d58d5836445a22fb141e38f543787cf0774`。基线 clean，进入本轮时仅两份交接 M 与本 review 目录 U；本轮代码/测试/CI/证据均未 commit、未 push、0 staged，完整路径见 `docs/reviews/vocabulary-review-visibility-20261207/worktree-state.json`。原发布树 `/private/tmp/studytracker-followup-retrain-20261207` 仍为上一任务，不混写本轮成果。
+- **用户确认/原因**：实际是网页正常背词流程。原网页缺独立复习入口；旧 v2 +24h 到期及旧积压排序使昨日错词不在早晨/首批。前期生产只读确认记录存在、summary 非零；不在 Git 保存学生身份/明细/生产统计。无需再问使用哪个客户端。
+- **修复**：练习中心、背词页、完成区都有“今日错词复习”；独立页面/API 复用学生身份/CSRF/Origin/脱敏/订正/幂等服务，GET/state/sync 零写，领取/下一批须显式点击。已完成/截止任务不再限制今日独立复习，保留来源 task 和原答案/成绩；`independent_review` 仅服务器可信参数。原 task API 的日期/完成限制不变。
+- **到期与排序**：非试点旧 v2 的真实错误按北京时间下一自然日可领取，昨天错误/原错误能力优先；有效日期查询兼容既有 +24h 行，不改原时间戳、无回填/schema。正常巩固/未测/现有试点及 optional 逻辑保持；20 项批次/当日冷却/冻结旧批/锁内重验保留。无小程序源码变更，但共享旧 v2 后端到期/排序规则会同时生效。
+- **边界**：摘要失败明确重试；断网恢复不隐式新开批次；跨日不恢复旧 session 反馈；GET 携带身份且服务端/客户端均拦身份变化，原任务草稿独立保存。已领取 active 批次不会被新排序替换，完成后再领取应用新顺序。
+- **验证**：最终 **474 Python**（调度 159 + 网页/真实 app 143 + 试点 152 + 日期 gate pytest20）、**161 Node** 全通过；新增四测试模块已接 CI。目标 Ruff/Black/JS syntax/diff 通过。真实 browser 用临时 SQLite 合成任务完成“昨晚答错→次晨首项→错答订正→20 项结算→返回原完成任务”，console error0；之后跨日/切身份增量由 DOM/HTTP 回归覆盖。精确命令与聚合结果见本 review README/validations.json；已有故障注入 error 日志不等于 suite 失败。
+- **部署/数据/外部状态**：本轮未提交/推送/部署、未写生产数据库或更改学生策略/推送任务/通知，无小程序上传/提审/发布。最后核实的生产业务仍是上一任务 `c63e74e0e01e04ec4c2d95c93a9be08697da3f7e`，远端 main 文档基线55250d58；本轮未重新检查服务器 HEAD/服务/定时器，不把旧状态冒称新验收。自动布置保持已退役设计。隔离 browser server 已停止，临时库清理。
+- **原资料树保护**：`/Users/zhouxin/Desktop/studytracker` 仍为旧 main@`6ded77d24586327ad94e151e172ae4811b4a2eed`，behind231，原8M/27顶层U/0staged；只镜像本节与简短日志，六非交接 SHA 与既有证据完全一致。该树没有本轮业务代码。两树状态分别见 worktree-state.json；本轮全部仅本机可见，另一电脑尚无法获取。
+- **下一步/阻塞**：实现与验证已完成，等待本次 commit/push/deploy 明确授权（上轮发布已完成）。授权后只从新任务树提交推分支，确认分支 CI 再合并 main/部署；核验生产 SHA/5002/单worker/gthread6/网页 flag，服务器临时 SQLite 合成回归及公开静态资源；必要时仅只读指定学生 summary/候选，不代答/重写历史。最后更新两交接与发布证据。没有其他实现阻塞。
+
 ## 2026-12-07 — 复习/连续补做修复已部署；错词复习规则已核实
 
 - **授权/发布**：用户明确要求“把已经修复的都部署上线”。业务 `c63e74e0e01e04ec4c2d95c93a9be08697da3f7e` 已 commit、push 到 `codex/followup-retrain-20261207` 及 main；[Deploy47756325540](https://github.com/KB77GG/studytracker/actions/runs/47756325540) success。下面“仅本机/待授权”是开发阶段历史，现以本节为准。

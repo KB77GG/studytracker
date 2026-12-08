@@ -290,3 +290,15 @@ body { margin: 0; }
   .pv-fb { padding: 18px 0 0; border: 0; border-top: 1px solid var(--pv-border); border-radius: 0; background: transparent; }
   .pv-fb .pv-collocation-row { grid-template-columns: minmax(0, 1.4fr) minmax(5.5em, 1fr); }
 }
+
+
+.pv-review-link { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 12px; border: 1px solid var(--pv-border); border-radius: 9px; color: var(--pv-primary); font-size: 13px; font-weight: 700; text-decoration: none; }
+.pv-review-link:hover { background: var(--pv-primary-soft); }
+.pv-review-link:focus-visible { outline: 3px solid var(--pv-primary); outline-offset: 3px; }
+.pv-review-summary .pv-stats { margin-block: 24px; }
+.pv-review-summary .pv-review-note { font-size: 14px; color: var(--pv-ink-muted); }
+@media (max-width: 720px) {
+  .pv-headright { flex-wrap: wrap; }
+  .pv-review-link { padding-inline: 8px; font-size: 12px; }
+  .pv:has(.pv-review-summary) .pv-bar { flex-wrap: wrap; }
+}

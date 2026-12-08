@@ -9,12 +9,15 @@
 </head>
 <body class="pv">
   <header class="pv-head">
-    <a class="pv-back" href="/practice#practiceAssignedTasks" data-practice-back>← 返回任务列表</a>
+    <a class="pv-back" href="{{ boot_data.get('return_url', '/practice#practiceAssignedTasks') }}" data-practice-back>← {{ boot_data.get('return_label', '返回任务列表') }}</a>
     <div class="pv-titleblock">
       <h1 id="pv-title">{{ boot_data.get('task', {}).get('title', '背单词') }}</h1>
       <div class="pv-chips" id="pv-chips"></div>
     </div>
     <div class="pv-headright">
+      {% if not boot_data.get('review_only') %}
+      <a class="pv-review-link" href="/practice/vocabulary/review?return_to={{ ('/practice/vocabulary/tasks/' ~ boot_data.task_id) | urlencode }}" data-vocabulary-review>今日错词复习</a>
+      {% endif %}
       <span class="pv-save" id="pv-save" role="status" aria-live="polite">同步中</span>
       <button class="pv-kbdbtn" type="button" id="pv-help" aria-controls="pv-help-dialog">⌨ 键盘</button>
     </div>
@@ -34,7 +37,7 @@
   <noscript>请启用 JavaScript 后继续背单词。<a href="/practice">返回练习中心</a></noscript>
   <script id="pv-boot" type="application/json">{{ boot_data | tojson }}</script>
   <script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
-  {% for name in ['core', 'transport', 'timing', 'render_details', 'render', 'events', 'recovery', 'page'] %}
+  {% for name in ['core', 'transport', 'timing', 'render_details', 'review', 'render', 'events', 'recovery', 'page'] %}
   <script src="{{ url_for('static', filename='js/practice_vocabulary_' ~ name ~ '.js') }}" defer></script>
   {% endfor %}
 </body>
