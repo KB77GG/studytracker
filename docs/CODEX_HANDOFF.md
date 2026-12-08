@@ -1,5 +1,13 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-08 — 前期功能与累计补译已重新核实，315 是本轮增量
+
+用户询问的是前期中文释义功能、排版和整批补译是否上线，并非要求继续处理38条。前期功能业务提交3d00facb于12月3日部署，仍是当前生产3a36427b的祖先；当前对应前后端文件、公开静态资源、schema和运行态59/59再次通过。对服务器三份固定journal作只读累计核对：初次12,593/12,593、充值后746/746、本轮315/315的值、来源指纹及display_items全部一致，合计13,654/13,654，missing=0、mismatch=0、unexpected=0。不能把“本轮315条”误解成“前面没上线”。
+
+本轮生产仅只读核实，没有新数据写入、代码部署/重启或小程序操作；误解触发的38条研究已立即停止，未创建或修改文件。发布树 `/Users/zhouxin/.codex/worktrees/vocabulary-collocation-repair-release-20261208/studytracker` / codex/vocabulary-collocation-repair-release-20261208 开工HEAD2d30050949f2ce5d6330b13cd4fe51d801816a68、clean；本轮仅新增本review累计/运行核验证据并更新两交接，按已有本任务发布授权用skip-ci同步记录。旧审阅树560ac95f及原资料树main6ded77d2原脏状态保留，仅增量镜像交接，不混同代码。原前期功能、13,654条数据和上轮发布记录早已commit/push/上线；本次不重新发版。
+
+运行核验原命令：`/Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/vocabulary-collocation-zh-20261202/release/verify_release.py --head 3a36427b0f43a3a09f707e3ec4c805e9a546231d --samples`，59通过。累计核验以 `ssh -o BatchMode=yes -o ConnectTimeout=10 aliyun-server /root/apps/studytracker/.venv/bin/python3 -` 执行只读脚本，仅读三份私有journal与dictation_word，规则和分组结果见 `docs/reviews/vocabulary-collocation-zh-20261202/release/repair-20261208/clarification-data.json`；运行完整结果见clarification-runtime.json。本次未重做真实学生UI作答；旧题及成绩没有变化。下一步：回答累计状态，无额外上线步骤；38条仍保持前轮待确认状态。
+
 ## 2026-12-08 — 315 条搭配回修已上线，累计 13,654 条中文生效
 
 - **授权/结果**：用户明确要求“处理完成即刻上线”。从353条回修结果中发布142条仅补中文、173条英文及中文修订，共102书/630段；34条待原文、4条移除建议未执行，原记录保留。线上apply315、0冲突/invalid，repeat只读0增量/315 unchanged；315逐条内容/新指纹/display_items均通过，旧13,339译文、38待定及全词库其他列/未选词条英文中文的摘要前后一致，累计13,654已生效。

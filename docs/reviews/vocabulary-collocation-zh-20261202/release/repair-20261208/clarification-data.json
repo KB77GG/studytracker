@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "total_expected": 13654,
+  "total_valid": 13654,
+  "groups": {
+    "initial12593": {
+      "expected": 12593,
+      "valid": 12593,
+      "mismatches": 0
+    },
+    "recovery746": {
+      "expected": 746,
+      "valid": 746,
+      "mismatches": 0
+    },
+    "repair315": {
+      "expected": 315,
+      "valid": 315,
+      "mismatches": 0
+    }
+  },
+  "missing_count": 0,
+  "unexpected_gloss_rows": 0,
+  "production_read_only": true,
+  "production_writes": false
+}
