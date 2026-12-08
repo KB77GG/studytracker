@@ -1,0 +1,228 @@
+{
+  "feature_enabled_verified_by_http_identity_guard": true,
+  "file_sha256": {
+    "api/__init__.py": "6740bb4a8fd7ea250f505fbdd5ae5bcdf63bf69da2129a10ba972bd631935fb3",
+    "api/practice_vocabulary.py": "d393543f78c73499adbdee35b17e60475bfe84087858bae9d7805a313ad71abb",
+    "api/practice_vocabulary_review.py": "d1330ddf14445c8de4e7baa7bc6c266412772b4c818665d581eb1584b5f44abc",
+    "services/practice_vocabulary_http.py": "c00be3244a8da70bfefccfafd56bc71e8f6facbcf919f2eff70b21b3b27966c9",
+    "services/practice_vocabulary_recovery.py": "b7574cd7dede30835007088a4cfbe5620fbf0fb4240d9cbe28c977d0a1658c99",
+    "services/practice_vocabulary_review_web.py": "af4028369330d06a74bc7898e22dabbe3ffb9836eb9460fd5bd864037ff8dcb5",
+    "services/vocabulary_autonomous_review.py": "7908ae82ce69a67f83703e56aca8c505f60ef7e3d5e3f171c12ac2b43592d755",
+    "services/vocabulary_error_queue.py": "e4ee1f1cbd44a0949e7493cf0e177eca055ecbba96eb5af51f8a18ec69dd979c",
+    "services/vocabulary_error_review.py": "9877196596553464b10ac05a2c4e54855bf5bfd8d22e3e59f5df97e0ea3cdbb6",
+    "services/vocabulary_mastery.py": "232416232874db4b16bf3beec87634d0eea7a0c6d14fe3397924c656ebe4f97e",
+    "services/vocabulary_review_selection.py": "384390fea82bafe09593f7df24f3d14b2100ac1b7715f28e08e5dd291ed35beb",
+    "services/vocabulary_review_timing.py": "05bd481ece187e157f38c1a2b79ef1bee3586888ee5764e424f8a217bdd65378",
+    "static/css/practice_vocabulary.css": "8f064e0a8a6c9b8215ade80985e8dddff3600644c2c6467598b8b9a74a982893",
+    "static/js/practice_vocabulary_core.js": "514ed112c7b1f31427feedfd516cc7fb091789b0ee358ffdda35c7a44dfafee8",
+    "static/js/practice_vocabulary_events.js": "38931cc2d725e5cb42747b6efeef52946de0a630f136f0a706ef9347a5666a8e",
+    "static/js/practice_vocabulary_page.js": "458fb883edc849d666b28b64694b3291b95ba4d4b7928712c876547580c980ba",
+    "static/js/practice_vocabulary_recovery.js": "668618821c87e3f7b42ae62249972edefa821156f390c8ead62f368c826879f8",
+    "static/js/practice_vocabulary_render.js": "2e7f4e577eeaeb899855d21574701acc7a40c2e548cbece6215fdaa115ea3c84",
+    "static/js/practice_vocabulary_render_details.js": "47e2d7d3a7d3c39511ea9acb059e10c2db011fbba37dbe5c77773def162b91c0",
+    "static/js/practice_vocabulary_review.js": "55b32f8c49b9b4eb572348cf4c3ad4544412f92368f7ec7fe08fc2c387032e59",
+    "static/js/practice_vocabulary_transport.js": "a5432babb145c43ebe2ce45dbf3314a2e0c098de39bd321e40f24ac48749dd08",
+    "templates/practice/index_content.html": "12f87a8934fc006c0ddcaa69a1b8042aeee69456568ce90e286ec128376706b9",
+    "templates/practice/vocabulary_task.html": "41f3edc9f0075e6e509759c9cdd28cae022d19ba4bcc2eaa0f73fdeee43d4d5a"
+  },
+  "head": "3a36427b0f43a3a09f707e3ec4c805e9a546231d",
+  "http": [
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "anonymous_review_boot": true,
+      "base": "http://127.0.0.1:5002",
+      "path": "/practice/vocabulary/review",
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "error": "identity_missing",
+      "path": "/api/practice/vocabulary/review/state",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "error": "identity_missing",
+      "path": "/api/practice/vocabulary/review/summary",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/css/practice_vocabulary.css",
+      "sha256": "8f064e0a8a6c9b8215ade80985e8dddff3600644c2c6467598b8b9a74a982893",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/practice_vocabulary_core.js",
+      "sha256": "514ed112c7b1f31427feedfd516cc7fb091789b0ee358ffdda35c7a44dfafee8",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/practice_vocabulary_events.js",
+      "sha256": "38931cc2d725e5cb42747b6efeef52946de0a630f136f0a706ef9347a5666a8e",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/practice_vocabulary_page.js",
+      "sha256": "458fb883edc849d666b28b64694b3291b95ba4d4b7928712c876547580c980ba",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/practice_vocabulary_recovery.js",
+      "sha256": "668618821c87e3f7b42ae62249972edefa821156f390c8ead62f368c826879f8",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/practice_vocabulary_render.js",
+      "sha256": "2e7f4e577eeaeb899855d21574701acc7a40c2e548cbece6215fdaa115ea3c84",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/practice_vocabulary_render_details.js",
+      "sha256": "47e2d7d3a7d3c39511ea9acb059e10c2db011fbba37dbe5c77773def162b91c0",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/practice_vocabulary_review.js",
+      "sha256": "55b32f8c49b9b4eb572348cf4c3ad4544412f92368f7ec7fe08fc2c387032e59",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/practice_vocabulary_transport.js",
+      "sha256": "a5432babb145c43ebe2ce45dbf3314a2e0c098de39bd321e40f24ac48749dd08",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "anonymous_review_boot": true,
+      "base": "https://studytracker.xin",
+      "path": "/practice/vocabulary/review",
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "error": "identity_missing",
+      "path": "/api/practice/vocabulary/review/state",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "error": "identity_missing",
+      "path": "/api/practice/vocabulary/review/summary",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/css/practice_vocabulary.css",
+      "sha256": "8f064e0a8a6c9b8215ade80985e8dddff3600644c2c6467598b8b9a74a982893",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/practice_vocabulary_core.js",
+      "sha256": "514ed112c7b1f31427feedfd516cc7fb091789b0ee358ffdda35c7a44dfafee8",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/practice_vocabulary_events.js",
+      "sha256": "38931cc2d725e5cb42747b6efeef52946de0a630f136f0a706ef9347a5666a8e",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/practice_vocabulary_page.js",
+      "sha256": "458fb883edc849d666b28b64694b3291b95ba4d4b7928712c876547580c980ba",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/practice_vocabulary_recovery.js",
+      "sha256": "668618821c87e3f7b42ae62249972edefa821156f390c8ead62f368c826879f8",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/practice_vocabulary_render.js",
+      "sha256": "2e7f4e577eeaeb899855d21574701acc7a40c2e548cbece6215fdaa115ea3c84",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/practice_vocabulary_render_details.js",
+      "sha256": "47e2d7d3a7d3c39511ea9acb059e10c2db011fbba37dbe5c77773def162b91c0",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/practice_vocabulary_review.js",
+      "sha256": "55b32f8c49b9b4eb572348cf4c3ad4544412f92368f7ec7fe08fc2c387032e59",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/practice_vocabulary_transport.js",
+      "sha256": "a5432babb145c43ebe2ce45dbf3314a2e0c098de39bd321e40f24ac48749dd08",
+      "status": 200
+    }
+  ],
+  "isolated_tests": {
+    "blocked_attempts": {
+      "file_database": 0,
+      "network": 0
+    },
+    "config_imported": false,
+    "database": "memory_only",
+    "errors": [],
+    "failures": [],
+    "modules": [
+      "tests.test_vocabulary_error_calendar",
+      "tests.test_practice_vocabulary_review_routes"
+    ],
+    "production_app_imported": false,
+    "seconds": 9.714,
+    "skipped": 0,
+    "successful": true,
+    "tests_run": 17
+  },
+  "live_gunicorn_workers": 1,
+  "production_database_opened": false,
+  "production_student_writes": 0,
+  "runtime_config": {
+    "bind": "127.0.0.1:5002",
+    "threads": 6,
+    "worker_class": "gthread",
+    "workers": 1
+  },
+  "service": {
+    "ActiveState": "active",
+    "MainPID": "870209",
+    "NRestarts": "0",
+    "SubState": "running"
+  },
+  "timer": {
+    "ActiveState": "inactive",
+    "UnitFileState": "disabled"
+  },
+  "tracked_clean": true
+}

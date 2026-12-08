@@ -1,0 +1,791 @@
+{
+  "business_sha": "3a36427b0f43a3a09f707e3ec4c805e9a546231d",
+  "workflow_runs": [
+    {
+      "id": 48040753853,
+      "name": "Deploy to Alibaba Cloud",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 476,
+      "jobs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/48040753853/jobs",
+      "logs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/48040753853/logs",
+      "workflow_id": 215506171
+    },
+    {
+      "id": 48040754086,
+      "name": "CI",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 398,
+      "jobs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/48040754086/jobs",
+      "logs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/48040754086/logs",
+      "workflow_id": 303185680
+    },
+    {
+      "id": 48039837605,
+      "name": "CI",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 397,
+      "jobs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/48039837605/jobs",
+      "logs_url": "https://api.github.com/repos/KB77GG/studytracker/actions/runs/48039837605/logs",
+      "workflow_id": 303185680
+    }
+  ],
+  "branch_ci": {
+    "run_id": 48039837605,
+    "jobs": [
+      {
+        "id": 147385939644,
+        "name": "test",
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install minimal deps",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run dependency-light unit tests",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Guard legacy spelling correction queue",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test weekly exam sprint source and public pages",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test sentence-level intensive listening (build, publish, activation, page)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Sprint assignment and mock composition",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test current and historical student task lists",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test web vocabulary input, recovery and keyboard behavior",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test classroom vocabulary import client and assignment preset",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test teacher vocabulary load warning races",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test small-class homework client",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test optional exam guard fail-open behavior",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test Cambridge content and review delivery",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 147385940074,
+        "name": "account-provisioning",
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install account regression dependencies",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test sprint assignment and mock HTTP journeys",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test automatic student and parent accounts",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test practice center and reading study entry with isolated data",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test classroom vocabulary import and student learning",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test vocabulary entry performance and review eligibility",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test default-off vocabulary error policy and enrollment boundaries",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test web vocabulary identity, shared settlement and task integration",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test pilot graduation checkpoints, migration, metrics and bounded request work",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test verified small-class homework recipients and assignments",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test submitted mock paper review access and saved results",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test optional exam integrity and unchanged exam journeys",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test recovery assistant and student journeys with isolated data",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 147385940211,
+        "name": "task-planner",
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install planner regression dependencies",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test scheduled assignment transactions and resources",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test planner client behavior",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 147385940321,
+        "name": "lint",
+        "status": "completed",
+        "conclusion": "failure",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install ruff",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Ruff check (advisory)",
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "name": "Ruff format check (advisory)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    ],
+    "advisory_lint": {
+      "error_lines": 153,
+      "changed_file_errors": []
+    }
+  },
+  "main_ci": {
+    "run_id": 48040754086,
+    "jobs": [
+      {
+        "id": 147389129708,
+        "name": "lint",
+        "status": "completed",
+        "conclusion": "failure",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install ruff",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Ruff check (advisory)",
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "name": "Ruff format check (advisory)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 147389130050,
+        "name": "test",
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install minimal deps",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run dependency-light unit tests",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Guard legacy spelling correction queue",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test weekly exam sprint source and public pages",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test sentence-level intensive listening (build, publish, activation, page)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Sprint assignment and mock composition",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test current and historical student task lists",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test web vocabulary input, recovery and keyboard behavior",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test classroom vocabulary import client and assignment preset",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test teacher vocabulary load warning races",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test small-class homework client",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test optional exam guard fail-open behavior",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test Cambridge content and review delivery",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 147389130265,
+        "name": "account-provisioning",
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install account regression dependencies",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test sprint assignment and mock HTTP journeys",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test automatic student and parent accounts",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test practice center and reading study entry with isolated data",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test classroom vocabulary import and student learning",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test vocabulary entry performance and review eligibility",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test default-off vocabulary error policy and enrollment boundaries",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test web vocabulary identity, shared settlement and task integration",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test pilot graduation checkpoints, migration, metrics and bounded request work",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test verified small-class homework recipients and assignments",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test submitted mock paper review access and saved results",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test optional exam integrity and unchanged exam journeys",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test recovery assistant and student journeys with isolated data",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 147389130306,
+        "name": "task-planner",
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install planner regression dependencies",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test scheduled assignment transactions and resources",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Test planner client behavior",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    ],
+    "advisory_lint": {
+      "error_lines": 153,
+      "changed_file_errors": []
+    }
+  },
+  "deploy": {
+    "run_id": 48040753853,
+    "jobs": [
+      {
+        "id": 147389127347,
+        "name": "deploy",
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout code",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Guard legacy spelling correction queue",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Deploy to Server via SSH",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout code",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    ]
+  },
+  "note": "Existing advisory lint failures remain nonblocking; final touched files have no lint errors. Initial api/__init__.py import-order warning was fixed in 3a36427b."
+}

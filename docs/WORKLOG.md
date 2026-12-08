@@ -1,8 +1,8 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
-## 2026-12-08 — 网页错词复习发布开始
+## 2026-12-08 — 网页错词复习已部署并通过线上核验
 
-用户明确授权部署。核对新任务树及源资料树状态，fetch后main仍55250d58；生产只读仍c63e74e0、tracked clean、service运行、自动布置timer禁用。准备提交推任务分支、CI后合main部署并验收。未写学生数据，无schema或小程序发布。
+用户授权后c4a76407修复及3a36427b排序修正已推任务分支/main，Deploy48040753853 success。生产HEAD/SHA23文件一致，26HTTP通过且真实网页flag已开；服务active/running/0重启、单worker/5002/gthread6，自动布置timer仍禁用。生产Python内存SQLite17/17通过，无网络/生产app/config/重模型或学生数据读写；无schema/小程序发版。最终分支和main CI三个业务job均success、整体success；已有advisory lint不涉及本次文件。本地474Python/161Node及browser完整复习验收已记录。两交接/证据skip-ci同步远端，原资料树8M27U及六非交接SHA保留；详情见CODEX_HANDOFF顶部。
 
 ## 2026-12-07 — 网页错词复习流程已在本机补齐
 

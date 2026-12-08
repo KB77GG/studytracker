@@ -19,7 +19,7 @@
   },
   "python_total": 474,
   "baseline": "55250d58d5836445a22fb141e38f543787cf0774",
-  "implementation_status": "local_uncommitted",
+  "implementation_status": "committed_pushed_deployed",
   "production_writes": 0,
   "browser": {
     "synthetic_only": true,
@@ -36,10 +36,19 @@
     "git_diff_check": "pass"
   },
   "publication": {
-    "commit": false,
-    "push": false,
-    "deploy": false,
+    "commit": true,
+    "push": true,
+    "deploy": true,
+    "business_sha": "3a36427b0f43a3a09f707e3ec4c805e9a546231d",
     "schema_change": false,
-    "miniapp_upload_review_release": false
+    "miniapp_upload_review_release": false,
+    "deploy_run_id": 48040753853
+  },
+  "release_smoke": {
+    "real_app_after_import_order_fix": 2,
+    "server_isolated_tests": 17,
+    "server_test_seconds": 9.714,
+    "http_checks": 26,
+    "matched_files": 23
   }
 }

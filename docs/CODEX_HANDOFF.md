@@ -1,10 +1,16 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-08 — 网页错词复习已获发布授权，发布核验进行中
+## 2026-12-08 — 网页错词复习已部署，线上核验通过
 
-- 用户明确授权“处理好了就部署上线”；继续提交、推送和部署，不再等待授权。实施树 `/private/tmp/studytracker-vocabulary-review-20261207`，分支 `codex/vocabulary-review-visibility-20261207`，发布前HEAD `55250d58d5836445a22fb141e38f543787cf0774`，昨日实现/验证和31项工作区记录仍在，0 staged；下方12-07的“待授权”现已解除。
-- `git fetch origin` 后 origin/main 仍55250d58，HEAD...origin/main为0/0，无合并冲突；不改其他Claude分支。服务器只读确认仍c63e74e0、tracked clean（保留既有未跟踪备份/静态资源/training_scheduler.db），service active/running/NRestarts0，自动布置timer inactive/disabled。
-- 本轮没有改动业务逻辑、生产学生数据、schema或小程序；沿用昨日474 Python/161 Node及浏览器验收，新增独立发布审查与部署核验。下一步：任务分支commit/push→CI→main部署→静态/HTTP/服务/服务器临时SQLite核验→同步最终交接。
+- **授权/提交/部署**：用户明确授权“处理好了就部署上线”。业务修复c4a76407及导入排序修正组成发布 `3a36427b0f43a3a09f707e3ec4c805e9a546231d`，已commit/push任务分支和main；[Deploy48040753853](https://github.com/KB77GG/studytracker/actions/runs/48040753853) success。下方12-07“仅本机/待授权”是实现阶段历史，现以本节为准。
+- **线上结果**：`/root/apps/studytracker` HEAD3a36427b、tracked clean，23关键文件SHA与提交一致，公网/回环26项HTTP检查通过；新page/state/summary匿名401 identity_missing确认真实feature flag启用、API私有no-store。active/running/NRestarts0，实际1个gunicorn worker，5002/gthread6；自动布置timer inactive/disabled。没有打开生产数据库、创建测试账号、给真实学生代答或推任务；既有未跟踪备份/资源保持。
+- **服务器验收**：使用生产Python独立子进程运行新calendar7+webHTTP10，**17/17通过（9.714s）**；强制只允许memory SQLite、拒绝网络/生产app/config/重模型导入，违规尝试0。覆盖自然日到期、昨日原错误优先、冻结/冷却/跨人隔离、独立订正结算和试点optional/mandatory切换。不是对真实学生代答的测试，无schema或历史回填。
+- **CI/本地验证**：[最终分支CI48039837605](https://github.com/KB77GG/studytracker/actions/runs/48039837605)三个业务job全部success、整体success；[main CI48040754086](https://github.com/KB77GG/studytracker/actions/runs/48040754086)三个业务job全部success、整体success。两次lint为现有advisory告警，本次33个改动文件无命中（第一提交涉及的api/__init__既有排序告警已在3a36427b修正，并重跑真实app E2E2/2）。本地完整474 Python/161 Node及真实browser20题链路保留；发布独立复查Python19/Node13、Python3.10语法和核验脚本模拟检查通过（有重叠，不另累计）。
+- **已上线行为**：网页练习中心、背词页、完成页提供“今日错词复习”；没有当前任务或原任务已完成/截止均可独立进入。旧v2真实错误北京时间次日可领取、昨日原错误优先，无需等24小时；每批20、可继续下一批，旧已领取批次保持冻结。原任务答案/成绩、正常巩固时间、试点入组及optional策略保持；网页跨日/身份切换/断网恢复边界已修复。没有小程序代码改动、上传/提审/发布，共享旧v2后端规则随本次部署生效。
+- **证据/复跑命令**：`docs/reviews/vocabulary-review-visibility-20261207/README.md`、`validations.json`、`deployment.json`、`verify_deployment.py`、`ci.json`、`worktree-state.json`。精确发布核验：`/Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/vocabulary-review-visibility-20261207/verify_deployment.py --sha 3a36427b0f43a3a09f707e3ec4c805e9a546231d --server-tests --output docs/reviews/vocabulary-review-visibility-20261207/deployment.json`；不会接触生产学生表。
+- **工作树/交接同步**：实施树 `/private/tmp/studytracker-vocabulary-review-20261207`，branch `codex/vocabulary-review-visibility-20261207`，发布业务HEAD3a36427b，基线55250d58；33个业务/测试/开发记录文件已提交推送，收尾两交接及本review证据用独立`[skip ci]`提交推送main/任务分支，不重复部署。最终文档HEAD以Git为准，收尾后应clean。进入本轮的改动完整保存在worktree-state历史快照。
+- **原资料树保护**：`/Users/zhouxin/Desktop/studytracker`仍旧main@6ded77d24586327ad94e151e172ae4811b4a2eed，8M/27顶层U/0 staged；只增量镜像两交接，六非交接SHA全部与先前一致，未pull/reset或覆盖原用户代码。新产品可从远端main/任务分支或实施树获得，旧资料树没有新产品；旧树两交接镜像仍为本机未提交内容。
+- **下一步**：无剩余发布/数据清理阻塞；收尾交接随本次文档提交同步远端。使用时刷新网页→“今日错词复习”，已存在active批次完成后再领取应用新排序；无额外数据清理或学生策略调整步骤。如仍反馈某词不见，先只读区分已领取冻结批次、当天已作答冷却、已完成任务结算及具体词义/能力，勿直接回填成绩。
 
 ## 2026-12-07 — 网页错词复习流程补齐（本机完成，待本次发布授权）
 

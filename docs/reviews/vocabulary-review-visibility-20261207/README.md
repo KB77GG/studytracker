@@ -1,10 +1,18 @@
 # 2026-12-07 网页错词复习入口与次日可见性
 
-本任务在 `/private/tmp/studytracker-vocabulary-review-20261207`、分支 `codex/vocabulary-review-visibility-20261207` 实施，基线/当前 HEAD `55250d58d5836445a22fb141e38f543787cf0774`。当前为本机未提交修复，未 push、部署或修改生产数据。本记录不保存学生身份、作答明细、账号 ID、token 或生产快照。
+本任务在 `/private/tmp/studytracker-vocabulary-review-20261207`、分支 `codex/vocabulary-review-visibility-20261207` 实施，基线/当前 HEAD `55250d58d5836445a22fb141e38f543787cf0774`。业务发布版本3a36427b已commit/push到任务分支和main并部署；无生产学生数据写入。本记录不保存学生身份、作答明细、账号 ID、token 或生产快照。
 
-## 12-08 发布进度
+## 12-08 发布完成
 
-用户已明确授权提交、推送并部署。发布前 origin/main 仍基线55250d58；服务器只读确认仍c63e74e0、tracked clean、服务运行且自动布置timer禁用。下面“待授权/尚未发布”是12-07完成本机实现时的状态；最终以最新交接与deployment.json/ci.json为准。
+用户明确授权后，c4a76407修复及3a36427b导入排序修正已提交/推任务分支和main；部署版本 `3a36427b0f43a3a09f707e3ec4c805e9a546231d`，[Deploy48040753853](https://github.com/KB77GG/studytracker/actions/runs/48040753853) 成功。下面12-07未发布/待授权文字为历史阶段，以本节、最新交接及deployment.json/ci.json为准。
+
+部署后23文件SHA、26公网/回环HTTP均通过，实际feature flag开启；服务active/running/NRestarts0，1worker/5002/gthread6，planner timer禁用。生产Python执行17项新复习测试全部通过，强制memory-only SQLite、阻断网络/app/config/重模型，违规尝试0；没有打开生产数据库/创建学生账号/代答或通知，无schema、小程序发版。
+
+```sh
+/Users/zhouxin/Desktop/studytracker/.venv/bin/python docs/reviews/vocabulary-review-visibility-20261207/verify_deployment.py --sha 3a36427b0f43a3a09f707e3ec4c805e9a546231d --server-tests --output docs/reviews/vocabulary-review-visibility-20261207/deployment.json
+```
+
+最终分支CI48039837605三个业务job全部通过，main CI48040754086三个业务job也全部通过，两次CI整体success。已有advisory lint仍报历史文件，本次改动文件无命中；首次CI暴露api/__init__.py既有导入顺序问题，已最小交换两行并真实app E2E2通过后发布。服务器原未跟踪备份/资源保持；源资料树原8M/27U及六非交接SHA保持。
 
 ## 已确认原因与修复
 
@@ -72,6 +80,6 @@ node --test tests/test_practice_vocabulary_core.js tests/test_practice_vocabular
 
 ## 发布边界与下一步
 
-本任务尚未 commit/push/deploy；既有后端仍是上一任务业务 `c63e74e0e01e04ec4c2d95c93a9be08697da3f7e`，远端 main 文档基线 `55250d58`。无 schema、生产回填、学生策略变更、推送通知或小程序上传/提审/发布。自动布置仍停用；本轮没有重新读取或变更服务器服务/定时器。
+本次业务已经commit/push/deploy为3a36427b；收尾交接证据单独`[skip ci]`提交同步任务分支/main，不触发重复部署，最终文档HEAD以Git实际为准。服务器最后核验23文件SHA/26HTTP和隔离17测试通过，service单worker运行、timer禁用。无生产数据库打开/学生数据写入/schema/策略入组变更/通知、小程序上传/提审/发布。
 
-获得本次明确发布授权后，在本任务分支提交推送、确认分支 CI，再合并 main 触发后端部署。核验服务器 HEAD、业务文件 SHA、5002/单 worker/gthread6、feature flag 和公开静态资源；用服务器临时 SQLite 运行新合成回归，不向真实学生推任务或代答。线上只读核验指定学生 summary/候选时不保存身份明细；已有 active 批次保持，完成后新批才应用新排序。部署后滚动更新两交接与验证结果。
+用户刷新网页即可使用练习中心、背词页或完成页的“今日错词复习”。已有active批次保持冻结，完成后再领取应用新排序；每批20，可显式继续。没有额外回填或清理步骤。若仍有某词不见，先只读区分冻结批次、同日冷却、任务结算与词义/能力，不改历史成绩。
