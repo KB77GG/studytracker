@@ -1,0 +1,57 @@
+{
+  "review_date": "2026-12-08",
+  "rows": 353,
+  "decisions": {
+    "原文可用，仅补中文": 142,
+    "需修正英文及中文": 173,
+    "仍无法判断": 34,
+    "建议移除补充": 4
+  },
+  "confidence": {
+    "原文可用，仅补中文": {
+      "高": 82,
+      "中": 60
+    },
+    "需修正英文及中文": {
+      "高": 121,
+      "中": 52
+    },
+    "建议移除补充": {
+      "中": 4
+    },
+    "仍无法判断": {
+      "低": 34
+    }
+  },
+  "groups": {
+    "display_only": 142,
+    "english_revision": 173,
+    "pending_confirmation": 38
+  },
+  "change_kinds": {
+    "unchanged_english": 142,
+    "minimal_english_fix": 173,
+    "pending_source": 34,
+    "remove_proposal": 4
+  },
+  "changed_content_rows": 115,
+  "decision_changes": 48,
+  "gloss_segments": 630,
+  "duplicate_sources_consistent": [
+    [
+      1595,
+      7130
+    ],
+    [
+      6472,
+      11515
+    ]
+  ],
+  "input_sha256": {
+    "review-kept.json": "021db1fa334a4d09c0c42a6bdcfc1dc475b2eb839ef7821882dda9bdf3faa2a4",
+    "review-edits-a.json": "cbfa3f10dd21550f26b0e2b6122da09b5f879e3d8cc46e11bac1a9a29dfa6d39",
+    "review-edits-b.json": "6f6b1c36f6818333f286cac630c604e4751afaaefc5c876f616e87efaea6137e"
+  },
+  "production_read_or_write": false,
+  "schema_note": "This is a review package, not an executable database import journal."
+}

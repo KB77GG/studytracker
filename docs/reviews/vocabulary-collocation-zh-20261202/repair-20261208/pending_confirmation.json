@@ -1,0 +1,1425 @@
+[
+  {
+    "word_id": 521,
+    "book_id": 2,
+    "excel_row": 10,
+    "word": "media",
+    "meaning": "媒体；媒介",
+    "usage_pattern_original": "the media; social/media coverage",
+    "source_sha256": "4f3614ecdd8b486a0c59fac613dc352268ba5828edbb945fca8d34ea88094865",
+    "source_fields": {
+      "word": "media",
+      "accepted_answers": null,
+      "translation": "n. 媒介；媒体；“medium”的复数",
+      "core_meaning_zh": "媒体；媒介",
+      "usage_pattern": "the media; social/media coverage"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "social coverage 可指社会事务报道，也可能是 social media 或 social media coverage 被错误压缩。没有原句不能断定拆成社交媒体和媒体报道就是原意，暂缓整条而不新增义项。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "the media; social media; media coverage",
+      "glosses": [
+        {
+          "en": "the media",
+          "zh": "媒体（统称），传媒"
+        },
+        {
+          "en": "social media",
+          "zh": "社交媒体"
+        },
+        {
+          "en": "media coverage",
+          "zh": "媒体报道"
+        }
+      ],
+      "rationale": "social/media coverage 展开为 social coverage 与 media coverage；social coverage 在此语境不成立（若指社会保障覆盖则与 media 无关）。原意应是 social media 与 media coverage 两个搭配，斜杠位置错误。另一种可能是 social media coverage（社交媒体上的报道），缺少上下文无法确定，此处取拆分写法。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 556,
+    "book_id": 2,
+    "excel_row": 14,
+    "word": "numbers",
+    "meaning": "数字；算术",
+    "usage_pattern_original": "do numbers; phone numbers; basic numbers",
+    "source_sha256": "b20f5efee1ecf3ba77ef70d03ee9f9386ebc56513ac54d56f89db87f89694938",
+    "source_fields": {
+      "word": "numbers",
+      "accepted_answers": null,
+      "translation": "n. 数字；算术；“number”的复数",
+      "core_meaning_zh": "数字；算术",
+      "usage_pattern": "do numbers; phone numbers; basic numbers"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "do numbers 缺上下文，可能是计算相关缩写，也可能是播放量/销量表现的口语。不能用 be good with numbers 的新学习点代替；phone numbers 和 basic numbers 本身可译，首段需出处。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "be good with numbers; phone numbers; basic numbers",
+      "glosses": [
+        {
+          "en": "be good with numbers",
+          "zh": "擅长算数，对数字敏感"
+        },
+        {
+          "en": "phone numbers",
+          "zh": "电话号码"
+        },
+        {
+          "en": "basic numbers",
+          "zh": "基础数字（基本的数）"
+        }
+      ],
+      "rationale": "do numbers 不是“做算术”的说法；当代口语里 do numbers 多指“数据亮眼、卖得好”（如 the video did numbers），与本词“数字；算术”义不符，作为补充会误导。建议换成表示算术能力的 be good with numbers。若原作者确指俚语义，则应另配中文“（播放量/销量）表现很好”，缺上下文无法确认。phone numbers、basic numbers 可用。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 2086,
+    "book_id": 8,
+    "excel_row": 46,
+    "word": "check",
+    "meaning": "检查；支票",
+    "usage_pattern_original": "check your email; check into a hotel; under check; travel/traveler's check",
+    "source_sha256": "ca2b2caa5fdf65f50cb72f87e76d8ce3738511a08a6c106565ced9deb48d8d4f",
+    "source_fields": {
+      "word": "check",
+      "accepted_answers": null,
+      "translation": "v. 检查；核实；克制\nn. 检查；支票；方格图案",
+      "core_meaning_zh": "检查；支票",
+      "usage_pattern": "check your email; check into a hotel; under check; travel/traveler's check"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "under check 可疑，但可能想表达正在检查或受到控制；仅凭当前内容不能选定 keep in check 的克制义。其余检查邮件/入住/旅行支票可理解，先核首段来源再决定，不自动加入控制某事的新义项。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "check your email; check into a hotel; keep sth in check; traveler's check",
+      "glosses": [
+        {
+          "en": "check your email",
+          "zh": "查看电子邮件"
+        },
+        {
+          "en": "check into a hotel",
+          "zh": "办理酒店入住"
+        },
+        {
+          "en": "keep sth in check",
+          "zh": "控制住某事，抑制某事"
+        },
+        {
+          "en": "traveler's check",
+          "zh": "旅行支票"
+        }
+      ],
+      "rationale": "under check 不是英语习惯说法，表示“控制、抑制”应为 keep sth in check（释义含“克制”，正好对应）。travel/traveler's check 展开得 travel check，不成立，应只保留 traveler's check（英式 traveller's cheque）。前两项正常。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 2889,
+    "book_id": 14,
+    "excel_row": 67,
+    "word": "steam",
+    "meaning": "蒸汽；蒸",
+    "usage_pattern_original": "steam from a kettle; steam vegetables; under pressure and steam",
+    "source_sha256": "8a5b13ba1bf39c4af49e5294994c5faa7d86dd4cdace32ce5af101af1fa872e9",
+    "source_fields": {
+      "word": "steam",
+      "accepted_answers": null,
+      "translation": "n. 蒸汽；水蒸气\nv. 蒸",
+      "core_meaning_zh": "蒸汽；蒸",
+      "usage_pattern": "steam from a kettle; steam vegetables; under pressure and steam"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "under pressure and steam 的关系不清，可能是蒸汽压力表达残缺，不能推定为释放情绪的 let off steam。前两项正常，第三项需出处后再修。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "steam from a kettle; steam vegetables; let off steam",
+      "glosses": [
+        {
+          "en": "steam from a kettle",
+          "zh": "水壶冒出的蒸汽"
+        },
+        {
+          "en": "steam vegetables",
+          "zh": "蒸蔬菜"
+        },
+        {
+          "en": "let off steam",
+          "zh": "发泄情绪，释放过剩精力"
+        }
+      ],
+      "rationale": "under pressure and steam 不是英语惯用说法，意义不明，疑为生造；建议换成常见习语 let off steam。前两项正常。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 3494,
+    "book_id": 20,
+    "excel_row": 76,
+    "word": "baked earth",
+    "meaning": "《炽热的地球》（书名）",
+    "usage_pattern_original": "title of a book or literary work",
+    "source_sha256": "cc039da9912c600b8b869edef387e51147c7ac60a45a0594df6ee3f4795452ff",
+    "source_fields": {
+      "word": "baked earth",
+      "accepted_answers": null,
+      "translation": "n. 《炽热的地球》（书名）",
+      "core_meaning_zh": "《炽热的地球》（书名）",
+      "usage_pattern": "title of a book or literary work"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "补充明确断言这是书名/文学作品标题，但没有作品出处可核对。不能据字面翻成泥土，也不能证实《炽热的地球》；保留待来源确认。说明性文字本身并非不合格的理由。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "补充内容只是说明“这是书名或文学作品标题”，不是用法搭配，本身无法核实：没有出处可确认存在一本叫 Baked Earth 的作品，词头释义《炽热的地球》也无来源支撑。需要该词出现的原文（哪篇阅读/听力）才能判断。初步倾向：若无法确认，移除该补充；字面上 baked earth 也可指“烤硬的泥土/烧土”。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 3744,
+    "book_id": 22,
+    "excel_row": 80,
+    "word": "electronic director",
+    "meaning": "电子导向装置",
+    "usage_pattern_original": "used in navigation or automation contexts",
+    "source_sha256": "942362b9ed5fa0e27319b726c93cf2fe94664c1a5ae3a738e43c33d839f03f1b",
+    "source_fields": {
+      "word": "electronic director",
+      "accepted_answers": null,
+      "translation": "n. 电子指挥官；电子导向装置",
+      "core_meaning_zh": "电子导向装置",
+      "usage_pattern": "used in navigation or automation contexts"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "electronic director可能是专门设备或其他术语；现有导航/自动化说明未提供具体来源，无法核实所指。暂不改成directory或其他词。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "补充只是“用于导航或自动化语境”的说明，不是用法；而且词头 electronic director 本身含义不明：可能是火控/导向设备名，也可能是 electronic directory 等的误写或音乐“电子乐总监”之类职称。缺少原文出处，无法判断补充是否正确。初步倾向：核对原文后再定，若无法核实宜移除。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 3774,
+    "book_id": 23,
+    "excel_row": 82,
+    "word": "experimental for construction",
+    "meaning": "用于建筑的实验性",
+    "usage_pattern_original": "experimental for construction (typically modifies a material or method)",
+    "source_sha256": "645a295d5bc8795637ad7cda1df43c361c237c9614352742e78f1c0558528e6c",
+    "source_fields": {
+      "word": "experimental for construction",
+      "accepted_answers": null,
+      "translation": "adj. 用于建筑的实验性（的）",
+      "core_meaning_zh": "用于建筑的实验性",
+      "usage_pattern": "experimental for construction (typically modifies a material or method)"
+    },
+    "decision": "建议移除补充",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "中",
+    "rationale": "此补充重复了结构不完整的experimental for construction，并断言其通常修饰材料/方法，却未给出完整被修饰语。建议移除这条学习补充，词头及原材料保留待溯源；本建议不执行删除。",
+    "references": [],
+    "change_kind": "remove_proposal",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "建议移除补充",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "补充只是重复词头 experimental for construction，并附注“通常修饰材料或方法”，但该语序无法作前置修饰（应是 experimental construction methods 或 experimental materials for construction），注释与结构矛盾，没有可用内容。问题根源在词头本身不成立，应在词头层面核对原文（可能截取自 experimental materials for construction 之类），补充建议移除。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 3954,
+    "book_id": 24,
+    "excel_row": 85,
+    "word": "history of school",
+    "meaning": "学校的历史",
+    "usage_pattern_original": "study / research the history of school",
+    "source_sha256": "db1da0eb3b12a2839626405ff710c83ff60728bb7831d96aad2f5753dc707c06",
+    "source_fields": {
+      "word": "history of school",
+      "accepted_answers": null,
+      "translation": "n. 学校的历史；教育机构的发展历程",
+      "core_meaning_zh": "学校的历史",
+      "usage_pattern": "study / research the history of school"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "school可能指某所学校，也可能泛指学校教育制度。原文没有足够语境选择the school或schools/schooling，不擅自缩为某一所学校的历史；请查出处。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "study/research the history of the school",
+      "glosses": [
+        {
+          "en": "study/research the history of the school",
+          "zh": "研究/探究这所学校的历史"
+        }
+      ],
+      "rationale": "history of school 缺冠词，英语中要么指某所学校（the history of the school），要么泛指学校教育的发展（the history of schools/schooling）。当前释义“学校的历史”更接近前者，按此修正；若原文指教育史，应改为 the history of schools。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 4237,
+    "book_id": 27,
+    "excel_row": 93,
+    "word": "pal group relationship",
+    "meaning": "朋友群体关系",
+    "usage_pattern_original": "academic/sociological term; often used in studies of social networks",
+    "source_sha256": "e2ac182d011642ab00a540384f8e68796664ea1b1e8ab9d11c76f38f64462f79",
+    "source_fields": {
+      "word": "pal group relationship",
+      "accepted_answers": null,
+      "translation": "n. 朋友群体关系",
+      "core_meaning_zh": "朋友群体关系",
+      "usage_pattern": "academic/sociological term; often used in studies of social networks"
+    },
+    "decision": "建议移除补充",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "中",
+    "rationale": "原补充把pal group relationship断言为学术社会学术语，但没有出处支持这一强断言。建议移除该说明；不据相似拼写自动替换成peer group relationship，原词条保留。",
+    "references": [],
+    "change_kind": "remove_proposal",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "建议移除补充",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "补充只给出说明“学术/社会学术语，常用于社交网络研究”，不是用法；而且该说明缺乏依据，社会学通用术语是 peer group relationship（同伴群体关系），pal group relationship 并非公认术语，说明本身可能误导。建议移除补充；词头疑为 peer group relationship 的非标准写法，建议另核原文。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 4241,
+    "book_id": 27,
+    "excel_row": 94,
+    "word": "parent's meeting's aim",
+    "meaning": "家长会的目的",
+    "usage_pattern_original": "used in educational/administrative contexts; often in discussions of school policy",
+    "source_sha256": "e89d77755607e305f23182d7e844b05c9f7854f7ab5a5fb24a0a74e561995fb0",
+    "source_fields": {
+      "word": "parent's meeting's aim",
+      "accepted_answers": null,
+      "translation": "n. 家长会的目的",
+      "core_meaning_zh": "家长会的目的",
+      "usage_pattern": "used in educational/administrative contexts; often in discussions of school policy"
+    },
+    "decision": "建议移除补充",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "中",
+    "rationale": "当前补充只笼统断言该短语常见于政策讨论，缺乏具体用法或来源；建议移除这段低信息量说明。词头双重所有格的问题留作独立核查，不由本建议修改。",
+    "references": [],
+    "change_kind": "remove_proposal",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "建议移除补充",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "补充只是“用于教育/行政语境，常见于学校政策讨论”的泛泛说明，没有任何搭配或用法信息，对学习无帮助，也无法核实“常见于学校政策讨论”。建议移除。词头 parent's meeting's aim 双重所有格别扭，通常说 the aim of the parents' meeting，属词头问题，仅此说明。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 4276,
+    "book_id": 27,
+    "excel_row": 97,
+    "word": "planting garden",
+    "meaning": "种植花园",
+    "usage_pattern_original": "a planting garden for vegetables/herbs",
+    "source_sha256": "387dc57a6445ffc858aa43e3a3279289d9668ef29299c60943093aba38ea49a1",
+    "source_fields": {
+      "word": "Planting Garden",
+      "accepted_answers": null,
+      "translation": "n. 用于种植的花圃；种植花园",
+      "core_meaning_zh": "种植花园",
+      "usage_pattern": "a planting garden for vegetables/herbs"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "原始Planting Garden可能是场所名称，也可能是普通描述；补充将其用作蔬菜/香草花园未获语境支持。保留待查，不强改为vegetable/herb garden。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "原始词头写作 Planting Garden（首字母大写），更像听力/地图题中的场所专名；补充把它当普通名词“a planting garden for vegetables/herbs”使用，而 planting garden 作普通名词并不常见（一般说 vegetable/herb garden）。是否可用取决于原文是专名还是普通名词，缺少原文无法判断。初步倾向：若是专名，补充宜移除；若是普通名词，宜改为 a vegetable/herb garden。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 4326,
+    "book_id": 27,
+    "excel_row": 98,
+    "word": "public skills",
+    "meaning": "公共技能",
+    "usage_pattern_original": "develop public skills; essential public skills for leaders",
+    "source_sha256": "76a0a5f5376bb41000f9863a08e7c9a20a75c1a6d85b9426c0585443d9d9fad4",
+    "source_fields": {
+      "word": "public skills",
+      "accepted_answers": null,
+      "translation": "n. 公共技能；面向公众的技能；公共事务能力",
+      "core_meaning_zh": "公共技能",
+      "usage_pattern": "develop public skills; essential public skills for leaders"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "public skills可能涉及公共表达、公共事务或人际技能，当前词义不足以排除歧义。句架可理解，但中文必须先确定public所指，暂缓。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "补充的两个句框（develop ... skills、essential ... skills for leaders）本身语法无误，但 public skills 不是通行说法，可能指 public speaking skills（公众演讲能力）、people skills（人际能力）或公共事务能力，词头释义也列了多种。含义不定，中文无法准确给出，需要原文语境。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 4480,
+    "book_id": 29,
+    "excel_row": 99,
+    "word": "sky dome",
+    "meaning": "天穹；半球形天空",
+    "usage_pattern_original": "under the sky dome; observe stars through a sky dome",
+    "source_sha256": "58936373200c127b7c7fe1e39955ca8947c08f94c6f9e7fafe5fe039329c4236",
+    "source_fields": {
+      "word": "sky dome",
+      "accepted_answers": null,
+      "translation": "n. 天穹；圆顶天空；半球形天空",
+      "core_meaning_zh": "天穹；半球形天空",
+      "usage_pattern": "under the sky dome; observe stars through a sky dome"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "两段可能分别指天空和实体穹顶。缺少出处，无法确认是否有意涵盖两个义项；不把其中一义强行套到整条，暂待语境。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "词头释义为“天穹”（天空），第一项 under the sky dome 与此一致；第二项 observe stars through a sky dome 则指实体穹顶（天文台或天象馆穹幕），与“天穹”义冲突，人不能“透过天空”观星。sky dome 本身也不是通行说法（诗意表达多用 the dome of the sky）。需要原文确定 sky dome 指天空还是建筑，再决定保留哪一项。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 5595,
+    "book_id": 33,
+    "excel_row": 122,
+    "word": "experience skills",
+    "meaning": "实践经验技能",
+    "usage_pattern_original": "develop/gain experience skills through practice",
+    "source_sha256": "0c83d68932e40e727f2c945ef562f5e9e15ebd3b20e64f1ba4cfe0026795c5f3",
+    "source_fields": {
+      "word": "experience skills",
+      "accepted_answers": null,
+      "translation": "n. 经验技能；指通过实际经历或实践获得的能力和技巧",
+      "core_meaning_zh": "实践经验技能",
+      "usage_pattern": "develop/gain experience skills through practice"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "experience skills 的含义尚不清楚，可能是经验和技能并列，也可能想指实践技能；将through practice换成through experience并不能证明原意。等待原文，不生成貌似确定的新句。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "develop/gain practical skills through experience",
+      "glosses": [
+        {
+          "en": "develop/gain practical skills through experience",
+          "zh": "通过实际经历培养/获得实用技能"
+        }
+      ],
+      "rationale": "experience skills 不是英语通行说法，含义（经验与技能并列还是“经验性技能”）不明。按当前释义“实践经验技能”改为 practical skills through experience。词头 experience skills 本身不地道，属词头问题，仅此说明。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 5639,
+    "book_id": 33,
+    "excel_row": 125,
+    "word": "family-fast-line track ticket",
+    "meaning": "家庭快速通道票",
+    "usage_pattern_original": "buy/use a family fast-line track ticket",
+    "source_sha256": "ac080598d40567fbce4797afd0d0b068ef45d288c096487a25f1c2434e771aab",
+    "source_fields": {
+      "word": "family-fast-line track ticket",
+      "accepted_answers": null,
+      "translation": "n. 家庭快速通道票（通常指主题公园或景点中允许家庭快速通行并减少排队时间的门票）",
+      "core_meaning_zh": "家庭快速通道票",
+      "usage_pattern": "buy/use a family fast-line track ticket"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "票名可能是特定场所产品名，也可能混淆fast-track/fast-lane。无法只凭一般习惯确定正式名称，保留来源待核，不自造新票种。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "family fast-line track ticket 不是通行说法：fast track、fast lane 各自可用，fast-line track 像是两者混用或听写误记，可能原文为 family fast-track ticket（家庭快速通道票）。补充照搬此说法，正确写法取决于原文（主题公园票名可能是专名），无法判断。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 5770,
+    "book_id": 34,
+    "excel_row": 126,
+    "word": "coverage lettering",
+    "meaning": "覆盖范围的文字说明",
+    "usage_pattern_original": "coverage lettering on a map or service guide",
+    "source_sha256": "8c0318411dd08e4e8bd4c2bf514f35d771c71d297361219a5211baf2d3f62157",
+    "source_fields": {
+      "word": "coverage lettering",
+      "accepted_answers": null,
+      "translation": "n. 覆盖范围的文字说明；用于描述某项服务或产品覆盖区域的标注文字",
+      "core_meaning_zh": "覆盖范围的文字说明",
+      "usage_pattern": "coverage lettering on a map or service guide"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "coverage lettering字面可解释，但未给出地图/服务指南上的真实例句，无法确定是覆盖标注还是识别错误。不把它自动改成coverage map/area，待出处确认。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "coverage lettering 不是已知术语，补充说明“地图或服务指南上的覆盖范围文字”无法核实，可能是听写误记（如 coverage area、coverage map 等）。需要原文出处才能判断。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 5994,
+    "book_id": 34,
+    "excel_row": 137,
+    "word": "community reference",
+    "meaning": "社区参考",
+    "usage_pattern_original": "serve as a community reference; local community reference",
+    "source_sha256": "d698286ce9bdfba0ea8b2b4414ee5e3b3766eab1c108325a626e8e215d1a5409",
+    "source_fields": {
+      "word": "community reference",
+      "accepted_answers": null,
+      "translation": "n. 社区参考；指在特定社区中被用作参考的信息、标准或资源",
+      "core_meaning_zh": "社区参考",
+      "usage_pattern": "serve as a community reference; local community reference"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "community reference可能是社区推荐人/证明资料，也可能是参考信息。现有serve as/local两个框架不能消除歧义，需要原句才能准确译中文。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "community reference 含义不明：可指“社区里的推荐人/证明人”（求职、租房时的 reference），也可指“社区参考资料/参照”，补充的两个说法都套用了这个模糊词，中文无法确定。需要原文语境。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 6053,
+    "book_id": 34,
+    "excel_row": 139,
+    "word": "destination desert",
+    "meaning": "目的地沙漠",
+    "usage_pattern_original": "travel to a destination desert",
+    "source_sha256": "aa8345e70a492665df73898473568190f7edecb881b681526c1a6527da793c50",
+    "source_fields": {
+      "word": "destination desert",
+      "accepted_answers": null,
+      "translation": "n. 目的地沙漠（指作为旅行终点的沙漠地区）",
+      "core_meaning_zh": "目的地沙漠",
+      "usage_pattern": "travel to a destination desert"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "destination desert可能是作为目的地的特定沙漠，也可能源于表格Destination: desert或应为desert destination；两种中心词不同。缺原文不能确定，暂不将其倒置成沙漠旅游目的地。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "travel to a desert destination",
+      "glosses": [
+        {
+          "en": "travel to a desert destination",
+          "zh": "前往沙漠旅游目的地"
+        }
+      ],
+      "rationale": "英语中名词作定语在前，“沙漠目的地”应为 desert destination；destination desert 语序不自然。补充照搬了词头，词头 destination desert 同样有此问题，仅此说明（若原文为表格项“Destination: desert”，词头也需另核）。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 6201,
+    "book_id": 35,
+    "excel_row": 146,
+    "word": "ethnics",
+    "meaning": "人种学；族群研究",
+    "usage_pattern_original": "study/research in ethnics; ethnic groups",
+    "source_sha256": "e124d4eae47163cc25adcaf7e8d8d9924bbd8c4c585cddc15099c7b895368f00",
+    "source_fields": {
+      "word": "ethnics",
+      "accepted_answers": null,
+      "translation": "人种学；少数民族",
+      "core_meaning_zh": "人种学；族群研究",
+      "usage_pattern": "study/research in ethnics; ethnic groups"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "词头、释义和study/research in ethnics之间关系尚不清楚，不能直接在ethnology、ethnic studies或ethics之间选择。ethnic groups虽明确，但整条在词头来源核实前暂缓。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "ethnics 作名词通常指“少数族裔成员”（且有贬义色彩），并不表示“人种学/族群研究”；“族群研究”一般说 ethnic studies，“人种学”说 ethnology。少数词典把 ethnics 作 ethnology 的罕用异名，但未核实，不敢断定。词头可能是 ethnic studies 或 ethics 的误写，补充 study/research in ethnics 能否成立取决于词头原意，需要原文。ethnic groups 一项本身正确。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 6442,
+    "book_id": 35,
+    "excel_row": 151,
+    "word": "hobbies",
+    "meaning": "爱好",
+    "usage_pattern_original": "collect hobbies; share common hobbies",
+    "source_sha256": "d25995563e1f5dabe3ad833711537cc4d78d17de305546506f032eac3c1b5ea4",
+    "source_fields": {
+      "word": "hobbies",
+      "accepted_answers": null,
+      "translation": "n. 爱好；习惯；“hobby”的复数",
+      "core_meaning_zh": "爱好",
+      "usage_pattern": "collect hobbies; share common hobbies"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "collect hobbies可以是不断尝试、积累爱好的比喻，但无来源不能判断是有意表达还是把collect与hobby list混写；不能武断说collect只接具体物品。暂缓首段，未强换take up/pursue。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "take up/pursue hobbies; share common hobbies",
+      "glosses": [
+        {
+          "en": "take up/pursue hobbies",
+          "zh": "培养/坚持爱好"
+        },
+        {
+          "en": "share common hobbies",
+          "zh": "有共同的爱好"
+        }
+      ],
+      "rationale": "collect hobbies 不是常规说法（collect 的宾语是邮票、硬币等物品，口语中“我收集爱好”只是玩笑说法），原意若为“培养爱好”应为 take up/pursue hobbies。第二项正常。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 6836,
+    "book_id": 35,
+    "excel_row": 162,
+    "word": "carbon mining",
+    "meaning": "碳开采",
+    "usage_pattern_original": "carbon mining operations / carbon mining and storage",
+    "source_sha256": "8334ea48ddd8b28519eac55c3e4de0c5b30cdfa099e8038c2af9ffe7a3625271",
+    "source_fields": {
+      "word": "carbon mining",
+      "accepted_answers": null,
+      "translation": "n. 碳开采；指从地下或环境中提取碳资源的过程，也可引申为通过技术手段捕获和储存二氧化碳以减少温室气体排放的行为",
+      "core_meaning_zh": "碳开采",
+      "usage_pattern": "carbon mining operations / carbon mining and storage"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "carbon mining及storage可能涉及开采、碳移除或特定术语，当前无出处，不能自动换成coal mining或carbon capture and storage。暂缓，避免改变技术概念。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "carbon mining 不是通行术语。carbon mining and storage 看起来像把 carbon capture and storage（碳捕集与封存）误写；carbon mining operations 则可能指煤炭开采（coal mining）。词头释义本身也同时给了“开采碳资源”和“碳捕集封存”两种互不相同的解释。原意不明，需要原文。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 7043,
+    "book_id": 36,
+    "excel_row": 171,
+    "word": "police offence",
+    "meaning": "袭警行为",
+    "usage_pattern_original": "commit a police offence; charged with a police offence",
+    "source_sha256": "57521c6a0afbdd9c6869b966c75c0fc98c04e812405c0c45db0e0b22f82236c7",
+    "source_fields": {
+      "word": "police offence",
+      "accepted_answers": null,
+      "translation": "袭警",
+      "core_meaning_zh": "袭警行为",
+      "usage_pattern": "commit a police offence; charged with a police offence"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "现有中文“袭警”与police offence的可能含义不一；没有法域和原句，无法确定是警察违法、治安违法还是袭警。仅做语义待定，不作法律判断。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "释义“袭警”与英语 police offence 不对应：“袭警”应为 assaulting a police officer；police offence 在澳新等地法律中指“治安违法（轻罪）”（如 Police Offences Act）。补充 commit/charged with a police offence 语法成立，但中文该译“袭警”还是“治安违法”取决于原文，需要语境。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 7602,
+    "book_id": 39,
+    "excel_row": 190,
+    "word": "core food discipline",
+    "meaning": "核心饮食自律",
+    "usage_pattern_original": "maintain/practice core food discipline; part of one’s core food discipline",
+    "source_sha256": "a4d2e847b7938179d435ef72d6d08d0d9152255c1d985a1c291a2c5538c28554",
+    "source_fields": {
+      "word": "core food discipline",
+      "accepted_answers": null,
+      "translation": "n. 核心饮食自律；指在饮食方面坚持基本原则和自我约束，以维持健康或达成特定目标（如健身、减重等）的一种生活态度或习惯",
+      "core_meaning_zh": "核心饮食自律",
+      "usage_pattern": "maintain/practice core food discipline; part of one’s core food discipline"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "core food discipline可能是文章自定义概念，当前重复式搭配没有提供定义。不能把字面猜测包装成确定的中文释义，待源文。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "core food discipline 不是通行说法，词头释义“核心饮食自律”是对字面的推测性解释。补充两个说法语法成立，但所指概念本身不明（可能是某篇文章或课程的自造术语），无法给出可靠中文。需要原文语境。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 7628,
+    "book_id": 39,
+    "excel_row": 192,
+    "word": "postal by mail",
+    "meaning": "通过邮寄的",
+    "usage_pattern_original": "postal by mail service / option",
+    "source_sha256": "28d1d38b517857df703fa9f7a752e3ec89d6b65a3ac9a8bc613fece51616c284",
+    "source_fields": {
+      "word": "postal by mail",
+      "accepted_answers": null,
+      "translation": "adj. 通过邮寄的；以邮政方式寄送的",
+      "core_meaning_zh": "通过邮寄的",
+      "usage_pattern": "postal by mail service / option"
+    },
+    "decision": "建议移除补充",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "中",
+    "rationale": "postal by mail service/option未交代postal和by mail的语法关系，不能作为清晰学习表达。建议移除这条补充并保留原词条溯源；不猜成两个表单选项后直接写回。",
+    "references": [],
+    "change_kind": "remove_proposal",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "建议移除补充",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "postal by mail service/option 把同义的 postal 与 by mail 叠用，再接名词，语法与语义都不成立；词头 postal by mail 本身也不是可用的英语表达（大概是表格中“Postal / By mail”两个选项被误拼成一个词条）。补充没有可保留的部分，建议移除，并在词头层面核对原文。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 7684,
+    "book_id": 39,
+    "excel_row": 193,
+    "word": "beach liens",
+    "meaning": "海滩留置权",
+    "usage_pattern_original": "place a beach lien on property; enforce beach liens",
+    "source_sha256": "dbecdc0ce49e70f7a0bc0a29e4b7682ee8b6592eb4dbda0fd35d3e8581e9412b",
+    "source_fields": {
+      "word": "beach liens",
+      "accepted_answers": null,
+      "translation": "n. 海滩留置权（指政府或相关机构对未缴清海滩使用费或相关费用的财产拥有的法律权利）",
+      "core_meaning_zh": "海滩留置权",
+      "usage_pattern": "place a beach lien on property; enforce beach liens"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "beach liens需要具体法域/出处才能判断所指；现有词条及例句不足以确认真实概念，不断言术语不存在，也不猜成beach lines。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "beach lien(s) 不是已知的法律术语，释义“对未缴海滩使用费财产的留置权”无法核实，可能是听写误记（比如 beach lines、beach liens 实为其他词）。补充的两个句子语法成立，但概念本身存疑，无法判断。需要原文。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 7749,
+    "book_id": 39,
+    "excel_row": 196,
+    "word": "insufficient banknote",
+    "meaning": "纸币不足；面额不够",
+    "usage_pattern_original": "an insufficient banknote (for payment)",
+    "source_sha256": "eb394d9e89163c78999d1e411d730019fd63203ffaf65ff60da229df6d34a195",
+    "source_fields": {
+      "word": "insufficient banknote",
+      "accepted_answers": null,
+      "translation": "adj. 不足的纸币；面额不够的钞票",
+      "core_meaning_zh": "纸币不足；面额不够",
+      "usage_pattern": "an insufficient banknote (for payment)"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "an insufficient banknote可能想说支付金额不够、单张面额不足或现金不足，三者译法不同。缺支付场景，暂不把它强改为insufficient cash。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "insufficient banknote 逻辑不成立：纸币面额固定，不存在“不足的纸币”；原意可能是“钞票不够（insufficient cash/money）”或“面额太小”，也可能来自售票机提示语。补充照搬词头，无法确定应改成哪种说法。需要原文。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 7846,
+    "book_id": 39,
+    "excel_row": 198,
+    "word": "pressure heat",
+    "meaning": "压力热",
+    "usage_pattern_original": "used in geology or physics; often in phrases like 'generated by pressure heat'",
+    "source_sha256": "ac0c536b4d17ff9f5fb840f18f865adb8d7470549bdd76746ee601886ef9aeed",
+    "source_fields": {
+      "word": "pressure heat",
+      "accepted_answers": null,
+      "translation": "n. 压力热；在高压条件下产生的热量",
+      "core_meaning_zh": "压力热",
+      "usage_pattern": "used in geology or physics; often in phrases like 'generated by pressure heat'"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "pressure heat可能是省略、复合术语或误识别；补充的领域断言不足以确立术语。不能无依据换成heat and pressure，待原文核对。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "pressure heat 不是标准术语，地质/物理中一般说 heat and pressure 或 heat generated by pressure；补充用说明文字称其“常见于 generated by pressure heat 等短语”，此说法无法核实。补充本身是用途说明而非搭配，原意不明，需要原文。初步倾向：移除或改为 heat and pressure。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 8345,
+    "book_id": 44,
+    "excel_row": 208,
+    "word": "program",
+    "meaning": "程序；节目",
+    "usage_pattern_original": "computer TV/education program; program a device",
+    "source_sha256": "b8db956797d9bf1b11896672353e45956ef793b87e65a3fe47a79fc275a7731a",
+    "source_fields": {
+      "word": "program",
+      "accepted_answers": null,
+      "translation": "n. 程序；节目\nv. 编程",
+      "core_meaning_zh": "程序；节目",
+      "usage_pattern": "computer TV/education program; program a device"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "computer TV/education program可涉及计算机电视节目、计算机教育项目，也可能漏了分隔。既有“程序；节目”释义不足以确定原意，不直接改成三个独立例句；需源语境确认。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "computer program; TV/education program; program a device",
+      "glosses": [
+        {
+          "en": "computer program",
+          "zh": "计算机程序"
+        },
+        {
+          "en": "TV/education program",
+          "zh": "电视节目/教育节目"
+        },
+        {
+          "en": "program a device",
+          "zh": "给设备编程"
+        }
+      ],
+      "rationale": "computer TV/education program 展开得 computer TV program、computer education program，含义变了（成了“电脑电视节目”“计算机教育项目”），原意应是 computer program 与 TV/education program 两项。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 8553,
+    "book_id": 47,
+    "excel_row": 211,
+    "word": "wool",
+    "meaning": "羊毛；毛线",
+    "usage_pattern_original": "wool sweater / pull on wool / made of wool",
+    "source_sha256": "369e80cc908e49adfaa5dce0ef75ac8cd7a72c20c2335d1602358f13e5719038",
+    "source_fields": {
+      "word": "wool",
+      "accepted_answers": null,
+      "translation": "n. 羊毛；毛线",
+      "core_meaning_zh": "羊毛；毛线",
+      "usage_pattern": "wool sweater / pull on wool / made of wool"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "pull on wool可能是拉扯羊毛，也可能省略羊毛衣物，不能证实是欺骗习语的残缺。撤回补成pull the wool over someone's eyes的猜测；需原文或明确编辑意图，暂不提供整条译文。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "wool sweater / pull the wool over someone's eyes / made of wool",
+      "glosses": [
+        {
+          "en": "wool sweater / pull the wool over someone's eyes / made of wool",
+          "zh": "羊毛衫 / 蒙蔽某人，欺骗某人 / 羊毛制的"
+        }
+      ],
+      "rationale": "pull on wool 不成立，疑为习语 pull the wool over someone's eyes（蒙骗某人）的残缺形式；补全该习语。若原意只是“穿上羊毛衣物”，则应为 pull on a wool sweater，与第一项重复。其余两项正常。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 8888,
+    "book_id": 51,
+    "excel_row": 216,
+    "word": "essay",
+    "meaning": "文章；尝试",
+    "usage_pattern_original": "write an essay; essay an attempt (rare)",
+    "source_sha256": "90d86a37af0bfc8bac8910925ab35fb16a01da21431e58b24cad8f49d305ed94",
+    "source_fields": {
+      "word": "essay",
+      "accepted_answers": null,
+      "translation": "n. 散文；文章；尝试；企图\nv. 企图；尝试",
+      "core_meaning_zh": "文章；尝试",
+      "usage_pattern": "write an essay; essay an attempt (rare)"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "essay作动词可表尝试，但原essay an attempt的具体句意和搭配依据不足。改为essay a task会更换宾语和例句；不凭同义重复就断言绝对不成立，暂待来源确认。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "write an essay; essay a task (formal, rare)",
+      "glosses": [
+        {
+          "en": "write an essay",
+          "zh": "写文章"
+        },
+        {
+          "en": "essay a task (formal, rare)",
+          "zh": "尝试做某事（正式，罕用）"
+        }
+      ],
+      "rationale": "essay 作动词是“尝试”的意思，essay an attempt 等于“尝试一次尝试”，语义重复。保留罕用动词义可写 essay a task 或 essay to do something。第一项正常。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 9594,
+    "book_id": 59,
+    "excel_row": 230,
+    "word": "approach",
+    "meaning": "接近；方法",
+    "usage_pattern_original": "approach a problem/method; approach the door",
+    "source_sha256": "623905a9953d764280d976d07f810569042e363e810365bc2ac9779c0c3ce096",
+    "source_fields": {
+      "word": "approach",
+      "accepted_answers": null,
+      "translation": "v. 接近；靠近；临近；处理\nn. 方法；接近；靠近；路径",
+      "core_meaning_zh": "接近；方法",
+      "usage_pattern": "approach a problem/method; approach the door"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "approach a method可能涉及如何理解/着手某种方法，不能仅凭低频就确定为错。Claude改成task并增加a new approach to，已换学习点；缺原句不采取该替换，需语境确认。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "approach a problem/task; a new approach to; approach the door",
+      "glosses": [
+        {
+          "en": "approach a problem/task",
+          "zh": "着手处理问题/任务"
+        },
+        {
+          "en": "a new approach to",
+          "zh": "处理……的新方法"
+        },
+        {
+          "en": "approach the door",
+          "zh": "走近门口"
+        }
+      ],
+      "rationale": "approach a method 不是英语习惯说法（“采用方法”是 adopt/use a method）；approach 的“方法”义应以名词形式出现，如 a new approach to。approach the door 正常。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 10037,
+    "book_id": 63,
+    "excel_row": 236,
+    "word": "definition",
+    "meaning": "定义；清晰度",
+    "usage_pattern_original": "definition of...; in definition; high/low definition",
+    "source_sha256": "f7111a8bc606167aef0cd0f33fac7eab7cf0a7999f51171e5724c165b01cb11b",
+    "source_fields": {
+      "word": "definition",
+      "accepted_answers": null,
+      "translation": "n. 定义；清晰度",
+      "core_meaning_zh": "定义；清晰度",
+      "usage_pattern": "definition of...; in definition; high/low definition"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "孤立in definition可能省略了更大的结构，未能证明原作者想说by definition。其他两段明确，但不擅自把“在定义上”改成“按定义”；整条待来源确认。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "definition of...; by definition; high/low definition",
+      "glosses": [
+        {
+          "en": "definition of...",
+          "zh": "……的定义"
+        },
+        {
+          "en": "by definition",
+          "zh": "按照定义，从本质上说"
+        },
+        {
+          "en": "high/low definition",
+          "zh": "高/低清晰度（高清/标清）"
+        }
+      ],
+      "rationale": "in definition 不是英语惯用说法，表示“按定义”的固定短语是 by definition。其余两项正常。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 11100,
+    "book_id": 74,
+    "excel_row": 255,
+    "word": "prompt",
+    "meaning": "迅速的；提示；促使",
+    "usage_pattern_original": "prompt response; prompt someone to act; on the prompt",
+    "source_sha256": "a7f785390838327c53578d16c22b262e0ddde82e6a7bfba5156dc68d5fbe1fee",
+    "source_fields": {
+      "word": "prompt",
+      "accepted_answers": null,
+      "translation": "adj. 迅速的；准时的\nv. 提示；促使\nn. 提示；提词\nadv. 准时地",
+      "core_meaning_zh": "迅速的；提示；促使",
+      "usage_pattern": "prompt response; prompt someone to act; on the prompt"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "on the prompt缺上下文，可能涉及提示内容或提示出现时，也可能误写。改成at the prompt会限定为系统提示符，新语境未获来源支持；前两段明确但整条先待定。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "prompt response; prompt someone to act; at the prompt",
+      "glosses": [
+        {
+          "en": "prompt response",
+          "zh": "迅速的回应"
+        },
+        {
+          "en": "prompt someone to act",
+          "zh": "促使某人行动"
+        },
+        {
+          "en": "at the prompt",
+          "zh": "在（系统）提示符处"
+        }
+      ],
+      "rationale": "on the prompt 不是惯用说法，含义不明（若想表达“及时地”应为 promptly）。名词“提示”的常见搭配是 at the prompt（如 At the prompt, type your password）。前两项正常。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 11967,
+    "book_id": 83,
+    "excel_row": 268,
+    "word": "assurance",
+    "meaning": "保证；确信；自信",
+    "usage_pattern_original": "give/receive assurance; with assurance; insurance assurance",
+    "source_sha256": "e98c1b518cd769fe3933c7c54c4dd2f3ad01bba4549b06b6f3881d28aa96087d",
+    "source_fields": {
+      "word": "assurance",
+      "accepted_answers": null,
+      "translation": "n. 保证；担保；保险；确信；自信",
+      "core_meaning_zh": "保证；确信；自信",
+      "usage_pattern": "give/receive assurance; with assurance; insurance assurance"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "insurance assurance可能是两个近义概念的并列或误拼，未提供支持替换为life assurance的原意。前两项可理解，但不把第三项自动换成新保险种类，待原文确认。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "需修正英文及中文",
+      "usage_pattern_after": "give/receive assurance; with assurance; life assurance",
+      "glosses": [
+        {
+          "en": "give/receive assurance",
+          "zh": "给予/得到保证"
+        },
+        {
+          "en": "with assurance",
+          "zh": "自信地，有把握地"
+        },
+        {
+          "en": "life assurance",
+          "zh": "人寿保险（英式说法）"
+        }
+      ],
+      "rationale": "insurance assurance 不成立；assurance 的保险义常见于英式 life assurance（人寿保险）。前两项正常。",
+      "confidence": "高"
+    }
+  },
+  {
+    "word_id": 12074,
+    "book_id": 84,
+    "excel_row": 270,
+    "word": "coverage lettering",
+    "meaning": "覆盖范围标注文字",
+    "usage_pattern_original": "coverage lettering on a map or service guide",
+    "source_sha256": "995c93a8de6bedb1a83a47a0e592b27e2acf0ae180c2e79d798e9ed07ea515a3",
+    "source_fields": {
+      "word": "coverage lettering",
+      "accepted_answers": null,
+      "translation": "n. 覆盖范围的文字说明；用于描述某项服务或产品覆盖区域的标注文字",
+      "core_meaning_zh": "覆盖范围标注文字",
+      "usage_pattern": "coverage lettering on a map or service guide"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "与5770相同，coverage lettering在当前地图/指南语境中缺来源，不自动改成coverage map/area。需原句确认所指。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "与 5770 相同：coverage lettering 不是已知术语，补充说明无法核实，可能是听写误记。需要原文出处才能判断。",
+      "confidence": "低"
+    }
+  },
+  {
+    "word_id": 13215,
+    "book_id": 110,
+    "excel_row": 288,
+    "word": "drift",
+    "meaning": "漂流；趋势",
+    "usage_pattern_original": "drift apart, drift into, current drift",
+    "source_sha256": "c5363643c481fcf9c1db8867cacb08914505d2b73af21efb1d97a3264c95e09b",
+    "source_fields": {
+      "word": "drift",
+      "accepted_answers": null,
+      "translation": "v. 飘；漂流；漂移\nn. 流动；趋势",
+      "core_meaning_zh": "漂流；趋势",
+      "usage_pattern": "drift apart, drift into, current drift"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "drift apart/into正常，但current drift缺上下文，不能确定是水流造成的漂移、海流的流速义还是当前趋势。此前海洋学定论未获明确词条支持，不把备选猜义写成确定译文；待原句后整条补译。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "原文可用，仅补中文",
+      "usage_pattern_after": "drift apart, drift into, current drift",
+      "glosses": [
+        {
+          "en": "drift apart, drift into, current drift",
+          "zh": "（关系）逐渐疏远，不知不觉陷入……，海流漂移（也可理解为“当前的趋势”）"
+        }
+      ],
+      "rationale": "逗号分隔，整体为一条。drift apart、drift into 正常；current drift 在海洋学中指“海流造成的漂移”，也可读作“当前的趋势”，两种都是正确英语，无语境时中文并列说明。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 15679,
+    "book_id": 188,
+    "excel_row": 334,
+    "word": "touch",
+    "meaning": "棘手的；敏感的",
+    "usage_pattern_original": "a touch situation/subject/person",
+    "source_sha256": "fdb5e8ce5ae4a3b7e3c2d1ce7e7fdd2a1607f253efde91bcc199e456453b2fa8",
+    "source_fields": {
+      "word": "adj. touch",
+      "accepted_answers": null,
+      "translation": "顽强的",
+      "core_meaning_zh": "棘手的；敏感的",
+      "usage_pattern": "a touch situation/subject/person"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "touch不符合此处形容词框架，但tough和touchy分别可对应现有不同释义，不能可靠二选一。需词头来源确认，暂不提供整条建议。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": false,
+    "claude_before": {
+      "decision": "仍无法判断",
+      "usage_pattern_after": null,
+      "glosses": [],
+      "rationale": "a touch situation/subject/person 是错误英语，touch 没有这种形容词用法。但正确形式无法确定：原始释义“顽强的”和当前释义“棘手的”对应 tough（a tough situation/person），“敏感的”对应 touchy（a touchy subject/person）。词头本身也是误写，补充应随词头一起改，需要原文确认是 tough 还是 touchy。",
+      "confidence": "中"
+    }
+  },
+  {
+    "word_id": 15796,
+    "book_id": 188,
+    "excel_row": 340,
+    "word": "immune system",
+    "meaning": "免疫系统",
+    "usage_pattern_original": "immune system fights/weakens/supports",
+    "source_sha256": "e0f9b663aed34cde34b40697f9b66a526ad3054a86b96f4f658cf83188adca81",
+    "source_fields": {
+      "word": "immune system 一次性",
+      "accepted_answers": null,
+      "translation": "统",
+      "core_meaning_zh": "免疫系统",
+      "usage_pattern": "immune system fights/weakens/supports"
+    },
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "weakens可作不及物表示减弱，本身并非错误。但fights和supports的对象未给出，上一版中文补病原体、身体康复是推断；需原句确定后翻译，暂不把整段作为已审中文。",
+    "references": [],
+    "change_kind": "pending_source",
+    "proposed_source_sha256": null,
+    "processing_group": "pending_confirmation",
+    "changed_from_claude": true,
+    "claude_before": {
+      "decision": "原文可用，仅补中文",
+      "usage_pattern_after": "immune system fights/weakens/supports",
+      "glosses": [
+        {
+          "en": "immune system fights/weakens/supports",
+          "zh": "免疫系统抵御（病原体）/（免疫力）减弱/免疫系统支持（身体康复等）"
+        }
+      ],
+      "rationale": "三个都是“主语 + 动词”的用法：the immune system fights（infection）、weakens（不及物，免疫力下降）、supports（...），省略宾语属正常省略。原始词头末尾夹带“一次性”，属导入噪声。",
+      "confidence": "中"
+    }
+  }
+]

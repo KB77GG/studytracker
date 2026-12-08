@@ -1,0 +1,62 @@
+{
+  "dry_run": {
+    "status": "ready",
+    "committed": false,
+    "counts": {
+      "changed": 0,
+      "unchanged": 0,
+      "conflicts": 0,
+      "invalid": 0
+    },
+    "would_change": 315
+  },
+  "apply": {
+    "status": "applied",
+    "committed": true,
+    "counts": {
+      "changed": 315,
+      "unchanged": 0,
+      "conflicts": 0,
+      "invalid": 0
+    },
+    "would_change": 315
+  },
+  "repeat": {
+    "status": "applied",
+    "committed": true,
+    "counts": {
+      "changed": 0,
+      "unchanged": 315,
+      "conflicts": 0,
+      "invalid": 0
+    },
+    "would_change": 0
+  },
+  "rollback_preview": {
+    "status": "ready",
+    "committed": false,
+    "counts": {
+      "changed": 0,
+      "unchanged": 0,
+      "conflicts": 0,
+      "invalid": 0
+    },
+    "would_change": 315
+  },
+  "rollback": {
+    "status": "rolled_back",
+    "committed": true,
+    "counts": {
+      "changed": 315,
+      "unchanged": 0,
+      "conflicts": 0,
+      "invalid": 0
+    },
+    "would_change": 315
+  },
+  "ok": true,
+  "rows": 315,
+  "pending_preserved": 38,
+  "sentinel_preserved": true,
+  "production_access": false
+}

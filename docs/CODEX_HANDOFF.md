@@ -1,5 +1,16 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-08 — 315 条搭配回修已上线，累计 13,654 条中文生效
+
+- **授权/结果**：用户明确要求“处理完成即刻上线”。从353条回修结果中发布142条仅补中文、173条英文及中文修订，共102书/630段；34条待原文、4条移除建议未执行，原记录保留。线上apply315、0冲突/invalid，repeat只读0增量/315 unchanged；315逐条内容/新指纹/display_items均通过，旧13,339译文、38待定及全词库其他列/未选词条英文中文的摘要前后一致，累计13,654已生效。
+- **最小数据范围/备份**：只改dictation_word的usage_pattern（173）及usage_pattern_glosses_json（315），不改词头、释义、accepted_answers/sense、学生任务/快照/成绩/进度。新鲜353来源逐值匹配后固定journal，六字段+id/book条件更新，单个短事务整批预检、冲突拒写；journal SHA `681fc487902b6a7ea16446fea5f4dcebe17394f746c55e7852c7cb36ec1149d6`。私有 `/root/backups/collocation-repair-20261208/` 保存SQLite在线备份（quick_check=ok）、journal、工具和词汇审计归档，0700/0600，SHA已验；生产库备份不下载、不进Git。回滚只用本批条件journal，不恢复整库覆盖后来数据。
+- **出题影响**：中文仅展示；英文会影响新题及同书干扰项，已生成题面/答案/反馈保持快照。173条旧熟悉卡不混新版中文。17条因修正后的搭配不再逐字包含旧词头而减少部分搭配框架，0因100字符限制、0丢失全部既有语境题，默认四轮可用数1220不变；17 ID及原因、4个间接受新干扰项影响词条见question-checks.json。词头清洗不在本批，不为保留错误搭配题回退修正。未发布active安排只读盘点为0，无需刷新；52已取消历史记录和83已发布安排未重写。
+- **验证命令/结果**：新发布树使用 `/Users/zhouxin/Desktop/studytracker/.venv/bin/python`：`-m unittest tests.test_vocabulary_collocation_glosses tests.test_vocabulary_context_availability -q` 14通过；`-W error::ResourceWarning docs/reviews/vocabulary-collocation-zh-20261202/release/repair-20261208/test_apply_review.py -q` 13安全测试通过；同目录rehearse.py对实际315隔离导入/幂等/回滚通过；question_checks.py真实HTTP4/4、2330旧题与2301新题评分、142组1136次逐值比较通过；verify.py线上315/630与全表保护摘要通过。release/verify_release.py `--head 3a36427b0f43a3a09f707e3ec4c805e9a546231d --samples` 前后各59项通过。定向Ruff/Black/diff通过；旧SQLite ResourceWarning与弃用告警保留。没有产品改动，未跑无关全量CI/浏览器，也未对真实学生代答。
+- **线上/外部状态**：数据已即时生效，生产业务HEAD仍 `3a36427b0f43a3a09f707e3ec4c805e9a546231d`、tracked clean、active/running/NRestarts0，1worker/5002/gthread6，启动时间未变。没有代码重部署、schema迁移、重启、Qwen调用或通知；小程序没有改动、上传/提审/发布。此前网页错词复习发布保留，没有回退到旧词汇工作树基线。
+- **新发布树/Git**：`/Users/zhouxin/.codex/worktrees/vocabulary-collocation-repair-release-20261208/studytracker`，分支 `codex/vocabulary-collocation-repair-release-20261208`，基线 `213609e2af5769e8b6eaac7da204ccb6cb44bee5`，开工clean。新增三轮审阅归档及 `docs/reviews/vocabulary-collocation-zh-20261202/release/repair-20261208/`（一次性发布工具、测试、读回/影响/备份证据和README），更新维护手册与两交接；作为本次 `[skip ci]` 审核/数据发布记录提交推任务分支及main，不触发代码重部署。最终文档HEAD以git log为准，收尾后新树应clean。原始导出Excel/CSV仍在旧审阅树忽略outputs，JSON/来源/审阅与发布证据随本次提交同步；私有快照/journal在本机忽略tmp和服务器备份可取。
+- **旧工作树保留**：旧审阅树 `/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker` / codex/vocabulary-collocation-zh-20261202@560ac95fa10948416b2d3249d96c83d49186acb3，既有两交接M及claude-review-20261203、claude-result-20261204、repair-20261208三目录U保留，仅镜像本节；这些成果已复制到新树，勿整体合并旧基线。原资料树 `/Users/zhouxin/Desktop/studytracker` / main@6ded77d24586327ad94e151e172ae4811b4a2eed，8M/27顶层U/0 staged保留；只镜像两交接，六个非交接SHA不变，其他任务记录保留。三树独立状态见source-worktrees.json；旧树交接镜像仍为本机未提交，不能当作代码同步。
+- **下一步**：315条发布和校验已完成，可刷新网页使用；已开始流程按旧快照继续，新建材料使用修订内容。38条继续查原文/移除依据，17条词头清洗需另审答案与历史兼容；不再重复导入。阅读新发布树 `docs/reviews/vocabulary-collocation-zh-20261202/release/repair-20261208/README.md` 可复跑核验或查看条件回滚说明。
+
 ## 2026-12-08 — 网页错词复习已部署，线上核验通过
 
 - **授权/提交/部署**：用户明确授权“处理好了就部署上线”。业务修复c4a76407及导入排序修正组成发布 `3a36427b0f43a3a09f707e3ec4c805e9a546231d`，已commit/push任务分支和main；[Deploy48040753853](https://github.com/KB77GG/studytracker/actions/runs/48040753853) success。下方12-07“仅本机/待授权”是实现阶段历史，现以本节为准。

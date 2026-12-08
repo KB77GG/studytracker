@@ -1,0 +1,2044 @@
+[
+  {
+    "word_id": 408,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "main entrance/exit; entrance fee",
+    "glosses": [
+      {
+        "en": "main entrance/exit",
+        "zh": "主入口/主出口"
+      },
+      {
+        "en": "entrance fee",
+        "zh": "入场费，门票费"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将 entrance 与 exit 明确作为备选名词，保留原有入口/出口学习点；不采用无来源的 side entrance 替换。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 481,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "job interview; conduct an interview; interview someone; be interviewed for",
+    "glosses": [
+      {
+        "en": "job interview",
+        "zh": "求职面试"
+      },
+      {
+        "en": "conduct an interview",
+        "zh": "进行面试/采访"
+      },
+      {
+        "en": "interview someone",
+        "zh": "面试/采访某人"
+      },
+      {
+        "en": "be interviewed for",
+        "zh": "参加（某职位等）的面试"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "拆开 conduct an interview 和 interview someone，补出 conduct 在面试义下所需的名词宾语。be interviewed for 保留搭配占位式省略。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 521,
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "social coverage 可指社会事务报道，也可能是 social media 或 social media coverage 被错误压缩。没有原句不能断定拆成社交媒体和媒体报道就是原意，暂缓整条而不新增义项。",
+    "references": [],
+    "change_kind": "pending_source"
+  },
+  {
+    "word_id": 530,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "essential/mineral content; rich in minerals",
+    "glosses": [
+      {
+        "en": "essential/mineral content",
+        "zh": "必要内容/矿物质含量"
+      },
+      {
+        "en": "rich in minerals",
+        "zh": "富含矿物质"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "essential content 可作普通名词短语表示必要内容，并非语法错误；mineral content 是矿物质含量。不同搭配未必都含词头，不把 essential 擅自补成 essential minerals。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 545,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "human nature; in nature; laws of nature",
+    "glosses": [
+      {
+        "en": "human nature",
+        "zh": "人性"
+      },
+      {
+        "en": "in nature",
+        "zh": "在自然界中，也可表示“本质上、性质上”"
+      },
+      {
+        "en": "laws of nature",
+        "zh": "自然法则"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "保留人性、自然界/性质和自然法则三项；去除 natural nature 的非必要重复，不另添加新例句。此为学习材料精简，并不声称所有修辞性重复都不合语法。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 549,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "social/computer/network infrastructure; build/expand a network",
+    "glosses": [
+      {
+        "en": "social/computer/network infrastructure",
+        "zh": "社会基础设施/计算机基础设施/网络基础设施"
+      },
+      {
+        "en": "build/expand a network",
+        "zh": "建立/扩大网络（也可指人脉网）"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "三个修饰语可共享 infrastructure；不因前两项没有 network 就推定原意有误。保留全部原英文，按各自实际词义翻译。",
+    "references": [
+      "https://www.ons.gov.uk/economy/economicoutputandproductivity/productivitymeasures/articles/developingnewmeasuresofinfrastructureinvestment/july2026"
+    ],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 556,
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "do numbers 缺上下文，可能是计算相关缩写，也可能是播放量/销量表现的口语。不能用 be good with numbers 的新学习点代替；phone numbers 和 basic numbers 本身可译，首段需出处。",
+    "references": [],
+    "change_kind": "pending_source"
+  },
+  {
+    "word_id": 582,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "wear perfume; perfume sth with perfume; the perfume of flowers",
+    "glosses": [
+      {
+        "en": "wear perfume",
+        "zh": "搽（喷）香水"
+      },
+      {
+        "en": "perfume sth with perfume",
+        "zh": "用香水使某物带上香味"
+      },
+      {
+        "en": "the perfume of flowers",
+        "zh": "花香"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将名词用法和动词用法分开，给 perfume 动词补 sth 宾语，同时保留原有 with perfume；不换成无关例句。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 996,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "practice/do judo; a martial art from Japan",
+    "glosses": [
+      {
+        "en": "practice/do judo",
+        "zh": "练柔道"
+      },
+      {
+        "en": "a martial art from Japan",
+        "zh": "一种源自日本的武术"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将武术活动搭配规范为 practice/do judo，保留日本武术说明；普通名词 judo 小写。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1066,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a distant planet/an exoplanet; planets orbit the sun",
+    "glosses": [
+      {
+        "en": "a distant planet/an exoplanet",
+        "zh": "遥远的行星/系外行星"
+      },
+      {
+        "en": "planets orbit the sun",
+        "zh": "行星绕太阳运行"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "补齐 distant planet，并将 exoplanet 前冠词改为 an；第二段按太阳系语境理解，未推广为所有系外行星都绕太阳。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1079,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "be (well) prepared for; prepared food/meals",
+    "glosses": [
+      {
+        "en": "be (well) prepared for",
+        "zh": "为……做好（充分）准备"
+      },
+      {
+        "en": "prepared food/meals",
+        "zh": "预制食品/现成饭菜"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "用括号标出可选副词 well，使 for 前完整保留 prepared；食品/饭菜搭配保留。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1165,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "total amount/cost; total + number; in total",
+    "glosses": [
+      {
+        "en": "total amount/cost",
+        "zh": "总金额/总费用"
+      },
+      {
+        "en": "total + number",
+        "zh": "总计达（某数）"
+      },
+      {
+        "en": "in total",
+        "zh": "总共，合计"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "表示总计达某数时 total 可直接接数额，去掉 to；保留总金额/总费用与 in total。",
+    "references": [
+      "https://dictionary.cambridge.org/dictionary/english/total"
+    ],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1178,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "typing speed; typing skills; be typical of (not from 'typing')",
+    "glosses": [
+      {
+        "en": "typing speed",
+        "zh": "打字速度"
+      },
+      {
+        "en": "typing skills",
+        "zh": "打字技能"
+      },
+      {
+        "en": "be typical of (not from 'typing')",
+        "zh": "be typical of：是……的典型（不来自 typing）"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "第三段明确写有 not from typing，可作为词形辨析说明保留；补充区不限固定搭配，不把说明自动删除。词头释义中的典型表现仍需另核，不在本次改写。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 1191,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "use/sit in a wheelchair; a wheelchair-accessible building",
+    "glosses": [
+      {
+        "en": "use/sit in a wheelchair",
+        "zh": "使用/坐轮椅"
+      },
+      {
+        "en": "a wheelchair-accessible building",
+        "zh": "方便轮椅出入的建筑（无障碍建筑）"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "补出 use/sit in a wheelchair，并将无障碍建筑单列，避免把坐轮椅和建筑混作同一个宾语结构。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1222,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "enter/leave a port; a busy port/seaport",
+    "glosses": [
+      {
+        "en": "enter/leave a port",
+        "zh": "进港/出港"
+      },
+      {
+        "en": "a busy port/seaport",
+        "zh": "繁忙的港口/海港"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "为 busy 补出共同名词 port，保留 seaport 的独立海港义；并非将 busy seaport 判为重复错误。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1271,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "major cities; cities around the world; urban cities",
+    "glosses": [
+      {
+        "en": "major cities",
+        "zh": "主要城市，大城市"
+      },
+      {
+        "en": "cities around the world",
+        "zh": "世界各地的城市"
+      },
+      {
+        "en": "urban cities",
+        "zh": "城市（urban 强调城市属性）"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "urban cities 有语义重复，但不构成必须换成沿海城市的理由。保留并直译，不凭空新增 coastal 所表达的地理信息。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 1292,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "regular customer; customer service; satisfy customers",
+    "glosses": [
+      {
+        "en": "regular customer",
+        "zh": "常客，老顾客"
+      },
+      {
+        "en": "customer service",
+        "zh": "客户服务"
+      },
+      {
+        "en": "satisfy customers",
+        "zh": "让顾客满意"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将 regular customer、customer service、satisfy customers 明确分开，使常客、客服和使顾客满意各有完整结构；未引入新主题。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1308,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "keep one's eyes on; with eyes wide open; catch someone's eye",
+    "glosses": [
+      {
+        "en": "keep one's eyes on",
+        "zh": "紧盯，密切关注"
+      },
+      {
+        "en": "with eyes wide open",
+        "zh": "睁大眼睛，也比喻清醒地、明知后果地"
+      },
+      {
+        "en": "catch someone's eye",
+        "zh": "引起某人的注意"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "把引起注意的习语规范为 catch someone's eye，保留其他两项。允许合法词形变化，不为词头复数另换习语。",
+    "references": [
+      "https://dictionary.cambridge.org/us/dictionary/english/catch-eye"
+    ],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1449,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "math workbook; complete a workbook",
+    "glosses": [
+      {
+        "en": "math workbook",
+        "zh": "数学练习册"
+      },
+      {
+        "en": "complete a workbook",
+        "zh": "完成练习册"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "去掉把修饰词 math 与 workbook 隔开的斜杠，得到数学练习册；保留完成练习册。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1498,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "see a rainbow; a rainbow appears after rain; a symbol of hope",
+    "glosses": [
+      {
+        "en": "see a rainbow",
+        "zh": "看见彩虹"
+      },
+      {
+        "en": "a rainbow appears after rain",
+        "zh": "彩虹在雨后出现"
+      },
+      {
+        "en": "a symbol of hope",
+        "zh": "希望的象征"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "补齐 see 的宾语和 appears 的主语，保持看到彩虹、雨后出现及希望象征三个原学习点。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1575,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "be assessed as/to be...; assessed for tax purposes",
+    "glosses": [
+      {
+        "en": "be assessed as/to be...",
+        "zh": "被评估为……"
+      },
+      {
+        "en": "assessed for tax purposes",
+        "zh": "为计税而被评估（作税务估值）"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "将 tax/purpose 规范为 tax purposes，保留 assessed as/to be 的判定结构；不添加新的评估类型。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1595,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "make contact with someone; contact someone by phone/email; be in contact with",
+    "glosses": [
+      {
+        "en": "make contact with someone",
+        "zh": "与某人取得联系"
+      },
+      {
+        "en": "contact someone by phone/email",
+        "zh": "通过电话/电子邮件联系某人"
+      },
+      {
+        "en": "be in contact with",
+        "zh": "与……保持联系"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将 make contact with 和 contact someone 两种结构拆开，保留原来的电话/邮件方式与 be in contact with；与同源7130保持一致。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1640,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a gene for (a trait); genes",
+    "glosses": [
+      {
+        "en": "a gene for (a trait)",
+        "zh": "决定（某种性状）的基因"
+      },
+      {
+        "en": "genes",
+        "zh": "基因"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "只移除 genetic genes 中重复的 genetic，保留原学习点；不以新增的显性/隐性基因替换来源。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1693,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "highly predictable; the outcome is predictable",
+    "glosses": [
+      {
+        "en": "highly predictable",
+        "zh": "高度可预测的"
+      },
+      {
+        "en": "the outcome is predictable",
+        "zh": "结果是可预料的"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "精简 predictably predictable 的重复并给完整句中的 outcome 补 the，不新增别的搭配。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1729,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "send/receive a telegraph; telegraph a message",
+    "glosses": [
+      {
+        "en": "send/receive a telegraph",
+        "zh": "发送/接收电报"
+      },
+      {
+        "en": "telegraph a message",
+        "zh": "用电报发送消息"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "Merriam-Webster 将 telegram 列为 telegraph 名词第二义，原文不必因较少见义项改写；保留字面来源并对应中文。",
+    "references": [
+      "https://www.merriam-webster.com/dictionary/telegraph"
+    ],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 1807,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "hire accountants; accountants prepare tax returns; certified/public accountants",
+    "glosses": [
+      {
+        "en": "hire accountants",
+        "zh": "聘请会计师"
+      },
+      {
+        "en": "accountants prepare tax returns",
+        "zh": "会计师编制纳税申报表"
+      },
+      {
+        "en": "certified/public accountants",
+        "zh": "获认证的会计师/执业会计师"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "拆开 hire 与完整主谓句。certified accountants 与 public accountants 可分别成立，不能仅因CPA常见就强行合并并丢失原来的两种表达。",
+    "references": [
+      "https://dictionary.cambridge.org/dictionary/english/accountant",
+      "https://dictionary.cambridge.org/dictionary/english/certified-public-accountant?topic=accounting"
+    ],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 1933,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "peanut butter; salted peanuts; go nuts for peanuts (fig.)",
+    "glosses": [
+      {
+        "en": "peanut butter",
+        "zh": "花生酱"
+      },
+      {
+        "en": "salted peanuts",
+        "zh": "咸花生"
+      },
+      {
+        "en": "go nuts for peanuts (fig.)",
+        "zh": "为花生着迷（夸张说法）"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "go nuts 的比喻成分不要求整个 go nuts for peanuts 是词典固定习语；可作为对花生非常着迷的组合表达。不能擅自换成少量报酬的 work for peanuts。",
+    "references": [
+      "https://dictionary.cambridge.org/dictionary/english/nuts?topic=excited-interested-and-enthusiastic"
+    ],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 2002,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "scientific bases; military bases; databases",
+    "glosses": [
+      {
+        "en": "scientific bases",
+        "zh": "科学依据"
+      },
+      {
+        "en": "military bases",
+        "zh": "军事基地"
+      },
+      {
+        "en": "databases",
+        "zh": "数据库"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将数据库采用当前通行合写 databases；scientific bases 和 military bases 保留，中文不必强行用们标复数。不因词头匹配改成客户群。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2040,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "commercial/residential building; under construction",
+    "glosses": [
+      {
+        "en": "commercial/residential building",
+        "zh": "商业/住宅建筑"
+      },
+      {
+        "en": "under construction",
+        "zh": "正在建设中"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "保留建筑类型和在建状态，只去掉不自然的 under building 备选，不添加新例句。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2044,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "take/catch/get on a bus; school bus; bus stop",
+    "glosses": [
+      {
+        "en": "take/catch/get on a bus",
+        "zh": "乘/赶上/搭上公共汽车"
+      },
+      {
+        "en": "school bus",
+        "zh": "校车"
+      },
+      {
+        "en": "bus stop",
+        "zh": "公交车站"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "把 school bus 与 bus stop 分开，避免 school 被错误地只与 stop 组合；第一组乘车动词保留。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2086,
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "under check 可疑，但可能想表达正在检查或受到控制；仅凭当前内容不能选定 keep in check 的克制义。其余检查邮件/入住/旅行支票可理解，先核首段来源再决定，不自动加入控制某事的新义项。",
+    "references": [],
+    "change_kind": "pending_source"
+  },
+  {
+    "word_id": 2121,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "traveling/companionship with a companion",
+    "glosses": [
+      {
+        "en": "traveling/companionship with a companion",
+        "zh": "与同伴一起旅行/与同伴相伴"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "traveling with a companion 和 companionship with a companion 均可组合理解，后者略重复但不是不能成立；不删除相伴内容，也不新增 travel companion。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 2129,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "academic/professional conferences; attend/convene/hold conferences",
+    "glosses": [
+      {
+        "en": "academic/professional conferences",
+        "zh": "学术/专业会议"
+      },
+      {
+        "en": "attend/convene/hold conferences",
+        "zh": "参加/召开/举办会议"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "把动词清单统一成原形 hold，与 attend/convene 平行。属于教学列举形式规范，不宣称不同句法语境下 held conferences 本身错误。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2132,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "traffic congestion; nasal congestion; congestion in the lungs",
+    "glosses": [
+      {
+        "en": "traffic congestion",
+        "zh": "交通拥堵"
+      },
+      {
+        "en": "nasal congestion",
+        "zh": "鼻塞"
+      },
+      {
+        "en": "congestion in the lungs",
+        "zh": "肺部充血或液体淤积"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将鼻部和肺部的 congestion 分开。按词典身体部位中血液或其他液体过多的含义翻译，不将肺部词义简单等同鼻塞。",
+    "references": [
+      "https://dictionary.cambridge.org/dictionary/english/congestion?topic=colds-and-flu"
+    ],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2140,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "make contact with someone; contact someone; physical contact; be in contact with",
+    "glosses": [
+      {
+        "en": "make contact with someone",
+        "zh": "与某人取得联系"
+      },
+      {
+        "en": "contact someone",
+        "zh": "联系某人"
+      },
+      {
+        "en": "physical contact",
+        "zh": "身体接触"
+      },
+      {
+        "en": "be in contact with",
+        "zh": "与……保持联系"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "为 make contact 补 with，并与直接及物的 contact someone 拆开；身体接触和保持联系保留。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2178,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "regular/customer service; attract new customers",
+    "glosses": [
+      {
+        "en": "regular/customer service",
+        "zh": "常规服务/客户服务"
+      },
+      {
+        "en": "attract new customers",
+        "zh": "吸引新顾客"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "regular service 与 customer service 都是成立的普通短语；不能因为词头customer就把前者猜成regular customer。保留源文两项含义。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 2412,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "average household income; households with children",
+    "glosses": [
+      {
+        "en": "average household income",
+        "zh": "家庭平均收入"
+      },
+      {
+        "en": "households with children",
+        "zh": "有孩子的家庭"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将名词定语 household 改为单数并去除破坏组合的斜杠，形成平均家庭收入；第二项家庭复数保留。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2672,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "collect/display pottery; ancient/local potteries",
+    "glosses": [
+      {
+        "en": "collect/display pottery",
+        "zh": "收藏/展示陶器"
+      },
+      {
+        "en": "ancient/local potteries",
+        "zh": "古代/当地的陶器作坊（陶窑）"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "陶器总称用不可数pottery，陶器作坊可用potteries；分别保留两个义项，词头及既有释义问题单独记录，不代为改库。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2747,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "pay rent; rental income; tear/rend a garment (past tense of rend: rent)",
+    "glosses": [
+      {
+        "en": "pay rent",
+        "zh": "付租金"
+      },
+      {
+        "en": "rental income",
+        "zh": "租金收入"
+      },
+      {
+        "en": "tear/rend a garment (past tense of rend: rent)",
+        "zh": "撕裂衣物（rend 的过去式为 rent）"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "rent 确为旧式/文学用法rend的过去式，不能断言没有撕裂义。用明确词形说明修复时态混列，保留撕裂衣物的原学习点，不另换布料裂口。",
+    "references": [
+      "https://dictionary.cambridge.org/us/dictionary/english/rent"
+    ],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2832,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "catch shoplifters; shoplifters steal from stores",
+    "glosses": [
+      {
+        "en": "catch shoplifters",
+        "zh": "抓住商店扒手"
+      },
+      {
+        "en": "shoplifters steal from stores",
+        "zh": "商店扒手在店里偷东西"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将catch与宾语shoplifters连成完整抓捕表达，保留商店偷窃说明。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2853,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "during sleep; sleeping bag/pill; light/deep sleep",
+    "glosses": [
+      {
+        "en": "during sleep",
+        "zh": "睡眠期间"
+      },
+      {
+        "en": "sleeping bag/pill",
+        "zh": "睡袋/安眠药"
+      },
+      {
+        "en": "light/deep sleep",
+        "zh": "浅睡眠/深睡眠"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "修正during后的名词形式，并把浅/深睡眠整理成通常表达；保留睡眠深浅内容，不换成新的睡眠习惯主题。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2874,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a true sportsman; amateur sportsman; sporting spirit",
+    "glosses": [
+      {
+        "en": "a true sportsman",
+        "zh": "真正有体育道德的人"
+      },
+      {
+        "en": "amateur sportsman",
+        "zh": "业余运动员"
+      },
+      {
+        "en": "sporting spirit",
+        "zh": "体育精神"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将sportsman spirit整理为sporting spirit，保持体育精神的原义；不为词头原形限制合法派生形式。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 2889,
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "under pressure and steam 的关系不清，可能是蒸汽压力表达残缺，不能推定为释放情绪的 let off steam。前两项正常，第三项需出处后再修。",
+    "references": [],
+    "change_kind": "pending_source"
+  },
+  {
+    "word_id": 3021,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "in my view; scenic view; view from the window; view sth as evidence",
+    "glosses": [
+      {
+        "en": "in my view",
+        "zh": "依我看"
+      },
+      {
+        "en": "scenic view",
+        "zh": "优美的景色"
+      },
+      {
+        "en": "view from the window",
+        "zh": "从窗口看到的景色"
+      },
+      {
+        "en": "view sth as evidence",
+        "zh": "把某物视为证据"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "补齐scenic view并把窗外景色单列；用sth明确view作动词的宾语位置，未改变各义项。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3124,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "commonsense solution / use common sense",
+    "glosses": [
+      {
+        "en": "commonsense solution / use common sense",
+        "zh": "合乎常理的解决办法 / 运用常识"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将名词常识规范分写common sense，形容词commonsense保留；属于词形规范，不改动词头记录。",
+    "references": [
+      "https://www.collinsdictionary.com/dictionary/english/common-sense"
+    ],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3243,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "mid-20th century / mid-term / in the middle of",
+    "glosses": [
+      {
+        "en": "mid-20th century / mid-term / in the middle of",
+        "zh": "20世纪中叶 / 期中 / 在……中间"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "原注释已给出in the middle of，将错误的in the mid of直接改为该表达并去除误导注释；不新造七月中旬的例句，也消除括号内分号切断问题。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3263,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "optic nerve, optic fiber, optical illusion",
+    "glosses": [
+      {
+        "en": "optic nerve, optic fiber, optical illusion",
+        "zh": "视神经，光纤，视错觉"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将illusion的修饰词规范为optical，保留视觉错觉学习点；不同派生词形可并存，不因此删除整项。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3335,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "feel sick / be sick (UK: vomit, US: ill)",
+    "glosses": [
+      {
+        "en": "feel sick / be sick (UK: vomit, US: ill)",
+        "zh": "感到恶心，觉得不舒服 / 英式指呕吐，美式指生病"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "只将括号内分号改逗号，防止系统按分号拆断同一段；保留英美常见用法区别，不把US: ill误判为错误。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3433,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "hire accountants; accountants prepare financial statements",
+    "glosses": [
+      {
+        "en": "hire accountants",
+        "zh": "聘请会计师"
+      },
+      {
+        "en": "accountants prepare financial statements",
+        "zh": "会计师编制财务报表"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "分开聘请会计师的动宾结构和会计师编制财务报表的完整句。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3569,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "use/play cassette recorders; old-fashioned cassette recorders",
+    "glosses": [
+      {
+        "en": "use/play cassette recorders",
+        "zh": "使用盒式录音机/开动盒式录音机播放"
+      },
+      {
+        "en": "old-fashioned cassette recorders",
+        "zh": "老式盒式录音机"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "play可表示使发声/图像设备运转，不能一概说宾语不得是录音机。原结构可理解，保留并在中文区分使用与播放，不额外插入磁带宾语。",
+    "references": [
+      "https://dictionary.cambridge.org/dictionary/english/play"
+    ],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 3724,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "resolve/settle disputes; international disputes; legal disputes; disputes over resources",
+    "glosses": [
+      {
+        "en": "resolve/settle disputes",
+        "zh": "解决/平息争端"
+      },
+      {
+        "en": "international disputes",
+        "zh": "国际争端"
+      },
+      {
+        "en": "legal disputes",
+        "zh": "法律纠纷"
+      },
+      {
+        "en": "disputes over resources",
+        "zh": "资源争端"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "把解决争端、国际争端、法律纠纷、资源争端分为完整组；修复legal与后半名词短语的错误连接。不是因词性混列本身判错。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3751,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "provide/share your email address; valid email address required",
+    "glosses": [
+      {
+        "en": "provide/share your email address",
+        "zh": "提供/告知你的电子邮件地址"
+      },
+      {
+        "en": "valid email address required",
+        "zh": "需填写有效的电子邮件地址"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "将提示语明确为需要有效电子邮件地址，合并valid与email address以避免孤立提示；保留提供/分享地址。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3777,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "take/catch an express train",
+    "glosses": [
+      {
+        "en": "take/catch an express train",
+        "zh": "乘坐/赶上特快列车"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "去掉冠词an前多余斜杠，让take/catch共同支配an express train。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3786,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "make/avoid eye contact",
+    "glosses": [
+      {
+        "en": "make/avoid eye contact",
+        "zh": "进行/避免眼神交流"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "眼神接触采用通常不可数eye contact，去除可选复数标记，保持make/avoid两种行为；词头复数未改。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3954,
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "school可能指某所学校，也可能泛指学校教育制度。原文没有足够语境选择the school或schools/schooling，不擅自缩为某一所学校的历史；请查出处。",
+    "references": [],
+    "change_kind": "pending_source"
+  },
+  {
+    "word_id": 3975,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "keep something in view",
+    "glosses": [
+      {
+        "en": "keep something in view",
+        "zh": "让某物保持在视线内"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "仅去除visible的重复修饰，用in view直接表达可见范围；不额外添加plain所强调的显眼程度。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3978,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "work/conduct experiments in the chemistry lab",
+    "glosses": [
+      {
+        "en": "work/conduct experiments in the chemistry lab",
+        "zh": "在化学实验室工作/做实验"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "按地点而非课程名称处理化学实验室，在lab前补the；保留工作/做实验的两种用法。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 3997,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "follow the instructions in the handbook",
+    "glosses": [
+      {
+        "en": "follow the instructions in the handbook",
+        "zh": "按照手册中的说明操作"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将手册中的说明规范为instructions in the handbook，修复单复数、介词和限定词；不改词头。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 4206,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "browse books on open shelves",
+    "glosses": [
+      {
+        "en": "browse books on open shelves",
+        "zh": "在开架书架上浏览图书"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "书摆在书架上用on shelves，修正in为on，保留开架浏览图书的含义。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 4208,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "undergo/have an eye examination",
+    "glosses": [
+      {
+        "en": "undergo/have an eye examination",
+        "zh": "接受/做视力（眼科）检查"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "在当前视力检查语境下采用标准eye examination，保留undergo/have；仅修补充英文，词头optic examination另核。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 4245,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "wear/buy party wear",
+    "glosses": [
+      {
+        "en": "wear/buy party wear",
+        "zh": "穿/买派对服装"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "服饰总称wear通常不可数，去掉party wears的复数s；保持穿/买派对服装的原义。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 4494,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "provide/counsel/support + social workers; work as social workers",
+    "glosses": [
+      {
+        "en": "provide/counsel/support + social workers",
+        "zh": "提供社工人员/为社工提供咨询/支持社工"
+      },
+      {
+        "en": "work as social workers",
+        "zh": "担任社会工作者"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "provide、counsel、support都可把social workers作宾语，各有实际含义。没有上下文不能推定社工必须是施事并倒转主宾；按原结构译出，不替换成社工提供服务。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 4580,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "apply/use sunblock; high-factor sunblock",
+    "glosses": [
+      {
+        "en": "apply/use sunblock",
+        "zh": "涂抹/使用防晒霜"
+      },
+      {
+        "en": "high-factor sunblock",
+        "zh": "高倍数防晒霜"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "按当前防晒霜释义将非通常称呼suntan block规范为sunblock，保留涂用及高防晒系数两个学习点。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 4587,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "go swimming in a waterfall",
+    "glosses": [
+      {
+        "en": "go swimming in a waterfall",
+        "zh": "去瀑布水域游泳"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "将单数可数名词waterfall补a，不把中文擅自限定成源文没有提到的瀑布下水潭。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 4645,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "in a ... tone; change one's tone",
+    "glosses": [
+      {
+        "en": "in a ... tone",
+        "zh": "用……的语气"
+      },
+      {
+        "en": "change one's tone",
+        "zh": "改变语气（态度）"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "改变某人的语气采用单数tone，保留原两项；不为了复数词头新增低声说话例句。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 4763,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "study accountancy; career in accountancy",
+    "glosses": [
+      {
+        "en": "study accountancy",
+        "zh": "学习会计"
+      },
+      {
+        "en": "career in accountancy",
+        "zh": "会计行业的职业"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "去掉study与accountancy之间的斜杠，明确学习会计的动宾结构。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 4887,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "take notes in a notebook; digital/notebook paper",
+    "glosses": [
+      {
+        "en": "take notes in a notebook",
+        "zh": "在笔记本上记笔记"
+      },
+      {
+        "en": "digital/notebook paper",
+        "zh": "电子纸/笔记本用纸"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "digital paper和notebook paper均可成立；前者没出现词头不是改写依据。保留原英文，未将电子纸擅自换成电子笔记本。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 4888,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "subscribe to/receive newsletters; company/newsletter updates",
+    "glosses": [
+      {
+        "en": "subscribe to/receive newsletters",
+        "zh": "订阅/收到简讯"
+      },
+      {
+        "en": "company/newsletter updates",
+        "zh": "公司动态/简讯更新"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "company updates与newsletter updates都是可理解的名词短语；没有证据证明原意只是company newsletter，保留更新信息的内容。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 4892,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "concert/town hall; entrance/hall door",
+    "glosses": [
+      {
+        "en": "concert/town hall",
+        "zh": "音乐厅/市政厅"
+      },
+      {
+        "en": "entrance/hall door",
+        "zh": "入口的门/大厅的门"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "entrance door与hall door均为可组合理解的门，不应因不常见或不含词头就改成房间意义的entrance hall。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 5006,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "pay postage; postage stamps; insufficient postage",
+    "glosses": [
+      {
+        "en": "pay postage",
+        "zh": "支付邮资"
+      },
+      {
+        "en": "postage stamps",
+        "zh": "邮票"
+      },
+      {
+        "en": "insufficient postage",
+        "zh": "邮资不足"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "把支付邮资与邮票两个结构分开，保留邮资不足，不将pay直接与stamps相连。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5046,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "film/literary/art critic; harsh/positive critic",
+    "glosses": [
+      {
+        "en": "film/literary/art critic",
+        "zh": "影评人/文学评论家/艺术评论家"
+      },
+      {
+        "en": "harsh/positive critic",
+        "zh": "严厉的/态度积极的评论者"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "positive可修饰人的态度；positive critic不是必须收录的固定搭配才成立。不能把积极态度擅自变成激烈的fierce，保留一般组合义。",
+    "references": [
+      "https://dictionary.cambridge.org/dictionary/english/positive?topic=disease-and-illness-general-words"
+    ],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 5279,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "play at a golf course",
+    "glosses": [
+      {
+        "en": "play at a golf course",
+        "zh": "在高尔夫球场打球"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "高尔夫球场采用golf course，去掉错误court备选，不改目标场所和打球行为。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5463,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a finance subcommittee of the board; report to a subcommittee",
+    "glosses": [
+      {
+        "en": "a finance subcommittee of the board",
+        "zh": "董事会下设的财务小组委员会"
+      },
+      {
+        "en": "report to a subcommittee",
+        "zh": "向小组委员会汇报"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将finance直接修饰subcommittee，去掉中间斜杠，保留董事会所属关系及汇报用法。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5491,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "contact the quarantine service; pass through quarantine",
+    "glosses": [
+      {
+        "en": "contact the quarantine service",
+        "zh": "联系检疫部门"
+      },
+      {
+        "en": "pass through quarantine",
+        "zh": "通过检疫"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "区分联系检疫部门与通过检疫，避免把机构service当作通过的检疫过程；联系机构时补the。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5595,
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "experience skills 的含义尚不清楚，可能是经验和技能并列，也可能想指实践技能；将through practice换成through experience并不能证明原意。等待原文，不生成貌似确定的新句。",
+    "references": [],
+    "change_kind": "pending_source"
+  },
+  {
+    "word_id": 5598,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "enjoy a stunning view of...; with a stunning view",
+    "glosses": [
+      {
+        "en": "enjoy a stunning view of...",
+        "zh": "欣赏……的绝美景色"
+      },
+      {
+        "en": "with a stunning view",
+        "zh": "拥有绝美景色（的）"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将enjoy与a stunning view连成动宾结构，保留景色所属位置的省略和with表达。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5789,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "use connectives to link ideas; logical/cohesive connectives",
+    "glosses": [
+      {
+        "en": "use connectives to link ideas",
+        "zh": "用连接词衔接观点"
+      },
+      {
+        "en": "logical/cohesive connectives",
+        "zh": "表示逻辑关系的/起衔接作用的连接词"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "修复use与connectives间多余斜杠，保留衔接观点及逻辑/衔接性连接词两项。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5797,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "gather/burn firewood; dry firewood; firewood for cooking",
+    "glosses": [
+      {
+        "en": "gather/burn firewood",
+        "zh": "捡/烧柴火"
+      },
+      {
+        "en": "dry firewood",
+        "zh": "干柴"
+      },
+      {
+        "en": "firewood for cooking",
+        "zh": "做饭用的柴火"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "将dry firewood和firewood for cooking整理为独立名词短语，保留干燥属性及做饭用途，没有改换主题。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5811,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a novice in/at...; a complete novice; novice driver/player",
+    "glosses": [
+      {
+        "en": "a novice in/at...",
+        "zh": "在……方面的新手"
+      },
+      {
+        "en": "a complete novice",
+        "zh": "十足的新手（完全外行）"
+      },
+      {
+        "en": "novice driver/player",
+        "zh": "新手司机/新手玩家"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "分别补齐a complete novice和novice driver/player，避免把complete直接错套给司机；保留in/at占位结构。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5817,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a blood sample/specimen; museum specimen",
+    "glosses": [
+      {
+        "en": "a blood sample/specimen",
+        "zh": "血液样本/标本"
+      },
+      {
+        "en": "museum specimen",
+        "zh": "博物馆标本"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "把血样与血液标本并列，保留全部现有名词并消除specimen sample的重复；此为表达规范，不声称所有取样语境都禁止样本再取样。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5829,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "public profile on social media; low/high profile; build a professional profile",
+    "glosses": [
+      {
+        "en": "public profile on social media",
+        "zh": "社交媒体上公开的个人资料（主页）"
+      },
+      {
+        "en": "low/high profile",
+        "zh": "低调/高调（不引人注目/引人注目）"
+      },
+      {
+        "en": "build a professional profile",
+        "zh": "打造职业形象（职业档案）"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "将public作为profile的修饰语，保留on social media，去掉多余斜杠；其他两项不变。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5871,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "take/sit for a midterm test; prepare for the midterm test",
+    "glosses": [
+      {
+        "en": "take/sit for a midterm test",
+        "zh": "参加期中考试"
+      },
+      {
+        "en": "prepare for the midterm test",
+        "zh": "准备期中考试"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "把middle term规范为期中的midterm，保留参加及准备期中考试两个学习点。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5877,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "the secretary of the department; contact the secretary of the department",
+    "glosses": [
+      {
+        "en": "the secretary of the department",
+        "zh": "该部门（系）的秘书"
+      },
+      {
+        "en": "contact the secretary of the department",
+        "zh": "联系该部门（系）的秘书"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "只在第二段department前补the，与第一段一致；没有为避免重复另换表达，也不擅自解释成部长。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 5902,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "car/train/vehicle braking system; failure/effectiveness of the braking system",
+    "glosses": [
+      {
+        "en": "car/train/vehicle braking system",
+        "zh": "汽车/火车/车辆的制动系统"
+      },
+      {
+        "en": "failure/effectiveness of the braking system",
+        "zh": "制动系统失灵/制动系统的效能"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "在of结构中将动词fail改为名词failure，保留车辆类型与效能内容。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6049,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "have a wide range of commercial applications",
+    "glosses": [
+      {
+        "en": "have a wide range of commercial applications",
+        "zh": "有广泛的商业用途"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "恢复have a wide range of完整结构，使宽泛商业用途的意思明确；只补冠词和整理分隔。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6053,
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "destination desert可能是作为目的地的特定沙漠，也可能源于表格Destination: desert或应为desert destination；两种中心词不同。缺原文不能确定，暂不将其倒置成沙漠旅游目的地。",
+    "references": [],
+    "change_kind": "pending_source"
+  },
+  {
+    "word_id": 6056,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "cause unexpected noise; disturb someone with unexpected noise",
+    "glosses": [
+      {
+        "en": "cause unexpected noise",
+        "zh": "引起意外的噪音"
+      },
+      {
+        "en": "disturb someone with unexpected noise",
+        "zh": "用突如其来的噪音打扰某人"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "分别补齐cause的宾语和disturb的受事，保留原主动施事方向；不改为被噪音打扰，也不把cause擅自替换成make。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6145,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "wear a fragrance; perfume sth with a fragrance; floral/citrus perfumes",
+    "glosses": [
+      {
+        "en": "wear a fragrance",
+        "zh": "使用香水"
+      },
+      {
+        "en": "perfume sth with a fragrance",
+        "zh": "用香氛使某物带上香味"
+      },
+      {
+        "en": "floral/citrus perfumes",
+        "zh": "花香型/柑橘香型香水"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "拆开wear a fragrance与perfume sth with a fragrance并补宾语，保留原香型；不新增玫瑰使空气生香的句子。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6187,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "see a rainbow; a rainbow appears after rain; symbol of hope",
+    "glosses": [
+      {
+        "en": "see a rainbow",
+        "zh": "看见彩虹"
+      },
+      {
+        "en": "a rainbow appears after rain",
+        "zh": "彩虹在雨后出现"
+      },
+      {
+        "en": "symbol of hope",
+        "zh": "希望的象征"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "同1498，补出see宾语和出现事件的主语，保留雨后出现及希望象征。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6200,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a distant/terrestrial planet; an exoplanet",
+    "glosses": [
+      {
+        "en": "a distant/terrestrial planet",
+        "zh": "遥远的行星/类地行星"
+      },
+      {
+        "en": "an exoplanet",
+        "zh": "系外行星"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将完整名词exoplanet独立并用an；distant与terrestrial仍可共同修饰planet，不把前缀当作自由形容词。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6249,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "technical/documentation requirements; provide documentation",
+    "glosses": [
+      {
+        "en": "technical/documentation requirements",
+        "zh": "技术要求/文档要求"
+      },
+      {
+        "en": "provide documentation",
+        "zh": "提供文档（证明材料）"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "technical requirements与documentation requirements都成立，不能因前者不含词头就断定应为technical documentation；保留要求的原义。",
+    "references": [],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 6263,
+    "decision": "原文可用，仅补中文",
+    "usage_pattern_after": "film / literary / art critics; harsh / positive critics",
+    "glosses": [
+      {
+        "en": "film / literary / art critics",
+        "zh": "影评人/文学评论家/艺术评论家"
+      },
+      {
+        "en": "harsh / positive critics",
+        "zh": "严厉的/态度积极的评论者"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "同5046，positive可以修饰人的态度；未得到原文证据前不换成fierce而反转态度色彩。",
+    "references": [
+      "https://dictionary.cambridge.org/dictionary/english/positive?topic=disease-and-illness-general-words"
+    ],
+    "change_kind": "unchanged_english"
+  },
+  {
+    "word_id": 6293,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "use disinfectant spray; household disinfectant",
+    "glosses": [
+      {
+        "en": "use disinfectant spray",
+        "zh": "使用消毒喷雾"
+      },
+      {
+        "en": "household disinfectant",
+        "zh": "家用消毒剂"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "仅删去use与disinfectant spray之间的多余斜杠，使消毒剂语境下的动作完整清楚；这是学习表述规范，不是断言动宾结构与名词短语不能混列。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6442,
+    "decision": "仍无法判断",
+    "usage_pattern_after": null,
+    "glosses": [],
+    "confidence": "低",
+    "rationale": "collect hobbies可以是不断尝试、积累爱好的比喻，但无来源不能判断是有意表达还是把collect与hobby list混写；不能武断说collect只接具体物品。暂缓首段，未强换take up/pursue。",
+    "references": [],
+    "change_kind": "pending_source"
+  },
+  {
+    "word_id": 6472,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a substantial amount/increase; substantial evidence",
+    "glosses": [
+      {
+        "en": "a substantial amount/increase",
+        "zh": "相当大的数量/大幅增长"
+      },
+      {
+        "en": "substantial evidence",
+        "zh": "大量证据（实质性证据）"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "amount/increase为可数，evidence通常不可数，分开以避免a修饰evidence；不把substantial误译成已经确凿，与同源11515一致。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6638,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "event/project coordinator; serve as coordinator",
+    "glosses": [
+      {
+        "en": "event/project coordinator",
+        "zh": "活动/项目协调员"
+      },
+      {
+        "en": "serve as coordinator",
+        "zh": "担任协调员"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将event/project共同修饰coordinator，移除coordinator前斜杠，保留担任协调员。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6671,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a strong/competitive swimmer; a swimming instructor",
+    "glosses": [
+      {
+        "en": "a strong/competitive swimmer",
+        "zh": "游泳能手/竞技游泳运动员"
+      },
+      {
+        "en": "a swimming instructor",
+        "zh": "游泳教练"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "把游泳者与教练分开以明确修饰关系，保留原来确实存在的instructor，不因词头是swimmer就删除教练学习点。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6680,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a source of distraction; cause distraction; a distraction from something",
+    "glosses": [
+      {
+        "en": "a source of distraction",
+        "zh": "让人分心的根源"
+      },
+      {
+        "en": "cause distraction",
+        "zh": "造成分心"
+      },
+      {
+        "en": "a distraction from something",
+        "zh": "让人转移注意力、暂时忘却某事的事物"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "拆开cause distraction与a distraction from；最后一项可为消遣或一般转移注意力的事物，中文不限定为娱乐。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6799,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "use video cameras for recording",
+    "glosses": [
+      {
+        "en": "use video cameras for recording",
+        "zh": "用摄像机录像"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "仅删去use与video cameras之间的多余斜杠，保留全部原词并明确用摄像机录像的动作；这是学习表述规范，不因混合词性本身判错。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6833,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "shipbuilding industry / engage in shipbuilding",
+    "glosses": [
+      {
+        "en": "shipbuilding industry / engage in shipbuilding",
+        "zh": "造船业 / 从事造船"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "采用通行合写shipbuilding，保留造船业及从事造船的原义；这是书写规范，不把分写历史形式一概判为语法错误。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6875,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "impose / comply with restrictive regulations",
+    "glosses": [
+      {
+        "en": "impose / comply with restrictive regulations",
+        "zh": "实施/遵守限制性法规"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "当前释义是限制性法规，使用restrictive而不是表示受到限制的restricted，保留实施/遵守行为。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6886,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a fibre-rich diet / follow a high-fibre diet",
+    "glosses": [
+      {
+        "en": "a fibre-rich diet / follow a high-fibre diet",
+        "zh": "富含纤维的饮食 / 采用高纤维饮食"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "第一项已明确fibre-rich，第二项按相同高纤维意思补high-，不另猜饮食类型。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 6973,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "respond to emergency situations; trained for emergency situations",
+    "glosses": [
+      {
+        "en": "respond to emergency situations",
+        "zh": "应对紧急情况"
+      },
+      {
+        "en": "trained for emergency situations",
+        "zh": "受过应对紧急情况的训练"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "仅删去respond to与emergency situations之间的多余斜杠，使应对紧急情况的动作完整；不把机械展开后的一般情况另列为新学习点，也不声称所有混合结构均非法。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 7004,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "main entrance; gain entrance to; be in a trance-like state",
+    "glosses": [
+      {
+        "en": "main entrance",
+        "zh": "主入口，正门"
+      },
+      {
+        "en": "gain entrance to",
+        "zh": "获准进入……"
+      },
+      {
+        "en": "be in a trance-like state",
+        "zh": "处于恍惚般的状态"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "将不成立的trance-like entrance中的名词改为state，保留原来的状态说明；不替换为需要外部对象的be entranced by。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 7015,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "a sense of romance; historical romance; fall in love",
+    "glosses": [
+      {
+        "en": "a sense of romance",
+        "zh": "浪漫的感觉"
+      },
+      {
+        "en": "historical romance",
+        "zh": "历史爱情小说"
+      },
+      {
+        "en": "fall in love",
+        "zh": "坠入爱河"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "将fall in romance规范为表示开始相爱的fall in love，保留原动作意义；不换成度假恋情的新内容。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 7029,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "victim of domestic violence; report domestic violence cases",
+    "glosses": [
+      {
+        "en": "victim of domestic violence",
+        "zh": "家庭暴力受害者"
+      },
+      {
+        "en": "report domestic violence cases",
+        "zh": "报告家暴案件"
+      }
+    ],
+    "confidence": "中",
+    "rationale": "仅删去report与domestic violence cases之间的多余斜杠，使家庭暴力语境下的报告动作完整；保留全部原词，不额外拓展为一般暴力案件，亦不因混合词性本身判错。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  },
+  {
+    "word_id": 7040,
+    "decision": "需修正英文及中文",
+    "usage_pattern_after": "have/exert influence on; influence someone to do something",
+    "glosses": [
+      {
+        "en": "have/exert influence on",
+        "zh": "对……有/施加影响"
+      },
+      {
+        "en": "influence someone to do something",
+        "zh": "影响某人去做某事"
+      }
+    ],
+    "confidence": "高",
+    "rationale": "移除influence前多余斜杠，使have/exert共同支配influence on；influence可作不可数，无须强加an。",
+    "references": [],
+    "change_kind": "minimal_english_fix"
+  }
+]

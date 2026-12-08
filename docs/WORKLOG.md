@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-08 — 315 条搭配回修已上线
+
+用户授权立即上线后，新树vocabulary-collocation-repair-release-20261208@213609e2基线发布315条（142补中文、173改英文及中文），102书/630段，累计13,654译文；38待定/移除建议原样保留。新鲜来源、实际导入/幂等/回滚、13安全测试、14回归、4HTTP与真实题目评分通过；线上315逐条及全词库其他字段/未选词条摘要一致，服务59项前后通过。17条部分搭配框架减少但无词丢全部语境能力，旧题/答案快照不改；active待发布安排0。私有全库备份与条件journal归档，生产HEAD3a36427b无重启/代码部署，小程序未发版。审阅/发布记录及两交接skip-ci提交推main和任务分支，三工作树分别记状态、旧树原改动保留；详见CODEX_HANDOFF顶部及release/repair-20261208/README.md。
+
 ## 2026-12-08 — 网页错词复习已部署并通过线上核验
 
 用户授权后c4a76407修复及3a36427b排序修正已推任务分支/main，Deploy48040753853 success。生产HEAD/SHA23文件一致，26HTTP通过且真实网页flag已开；服务active/running/0重启、单worker/5002/gthread6，自动布置timer仍禁用。生产Python内存SQLite17/17通过，无网络/生产app/config/重模型或学生数据读写；无schema/小程序发版。最终分支和main CI三个业务job均success、整体success；已有advisory lint不涉及本次文件。本地474Python/161Node及browser完整复习验收已记录。两交接/证据skip-ci同步远端，原资料树8M27U及六非交接SHA保留；详情见CODEX_HANDOFF顶部。

@@ -1,0 +1,18 @@
+{
+  "snapshot_date": "2026-12-03",
+  "rows": 353,
+  "books": 104,
+  "distinct_sources": 351,
+  "prior_statuses_unverified": {
+    "source_issue": 290,
+    "uncertain": 63
+  },
+  "normalized_word_differs_from_raw": 26,
+  "source_fingerprints_verified": 353,
+  "source_files": {
+    "docs/reviews/vocabulary-collocation-zh-20261202/release/recovery-20261203/remaining-exceptions.json": "467495c5fb10c20e917e3bac4f7456f4e60df5e364b79128cc0319d92e7866d2",
+    "tmp/collocation-recovery-20261203/source.json": "d3e3e33837b6d631309eaa397a639d7b258270df8636240bbdc37293f922e05e",
+    "docs/reviews/vocabulary-collocation-zh-20261202/release/recovery-20261203/agent-decisions.json": "8099670ef35b7495d284c4f30b663b3b11a015f8b09d498bf1184a218ac26e05"
+  },
+  "production_read_or_write": false
+}

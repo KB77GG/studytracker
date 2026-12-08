@@ -1,0 +1,144 @@
+{
+  "input_sha256": "4b259d64ebc4e635d410c77966c12ae1cfff520a4e0b9710300726dbff1d77cc",
+  "issued_sha256": "d8533de2ab4162a2558d4400a44bf4259ad9ff7981aff9c20e4ad6f0b88a0298",
+  "sheets": {
+    "待审清单": {
+      "formulas": [],
+      "validations": [
+        {
+          "sqref": "F6:F358",
+          "showDropDown": "0",
+          "showInputMessage": "0",
+          "showErrorMessage": "0",
+          "allowBlank": "0",
+          "type": "list",
+          "formula1": "\"原文可用，仅补中文,需修正英文及中文,建议移除补充,仍无法判断\""
+        },
+        {
+          "sqref": "J6:J358",
+          "showDropDown": "0",
+          "showInputMessage": "0",
+          "showErrorMessage": "0",
+          "allowBlank": "0",
+          "type": "list",
+          "formula1": "\"高,中,低\""
+        }
+      ],
+      "panes": [
+        {
+          "xSplit": "2",
+          "ySplit": "5",
+          "topLeftCell": "C6",
+          "activePane": "bottomRight",
+          "state": "frozen"
+        }
+      ],
+      "dimension": "A1:J358"
+    },
+    "来源上下文": {
+      "formulas": [],
+      "validations": [],
+      "panes": [
+        {
+          "xSplit": "2",
+          "ySplit": "5",
+          "topLeftCell": "C6",
+          "activePane": "bottomRight",
+          "state": "frozen"
+        }
+      ],
+      "dimension": "A1:K358"
+    },
+    "审阅说明": {
+      "formulas": [],
+      "validations": [],
+      "panes": [],
+      "dimension": "A1:E16"
+    }
+  },
+  "rows": 353,
+  "counts": {
+    "原文可用，仅补中文": 119,
+    "需修正英文及中文": 213,
+    "仍无法判断": 17,
+    "建议移除补充": 4
+  },
+  "confidence": {
+    "原文可用，仅补中文": {
+      "高": 74,
+      "中": 44,
+      "低": 1
+    },
+    "需修正英文及中文": {
+      "中": 113,
+      "高": 98,
+      "低": 2
+    },
+    "建议移除补充": {
+      "中": 4
+    },
+    "仍无法判断": {
+      "低": 16,
+      "中": 1
+    }
+  },
+  "unapproved_source_changes": [],
+  "contract_issues": [],
+  "duplicate_sources": [
+    {
+      "ids": [
+        1595,
+        7130
+      ],
+      "same_decision": true,
+      "same_glosses": true
+    },
+    {
+      "ids": [
+        6472,
+        11515
+      ],
+      "same_decision": true,
+      "same_glosses": true
+    }
+  ],
+  "macro_or_external_link_parts": [],
+  "claude_note_cells": {
+    "A1": "353 条词条英文补充独立审阅说明",
+    "A3": "结论",
+    "B3": "数量",
+    "C3": "高",
+    "D3": "中",
+    "E3": "低",
+    "A4": "原文可用，仅补中文",
+    "B4": "119",
+    "C4": "74",
+    "D4": "44",
+    "E4": "1",
+    "A5": "需修正英文及中文",
+    "B5": "213",
+    "C5": "98",
+    "D5": "113",
+    "E5": "2",
+    "A6": "建议移除补充",
+    "B6": "4",
+    "C6": "0",
+    "D6": "4",
+    "E6": "0",
+    "A7": "仍无法判断",
+    "B7": "17",
+    "C7": "0",
+    "D7": "1",
+    "E7": "16",
+    "A8": "合计",
+    "B8": "353",
+    "A10": "说明",
+    "A11": "1. 「待审清单」A–E 列与「来源上下文」整表未改动，只填写了 F–J 列；本说明页为新增。",
+    "A12": "2. 「原文可用」条目的建议英文与原英文逐字相同；建议中文按英文分号、中文分号或换行逐段对应，单元格内各段用中文分号“；”隔开。",
+    "A13": "3. 「建议移除补充」与「仍无法判断」的建议英文、建议中文留空，初步方向写在理由列。",
+    "A14": "4. 参考来源：本次审阅环境无法访问在线词典网站，未引用任何词典链接，所有判断依据通用英语用法；需要词典佐证的条目已在理由中注明并降低置信度。",
+    "A15": "5. 题头、原始释义中的问题与导入噪声只在理由中说明，未据此改写补充英文。",
+    "A16": "6. 本文件仅为审阅结果，未写入数据库，未改动题目、成绩或进度。"
+  },
+  "scope": "Workbook data and local sources only. No production access or mutation."
+}

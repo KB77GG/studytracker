@@ -1,0 +1,33 @@
+{
+  "rows": 353,
+  "xlsx_csv_json_exact_match": true,
+  "original_source_columns_and_context_unchanged": true,
+  "sheets": [
+    "待审清单",
+    "来源上下文",
+    "审阅说明"
+  ],
+  "filter_tables": 2,
+  "dropdown_lists_preserved": 2,
+  "frozen_rows": 5,
+  "frozen_columns": 2,
+  "summary_matches_detail": true,
+  "artifacts": [
+    {
+      "path": "outputs/01a2372f-57bb-7a72-9972-346d75d0f874/repair-20261208/搭配中文_353条_回修完成.xlsx",
+      "bytes": 158930,
+      "sha256": "706bca2d27004aba4e1e21840188baa4fcd53e1ee8775751fa9eb6a6a4521b5a"
+    },
+    {
+      "path": "outputs/01a2372f-57bb-7a72-9972-346d75d0f874/repair-20261208/搭配中文_353条_回修完成.csv",
+      "bytes": 214579,
+      "sha256": "22ab25b2e854bb763043ffc902d8dadde2d58631b1421902233ff968860d1395"
+    },
+    {
+      "path": "outputs/01a2372f-57bb-7a72-9972-346d75d0f874/repair-20261208/搭配中文_353条_回修完成.json",
+      "bytes": 713873,
+      "sha256": "ba43bf0b22feb34826f47fcc2407a18cd347d77d87075f1376f08c951b2d22b8"
+    }
+  ],
+  "native_excel_open_test": "not performed; OOXML and artifact-render verification only"
+}

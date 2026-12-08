@@ -1,0 +1,572 @@
+{
+  "checked_at_utc": "2026-12-08T10:48:15.191662+00:00",
+  "read_only": true,
+  "sqlite_mode": "ro",
+  "query_only": true,
+  "application_imported": false,
+  "production_write_performed": false,
+  "reviewed_english_revisions": 173,
+  "target_words_found": 173,
+  "missing_word_ids": [],
+  "source_changed_word_ids": [],
+  "prepared_resource_tables": [
+    "task_planner_entry"
+  ],
+  "planner_status_counts": {
+    "cancelled": 413,
+    "published": 83
+  },
+  "unpublished_counts_by_status": {
+    "cancelled": 413
+  },
+  "unpublished_with_linked_task_count": 0,
+  "unpublished_dictation_counts_by_status": {
+    "cancelled": 341
+  },
+  "active_unpublished_count": 0,
+  "intersections_by_status": {
+    "cancelled": 52
+  },
+  "active_affected_entry_count": 0,
+  "invalid_active_prepared_count": 0,
+  "invalid_cancelled_prepared_count": 0,
+  "unexpected_status_count": 0,
+  "affected_material_ranges": [
+    {
+      "book_id": 2,
+      "word_start": 85,
+      "word_end": 114,
+      "matching_word_ids": [
+        408
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 2,
+      "word_start": 91,
+      "word_end": 120,
+      "matching_word_ids": [
+        408
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 2,
+      "word_start": 175,
+      "word_end": 204,
+      "matching_word_ids": [
+        481
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 2,
+      "word_start": 181,
+      "word_end": 210,
+      "matching_word_ids": [
+        481
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 2,
+      "word_start": 235,
+      "word_end": 264,
+      "matching_word_ids": [
+        545
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 2,
+      "word_start": 241,
+      "word_end": 270,
+      "matching_word_ids": [
+        545
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 2,
+      "word_start": 265,
+      "word_end": 294,
+      "matching_word_ids": [
+        582
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 4,
+      "word_start": 85,
+      "word_end": 114,
+      "matching_word_ids": [
+        996
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 8,
+      "word_start": 61,
+      "word_end": 90,
+      "matching_word_ids": [
+        2129,
+        2132
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 8,
+      "word_start": 91,
+      "word_end": 120,
+      "matching_word_ids": [
+        2140
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 10,
+      "word_start": 105,
+      "word_end": 112,
+      "matching_word_ids": [
+        2412
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 2
+      }
+    },
+    {
+      "book_id": 13,
+      "word_start": 1,
+      "word_end": 4,
+      "matching_word_ids": [
+        2672
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 2
+      }
+    },
+    {
+      "book_id": 13,
+      "word_start": 1,
+      "word_end": 12,
+      "matching_word_ids": [
+        2672
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 13,
+      "word_start": 65,
+      "word_end": 94,
+      "matching_word_ids": [
+        2747
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 2
+      }
+    },
+    {
+      "book_id": 13,
+      "word_start": 73,
+      "word_end": 102,
+      "matching_word_ids": [
+        2747
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 14,
+      "word_start": 29,
+      "word_end": 58,
+      "matching_word_ids": [
+        2832
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 14,
+      "word_start": 51,
+      "word_end": 80,
+      "matching_word_ids": [
+        2832,
+        2853
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 2
+      }
+    },
+    {
+      "book_id": 14,
+      "word_start": 59,
+      "word_end": 88,
+      "matching_word_ids": [
+        2853
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 14,
+      "word_start": 81,
+      "word_end": 110,
+      "matching_word_ids": [
+        2874
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 2
+      }
+    },
+    {
+      "book_id": 14,
+      "word_start": 89,
+      "word_end": 118,
+      "matching_word_ids": [
+        2874
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 15,
+      "word_start": 87,
+      "word_end": 116,
+      "matching_word_ids": [
+        3021
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 16,
+      "word_start": 35,
+      "word_end": 64,
+      "matching_word_ids": [
+        3124
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 17,
+      "word_start": 51,
+      "word_end": 80,
+      "matching_word_ids": [
+        3243
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 17,
+      "word_start": 81,
+      "word_end": 104,
+      "matching_word_ids": [
+        3263
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 18,
+      "word_start": 37,
+      "word_end": 66,
+      "matching_word_ids": [
+        3335
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 22,
+      "word_start": 45,
+      "word_end": 94,
+      "matching_word_ids": [
+        3724
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 22,
+      "word_start": 83,
+      "word_end": 114,
+      "matching_word_ids": [
+        3724,
+        3751
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 22,
+      "word_start": 95,
+      "word_end": 114,
+      "matching_word_ids": [
+        3751
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 23,
+      "word_start": 1,
+      "word_end": 30,
+      "matching_word_ids": [
+        3777
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 23,
+      "word_start": 19,
+      "word_end": 68,
+      "matching_word_ids": [
+        3777,
+        3786
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 23,
+      "word_start": 31,
+      "word_end": 80,
+      "matching_word_ids": [
+        3786
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 25,
+      "word_start": 1,
+      "word_end": 25,
+      "matching_word_ids": [
+        3975,
+        3978
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 25,
+      "word_start": 14,
+      "word_end": 63,
+      "matching_word_ids": [
+        3975,
+        3978,
+        3997
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 25,
+      "word_start": 26,
+      "word_end": 75,
+      "matching_word_ids": [
+        3997,
+        4029
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 25,
+      "word_start": 64,
+      "word_end": 108,
+      "matching_word_ids": [
+        4029
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 27,
+      "word_start": 1,
+      "word_end": 25,
+      "matching_word_ids": [
+        4206,
+        4208
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 27,
+      "word_start": 1,
+      "word_end": 37,
+      "matching_word_ids": [
+        4206,
+        4208
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 27,
+      "word_start": 26,
+      "word_end": 75,
+      "matching_word_ids": [
+        4245
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 27,
+      "word_start": 38,
+      "word_end": 87,
+      "matching_word_ids": [
+        4245
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 29,
+      "word_start": 56,
+      "word_end": 105,
+      "matching_word_ids": [
+        4580
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 29,
+      "word_start": 94,
+      "word_end": 141,
+      "matching_word_ids": [
+        4580,
+        4587
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 29,
+      "word_start": 106,
+      "word_end": 141,
+      "matching_word_ids": [
+        4587
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 30,
+      "word_start": 3,
+      "word_end": 52,
+      "matching_word_ids": [
+        4645
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 30,
+      "word_start": 15,
+      "word_end": 64,
+      "matching_word_ids": [
+        4645
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 31,
+      "word_start": 1,
+      "word_end": 25,
+      "matching_word_ids": [
+        4754,
+        4763
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 31,
+      "word_start": 1,
+      "word_end": 37,
+      "matching_word_ids": [
+        4754,
+        4763
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    },
+    {
+      "book_id": 32,
+      "word_start": 3,
+      "word_end": 52,
+      "matching_word_ids": [
+        5006
+      ],
+      "entry_counts_by_status": {
+        "cancelled": 1
+      }
+    }
+  ],
+  "requires_active_arrangement_refresh": false,
+  "conclusion": "No active unpublished planner arrangement intersects this release; leave cancelled entries and published tasks unchanged.",
+  "scope_note": "Inventory at the read transaction time. Cancelled intersections are historical and do not require rewriting. No student identities or task details are emitted.",
+  "review_sha256": "ba43bf0b22feb34826f47fcc2407a18cd347d77d87075f1376f08c951b2d22b8",
+  "script_sha256": "f89ab15814d0834cb6170da2e83fef4aec45ddb5b8222cb5588f9b5eb4b7640a",
+  "local_review_source": "/Users/zhouxin/.codex/worktrees/vocabulary-collocation-zh-20261202/studytracker/docs/reviews/vocabulary-collocation-zh-20261202/repair-20261208/final-review.json"
+}

@@ -1,0 +1,33 @@
+{
+  "rows_checked": 353,
+  "unique_word_ids": 353,
+  "csv_all_context_values_match": true,
+  "xlsx_both_sheets_values_match": true,
+  "review_fields_all_blank": true,
+  "no_formulas": true,
+  "frozen_rows": 5,
+  "frozen_columns": 2,
+  "filterable_tables": 2,
+  "dropdown_ranges": [
+    "F6:F358",
+    "J6:J358"
+  ],
+  "artifacts": [
+    {
+      "path": "outputs/01a2372f-57bb-7a72-9972-346d75d0f874/搭配中文_353条_Claude审阅.xlsx",
+      "bytes": 117804,
+      "sha256": "d8533de2ab4162a2558d4400a44bf4259ad9ff7981aff9c20e4ad6f0b88a0298"
+    },
+    {
+      "path": "outputs/01a2372f-57bb-7a72-9972-346d75d0f874/搭配中文_353条_Claude审阅.csv",
+      "bytes": 185692,
+      "sha256": "0127e9a617fcc24033127bcbdd562f3a7cc45c434c20f5c261ed18da81e7a059"
+    },
+    {
+      "path": "outputs/01a2372f-57bb-7a72-9972-346d75d0f874/给Claude的审阅说明.md",
+      "bytes": 4864,
+      "sha256": "d8a0ec506e6aee990b514b8a8ab6075319b3114d446b83dfeb9f433e07de411c"
+    }
+  ],
+  "native_excel_open_test": "not performed; exported OOXML verified"
+}
