@@ -25,6 +25,7 @@ def init_app(app):
     from api.practice_vocabulary_review import practice_vocabulary_review_bp
     from api.question_type_practice import question_type_practice_bp
     from api.reading_study import reading_study_bp  # Reading Study (阅读句子解析)
+    from api.reading_study_practice import reading_study_practice_bp  # Reading Study 精读模式
     from api.speaking_practice import speaking_bp  # Speaking listen & repeat API
     from api.students import api_bp
     from api.task_assignments import task_assignments_bp
@@ -65,6 +66,7 @@ def init_app(app):
     app.register_blueprint(speaking_bp)  # Register Speaking practice
     app.register_blueprint(entrance_bp)  # Register Entrance test
     app.register_blueprint(reading_study_bp)  # Register Reading Study
+    app.register_blueprint(reading_study_practice_bp)  # Register Reading Study 精读模式
     app.register_blueprint(teacher_practice_bp)
     app.register_blueprint(teacher_group_homework_bp)
     app.register_blueprint(toefl_mock_bp)

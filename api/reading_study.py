@@ -25,6 +25,7 @@ from jinja2 import TemplateNotFound
 from sqlalchemy.exc import IntegrityError
 
 from api.reading_study_glossary import glossary_payload
+from api.reading_study_scoring import labels_payload
 from models import (
     ReadingPassageAnalysis,
     StudentProfile,
@@ -139,6 +140,7 @@ def reading_study_page(test_id: str):
         "passages": [_passage_meta(row) for row in rows],
         "source_kind": rows[0].source_kind,
         "practice_url": _practice_url(test_id, rows[0].source_kind),
+        "marking": labels_payload(),
     }
     try:
         return render_template("reading/study.html", **context)
