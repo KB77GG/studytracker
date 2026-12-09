@@ -1,5 +1,15 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-09 — Reading Study 精读模式：方案已出，交 Codex 实施
+
+- **需求/决策**：用户要把 Reading Study 改成学生精读页：学生先自己标句子结构（找主干+标修饰，5 个标签），再和参考结构逐项对照；不写翻译，参考译文直接显示；可查词加入积累本；标注与得分存库，老师可查看。保留「直接看解析」模式。只做网页端，运行时不调 AI。
+- **方案文档**：`docs/reading_study_intensive_reading_plan.md`（Codex 从这里开工，§0 列了已完成/待做，§9 是上线 runbook）。
+- **已起草代码**（Claude 云端会话，分支 `claude/beautiful-dijkstra-4yzawj`，基线 `a0d6939`）：`api/reading_study_scoring.py` 判分模块+16 单测全绿，并在全部 317 篇/12,657 句上验证照参考标注=100 分；`models.ReadingStudySentenceAttempt`；`scripts/create_reading_study_attempt_table.py`（标准库建表）；`api/reading_study_practice.py` 学生提交/进度 API 与老师查看 API（`api/__init__.py` 已注册）；`api/reading_study.py` 页面上下文加 `marking`。`tests/test_reading_study_practice.py` 12 个里 10 个通过，剩 2 个等前端模板（学生页渲染标签、老师页 `reading/study_review.html`）。
+- **验证命令**：`.venv/bin/python -m unittest tests.test_reading_study tests.test_reading_study_scoring tests.test_reading_study_practice` → 52 个中 50 过、2 个为上述预期失败；新文件 `ruff check` / `black --check` 通过。云端只装了轻量依赖，没有跑全量套件和浏览器验收。
+- **外部状态**：生产库、服务器、小程序都未触碰；新表 `reading_study_sentence_attempt` 尚未在生产创建；生产 `reading_passage_analysis` 是否已导入仍未核实（见方案 §9 第 2 步）。
+- **Git**：经用户授权，已 commit 并 push 到 `origin/claude/beautiful-dijkstra-4yzawj`（未合并 main、未部署）。Codex 在本机 `git fetch origin claude/beautiful-dijkstra-4yzawj` 后接手。
+- **下一步**：Codex 按方案 §6–§8 做学生页前端、老师查看页、`/api/reading-study/expressions` 增加 `items` 字段、node 测试和浏览器验收；上线按 §9，先得到用户授权。
+
 ## 2026-12-08 — 前期功能与累计补译已重新核实，315 是本轮增量
 
 用户询问的是前期中文释义功能、排版和整批补译是否上线，并非要求继续处理38条。前期功能业务提交3d00facb于12月3日部署，仍是当前生产3a36427b的祖先；当前对应前后端文件、公开静态资源、schema和运行态59/59再次通过。对服务器三份固定journal作只读累计核对：初次12,593/12,593、充值后746/746、本轮315/315的值、来源指纹及display_items全部一致，合计13,654/13,654，missing=0、mismatch=0、unexpected=0。不能把“本轮315条”误解成“前面没上线”。
