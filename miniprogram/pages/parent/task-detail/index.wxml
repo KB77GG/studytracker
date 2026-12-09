@@ -22,8 +22,8 @@
         <text class="student-name">{{studentName}}</text>
       </view>
       <view class="score-row" wx:if="{{detail.showAccuracy}}">
-        <text class="score-value">{{detail.accuracy}}%</text>
-        <text class="score-label">正确率</text>
+        <text class="score-value">{{detail.accuracy}}{{detail.kind === 'reading_study' ? '分' : '%'}}</text>
+        <text class="score-label">{{detail.accuracyLabel}}</text>
       </view>
       <text class="summary-copy">{{detail.summary_text}}</text>
     </view>
@@ -116,7 +116,7 @@
     </view>
 
     <view class="section-heading" wx:if="{{detail.items.length}}">
-      <text class="section-title">{{detail.kind === 'dictation' ? '单词记录' : '题目与批改'}}</text>
+      <text class="section-title">{{detail.kind === 'reading_study' ? '逐句记录' : (detail.kind === 'dictation' ? '单词记录' : '题目与批改')}}</text>
       <text class="section-count">{{detail.items.length}} 条</text>
     </view>
 
@@ -135,18 +135,18 @@
     <view class="detail-list" wx:if="{{visibleItems.length}}">
       <view class="detail-card" wx:for="{{visibleItems}}" wx:key="id">
         <view class="detail-head">
-          <text class="question-number">{{detail.kind === 'dictation' ? ('Word ' + item.number) : ('Q' + item.number)}}</text>
+          <text class="question-number">{{detail.kind === 'reading_study' ? ('第' + item.number + '句') : (detail.kind === 'dictation' ? ('Word ' + item.number) : ('Q' + item.number))}}</text>
           <text class="result-badge {{item.result_status}}">{{item.result_label}}</text>
         </view>
         <text class="question-prompt">{{item.prompt}}</text>
         <text class="translation" wx:if="{{item.translation}}">{{item.translation}}</text>
         <view class="answer-grid">
           <view class="answer-block student-answer">
-            <text class="answer-label">学生答案</text>
+            <text class="answer-label">{{detail.kind === 'reading_study' ? '提交记录' : '学生答案'}}</text>
             <text class="answer-value">{{item.student_answer}}</text>
           </view>
           <view class="answer-block correct-answer">
-            <text class="answer-label">{{item.result_status === 'pending' ? '参考答案' : '正确答案'}}</text>
+            <text class="answer-label">{{detail.kind === 'reading_study' ? '完成规则' : (item.result_status === 'pending' ? '参考答案' : '正确答案')}}</text>
             <text class="answer-value">{{item.correct_answer}}</text>
           </view>
         </view>
@@ -167,8 +167,8 @@
     <view class="empty-filter" wx:elif="{{detail.items.length}}">该分类下暂无记录</view>
 
     <view class="submission-card" wx:if="{{!detail.items.length}}">
-      <text class="submission-title">本次暂无逐题记录</text>
-      <text class="submission-copy">这类任务以作业提交或老师批改为主，可查看下方提交材料和反馈。</text>
+      <text class="submission-title">{{detail.kind === 'reading_study' ? '暂未取得逐句记录' : '本次暂无逐题记录'}}</text>
+      <text class="submission-copy">{{detail.kind === 'reading_study' ? '请稍后刷新；若任务内容待核查，请联系老师。' : '这类任务以作业提交或老师批改为主，可查看下方提交材料和反馈。'}}</text>
     </view>
 
     <view class="evidence-section" wx:if="{{detail.evidence.image.length || detail.evidence.audio.length}}">

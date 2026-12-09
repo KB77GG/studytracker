@@ -147,8 +147,10 @@ jobs:
       - name: Test Reading Study marking, persistence and teacher access
         run: |
           python -m unittest tests.test_reading_study tests.test_reading_study_scoring tests.test_reading_study_practice -v
+          python -m unittest tests.test_reading_study_tasks tests.test_reading_study_task_resources tests.test_reading_study_assignment tests.test_reading_study_task_views tests.test_reading_study_legacy_guards -v
           node --test tests/test_reading_study_marking.js tests/test_reading_study_client.js tests/test_reading_study_review.js tests/test_reading_study_entry.js tests/test_practice_modes.js
-          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_reading_study_app
+          node --test tests/test_reading_study_assignment_client.js tests/test_reading_study_miniprogram_client.js tests/test_reading_study_parent_client.js
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_reading_study_app tests.test_reading_study_tasks_app tests.test_reading_study_task_ownership
       - name: Test classroom vocabulary import and student learning
         run: python -m unittest tests.test_classroom_vocabulary tests.test_classroom_vocabulary_learning tests.test_dictation_answers -v
       - name: Test vocabulary entry performance and review eligibility

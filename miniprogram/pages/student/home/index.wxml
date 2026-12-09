@@ -109,7 +109,11 @@
           </view>
         </view>
 
-        <view class="timer-section" wx:if="{{!item.isDone && !item.readOnly}}">
+        <view class="timer-section" wx:if="{{item.isReadingStudy}}">
+          <text class="task-time">逐句标注并提交后自动完成</text>
+          <view class="timer-btn start" catchtap="goToTaskDetail" data-id="{{item.id}}">{{item.readOnly || item.isDone ? '查看精读' : '进入精读'}}</view>
+        </view>
+        <view class="timer-section" wx:elif="{{!item.isDone && !item.readOnly}}">
           <view class="timer-display {{item.timerStatus}}">
             <text class="timer-text {{item.isOvertime ? 'overtime' : ''}}">{{item.displayTime}} / {{item.plannedTime}}</text>
           </view>

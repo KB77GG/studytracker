@@ -75,7 +75,7 @@ class ReadingStudyApplicationTest(unittest.TestCase):
     def test_registered_student_routes_score_and_save_with_real_app(self):
         page = self.client.get("/reading/study/reading_app_test")
         self.assertEqual(page.status_code, 200)
-        for expected in ("主语", "谓语", "reading_study_marking.js", "精读模式"):
+        for expected in ("主语", "谓语", "reading_study_marking.js", "逐句标注"):
             self.assertIn(expected, page.get_data(as_text=True))
         with self.client.session_transaction() as session:
             session["practice_student_name"] = self.student.full_name

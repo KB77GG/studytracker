@@ -25,6 +25,18 @@ PENDING = {"draft", "ready", "blocked", "failed"}
 
 
 def workflow(task, profile):
+    if task.grading_mode == "reading_study":
+        from services.reading_study_tasks import task_completion
+
+        try:
+            progress = task_completion(task, profile)
+        except ValueError:
+            return "pending", "精读记录待核查"
+        submitted, total = progress["submitted_count"], progress["total_count"]
+        if progress["completed"]:
+            return "completed", f"精读已完成（{submitted}/{total}句）"
+        started = submitted or progress["skipped_count"]
+        return "in_progress" if started else "pending", f"精读已提交{submitted}/{total}句"
     review = getattr(task.plan_item, "review_status", None)
     if review in {"partial", "rejected"}:
         return review, "部分通过，需补做" if review == "partial" else "已退回"
@@ -209,7 +221,7 @@ def _draft(raw, actor_id, now, excluded_entries=()):
                 raise ValueError("原学习安排仍有待发任务，请先核对改为人工的影响")
         excluded_tasks = _ancestry(task)
         source_hash = _source_fingerprint(task, profile)
-    prepared = adapters.prepare_form(form)
+    prepared = adapters.prepare_from_task(task) if task else adapters.prepare_form(form)
     repeat_form = raw if action == "makeup" else form
     repeat_reason = str(repeat_form.get("force_reason") or "").strip()
     repeat_ids = repeat_history(

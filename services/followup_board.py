@@ -49,7 +49,7 @@ FIELD_LABELS = {
     "assign": "布置任务",
 }
 DONE = {"completed", "submitted"}
-CATEGORY_ORDER = ("词汇", "听力", "精听", "阅读", "写作", "口语", "其他")
+CATEGORY_ORDER = ("词汇", "听力", "精听", "阅读", "精读", "写作", "口语", "其他")
 SEEN_REFRESH = timedelta(minutes=10)
 VIEW_BACK, VIEW_AHEAD, EDIT_BACK, EDIT_AHEAD = 60, 7, 7, 7
 
@@ -92,6 +92,8 @@ def _names(user_ids):
 def category(task):
     """Coarse subject for weekly counts; uses resource fields before free text."""
     text = f"{task.category or ''} {task.detail or ''}"
+    if task.grading_mode == "reading_study":
+        return "精读"
     if task.grading_mode == "question_type_practice":
         try:
             subject = json.loads(task.question_ids or "{}").get("subject")

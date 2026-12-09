@@ -4,13 +4,14 @@
   const marking = window.ReadingStudyMarking;
   const labels = config.marking?.labels || [];
   const passages = config.passages || [];
+  let taskState = config.task || null;
   const cache = new Map();
   const $ = (selector) => document.querySelector(selector);
   const escapeHtml = marking.escapeHtml;
   const normalize = (value) => String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
   let glossary = { camps: {}, concepts: {} };
   let passageId = "", sentenceIndex = 0, generation = 0, lookupGeneration = 0;
-  let mode = storage("rs-mode") === "read" ? "read" : "practice";
+  let mode = !taskState && storage("rs-mode") === "read" ? "read" : "practice";
   let state = null, marks = [], anchor = null, tool = labels[0]?.key || "";
   let editing = false, summaryOpen = false, busy = false, lookupWord = null;
 
@@ -26,16 +27,47 @@
     const response = await fetch(url, { credentials: "same-origin", ...options });
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const error = new Error(data?.error || `HTTP ${response.status}`);
+      const error = new Error(data?.message || data?.error || `HTTP ${response.status}`);
       Object.assign(error, { status: response.status, data });
+      if (data?.task && taskState) syncTask(data.task);
       throw error;
     }
     return data;
   }
   const jsonOptions = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  function taskFields(fields = {}) {
+    return taskState ? { ...fields, task_id: taskState.id, token: config.taskToken || "" } : fields;
+  }
+  function taskUrl(url) {
+    if (!taskState) return url;
+    return `${url}${url.includes("?") ? "&" : "?"}${new URLSearchParams(taskFields())}`;
+  }
+  function taskReadOnly() { return Boolean(taskState && !taskState.can_write); }
+  function syncTask(task) {
+    if (!taskState || !task || Number(task.id) !== Number(taskState.id)) return;
+    if (Number(task.submitted_count || 0) < Number(taskState.submitted_count || 0)) return;
+    taskState = { ...taskState, ...task };
+    const banner = $("#taskBanner");
+    if (!banner) return;
+    banner.hidden = false;
+    const completed = Number(taskState.submitted_count || 0), total = Number(taskState.total_count || 0);
+    $("#taskTitle").textContent = taskState.title || "阅读精读任务";
+    $("#taskProgress").textContent = `${taskState.date || ""} · 已提交 ${completed}/${total} 句`;
+    const statusLabel = $("#taskStateLabel");
+    if (statusLabel) statusLabel.textContent = taskState.status_label || (completed >= total && total > 0 ? "已完成" : taskState.can_write ? "进行中" : "只读回看");
+    const progress = $("#taskProgressBar");
+    if (progress) {
+      progress.max = Math.max(1, total);
+      progress.value = Math.min(Math.max(0, completed), total);
+    }
+    $("#taskRequirement").textContent = taskState.can_write
+      ? "每句自己标注并提交后完成任务，不设分数门槛；看解析或跳过不计完成。"
+      : completed >= total && total > 0 ? "本次任务已完成，可以回看记录。" : "本次任务暂不可作答，可以查看已有记录。";
+  }
   const currentSentence = () => state?.passage.sentences?.[sentenceIndex];
   const sentenceId = (sentence = currentSentence()) => String(sentence.id);
-  const draftKey = (id = sentenceId(), pid = passageId) => `rs-draft:${pid}:${id}`;
+  const draftKey = (id = sentenceId(), pid = passageId) => taskState
+    ? `rs-task-draft:${taskState.id}:${pid}:${id}` : `rs-draft:${pid}:${id}`;
   function readDraft(sentence) {
     try {
       const draft = JSON.parse(storage(draftKey(sentenceId(sentence))) || "null");
@@ -76,14 +108,15 @@
       button.setAttribute("aria-current", String(button.dataset.passageId === id));
     });
     try {
-      const passage = cache.get(id) || await fetchJson(`/api/reading-study/passage/${encodeURIComponent(id)}`);
+      const passage = cache.get(id) || await fetchJson(taskUrl(`/api/reading-study/passage/${encodeURIComponent(id)}`));
       cache.set(id, passage);
       const query = new URLSearchParams({ passage_id: id });
       const [progress, expressions] = await Promise.allSettled([
-        fetchJson(`/api/reading-study/attempts?${query}`), fetchJson(`/api/reading-study/expressions?${query}`)
+        fetchJson(taskUrl(`/api/reading-study/attempts?${query}`)), fetchJson(taskUrl(`/api/reading-study/expressions?${query}`))
       ]);
       if (ticket !== generation) return;
       const loaded = progress.status === "fulfilled";
+      if (loaded) syncTask(progress.value.task);
       state = { passage, student: loaded ? progress.value.student : null, progressLoaded: loaded,
         attempts: new Map((loaded ? progress.value.attempts : []).map((a) => [String(a.sentence_id), a])),
         saved: expressions.status === "fulfilled" ? expressions.value.items || [] : [],
@@ -111,7 +144,9 @@
   }
   function updateProgress() {
     if (!state) return;
-    $("#toolbarNote").textContent = `已完成 ${state.attempts.size}/${state.passage.sentences.length}`;
+    $("#toolbarNote").textContent = taskState
+      ? `已提交 ${taskState.submitted_count || 0}/${taskState.total_count || state.passage.sentences.length} 句`
+      : `已提交 ${[...state.attempts.values()].filter((a) => a.attempt_count > 0).length}/${state.passage.sentences.length} 句`;
     document.querySelectorAll("[data-sentence-index]").forEach((button) => {
       button.querySelector(".sentence-status").innerHTML = badge(state.passage.sentences[Number(button.dataset.sentenceIndex)]);
     });
@@ -142,7 +177,7 @@
     lookupWord = null;
     const sentence = currentSentence(), draft = readDraft(sentence);
     const attempt = state.attempts.get(sentenceId());
-    editing = draft !== null || !attempt;
+    editing = !taskReadOnly() && (draft !== null || !attempt);
     marks = draft || (attempt?.result?.marks || []).map(({ label, start, end }) => ({ label, start, end }));
     document.querySelectorAll("[data-sentence-index]").forEach((button) => {
       const selected = Number(button.dataset.sentenceIndex) === index;
@@ -178,7 +213,7 @@
   async function showDirectAnalysis(sentence) {
     const owner = state, pid = passageId, index = sentenceIndex, id = sentenceId(sentence);
     const stillVisible = () => state === owner && passageId === pid && sentenceIndex === index && mode === "read" && !summaryOpen;
-    if (owner.attempts.has(id)) {
+    if (owner.attempts.has(id) || taskReadOnly()) {
       $("#analysisBody").innerHTML = analysisModules(sentence, true);
       return;
     }
@@ -189,9 +224,10 @@
     $("#analysisBody").innerHTML = '<div class="loading">正在打开解析…</div>';
     owner.exposures ||= new Map();
     if (!owner.exposures.has(id)) {
-      const pending = fetchJson("/api/reading-study/attempts", jsonOptions("POST", {
+      const pending = fetchJson("/api/reading-study/attempts", jsonOptions("POST", taskFields({
         passage_id: pid, sentence_id: id, action: "skip", marks: []
-      })).then((data) => {
+      }))).then((data) => {
+        syncTask(data.task);
         // A submit may finish while this older exposure response is in flight.
         if (!owner.attempts.has(id)) owner.attempts.set(id, data.attempt || {
           sentence_id: id, status: "skipped", score: null, first_score: null,
@@ -210,6 +246,7 @@
   }
   function renderSentence() {
     if (!state) return;
+    if (taskReadOnly()) editing = false;
     const sentence = currentSentence(), attempt = state.attempts.get(sentenceId());
     if (mode === "read") { showDirectAnalysis(sentence); return; }
     const header = `<section class="module"><div class="module-label">原句 · 参考译文</div>
@@ -227,7 +264,7 @@
     } else {
       body = `${attempt?.saved === false ? '<p class="rs-notice">未保存：本次结果仅在当前页面可见。</p>' : ""}
       ${attempt?.status === "skipped" ? '<div class="rs-notice">本句跳过了标注</div>' : marking.renderComparison(attempt?.result, sentence.sentence, config.marking)}
-      ${analysisModules(sentence)}<div class="rs-actions"><button class="rs-button" type="button" data-action="redo">${attempt?.status === "skipped" ? "开始标注" : "重新标注"}</button>
+      ${analysisModules(sentence)}<div class="rs-actions">${taskReadOnly() ? '<span class="rs-help">本次任务只读</span>' : `<button class="rs-button" type="button" data-action="redo">${attempt?.status === "skipped" ? "开始标注" : "重新标注"}</button>`}
       <button class="rs-button primary" type="button" data-action="next">${sentenceIndex + 1 < state.passage.sentences.length ? "下一句 →" : "查看本篇总结"}</button></div>`;
     }
     $("#analysisBody").innerHTML = header + body;
@@ -245,7 +282,7 @@
     $("#markingHint").textContent = anchor === null ? "选择标签，再点起始词和结束词。单词点两次；Esc 取消起点。" : "已选起点，请点结束词（可点同一词）；Esc 取消。";
   }
   function onToken(index) {
-    if (busy) return;
+    if (busy || taskReadOnly()) return;
     if (tool === "lookup") { lookup(index); return; }
     if (!labels.some((label) => label.key === tool)) return;
     if (anchor === null) anchor = index;
@@ -258,15 +295,19 @@
     renderEditor();
   }
   async function submit(action) {
-    if (busy || !state.progressLoaded) return;
+    if (busy || !state.progressLoaded || taskReadOnly()) return;
     if (action === "submit" && !marks.length) { notice("先至少标出主语和谓语"); return; }
-    if (action === "skip" && !window.confirm("跳过后会直接看到答案，这句就不算独立完成了")) return;
+    if (action === "skip" && !window.confirm(taskState
+      ? "当前跳过不计完成；之后标注并提交可完成，先看解析的标记会保留。"
+      : "跳过后会直接看到答案，这句就不算独立完成了")) return;
     busy = true;
     notice("");
     const id = sentenceId(), pid = passageId, previous = state.attempts.get(id);
     document.querySelectorAll("[data-action], [data-tool], [data-remove-mark], .tok, [data-study-mode], [data-passage-id], #summaryButton").forEach((button) => { button.disabled = true; });
     try {
-      const data = await fetchJson("/api/reading-study/attempts", jsonOptions("POST", { passage_id: pid, sentence_id: id, action, marks }));
+      const data = await fetchJson("/api/reading-study/attempts", jsonOptions("POST", taskFields({ passage_id: pid, sentence_id: id, action, marks })));
+      if (taskState && (!data.saved || !data.task)) throw new Error("任务进度未确认保存，请刷新后核对");
+      syncTask(data.task);
       const attempt = data.attempt || { sentence_id: id, status: action === "skip" ? "skipped" : "submitted",
         result: data.result, score: data.result?.summary?.score ?? null, attempt_count: (previous?.attempt_count || 0) + (action === "submit" ? 1 : 0),
         skipped_before_submit: Boolean(previous?.skipped_before_submit || (action === "skip" && !previous?.attempt_count) || previous?.status === "skipped"),
@@ -310,17 +351,17 @@
     button.disabled = true;
     syncExpressionButtons();
     try {
-      await fetchJson("/api/reading-study/expressions", jsonOptions(removing ? "DELETE" : "POST", removing ? { text: item.text } : {
+      await fetchJson("/api/reading-study/expressions", jsonOptions(removing ? "DELETE" : "POST", taskFields(removing ? { text: item.text } : {
         text: item.text, meaning_zh: item.meaning_zh || "", passage_id: pid,
         sentence_id: sentenceId(sentence), source_kind: config.sourceKind || ""
-      }));
+      })));
       if (removing) {
         owner.savedTexts.delete(normalized);
         owner.saved = owner.saved.filter((entry) => normalize(entry.text) !== normalized);
       } else owner.savedTexts.add(normalized);
       try {
         const query = new URLSearchParams({ passage_id: pid });
-        const saved = await fetchJson(`/api/reading-study/expressions?${query}`);
+        const saved = await fetchJson(taskUrl(`/api/reading-study/expressions?${query}`));
         if (!Array.isArray(saved?.items)) throw new Error("invalid expression list");
         // The unique key is student + text across passages. A successful POST may
         // reuse a word saved elsewhere, so only the server can fill this passage's list.
@@ -368,6 +409,7 @@
     summaryOpen = true;
     lookupGeneration++;
     const attempts = [...state.attempts.values()], scored = attempts.filter((a) => Number.isFinite(a.first_score));
+    const submittedCount = attempts.filter((a) => a.attempt_count > 0).length;
     const average = scored.length ? (scored.reduce((sum, a) => sum + a.first_score, 0) / scored.length).toFixed(1) : "—";
     const groups = Object.fromEntries(marking.groupEntries(config.marking).map(([key]) => [key, { required: 0, matched: 0, partial: 0 }]));
     let missingFirst = false;
@@ -382,16 +424,19 @@
     const weakest = rates.length && !missingFirst ? [...rates].sort((a, b) => a.rate - b.rate)[0] : null;
     $("#sentenceCounter").textContent = "本篇总结";
     $("#analysisBody").innerHTML = `<section class="module"><div class="module-label">本篇总结 · 首次提交</div>
-      <h2 class="summary-score">${average}<small> 首次平均分</small></h2>
-      <p class="rs-help">已完成 ${attempts.length}/${state.passage.sentences.length} · 跳过 ${attempts.filter((a) => a.status === "skipped").length} 句 · 先看答案后提交 ${attempts.filter((a) => a.skipped_before_submit && a.attempt_count > 0).length} 句</p>
+      <h2 class="summary-score">${average}<small> ${scored.length ? "首次平均分" : "暂无自动分数"}</small></h2>
+      <p class="rs-help">${taskState ? `任务已提交 ${taskState.submitted_count || 0}/${taskState.total_count}` : `已提交 ${attempts.filter((a) => a.attempt_count > 0).length}/${state.passage.sentences.length}`} · 仅看解析 ${attempts.filter((a) => a.status === "skipped").length} 句（不计完成） · 先看答案后提交 ${attempts.filter((a) => a.skipped_before_submit && a.attempt_count > 0).length} 句</p>
       ${missingFirst ? '<p class="rs-notice">部分首次明细未返回，暂不显示分类正确率。</p>' : rates.map((g) => `<div class="summary-group"><span>${escapeHtml(config.marking.groups[g.key])}</span><progress max="100" value="${g.rate}"></progress><strong>${Math.round(g.rate)}%</strong><span>${g.matched + g.partial * .5}/${g.required}</span></div>`).join("")}
       ${weakest ? (weakest.rate < 100 ? `<p>本篇最需要练习：<strong>${escapeHtml(config.marking.groups[weakest.key])}</strong></p>` : "<p>本篇已核对项目全部一致。</p>") : ""}</section>
-      <section class="module"><div class="module-label">回看得分最低的 5 句</div><div class="summary-sentences">${scored.sort((a, b) => a.first_score - b.first_score).slice(0, 5).map((a) => {
+      <section class="module"><div class="module-label">${scored.length ? "回看得分最低的 5 句" : "逐句回看"}</div><div class="summary-sentences">${scored.sort((a, b) => a.first_score - b.first_score).slice(0, 5).map((a) => {
         const index = state.passage.sentences.findIndex((s) => sentenceId(s) === String(a.sentence_id));
         return `<button class="summary-sentence" type="button" data-summary-sentence="${index}"><span class="rs-badge">${escapeHtml(a.first_score)}分</span>${escapeHtml(state.passage.sentences[index]?.sentence)}</button>`;
-      }).join("") || '<p class="rs-help">提交标注后，这里会列出值得回看的句子。</p>'}</div></section>
+      }).join("") || `<p class="rs-help">${submittedCount
+        ? "已保存逐句标注。这些句子暂无可自动评分的细分答案，请逐句对照解析自查；提交仍计入完成。"
+        : "提交标注后，这里会列出值得回看的句子。"}</p>`}</div></section>
       <section class="module"><div class="module-label">本篇积累 · ${state.saved.length}</div><div class="expression-list">${expressionMarkup(state.saved, true)}</div></section>`;
     $(".analysis-panel").scrollTo({ top: 0 });
+    if (matchMedia("(max-width: 980px)").matches) $(".analysis-panel").scrollIntoView({ block: "start", behavior: "smooth" });
   }
   function openGlossary(part) {
     const concept = glossary.concepts?.[part.concept] || glossary.concepts?.generic_phrase || {};
@@ -423,7 +468,7 @@
       else if (d.closeWord !== undefined) { lookupGeneration++; $("#wordPopover").hidden = true; }
       else if (d.action === "show-analysis") showDirectAnalysis(sentence);
       else if (d.action === "submit" || d.action === "skip") submit(d.action);
-      else if (d.action === "redo") { editing = true; marks = (state.attempts.get(sentenceId())?.result?.marks || []).map(({ label, start, end }) => ({ label, start, end })); saveDraft(); renderSentence(); }
+      else if (d.action === "redo" && !taskReadOnly()) { editing = true; marks = (state.attempts.get(sentenceId())?.result?.marks || []).map(({ label, start, end }) => ({ label, start, end })); saveDraft(); renderSentence(); }
       else if (d.action === "next") sentenceIndex + 1 < state.passage.sentences.length ? selectSentence(sentenceIndex + 1) : renderSummary();
     });
     $("#analysisBody").addEventListener("mouseover", (event) => {
@@ -454,7 +499,7 @@
     });
   }
   async function init() {
-    bindEvents(); updateMode();
+    bindEvents(); updateMode(); syncTask(taskState);
     try { glossary = await fetchJson("/api/reading-study/glossary"); } catch (_error) { /* Reading remains usable. */ }
     if (passages.length) loadPassage(passages[0].passage_id);
     else $("#articleBody").innerHTML = '<div class="loading">当前 Test 暂无可用解析。</div>';

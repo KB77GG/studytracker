@@ -33,8 +33,18 @@ from models import (
     User,
     db,
 )
+from services import reading_study_tasks as task_study
 
 reading_study_bp = Blueprint("reading_study", __name__)
+reading_study_bp.register_error_handler(task_study.ReadingStudyTaskError, task_study.error_response)
+
+
+@reading_study_bp.after_request
+def private_task_response(response):
+    if task_study.requested_task(request.get_json(silent=True)):
+        response.headers["Cache-Control"] = "private, no-store"
+        response.vary.add("Cookie")
+    return response
 
 
 # --------------------------------------------------------------------------- #
@@ -128,12 +138,19 @@ def _current_student() -> StudentProfile | None:
     return StudentProfile.query.filter_by(full_name=name, is_deleted=False).first()
 
 
+def _expression_body() -> dict:
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        raise task_study.ReadingStudyTaskError("invalid_request", "请求格式无效")
+    return body
+
+
 def _requested_normalized_text() -> str:
     """DELETE payload: query normalized_text wins, else body text/normalized_text."""
     normalized = (request.args.get("normalized_text") or "").strip().lower()
     if normalized:
         return normalized
-    body = request.get_json(silent=True) or {}
+    body = _expression_body()
     if body.get("normalized_text"):
         return str(body["normalized_text"]).strip().lower()
     return _normalize_expression_text(body.get("text"))
@@ -144,6 +161,11 @@ def _requested_normalized_text() -> str:
 # --------------------------------------------------------------------------- #
 @reading_study_bp.route("/reading/study/<test_id>")
 def reading_study_page(test_id: str):
+    if task_study.requested_task():
+        context = task_study.load_context(test_id=test_id)
+        return render_template(
+            "reading/study.html", **task_study.page_context(context), marking=labels_payload()
+        )
     rows = sorted(_ready_passages(test_id), key=_passage_sort_key)
     if not rows:
         return _unavailable_study_redirect(test_id)
@@ -183,6 +205,9 @@ def reading_study_catalog():
 
 @reading_study_bp.route("/api/reading-study/passage/<passage_id>")
 def reading_study_passage(passage_id: str):
+    if task_study.requested_task():
+        context = task_study.load_context(passage_id=passage_id)
+        return jsonify({**context.snapshot["payload"], "task": task_study.summary(context)})
     row = ReadingPassageAnalysis.query.filter_by(passage_id=passage_id, status="ready").first()
     if row is None:
         abort(404)
@@ -200,11 +225,18 @@ def reading_study_glossary_view():
 # --------------------------------------------------------------------------- #
 @reading_study_bp.route("/api/reading-study/expressions", methods=["GET"])
 def list_expressions():
-    student = _current_student()
+    context = task_study.load_context() if task_study.requested_task() else None
+    student = context.student if context else _current_student()
     if student is None:
         return jsonify({"student": None, "saved": [], "items": []})
     query = StudentSavedExpression.query.filter_by(student_id=student.id)
     passage_id = (request.args.get("passage_id") or "").strip()
+    if context:
+        passage_id = passage_id or context.snapshot["passage_id"]
+        if passage_id != context.snapshot["passage_id"]:
+            raise task_study.ReadingStudyTaskError(
+                "task_content_mismatch", "这篇文章不属于当前任务", 403
+            )
     if passage_id:
         query = query.filter_by(passage_id=passage_id)
     rows = query.order_by(StudentSavedExpression.id).all()
@@ -228,11 +260,16 @@ def list_expressions():
 
 @reading_study_bp.route("/api/reading-study/expressions", methods=["POST"])
 def save_expression():
-    student = _current_student()
+    body = _expression_body()
+    context = (
+        task_study.load_context(body, passage_id=str(body.get("passage_id") or ""))
+        if task_study.requested_task(body)
+        else None
+    )
+    student = context.student if context else _current_student()
     if student is None:
         return jsonify({"error": "need_student"}), 401
 
-    body = request.get_json(silent=True) or {}
     text = str(body.get("text") or "").strip()
     normalized = _normalize_expression_text(text)
     if not normalized:
@@ -264,7 +301,9 @@ def save_expression():
 
 @reading_study_bp.route("/api/reading-study/expressions", methods=["DELETE"])
 def delete_expression():
-    student = _current_student()
+    body = _expression_body()
+    context = task_study.load_context(body) if task_study.requested_task(body) else None
+    student = context.student if context else _current_student()
     if student is None:
         return jsonify({"error": "need_student"}), 401
 

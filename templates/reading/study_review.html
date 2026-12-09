@@ -42,7 +42,11 @@
     </section>
   </main>
 
-  <script>window.READING_STUDY_REVIEW_CONFIG = {{ {"marking": marking|default({})} | tojson }};</script>
+  <script>window.READING_STUDY_REVIEW_CONFIG = {{ {
+    "marking": marking|default({}),
+    "studentId": request.args.get('student_id', type=int),
+    "taskId": request.args.get('task_id', type=int)
+  } | tojson }};</script>
   <script src="{{ url_for('static', filename='js/reading_study_marking.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/reading_study_review.js') }}" defer></script>
 </body>

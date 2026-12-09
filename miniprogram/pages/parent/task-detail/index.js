@@ -157,13 +157,23 @@ Page({
                 : ''
         }))
         detail.showAccuracy = detail.accuracy !== null && detail.accuracy !== undefined
+        detail.accuracyLabel = detail.kind === 'reading_study'
+            ? detail.accuracy_label || '首次标注得分'
+            : '正确率'
         detail.evidence = this.normalizeEvidence(detail.evidence)
         detail.attemptOverview = normalizeAttemptOverview(detail.attempt_overview)
         const summary = detail.summary || {}
         const fourthMetric = Number(summary.pending_total || 0) > 0
             ? { label: '待批改', value: summary.pending_total || 0 }
             : { label: detail.kind === 'dictation' ? '需复习' : '错误', value: summary.wrong_total || 0 }
-        const summaryMetrics = detail.kind === 'dictation'
+        const summaryMetrics = detail.kind === 'reading_study'
+            ? [
+                { label: '总句数', value: summary.assigned_total || 0 },
+                { label: '已提交', value: summary.attempted_total || 0 },
+                { label: '未提交', value: summary.pending_total || 0 },
+                { label: '仅看解析', value: summary.skipped_total || 0 }
+            ]
+            : detail.kind === 'dictation'
             ? [
                 { label: '应背', value: summary.assigned_total || 0 },
                 { label: '已测', value: summary.attempted_total || 0 },
@@ -192,6 +202,13 @@ Page({
 
     buildFilters(detail) {
         const items = detail.items || []
+        if (detail.kind === 'reading_study') {
+            return [
+                { key: 'all', label: '全部', count: items.length },
+                { key: 'submitted', label: '已提交', count: items.filter(item => item.result_status === 'submitted').length },
+                { key: 'unanswered', label: '未提交', count: items.filter(item => item.result_status === 'unanswered').length }
+            ].filter(item => item.key === 'all' || item.count > 0)
+        }
         const wrongLabel = detail.kind === 'dictation' ? '错词' : '错题'
         const isWrong = (item) => ['wrong', 'incorrect', 'partial'].includes(item.result_status)
         const candidates = [

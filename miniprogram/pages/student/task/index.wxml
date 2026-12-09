@@ -24,8 +24,14 @@
     <text class="date-gate-copy">当前仅可查看，不能答题、计时或提交。</text>
   </view>
 
+  <view class="task-info-card" wx:if="{{isReadingStudy}}">
+    <view class="section-title">阅读精读</view>
+    <view class="info-row">全篇每句标注并提交后自动完成，不设分数门槛；只看解析或跳过不计完成。</view>
+    <button class="btn-submit" bindtap="openReadingStudy">{{task.read_only || task.status === 'completed' ? '查看精读' : '进入精读'}}</button>
+  </view>
+
   <!-- Timer Display -->
-  <view class="timer-card" wx:if="{{timerRunning && !task.read_only}}">
+  <view class="timer-card" wx:if="{{timerRunning && !task.read_only && !isReadingStudy}}">
     <view class="timer-header">
       <text class="timer-icon">⏱️</text>
       <text class="timer-label">当前计时</text>
@@ -133,7 +139,7 @@
     </view>
     
     <view class="info-row" wx:if="{{task.accuracy !== null}}">
-      <text class="label">正确率</text>
+      <text class="label">{{isReadingStudy ? '首次标注得分' : '正确率'}}</text>
       <text class="value highlight">{{task.accuracy}}%</text>
     </view>
     <view class="info-row" wx:if="{{task.completion_rate !== null}}">
@@ -168,7 +174,7 @@
   </view>
 
   <!-- 图片上传区域 -->
-  <view class="upload-section">
+  <view class="upload-section" wx:if="{{!isReadingStudy}}">
     <text class="section-title">📷 作业照片</text>
     <view class="image-grid">
       <view class="image-item" wx:for="{{images}}" wx:key="index">
@@ -182,18 +188,18 @@
   </view>
 
   <!-- 备注 -->
-  <view class="upload-section">
+  <view class="upload-section" wx:if="{{!isReadingStudy}}">
     <text class="section-title">💬 备注（可选）</text>
     <textarea class="note-input" placeholder="写下你的学习笔记或遇到的问题..." model:value="{{note}}" maxlength="300" disabled="{{task.read_only || task.status === 'submitted' || task.status === 'completed'}}"></textarea>
   </view>
 
   <!-- 提交按钮 -->
-  <view class="action-buttons" wx:if="{{!task.read_only && task.status !== 'submitted' && task.status !== 'completed'}}">
+  <view class="action-buttons" wx:if="{{!isReadingStudy && !task.read_only && task.status !== 'submitted' && task.status !== 'completed'}}">
     <button class="btn-submit" bindtap="submitTask" disabled="{{submitting}}">
       {{submitting ? '提交中...' : '提交任务'}}
     </button>
   </view>
-  <view class="action-buttons" wx:elif="{{task.status === 'submitted'}}">
+  <view class="action-buttons" wx:elif="{{!isReadingStudy && task.status === 'submitted'}}">
     <button class="btn-submit" disabled>已提交，等待老师审核</button>
   </view>
 

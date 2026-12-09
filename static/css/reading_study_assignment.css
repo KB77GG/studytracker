@@ -1,0 +1,13 @@
+.reading-study-assignment { padding: 16px 0; border-bottom: 1px solid #e4ddd2; }
+.reading-study-assignment[hidden] { display: none; }
+.reading-assignment-modes { margin: 4px 0 14px; }
+#readingPracticeAssignment[hidden] { display: none; }
+.reading-study-assignment h3 { margin: 0 0 6px; color: #132a36; font-size: 17px; }
+.reading-study-assignment .field { display: flex; gap: 6px; margin: 12px 0; flex-direction: column; }
+.reading-study-assignment .field > span { font-size: 12px; font-weight: 600; color: #52625d; }
+.reading-study-assignment select { width: 100%; min-width: 0; }
+.reading-study-assignment__paging { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+.reading-study-assignment__paging button { padding: 6px 10px; border: 1px solid #d6ded9; border-radius: 6px; color: #235c50; background: #fff; cursor: pointer; }
+.reading-study-assignment__paging button:disabled { opacity: .45; cursor: default; }
+.reading-study-assignment .is-error { color: #a7362b; }
+.reading-study-assignment #readingStudyAssignmentSelection { overflow-wrap: anywhere; }

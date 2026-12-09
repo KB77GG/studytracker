@@ -18,6 +18,7 @@
 {% block content_dashboard %}
 {% set stats = stats or {"total":0,"completed":0,"total_minutes":0,"avg_accuracy":0} %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/task_daily_desk.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/reading_study_assignment.css') }}">
 <script src="{{ url_for('static', filename='js/task_daily_desk.js') }}" defer></script>
 {% include 'partials/task_daily_desk.html' %}
 <section class="tasks-page">
@@ -453,6 +454,13 @@
     <!-- 阅读练习选择区域 (默认隐藏) -->
     <div class="task-form-row" id="readingSelectRow" style="display: none;">
       <div class="field field--wide">
+        <label>阅读练习类型</label>
+        <input type="hidden" id="readingAssignmentMode" value="practice">
+        <div class="listening-type-filter reading-assignment-modes" role="group" aria-label="阅读练习类型">
+          <button type="button" class="listening-type-filter__btn is-active" data-reading-mode="practice" aria-pressed="true">阅读做题</button>
+          <button type="button" class="listening-type-filter__btn" data-reading-mode="study" aria-pressed="false">精读逐句</button>
+        </div>
+        <div id="readingPracticeAssignment">
         <label>选择阅读练习</label>
         <select class="form-select" id="readingExerciseSelect" name="reading_test_id" onchange="handleReadingExerciseChange()">
           <option value="">-- 选择阅读练习 --</option>
@@ -481,6 +489,17 @@
         {% if sprint_catalogs is defined %}
         <small class="text-muted">7天热榜 · {{ sprint_catalogs.reading.total }} 篇可布置{% if sprint_catalogs.reading.updated_at_label %} · 更新 {{ sprint_catalogs.reading.updated_at_label }}{% endif %}{% if sprint_catalogs.reading.stale %} · 当前显示上期题单{% endif %}</small>
         {% endif %}
+        </div>
+        <section class="reading-study-assignment" id="readingStudyAssignment" hidden aria-labelledby="readingStudyAssignmentTitle">
+          <h3 id="readingStudyAssignmentTitle">选择精读文章</h3>
+          <p class="field-hint">整篇逐句标注并提交后完成，不设分数门槛；只看解析或跳过不计完成。</p>
+          <label class="field"><span>搜索教材或文章</span><input type="search" id="readingStudyAssignmentSearch" aria-label="搜索教材或文章" placeholder="例如：剑雅 18、Test 2 或文章标题" autocomplete="off"></label>
+          <label class="field"><span>精读文章</span><select id="readingStudyAssignmentPassage" aria-label="精读文章" disabled><option value="">请选择文章</option></select></label>
+          <div class="reading-study-assignment__paging"><button type="button" id="readingStudyAssignmentPrevious" disabled>上一页</button><span id="readingStudyAssignmentCount" aria-live="polite"></span><button type="button" id="readingStudyAssignmentNext" disabled>下一页</button></div>
+          <p id="readingStudyAssignmentSelection" class="field-hint"></p>
+          <div id="readingStudyAssignmentStatus" class="field-hint" role="status" aria-live="polite"></div>
+          <label id="readingStudyAssignmentRepeat" class="field-hint" hidden><input type="checkbox" id="readingStudyAssignmentRepeatCheck"> 确认重新练习这篇已完成的精读</label>
+        </section>
       </div>
     </div>
 
@@ -707,11 +726,13 @@
     <tbody id="taskRows">
       {% for t in items %}
       {% set student = t.student_name|default('未填写学生', true) %}
+      {% set is_reading_study = t.grading_mode == 'reading_study' %}
       {% set manual_completion = t.completion_rate %}
       {% set display_completion = manual_completion if manual_completion is not none else (t.progress if t.progress is defined else 0) %}
       {% set status_label = '未开始' if t.status == 'pending' else ('进行中' if t.status == 'progress' else ('待批改' if t.status == 'submitted' else '已完成')) %}
       {% set category_icon = 'fa-headphones' if '听力' in t.category else ('fa-book-open' if '阅读' in t.category else ('fa-spell-check' if '词' in t.category else ('fa-pen-nib' if '写作' in t.category else ('fa-microphone' if '口语' in t.category else 'fa-tasks')))) %}
       <tr data-id="{{ t.id }}" data-student="{{ student }}" data-date="{{ t.date }}" data-planned="{{ t.planned_minutes or 0 }}"
+        data-grading-mode="{{ t.grading_mode or '' }}" data-review-url="{{ t.reading_study_review_url or ('/tasks/' ~ t.id ~ '/review') }}"
         data-actual="{{ (t.actual_minutes * 60)|int if t.actual_minutes is defined else 0 }}"
         data-completion="{{ '%.1f'|format(t.completion_rate) if t.completion_rate is not none else '' }}"
         data-auto-progress="{{ '%.1f'|format(t.progress) if t.progress is defined else '0.0' }}"
@@ -733,7 +754,8 @@
         <td class="task-deadline"><strong>{{ t.date }}</strong><small>{% if t.date == today_obj.isoformat() %}今天{% elif t.date < today_obj.isoformat() %}已过期{% else %}计划{% endif %}</small></td>
         <td class="task-date">{{ t.date }}</td>
         <td class="task-evidence">
-          {% if t.evidence_photos %}
+          {% if is_reading_study %}<span>逐句提交自动记录</span>
+          {% elif t.evidence_photos %}
           <div class="task-evidence__items">
             {% for photo_url in t.evidence_photos %}
             {% set full_url = photo_url if photo_url.startswith('http') else ('https://studytracker.xin' + photo_url) %}
@@ -744,32 +766,35 @@
           {% else %}<span class="muted">无</span>{% endif %}
         </td>
         <td class="task-progress" data-auto="{{ '%.1f'|format(t.progress) if t.progress is defined else '0.0' }}">
-          <div class="percent-input"><input type="number" class="progress-input" value="{{ '%.1f'|format(display_completion or 0) }}" min="0" max="100" step="0.1" aria-label="完成率"><span class="progress-suffix">%</span></div>
-          {% if t.planned_minutes %}<div class="progress-hint">计时：{{ '%.1f'|format(t.progress) if t.progress is defined else '0.0' }}%</div>{% endif %}
+          <div class="percent-input"><input type="number" class="progress-input" value="{{ '%.1f'|format(display_completion or 0) }}" min="0" max="100" step="0.1" aria-label="完成率" {{ 'disabled readonly' if is_reading_study else '' }}><span class="progress-suffix">%</span></div>
+          {% if t.planned_minutes and not is_reading_study %}<div class="progress-hint">计时：{{ '%.1f'|format(t.progress) if t.progress is defined else '0.0' }}%</div>{% endif %}
         </td>
         <td class="task-accuracy">
-          <div class="percent-input"><input type="number" class="accuracy-input" value="{{ '%.1f'|format(t.accuracy or 0) }}" min="0" max="100" step="0.1" aria-label="正确率"><span class="accuracy-suffix">%</span></div>
+          <div class="percent-input"><input type="number" class="accuracy-input" value="{{ '' if is_reading_study and t.accuracy is none else '%.1f'|format(t.accuracy or 0) }}" min="0" max="100" step="0.1" aria-label="{{ '首次标注得分' if is_reading_study else '正确率' }}" {{ 'disabled readonly' if is_reading_study else '' }}><span class="accuracy-suffix">{{ '分' if is_reading_study else '%' }}</span></div>
           {% if t.listening_test %}<div class="progress-hint">原始分 {{ t.listening_test.correct_count }}/{{ t.listening_test.total_count }} · IELTS {{ t.listening_test.ielts_score }}</div>{% elif t.reading_test %}<div class="progress-hint">阅读原始分 {{ t.reading_test.correct_count }}/{{ t.reading_test.total_count }} · IELTS {{ t.reading_test.ielts_score }}</div>{% endif %}
         </td>
         <td class="task-note">{{ t.note }}</td>
         <td class="task-controls">
-          <select class="status-select">
+          <select class="status-select" {{ 'disabled' if is_reading_study else '' }}>
             <option value="pending" {{ 'selected' if t.status=='pending' else '' }}>未开始</option>
             <option value="progress" {{ 'selected' if t.status=='progress' else '' }}>进行中</option>
             <option value="submitted" {{ 'selected' if t.status=='submitted' else '' }}>待批改</option>
             <option value="done" {{ 'selected' if t.status=='done' else '' }}>已完成</option>
           </select>
+          {% if not is_reading_study %}
           <span class="timer" aria-label="计时" title="计时">00:00:00</span>
           <button class="btn-start" type="button">开始计时</button><button class="btn-pause" type="button" style="display:none;">暂停</button><button class="btn-stop" type="button" style="display:none;">结束</button>
+          {% endif %}
           <div class="task-actions">
+            {% if is_reading_study %}<a class="task-action-link task-action-link--primary" href="{{ t.reading_study_review_url or ('/tasks/' ~ t.id ~ '/review') }}" target="_blank" rel="noopener">查看精读记录</a>{% endif %}
             {% if t.listening_exercise_id %}<a class="task-action-link task-action-link--primary" href="{{ t.listening_url or ('/tasks/' ~ t.id ~ '/listening') }}" target="_blank">{{ '打开整套' if t.listening_resource_type == 'cambridge_test' else (('打开热榜题目' if '7天热榜' in (t.category or '') else '打开听力题目') if t.listening_resource_type == 'jijing' else '精听明细') }}</a>{% endif %}
             {% if t.reading_test_id and t.reading_url %}<a class="task-action-link task-action-link--primary" href="{{ t.reading_url }}" target="_blank">打开阅读</a>{% endif %}
             {% if t.question_type_url %}<a class="task-action-link task-action-link--primary" href="{{ t.question_type_url }}" target="_blank">打开专项</a>{% endif %}
             {% if t.writing_url %}<a class="task-action-link task-action-link--primary" href="{{ t.writing_url }}" target="_blank">{{ '打开母题' if t.writing_resource_type == 'mother_topic' else '打开写作' }}</a>{% endif %}
             {% if t.question_type_result_url %}<a class="task-action-link task-action-link--primary" href="{{ t.question_type_result_url }}" target="_blank">逐题结果</a>{% elif t.question_type_url %}<a class="task-action-link task-action-link--primary" href="/tasks/question-types/{{ t.id }}/result" target="_blank">专项记录</a>{% endif %}
             {% if t.listening_test or t.reading_test %}<button class="task-action-link btn-attempt-history" type="button" data-task-id="{{ t.id }}">查看学习轨迹</button>{% endif %}
-            {% if t.student_submitted and not t.dictation_book_id and not t.speaking_book_id %}<a class="task-action-link task-action-link--primary" href="/tasks/{{ t.id }}/review" target="_blank">批改</a>{% endif %}
-            <button class="btn-edit" type="button" onclick="handleEditClick(event)">编辑</button><button class="btn-delete" type="button">删除</button>
+            {% if t.student_submitted and not t.dictation_book_id and not t.speaking_book_id and not is_reading_study %}<a class="task-action-link task-action-link--primary" href="/tasks/{{ t.id }}/review" target="_blank">批改</a>{% endif %}
+            {% if not is_reading_study %}<button class="btn-edit" type="button" onclick="handleEditClick(event)">编辑</button>{% endif %}<button class="btn-delete" type="button">删除</button>
           </div>
         </td>
       </tr>
@@ -809,7 +834,7 @@
     <section class="task-inspector__section"><h4>来源与布置时间</h4><dl class="task-inspector__facts"><div><dt>任务类型</dt><dd id="taskInspectorCategory">—</dd></div><div><dt>计划日期</dt><dd id="taskInspectorDate">—</dd></div></dl></section>
     <section class="task-inspector__section"><h4>学生与适用范围</h4><p class="task-inspector__value" id="taskInspectorScope">—</p></section>
     <section class="task-inspector__section"><h4>计划时间与截止日期</h4><dl class="task-inspector__facts"><div><dt>计划用时</dt><dd id="taskInspectorMinutes">—</dd></div><div><dt>截止日期</dt><dd id="taskInspectorDeadline">—</dd></div></dl></section>
-    <section class="task-inspector__section task-inspector__evidence"><h4>完成证据</h4><div class="task-inspector__progress-line"><span>当前进度</span><strong id="taskInspectorProgressValue">—</strong></div><div class="task-progress-bar task-progress-bar--inspector"><span id="taskInspectorProgressBar"></span></div><p id="taskInspectorEvidence" class="task-inspector__muted">—</p><p class="task-inspector__submission"><span>提交方式</span><strong id="taskInspectorSubmission">—</strong></p><p class="task-inspector__submission"><span>完成率 / 正确率</span><strong id="taskInspectorScores">—</strong></p></section>
+    <section class="task-inspector__section task-inspector__evidence"><h4>完成证据</h4><div class="task-inspector__progress-line"><span>当前进度</span><strong id="taskInspectorProgressValue">—</strong></div><div class="task-progress-bar task-progress-bar--inspector"><span id="taskInspectorProgressBar"></span></div><p id="taskInspectorEvidence" class="task-inspector__muted">—</p><p class="task-inspector__submission"><span>提交方式</span><strong id="taskInspectorSubmission">—</strong></p><p class="task-inspector__submission"><span id="taskInspectorScoresLabel">完成率 / 正确率</span><strong id="taskInspectorScores">—</strong></p></section>
     <section class="task-inspector__section"><h4>教师备注</h4><p class="task-inspector__note" id="taskInspectorNote">—</p></section>
     <section class="task-inspector__section"><h4>时间线</h4><ol class="task-inspector__timeline" id="taskInspectorTimeline"><li>选择任务后显示时间线</li></ol></section>
     </div>
@@ -3360,7 +3385,8 @@
       async function applyRepeatPreset(studentName, task) {
         const repeat = task.repeat || {};
         const source = repeat.source || 'custom';
-        const sourceRadio = document.querySelector(`input[name="task_source"][value="${source}"]`);
+        const parentSource = source === 'reading_study' ? 'reading' : source;
+        const sourceRadio = document.querySelector(`input[name="task_source"][value="${parentSource}"]`);
         const materialSelect = document.getElementById('material_id');
         const listeningSelect = document.getElementById('listeningExerciseSelect');
         const readingSelect = document.getElementById('readingExerciseSelect');
@@ -3410,7 +3436,8 @@
         if (studentInput) studentInput.value = studentName;
         if (source === 'material' && materialSelect) materialSelect.value = '';
         sourceRadio.checked = true;
-        toggleTaskSource(source);
+        if (parentSource === 'reading') window.readingStudyAssignment?.setMode(source === 'reading_study' ? 'study' : 'practice');
+        toggleTaskSource(parentSource);
 
         if (source === 'question_type') {
           if (typeof window.taskQtaLoadRepeatPreset !== 'function') {
@@ -3424,6 +3451,14 @@
             setStatus(`专项回填失败：${error.message || error}`, true);
           }
           return;
+        } else if (source === 'reading_study') {
+          try {
+            if (!window.readingStudyAssignment) throw new Error('精读布置尚未就绪，请刷新后重试');
+            await window.readingStudyAssignment.preset(repeat.passage_id);
+          } catch (error) {
+            setStatus(`精读回填失败：${error.message || error}`, true);
+            return;
+          }
         } else if (source === 'material') {
           materialSelect.value = repeat.material_value || '';
           await toggleDetailInput();
@@ -4254,6 +4289,7 @@
         document.getElementById('taskDetail').value = '';
       }
       if (source !== 'writing') window.syncWritingAssignmentPicker?.();
+      window.readingStudyAssignment?.activate(source);
     }
 
     function setQuestionSelectionMeta(label, hint) {
@@ -4813,6 +4849,11 @@
       categorySelect.addEventListener('change', syncDetail);
       taskForm.addEventListener('submit', event => {
         const activeSource = document.querySelector('input[name="task_source"]:checked')?.value;
+        if (activeSource === 'reading' && window.readingStudyAssignment?.isActive()) {
+          event.preventDefault();
+          window.readingStudyAssignment?.publish();
+          return;
+        }
         if (activeSource === 'question_type') {
           event.preventDefault();
           window.taskQtaPublish?.();
@@ -4910,6 +4951,7 @@
 
     function bindAccuracyInputs(scope = document) {
       scope.querySelectorAll('.accuracy-input').forEach(input => {
+        if (input.disabled) return;
         const initial = parseFloat(input.value);
         const formatted = formatPercent(initial);
         input.value = formatted;
@@ -4956,6 +4998,7 @@
 
     function bindProgressInputs(scope = document) {
       scope.querySelectorAll('.progress-input').forEach(input => {
+        if (input.disabled) return;
         const row = input.closest('tr[data-id]');
         const manual = row?.dataset?.completion || '';
         if (manual !== '') {
@@ -5099,6 +5142,7 @@
     let editingRow = null;
 
     function openEditModal(row, isReview = false) {
+      if (row?.dataset.gradingMode === 'reading_study') return;
       console.log('openEditModal', row?.dataset?.id);
       editingRow = row;
       const title = document.getElementById('modalTitle');
@@ -5328,6 +5372,7 @@
 
     /** 状态下拉：无刷新更新状态并同步徽章显示 */
     document.querySelectorAll('.status-select').forEach(sel => {
+      if (sel.disabled) return;
       sel.addEventListener('change', async e => {
         const row = e.target.closest('tr');
         const id = row.dataset.id;
@@ -5398,6 +5443,7 @@
     /** 行内编辑：正确率与完成率自动保存 */
     function setupInlineEdit(selector, fieldName) {
       document.querySelectorAll(selector).forEach(input => {
+        if (input.disabled) return;
         input.addEventListener('change', async e => {
           const row = e.target.closest('tr');
           const id = row.dataset.id;
@@ -5516,6 +5562,7 @@
       }
 
       document.querySelectorAll('tr[data-id]').forEach(row => {
+        if (row.dataset.gradingMode === 'reading_study') return;
         const startBtn = row.querySelector('.btn-start');
         const pauseBtn = row.querySelector('.btn-pause');
         const stopBtn = row.querySelector('.btn-stop');
@@ -6116,7 +6163,7 @@
         const student = document.getElementById('taskStudent')?.value.trim();
         const repeatControls = document.getElementById('legacyRepeatControls');
         if (repeatControls) repeatControls.hidden = true;
-        if (!legacyDuplicateStatus || source === 'question_type' || !student) return;
+        if (!legacyDuplicateStatus || source === 'question_type' || window.readingStudyAssignment?.isActive() || !student) return;
         const payload = currentLegacyPayload();
         if (source === 'custom') {
           renderLegacyHistory({has_history: false, students: [{student_name: student, status: 'unable_to_determine', status_label: '无法自动判断', matches: []}]});
@@ -6139,6 +6186,7 @@
         if (qtaRepeat) qtaRepeat.hidden = true;
         qtaDuplicateResult = null;
       };
+      window.__clearLegacyHistory = clearLegacyHistory;
       taskForm?.addEventListener('change', event => {
         if (event.target.matches('[name="student_name"], #material_id, #listeningExerciseSelect, #listeningResourceType, #readingExerciseSelect, #writingResourceSelect, #writingResourceType, #questionIds, #sentenceRangeInput, #questionListContainer .question-checkbox, [name="listening_section_number"], [name="reading_passage_number"], [name="dictation_word_start"], [name="dictation_word_end"], [name="speaking_phrase_start"], [name="speaking_phrase_end"], input[name="question_ids"]')) scheduleLegacyHistory();
       });
@@ -6164,6 +6212,7 @@
         setText('taskInspectorStudent', '从左侧任务列表查看详细状态。');
         setText('taskInspectorSource', '任务详情');
         setText('taskInspectorStatus', '—');
+        setText('taskInspectorScoresLabel', '完成率 / 正确率');
         ['taskInspectorCategory', 'taskInspectorDate', 'taskInspectorScope', 'taskInspectorMinutes', 'taskInspectorDeadline', 'taskInspectorProgressValue', 'taskInspectorEvidence', 'taskInspectorSubmission', 'taskInspectorScores', 'taskInspectorNote']
           .forEach(id => setText(id, '—'));
         const progressBar = document.getElementById('taskInspectorProgressBar');
@@ -6172,6 +6221,7 @@
         if (timeline) timeline.innerHTML = '<li>选择任务后显示时间线</li>';
         const statusSelect = document.getElementById('taskInspectorStatusSelect');
         if (statusSelect) {
+          statusSelect.closest('.task-inspector__controls').style.display = '';
           statusSelect.value = 'pending';
           statusSelect.disabled = true;
           statusSelect.onchange = null;
@@ -6186,12 +6236,14 @@
         });
         const editButton = document.getElementById('taskInspectorEdit');
         if (editButton) {
+          editButton.style.display = '';
           editButton.disabled = true;
           editButton.onclick = null;
         }
         ['taskInspectorProgress', 'taskInspectorOpen'].forEach(id => {
           const link = document.getElementById(id);
           if (!link) return;
+          link.style.display = '';
           link.href = '#';
           link.setAttribute('aria-disabled', 'true');
           link.setAttribute('tabindex', '-1');
@@ -6211,6 +6263,7 @@
         const text = selector => row.querySelector(selector)?.textContent.trim() || '—';
         const value = selector => row.querySelector(selector)?.value || '—';
         const taskId = text('.task-id');
+        const isReadingStudy = row.dataset.gradingMode === 'reading_study';
         const statusBadge = row.querySelector('.task-status .badge');
         const statusSelect = row.querySelector('.status-select');
         const detailTitle = text('.task-detail');
@@ -6231,9 +6284,12 @@
         document.getElementById('taskInspectorProgressValue').textContent = completion;
         if (progressBar) progressBar.style.width = `${Math.min(100, Math.max(0, parseFloat(completion) || 0))}%`;
         const evidence = text('.task-evidence');
-        document.getElementById('taskInspectorEvidence').textContent = evidence === '无' || evidence === '—' ? '暂无上传证据，等待学生提交。' : `已记录：${evidence}`;
-        document.getElementById('taskInspectorSubmission').textContent = row.querySelector('.task-action-link--primary') ? '在线任务提交' : '教师记录';
-        document.getElementById('taskInspectorScores').textContent = `${value('.progress-input')}% / ${value('.accuracy-input')}%`;
+        document.getElementById('taskInspectorEvidence').textContent = isReadingStudy ? '逐句提交自动记录；只看解析或跳过不计完成。' : (evidence === '无' || evidence === '—' ? '暂无上传证据，等待学生提交。' : `已记录：${evidence}`);
+        document.getElementById('taskInspectorSubmission').textContent = isReadingStudy ? '全篇逐句标注并提交' : (row.querySelector('.task-action-link--primary') ? '在线任务提交' : '教师记录');
+        document.getElementById('taskInspectorScoresLabel').textContent = isReadingStudy ? '完成率 / 首次标注得分' : '完成率 / 正确率';
+        const accuracy = value('.accuracy-input');
+        const scoreText = isReadingStudy ? (accuracy === '—' ? '暂无自动分数' : `${accuracy}分`) : `${accuracy}%`;
+        document.getElementById('taskInspectorScores').textContent = `${value('.progress-input')}% / ${scoreText}`;
         document.getElementById('taskInspectorNote').textContent = text('.task-note');
         const timeline = document.getElementById('taskInspectorTimeline');
         if (timeline) {
@@ -6246,9 +6302,10 @@
         }
         const inspectorStatusSelect = document.getElementById('taskInspectorStatusSelect');
         if (inspectorStatusSelect) {
-          inspectorStatusSelect.disabled = !statusSelect;
+          inspectorStatusSelect.closest('.task-inspector__controls').style.display = isReadingStudy ? 'none' : '';
+          inspectorStatusSelect.disabled = !statusSelect || statusSelect.disabled || isReadingStudy;
           inspectorStatusSelect.value = statusSelect?.value || 'pending';
-          inspectorStatusSelect.onchange = statusSelect
+          inspectorStatusSelect.onchange = statusSelect && !statusSelect.disabled && !isReadingStudy
             ? () => { statusSelect.value = inspectorStatusSelect.value; statusSelect.dispatchEvent(new Event('change', { bubbles: true })); }
             : null;
         }
@@ -6265,9 +6322,12 @@
         });
         window.__taskInspectorRow = row;
         const taskLink = row.querySelector('.task-actions a')?.href || `/tasks/${encodeURIComponent(taskId)}/review`;
-        [['taskInspectorOpen', taskLink], ['taskInspectorProgress', `/tasks/${encodeURIComponent(taskId)}/review`]].forEach(([id, href]) => {
+        const reviewLink = row.dataset.reviewUrl || `/tasks/${encodeURIComponent(taskId)}/review`;
+        [['taskInspectorOpen', taskLink], ['taskInspectorProgress', reviewLink]].forEach(([id, href]) => {
           const link = document.getElementById(id);
           if (!link) return;
+          link.style.display = isReadingStudy && id === 'taskInspectorOpen' ? 'none' : '';
+          if (id === 'taskInspectorProgress') link.innerHTML = '<i class="fas fa-chart-line" aria-hidden="true"></i> ' + (isReadingStudy ? '查看精读记录' : '查看学生进度');
           link.href = href;
           link.removeAttribute('aria-disabled');
           link.removeAttribute('tabindex');
@@ -6275,6 +6335,7 @@
         const inspectorEdit = document.getElementById('taskInspectorEdit');
         const sourceEdit = row.querySelector('.btn-edit');
         if (inspectorEdit) {
+          inspectorEdit.style.display = isReadingStudy ? 'none' : '';
           inspectorEdit.disabled = !sourceEdit;
           inspectorEdit.onclick = sourceEdit ? () => sourceEdit.click() : null;
         }
@@ -6361,6 +6422,7 @@
   </script>
   <script src="{{ url_for('static', filename='js/tasks_workspace.js') }}"></script>
   <script src="{{ url_for('static', filename='js/task_dictation_preset.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/reading_study_assignment.js') }}"></script>
   {% if config.get('VOCABULARY_ERROR_REVIEW_ENABLED', False) %}
   <script src="{{ url_for('static', filename='js/vocabulary_assignment_load.js') }}"></script>
   {% endif %}

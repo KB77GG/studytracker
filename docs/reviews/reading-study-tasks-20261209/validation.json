@@ -1,0 +1,180 @@
+{
+  "working_directory": "/private/tmp/studytracker-reading-study-tasks-20261209",
+  "head": "64548f84140ac033e3328ef628b42a929b5781c7",
+  "results": [
+    {
+      "suite": "backend",
+      "command": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+        "-m",
+        "unittest",
+        "tests.test_reading_study",
+        "tests.test_reading_study_scoring",
+        "tests.test_reading_study_practice",
+        "tests.test_reading_study_tasks",
+        "tests.test_reading_study_task_resources",
+        "tests.test_reading_study_assignment",
+        "tests.test_reading_study_task_views",
+        "tests.test_reading_study_legacy_guards",
+        "tests.test_followup_assign",
+        "tests.test_followup_catalog_extra",
+        "tests.test_followup_catalog",
+        "tests.test_followup",
+        "tests.test_task_assignment_deduplication",
+        "tests.test_task_assignment_history",
+        "tests.test_task_daily_desk",
+        "tests.test_task_daily_conflicts",
+        "tests.test_task_daily_history",
+        "tests.test_miniprogram_teacher_intensive",
+        "tests.test_miniprogram_task_visibility",
+        "tests.test_parent_web_practice_report",
+        "tests.test_miniprogram_web_practice",
+        "-q"
+      ],
+      "returncode": 0,
+      "seconds": 40.479,
+      "log": "/private/tmp/reading-study-task-audit-20261209/assurance-backend-full.log",
+      "passed": 292,
+      "failed": 0
+    },
+    {
+      "suite": "node",
+      "command": [
+        "node",
+        "--test",
+        "tests/test_reading_study_marking.js",
+        "tests/test_reading_study_client.js",
+        "tests/test_reading_study_review.js",
+        "tests/test_reading_study_entry.js",
+        "tests/test_practice_modes.js",
+        "tests/test_reading_study_assignment_client.js",
+        "tests/test_reading_study_miniprogram_client.js",
+        "tests/test_followup_assign_client.js",
+        "tests/test_followup_client.js",
+        "tests/test_task_daily_client.js",
+        "tests/test_practice_task_lists.js",
+        "tests/test_tasks_workspace_structure.js",
+        "tests/test_reading_study_parent_client.js"
+      ],
+      "returncode": 0,
+      "seconds": 0.203,
+      "log": "/private/tmp/reading-study-task-audit-20261209/assurance-node-full.log",
+      "passed": 146,
+      "failed": 0
+    },
+    {
+      "suite": "real-app",
+      "command": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+        "docs/reviews/practice-web-batch1-20261126/run_tests.py",
+        "tests.test_reading_study_app",
+        "tests.test_reading_study_tasks_app",
+        "tests.test_reading_study_task_ownership",
+        "tests.test_practice_vocabulary_task_list"
+      ],
+      "returncode": 0,
+      "passed": 22,
+      "failed": 0,
+      "log": "/private/tmp/reading-study-task-audit-20261209/assurance-app.log",
+      "private_database": true,
+      "network_calls": 0,
+      "seconds": 2.78
+    }
+  ],
+  "total_python_passed": 314,
+  "total_node_passed": 146,
+  "static_checks": {
+    "ruff": "Targeted API/model/services and tests/test_reading_study*.py: all checks passed",
+    "python_compile": "app.py api/miniprogram.py api/students.py scripts/create_reading_study_task_table.py: passed",
+    "node_check": "static/js/reading_study.js static/js/reading_study_review.js static/js/reading_study_assignment.js miniprogram/pages/student/home/index.js miniprogram/pages/student/task/index.js: passed",
+    "git_diff_check": "passed",
+    "assurance": {
+      "commands": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m ruff check services/reading_study_tasks.py services/reading_study_task_views.py services/task_daily_resources.py tests/test_reading_study_task_views.py tests/test_reading_study_tasks_app.py",
+        "node --check static/js/reading_study.js",
+        "node --check static/js/reading_study_review.js",
+        "node --check static/js/reading_study_assignment.js",
+        "node --check miniprogram/pages/parent/task-detail/index.js",
+        "git diff --check"
+      ],
+      "result": "all passed"
+    }
+  },
+  "browser": {
+    "environment": "127.0.0.1:5099, temporary SQLite and synthetic identities only",
+    "passed": [
+      "task starts 0/2",
+      "first submitted sentence 1/2",
+      "direct analysis still 1/2",
+      "second zero-score submission completes 2/2",
+      "completed task read-only",
+      "teacher per-task first scores retained and peek badge visible",
+      "independent assignment catalog present",
+      "daily desk displays completed 2/2"
+    ],
+    "console_errors": 0,
+    "server_stopped": true,
+    "final_inspector_adjustments": "Final teacher score and assignment changes verified interactively and by real-app regression.",
+    "assurance": {
+      "viewports": [
+        [
+          1280,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "identities": "synthetic only, separate temporary SQLite",
+      "checks": [
+        "50-sentence real corpus sample completes 50/50; main-clause-only fixture shows no automatic score, saved annotation and review guidance.",
+        "390px layout has no horizontal overflow and summary scrolls into view; desktop long-article result readable.",
+        "Mobile valid subject marking yields 50 points and visible own/reference comparison; second sentence analysis-only retains 1/2.",
+        "Teacher inspector after final patch displays 100.0% / 暂无自动分数 for completed unscorable sample.",
+        "Selecting A then typing new search immediately clears selection and disables Add, then only B remains unselected.",
+        "Assignment controls accessible by exact label; final console errors 0."
+      ],
+      "viewport_reset": true,
+      "temporary_tab_closed": true,
+      "server_stopped": true
+    }
+  },
+  "not_run": [
+    "WeChat developer tools or physical device",
+    "Production schema migration and deployment",
+    "Remote CI"
+  ],
+  "warnings": "Existing SQLAlchemy deprecation/ResourceWarning in test logs; no test failures.",
+  "prior_baseline": {
+    "python_passed": 313,
+    "node_passed": 138,
+    "note": "Pre-assurance baseline; superseded by final results below, not cumulative."
+  },
+  "supplementary_checks": [
+    {
+      "suite": "parent-report",
+      "command": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+        "-m",
+        "unittest",
+        "tests.test_reading_study_task_views",
+        "tests.test_parent_web_practice_report",
+        "tests.test_miniprogram_parent_report",
+        "-q"
+      ],
+      "passed": 23,
+      "failed": 0,
+      "returncode": 0,
+      "log": "/private/tmp/reading-study-task-audit-20261209/assurance-parent.log",
+      "note": "Overlaps backend suite; not added to total."
+    }
+  ],
+  "assurance_fixes": [
+    "Article search/page selection reset; input invalidates pending debounce and older responses immediately; recheck current select before publishing.",
+    "Parent native report labels total/submitted/unsubmitted/analysis-only sentences and first-marking score, with submitted filter.",
+    "Teacher lifetime cards and student self-study progress count real submissions, not skip rows.",
+    "Unscorable sentences display saved marks and no automatic score; first-score Task field is NULL until scored, distinct from real zero.",
+    "Mobile summary scrolls the analysis panel into view; explicit accessible names for assignment inputs."
+  ]
+}

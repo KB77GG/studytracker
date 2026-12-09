@@ -221,6 +221,10 @@ def _question_type_report(task, include_items, clean_text):
 
 def web_practice_task_report(task, *, include_items=False, clean_text=str):
     """Return a website report, or None for another task type."""
+    if task.grading_mode == "reading_study":
+        from services.reading_study_task_views import task_report
+
+        return task_report(task, include_items=include_items)
     if task.grading_mode == "writing_practice":
         return _writing_report(task, include_items)
     if task.grading_mode == "question_type_practice":

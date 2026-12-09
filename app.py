@@ -75,6 +75,7 @@ from services.task_assignment_duplicates import (
     staff_task_payload,
     write_repeat_audit,
 )
+from services.reading_study_task_views import manual_change_guard as reading_study_change_guard
 from services.task_workspace import (
     TaskWorkspaceFilters,
     apply_task_filters,
@@ -797,7 +798,12 @@ def _task_resource_binding(
 
 
 def _task_resource_binding_from_task(task: Task) -> tuple[str, str | None, dict]:
-    if task.grading_mode == "question_type_practice":
+    if task.grading_mode == "reading_study":
+        from services.reading_study_task_resources import task_snapshot
+
+        snapshot = task_snapshot(task)
+        return "reading_study", snapshot["passage_id"], snapshot
+    elif task.grading_mode == "question_type_practice":
         from services.question_type_practice import snapshot_from_task
 
         snapshot = snapshot_from_task(task) or {}
@@ -1283,11 +1289,11 @@ def _current_practice_student_profile() -> StudentProfile | None:
     name = (session.get("practice_student_name") or "").strip()
     if not name:
         return None
-    profile = StudentProfile.query.filter_by(full_name=name, is_deleted=False).first()
-    if not profile:
+    matches = StudentProfile.query.filter_by(full_name=name, is_deleted=False).limit(2).all()
+    if not matches:
         session.pop("practice_student_name", None)
         return None
-    return profile
+    return matches[0] if len(matches) == 1 else None
 
 
 def inject_practice_navigation_defaults():
@@ -3095,6 +3101,8 @@ def api_student_timer_start(item_id):
         item = _load_plan_item_for_student(item_id)
     except PermissionError:
         return jsonify({"ok": False, "error": "forbidden"}), 403
+    if blocked := reading_study_change_guard(item):
+        return blocked
     try:
         assert_task_write_allowed(item)
     except TaskDateGateError as error:
@@ -3157,6 +3165,8 @@ def api_student_submit(item_id):
         item = _load_plan_item_for_student(item_id)
     except PermissionError:
         return jsonify({"ok": False, "error": "forbidden"}), 403
+    if blocked := reading_study_change_guard(item):
+        return blocked
     try:
         assert_task_write_allowed(item)
     except TaskDateGateError as error:
@@ -3189,6 +3199,8 @@ def api_student_reset_status(item_id):
         item = _load_plan_item_for_student(item_id)
     except PermissionError:
         return jsonify({"ok": False, "error": "forbidden"}), 403
+    if blocked := reading_study_change_guard(item):
+        return blocked
     try:
         assert_task_write_allowed(item)
     except TaskDateGateError as error:
@@ -3210,6 +3222,8 @@ def api_student_upload_evidence(item_id):
         item = _load_plan_item_for_student(item_id)
     except PermissionError:
         return jsonify({"ok": False, "error": "forbidden"}), 403
+    if blocked := reading_study_change_guard(item):
+        return blocked
     try:
         assert_task_write_allowed(item)
     except TaskDateGateError as error:
@@ -3677,6 +3691,8 @@ def api_review_plan_item(item_id):
     )
     if not can_review_student_submission(current_user, item.plan.student_id):
         return jsonify({"ok": False, "error": "forbidden"}), 403
+    if blocked := reading_study_change_guard(item):
+        return blocked
 
     data = request.get_json(silent=True) or {}
     target_status = data.get("status")
@@ -4386,6 +4402,12 @@ def tasks_page():
 
         enriched_items.append({
             "id": t.id,
+            "grading_mode": t.grading_mode,
+            "reading_study_review_url": (
+                url_for("reading_study_practice.review_page",
+                        student_id=t.plan_item.plan.student_id, task_id=t.id)
+                if t.grading_mode == "reading_study" and t.plan_item and t.plan_item.plan else None
+            ),
             "date": t.date,
             "student_name": t.student_name,
             "category": t.category,
@@ -4692,6 +4714,8 @@ def grading_detail(task_id):
 @role_required(User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT)
 def grading_submit(task_id):
     task = Task.query.get_or_404(task_id)
+    if blocked := reading_study_change_guard(task):
+        return blocked
     
     accuracy = request.form.get("accuracy")
     completion_rate = request.form.get("completion_rate")
@@ -4779,6 +4803,8 @@ def api_task_edit(tid):
         return jsonify({"ok": False, "error": "no_permission"}), 403
 
     data = request.get_json(silent=True) or {}
+    if blocked := reading_study_change_guard(t, data):
+        return blocked
     # 允许的状态
     allowed_status = {"pending", "progress", "submitted", "done"}
 
@@ -4868,6 +4894,11 @@ def review_task_page(tid):
         return redirect(url_for("index"))
     
     task = Task.query.get_or_404(tid)
+    if task.grading_mode == "reading_study" and task.plan_item and task.plan_item.plan:
+        return redirect(url_for(
+            "reading_study_practice.review_page",
+            student_id=task.plan_item.plan.student_id, task_id=task.id,
+        ))
     evidence_photos = []
     if task.evidence_photos:
         try:
@@ -4988,6 +5019,8 @@ def api_review_task(tid):
         return jsonify({"ok": False, "error": "no_permission"}), 403
     
     task = Task.query.get_or_404(tid)
+    if blocked := reading_study_change_guard(task):
+        return blocked
     
     # 1. Handle Image Upload(s) (Annotated) — supports multiple files
     feedback_files = request.files.getlist("feedback_image")
@@ -9245,6 +9278,8 @@ def _practice_task_sort_key(task: Task) -> tuple[int, str, int]:
 
 
 def _practice_task_source_label(task: Task) -> str:
+    if task.grading_mode == "reading_study":
+        return "阅读精读"
     if task.grading_mode == "question_type_practice":
         return "IELTS 题型专项"
     if task.grading_mode == WRITING_TASK_TYPE:
@@ -9292,9 +9327,15 @@ def _practice_role_group(role: str | None) -> str | None:
     return None
 
 
-def _practice_task_payload(task, *, vocabulary_payloads=None) -> dict | None:
+def _practice_task_payload(task, *, vocabulary_payloads=None, profile=None) -> dict | None:
     if vocabulary_payloads and task.id in vocabulary_payloads:
         return vocabulary_payloads[task.id]
+    if task.grading_mode == "reading_study":
+        from services.reading_study_task_views import belongs_to_profile, practice_task_payload
+
+        if profile is None or not belongs_to_profile(task, profile):
+            return None
+        return practice_task_payload(task)
     access = task_date_access(task)
     if task.grading_mode == "question_type_practice":
         from services.question_type_assignments import assignment_url
@@ -9407,6 +9448,7 @@ def api_practice_tasks():
                 Task.listening_exercise_id.isnot(None),
                 Task.reading_test_id.isnot(None),
                 Task.grading_mode == "question_type_practice",
+                Task.grading_mode == "reading_study",
                 Task.grading_mode == WRITING_TASK_TYPE,
                 vocabulary_tasks.vocabulary_task_clause(
                     enabled=app.config.get("PRACTICE_VOCABULARY_WEB_ENABLED", False)
@@ -9452,7 +9494,7 @@ def api_practice_tasks():
             continue
         had_listening_token = task.listening_access_token
         had_reading_token = task.reading_access_token
-        payload = _practice_task_payload(task, vocabulary_payloads=vocabulary_payloads)
+        payload = _practice_task_payload(task, vocabulary_payloads=vocabulary_payloads, profile=profile)
         if not payload:
             continue
         payload["assigned_by_role"] = creator_roles.get(task.created_by) or ""

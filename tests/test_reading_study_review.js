@@ -97,13 +97,15 @@ test("all teacher text and identifiers are escaped", () => {
   assert.doesNotMatch(html, /data-review-student="<script>/);
 });
 
-test("passage summary includes skipped progress and only verifiable group rates", () => {
+test("passage summary separates submissions from skipped sentences and uses verifiable group rates", () => {
   const html = review.renderPassages([{
     passage_id: "p1", title: "Title", test_id: "test1", sentence_count: 10,
     submitted: 3, skipped: 2, first_average: 65, saved_count: 4,
     groups: { trunk: { required: 2, rate: 75 }, clause: { required: 0, rate: null } }
   }], { groups: { trunk: "主干", clause: "从句" } });
-  assert.match(html, /已完成 5\/10 句/);
+  assert.match(html, /已提交 3\/10 句/);
+  assert.match(html, /仅看解析 2 句 · 不计完成/);
+  assert.doesNotMatch(html, /已完成 5\/10/);
   assert.match(html, /首次平均 65 分/);
   assert.match(html, /主干 75%/);
   assert.doesNotMatch(html, /从句/);
@@ -160,4 +162,53 @@ test("a late passage response cannot reveal the previous student's detail", asyn
   await oldPassage;
   assert.equal(document.querySelector("#reviewTitle").textContent, "Second · 精读记录");
   assert.doesNotMatch(document.querySelector("#reviewBody").innerHTML, /Private old detail/);
+});
+
+test("teacher task cards separate each assignment and do not count skipped sentences", () => {
+  const html = review.renderTasks([{ id: 42, date: "2026-12-10", title: "<Assigned>",
+    total_count: 8, submitted_count: 3, skipped_count: 2, status_label: "进行中" }]);
+  assert.match(html, /data-review-task="42"/);
+  assert.match(html, /逐句提交 3\/8 句/);
+  assert.match(html, /仅看解析 2 句 · 不计完成/);
+  assert.match(html, /&lt;Assigned&gt;/);
+});
+
+test("teacher chooses an assignment to load its task-scoped detail", async () => {
+  const document = documentFixture();
+  const urls = [];
+  const fetch = async (url) => {
+    urls.push(url);
+    const data = url.endsWith("/students") ? { students: [] }
+      : url.includes("/tasks/") ? { student: { id: 1, name: "Synthetic" }, passage: { title: "Frozen" },
+        task: { date: "2026-12-10", submitted_count: 1, total_count: 8 }, sentences: [], saved: [] }
+      : { student: { id: 1, name: "Synthetic" }, passages: [], tasks: [] };
+    return { ok: true, json: async () => data };
+  };
+  const controller = review.init(document, fetch, { marking: { labels } });
+  await controller.ready;
+  await controller.selectStudent(1);
+  await controller.selectPassage(null, 42);
+  assert.equal(urls.at(-1), "/api/reading-study/review/students/1/tasks/42");
+  assert.match(document.querySelector("#reviewSubtitle").textContent, /本次任务已提交 1\/8/);
+});
+
+test("task review deep link selects only a visible student's own assignment", async () => {
+  const document = documentFixture();
+  const urls = [];
+  const fetch = async (url) => {
+    urls.push(url);
+    let data;
+    if (url.endsWith("/students")) data = { students: [{ id: 1, name: "First" }, { id: 2, name: "Second" }] };
+    else if (url.includes("/tasks/")) data = { student: { id: 2, name: "Second" }, passage: { title: "Chosen task" },
+      task: { date: "2026-12-10", submitted_count: 0, total_count: 2 }, sentences: [], saved: [] };
+    else data = { student: { id: 2, name: "Second" }, passages: [], tasks: [{ id: 42, total_count: 2 }] };
+    return { ok: true, json: async () => data };
+  };
+  const controller = review.init(document, fetch, { marking: { labels }, studentId: 2, taskId: 42 });
+  await controller.ready;
+  assert.equal(urls.at(-1), "/api/reading-study/review/students/2/tasks/42");
+  assert.match(document.querySelector("#reviewTitle").textContent, /Chosen task/);
+  const other = review.init(documentFixture(), fetch, { marking: { labels }, studentId: 999, taskId: 43 });
+  await other.ready;
+  assert.ok(!urls.some((url) => url.includes("/tasks/43")));
 });

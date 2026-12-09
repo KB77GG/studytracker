@@ -362,13 +362,11 @@ class ReadOnlyApiTest(_ApiTestBase):
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(resp.headers["Location"], "/reading/test/no_such_test")
 
-    def test_unpublished_analysis_returns_with_task_and_navigation_context(self):
+    def test_unpublished_analysis_returns_with_navigation_context(self):
         row = ReadingPassageAnalysis.query.filter_by(test_id=MINI_TEST_ID).one()
         row.status = "draft"
         db.session.commit()
         context = {
-            "task_id": "19",
-            "token": "synthetic-token",
             "passage": "2",
             "history_attempt": "7",
             "practice_return": "/practice#practiceAssignedTasks",
@@ -382,6 +380,18 @@ class ReadOnlyApiTest(_ApiTestBase):
         self.assertEqual(target.path, f"/reading/test/{MINI_TEST_ID}")
         self.assertEqual(parse_qs(target.query), {key: [value] for key, value in context.items()})
         self.assertEqual(row.status, "draft")
+
+    def test_invalid_task_never_falls_back_to_normal_reading(self):
+        row = ReadingPassageAnalysis.query.filter_by(test_id=MINI_TEST_ID).one()
+        row.status = "draft"
+        db.session.commit()
+        resp = self.client.get(
+            f"/reading/study/{MINI_TEST_ID}",
+            query_string={"task_id": "19", "token": "synthetic-token"},
+        )
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.get_json()["error"], "task_not_found")
+        self.assertNotIn("Location", resp.headers)
 
     def test_missing_analysis_never_redirects_to_caller_destination(self):
         resp = self.client.get(

@@ -142,6 +142,9 @@ def resource_identity_from_payload(payload: dict[str, Any] | None) -> dict[str, 
     payload = payload or {}
     source = _text(payload.get("source") or payload.get("task_source")).lower()
     grading_mode = _text(payload.get("grading_mode")).lower()
+    if source == "reading_study" or grading_mode == "reading_study":
+        passage_id = _text(payload.get("passage_id"))
+        return _identity(kind="reading_study", base=(passage_id,), label=f"阅读精读 {passage_id}")
     if source in {"question_type", "question-type", "question_type_practice"} or grading_mode == "question_type_practice":
         return _question_type_identity(payload)
 
@@ -238,6 +241,14 @@ def resource_identity_from_payload(payload: dict[str, Any] | None) -> dict[str, 
 
 
 def resource_identity_from_task(task: Task) -> dict[str, Any]:
+    if task.grading_mode == "reading_study":
+        snapshot = _json(task.question_ids) or {}
+        return resource_identity_from_payload(
+            {
+                "source": "reading_study",
+                "passage_id": snapshot.get("passage_id") if isinstance(snapshot, dict) else None,
+            }
+        )
     if task.grading_mode == "question_type_practice":
         snapshot = _json(task.question_ids) or {}
         return _question_type_identity(snapshot if isinstance(snapshot, dict) else {})

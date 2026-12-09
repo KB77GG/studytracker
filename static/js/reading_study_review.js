@@ -59,7 +59,8 @@
         <span class="eyebrow">${escapeHtml(passage.test_id)}</span>
         <strong class="review-passage-title">${escapeHtml(passage.title || passage.passage_id)}</strong>
         <span class="review-metrics">
-          <span>已完成 ${count(passage.submitted) + count(passage.skipped)}/${count(passage.sentence_count)} 句</span>
+          <span>已提交 ${count(passage.submitted)}/${count(passage.sentence_count)} 句</span>
+          <span>仅看解析 ${count(passage.skipped)} 句 · 不计完成</span>
           <span>首次平均 ${escapeHtml(scoreText(passage.first_average))}</span>
           <span>积累 ${count(passage.saved_count)} 条</span>
         </span>
@@ -71,6 +72,18 @@
   function hasLatestResult(attempt) {
     return Boolean(attempt?.first_result && attempt?.result
       && JSON.stringify(attempt.first_result) !== JSON.stringify(attempt.result));
+  }
+
+  function renderTasks(tasks) {
+    if (!tasks.length) return "";
+    return `<section><h3>按布置任务查看</h3><div class="review-passage-grid">${tasks.map((task) => `
+      <button class="module review-passage" type="button" data-review-task="${escapeHtml(task.id)}">
+        <span class="eyebrow">${escapeHtml(task.date || "")} · ${escapeHtml(task.status_label || "")}</span>
+        <strong class="review-passage-title">${escapeHtml(task.title || "阅读精读")}</strong>
+        <span class="review-metrics"><span>逐句提交 ${count(task.submitted_count)}/${count(task.total_count)} 句</span>
+          <span>仅看解析 ${count(task.skipped_count)} 句 · 不计完成</span></span>
+        <span class="review-student-meta">查看本次任务记录 →</span>
+      </button>`).join("")}</div></section><h3>按文章查看累计记录</h3>`;
   }
 
   function renderSaved(saved) {
@@ -113,7 +126,8 @@
     if (!$("#reviewBody")) return;
     const labels = config.marking?.labels || [];
     let students = [];
-    let studentId = null;
+    let studentId = config.studentId == null ? null : String(config.studentId);
+    let initialTaskId = config.taskId;
     let summary = null;
     let detail = null;
     let requestVersion = 0;
@@ -142,7 +156,8 @@
       detail = null;
       $("#reviewTitle").textContent = `${summary.student.name} · 精读记录`;
       $("#reviewSubtitle").textContent = "首次正确率按可核对项汇总；先看答案的句子会单独标记。";
-      $("#reviewBody").innerHTML = renderPassages(summary.passages || [], config.marking || {});
+      $("#reviewBody").innerHTML = renderTasks(summary.tasks || [])
+        + renderPassages(summary.passages || [], config.marking || {});
     }
 
     async function selectStudent(id) {
@@ -164,21 +179,24 @@
       }
     }
 
-    async function selectPassage(passageId) {
+    async function selectPassage(passageId, taskId = null) {
       const version = ++requestVersion;
       const id = studentId;
       detail = null;
       $("#reviewBody").innerHTML = '<div class="loading">正在加载逐句记录…</div>';
       try {
-        const data = await fetchJson(`/api/reading-study/review/students/${encodeURIComponent(id)}/passages/${encodeURIComponent(passageId)}`);
+        const target = taskId == null ? `passages/${encodeURIComponent(passageId)}` : `tasks/${encodeURIComponent(taskId)}`;
+        const data = await fetchJson(`/api/reading-study/review/students/${encodeURIComponent(id)}/${target}`);
         if (version !== requestVersion) return;
         detail = data;
         $("#reviewTitle").textContent = `${data.student.name} · ${data.passage.title || data.passage.passage_title || passageId}`;
-        $("#reviewSubtitle").textContent = data.passage.test_id || "";
+        $("#reviewSubtitle").textContent = data.task
+          ? `${data.task.date} · 本次任务已提交 ${count(data.task.submitted_count)}/${count(data.task.total_count)} 句；看解析或跳过不计完成。`
+          : data.passage.test_id || "";
         $("#reviewBody").innerHTML = `<div class="review-actions"><button class="passage-tab" type="button" data-review-back>← 返回篇章列表</button></div>
           ${renderSentences(data.sentences || [], labels)}${renderSaved(data.saved || [])}`;
       } catch (error) {
-        if (version === requestVersion) showError(error, () => selectPassage(passageId));
+        if (version === requestVersion) showError(error, () => selectPassage(passageId, taskId));
       }
     }
 
@@ -199,7 +217,16 @@
         const selected = students.find((student) => String(student.id) === studentId) || students[0];
         studentId = selected ? String(selected.id) : null;
         renderStudentList();
-        if (selected) await selectStudent(selected.id);
+        if (selected) {
+          await selectStudent(selected.id);
+          if (initialTaskId && studentId === String(config.studentId)
+              && String(summary?.student?.id) === studentId
+              && summary?.tasks?.some((task) => String(task.id) === String(initialTaskId))) {
+            const taskId = initialTaskId;
+            initialTaskId = null;
+            await selectPassage(null, taskId);
+          }
+        }
       } catch (error) {
         if (version !== listVersion) return;
         $("#reviewStudents").innerHTML = '<div class="loading">学生列表加载失败。</div>';
@@ -214,6 +241,8 @@
       if (button) selectStudent(button.dataset.reviewStudent);
     });
     $("#reviewBody").addEventListener("click", (event) => {
+      const task = event.target.closest("[data-review-task]");
+      if (task) return void selectPassage(null, task.dataset.reviewTask);
       const passage = event.target.closest("[data-review-passage]");
       if (passage) return void selectPassage(passage.dataset.reviewPassage);
       if (event.target.closest("[data-review-back]") && summary) return showSummary();
@@ -233,5 +262,5 @@
     return { ready: loadStudents(), selectStudent, selectPassage, loadStudents };
   }
 
-  return { init, renderStudents, renderPassages, renderSentences, renderSaved, hasLatestResult };
+  return { init, renderStudents, renderPassages, renderTasks, renderSentences, renderSaved, hasLatestResult };
 });

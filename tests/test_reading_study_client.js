@@ -10,6 +10,8 @@ const clientSource = fs.readFileSync(path.join(__dirname, "../static/js/reading_
 const source = clientSource.replace(/\n  init\(\);\n\}\)\(\);\s*$/, `
   window.testClient = {
     toggleExpression, submit, selectSentence, renderSummary, showDirectAnalysis,
+    loadPassage, saveDraft, draftKey, syncTask,
+    getTask() { return taskState; }, getMode() { return mode; },
     setMode(value) { mode = value; },
     setState(value) { state = value; passageId = value.passage.passage_id; sentenceIndex = 0;
       marks = [{ label: "subject", start: 0, end: 0 }]; editing = true; },
@@ -25,7 +27,7 @@ function button() {
     setAttribute() {}, style: { setProperty() {} }, classes };
 }
 
-function fixture(fetch) {
+function fixture(fetch, task = null, mobile = false) {
   const nodes = new Map();
   let liveButtons = [];
   const document = {
@@ -33,7 +35,7 @@ function fixture(fetch) {
       if (selector === "#saveLookup") return null;
       if (!nodes.has(selector)) nodes.set(selector, {
         innerHTML: "", textContent: "", hidden: false, disabled: false,
-        scrollTo() {}, scrollIntoView() {}, addEventListener() {}
+        scrollTo() {}, scrollIntoView() { this.scrolledIntoView = true; }, addEventListener() {}
       });
       return nodes.get(selector);
     },
@@ -43,14 +45,14 @@ function fixture(fetch) {
     addEventListener() {}
   };
   const window = { ReadingStudyMarking: marking, confirm: () => true,
-    READING_STUDY_CONFIG: { sourceKind: "reading_test", passages: [], marking: {
+    READING_STUDY_CONFIG: { sourceKind: "reading_test", passages: [], task, taskToken: task ? "task-secret" : "", marking: {
       labels: [{ key: "subject", zh: "主语", group: "trunk" }], groups: { trunk: "主干" }
     } } };
-  const storage = new Map();
+  const storage = new Map([["rs-mode", task ? "read" : "practice"]]);
   vm.runInNewContext(source, { window, document, fetch, URLSearchParams,
     localStorage: { getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.delete(key) },
-    matchMedia: () => ({ matches: false }) });
+    matchMedia: () => ({ matches: mobile }) });
   const item = { text: "Birds", meaning_zh: "鸟" };
   const state = {
     passage: { passage_id: "p1", sentences: [
@@ -64,7 +66,7 @@ function fixture(fetch) {
     savedTexts: new Set(), savingExpressions: new Set()
   };
   window.testClient.setState(state);
-  return { client: window.testClient, state, item, document,
+  return { client: window.testClient, state, item, document, storage,
     setLiveButtons(buttons) { liveButtons = buttons; } };
 }
 
@@ -462,4 +464,128 @@ test("a late skip response never replaces a newer submitted result for the same 
   assert.equal(latest.score, 100);
   assert.equal(latest.first_result, result);
   assert.match(analysisHtml(page), /本句得分 100/);
+});
+
+const taskFixture = (extra = {}) => ({ id: 42, title: "Assigned passage", date: "2026-12-10",
+  total_count: 2, submitted_count: 0, skipped_count: 0, can_write: true, ...extra });
+
+test("task progress meter counts only submitted sentences and reflects completed read-only state", () => {
+  const page = fixture(async () => response({}), taskFixture());
+  page.client.syncTask(taskFixture({ submitted_count: 1, skipped_count: 1 }));
+  const meter = page.document.querySelector("#taskProgressBar");
+  assert.equal(meter.max, 2);
+  assert.equal(meter.value, 1, "looking at the other sentence does not fill the progress meter");
+  assert.match(page.document.querySelector("#taskProgress").textContent, /1\/2/);
+  page.client.syncTask(taskFixture({ submitted_count: 2, can_write: false, status_label: "已完成" }));
+  assert.equal(meter.value, 2);
+  assert.equal(page.document.querySelector("#taskStateLabel").textContent, "已完成");
+  page.client.syncTask(taskFixture({ submitted_count: 1 }));
+  assert.equal(meter.value, 2, "an old response cannot rewind confirmed completion");
+});
+
+test("assigned study starts in practice mode and isolates drafts from lifelong study", () => {
+  const page = fixture(async () => response({}), taskFixture());
+  assert.equal(page.client.getMode(), "practice");
+  page.client.saveDraft();
+  assert.equal(page.client.draftKey(), "rs-task-draft:42:p1:s1");
+  assert.equal(page.storage.has("rs-draft:p1:s1"), false);
+});
+
+test("assigned passage and progress requests keep task identity on all reads", async () => {
+  const urls = [];
+  let page;
+  page = fixture(async (url) => {
+    urls.push(url);
+    if (url.includes("/passage/")) return response(page.state.passage);
+    if (url.includes("/attempts?")) return response({ student: { id: 3 }, attempts: [], task: taskFixture() });
+    return response({ saved: [], items: [] });
+  }, taskFixture());
+  await page.client.loadPassage("p1");
+  assert.equal(urls.length, 3);
+  for (const url of urls) {
+    assert.match(url, /task_id=42/);
+    assert.match(url, /token=task-secret/);
+  }
+  assert.equal(page.client.getState().student.id, 3);
+});
+
+test("skip is sent with task identity but never advances submitted progress", async () => {
+  let body;
+  const page = fixture(async (_url, options) => {
+    body = JSON.parse(options.body);
+    return response({ saved: true, attempt: skippedAttempt(), task: taskFixture({ skipped_count: 1 }) });
+  }, taskFixture());
+  await page.client.submit("skip");
+  assert.equal(body.task_id, 42);
+  assert.equal(body.token, "task-secret");
+  assert.equal(page.client.getTask().submitted_count, 0);
+  assert.match(page.document.querySelector("#toolbarNote").textContent, /已提交 0\/2/);
+});
+
+test("last submission makes the task read-only and late responses cannot undo completion", async () => {
+  let requests = 0;
+  const page = fixture(async (_url, options) => {
+    requests++;
+    assert.equal(JSON.parse(options.body).task_id, 42);
+    const result = { summary: { score: 0, groups: {} }, marks: [] };
+    return response({ saved: true, result, attempt: { sentence_id: "s1", status: "submitted",
+      attempt_count: 1, first_score: 0, score: 0, result },
+      task: taskFixture({ submitted_count: 2, can_write: false, completed: true }) });
+  }, taskFixture({ submitted_count: 1 }));
+  await page.client.submit("submit");
+  page.client.syncTask(taskFixture({ skipped_count: 1 }));
+  await page.client.submit("submit");
+  assert.equal(requests, 1);
+  assert.equal(page.client.getTask().submitted_count, 2);
+  assert.match(page.document.querySelector("#taskRequirement").textContent, /本次任务已完成/);
+  assert.doesNotMatch(analysisHtml(page), /data-action="redo"/);
+});
+
+test("cutoff rejection freezes editing and preserves the student's draft", async () => {
+  const page = fixture(async () => ({ ok: false, status: 409, json: async () => ({
+    message: "任务已截止", task: taskFixture({ can_write: false })
+  }) }), taskFixture());
+  page.client.saveDraft();
+  await page.client.submit("submit");
+  assert.equal(page.client.getTask().can_write, false);
+  assert.equal(page.storage.has("rs-task-draft:42:p1:s1"), true);
+  assert.match(page.document.querySelector("#pageNotice").textContent, /任务已截止/);
+  assert.doesNotMatch(analysisHtml(page), /data-action="redo"/);
+});
+
+test("assigned expression saves and refreshes carry the task token", async () => {
+  const requests = [];
+  const page = fixture(async (url, options) => {
+    requests.push({ url, body: options.body && JSON.parse(options.body) });
+    return options.method === "POST" ? response({ saved: true }) : savedItems();
+  }, taskFixture());
+  await page.client.toggleExpression(page.item, button());
+  assert.equal(requests[0].body.task_id, 42);
+  assert.equal(requests[0].body.token, "task-secret");
+  assert.match(requests[1].url, /task_id=42&token=task-secret/);
+});
+
+test("self-study progress never labels skipped sentences as completed submissions", async () => {
+  const page = fixture(async () => response({ saved: true, attempt: skippedAttempt() }));
+  await page.client.submit("skip");
+  assert.match(page.document.querySelector("#toolbarNote").textContent, /已提交 0\/2 句/);
+  page.client.renderSummary();
+  const html = analysisHtml(page);
+  assert.match(html, /已提交 0\/2/);
+  assert.match(html, /仅看解析 1 句（不计完成）/);
+  assert.doesNotMatch(html, /已完成 1\/2/);
+});
+
+test("a fully submitted unscored passage explains saved results instead of asking for submission", () => {
+  const page = fixture(async () => response({}), taskFixture({submitted_count:2,can_write:false}), true);
+  for (const id of ['s1','s2']) page.state.attempts.set(id, { sentence_id:id, attempt_count:1,
+    first_score:null, first_result:{summary:{score:null,groups:{}}}, status:'submitted' });
+  page.client.renderSummary();
+  const html = analysisHtml(page);
+  assert.match(html, /暂无自动分数/);
+  assert.match(html, /已保存逐句标注/);
+  assert.match(html, /提交仍计入完成/);
+  assert.doesNotMatch(html, /提交标注后，这里/);
+  assert.doesNotMatch(html, /回看得分最低/);
+  assert.equal(page.document.querySelector('.analysis-panel').scrolledIntoView, true);
 });

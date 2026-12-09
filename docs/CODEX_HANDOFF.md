@@ -1,5 +1,26 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-09 — 独立精读界面统一与阅读题库入口，已获上线授权（发布中）
+
+- 用户明确要求作答页面参考网页版背单词、助教入口放进阅读题库，完成后部署。该新授权覆盖本次commit/push/备份/新增任务表/后端网页部署；此前“待授权”是历史状态。
+- 实施树 `/private/tmp/studytracker-reading-study-tasks-20261209` / `codex/reading-study-tasks-20261209`，业务基线HEAD `64548f84140ac033e3328ef628b42a929b5781c7`。保留此前36M/19U，新增设计/发布验证均属于本功能；原资料树 `/Users/zhouxin/Desktop/studytracker` / `main@6ded77d24586327ad94e151e172ae4811b4a2eed` 原8M/27U保留，仅增量交接，不作部署源。
+- 学生页沿用 `practice_vocabulary.css` 暖灰/纸白/深青色、系统UI与阅读字体、18px卡片、紧凑返回导航和细进度条，作用域rs-study不改教师review。任务与每日跟进均改为“阅读题库 → 阅读做题 / 精读逐句”，按篇ready目录与reading_study后端契约不变。
+- 1280/390合成浏览器验证标注50分/1/2、对照/总结、真实50句语料完成无自动分数、任务页二级入口实际发布及跟进二级目录历史；无横溢/console error。最终自动化记录见实施树 `docs/reviews/reading-study-tasks-20261209/release-validation.json`；迁移/核验工具独立标准库，不导入生产app/config/重模型。
+- 发布前只读核生产 `2f49e21aacbdf4613c916fd31d4d215beb46f65b`、tracked clean、active/running/NRestarts0、旧planner timer disabled；新增任务表不存在，尚未迁移。先分支CI通过，再私有在线备份+只建新表，之后推main触发部署、核SHA/HTTP/schema/5002单worker-gthread6。发布结果由后续本节更新，不能把本条准备状态当已部署。
+- 本机一次性03:15 heartbeat仍ACTIVE、12/10 COUNT1；pmset只读核AC电源sleep=0，不必亮屏，保持整机开机联网且app运行。不修改调度/23人范围/提前布置。官方运行要求：<https://learn.chatgpt.com/docs/automations?surface=app>。
+- 小程序固定发布源 `/Users/zhouxin/Desktop/studytracker-release` / `codex/miniprogram-release@d03a2749eb99cde041cdae18305b624956d46e90`，此前76M/38U；七文件补丁不能直接套用，正做保留旧功能的增量移植。官方CLI只读islogin被service port disabled拦截，未开启安全设置、未取得登录/上传/提审/发布状态；不得将服务器上的源码部署视为微信发版。
+
+## 2026-12-09 — 独立精读任务本机完成；待明确发布授权
+
+- **本轮授权与规则**：用户要求精读像精听一样可独立布置，并确认“全篇每句独立提交后完成；直接看解析或跳过不算”。已实现有效标注逐句提交累计、不设分数门槛；skip本身不计完成，随后实际提交可完成，首次看解析标记保留。此授权包含开发/本机验证，不包含commit/push/deploy/生产schema写入或微信发布。
+- **实现位置**：`/private/tmp/studytracker-reading-study-tasks-20261209`，`codex/reading-study-tasks-20261209`，基线与HEAD均`64548f84140ac033e3328ef628b42a929b5781c7`。开工clean，本轮新增/修改均未提交、无暂存。产品代码只在该独立树；不能在旧main资料树直接部署。本轮进入时既有33M/18顶层U，收尾36M/19顶层U、0staged；既有业务实现保留，原树只更新交接。精确路径和脏状态见该树 `docs/reviews/reading-study-tasks-20261209/worktree-state.json`。
+- **已完成**：老师/tasks独立精读文章选择、followup目录/补做、正式预检发布/去重/冻结快照；学生网页及小程序现有webview入口；任务专属逐句attempt、原子Task/PlanItem完成同步、3点截止、首次/最近/先看答案记录；老师按任务查看与家长摘要。新任务不复用自主或旧任务进度，补做保留旧成绩且完整新任务从零开始。老师详情隐藏手工状态/计时/评分，旧通用写接口拒绝伪造完成。同名学生按profile ID隔离token；无关联的布置人只可看自己任务，不读自主历史或全局收藏。
+- **追问后的独立复查（本轮）**：修复搜索/翻页残留旧文章及输入防抖/旧响应窗口；家长页按总句数/已提交/未提交/仅看解析展示，首分用“分”；教师累计卡片和自主进度不计skip；无可自动评分的句子仍可完成并显示已保存标注，Task首分为NULL而非0，真实0分保留；手机总结自动滚至结果。新增`tests/test_reading_study_parent_client.js`已接CI。1280/390浏览器、真实50句语料＋合成身份验证；最终教师详情“暂无自动分数”、搜索输入即时清空禁发均实际复验。微信真机/生产仍未验收。
+- **模型/兼容**：新增`models_reading_study_tasks.py`、`services/reading_study_task_resources.py`、`services/reading_study_tasks.py`、`services/reading_study_task_views.py`、`api/reading_study_assignment.py`、独立老师选题JS/CSS与相关测试。`grading_mode=reading_study`、`reading_test_id=NULL`、PlanItem独立资源与双token；普通阅读和自主精读保留。新增标准库迁移`scripts/create_reading_study_task_table.py --database <已确认数据库路径>`，仅加表/索引、支持dry-run、幂等；生产未执行。`app.py`与`api/miniprogram.py`只做薄入口/保护调用。
+- **最终验证**：314项Python（后端292＋私有真实app/相关列表22）及146项Node全部通过；另家长报告专项23/23通过（有重叠不累计）；目标Ruff、Python编译、JS语法、`git diff --check`通过。精确完整命令与结果在实施树`docs/reviews/reading-study-tasks-20261209/validation.json`，说明在同目录README；原始合成日志在`/private/tmp/reading-study-task-audit-20261209/`。真实app用`docs/reviews/practice-web-batch1-20261126/run_tests.py`注入临时SQLite、不加载.env/app.db、network calls=0。浏览器私有合成库验证0/2→1/2、看解析仍1/2、0分提交后2/2只读，老师看首次50/0与先看答案标记，console error0；临时服务已停止。最终老师详情/搜索修正已实际浏览器复验，console error0，viewport已复原、临时页和服务关闭。CI配置已接，但未跑远端CI。
+- **发布/外部状态**：本轮未commit、push、deploy、生产DB写入或真实任务发布；小程序7个入口/家长报告源码文件已改但未上传/提审/发布，也未做微信开发者工具/真机验收。最后已核实生产仍为自主精读业务`2f49e21aacbdf4613c916fd31d4d215beb46f65b`，不能把本机功能说成已上线。本轮未新核服务器服务状态，不覆盖此前部署验收。实际可用性须授权后分别发布后端/网页和小程序。
+- **原资料树与交接**：`/Users/zhouxin/Desktop/studytracker`仍是旧main@`6ded77d24586327ad94e151e172ae4811b4a2eed`（behind239），原8M/27顶层U/0staged保留；本轮只增量两交接及原有U目录下的`docs/requirements/followup-overnight-once-20261210.md`。原6个非交接修改文件和其余资料未覆盖。该执行说明新增“本机已实现但未发布”能力边界；03:15一次性调度本身及23人范围/业务授权不变，未提前布置学生任务。全部新成果仅本机可见，同macOS账号切换可读，另一电脑尚不能获取。
+- **下一步/阻塞**：开发及本机验收完成，等待本次commit/push/deploy/schema迁移明确授权。授权后在实施树fetch核main变化，按README先私有备份/确认DB、标准库迁移、提交推送/CI/部署并核5002单worker-gthread6；小程序独立上传/人工提审发布。生产有新task前后都不得代真实学生答题。凌晨执行者按当时线上能力办事，不拿本机新模块写生产、不自动增加已同意科目数量。无其他实现阻塞。
 
 ## 2026-12-09 — Reading Study 精读模式已发布并完成线上验证
 

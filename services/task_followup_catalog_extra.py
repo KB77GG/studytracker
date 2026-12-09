@@ -17,7 +17,7 @@ from models import MaterialBank, Question, SpeakingBook, SpeakingPhrase, db
 from services.practice_library_offline import load_offline_test_ids
 from services.writing_assignments import catalog_options as writing_catalog_options
 
-EXTRA_KINDS = frozenset({"writing", "material", "speaking", "listening_jijing"})
+EXTRA_KINDS = frozenset({"writing", "material", "speaking", "listening_jijing", "reading_study"})
 
 
 def _row(identifier, label, form, minutes=20, **metadata):
@@ -140,6 +140,10 @@ def _listening_jijing(root):
 
 def catalog_items(kind, root):
     """Return full safe picker rows and extras for an existing manual kind."""
+    if kind == "reading_study":
+        from services.reading_study_task_resources import catalog
+
+        return catalog(), {}
     if kind == "listening_jijing":
         return _listening_jijing(root), {}
     if kind not in EXTRA_KINDS:

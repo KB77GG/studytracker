@@ -18,7 +18,7 @@
   var MAKEUP_REPEAT_REASON = '确认补做曾完成的内容（每日跟进表格）';
   var TONES = { done: 'done', partial: 'partial', open: 'partial', makeup: 'todo', redone: 'none' };
   var KINDS = [
-    ['reading_passage', '阅读（单篇 Passage）'],
+    ['reading_passage', '阅读题库'],
     ['listening_test', '听力（剑桥 / 九分达人，整套或 Section）'],
     ['intensive', '精听（剑桥 / 九分达人）'],
     ['exam_sprint_reading', '7天热榜 · 阅读'],
@@ -278,7 +278,13 @@
     // ---- picker (inside the shared drawer dialog) ----
     function openPicker(plan, kind) {
       var type = h('select', { className: 'fu-input' }, KINDS.map(function (k) { return h('option', { value: k[0], text: k[1] }); }));
-      type.value = kind;
+      type.value = kind === 'reading_study' ? 'reading_passage' : kind;
+      var readingMode = h('select', { className: 'fu-input', 'aria-label': '阅读练习类型' }, [
+        h('option', { value: 'reading_passage', text: '阅读做题（单篇 Passage）' }),
+        h('option', { value: 'reading_study', text: '精读逐句' }),
+      ]);
+      readingMode.value = kind === 'reading_study' ? 'reading_study' : 'reading_passage';
+      var readingModes = h('label', { className: 'tp-field' }, ['阅读练习类型', readingMode]);
       var body = h('div', { className: 'fu-picker' });
       var timer = null, revision = 0;
       function add(form, title, minutes, repeat) {
@@ -303,7 +309,7 @@
       }
       function drawCatalog() {
         body.textContent = '';
-        var current = type.value;
+        var current = type.value === 'reading_passage' ? readingMode.value : type.value;
         var search = h('input', { type: 'search', className: 'fu-input', 'aria-label': '搜索练习', placeholder: '输入书名、Test 编号或关键词，如九分达人', autocomplete: 'off' });
         var results = h('ul', { className: 'fu-pick' });
         var info = h('small', { className: 'fu-muted', role: 'status' });
@@ -392,10 +398,12 @@
       function draw() {
         ++revision;
         win.clearTimeout(timer);
+        readingModes.hidden = type.value !== 'reading_passage';
         if (type.value === 'custom') drawCustom(); else drawCatalog();
       }
       type.addEventListener('change', draw);
-      ctx.drawer('给 ' + plan.name + ' 加内容（' + state.date.slice(5) + '）', [h('label', { className: 'tp-field' }, ['类型', type]), body]);
+      readingMode.addEventListener('change', draw);
+      ctx.drawer('给 ' + plan.name + ' 加内容（' + state.date.slice(5) + '）', [h('label', { className: 'tp-field' }, ['类型', type]), readingModes, body]);
       draw();
     }
 

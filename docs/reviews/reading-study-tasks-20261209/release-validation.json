@@ -1,0 +1,109 @@
+{
+  "working_directory": "/private/tmp/studytracker-reading-study-tasks-20261209",
+  "results": [
+    {
+      "suite": "backend",
+      "command": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+        "-m",
+        "unittest",
+        "tests.test_reading_study",
+        "tests.test_reading_study_scoring",
+        "tests.test_reading_study_practice",
+        "tests.test_reading_study_tasks",
+        "tests.test_reading_study_task_resources",
+        "tests.test_reading_study_assignment",
+        "tests.test_reading_study_task_views",
+        "tests.test_reading_study_legacy_guards",
+        "tests.test_followup_assign",
+        "tests.test_followup_catalog_extra",
+        "tests.test_followup_catalog",
+        "tests.test_followup",
+        "tests.test_task_assignment_deduplication",
+        "tests.test_task_assignment_history",
+        "tests.test_task_daily_desk",
+        "tests.test_task_daily_conflicts",
+        "tests.test_task_daily_history",
+        "tests.test_miniprogram_teacher_intensive",
+        "tests.test_miniprogram_task_visibility",
+        "tests.test_parent_web_practice_report",
+        "tests.test_miniprogram_web_practice",
+        "-q"
+      ],
+      "returncode": 0,
+      "seconds": 41.855,
+      "log": "/private/tmp/reading-study-task-audit-20261209/release-backend.log",
+      "passed": 292,
+      "failed": 0
+    },
+    {
+      "suite": "node",
+      "command": [
+        "node",
+        "--test",
+        "tests/test_reading_study_marking.js",
+        "tests/test_reading_study_client.js",
+        "tests/test_reading_study_review.js",
+        "tests/test_reading_study_entry.js",
+        "tests/test_practice_modes.js",
+        "tests/test_reading_study_assignment_client.js",
+        "tests/test_reading_study_miniprogram_client.js",
+        "tests/test_followup_assign_client.js",
+        "tests/test_followup_client.js",
+        "tests/test_task_daily_client.js",
+        "tests/test_practice_task_lists.js",
+        "tests/test_tasks_workspace_structure.js",
+        "tests/test_reading_study_parent_client.js"
+      ],
+      "returncode": 0,
+      "seconds": 0.258,
+      "log": "/private/tmp/reading-study-task-audit-20261209/release-node.log",
+      "passed": 151,
+      "failed": 0
+    },
+    {
+      "suite": "real-app",
+      "command": [
+        "/Users/zhouxin/Desktop/studytracker/.venv/bin/python",
+        "docs/reviews/practice-web-batch1-20261126/run_tests.py",
+        "tests.test_reading_study_app",
+        "tests.test_reading_study_tasks_app",
+        "tests.test_reading_study_task_ownership",
+        "tests.test_practice_vocabulary_task_list"
+      ],
+      "returncode": 0,
+      "passed": 22,
+      "failed": 0,
+      "log": "/private/tmp/reading-study-task-audit-20261209/release-real-app.log",
+      "private_database": true,
+      "network_calls": 0,
+      "seconds": 2.845
+    }
+  ],
+  "note": "Final results: 314 Python and 151 Node passed. Real-app rerun after updating old mode-label expectation; release tool fixtures 7/7 also passed.",
+  "browser": {
+    "local_temporary_database": true,
+    "synthetic_identities_only": true,
+    "viewports": [
+      [
+        1280,
+        900
+      ],
+      [
+        390,
+        844
+      ]
+    ],
+    "checks": [
+      "Vocabulary design palette/header/cards and progress adapted; no horizontal overflow",
+      "Valid marking yields 1/2 and 50 points with reference comparison",
+      "50-sentence completed/null-score summary remains clear and scrolls into view",
+      "Task drawer has reading parent and practice/study children, no standalone reading_study source radio",
+      "Real UI publication from reading/study mode creates new synthetic independent task",
+      "Followup reading parent/study child shows ready catalog and task-specific history"
+    ],
+    "console_errors": 0,
+    "viewport_reset": true
+  },
+  "authorization": "User explicitly requested two UI changes then deployment. Commit, push, additive schema backup/migration and backend/web deployment authorized."
+}

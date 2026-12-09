@@ -101,6 +101,10 @@ def _item_payload(item: PlanItem) -> dict:
 
 
 def _plan_item_gate_response(item: PlanItem):
+    from services.reading_study_task_views import manual_change_guard
+
+    if blocked := manual_change_guard(item):
+        return blocked
     try:
         assert_task_write_allowed(item)
     except TaskDateGateError as error:

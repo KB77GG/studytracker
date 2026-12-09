@@ -84,7 +84,9 @@ class StudentHistory:
 
     def _task(self, task):
         """Same order as task_assignment_history._resource_source."""
-        if task.grading_mode == "question_type_practice":
+        if task.grading_mode == "reading_study":
+            self._add(("reading_study", _snapshot(task).get("passage_id")), task)
+        elif task.grading_mode == "question_type_practice":
             for row in self.canon._task_coverage(task):
                 key = (row["subject"], row["test_id"], row.get("unit_number"))
                 self._add(key, task, whole=False, note="题型练习")
@@ -135,6 +137,8 @@ class StudentHistory:
     def _form_marks(self, form):
         source = form.get("source")
         resource_type = form.get("listening_resource_type")
+        if source == "reading_study":
+            return self._get(("reading_study", form.get("passage_id")))
         if source == "reading":
             test = self.canon._canonical_id("reading", str(form.get("reading_test_id") or ""))
             passage = form.get("reading_passage_number")

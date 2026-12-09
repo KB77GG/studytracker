@@ -27,16 +27,21 @@ from models import (
     ReadingStudySentenceAttempt,
     StudentProfile,
     StudentSavedExpression,
+    Task,
     TeacherStudentLink,
     User,
     db,
     utcnow_naive,
 )
+from services import reading_study_tasks as task_study
 
 reading_study_practice_bp = Blueprint("reading_study_practice", __name__)
 
 STAFF_ROLES = {User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT}
 Attempt = ReadingStudySentenceAttempt
+reading_study_practice_bp.register_error_handler(
+    task_study.ReadingStudyTaskError, task_study.error_response
+)
 
 
 @reading_study_practice_bp.after_request
@@ -114,6 +119,8 @@ def _record_attempt(
     index: int,
     sentence_id: str,
     result: dict | None,
+    *,
+    commit=True,
 ) -> dict:
     """Serialize competing SQLite writes without a read/modify/write race.
 
@@ -163,7 +170,8 @@ def _record_attempt(
         db.session.execute(statement)
         row = Attempt.query.filter_by(**identity).populate_existing().one()
         payload = _attempt_payload(row)
-        db.session.commit()
+        if commit:
+            db.session.commit()
     except Exception:
         db.session.rollback()
         raise
@@ -198,6 +206,25 @@ def _require_student_access(student_id: int) -> StudentProfile:
     if student is None or student.is_deleted:
         abort(404)
     return student
+
+
+def _student_and_history_access(student_id):
+    """Caller must separately authorize own-task access when history is forbidden."""
+    allowed = _accessible_student_ids(current_user)
+    history_allowed = allowed is None or student_id in allowed
+    student = db.session.get(StudentProfile, student_id)
+    if not student or student.is_deleted:
+        abort(404 if history_allowed else 403)
+    return student, history_allowed
+
+
+def _task_review_context(student_id, task_id):
+    student, history_allowed = _student_and_history_access(student_id)
+    if not history_allowed:
+        task = db.session.get(Task, task_id)
+        if not task or task.created_by != current_user.id:
+            abort(403)
+    return task_study.review_context(task_id, student), history_allowed
 
 
 def _average(values: list[int]) -> int | None:
@@ -276,6 +303,15 @@ def list_attempts():
     passage_id = (request.args.get("passage_id") or "").strip()
     if not passage_id:
         return jsonify({"error": "passage_id_required"}), 400
+    if task_study.requested_task():
+        context = task_study.load_context(passage_id=passage_id)
+        return jsonify(
+            {
+                "student": {"id": context.student.id, "name": context.student.full_name},
+                "attempts": [_attempt_payload(row) for row in task_study.attempts(context)],
+                "task": task_study.summary(context),
+            }
+        )
     student = _current_student()
     if student is None:
         return jsonify({"student": None, "attempts": []})
@@ -296,6 +332,8 @@ def submit_attempt():
         return jsonify({"error": "invalid_action"}), 400
     if action == "submit" and _has_nonfinite_spans(body.get("marks")):
         return jsonify({"error": "invalid_marks"}), 400
+    if task_study.requested_task(body):
+        return jsonify(task_study.submit(body))
     passage, payload = _load_passage(str(body.get("passage_id") or "").strip())
     sentence_id = str(body.get("sentence_id") or "").strip()
     index, sentence = _find_sentence(payload, sentence_id)
@@ -319,12 +357,7 @@ def review_page():
     return render_template("reading/study_review.html", marking=labels_payload())
 
 
-@reading_study_practice_bp.route("/api/reading-study/review/students")
-def review_students():
-    error = _staff_or_error()
-    if error:
-        return error
-    allowed = _accessible_student_ids(current_user)
+def _review_student_rows(allowed):
     query = (
         db.session.query(
             Attempt.student_id,
@@ -355,7 +388,27 @@ def review_students():
         }
         for student_id, sentence_count, passage_count, last in rows
     ]
+    for student in task_study.assigned_students(allowed, creator_id=current_user.id):
+        if student.id not in names:
+            students.append(
+                {
+                    "id": student.id,
+                    "name": student.full_name,
+                    "sentence_count": 0,
+                    "passage_count": 0,
+                    "last_activity": None,
+                }
+            )
     students.sort(key=lambda item: item["last_activity"] or "", reverse=True)
+    return students
+
+
+@reading_study_practice_bp.route("/api/reading-study/review/students")
+def review_students():
+    error = _staff_or_error()
+    if error:
+        return error
+    students = _review_student_rows(_accessible_student_ids(current_user))
     return jsonify({"students": students})
 
 
@@ -364,11 +417,68 @@ def review_student(student_id: int):
     error = _staff_or_error()
     if error:
         return error
-    student = _require_student_access(student_id)
+    student, history_allowed = _student_and_history_access(student_id)
+    tasks = task_study.review_summaries(
+        student, creator_id=None if history_allowed else current_user.id
+    )
+    if not history_allowed and not tasks:
+        abort(403)
     return jsonify(
         {
             "student": {"id": student.id, "name": student.full_name},
-            "passages": _passage_summaries(student.id),
+            "passages": _passage_summaries(student.id) if history_allowed else [],
+            "tasks": tasks,
+        }
+    )
+
+
+@reading_study_practice_bp.route(
+    "/api/reading-study/review/students/<int:student_id>/tasks/<int:task_id>"
+)
+def review_student_task(student_id: int, task_id: int):
+    error = _staff_or_error()
+    if error:
+        return error
+    context, history_allowed = _task_review_context(student_id, task_id)
+    student = context.student
+    snap = context.snapshot
+    rows = {row.sentence_id: row for row in task_study.attempts(context)}
+    sentences = [
+        {
+            "id": sentence.get("id"),
+            "paragraph_label": sentence.get("paragraph_label"),
+            "sentence": sentence.get("sentence"),
+            "translation": sentence.get("translation"),
+            "attempt": _attempt_payload(rows[str(sentence["id"])])
+            if str(sentence["id"]) in rows
+            else None,
+        }
+        for sentence in snap["payload"]["sentences"]
+    ]
+    saved = []
+    if history_allowed:
+        saved = (
+            StudentSavedExpression.query.filter_by(
+                student_id=student.id, passage_id=snap["passage_id"]
+            )
+            .order_by(StudentSavedExpression.created_at)
+            .all()
+        )
+    return jsonify(
+        {
+            "student": {"id": student.id, "name": student.full_name},
+            "task": task_study.summary(context),
+            "passage": {
+                "passage_id": snap["passage_id"],
+                "test_id": snap["test_id"],
+                "title": snap["passage_title"],
+                "difficulty": snap["payload"].get("difficulty"),
+            },
+            "sentences": sentences,
+            "saved": [
+                {"text": item.text, "meaning_zh": item.meaning_zh, "sentence_id": item.sentence_id}
+                for item in saved
+            ],
         }
     )
 

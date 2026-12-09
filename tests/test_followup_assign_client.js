@@ -113,6 +113,7 @@ async function pickerHarness(catalogRequest, options = {}) {
   return { calls, $, flush, notices, extraRow: () => ui.extraRow(student), findIn: find, last: () => params(calls.at(-1).body).searchParams,
     find: predicate => find(drawer, predicate),
     type: async value => { const select = find(drawer, n => n.tag === 'select'); select.value = value; select.fire('change'); await flush(); },
+    readingMode: async value => { const select = find(drawer, n => n['aria-label'] === '阅读练习类型'); select.value = value; select.fire('change'); await flush(); },
     search: async value => { const input = find(drawer, n => n.type === 'search'); input.value = value; input.fire('input'); },
     debounce: async () => { const pending = Array.from(timers.values()); timers.clear(); pending.forEach(fn => fn()); await flush(); },
   };
@@ -176,6 +177,42 @@ test('hot-list picks reach the existing assignment preview with version and reso
   const row = ui.calls.find(call => call.url.endsWith('/preview')).body.rows[0];
   assert.deepEqual(row.form, form);
   assert.equal(row.minutes, 10);
+});
+
+test('reading library study mode reaches daily preview without ordinary reading fields', async () => {
+  const form = { source: 'reading_study', passage_id: 'synthetic_p1' };
+  const ui = await pickerHarness(() => ({ total: 1, items: [{ id: 'synthetic_p1', label: '阅读精读 · 合成文章', planned_minutes: 30, selection: { form } }] }));
+  const type = ui.find(n => n.tag === 'select');
+  assert.ok(type.children.some(n => n.text === '阅读题库'));
+  assert.equal(type.children.some(n => n.value === 'reading_study'), false, 'study is not a top-level source');
+  await ui.readingMode('reading_study');
+  assert.equal(ui.last().get('kind'), 'reading_study');
+  ui.find(n => n.text === '加入').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  const row = ui.calls.find(call => call.url.endsWith('/preview')).body.rows[0];
+  assert.deepEqual(row.form, form);
+  assert.equal(row.minutes, 30);
+});
+
+test('reading modes invalidate older catalog responses and ordinary reading remains assignable', async () => {
+  const pending = [];
+  const ui = await pickerHarness(url => new Promise(resolve => pending.push({ url, resolve })));
+  assert.equal(pending[0].url.searchParams.get('kind'), 'reading_passage');
+  await ui.readingMode('reading_study');
+  assert.equal(pending[1].url.searchParams.get('kind'), 'reading_study');
+  pending[1].resolve({ total: 1, items: [{ id: 'study', label: '当前精读', selection: { form: { source: 'reading_study', passage_id: 'study' } } }] });
+  await ui.flush();
+  pending[0].resolve({ total: 1, items: [catalogItem('old', '过期阅读搜索')] });
+  await ui.flush();
+  assert.ok(ui.find(n => n.text === '当前精读'));
+  assert.equal(ui.find(n => n.text === '过期阅读搜索'), undefined);
+  await ui.readingMode('reading_passage');
+  pending[2].resolve({ total: 1, items: [catalogItem('normal', '当前阅读做题')] });
+  await ui.flush();
+  ui.find(n => n.text === '加入').fire('click');
+  await ui.$('fuAssignCheck').fire('click');
+  const row = ui.calls.find(call => call.url.endsWith('/preview')).body.rows[0];
+  assert.deepEqual(row.form, { source: 'reading', reading_test_id: 'normal', reading_passage_number: 1 });
 });
 
 test('question-group picker sends both subject and selected question type', async () => {

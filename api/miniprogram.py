@@ -47,6 +47,7 @@ from .stats_utils import (
 from services.vocabulary_attempt_reporting import dictation_attempt_display
 from services.web_practice_reporting import web_practice_task_report
 from services.web_practice_tasks import web_practice_payload, web_practice_required
+from services.reading_study_task_views import belongs_to_profile as reading_study_belongs_to_profile
 from services.exam_sprint_student import load_student_ninefen_reading, sprint_reading_image_url
 from .wechat import send_subscribe_message, send_subscribe_message_result
 from .ielts_eval import run_ielts_eval, run_quick_reply
@@ -156,6 +157,11 @@ def _task_listening_url(task) -> str | None:
 
 
 def _task_reading_url(task) -> str | None:
+    if getattr(task, "grading_mode", None) == "reading_study":
+        from services.reading_study_task_views import assignment_url
+
+        path = assignment_url(task)
+        return f"https://studytracker.xin{path}" if path else None
     test_id = (getattr(task, "reading_test_id", "") or "").strip()
     token = (getattr(task, "reading_access_token", "") or "").strip()
     if not test_id or not token:
@@ -1752,6 +1758,7 @@ def get_student_today_tasks():
         .order_by(Task.date.desc(), Task.id.desc())
         .all()
     )
+    tasks = [task for task in tasks if reading_study_belongs_to_profile(task, student)]
 
     if not tasks:
         return jsonify({
@@ -1906,6 +1913,8 @@ def get_task_detail(task_id):
         # 简单权限验证
         if task.student_name != user.student_profile.full_name:
              return jsonify({"ok": False, "error": "forbidden"}), 403
+        if not reading_study_belongs_to_profile(task, user.student_profile):
+            return jsonify({"ok": False, "error": "forbidden"}), 403
         access = _student_task_access(task)
         if (
             task.listening_exercise_id
@@ -2620,6 +2629,8 @@ def submit_task(task_id):
     )
     from services.vocabulary_mastery import is_vocabulary_v2_task
     current_task = Task.query.get(task_id)
+    if current_task and not reading_study_belongs_to_profile(current_task, user.student_profile):
+        return jsonify({"ok": False, "error": "forbidden"}), 403
     if current_task and current_task.student_name == user.student_profile.full_name:
         web_only = web_practice_required(current_task)
         if web_only:
@@ -2761,6 +2772,8 @@ def start_timer(task_id):
     # Try to find Task (old format) first
     task = Task.query.get(task_id)
     if task:
+        if not reading_study_belongs_to_profile(task, user.student_profile):
+            return jsonify({"ok": False, "error": "forbidden"}), 403
         # Verify ownership
         if task.student_name != user.student_profile.full_name:
             return jsonify({"ok": False, "error": "forbidden"}), 403
@@ -2848,6 +2861,8 @@ def stop_timer(task_id, session_id):
     # Check if this is a legacy Task (session_id == task_id)
     if session_id == task_id:
         task = Task.query.get(task_id)
+        if task and not reading_study_belongs_to_profile(task, user.student_profile):
+            return jsonify({"ok": False, "error": "forbidden"}), 403
         if task and not task.plan_item and task.student_name == user.student_profile.full_name:
             web_only = web_practice_required(task)
             if web_only:
@@ -5263,6 +5278,10 @@ def _update_teacher_homework(task_id: int, data: dict, *, force_quick: bool = Fa
     task = Task.query.get_or_404(task_id)
     if task.created_by != user.id:
         return _teacher_homework_error("forbidden_task", 403)
+    from services.reading_study_task_views import manual_change_guard
+
+    if blocked := manual_change_guard(task):
+        return blocked
 
     quick_context, quick_error, quick_status = validate_quick_practice_request(user, data)
     if quick_error:
@@ -5380,6 +5399,10 @@ def submit_teacher_grading(task_id):
     task = Task.query.get_or_404(task_id)
     if task.created_by != user.id and user.role != User.ROLE_ADMIN:
         return jsonify({"ok": False, "error": "forbidden_task"}), 403
+    from services.reading_study_task_views import manual_change_guard
+
+    if blocked := manual_change_guard(task):
+        return blocked
     if not task.student_submitted:
         return jsonify({"ok": False, "error": "task_not_submitted"}), 409
 

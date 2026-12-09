@@ -19,6 +19,8 @@ Page({
         showAudio: false,
         playingFeedback: false,
         baseUrl: 'https://studytracker.xin',
+        isReadingStudy: false,
+        readingStudyUrl: '',
         // TTS相关
         ttsProvider: 'iflytek',  // 使用科大讯飞（单词点读）
         vocabularyWords: [],
@@ -43,6 +45,10 @@ Page({
         this.setupRecorder()
         this.initTTS()
         this.checkTimer()
+    },
+
+    onShow() {
+        if (this.data.isReadingStudy) this.fetchTaskDetail()
     },
 
     checkTimer() {
@@ -127,6 +133,17 @@ Page({
         try {
             const res = await request(`/miniprogram/student/tasks/${this.data.taskId}`)
             if (res.ok && res.task) {
+                if (res.task.web_practice && res.task.web_practice.kind === 'reading_study') {
+                    this.stopTimerDisplay()
+                    this.setData({
+                        task: res.task,
+                        statusText: res.task.status_label || this.getStatusText(res.task.status),
+                        isReadingStudy: true,
+                        readingStudyUrl: res.task.web_practice.url || res.task.reading_url || '',
+                        showAudio: false
+                    })
+                    return
+                }
                 if (res.task.read_only) {
                     this.stopTimerDisplay()
                     const baseUrl = getApp().globalData.baseUrl
@@ -255,6 +272,15 @@ Page({
         } finally {
             wx.hideLoading()
         }
+    },
+
+    openReadingStudy() {
+        if (!this.data.isReadingStudy) return
+        if (!this.data.readingStudyUrl) {
+            wx.showToast({ title: '精读链接暂不可用，请联系老师', icon: 'none' })
+            return
+        }
+        wx.navigateTo({ url: `/pages/student/webview/index?url=${encodeURIComponent(this.data.readingStudyUrl)}` })
     },
 
     getStatusText(status) {
@@ -407,6 +433,10 @@ Page({
     },
 
     async submitTask() {
+        if (this.data.isReadingStudy) {
+            this.openReadingStudy()
+            return
+        }
         if (this.data.task.read_only) {
             wx.showToast({ title: this.data.task.status_label || this.data.task.task_status_label || this.data.task.availability_label || '当前仅可查看', icon: 'none' })
             return

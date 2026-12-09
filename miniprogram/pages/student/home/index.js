@@ -583,6 +583,9 @@ Page({
                 readingPassageNumber: t.reading_passage_number || null,
                 readingToken: t.reading_token || '',
                 readingUrl: t.reading_url || null,
+                isReadingStudy: !!(t.web_practice && t.web_practice.kind === 'reading_study'),
+                readingStudyUrl: t.web_practice && t.web_practice.kind === 'reading_study'
+                    ? (t.web_practice.url || t.reading_url || '') : '',
                 timerStatus: 'idle',
                 elapsedSeconds: actualSeconds,
                 displayTime: this.formatTime(actualSeconds),
@@ -679,6 +682,7 @@ Page({
         }
         const taskId = e.currentTarget.dataset.id
         const task = this.data.tasks.find(t => t.id === taskId)
+        if (this.openReadingStudyTask(task)) return
         if (task && task.readOnly) {
             // Historical completed tasks remain viewable through the generic
             // detail page, which contains the saved result/teacher feedback.
@@ -703,6 +707,16 @@ Page({
         wx.navigateTo({
             url: `/pages/student/task/index?id=${taskId}`,
         })
+    },
+
+    openReadingStudyTask(task) {
+        if (!task || !task.isReadingStudy) return false
+        if (task.readingStudyUrl) {
+            wx.navigateTo({ url: `/pages/student/webview/index?url=${encodeURIComponent(task.readingStudyUrl)}` })
+        } else {
+            wx.showToast({ title: '精读链接暂不可用，请联系老师', icon: 'none' })
+        }
+        return true
     },
 
     openListeningTask(taskId, task) {
@@ -820,6 +834,7 @@ Page({
 
         // Dictation Routing
         const task = this.data.tasks.find(t => t.id === taskId)
+        if (this.openReadingStudyTask(task)) return
         if (task && task.readOnly) {
             wx.showToast({ title: task.statusText || task.availabilityLabel || '当前仅可查看', icon: 'none' })
             return

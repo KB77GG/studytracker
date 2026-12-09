@@ -2,24 +2,31 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Reading Study · {{ test_id }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/reading_study.css') }}">
 </head>
-<body>
+<body class="rs-study">
   <header class="topbar">
     <div class="topbar-inner">
-      <div>
-        <div class="brand-kicker">Sage Path · Reading</div>
-        <div class="brand-title">Reading Study · 阅读精读</div>
+      <button class="rs-back" type="button" data-practice-back>← 返回练习</button>
+      <div class="rs-titleblock">
+        <div class="brand-title">阅读精读</div>
+        <span class="rs-type-chip">Reading Study</span>
       </div>
       <nav class="mode-switch" aria-label="阅读模式">
-        <button class="mode" type="button" data-practice-back>Practice</button>
-        <button class="mode active" type="button" data-study-mode="practice" aria-pressed="true">精读模式</button>
+        <button class="mode active" type="button" data-study-mode="practice" aria-pressed="true">逐句标注</button>
         <button class="mode" type="button" data-study-mode="read" aria-pressed="false">直接看解析</button>
       </nav>
     </div>
   </header>
+
+  <section class="rs-task-banner" id="taskBanner" aria-label="精读任务" hidden>
+    <div class="rs-task-heading"><strong id="taskTitle"></strong><span class="rs-type-chip" id="taskStateLabel"></span></div>
+    <div class="rs-task-meta"><span id="taskProgress" aria-live="polite"></span><span>逐句提交 · 不设分数门槛</span></div>
+    <progress class="rs-task-meter" id="taskProgressBar" max="1" value="0" aria-label="精读任务提交进度"></progress>
+    <p id="taskRequirement"></p>
+  </section>
 
   <div class="toolbar">
     <nav class="passage-picker" id="passagePicker" aria-label="选择 Passage">
@@ -60,13 +67,13 @@
     <aside class="panel analysis-panel" aria-label="Sentence Analysis">
       <div class="analysis-head">
         <div>
-          <div class="analysis-title">Sentence Analysis</div>
-          <div class="analysis-subtitle">理解这句话为什么这样写</div>
+          <div class="analysis-title">逐句精读</div>
+          <div class="analysis-subtitle">标注结构，再对照解析</div>
         </div>
         <div class="sentence-counter" id="sentenceCounter">—</div>
       </div>
       <div class="analysis-body" id="analysisBody">
-        <div class="loading">请从左侧选择一句英文</div>
+        <div class="loading">选择一句英文，开始标注</div>
       </div>
     </aside>
   </main>
@@ -87,7 +94,7 @@
       <div class="g-camp" data-camp="structure">需要学生身份</div>
       <h2 class="g-title" id="identityTitle">先完成姓名验证</h2>
       <p class="g-desc">请先回到练习页完成学生姓名验证，再回来收藏表达。</p>
-      <button class="identity-link" type="button" data-practice-back>前往 Practice</button>
+      <button class="identity-link" type="button" data-practice-back>返回练习页</button>
     </div>
   </div>
 
@@ -97,13 +104,15 @@
       "sourceKind": source_kind,
       "practiceUrl": practice_url,
       "passages": passages,
-      "marking": marking|default({})
+      "marking": marking|default({}),
+      "task": task|default(none),
+      "taskToken": task_token|default("")
     } | tojson }};
   </script>
   <script src="{{ url_for('static', filename='js/reading_study_marking.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/reading_study.js') }}" defer></script>
   {% include "practice/_navigation_defaults.html" %}
   <script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
-  <script>PracticeShell.init({fallbackUrl: {{ practice_url|tojson }}, fallbackMode: 'reading_tests', initialSaved: true});</script>
+  <script>PracticeShell.init({fallbackUrl: {{ practice_url|tojson }}, fallbackMode: {{ ('practice_library' if task|default(none) else 'reading_tests')|tojson }}, initialSaved: true});</script>
 </body>
 </html>

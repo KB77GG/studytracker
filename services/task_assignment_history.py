@@ -62,6 +62,8 @@ def _listening_section_number(value: Any) -> int | None:
 
 
 def _resource_source(task: Any) -> tuple[str, str | None]:
+    if getattr(task, "grading_mode", None) == "reading_study":
+        return "reading_study", None
     if getattr(task, "grading_mode", None) == "question_type_practice":
         return "question_type", None
     if getattr(task, "grading_mode", None) == "writing_practice":
@@ -93,12 +95,12 @@ def _repeat_payload(task: Any) -> dict[str, Any]:
     source, material_value = _resource_source(task)
     structured_snapshot = (
         _json_payload(getattr(task, "question_ids", None))
-        if source in {"question_type", "writing"}
+        if source in {"question_type", "writing", "reading_study"}
         else {}
     )
     if not isinstance(structured_snapshot, dict):
         structured_snapshot = {}
-    return {
+    result = {
         "source": source,
         "category": getattr(task, "category", None) or "",
         "detail": getattr(task, "detail", None) or "",
@@ -130,6 +132,9 @@ def _repeat_payload(task: Any) -> dict[str, Any]:
         ],
         "question_type_pace": structured_snapshot.get("pace") or "training",
     }
+    if source == "reading_study":
+        result["passage_id"] = structured_snapshot.get("passage_id") or ""
+    return result
 
 
 def serialize_previous_day_assignments(
@@ -182,7 +187,9 @@ def serialize_previous_day_assignments(
             and question_type_snapshot.get("group_ids")
         )
 
-        if getattr(task, "grading_mode", None) == "question_type_practice":
+        if getattr(task, "grading_mode", None) == "reading_study":
+            resource_kind, resource_meta = "reading_study", "阅读精读"
+        elif getattr(task, "grading_mode", None) == "question_type_practice":
             resource_kind = "question_type"
             subject_label = (
                 "听力" if question_type_snapshot.get("subject") == "listening" else "阅读"

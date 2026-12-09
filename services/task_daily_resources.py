@@ -6,7 +6,7 @@ import json
 import secrets
 from datetime import date
 
-from sqlalchemy import func
+from sqlalchemy import func, null
 
 from models import (
     DictationBook,
@@ -299,6 +299,11 @@ def prepare_form(form):
     if not isinstance(form, dict):
         raise ValueError("任务内容格式无效")
     source = form.get("task_source") or form.get("source")
+    if source == "reading_study":
+        from services.reading_study_task_resources import build_snapshot as build_study_snapshot
+        from services.reading_study_task_resources import prepare_snapshot
+
+        return prepare_snapshot(build_study_snapshot(form.get("passage_id")))
     if source == "material":
         return _material(form)
     if source == "reading":
@@ -353,6 +358,15 @@ def form_from_task(task):
     return data
 
 
+def prepare_from_task(task):
+    """Makeup preserves an existing precision-reading assignment's immutable content."""
+    if task.grading_mode == "reading_study":
+        from services.reading_study_task_resources import prepare_snapshot, task_snapshot
+
+        return prepare_snapshot(task_snapshot(task))
+    return prepare_form(form_from_task(task))
+
+
 def create(profile, prepared, actor_id, target, minutes, note, key):
     if prepared["kind"] != "daily_generic":
         return resources.create_resource_task(
@@ -373,11 +387,16 @@ def create(profile, prepared, actor_id, target, minutes, note, key):
     plan = resources._plan(profile, date.fromisoformat(target), actor_id)
     token = (
         secrets.token_urlsafe(24)
-        if fields.get("reading_test_id") or fields.get("listening_exercise_id")
+        if fields.get("reading_test_id")
+        or fields.get("listening_exercise_id")
+        or resource_type == "reading_study"
         else None
     )
-    if fields.get("reading_test_id"):
+    if fields.get("reading_test_id") or resource_type == "reading_study":
         fields["reading_access_token"] = token
+    if resource_type == "reading_study":
+        # No first score exists yet; bypass Task's legacy numeric default.
+        fields["accuracy"] = null()
     if fields.get("listening_exercise_id"):
         fields["listening_access_token"] = token
     order = (
