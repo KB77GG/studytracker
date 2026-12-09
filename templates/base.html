@@ -77,6 +77,8 @@
         {% if current_user.role in ['teacher', 'assistant', 'admin'] %}
         <a class="nav-link {{ 'is-active' if endpoint == 'report_page' else '' }}"
           href="{{ url_for('report_page') }}"><i class="nav-link__icon fas fa-chart-line" aria-hidden="true"></i><span>学习报表</span></a>
+        <a class="nav-link {{ 'is-active' if request.path == '/reading/study/review' else '' }}"
+          href="/reading/study/review"><i class="nav-link__icon fas fa-book-open" aria-hidden="true"></i><span>阅读精读记录</span></a>
         {% if config.get('VOCABULARY_ERROR_REVIEW_ENABLED', False) %}
         <a class="nav-link {{ 'is-active' if request.path == '/teacher/vocabulary-review' else '' }}"
           href="/teacher/vocabulary-review"><i class="nav-link__icon fas fa-spell-check" aria-hidden="true"></i><span>词汇复习周清单</span></a>

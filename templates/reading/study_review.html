@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>精读记录 · Reading Study</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/reading_study.css') }}">
+</head>
+<body class="reading-study-review">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <div class="brand-kicker">Sage Path · Reading Study</div>
+        <div class="brand-title">精读记录</div>
+      </div>
+      <button class="passage-tab" id="reviewRefresh" type="button">刷新记录</button>
+    </div>
+  </header>
+
+  <main class="workspace review-workspace">
+    <aside class="panel review-students" aria-label="学生列表">
+      <div class="article-head">
+        <h1 class="analysis-title">学生</h1>
+        <label class="review-search-label" for="reviewSearch">搜索学生姓名</label>
+        <input class="review-search" id="reviewSearch" type="search" placeholder="搜索学生姓名" autocomplete="off">
+      </div>
+      <div class="article-body" id="reviewStudents" aria-live="polite">
+        <div class="loading">正在加载学生…</div>
+      </div>
+    </aside>
+
+    <section class="panel review-content" aria-label="精读学习记录">
+      <div class="analysis-head">
+        <div>
+          <h2 class="analysis-title" id="reviewTitle" tabindex="-1">选择学生查看记录</h2>
+          <div class="analysis-subtitle" id="reviewSubtitle">以首次提交为主，保留最近一次重做结果。</div>
+        </div>
+      </div>
+      <div class="analysis-body" id="reviewBody" aria-live="polite">
+        <div class="loading">请从左侧选择一名学生。</div>
+      </div>
+    </section>
+  </main>
+
+  <script>window.READING_STUDY_REVIEW_CONFIG = {{ {"marking": marking|default({})} | tojson }};</script>
+  <script src="{{ url_for('static', filename='js/reading_study_marking.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/reading_study_review.js') }}" defer></script>
+</body>
+</html>

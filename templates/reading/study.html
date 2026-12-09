@@ -11,11 +11,12 @@
     <div class="topbar-inner">
       <div>
         <div class="brand-kicker">Sage Path · Reading</div>
-        <div class="brand-title">Reading Study · 阅读句子解析</div>
+        <div class="brand-title">Reading Study · 阅读精读</div>
       </div>
       <nav class="mode-switch" aria-label="阅读模式">
         <button class="mode" type="button" data-practice-back>Practice</button>
-        <span class="mode active" aria-current="page">Reading Study</span>
+        <button class="mode active" type="button" data-study-mode="practice" aria-pressed="true">精读模式</button>
+        <button class="mode" type="button" data-study-mode="read" aria-pressed="false">直接看解析</button>
       </nav>
     </div>
   </header>
@@ -28,8 +29,21 @@
       </button>
       {% endfor %}
     </nav>
-    <div class="toolbar-note" id="toolbarNote">点击左侧任意句子查看解析</div>
+    <div class="study-progress"><span id="toolbarNote" aria-live="polite">正在加载进度…</span>
+      <button class="rs-button" id="summaryButton" type="button" disabled>本篇总结</button></div>
   </div>
+
+  <div class="identity-banner" id="identityBanner" hidden>
+    <span id="identityMessage">未识别学生身份：本次标注不会保存，老师也看不到。</span>
+    <button class="rs-button" type="button" data-practice-back>去练习页验证</button>
+  </div>
+  <div class="rs-notice" id="pageNotice" role="status" hidden></div>
+  <template id="markingTools">
+    {% for label in (marking|default({})).get('labels', []) %}
+    <button type="button" class="rs-tool" data-tool="{{ label.key }}" aria-pressed="false">{{ label.zh }}</button>
+    {% endfor %}
+    <button type="button" class="rs-tool" data-tool="lookup" aria-pressed="false">⌕ 查词</button>
+  </template>
 
   <main class="workspace">
     <section class="panel article-panel" aria-label="阅读原文">
@@ -82,9 +96,11 @@
       "testId": test_id,
       "sourceKind": source_kind,
       "practiceUrl": practice_url,
-      "passages": passages
+      "passages": passages,
+      "marking": marking|default({})
     } | tojson }};
   </script>
+  <script src="{{ url_for('static', filename='js/reading_study_marking.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/reading_study.js') }}" defer></script>
   {% include "practice/_navigation_defaults.html" %}
   <script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>

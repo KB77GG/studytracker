@@ -2961,6 +2961,47 @@ class StudentSavedExpression(db.Model, TimestampMixin):
         return f"<StudentSavedExpression student={self.student_id} text={self.normalized_text!r}>"
 
 
+class ReadingStudySentenceAttempt(db.Model, TimestampMixin):
+    """A student's own structure marking for one Reading Study sentence (精读模式).
+
+    One row per student × sentence. ``first_*`` keep the first independent
+    submission for teachers; ``result_json`` / ``score`` follow the latest redo.
+    """
+
+    __tablename__ = "reading_study_sentence_attempt"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "student_id", "passage_id", "sentence_id", name="uq_reading_study_attempt_sentence"
+        ),
+    )
+
+    STATUS_SUBMITTED = "submitted"
+    STATUS_SKIPPED = "skipped"
+
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(
+        db.Integer, db.ForeignKey("student_profile.id"), nullable=False, index=True
+    )
+    passage_id = db.Column(db.String(64), nullable=False, index=True)
+    test_id = db.Column(db.String(64), nullable=False, default="")
+    source_kind = db.Column(db.String(32), nullable=False, default="")
+    sentence_id = db.Column(db.String(16), nullable=False)
+    sentence_index = db.Column(db.Integer, nullable=False, default=0)
+    status = db.Column(db.String(16), nullable=False, default=STATUS_SUBMITTED)
+    skipped_before_submit = db.Column(db.Boolean, nullable=False, default=False)
+    attempt_count = db.Column(db.Integer, nullable=False, default=0)
+    first_score = db.Column(db.Integer)
+    first_result_json = db.Column(db.Text)
+    score = db.Column(db.Integer)
+    result_json = db.Column(db.Text)
+
+    def __repr__(self) -> str:
+        return (
+            f"<ReadingStudySentenceAttempt student={self.student_id} "
+            f"{self.passage_id}#{self.sentence_id} status={self.status}>"
+        )
+
+
 class WritingTypingAttempt(db.Model, TimestampMixin):
     """Server-owned result for one model-essay typing attempt."""
 

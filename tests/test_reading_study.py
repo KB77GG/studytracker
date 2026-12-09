@@ -26,7 +26,7 @@ for _path in (str(ROOT), str(SCRIPTS_DIR)):
         sys.path.insert(0, _path)
 
 import import_reading_study  # noqa: E402  (scripts/import_reading_study.py)
-from flask import Flask  # noqa: E402
+from flask import Flask, g  # noqa: E402
 from flask_login import LoginManager  # noqa: E402
 
 from api.reading_study import reading_study_bp  # noqa: E402
@@ -367,9 +367,13 @@ class ReadOnlyApiTest(_ApiTestBase):
         row.status = "draft"
         db.session.commit()
         context = {
-            "task_id": "19", "token": "synthetic-token", "passage": "2",
-            "history_attempt": "7", "practice_return": "/practice#practiceAssignedTasks",
-            "practice_exit": "/login", "practice_source": "practice_library",
+            "task_id": "19",
+            "token": "synthetic-token",
+            "passage": "2",
+            "history_attempt": "7",
+            "practice_return": "/practice#practiceAssignedTasks",
+            "practice_exit": "/login",
+            "practice_source": "practice_library",
             "practice_identity": "verified_student",
         }
         resp = self.client.get(f"/reading/study/{MINI_TEST_ID}", query_string=context)
@@ -380,10 +384,14 @@ class ReadOnlyApiTest(_ApiTestBase):
         self.assertEqual(row.status, "draft")
 
     def test_missing_analysis_never_redirects_to_caller_destination(self):
-        resp = self.client.get("/reading/study/test%3Fnext%3Doutside", query_string={
-            "next": "https://outside.invalid", "return_url": "//outside.invalid",
-            "practice_return": "https://outside.invalid",
-        })
+        resp = self.client.get(
+            "/reading/study/test%3Fnext%3Doutside",
+            query_string={
+                "next": "https://outside.invalid",
+                "return_url": "//outside.invalid",
+                "practice_return": "https://outside.invalid",
+            },
+        )
         target = urlsplit(resp.headers["Location"])
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(target.netloc, "")
@@ -413,6 +421,95 @@ class ExpressionApiTest(_ApiTestBase):
         data = resp.get_json()
         self.assertIsNone(data["student"])
         self.assertEqual(data["saved"], [])
+        self.assertEqual(data["items"], [])
+
+    def test_list_items_include_meaning_and_respect_student_and_passage(self):
+        self._login_student()
+        other_student = StudentProfile(full_name="Other Mini Student")
+        db.session.add(other_student)
+        db.session.flush()
+        for student_id, passage_id, text in (
+            (self.student.id, MINI_PASSAGE_ID, "Take Place"),
+            (self.student.id, "another_passage", "Other Passage"),
+            (other_student.id, MINI_PASSAGE_ID, "Other Student"),
+        ):
+            db.session.add(
+                StudentSavedExpression(
+                    student_id=student_id,
+                    passage_id=passage_id,
+                    text=text,
+                    normalized_text=text.lower(),
+                    meaning_zh="发生",
+                    sentence_id="A-01",
+                    source_kind="reading_test",
+                )
+            )
+        db.session.commit()
+
+        response = self.client.get(
+            "/api/reading-study/expressions", query_string={"passage_id": MINI_PASSAGE_ID}
+        )
+        self.assertEqual(response.status_code, 200)
+        listed = response.get_json()
+        self.assertEqual(listed["saved"], ["take place"])
+        self.assertEqual(
+            listed["items"],
+            [
+                {
+                    "text": "Take Place",
+                    "normalized_text": "take place",
+                    "meaning_zh": "发生",
+                    "sentence_id": "A-01",
+                }
+            ],
+        )
+
+    def test_staff_stale_name_session_cannot_save_or_read_student_expressions(self):
+        for role in (User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT):
+            with self.subTest(role=role):
+                user = User(username=f"study-{role}", password_hash="synthetic", role=role)
+                db.session.add(user)
+                db.session.commit()
+                with self.client.session_transaction() as sess:
+                    sess["_user_id"] = str(user.id)
+                    sess["practice_student_name"] = self.student.full_name
+                g.pop("_login_user", None)
+                listed = self.client.get("/api/reading-study/expressions").get_json()
+                self.assertIsNone(listed["student"])
+                self.assertEqual(listed["items"], [])
+                response = self.client.post("/api/reading-study/expressions", json={"text": "test"})
+                self.assertEqual(response.status_code, 401)
+        self.assertEqual(StudentSavedExpression.query.count(), 0)
+
+    def test_classroom_session_or_cookie_cannot_reuse_student_name(self):
+        self._login_student()
+        with self.client.session_transaction() as sess:
+            sess["classroom_unlocked"] = True
+        self.assertIsNone(self.client.get("/api/reading-study/expressions").get_json()["student"])
+        with self.client.session_transaction() as sess:
+            sess.pop("classroom_unlocked")
+        self.client.set_cookie("classroom_unlocked", "1")
+        self.assertEqual(
+            self.client.post("/api/reading-study/expressions", json={"text": "test"}).status_code,
+            401,
+        )
+        self.assertEqual(StudentSavedExpression.query.count(), 0)
+
+    def test_linked_student_account_still_wins_in_classroom_mode(self):
+        user = User(username="study-student", password_hash="synthetic", role=User.ROLE_STUDENT)
+        db.session.add(user)
+        db.session.flush()
+        self.student.user_id = user.id
+        db.session.commit()
+        with self.client.session_transaction() as sess:
+            sess["_user_id"] = str(user.id)
+            sess["practice_student_name"] = "Unrelated name"
+            sess["classroom_unlocked"] = True
+        g.pop("_login_user", None)
+        self.assertEqual(
+            self.client.get("/api/reading-study/expressions").get_json()["student"]["id"],
+            self.student.id,
+        )
 
     def test_save_dedupe_list_delete_roundtrip(self):
         self._login_student()

@@ -25,6 +25,7 @@ from jinja2 import TemplateNotFound
 from sqlalchemy.exc import IntegrityError
 
 from api.reading_study_glossary import glossary_payload
+from api.reading_study_scoring import labels_payload
 from models import (
     ReadingPassageAnalysis,
     StudentProfile,
@@ -77,8 +78,14 @@ def _unavailable_study_redirect(test_id: str):
     # trust a caller-supplied return URL to choose the redirect destination.
     target = _practice_url(test_id, "reading_test")
     keys = (
-        "task_id", "token", "passage", "history_attempt",
-        "practice_return", "practice_exit", "practice_source", "practice_identity",
+        "task_id",
+        "token",
+        "passage",
+        "history_attempt",
+        "practice_return",
+        "practice_exit",
+        "practice_source",
+        "practice_identity",
     )
     query = urlencode({key: request.args[key] for key in keys if key in request.args})
     return redirect(f"{target}?{query}" if query else target)
@@ -91,9 +98,8 @@ def _current_student() -> StudentProfile | None:
     (app.py:~1470): a logged-in student account wins; otherwise the public
     practice pages store a verified full name in session. Kept intentionally
     small to avoid importing app.py at request time (would risk a circular
-    import / re-loading heavy app state). Note: the staff/classroom guard in the
-    original is omitted here because Reading Study only ever needs to know
-    whether a *student* identity exists.
+    import / re-loading heavy app state). Keep the staff/classroom guard as well:
+    a teacher's stale name session must not write to a student's learning record.
     """
     user = current_user
     if getattr(user, "is_authenticated", False) and (
@@ -109,6 +115,13 @@ def _current_student() -> StudentProfile | None:
             profile = StudentProfile.query.filter_by(full_name=name, is_deleted=False).first()
             if profile:
                 return profile
+    if (
+        getattr(user, "is_authenticated", False)
+        and getattr(user, "role", None) in {User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT}
+        or session.get("classroom_unlocked")
+        or request.cookies.get("classroom_unlocked") == "1"
+    ):
+        return None
     name = (session.get("practice_student_name") or "").strip()
     if not name:
         return None
@@ -139,6 +152,7 @@ def reading_study_page(test_id: str):
         "passages": [_passage_meta(row) for row in rows],
         "source_kind": rows[0].source_kind,
         "practice_url": _practice_url(test_id, rows[0].source_kind),
+        "marking": labels_payload(),
     }
     try:
         return render_template("reading/study.html", **context)
@@ -188,13 +202,28 @@ def reading_study_glossary_view():
 def list_expressions():
     student = _current_student()
     if student is None:
-        return jsonify({"student": None, "saved": []})
+        return jsonify({"student": None, "saved": [], "items": []})
     query = StudentSavedExpression.query.filter_by(student_id=student.id)
     passage_id = (request.args.get("passage_id") or "").strip()
     if passage_id:
         query = query.filter_by(passage_id=passage_id)
-    saved = [row.normalized_text for row in query.all()]
-    return jsonify({"student": {"id": student.id, "name": student.full_name}, "saved": saved})
+    rows = query.order_by(StudentSavedExpression.id).all()
+    items = [
+        {
+            "text": row.text,
+            "normalized_text": row.normalized_text,
+            "meaning_zh": row.meaning_zh,
+            "sentence_id": row.sentence_id,
+        }
+        for row in rows
+    ]
+    return jsonify(
+        {
+            "student": {"id": student.id, "name": student.full_name},
+            "saved": [row.normalized_text for row in rows],
+            "items": items,
+        }
+    )
 
 
 @reading_study_bp.route("/api/reading-study/expressions", methods=["POST"])
