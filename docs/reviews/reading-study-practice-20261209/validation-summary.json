@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-09",
+  "status": "deployed_verified_and_ci_passed",
+  "branch": "codex/reading-study-practice-20261209",
+  "head": "2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+  "node": {
+    "passed": 57
+  },
+  "changed_python_ruff": "passed including models",
+  "changed_python_black": "11 files plus new model lines2964-3004 passed",
+  "repository_ruff_errors": 158,
+  "repository_black_reformat": 262,
+  "import": {
+    "created": 312,
+    "repeat_skipped": 312,
+    "failed": 5,
+    "failed_ids": [
+      "ielts20_test4_p3",
+      "ielts4_test3_p2",
+      "ielts6_test2_p1",
+      "ielts6_test3_p2",
+      "ielts9_test1_p2"
+    ],
+    "reason": "source pre-A introduction exists but analysis has no pre-A sentences (baseline data, not changed)"
+  },
+  "browser": {
+    "assertions": 203,
+    "viewports": [
+      1440,
+      390
+    ],
+    "screenshots": 14,
+    "scope": "actual blueprints/scoring/SQLite/teacher authorization; dictionary provider is fixed local fixture"
+  },
+  "commit": true,
+  "push": true,
+  "deploy": true,
+  "production_access": true,
+  "miniprogram_release": false,
+  "upstream": "de390cb0a2048bc911fcb896543c2f42091f4349",
+  "python": {
+    "passed": 65
+  },
+  "full_app": {
+    "passed": 3,
+    "network_calls": 0
+  },
+  "scoring_unchanged": true,
+  "corpus": {
+    "passages": 317,
+    "sentences": 12657,
+    "failures": 0
+  },
+  "repository_black_unchanged": 331,
+  "ci_yaml": "parsed with Ruby standard-library YAML; new Reading Study step present",
+  "scoring_sha256": "d3eab9cacdae357aa486b4d205640e48350ddf347aa8effee6036d4d0f7a48f1",
+  "production_schema": "production-schema.json",
+  "deployment": "deployment.json",
+  "production_smoke": "production-smoke.json",
+  "post_smoke": "post-smoke.json",
+  "public_browser": {
+    "assertions": 22,
+    "viewports": [
+      1440,
+      390
+    ],
+    "errors": 0
+  },
+  "smoke_safety_tests": 7,
+  "production_ready_passages": 317,
+  "production_import_executed": false,
+  "branch_ci": 48303021213,
+  "main_ci": 48304051785,
+  "deploy_run": 48304051829,
+  "main_ci_result": "success (all three business jobs; pre-existing advisory lint failure)"
+}

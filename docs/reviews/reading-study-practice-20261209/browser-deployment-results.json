@@ -1,0 +1,31 @@
+{
+  "base": "https://studytracker.xin",
+  "identity": "anonymous fresh browser contexts",
+  "runs": [
+    {
+      "width": 1440,
+      "assertions": 11,
+      "status": "passed",
+      "saved": false,
+      "score": 10,
+      "teacherStatus": 302,
+      "pageErrors": [],
+      "overflow": false,
+      "screenshot": "production-1440.png"
+    },
+    {
+      "width": 390,
+      "assertions": 11,
+      "status": "passed",
+      "saved": false,
+      "score": 10,
+      "teacherStatus": 302,
+      "pageErrors": [],
+      "overflow": false,
+      "screenshot": "production-390.png"
+    }
+  ],
+  "databaseWrites": 0,
+  "status": "passed",
+  "verifiedAt": "2026-12-09T12:43:26.857Z"
+}

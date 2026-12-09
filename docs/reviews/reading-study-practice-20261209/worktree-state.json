@@ -1,0 +1,50 @@
+{
+  "implementation": {
+    "path": "/Users/zhouxin/.codex/worktrees/reading-study-practice-20261209/studytracker",
+    "branch": "codex/reading-study-practice-20261209",
+    "baseline": "a0d6939bafb175c6fd3556a5a7008763a60a5081",
+    "product_head": "2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+    "archive_head": "The docs archive commit containing this file; resolve with git log -1 --format=%H -- docs/reviews/reading-study-practice-20261209/worktree-state.json",
+    "status_before_archive": "M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n?? .tmp/\n?? docs/reviews/reading-study-practice-20261209/",
+    "remaining_after_archive": [
+      ".tmp/reading-study-practice/ (test SQLite/logs/upstream patch; intentionally untracked)"
+    ],
+    "product_committed_pushed_deployed": true
+  },
+  "source": {
+    "path": "/Users/zhouxin/Desktop/studytracker",
+    "branch": "main",
+    "head": "6ded77d24586327ad94e151e172ae4811b4a2eed",
+    "initial_status": "M AGENTS.md\n M design-qa.md\n M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n M static/style.css\n M templates/listening/index.html\n M templates/listening/test_practice.html\n M templates/login.html\n?? .tmp/\n?? GEMINI.md\n?? artifacts/\n?? data/idictation_vocab_books/\n?? data/idictation_zyz_vocab/\n?? data/reading_study/browse.html\n?? data/reading_study/preview.html\n?? data/toefl_practice/ets-practice-2/\n?? data/toefl_practice/ets-practice-3/\n?? data/toefl_practice/ets-practice-4/\n?? data/toefl_practice/ets-practice-5/\n?? docs/GEMINI_QUICKSTART.md\n?? docs/VOCABULARY_REVIEW_PLAN.md\n?? docs/design/\n?? docs/dictation_input_policy_proposal.md\n?? docs/dictation_strict_result_layout_fix.md\n?? docs/requirements/\n?? docs/reviews/\n?? prototypes/\n?? scripts/import_idictation_vocab_book.py\n?? scripts/import_zyz_vocab.py\n?? static/brand/auth-staircase-hero.png\n?? templates/auth/\n?? tests/test_auth_entry_pages.py\n?? tests/test_import_idictation_vocab_book.py\n?? tests/test_import_zyz_vocab.py\n?? tests/test_listening_practice_context.py",
+    "final_status": "M AGENTS.md\n M design-qa.md\n M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n M static/style.css\n M templates/listening/index.html\n M templates/listening/test_practice.html\n M templates/login.html\n?? .tmp/\n?? GEMINI.md\n?? artifacts/\n?? data/idictation_vocab_books/\n?? data/idictation_zyz_vocab/\n?? data/reading_study/browse.html\n?? data/reading_study/preview.html\n?? data/toefl_practice/ets-practice-2/\n?? data/toefl_practice/ets-practice-3/\n?? data/toefl_practice/ets-practice-4/\n?? data/toefl_practice/ets-practice-5/\n?? docs/GEMINI_QUICKSTART.md\n?? docs/VOCABULARY_REVIEW_PLAN.md\n?? docs/design/\n?? docs/dictation_input_policy_proposal.md\n?? docs/dictation_strict_result_layout_fix.md\n?? docs/requirements/\n?? docs/reviews/\n?? prototypes/\n?? scripts/import_idictation_vocab_book.py\n?? scripts/import_zyz_vocab.py\n?? static/brand/auth-staircase-hero.png\n?? templates/auth/\n?? tests/test_auth_entry_pages.py\n?? tests/test_import_idictation_vocab_book.py\n?? tests/test_import_zyz_vocab.py\n?? tests/test_listening_practice_context.py",
+    "staged": "",
+    "non_handoff_modified_files": [
+      "AGENTS.md",
+      "design-qa.md",
+      "static/style.css",
+      "templates/listening/index.html",
+      "templates/listening/test_practice.html",
+      "templates/login.html"
+    ],
+    "untracked_scope": "Pre-existing other-task datasets, scripts, prototypes, UI assets/tests and review docs; untouched. Exact paths are in final_status."
+  },
+  "visibility": "Product commit is on both remote task branch and main and deployed. Review/handoff archive follows as skip-ci commit; private backup/journal remain server-only. Original source dirty changes and implementation .tmp remain local.",
+  "frontend_only_stage": {
+    "path": "/Users/zhouxin/.codex/worktrees/reading-study-practice-20261209/studytracker",
+    "branch": "codex/reading-study-practice-20261209",
+    "head": "a0d6939bafb175c6fd3556a5a7008763a60a5081",
+    "initial_status": "clean",
+    "final_status": "M api/reading_study.py\n M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n M static/css/reading_study.css\n M static/js/reading_study.js\n M templates/base.html\n M templates/reading/study.html\n M tests/test_reading_study.py\n?? .tmp/\n?? docs/reading_study_practice_implementation_plan.md\n?? docs/reviews/reading-study-practice-20261209/\n?? static/js/reading_study_marking.js\n?? static/js/reading_study_review.js\n?? templates/reading/study_review.html\n?? tests/test_reading_study_client.js\n?? tests/test_reading_study_marking.js\n?? tests/test_reading_study_review.js",
+    "staged": ""
+  },
+  "pre_release_integration": {
+    "path": "/Users/zhouxin/.codex/worktrees/reading-study-practice-20261209/studytracker",
+    "branch": "codex/reading-study-practice-20261209",
+    "head": "a0d6939bafb175c6fd3556a5a7008763a60a5081",
+    "initial_status": "clean",
+    "final_status": "M .github/workflows/ci.yml\n M api/__init__.py\n M api/reading_study.py\n M docs/CODEX_HANDOFF.md\n M docs/WORKLOG.md\n M models.py\n M static/css/reading_study.css\n M static/js/reading_study.js\n M templates/base.html\n M templates/reading/study.html\n M tests/test_reading_study.py\n?? .tmp/\n?? api/reading_study_practice.py\n?? api/reading_study_scoring.py\n?? docs/reading_study_intensive_reading_plan.md\n?? docs/reviews/reading-study-practice-20261209/\n?? scripts/create_reading_study_attempt_table.py\n?? static/js/reading_study_marking.js\n?? static/js/reading_study_review.js\n?? templates/reading/study_review.html\n?? tests/test_reading_study_app.py\n?? tests/test_reading_study_client.js\n?? tests/test_reading_study_marking.js\n?? tests/test_reading_study_practice.py\n?? tests/test_reading_study_review.js\n?? tests/test_reading_study_scoring.py",
+    "staged": "",
+    "upstream": "origin/claude/beautiful-dijkstra-4yzawj@de390cb0a2048bc911fcb896543c2f42091f4349",
+    "integration": "Uncommitted patch from shared a0d6939b baseline; HEAD unchanged"
+  }
+}

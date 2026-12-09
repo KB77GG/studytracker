@@ -1,0 +1,26 @@
+{
+  "head": "2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+  "applied": true,
+  "ok": true,
+  "checks": {
+    "saved": true,
+    "first_score": 20,
+    "latest_score": 100,
+    "first_preserved": true,
+    "skip_before_submit": true,
+    "restored_attempts": 2,
+    "teacher_page": 200,
+    "teacher_bound_detail": true,
+    "unbound_status": 403
+  },
+  "cleanup": {
+    "ok": true,
+    "remaining": 0,
+    "deleted": {
+      "reading_study_sentence_attempt": 2,
+      "teacher_student_link": 1,
+      "student_profile": 2,
+      "user": 1
+    }
+  }
+}

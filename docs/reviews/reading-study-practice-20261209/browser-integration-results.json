@@ -1,0 +1,77 @@
+{
+  "scope": "Actual reading_study + reading_study_practice blueprints, scoring, SQLite migration, persistence and role checks",
+  "fixtures": "Synthetic accounts, normalized three-sentence passage; fixed local dictionary only (external provider unverified)",
+  "historicalPreview": "browser-preview-results.json and screenshots/ remain historical synthetic-contract evidence",
+  "runs": [
+    {
+      "width": 1440,
+      "checks": [
+        "standard-library migration dry-run/apply/repeat, file SQLite quick_check=ok",
+        "identified student sees translation immediately; explanations hidden before answer",
+        "three nested annotations, predicate key, local draft restored after refresh",
+        "dictionary fixture renders/saves through real expressions API; 429 message handled",
+        "actual reference scoring=100, saved:true, explanations unlocked, SQLite progress refresh",
+        "core-only subject produces actual partial score10; redo/reload retain first100 and first group rates",
+        "actual skip persisted, summary weakest/first/low-sentence/saved content, deletion read back",
+        "skip then submit keeps preview flag; real null score/unverified trunk shown without fabricated zero",
+        "direct mode retains five modules/glossary/real saves; viewing after submission does not alter first independence",
+        "real teacher sees only bound student; unbound detail/summary403; first100/latest10 toggle and preview badge",
+        "assistant binding, outsider empty, admin all, student403 and logged-in student profile resolution",
+        "anonymous actual scoring saved:false, no SQLite write, refresh remains unanswered and review401",
+        "direct view before any submission persists preview flag, retained through practice submission",
+        "zero browser page errors; no horizontal overflow in all seven screenshots"
+      ],
+      "screenshots": [
+        "1440-unanswered.png",
+        "1440-nested-draft.png",
+        "1440-lookup.png",
+        "1440-submitted.png",
+        "1440-skipped.png",
+        "1440-summary.png",
+        "1440-teacher.png"
+      ],
+      "status": "passed",
+      "assertions": 101
+    },
+    {
+      "width": 390,
+      "checks": [
+        "standard-library migration dry-run/apply/repeat, file SQLite quick_check=ok",
+        "identified student sees translation immediately; explanations hidden before answer",
+        "three nested annotations, predicate key, local draft restored after refresh",
+        "dictionary fixture renders/saves through real expressions API; 429 message handled",
+        "actual reference scoring=100, saved:true, explanations unlocked, SQLite progress refresh",
+        "core-only subject produces actual partial score10; redo/reload retain first100 and first group rates",
+        "actual skip persisted, summary weakest/first/low-sentence/saved content, deletion read back",
+        "skip then submit keeps preview flag; real null score/unverified trunk shown without fabricated zero",
+        "direct mode retains five modules/glossary/real saves; viewing after submission does not alter first independence",
+        "real teacher sees only bound student; unbound detail/summary403; first100/latest10 toggle and preview badge",
+        "assistant binding, outsider empty, admin all, student403 and logged-in student profile resolution",
+        "anonymous actual scoring saved:false, no SQLite write, refresh remains unanswered and review401",
+        "direct view before any submission persists preview flag, retained through practice submission",
+        "zero browser page errors; no horizontal overflow in all seven screenshots"
+      ],
+      "screenshots": [
+        "390-unanswered.png",
+        "390-nested-draft.png",
+        "390-lookup.png",
+        "390-submitted.png",
+        "390-skipped.png",
+        "390-summary.png",
+        "390-teacher.png"
+      ],
+      "status": "passed",
+      "assertions": 101
+    }
+  ],
+  "migration": {
+    "attempt_index_count": 5,
+    "dry_run_sql_sha256": "3c3516ab4b4c4b543bce8979233e85ad392b179764261eee95e9dd58932152eb",
+    "first": "reading_study_sentence_attempt ready (existing tables unchanged).",
+    "quick_check": "ok",
+    "repeat": "reading_study_sentence_attempt ready (existing tables unchanged).",
+    "runner": "scripts/create_reading_study_attempt_table.py"
+  },
+  "status": "passed",
+  "assertions": 203
+}

@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "production_head_before": "3a36427b0f43a3a09f707e3ec4c805e9a546231d",
+  "database": "/root/apps/studytracker/app.db",
+  "backup": "/root/backups/reading-study-20261209-123406/app.db",
+  "backup_bytes": 369971200,
+  "backup_permissions": "0o600",
+  "migration_sha256": "7fb4f3ab0760151880ebe5dec909439e8776f00ab616185c90455866bf49a16a",
+  "sqlite_version": "3.37.2",
+  "table": "reading_study_sentence_attempt",
+  "attempt_rows": 0,
+  "phase1_rows_before": 317,
+  "phase1_rows_after": 317,
+  "indexes": [
+    "ix_reading_study_sentence_attempt_updated_at",
+    "ix_reading_study_sentence_attempt_student_id",
+    "ix_reading_study_sentence_attempt_passage_id",
+    "ix_reading_study_sentence_attempt_created_at",
+    "sqlite_autoindex_reading_study_sentence_attempt_1"
+  ],
+  "schema_matches": true,
+  "dry_run": true,
+  "applied": true,
+  "repeat": true,
+  "quick_check": "ok",
+  "completed_at_utc": "2026-12-09T12:34:37.266095+00:00"
+}

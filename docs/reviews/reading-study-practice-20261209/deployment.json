@@ -1,0 +1,214 @@
+{
+  "application_or_config_imported": false,
+  "database": {
+    "attempt_columns": [
+      "attempt_count",
+      "created_at",
+      "first_result_json",
+      "first_score",
+      "id",
+      "passage_id",
+      "result_json",
+      "score",
+      "sentence_id",
+      "sentence_index",
+      "skipped_before_submit",
+      "source_kind",
+      "status",
+      "student_id",
+      "test_id",
+      "updated_at"
+    ],
+    "counts": {
+      "reading_passage_analysis": 317,
+      "reading_study_sentence_attempt": 0,
+      "student_saved_expression": 0
+    },
+    "opened": true,
+    "query_only": true,
+    "read_only": true,
+    "ready_passages": 317,
+    "student_rows_read": 0,
+    "unique_sentence_key": true
+  },
+  "file_sha256": {
+    "api/__init__.py": "aaa5b1b5b3cd0570f7908d8f4779633298c35696d94eb7e23be69dba9c2bb7a2",
+    "api/reading_study.py": "086bb3e53b8f7291753e47ea4c61e4da64eabc6d46e10f65d55be38ac0151261",
+    "api/reading_study_practice.py": "7f416be2cf17bf4766cf6300e4ef25cadc39b49ede8329dc5d1ab9dab51dd2be",
+    "api/reading_study_scoring.py": "d3eab9cacdae357aa486b4d205640e48350ddf347aa8effee6036d4d0f7a48f1",
+    "models.py": "420b7a277ff0c1a2bc7d9e0a3a6bfb10e6001cb8830dd1438798373a11faef0e",
+    "scripts/create_reading_study_attempt_table.py": "7fb4f3ab0760151880ebe5dec909439e8776f00ab616185c90455866bf49a16a",
+    "static/css/reading_study.css": "8905052bc292ac32f71fceffd64fc2a2d4eb7a7b441b5cddcfab229a0ae14122",
+    "static/js/reading_study.js": "a7bd50cd956e14a383ec7d036d498dfcc5167064fd0dc3e62e95d007ab57ca16",
+    "static/js/reading_study_marking.js": "2695eb47b4b2f90ed374c860d153093da5a9cf72b59d6114a921d7fc13b02869",
+    "static/js/reading_study_review.js": "7bc35d1a0e8cb59ab4f9038d55dad5c241d76275cfa30f8b640561ee105807c3",
+    "templates/base.html": "04f7e32c5e7713880ffab292dabdc057136c49c04591a1745a084872fd5dd42e",
+    "templates/reading/study.html": "b7e1e12e00263416096fb7fa95103315ab54427d9829ee01c5ca5d92aea23285",
+    "templates/reading/study_review.html": "325b0e947a164404ef3449cc5a356ec25c8dbc8703c645663d1baabb0ecf8a46"
+  },
+  "head": "2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+  "http": [
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/reading-study/catalog?test_id=ielts16_test2_reading",
+      "ready_passage_count": 3,
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "intensive_page_verified": true,
+      "path": "/reading/study/ielts16_test2_reading",
+      "status": 200
+    },
+    {
+      "anonymous_empty_progress": true,
+      "base": "http://127.0.0.1:5002",
+      "path": "/api/reading-study/attempts?passage_id=ielts16_test2_p1",
+      "private_no_store": true,
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "error": "login_required",
+      "path": "/api/reading-study/review/students",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "error": "login_required",
+      "path": "/api/reading-study/review/students/0",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "error": "login_required",
+      "path": "/api/reading-study/review/students/0/passages/ielts16_test2_p1",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "cache_control": "no-cache, no-store, must-revalidate",
+      "no_store_vary_cookie": true,
+      "path": "/reading/study/review",
+      "redirect_path": "/login",
+      "status": 302
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/css/reading_study.css?reading-study-head=2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+      "sha256": "8905052bc292ac32f71fceffd64fc2a2d4eb7a7b441b5cddcfab229a0ae14122",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/reading_study.js?reading-study-head=2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+      "sha256": "a7bd50cd956e14a383ec7d036d498dfcc5167064fd0dc3e62e95d007ab57ca16",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/reading_study_marking.js?reading-study-head=2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+      "sha256": "2695eb47b4b2f90ed374c860d153093da5a9cf72b59d6114a921d7fc13b02869",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:5002",
+      "path": "/static/js/reading_study_review.js?reading-study-head=2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+      "sha256": "7bc35d1a0e8cb59ab4f9038d55dad5c241d76275cfa30f8b640561ee105807c3",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/api/reading-study/catalog?test_id=ielts16_test2_reading",
+      "ready_passage_count": 3,
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "intensive_page_verified": true,
+      "path": "/reading/study/ielts16_test2_reading",
+      "status": 200
+    },
+    {
+      "anonymous_empty_progress": true,
+      "base": "https://studytracker.xin",
+      "path": "/api/reading-study/attempts?passage_id=ielts16_test2_p1",
+      "private_no_store": true,
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "error": "login_required",
+      "path": "/api/reading-study/review/students",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "error": "login_required",
+      "path": "/api/reading-study/review/students/0",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "error": "login_required",
+      "path": "/api/reading-study/review/students/0/passages/ielts16_test2_p1",
+      "private_no_store": true,
+      "status": 401
+    },
+    {
+      "base": "https://studytracker.xin",
+      "cache_control": "no-cache, no-store, must-revalidate",
+      "no_store_vary_cookie": true,
+      "path": "/reading/study/review",
+      "redirect_path": "/login",
+      "status": 302
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/css/reading_study.css?reading-study-head=2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+      "sha256": "8905052bc292ac32f71fceffd64fc2a2d4eb7a7b441b5cddcfab229a0ae14122",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/reading_study.js?reading-study-head=2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+      "sha256": "a7bd50cd956e14a383ec7d036d498dfcc5167064fd0dc3e62e95d007ab57ca16",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/reading_study_marking.js?reading-study-head=2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+      "sha256": "2695eb47b4b2f90ed374c860d153093da5a9cf72b59d6114a921d7fc13b02869",
+      "status": 200
+    },
+    {
+      "base": "https://studytracker.xin",
+      "path": "/static/js/reading_study_review.js?reading-study-head=2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+      "sha256": "7bc35d1a0e8cb59ab4f9038d55dad5c241d76275cfa30f8b640561ee105807c3",
+      "status": 200
+    }
+  ],
+  "live_gunicorn_workers": 1,
+  "ok": true,
+  "production_writes": 0,
+  "runtime_config": {
+    "bind": "127.0.0.1:5002",
+    "threads": 6,
+    "worker_class": "gthread",
+    "workers": 1
+  },
+  "service": {
+    "ActiveState": "active",
+    "ExecMainStartTimestamp": "Wed 2026-12-09 20:41:19 CST",
+    "MainPID": "875519",
+    "NRestarts": "0",
+    "SubState": "running"
+  },
+  "tracked_clean": true,
+  "verified_at_utc": "2026-12-09T12:43:25.507808+00:00"
+}
