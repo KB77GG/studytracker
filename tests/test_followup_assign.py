@@ -15,7 +15,6 @@ from models_task_planner import (
 from services import followup_assign as assign
 from services import followup_board as board
 from services import task_daily_resources as adapters
-from services.task_date_gate import beijing_now
 from tests.task_progress_support import NOW
 from tests.test_followup import DAY, FollowupFixture
 
@@ -468,8 +467,11 @@ class AssignApiTest(FollowupFixture):
             session["_fresh"] = True
         g.pop("_login_user", None)
 
-    def test_csrf_and_plan_round_trip(self):
-        today = beijing_now().date()
+    @patch("services.task_date_gate._local_now", return_value=NOW)
+    def test_csrf_and_plan_round_trip(self, _clock):
+        # Makeup is available after the 03:00 cutoff, not just after midnight.
+        # Freeze the API's shared clock as well as the fixture assignment date.
+        today = DAY
         self.task(self.alpha, today - timedelta(days=1), "pending", passage=1)
         body = {"student_ids": [self.alpha.id], "date": today.isoformat()}
         self.assertEqual(self.client.post("/api/followup/assign/plan", json=body).status_code, 401)
@@ -501,3 +503,35 @@ class AssignApiTest(FollowupFixture):
             headers=headers,
         ).get_json()
         self.assertEqual(done["results"][0]["status"], "published", done)
+
+    @patch("services.task_date_gate._local_now", return_value=NOW)
+    def test_previous_day_makeup_opens_at_0300_not_midnight(self, clock):
+        source = self.task(self.alpha, YESTERDAY, "pending", passage=1)
+        self.login()
+        token = self.client.get("/api/followup/board").get_json()["csrf_token"]
+        headers = {"X-CSRF-Token": token}
+        body = {"student_ids": [self.alpha.id], "date": DAY.isoformat()}
+        row = {
+            "id": "fu_cutoff_makeup_001",
+            "action": "makeup",
+            "student_id": self.alpha.id,
+            "source_task_id": source.id,
+            "date": DAY.isoformat(),
+        }
+        for hour, minute, second, allowed in ((0, 0, 0, False), (2, 59, 59, False), (3, 0, 0, True)):
+            with self.subTest(beijing_time=f"{hour:02}:{minute:02}:{second:02}"):
+                clock.return_value = NOW.replace(hour=hour, minute=minute, second=second)
+                data = self.client.post("/api/followup/assign/plan", json=body, headers=headers).get_json()
+                self.assertTrue(data["ok"], data)
+                previous = data["students"][0]["previous"]["tasks"]
+                self.assertEqual(len(previous), 1)
+                self.assertEqual(previous[0]["task_id"], source.id)
+                self.assertEqual(previous[0]["can_makeup"], allowed)
+                self.assertEqual(previous[0]["status"], "makeup" if allowed else "open")
+                checked = self.client.post(
+                    "/api/followup/assign/preview", json={"rows": [row]}, headers=headers
+                ).get_json()["rows"][0]
+                self.assertEqual(checked["status"], "ok" if allowed else "error", checked)
+                if not allowed:
+                    self.assertIn("原任务仍可继续", checked["message"])
+                self.assertEqual(Task.query.count(), 1, "planning/preview must not create a makeup task")
