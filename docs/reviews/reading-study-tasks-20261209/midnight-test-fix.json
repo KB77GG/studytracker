@@ -1,0 +1,17 @@
+{
+  "failed_run": 48344147129,
+  "job": "task-planner",
+  "test": "tests.test_followup_assign.AssignApiTest.test_csrf_and_plan_round_trip",
+  "production_behavior": "Previous-day task remains open until Asia/Shanghai 03:00; correct by design.",
+  "root_cause": "Existing API test used wall-clock date and assumed previous-day tasks were already expired, which is false between midnight and 03:00.",
+  "same_product_sha_passed_before_midnight": 48342607685,
+  "product_code_changed": false,
+  "fix": "Freeze common test clock and fixture date; add API plan/preview checks at 00:00, 02:59:59 and 03:00.",
+  "test_commit": "01d9d8656adf372bdeeb8d4173cba3f0cecf3701",
+  "ci_run": 48345575726,
+  "local_command": "/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m unittest tests.test_followup_assign -q",
+  "local_passed": 21,
+  "target_ruff": "passed",
+  "production_version_unchanged": true,
+  "remote_ci_result": "success; all three business jobs passed; existing advisory lint failed"
+}

@@ -1,0 +1,488 @@
+{
+  "source": "/Users/zhouxin/Desktop/studytracker-release",
+  "javascript": 3,
+  "wxml": 32,
+  "wxss": 35,
+  "failed_commands": 0,
+  "results": [
+    {
+      "command": [
+        "node",
+        "--test",
+        "tests/test_reading_study_miniprogram_client.js",
+        "tests/test_reading_study_parent_client.js",
+        "tests/test_reading_study_release_compat.js",
+        "tests/test_student_home_grace_client.js",
+        "tests/test_web_practice_client.js"
+      ],
+      "cwd": "/var/folders/ly/2q45cg3x51zdj5g09p6p56gh0000gn/T/reading-study-client-check-66e1cak4",
+      "returncode": 0,
+      "stdout": "Start button clicked { currentTarget: { dataset: { id: 7 } } }\nTask ID: 7\nStart button clicked { currentTarget: { dataset: { id: 7 } } }\nTask ID: 7\nStart button clicked { currentTarget: { dataset: { id: 7 } } }\nTask ID: 7\nStart button clicked { currentTarget: { dataset: { id: 7 } } }\nTask ID: 7\n✔ home opens assigned study in the webview before date or completion routing (6.45725ms)\n✔ task detail keeps a study entry in writable and all read-only states (4.953791ms)\n✔ missing study links stay managed and cannot fall through to ordinary submission (1.429208ms)\n✔ writing and question-type tasks retain their existing generic detail route (1.469875ms)\n✔ templates retain review buttons while hiding generic study submissions (0.192125ms)\n✔ parent report separates submitted, unsubmitted and analysis-only sentences (3.184833ms)\n✔ analysis-only and fully submitted reports never imply teacher grading or correct counts (0.468417ms)\n✔ ordinary writing, question-type and dictation results retain their metrics and filters (3.535959ms)\n✔ study entry preserves the fixed candidate timer cleanup and page loading gate (2.072792ms)\n✔ failed study refresh retains the fixed candidate retry gate and blocks stale entry (0.61025ms)\nTasks response: {\n  ok: true,\n  tasks: [],\n  grace_period: {\n    active: true,\n    task_date: '2026-09-04',\n    pending_count: 2,\n    cutoff_time: '03:00'\n  }\n}\n✔ home keeps yesterday attribution and exposes its grace-period entry (3.154333ms)\n✔ home labels an open after-midnight task without changing its date (0.590875ms)\n✔ home template always explains the next-day three-am cutoff (0.13425ms)\n✔ writing_practice: home preserves website binding and opens instructions without generic timer (3.276292ms)\n✔ writing_practice: detail copies the exact assignment and blocks ordinary upload / submit / timer (1.6145ms)\n✔ question_type_practice: home preserves website binding and opens instructions without generic timer (0.955416ms)\n✔ question_type_practice: detail copies the exact assignment and blocks ordinary upload / submit / timer (0.476ms)\n✔ home clears a saved generic timer when the assignment is a website task (0.537ms)\n✔ missing website links remain guarded and future / expired task access stays read only (0.801333ms)\n✔ ordinary reading tasks keep their native practice route (0.481875ms)\n✔ parent typing results retain genuine zero accuracy, raw text and measured metrics (1.559ms)\n✔ parent unfinished and legacy tasks do not invent metrics or a zero score (0.457666ms)\n✔ parent question-type results retain submitted answers and wrong-answer filtering (0.470959ms)\n✔ templates expose website guidance and distinguish model band from student score (0.225167ms)\nℹ tests 24\nℹ suites 0\nℹ pass 24\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 84.810333\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "node",
+        "--check",
+        "miniprogram/pages/parent/task-detail/index.js"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "node",
+        "--check",
+        "miniprogram/pages/student/home/index.js"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "node",
+        "--check",
+        "miniprogram/pages/student/task/index.js"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/components/vocabulary-feedback-card/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/custom-tab-bar/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/index/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/feedback/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/home/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/profile/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/report/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/task-detail/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/dictation/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/dictation/practice/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/dictation/review/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/dictation/spell/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/hammer/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/home/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/listening/cambridge/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/listening/practice/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/material-choice/practice/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/notebook/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/reading/cambridge/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/speaking/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/speaking/practice/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/stats/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/task/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/vocabulary-learning/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/vocabulary-review/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/webview/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/feedback/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/grading/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/home/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/homework/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/stats/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/students/index.wxml"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcsc",
+        "-lc",
+        "-o",
+        "/dev/null",
+        "miniprogram/app.wxss",
+        "miniprogram/components/vocabulary-feedback-card/index.wxss",
+        "miniprogram/custom-tab-bar/index.wxss",
+        "miniprogram/pages/index/index.wxss",
+        "miniprogram/pages/parent/feedback/index.wxss",
+        "miniprogram/pages/parent/home/index.wxss",
+        "miniprogram/pages/parent/profile/index.wxss",
+        "miniprogram/pages/parent/report/index.wxss",
+        "miniprogram/pages/parent/task-detail/index.wxss",
+        "miniprogram/pages/student/dictation/index.wxss",
+        "miniprogram/pages/student/dictation/practice/index.wxss",
+        "miniprogram/pages/student/dictation/review/index.wxss",
+        "miniprogram/pages/student/dictation/spell/index.wxss",
+        "miniprogram/pages/student/hammer/index.wxss",
+        "miniprogram/pages/student/home/index.wxss",
+        "miniprogram/pages/student/listening/cambridge/index.wxss",
+        "miniprogram/pages/student/listening/practice/index.wxss",
+        "miniprogram/pages/student/material-choice/practice/index.wxss",
+        "miniprogram/pages/student/notebook/index.wxss",
+        "miniprogram/pages/student/reading/cambridge/index.wxss",
+        "miniprogram/pages/student/speaking/index.wxss",
+        "miniprogram/pages/student/speaking/practice/index.wxss",
+        "miniprogram/pages/student/stats/index.wxss",
+        "miniprogram/pages/student/task/index.wxss",
+        "miniprogram/pages/student/vocabulary-learning/index.wxss",
+        "miniprogram/pages/student/vocabulary-review/index.wxss",
+        "miniprogram/pages/student/webview/index.wxss",
+        "miniprogram/pages/teacher/feedback/index.wxss",
+        "miniprogram/pages/teacher/grading/index.wxss",
+        "miniprogram/pages/teacher/home/index.wxss",
+        "miniprogram/pages/teacher/homework/index.wxss",
+        "miniprogram/pages/teacher/stats/index.wxss",
+        "miniprogram/pages/teacher/students/index.wxss",
+        "miniprogram/styles/vocabulary-forgot.wxss",
+        "miniprogram/styles/vocabulary-theme.wxss"
+      ],
+      "cwd": "/Users/zhouxin/Desktop/studytracker-release",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ]
+}

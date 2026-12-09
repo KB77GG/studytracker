@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "database": "/root/apps/studytracker/app.db",
+  "production_head_before": "2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+  "migration_sha256": "49e790f3b2fcc7048ac98573ca8f696b737150b93411a5c304b01c06b5c346c7",
+  "sqlite_version": "3.37.2",
+  "table": "reading_study_task_attempt",
+  "preflight": {
+    "table_exists": false,
+    "attempt_rows": 0,
+    "ready_passages": 317
+  },
+  "applied": true,
+  "backup": "/root/backups/reading-study-tasks-20261209-160237-ud_suji6/app.db",
+  "application_or_config_imported": false,
+  "student_rows_emitted": 0,
+  "read_only": false,
+  "schema_matches": true,
+  "repeat_verified": true,
+  "backup_bytes": 371027968,
+  "backup_permissions": "0o600",
+  "archive_permissions": "0o700",
+  "quick_check": "ok",
+  "attempt_rows_after": 0,
+  "schema_objects_unchanged": true,
+  "completed_at_utc": "2026-12-09T16:03:08.566693+00:00"
+}

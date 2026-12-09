@@ -1,0 +1,436 @@
+{
+  "root": "/private/tmp/reading-study-fixed-client-20261209/candidate",
+  "javascript": 3,
+  "wxml": 32,
+  "wxss": 35,
+  "results": [
+    {
+      "command": [
+        "node",
+        "--check",
+        "miniprogram/pages/parent/task-detail/index.js"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "node",
+        "--check",
+        "miniprogram/pages/student/home/index.js"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "node",
+        "--check",
+        "miniprogram/pages/student/task/index.js"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/components/vocabulary-feedback-card/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/custom-tab-bar/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/index/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/feedback/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/home/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/profile/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/report/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/parent/task-detail/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/dictation/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/dictation/practice/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/dictation/review/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/dictation/spell/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/hammer/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/home/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/listening/cambridge/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/listening/practice/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/material-choice/practice/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/notebook/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/reading/cambridge/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/speaking/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/speaking/practice/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/stats/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/task/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/vocabulary-learning/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/vocabulary-review/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/student/webview/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/feedback/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/grading/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/home/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/homework/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/stats/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc",
+        "-o",
+        "/dev/null",
+        "miniprogram/pages/teacher/students/index.wxml"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcsc",
+        "-lc",
+        "-o",
+        "/dev/null",
+        "miniprogram/app.wxss",
+        "miniprogram/components/vocabulary-feedback-card/index.wxss",
+        "miniprogram/custom-tab-bar/index.wxss",
+        "miniprogram/pages/index/index.wxss",
+        "miniprogram/pages/parent/feedback/index.wxss",
+        "miniprogram/pages/parent/home/index.wxss",
+        "miniprogram/pages/parent/profile/index.wxss",
+        "miniprogram/pages/parent/report/index.wxss",
+        "miniprogram/pages/parent/task-detail/index.wxss",
+        "miniprogram/pages/student/dictation/index.wxss",
+        "miniprogram/pages/student/dictation/practice/index.wxss",
+        "miniprogram/pages/student/dictation/review/index.wxss",
+        "miniprogram/pages/student/dictation/spell/index.wxss",
+        "miniprogram/pages/student/hammer/index.wxss",
+        "miniprogram/pages/student/home/index.wxss",
+        "miniprogram/pages/student/listening/cambridge/index.wxss",
+        "miniprogram/pages/student/listening/practice/index.wxss",
+        "miniprogram/pages/student/material-choice/practice/index.wxss",
+        "miniprogram/pages/student/notebook/index.wxss",
+        "miniprogram/pages/student/reading/cambridge/index.wxss",
+        "miniprogram/pages/student/speaking/index.wxss",
+        "miniprogram/pages/student/speaking/practice/index.wxss",
+        "miniprogram/pages/student/stats/index.wxss",
+        "miniprogram/pages/student/task/index.wxss",
+        "miniprogram/pages/student/vocabulary-learning/index.wxss",
+        "miniprogram/pages/student/vocabulary-review/index.wxss",
+        "miniprogram/pages/student/webview/index.wxss",
+        "miniprogram/pages/teacher/feedback/index.wxss",
+        "miniprogram/pages/teacher/grading/index.wxss",
+        "miniprogram/pages/teacher/home/index.wxss",
+        "miniprogram/pages/teacher/homework/index.wxss",
+        "miniprogram/pages/teacher/stats/index.wxss",
+        "miniprogram/pages/teacher/students/index.wxss",
+        "miniprogram/styles/vocabulary-forgot.wxss",
+        "miniprogram/styles/vocabulary-theme.wxss"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ]
+}

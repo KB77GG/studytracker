@@ -1,8 +1,16 @@
 # 独立阅读精读任务 — 实现与发布验收
 
-## 2026-12-09 本次发布更新（优先于下方历史记录）
+## 2026-12-10 发布结果（优先于下方历史记录）
 
-用户已明确授权完成两项界面调整后上线。网页作答采用背单词页面的底色、字体、卡片与进度条；布置入口为“阅读题库 → 精读逐句”，每日跟进同样在阅读题库下选择练习类型。合成身份实际浏览器1280/390验证过正式布置、逐句作答、无分数结果、教师查看与题库层级，console error0。最新回归314 Python、151 Node全通过，发布工具安全fixture7/7通过；精确命令见release-validation.json与release-plan.md。当前准备提交任务分支并等待远端CI，随后先备份增表再推main，后续实际部署证据将更新在此。小程序固定发布源正在单独做增量适配，尚未上传/提审/发布。
+业务1694284e已commit/push任务分支和main，并已部署到生产。分支CI48342607685成功（三业务job通过，既有lint advisory未清理）；Deploy48344147263成功。先在线备份371027968字节，再仅加任务attempt表和5索引，原schema保持；备份目录0700/文件0600。生产45文件SHA、36HTTP、schema/FK/quick_check通过；active/running/NRestarts0、5002/1worker/gthread6；317ready、新任务及task attempt均0。本轮未代真实学生作答/布置。
+
+零点后的main CI48344147129唯一业务失败来自既有API测试对真实时间的错误假设。测试修复01d9d865固定时钟，新增00:00/02:59:59/03:00 plan/preview边界，21/21本机通过；详见midnight-test-fix.json。产品无改动，生产继续1694284e；新分支CI48345575726已success（三业务job均通过，lint仍既有advisory），测试与skip-ci证据归档一并推main。
+
+最新界面是“阅读题库 → 精读逐句”，学生作答使用网页背单词的设计语言。最终本机314Python+151Node通过，发布安全fixture7通过，实际合成浏览器验证布置/提交/结果/教师查看；线上1417/390页面目检无错误/横溢。核验命令见release-validation.json、release-plan.md；实际证据见branch-ci.json、deploy-action.json、production-schema*.json、deployment.json、browser-deployment.json。production readback不是生产写回测试；完整写回在隔离真实app/浏览器验证。
+
+固定微信发布源已精确合入7产品文件+两交接、其它2668文件不变；24Node/3JS/32WXML/35WXSS通过，见client-release/README.md。完整候选仅本机未commit/push；本归档只携带增量patch/安全证据，不携带完整脏发布源或学生数据。微信未上传/提审/发布、IDE整包/真机未验，CLI安全设置未改。后端/网页上线不等于微信发版。
+
+凌晨03:15一次性安排未变；原资料树的执行说明已加入生产独立精读能力，但不会因此扩大既定人数/任务量。下一位执行者先读最新交接与执行说明，再核实际生产及正式服务。
 
 ## 发布前历史状态
 

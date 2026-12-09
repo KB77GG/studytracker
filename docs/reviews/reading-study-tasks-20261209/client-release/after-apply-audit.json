@@ -1,0 +1,27 @@
+{
+  "phase": "after",
+  "passed": true,
+  "checked_files": 2677,
+  "unchanged_files": 2668,
+  "changed_paths": [
+    "docs/CODEX_HANDOFF.md",
+    "docs/WORKLOG.md",
+    "miniprogram/pages/parent/task-detail/index.js",
+    "miniprogram/pages/parent/task-detail/index.wxml",
+    "miniprogram/pages/parent/task-detail/index.wxss",
+    "miniprogram/pages/student/home/index.js",
+    "miniprogram/pages/student/home/index.wxml",
+    "miniprogram/pages/student/task/index.js",
+    "miniprogram/pages/student/task/index.wxml"
+  ],
+  "candidate_mismatches": [],
+  "invariants": {
+    "source_path_unchanged": true,
+    "branch_unchanged": true,
+    "head_unchanged": true,
+    "status_unchanged": true,
+    "file_set_unchanged": true,
+    "only_expected_paths_changed": true,
+    "candidate_bytes_match": true
+  }
+}

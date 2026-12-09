@@ -1,0 +1,258 @@
+--- a/miniprogram/pages/parent/task-detail/index.js
++++ b/miniprogram/pages/parent/task-detail/index.js
+@@ -178,7 +178,9 @@
+                 : ''
+         }))
+         detail.showAccuracy = detail.accuracy !== null && detail.accuracy !== undefined
+-        detail.accuracyLabel = detail.kind === 'writing_typing' ? '打字准确率' : '正确率'
++        detail.accuracyLabel = detail.kind === 'reading_study'
++            ? detail.accuracy_label || '首次标注得分'
++            : detail.kind === 'writing_typing' ? '打字准确率' : '正确率'
+         detail.isWebPractice = ['writing_typing', 'writing_mother_topic', 'question_type_practice'].includes(detail.kind)
+         detail.writingResult = normalizeWritingResult(detail.writing_result, detail.kind)
+         detail.evidence = this.normalizeEvidence(detail.evidence)
+@@ -187,7 +189,14 @@
+         const fourthMetric = Number(summary.pending_total || 0) > 0
+             ? { label: '待批改', value: summary.pending_total || 0 }
+             : { label: detail.kind === 'dictation' ? '需复习' : '错误', value: summary.wrong_total || 0 }
+-        const summaryMetrics = detail.kind === 'dictation'
++        const summaryMetrics = detail.kind === 'reading_study'
++            ? [
++                { label: '总句数', value: summary.assigned_total || 0 },
++                { label: '已提交', value: summary.attempted_total || 0 },
++                { label: '未提交', value: summary.pending_total || 0 },
++                { label: '仅看解析', value: summary.skipped_total || 0 }
++            ]
++            : detail.kind === 'dictation'
+             ? [
+                 { label: '应背', value: summary.assigned_total || 0 },
+                 { label: '已测', value: summary.attempted_total || 0 },
+@@ -216,6 +225,13 @@
+ 
+     buildFilters(detail) {
+         const items = detail.items || []
++        if (detail.kind === 'reading_study') {
++            return [
++                { key: 'all', label: '全部', count: items.length },
++                { key: 'submitted', label: '已提交', count: items.filter(item => item.result_status === 'submitted').length },
++                { key: 'unanswered', label: '未提交', count: items.filter(item => item.result_status === 'unanswered').length }
++            ].filter(item => item.key === 'all' || item.count > 0)
++        }
+         const wrongLabel = detail.kind === 'dictation' ? '错词' : '错题'
+         const isWrong = (item) => ['wrong', 'incorrect', 'partial'].includes(item.result_status)
+         const candidates = [
+--- a/miniprogram/pages/parent/task-detail/index.wxml
++++ b/miniprogram/pages/parent/task-detail/index.wxml
+@@ -22,7 +22,7 @@
+         <text class="student-name">{{studentName}}</text>
+       </view>
+       <view class="score-row" wx:if="{{detail.showAccuracy}}">
+-        <text class="score-value">{{detail.accuracy}}%</text>
++        <text class="score-value">{{detail.accuracy}}{{detail.kind === 'reading_study' ? '分' : '%'}}</text>
+         <text class="score-label">{{detail.accuracyLabel}}</text>
+       </view>
+       <text class="summary-copy">{{detail.summary_text}}</text>
+@@ -146,7 +146,7 @@
+     </view>
+ 
+     <view class="section-heading" wx:if="{{detail.items.length}}">
+-      <text class="section-title">{{detail.kind === 'dictation' ? '单词记录' : '题目与批改'}}</text>
++      <text class="section-title">{{detail.kind === 'reading_study' ? '逐句记录' : (detail.kind === 'dictation' ? '单词记录' : '题目与批改')}}</text>
+       <text class="section-count">{{detail.items.length}} 条</text>
+     </view>
+ 
+@@ -165,18 +165,18 @@
+     <view class="detail-list" wx:if="{{visibleItems.length}}">
+       <view class="detail-card" wx:for="{{visibleItems}}" wx:key="id">
+         <view class="detail-head">
+-          <text class="question-number">{{detail.kind === 'dictation' ? ('Word ' + item.number) : ('Q' + item.number)}}</text>
++          <text class="question-number">{{detail.kind === 'reading_study' ? ('第' + item.number + '句') : (detail.kind === 'dictation' ? ('Word ' + item.number) : ('Q' + item.number))}}</text>
+           <text class="result-badge {{item.result_status}}">{{item.result_label}}</text>
+         </view>
+         <text class="question-prompt">{{item.prompt}}</text>
+         <text class="translation" wx:if="{{item.translation}}">{{item.translation}}</text>
+         <view class="answer-grid">
+           <view class="answer-block student-answer">
+-            <text class="answer-label">学生答案</text>
++            <text class="answer-label">{{detail.kind === 'reading_study' ? '提交记录' : '学生答案'}}</text>
+             <text class="answer-value">{{item.student_answer}}</text>
+           </view>
+           <view class="answer-block correct-answer">
+-            <text class="answer-label">{{item.result_status === 'pending' ? '参考答案' : '正确答案'}}</text>
++            <text class="answer-label">{{detail.kind === 'reading_study' ? '完成规则' : (item.result_status === 'pending' ? '参考答案' : '正确答案')}}</text>
+             <text class="answer-value">{{item.correct_answer}}</text>
+           </view>
+         </view>
+@@ -197,8 +197,8 @@
+     <view class="empty-filter" wx:elif="{{detail.items.length}}">该分类下暂无记录</view>
+ 
+     <view class="submission-card" wx:if="{{!detail.items.length && !detail.writingResult}}">
+-      <text class="submission-title">{{detail.isWebPractice ? '练习记录' : '本次暂无逐题记录'}}</text>
+-      <text class="submission-copy">{{detail.isWebPractice ? detail.summary_text : '这类任务以作业提交或老师批改为主，可查看下方提交材料和反馈。'}}</text>
++      <text class="submission-title">{{detail.kind === 'reading_study' ? '暂未取得逐句记录' : (detail.isWebPractice ? '练习记录' : '本次暂无逐题记录')}}</text>
++      <text class="submission-copy">{{detail.kind === 'reading_study' ? '请稍后刷新；若任务内容待核查，请联系老师。' : (detail.isWebPractice ? detail.summary_text : '这类任务以作业提交或老师批改为主，可查看下方提交材料和反馈。')}}</text>
+     </view>
+ 
+     <view class="evidence-section" wx:if="{{detail.evidence.image.length || detail.evidence.audio.length}}">
+--- a/miniprogram/pages/parent/task-detail/index.wxss
++++ b/miniprogram/pages/parent/task-detail/index.wxss
+@@ -87,6 +87,7 @@
+ }
+ 
+ .status-badge.completed,
++.result-badge.submitted,
+ .result-badge.correct {
+   background: #e9f6ee;
+   color: #2f8150;
+--- a/miniprogram/pages/student/home/index.js
++++ b/miniprogram/pages/student/home/index.js
+@@ -605,6 +605,9 @@
+                 readingPassageNumber: t.reading_passage_number || null,
+                 readingToken: t.reading_token || '',
+                 readingUrl: t.reading_url || null,
++                isReadingStudy: !!(t.web_practice && t.web_practice.kind === 'reading_study'),
++                readingStudyUrl: t.web_practice && t.web_practice.kind === 'reading_study'
++                    ? (t.web_practice.url || t.reading_url || '') : '',
+                 webPractice: t.web_practice || null,
+                 timerStatus: 'idle',
+                 elapsedSeconds: actualSeconds,
+@@ -703,6 +706,7 @@
+         }
+         const taskId = e.currentTarget.dataset.id
+         const task = this.data.tasks.find(t => t.id === taskId)
++        if (this.openReadingStudyTask(task)) return
+         if (task && (task.readOnly || task.webPractice)) {
+             // Historical completed tasks remain viewable through the generic
+             // detail page, which contains the saved result/teacher feedback.
+@@ -727,6 +731,16 @@
+         wx.navigateTo({
+             url: `/pages/student/task/index?id=${taskId}`,
+         })
++    },
++
++    openReadingStudyTask(task) {
++        if (!task || !task.isReadingStudy) return false
++        if (task.readingStudyUrl) {
++            wx.navigateTo({ url: `/pages/student/webview/index?url=${encodeURIComponent(task.readingStudyUrl)}` })
++        } else {
++            wx.showToast({ title: '精读链接暂不可用，请联系老师', icon: 'none' })
++        }
++        return true
+     },
+ 
+     openListeningTask(taskId, task) {
+@@ -848,6 +862,7 @@
+ 
+         // Dictation Routing
+         const task = this.data.tasks.find(t => t.id === taskId)
++        if (this.openReadingStudyTask(task)) return
+         if (task && task.webPractice) {
+             wx.navigateTo({ url: `/pages/student/task/index?id=${taskId}` })
+             return
+--- a/miniprogram/pages/student/home/index.wxml
++++ b/miniprogram/pages/student/home/index.wxml
+@@ -121,7 +121,11 @@
+           </view>
+         </view>
+ 
+-        <view class="timer-section" wx:if="{{!item.isDone && !item.readOnly && !item.webPractice}}">
++        <view class="timer-section" wx:if="{{item.isReadingStudy}}">
++          <text class="task-time">逐句标注并提交后自动完成</text>
++          <view class="timer-btn start" catchtap="goToTaskDetail" data-id="{{item.id}}">{{item.readOnly || item.isDone ? '查看精读' : '进入精读'}}</view>
++        </view>
++        <view class="timer-section" wx:elif="{{!item.isDone && !item.readOnly && !item.webPractice}}">
+           <view class="timer-display {{item.timerStatus}}">
+             <text class="timer-text {{item.isOvertime ? 'overtime' : ''}}">{{item.displayTime}} / {{item.plannedTime}}</text>
+           </view>
+--- a/miniprogram/pages/student/task/index.js
++++ b/miniprogram/pages/student/task/index.js
+@@ -25,6 +25,8 @@
+         showAudio: false,
+         playingFeedback: false,
+         baseUrl: 'https://studytracker.xin',
++        isReadingStudy: false,
++        readingStudyUrl: '',
+         // TTS相关
+         ttsProvider: 'iflytek',  // 使用科大讯飞（单词点读）
+         vocabularyWords: [],
+@@ -52,6 +54,10 @@
+         this.checkTimer()
+     },
+ 
++    onShow() {
++        if (this.data.isReadingStudy) this.fetchTaskDetail()
++    },
++
+     checkTimer() {
+         if (this.data.task.web_practice) return
+         // Check if there's a running timer for this task
+@@ -152,7 +158,13 @@
+             const res = await guard.wait(() => request(`/miniprogram/student/tasks/${this.data.taskId}`, { timeout: 30000 }))
+             if (!isCurrent()) return
+             if (res && res.ok && res.task) {
+-                this.setData({ task: res.task, statusText: res.task.status_label || this.getStatusText(res.task.status) })
++                this.setData({
++                    task: res.task,
++                    statusText: res.task.status_label || this.getStatusText(res.task.status),
++                    isReadingStudy: !!(res.task.web_practice && res.task.web_practice.kind === 'reading_study'),
++                    readingStudyUrl: res.task.web_practice && res.task.web_practice.kind === 'reading_study'
++                        ? (res.task.web_practice.url || res.task.reading_url || '') : ''
++                })
+                 if (res.task.web_practice) {
+                     this.stopTimerDisplay()
+                     if (app.globalData.activeTimer && app.globalData.activeTimer.taskId === this.data.taskId) {
+@@ -321,6 +333,15 @@
+         return this._taskPageActive === false || this.data.taskLoading || this.data.taskRedirecting || !this.data.taskLoaded || !!this.data.taskLoadError
+     },
+ 
++    openReadingStudy() {
++        if (this.taskEntryBlocked() || !this.data.isReadingStudy) return
++        if (!this.data.readingStudyUrl) {
++            wx.showToast({ title: '精读链接暂不可用，请联系老师', icon: 'none' })
++            return
++        }
++        wx.navigateTo({ url: `/pages/student/webview/index?url=${encodeURIComponent(this.data.readingStudyUrl)}` })
++    },
++
+     getStatusText(status) {
+         const map = {
+             'pending': '待完成',
+@@ -487,6 +508,10 @@
+ 
+     async submitTask() {
+         if (this.taskEntryBlocked()) return
++        if (this.data.isReadingStudy) {
++            this.openReadingStudy()
++            return
++        }
+         if (this.data.task.web_practice) {
+             wx.showToast({ title: '请去刷题网页完成练习', icon: 'none' })
+             return
+--- a/miniprogram/pages/student/task/index.wxml
++++ b/miniprogram/pages/student/task/index.wxml
+@@ -32,7 +32,13 @@
+     <text class="date-gate-copy">当前仅可查看，不能答题、计时或提交。</text>
+   </view>
+ 
+-  <view class="web-practice-card" wx:if="{{task.web_practice}}">
++  <view class="task-info-card" wx:if="{{isReadingStudy}}">
++    <view class="section-title">阅读精读</view>
++    <view class="info-row">全篇每句标注并提交后自动完成，不设分数门槛；只看解析或跳过不计完成。</view>
++    <button class="btn-submit" bindtap="openReadingStudy">{{task.read_only || task.status === 'completed' ? '查看精读' : '进入精读'}}</button>
++  </view>
++
++  <view class="web-practice-card" wx:elif="{{task.web_practice}}">
+     <text class="web-practice-title">去刷题网页练习</text>
+     <text class="web-practice-copy">{{task.web_practice.instruction || '请前往刷题网页练习，完成后结果会同步至家长端。'}}</text>
+     <text class="web-practice-copy">复制本任务链接，在电脑或平板浏览器打开，登录学生账号后完成练习。</text>
+@@ -149,8 +155,8 @@
+     </view>
+     
+     <view class="info-row" wx:if="{{task.accuracy !== null && (!task.web_practice || task.web_practice.kind !== 'writing_practice')}}">
+-      <text class="label">正确率</text>
+-      <text class="value highlight">{{task.accuracy}}%</text>
++      <text class="label">{{isReadingStudy ? '首次标注得分' : '正确率'}}</text>
++      <text class="value highlight">{{task.accuracy}}{{isReadingStudy ? '分' : '%'}}</text>
+     </view>
+     <view class="info-row" wx:if="{{task.completion_rate !== null}}">
+       <text class="label">完成率</text>

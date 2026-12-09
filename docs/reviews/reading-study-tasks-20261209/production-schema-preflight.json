@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "database": "/root/apps/studytracker/app.db",
+  "production_head_before": "2f49e21aacbdf4613c916fd31d4d215beb46f65b",
+  "migration_sha256": "49e790f3b2fcc7048ac98573ca8f696b737150b93411a5c304b01c06b5c346c7",
+  "sqlite_version": "3.37.2",
+  "table": "reading_study_task_attempt",
+  "preflight": {
+    "table_exists": false,
+    "attempt_rows": 0,
+    "ready_passages": 317
+  },
+  "applied": false,
+  "backup": null,
+  "application_or_config_imported": false,
+  "student_rows_emitted": 0,
+  "read_only": true,
+  "schema_matches": false
+}

@@ -1,0 +1,23 @@
+{
+  "automation": {
+    "id": "42509c8a-24a0-4d7a-86ce-8bdfd1fe18a4",
+    "name": "凌晨核对并布置明日任务",
+    "status": "ACTIVE",
+    "rrule": "FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=10;BYHOUR=3;BYMINUTE=15;BYSECOND=0;COUNT=1"
+  },
+  "timezone": "Asia/Shanghai",
+  "scope_changed": false,
+  "production_tasks_published": 0,
+  "legacy_planner_timer": {
+    "ActiveState": "inactive",
+    "SubState": "dead",
+    "UnitFileState": "disabled",
+    "NextElapseUSecRealtime": ""
+  },
+  "mac_power_read_only_check": {
+    "power_source": "AC",
+    "system_sleep_minutes": 0,
+    "screen_may_turn_off": true,
+    "requires_desktop_app_running": true
+  }
+}
