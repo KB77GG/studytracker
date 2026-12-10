@@ -1,0 +1,36 @@
+{
+  "business_head": "bf2d926a28983be52a11211bf53f5b6b1d6abfa2",
+  "published_at": "2026-12-10T08:35:46.427026+08:00",
+  "independent_readback_at": "2026-12-10T08:36:11.375851+08:00",
+  "newly_published": 3,
+  "verified": 3,
+  "protected_original_task_and_planitem_records": 26,
+  "protected_original_records_unchanged": true,
+  "prior44_immutable_bindings_unchanged": true,
+  "read_only_proof": {
+    "sqlite_mode": "ro",
+    "query_only": true,
+    "denied_writes": [],
+    "total_changes": [
+      0
+    ]
+  },
+  "database_backup": {
+    "created_at_utc": "2026-12-10T00:34:42.538131+00:00",
+    "archive": "/root/backups/followup-makeup-resolution-20261210-7jj4g688",
+    "database": "/root/backups/followup-makeup-resolution-20261210-7jj4g688/app.db",
+    "size": 371318784,
+    "quick_check": "ok",
+    "production_head": "bf2d926a28983be52a11211bf53f5b6b1d6abfa2",
+    "source_database_modified": false
+  },
+  "external_notifications_sent": 0,
+  "private_evidence_directory": "/private/tmp/studytracker-followup-inspect-20261209/makeup-resolution",
+  "script_sha256": "66366f3004612ddb859b9b105b298a6aca254f4c6e8074542efa9fd5aedcecfb",
+  "notes": [
+    "No schema migration; formal check/publish only.",
+    "Task/PlanItem rows hashed; not a claim that every answer child table was compared.",
+    "Earlier44 progress allowed to evolve; only immutable bindings are compared.",
+    "Full receipts-only command is limited to Dec10; later diagnosis must query stable keys read-only, never republish."
+  ]
+}

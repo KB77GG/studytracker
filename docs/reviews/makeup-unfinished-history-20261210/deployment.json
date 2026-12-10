@@ -1,0 +1,39 @@
+{
+  "as_of_utc": "2026-12-10T00:34:21.047424+00:00",
+  "head": "bf2d926a28983be52a11211bf53f5b6b1d6abfa2",
+  "checks": {
+    "head": true,
+    "tracked_clean": true,
+    "files": true,
+    "service": true,
+    "worker_config": true,
+    "port5002": true,
+    "http": true,
+    "retired_planner": true
+  },
+  "files": {
+    "services/task_daily_conflicts.py": true,
+    "services/task_daily_desk.py": true
+  },
+  "service": {
+    "NRestarts": "0",
+    "ActiveState": "active",
+    "SubState": "running"
+  },
+  "retired_planner": {
+    "is-active": "inactive",
+    "is-enabled": "disabled"
+  },
+  "http": {
+    "http://127.0.0.1:5002/login": 200,
+    "https://studytracker.xin/login": 200
+  },
+  "database_write": false,
+  "gunicorn_config": {
+    "bind": "127.0.0.1:5002",
+    "workers": 1,
+    "worker_class": "gthread",
+    "threads": 6
+  },
+  "observed_worker_count": 1
+}

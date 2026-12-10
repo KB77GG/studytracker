@@ -2,7 +2,7 @@
   "baseline_head": "16b84e773b3fe4ac76d99d242ce259892ea591cb",
   "worktree": "/private/tmp/studytracker-makeup-unfinished-20261210",
   "branch": "codex/makeup-unfinished-history-20261210",
-  "status": "local_verified_not_deployed",
+  "status": "committed_pushed_deployed_and_three_makeups_published",
   "unique_tests_passed": 118,
   "checks": [
     {
@@ -46,12 +46,20 @@
     "candidate_deployed": false,
     "writes": 0,
     "sqlite_mode": "ro + query_only + DML-denying authorizer",
-    "evidence": "Private makeup-resolution directory beside overnight execution evidence; no identities stored in Git."
+    "evidence": "Private makeup-resolution directory beside overnight execution evidence; no identities stored in Git.",
+    "historical_note": "08:20 was read-only predeployment candidate; live deployment/publication are recorded in deployment.json and publication-audit.json."
   },
   "sha256": {
     "services/task_daily_conflicts.py": "9baac1d44a6c867c976d51444cc9210bbf2909341809a138cca023a94d345153",
     "services/task_daily_desk.py": "0f43f338c9294690b51da88b9e8cca4efa632308a4ffe3516c0fc2b55772c10f",
     "tests/test_task_daily_conflicts.py": "5c915763e1350cd7dcf4836257f49607ea598f329a86fa9b7bdb17eed0e0e1b1",
     "tests/test_followup_retrain_e2e.py": "80b9abb619c410e6ee032e15f333ca75b5700f98b12ddfb89e2d0d41dc4e6eea"
+  },
+  "business_head": "bf2d926a28983be52a11211bf53f5b6b1d6abfa2",
+  "release_checks": {
+    "branch_ci": "48439345768 success, all three business jobs passed",
+    "main_ci": "48440590804 success, all three business jobs passed",
+    "deploy": "48440590562 success",
+    "lint": "pre-existing full-repo advisory failure; all four changed Python files passed local Ruff/Black"
   }
 }
