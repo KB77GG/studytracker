@@ -1,0 +1,57 @@
+{
+  "baseline_head": "16b84e773b3fe4ac76d99d242ce259892ea591cb",
+  "worktree": "/private/tmp/studytracker-makeup-unfinished-20261210",
+  "branch": "codex/makeup-unfinished-history-20261210",
+  "status": "local_verified_not_deployed",
+  "unique_tests_passed": 118,
+  "checks": [
+    {
+      "command": "/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m unittest tests.test_task_daily_conflicts tests.test_task_daily_desk tests.test_task_daily_history tests.test_followup_assign -q",
+      "result": "74 passed"
+    },
+    {
+      "command": "/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m unittest tests.test_task_daily_e2e tests.test_followup_retrain_e2e tests.test_reading_study_assignment tests.test_reading_study_task_resources tests.test_task_planner_recovery_cutoff tests.test_task_planner_reading_test -q",
+      "result": "43 passed, before one new HTTP journey"
+    },
+    {
+      "command": "/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m unittest tests.test_followup_retrain_e2e -q",
+      "result": "2 passed, one newly added journey; one overlaps prior group"
+    },
+    {
+      "command": "/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m unittest tests.test_task_daily_conflicts.DailyConflictTest.test_newer_target_day_and_future_overlap_remain_blocked -q",
+      "result": "1 passed after aligning Task/Plan dates; overlaps first group"
+    },
+    {
+      "command": "/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m ruff check services/task_daily_conflicts.py services/task_daily_desk.py tests/test_task_daily_conflicts.py tests/test_followup_retrain_e2e.py",
+      "result": "passed"
+    },
+    {
+      "command": "/Users/zhouxin/Desktop/studytracker/.venv/bin/python -m black --check services/task_daily_conflicts.py services/task_daily_desk.py tests/test_task_daily_conflicts.py tests/test_followup_retrain_e2e.py",
+      "result": "4 unchanged"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "baseline_reproduction": "20 conflict tests on old product code: six expected failures reproduce new makeup cases; all pass on candidate.",
+  "independent_review": "No blockers; synthetic disjoint P1/P2 with older whole test publishes both without source/ancestor mutation; real matched target/future Task/Plan dates remain blocked.",
+  "production_readonly": {
+    "refresh_at": "2026-12-10T08:19:21+08:00",
+    "candidate_preview_at": "2026-12-10T08:20:06+08:00",
+    "head": "1694284e57ffeae00d6d68f2b766db414a7d902a",
+    "tracked_clean": true,
+    "previous_tasks_present": 44,
+    "candidate_preview_ok": 3,
+    "candidate_deployed": false,
+    "writes": 0,
+    "sqlite_mode": "ro + query_only + DML-denying authorizer",
+    "evidence": "Private makeup-resolution directory beside overnight execution evidence; no identities stored in Git."
+  },
+  "sha256": {
+    "services/task_daily_conflicts.py": "9baac1d44a6c867c976d51444cc9210bbf2909341809a138cca023a94d345153",
+    "services/task_daily_desk.py": "0f43f338c9294690b51da88b9e8cca4efa632308a4ffe3516c0fc2b55772c10f",
+    "tests/test_task_daily_conflicts.py": "5c915763e1350cd7dcf4836257f49607ea598f329a86fa9b7bdb17eed0e0e1b1",
+    "tests/test_followup_retrain_e2e.py": "80b9abb619c410e6ee032e15f333ca75b5700f98b12ddfb89e2d0d41dc4e6eea"
+  }
+}

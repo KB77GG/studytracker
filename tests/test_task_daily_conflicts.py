@@ -144,14 +144,162 @@ class DailyConflictTest(AssignBase):
             latest = next_task
         self.assertEqual(Task.query.count(), 5)
 
-    def test_independent_expired_unfinished_work_still_blocks_review_and_makeup(self):
+    def test_independent_expired_unfinished_work_blocks_new_but_allows_makeup(self):
         old = self.task(self.alpha, YESTERDAY - timedelta(days=1), "pending", passage=1)
         latest = self.task(self.alpha, YESTERDAY, "pending", passage=1)
-        rows = [self.review(old, confirmed=True), self.makeup_row(latest)]
-        for result in self.check(rows):
-            self.assertEqual((result["status"], result["can_repeat"]), ("error", False))
-            self.assertEqual(result["code"], "assignment_conflict")
+        blocked = self.check([self.review(old, confirmed=True)])[0]
+        self.assertEqual((blocked["status"], blocked["can_repeat"]), ("error", False))
+        before = self.records(old, latest)
+        row = self.makeup_row(latest)
+        result = self.publish([row])[0]
+        self.assertEqual(result["status"], "published", result)
+        new = db.session.get(Task, result["task_id"])
+        self.assertEqual(self.records(old, latest), before)
+        self.assertEqual((new.status, new.actual_seconds), ("pending", 0))
+        receipt = AuditLogEntry.query.filter_by(entity_id=new.id, field="daily_desk").one()
+        self.assertEqual(receipt.metadata_payload["expired_unfinished_overlap_task_ids"], [old.id])
+        audit = AuditLogEntry.query.filter_by(entity_id=new.id, field="assignment_repeat").one()
+        self.assertEqual(audit.metadata_payload["source_task_ids"], [latest.id])
+        self.assertEqual(self.publish([row])[0]["task_id"], new.id)
+        self.assertEqual(Task.query.count(), 3)
+
+    @staticmethod
+    def records(*tasks):
+        return [
+            (
+                {c.name: getattr(task, c.name) for c in Task.__table__.columns},
+                {c.name: getattr(task.plan_item, c.name) for c in task.plan_item.__table__.columns},
+            )
+            for task in tasks
+        ]
+
+    def test_makeup_of_one_passage_does_not_resolve_old_whole_test(self):
+        old = self.task(self.alpha, YESTERDAY - timedelta(days=1), "pending", passage=1)
+        old.reading_passage_number = None  # historical whole-test assignment
+        db.session.commit()
+        source = self.task(self.alpha, YESTERDAY, "pending", passage=2)
+        before = self.records(old, source)
+        result = self.publish([self.makeup_row(source)])[0]
+        self.assertEqual(result["status"], "published", result)
+        made = db.session.get(Task, result["task_id"])
+        self.assertEqual(made.reading_passage_number, 2)
+        self.assertEqual(self.records(old, source), before)
+        from services.task_daily_history import ancestors, parent_graph
+
+        self.assertNotIn(old.id, ancestors(made.id, parent_graph(self.alpha.full_name)))
+        made.status = "completed"
+        db.session.commit()
+        new_p1 = self.review(old, confirmed=True)
+        new_p1["form"]["reading_passage_number"] = 1
+        self.assertEqual(self.check([new_p1])[0]["status"], "error")
+
+    def test_unsettled_word_history_keeps_original_ranges_and_progress(self):
+        older = self.words(self.alpha, 1, 10, YESTERDAY - timedelta(days=2))
+        old = self.words(self.alpha, 1, 20, YESTERDAY - timedelta(days=1))
+        older.status = old.status = "done"  # no settlement, still unfinished
+        older.actual_seconds, old.actual_seconds = 45, 180
+        source = self.words(self.alpha, 1, 20, YESTERDAY)
+        db.session.commit()
+        before = self.records(older, old, source)
+        result = self.publish([self.makeup_row(source)])[0]
+        self.assertEqual(result["status"], "published", result)
+        made = db.session.get(Task, result["task_id"])
+        self.assertEqual((made.dictation_word_start, made.dictation_word_end), (1, 20))
+        self.assertEqual(self.records(older, old, source), before)
+        self.assertEqual(VocabularyTaskSettlement.query.count(), 0)
+
+    def test_submitted_overlap_remains_blocked_for_makeup(self):
+        self.task(self.alpha, YESTERDAY - timedelta(days=1), "submitted", passage=1)
+        source = self.task(self.alpha, YESTERDAY, "pending", passage=1)
+        result = self.check([self.makeup_row(source)])[0]
+        self.assertEqual((result["status"], result["can_repeat"]), ("error", False))
+        self.assertIn("等批改", result["message"])
+
+    def test_newer_target_day_and_future_overlap_remain_blocked(self):
+        source = self.task(self.alpha, YESTERDAY - timedelta(days=2), "pending", passage=1)
+        overlap = self.task(self.alpha, YESTERDAY, "pending", passage=1)
+        for day in (YESTERDAY, DAY, DAY + timedelta(days=1)):
+            with self.subTest(day=day):
+                overlap.date = day.isoformat()
+                overlap.plan_item.plan.plan_date = day
+                db.session.commit()
+                result = self.check([self.makeup_row(source)])[0]
+                self.assertEqual((result["status"], result["can_repeat"]), ("error", False))
         self.assertEqual(Task.query.count(), 2)
+
+    def test_historical_overlap_still_under_active_series_is_not_waived(self):
+        old = self.task(self.alpha, YESTERDAY - timedelta(days=1), "pending", passage=1)
+        self.series(self.alpha, old)
+        source = self.task(self.alpha, YESTERDAY, "pending", passage=1)
+        result = self.check([self.makeup_row(source)])[0]
+        self.assertEqual(result["status"], "error", result)
+        self.assertEqual(Task.query.count(), 2)
+
+    def test_makeup_overlap_changes_between_check_and_publish_require_recheck(self):
+        old = self.task(self.alpha, YESTERDAY - timedelta(days=1), "pending", passage=1)
+        source = self.task(self.alpha, YESTERDAY, "pending", passage=1)
+        row = self.makeup_row(source)
+        checked = self.check([row])
+        self.assertEqual(checked[0]["status"], "ok", checked)
+        old.actual_seconds = 123
+        db.session.commit()
+        result = self.publish([row], checked)[0]
+        self.assertEqual(result["status"], "error", result)
+        self.assertIn("变化", result["message"])
+        self.assertEqual(Task.query.count(), 2)
+        old.status = "submitted"
+        db.session.commit()
+        self.assertEqual(self.publish([row], checked)[0]["status"], "error")
+
+    def test_same_batch_two_makeups_and_other_source_retry_do_not_duplicate(self):
+        old = self.task(self.alpha, YESTERDAY - timedelta(days=1), "pending", passage=1)
+        source = self.task(self.alpha, YESTERDAY, "pending", passage=1)
+        row = self.makeup_row(source, draft="newer_source_makeup")
+        older_row = self.makeup_row(old, draft="older_source_makeup")
+        checked = self.check([row, older_row])
+        self.assertEqual(checked[0]["status"], "ok", checked)
+        self.assertEqual((checked[1]["code"], checked[1]["can_repeat"]), ("batch_overlap", False))
+        result = self.publish([row, older_row], checked)
+        self.assertEqual([r["status"] for r in result], ["published", "error"], result)
+        self.assertEqual(self.check([older_row])[0]["status"], "error")
+        self.assertEqual(Task.query.count(), 3)
+
+    def test_expired_makeup_does_not_waive_pending_entry(self):
+        old = self.task(self.alpha, YESTERDAY - timedelta(days=1), "pending", passage=1)
+        source = self.task(self.alpha, YESTERDAY, "pending", passage=1)
+        row = self.makeup_row(source)
+        checked = self.check([row])
+        prepared = adapters.prepare_from_task(old)
+        db.session.add(
+            TaskPlannerEntry(
+                student_id=self.alpha.id,
+                target_date=DAY + timedelta(days=1),
+                kind=prepared["kind"],
+                title=prepared["title"],
+                selection_json="{}",
+                prepared_json=json.dumps(prepared),
+                status="ready",
+                created_by=self.staff_id,
+                updated_by=self.staff_id,
+            )
+        )
+        db.session.commit()
+        self.assertEqual(self.publish([row], checked)[0]["status"], "error")
+        self.assertEqual(Task.query.count(), 2)
+
+    def test_makeup_cutoff_remains_three_am_with_older_overlap(self):
+        self.task(self.alpha, YESTERDAY - timedelta(days=1), "pending", passage=1)
+        source = self.task(self.alpha, YESTERDAY, "pending", passage=1)
+        row = self.makeup_row(source)
+        for hour, minute, second, expected in (
+            (0, 0, 0, "error"),
+            (2, 59, 59, "error"),
+            (3, 0, 0, "ok"),
+        ):
+            checked = assign.check(
+                [row], self.staff_id, now=NOW.replace(hour=hour, minute=minute, second=second)
+            )[0]
+            self.assertEqual(checked["status"], expected, checked)
 
     def test_submitted_and_unsettled_vocabulary_explain_why_review_is_unavailable(self):
         submitted = self.task(self.alpha, YESTERDAY, "submitted", passage=1)

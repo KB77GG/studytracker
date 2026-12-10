@@ -15,7 +15,11 @@ from services.task_assignment_duplicates import (
     begin_assignment_transaction,
     write_repeat_audit,
 )
-from services.task_daily_conflicts import AssignmentConflict, repeat_history
+from services.task_daily_conflicts import (
+    AssignmentConflict,
+    expired_unfinished_makeup_overlaps,
+    repeat_history,
+)
 from services.task_date_gate import task_date_access, task_workflow_status
 from services.task_planner_history import HistoryIndex
 
@@ -222,6 +226,17 @@ def _draft(raw, actor_id, now, excluded_entries=()):
         excluded_tasks = _ancestry(task)
         source_hash = _source_fingerprint(task, profile)
     prepared = adapters.prepare_from_task(task) if task else adapters.prepare_form(form)
+    covered_history = (
+        expired_unfinished_makeup_overlaps(
+            prepared, profile, task, workflow, now=now, excluded_tasks=excluded_tasks
+        )
+        if task
+        else []
+    )
+    excluded_tasks.update(history.id for history in covered_history)
+    covered_fingerprints = [
+        (history.id, _source_fingerprint(history, profile)) for history in covered_history
+    ]
     repeat_form = raw if action == "makeup" else form
     repeat_reason = str(repeat_form.get("force_reason") or "").strip()
     repeat_ids = repeat_history(
@@ -263,10 +278,21 @@ def _draft(raw, actor_id, now, excluded_entries=()):
         _source=task,
         _repeat_ids=repeat_ids,
         _repeat_reason=repeat_reason,
+        _expired_unfinished_overlap_task_ids=[history.id for history in covered_history],
         _request_hash=request_hash,
     )
     out["_fingerprint"] = resources._digest(
-        [profile.id, target, prepared, minutes, note, source_hash, repeat_ids, repeat_reason]
+        [
+            profile.id,
+            target,
+            prepared,
+            minutes,
+            note,
+            source_hash,
+            repeat_ids,
+            repeat_reason,
+            covered_fingerprints,
+        ]
     )
     return out
 
@@ -426,6 +452,9 @@ def commit(rows, expected, actor_id, now=None):
                             "fingerprint": row["_fingerprint"],
                             "draft_id": raw["id"],
                             "request_hash": row["_request_hash"],
+                            "expired_unfinished_overlap_task_ids": row[
+                                "_expired_unfinished_overlap_task_ids"
+                            ],
                         },
                     )
                 )

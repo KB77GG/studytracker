@@ -2,7 +2,7 @@
 
 import unittest
 
-from models import AuditLogEntry, db
+from models import AuditLogEntry, StudentProfile, Task, db
 from models_followup import FollowupStudent
 from tests.recovery_e2e_support import RecoverySandbox
 
@@ -41,6 +41,43 @@ class FollowupRetrainJourneyTest(unittest.TestCase):
                 "reading_passage_number": 1,
             },
         }
+
+    def test_unfinished_legacy_duplicate_makeup_can_be_answered_without_touching_history(self):
+        from services import task_daily_resources as adapters
+
+        s = self.s
+        source = self.publish([self.reading("unfinished_source_01")])[0][0]["task_id"]
+        with s.app.app_context():
+            prepared = adapters.prepare_from_task(db.session.get(Task, source))
+            legacy = adapters.create(
+                db.session.get(StudentProfile, s.student_id),
+                prepared,
+                s.users["assistant"],
+                "2026-10-31",
+                20,
+                "合成旧重复记录",
+                "synthetic-legacy-duplicate",
+            )
+            db.session.commit()
+            old_id = legacy.id
+        before = s.original_snapshot([old_id, source])
+        s.set_time("2026-11-02T10:00:00+08:00")
+        row = {
+            "id": "unfinished_makeup_01",
+            "action": "makeup",
+            "student_id": s.student_id,
+            "source_task_id": source,
+            "date": "2026-11-02",
+        }
+        result, payload = self.publish([row])
+        made = result[0]["task_id"]
+        self.assertIn(made, [task["id"] for task in s.tasks() if task["can_write"]])
+        self.assertNotIn(made, [task["id"] for task in s.tasks("other")])
+        self.assertEqual(s.submit(made)["result"]["correct"], 13)
+        self.assertEqual(s.original_snapshot([old_id, source]), before)
+        retry = s.staff("/api/followup/assign/commit", payload)["results"][0]
+        self.assertEqual((retry["status"], retry["task_id"]), ("done", made))
+        self.assertFalse(s.outbound_attempts)
 
     def test_completed_makeup_can_be_reviewed_without_changing_original_answers(self):
         s = self.s

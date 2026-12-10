@@ -1,8 +1,10 @@
 """Explicit repeat eligibility for the daily desk and follow-up table."""
 
-from models import Task
+from models import Task, db
+from models_task_planner import TaskPlannerEntry, TaskPlannerSeries, TaskPlannerSeriesItem
 from services.task_assignment_duplicates import resource_identity_from_task
 from services.task_daily_history import ancestors, parent_graph
+from services.task_date_gate import beijing_now, task_date_access
 from services.task_planner_history import HistoryIndex
 
 
@@ -19,12 +21,87 @@ class AssignmentConflict(ValueError):
         return {"code": self.code, "can_repeat": self.can_repeat}
 
 
+def expired_unfinished_makeup_overlaps(
+    prepared, profile, source, workflow, *, now=None, excluded_tasks=()
+):
+    """Return older expired unfinished conflicts covered by this makeup only.
+
+    This is not ancestry or a completion claim. A whole old reading task can
+    overlap the source passage without becoming its parent, or losing the
+    occupation of its other passages. The caller must keep these IDs separate
+    from repeat/ancestor IDs and fingerprint their current state at commit.
+    """
+    current = beijing_now(now)
+    source_access = task_date_access(source, current)
+    if (
+        source.student_name != profile.full_name
+        or source_access.task_date is None
+        or source.date != source_access.task_date.isoformat()
+        or source_access.cutoff_at is None
+        or source_access.cutoff_at > current
+        or source_access.can_write
+    ):
+        return []
+    excluded = set(excluded_tasks) | {source.id}
+    tasks = Task.query.filter_by(student_name=profile.full_name).order_by(Task.id).all()
+    active_series_tasks = {
+        task_id
+        for (task_id,) in (
+            db.session.query(TaskPlannerEntry.published_task_id)
+            .join(TaskPlannerSeriesItem, TaskPlannerSeriesItem.entry_id == TaskPlannerEntry.id)
+            .join(TaskPlannerSeries, TaskPlannerSeries.id == TaskPlannerSeriesItem.series_id)
+            .filter(
+                TaskPlannerEntry.published_task_id.in_([task.id for task in tasks]),
+                TaskPlannerSeries.status != "cancelled",
+            )
+            .all()
+        )
+    }
+    index, covered = HistoryIndex(), []
+    for task in tasks:
+        if (
+            task.id in excluded
+            or task.cancelled_at
+            or task.status == Task.STATUS_CANCELLED
+            or task.id in active_series_tasks
+            or (task.plan_item and task.plan_item.plan.student_id != profile.id)
+        ):
+            continue
+        access = task_date_access(task, current)
+        if (
+            access.task_date is None
+            or task.date != access.task_date.isoformat()
+            or access.task_date > source_access.task_date
+            or access.cutoff_at is None
+            or access.cutoff_at > current
+            or access.can_write
+        ):
+            continue
+        index.records = [
+            (
+                index._identity(resource_identity_from_task(task)),
+                index._task_coverage(task),
+                "已经布置过",
+            )
+        ]
+        if index.reason(prepared) and workflow(task, profile)[0] in {
+            "pending",
+            "in_progress",
+            "unsettled",
+            "partial",
+            "rejected",
+        }:
+            covered.append(task)
+    return covered
+
+
 def repeat_history(
     prepared, profile, workflow, *, excluded_tasks=(), excluded_entries=(), confirmed=False
 ):
     """Allow completed history only after confirmation; verified makeup ancestors
-    belong to that same completed attempt. Independent unfinished work and pending
-    planner entries always remain occupied. Returns the completed source task IDs.
+    belong to that same completed attempt. Unfinished work not explicitly covered
+    by a verified expired makeup and pending planner entries remain occupied.
+    Returns the completed source task IDs.
     """
     excluded = set(excluded_tasks)
     original = HistoryIndex(profile, excluded_entries, excluded)
