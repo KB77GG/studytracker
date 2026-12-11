@@ -1,0 +1,2377 @@
+{
+  "schema_version": 1,
+  "generation_standard": "reading_study_v1",
+  "source_kind": "reading_jijing",
+  "test_id": "ninefen_2017137445843865602_65a0514e447d",
+  "passage_id": "ninefen_2017137445843865602_65a0514e447d_p1",
+  "passage_title": "Katherine Mansfield",
+  "difficulty": "simple",
+  "sentences": [
+    {
+      "id": "A-01",
+      "paragraph_label": "A",
+      "sentence_index": 1,
+      "sentence": "(A) Katherine Mansfield Beauchamp Murry was born in 1888, into a prominent family in Wellington, New Zealand.",
+      "translation": "凯瑟琳·曼斯菲尔德·比彻姆·默里于1888年出生在新西兰惠灵顿的一个显赫家庭。",
+      "structure": [
+        {
+          "text": "Katherine Mansfield Beauchamp Murry",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was born",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "in 1888",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "into a prominent family in Wellington, New Zealand",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "in Wellington, New Zealand",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "句首 (A) 是段落标记，不属于句子成分；主语是完整姓名 Katherine Mansfield Beauchamp Murry。",
+        "was born 表示“出生”，后面接两个介词短语：in 1888 交代时间，into a prominent family 交代出身。",
+        "be born into 表示“出生于某种家庭”，in Wellington, New Zealand 修饰 family，说明这个家庭所在的城市和国家。"
+      ],
+      "expressions": [
+        {
+          "text": "be born into",
+          "meaning_zh": "出生于（某种家庭）"
+        },
+        {
+          "text": "a prominent family",
+          "meaning_zh": "显赫的家族"
+        }
+      ]
+    },
+    {
+      "id": "A-02",
+      "paragraph_label": "A",
+      "sentence_index": 2,
+      "sentence": "She became one of New Zealand's best-known writers, using the pen name of Katherine Mansfield.",
+      "translation": "她以“凯瑟琳·曼斯菲尔德”为笔名，成为新西兰最著名的作家之一。",
+      "structure": [
+        {
+          "text": "She",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "became",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "one of New Zealand's best-known writers",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "using the pen name of Katherine Mansfield",
+          "role": "participial_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "became 是系动词，“one of + 最高级 + 复数名词”作表语，表示“最……的……之一”。",
+        "using... 是现在分词短语作方式状语，逻辑主语是 She，说明她以什么名字成名。",
+        "结合 A-01 的全名可知，Katherine Mansfield 只是她发表作品时用的笔名。"
+      ],
+      "expressions": [
+        {
+          "text": "one of the best-known",
+          "meaning_zh": "最著名的……之一"
+        },
+        {
+          "text": "pen name",
+          "meaning_zh": "笔名"
+        }
+      ]
+    },
+    {
+      "id": "A-03",
+      "paragraph_label": "A",
+      "sentence_index": 3,
+      "sentence": "The daughter of a banker, and born into a middle-class family, she was also a first cousin of Countess Elizabeth von Arnim, a distinguished novelist in her time.",
+      "translation": "她是一位银行家的女儿，出身中产阶级家庭，还是伊丽莎白·冯·阿尼姆伯爵夫人的嫡亲表亲——后者是当时一位颇有声望的小说家。",
+      "structure": [
+        {
+          "text": "The daughter of a banker",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "born into a middle-class family",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "a first cousin of Countess Elizabeth von Arnim",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "a distinguished novelist in her time",
+          "role": "apposition",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "句首名词短语 The daughter of a banker 和过去分词短语 born into a middle-class family 由 and 并列，提前说明主语 she 的出身；句子主干是 she was a first cousin。",
+        "born 的逻辑主语是 she，表示“出生于”。",
+        "句末 a distinguished novelist in her time 是 Countess Elizabeth von Arnim 的同位语，这里的 her 指冯·阿尼姆本人，in her time 意为“在她那个年代”。"
+      ],
+      "expressions": [
+        {
+          "text": "first cousin",
+          "meaning_zh": "嫡亲堂（表）兄弟姐妹"
+        },
+        {
+          "text": "a distinguished novelist",
+          "meaning_zh": "著名小说家"
+        },
+        {
+          "text": "in one's time",
+          "meaning_zh": "在某人那个年代"
+        }
+      ]
+    },
+    {
+      "id": "A-04",
+      "paragraph_label": "A",
+      "sentence_index": 4,
+      "sentence": "Mansfield had two older sisters and a younger brother.",
+      "translation": "曼斯菲尔德有两个姐姐和一个弟弟。",
+      "structure": [
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "had",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "two older sisters and a younger brother",
+          "role": "object",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "had 在这里表示“有（亲属）”，宾语是由 and 并列的两个名词短语。",
+        "older sisters 指“姐姐”，younger brother 指“弟弟”，用比较级区分长幼。"
+      ],
+      "expressions": []
+    },
+    {
+      "id": "A-05",
+      "paragraph_label": "A",
+      "sentence_index": 5,
+      "sentence": "Her father, Harold Beauchamp, went on to become the chairman of the Bank of New Zealand.",
+      "translation": "她的父亲哈罗德·比彻姆后来成为新西兰银行董事长。",
+      "structure": [
+        {
+          "text": "Her father",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "Harold Beauchamp",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "went on to become",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the chairman of the Bank of New Zealand",
+          "role": "predicative",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "Harold Beauchamp 是 Her father 的同位语，两个逗号之间的人名起补充说明作用。",
+        "go on to do 表示“（在此之后）进而做某事、后来成为”，强调人生阶段的推进；注意与 go on doing（继续做同一件事）区分。"
+      ],
+      "expressions": [
+        {
+          "text": "go on to do",
+          "meaning_zh": "接着（进而）做某事；后来成为"
+        }
+      ]
+    },
+    {
+      "id": "A-06",
+      "paragraph_label": "A",
+      "sentence_index": 6,
+      "sentence": "In 1893, the Mansfield family moved to Karori, a suburb of Wellington, where Mansfield would spend the happiest years of her childhood; she later used her memories of this time as an inspiration for her Prelude story.",
+      "translation": "1893年，曼斯菲尔德一家搬到了惠灵顿的郊区卡罗里，她在那里度过了童年最快乐的时光；后来，她把对这段时光的回忆作为灵感，写进了小说《序曲》。",
+      "structure": [
+        {
+          "text": "In 1893",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "the Mansfield family",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "moved",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "to Karori",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "a suburb of Wellington",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "where Mansfield would spend the happiest years of her childhood",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "later used",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "her memories of this time",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "as an inspiration for her Prelude story",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "a suburb of Wellington 是 Karori 的同位语；where 引导非限制性定语从句，先行词是 Karori，表示“在那里”。",
+        "would 在此是过去将来用法，从1893年的角度叙述她此后在那里度过的岁月，不表示意愿或虚拟。",
+        "分号连接两个独立分句，后一句中的 this time 指她在 Karori 度过的童年时光。",
+        "use A as B 表示“把A用作B”，即以这些回忆为灵感创作《Prelude》。"
+      ],
+      "expressions": [
+        {
+          "text": "use ... as an inspiration for",
+          "meaning_zh": "把……作为……的灵感"
+        },
+        {
+          "text": "the happiest years of one's childhood",
+          "meaning_zh": "童年最快乐的时光"
+        }
+      ]
+    },
+    {
+      "id": "B-01",
+      "paragraph_label": "B",
+      "sentence_index": 7,
+      "sentence": "(B) Her first published stories appeared in the High School Reporter and the Wellington Girls' High School magazine in 1898 and 1899.",
+      "translation": "1898年和1899年，她最早发表的作品刊登在《高中记者报》和惠灵顿女子高中的校刊上。",
+      "structure": [
+        {
+          "text": "Her first published stories",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "appeared",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "in the High School Reporter and the Wellington Girls' High School magazine",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "in 1898 and 1899",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "published 是过去分词作前置定语，修饰 stories，表示“已发表的”。",
+        "appear in + 刊物 表示“刊登在……上”，不是一般意义上的“出现”。",
+        "两个 and 分别并列两种刊物和两个年份，原文没有逐一说明哪篇作品对应哪一年。"
+      ],
+      "expressions": [
+        {
+          "text": "appear in",
+          "meaning_zh": "刊登在（刊物）上"
+        }
+      ]
+    },
+    {
+      "id": "B-02",
+      "paragraph_label": "B",
+      "sentence_index": 8,
+      "sentence": "In 1902, she developed strong feelings for a musician who played the cello, Arnold Trowell, although her feelings were not, for the most part, returned.",
+      "translation": "1902年，她对一位大提琴手阿诺德·特罗威尔产生了强烈的爱慕之情，尽管她的感情在很大程度上并没有得到回应。",
+      "structure": [
+        {
+          "text": "In 1902",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "developed",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "strong feelings for a musician who played the cello, Arnold Trowell",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "for a musician who played the cello, Arnold Trowell",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "who played the cello",
+          "role": "relative_clause",
+          "level": 3
+        },
+        {
+          "text": "Arnold Trowell",
+          "role": "apposition",
+          "level": 3
+        },
+        {
+          "text": "although her feelings were not, for the most part, returned",
+          "role": "concessive_clause",
+          "level": 2
+        },
+        {
+          "text": "her feelings",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "were not, for the most part, returned",
+          "role": "passive_predicate",
+          "level": 3
+        },
+        {
+          "text": "for the most part",
+          "role": "parenthesis",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "who played the cello 修饰 a musician；Arnold Trowell 是 a musician 的同位语，中间被定语从句隔开，理解时要回到 musician 上。",
+        "although 引导让步状语从句；returned 在这里是被动，指感情“得到回应”，即她的爱慕基本是单方面的。",
+        "for the most part 插在 not 和 returned 之间，意为“在很大程度上”，使否定不那么绝对。"
+      ],
+      "expressions": [
+        {
+          "text": "develop strong feelings for",
+          "meaning_zh": "对……产生强烈的感情"
+        },
+        {
+          "text": "for the most part",
+          "meaning_zh": "在很大程度上；大部分"
+        },
+        {
+          "text": "return one's feelings",
+          "meaning_zh": "回应某人的感情"
+        }
+      ]
+    },
+    {
+      "id": "B-03",
+      "paragraph_label": "B",
+      "sentence_index": 9,
+      "sentence": "Mansfield herself was an accomplished cellist, having received lessons from Trowell's father.",
+      "translation": "曼斯菲尔德本人也是一位技艺娴熟的大提琴手，她曾跟随特罗威尔的父亲学琴。",
+      "structure": [
+        {
+          "text": "Mansfield herself",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "an accomplished cellist",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "having received lessons from Trowell's father",
+          "role": "participial_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "herself 是反身代词作强调，突出“她本人”也会拉大提琴，与上句的大提琴手 Trowell 相呼应。",
+        "having received 是完成式现在分词，表示学琴发生在她成为出色的大提琴手之前，同时交代原因。",
+        "accomplished 在这里意为“技艺娴熟的、有造诣的”，不是“已完成的”。"
+      ],
+      "expressions": [
+        {
+          "text": "accomplished",
+          "meaning_zh": "技艺娴熟的；有造诣的"
+        },
+        {
+          "text": "receive lessons from",
+          "meaning_zh": "跟随……学习"
+        }
+      ]
+    },
+    {
+      "id": "B-04",
+      "paragraph_label": "B",
+      "sentence_index": 10,
+      "sentence": "Mansfield wrote in her journals of feeling isolated to some extent in New Zealand, and, in general terms, of her interest in the Maori people (New Zealand's native people), who were often portrayed in a sympathetic light in her later stories, such as How Pearl Button Was Kidnapped.",
+      "translation": "曼斯菲尔德在日记中写到自己在新西兰某种程度上感到孤立，也大致写到她对毛利人（新西兰原住民）的兴趣——在她后来的小说中，毛利人常以令人同情的形象出现，比如《珍珠纽扣是怎样被拐走的》。",
+      "structure": [
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "wrote",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "in her journals",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "of feeling isolated to some extent in New Zealand",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "feeling isolated to some extent in New Zealand",
+          "role": "gerund_phrase",
+          "level": 3
+        },
+        {
+          "text": "in general terms",
+          "role": "parenthesis",
+          "level": 2
+        },
+        {
+          "text": "of her interest in the Maori people (New Zealand's native people), who were often portrayed in a sympathetic light in her later stories, such as How Pearl Button Was Kidnapped",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "(New Zealand's native people)",
+          "role": "parenthesis",
+          "level": 3
+        },
+        {
+          "text": "who were often portrayed in a sympathetic light in her later stories, such as How Pearl Button Was Kidnapped",
+          "role": "relative_clause",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "write of sth 表示“写到、记述某事”；两个 of 短语由 and 并列，都是 wrote 的内容：一是 feeling isolated，二是 her interest。",
+        "第一个 of 后接动名词短语 feeling isolated，to some extent 限定程度，说明她只是在某种程度上感到孤立。",
+        "who 引导非限制性定语从句，先行词是 the Maori people，括号只是对 Maori 的解释。",
+        "in a sympathetic light 意为“以同情的眼光（呈现）”；such as 后举出具体作品名。"
+      ],
+      "expressions": [
+        {
+          "text": "write of",
+          "meaning_zh": "写到；记述"
+        },
+        {
+          "text": "to some extent",
+          "meaning_zh": "在某种程度上"
+        },
+        {
+          "text": "in general terms",
+          "meaning_zh": "大体上；笼统地说"
+        },
+        {
+          "text": "portray ... in a sympathetic light",
+          "meaning_zh": "以同情的笔调描绘……"
+        }
+      ]
+    },
+    {
+      "id": "C-01",
+      "paragraph_label": "C",
+      "sentence_index": 11,
+      "sentence": "(C) She moved to London in 1903, where she attended Queen's College, along with her two sisters.",
+      "translation": "1903年，她搬到伦敦，和两个姐姐一起进入女王学院就读。",
+      "structure": [
+        {
+          "text": "She",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "moved",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "to London",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "in 1903",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "where she attended Queen's College, along with her two sisters",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "attended",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "Queen's College",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "along with her two sisters",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "where 引导非限制性定语从句，先行词是 London，而不是紧挨着的 1903。",
+        "attend 作及物动词表示“就读于、上（学）”，后面直接接学校名。",
+        "along with her two sisters 表示“与两个姐姐一起”，修饰 attended 这一动作。"
+      ],
+      "expressions": [
+        {
+          "text": "along with",
+          "meaning_zh": "与……一起"
+        },
+        {
+          "text": "attend college",
+          "meaning_zh": "就读于大学（学院）"
+        }
+      ]
+    },
+    {
+      "id": "C-02",
+      "paragraph_label": "C",
+      "sentence_index": 12,
+      "sentence": "Mansfield recommenced playing the cello, an occupation that she believed, during her time at Queen's, she would take up professionally.",
+      "translation": "曼斯菲尔德重新拉起了大提琴；在女王学院期间，她一直认为自己将来会以此为职业。",
+      "structure": [
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "recommenced",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "playing the cello",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "an occupation that she believed, during her time at Queen's, she would take up professionally",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "that she believed, during her time at Queen's, she would take up professionally",
+          "role": "relative_clause",
+          "level": 3
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 4
+        },
+        {
+          "text": "believed",
+          "role": "verb_phrase",
+          "level": 4
+        },
+        {
+          "text": "during her time at Queen's",
+          "role": "prepositional_phrase",
+          "level": 4
+        },
+        {
+          "text": "she would take up professionally",
+          "role": "object_clause",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "an occupation... 是 playing the cello 的同位语，把“拉大提琴”重新概括为“一项职业活动”。",
+        "that 引导定语从句修饰 occupation，同时在从句中作 take up 的宾语；she believed 嵌在从句里，相当于 she believed she would take it up professionally。",
+        "during her time at Queen's 插在 believed 和宾语从句之间，说明她“这么认为”的时间段。",
+        "recommence 意为“重新开始”，暗示她此前中断过练琴。"
+      ],
+      "expressions": [
+        {
+          "text": "recommence doing",
+          "meaning_zh": "重新开始做某事"
+        },
+        {
+          "text": "take up ... professionally",
+          "meaning_zh": "把……作为职业来从事"
+        }
+      ]
+    },
+    {
+      "id": "C-03",
+      "paragraph_label": "C",
+      "sentence_index": 13,
+      "sentence": "She also began contributing to the college newspaper, with such a dedication to it that she eventually became its editor.",
+      "translation": "她还开始为校报撰稿，而且投入极深，最终成了校报的主编。",
+      "structure": [
+        {
+          "text": "She",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "also began",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "contributing to the college newspaper",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "with such a dedication to it that she eventually became its editor",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "that she eventually became its editor",
+          "role": "result_clause",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "contribute to + 报刊 表示“为……投稿、撰稿”，这里不是“贡献”的意思。",
+        "such a ... that ... 构成“如此……以至于……”的结果结构，that 从句说明投入的结果。",
+        "it 和 its 都指 the college newspaper。"
+      ],
+      "expressions": [
+        {
+          "text": "contribute to",
+          "meaning_zh": "为（报刊）撰稿"
+        },
+        {
+          "text": "such ... that ...",
+          "meaning_zh": "如此……以至于……"
+        },
+        {
+          "text": "dedication to",
+          "meaning_zh": "对……的投入"
+        }
+      ]
+    },
+    {
+      "id": "C-04",
+      "paragraph_label": "C",
+      "sentence_index": 14,
+      "sentence": "She was particularly interested in the works of the French writers of this period and in the 19th century British writer, Oscar Wilde, and she was appreciated amongst fellow students at Queen's for her lively and charismatic approach to life and work.",
+      "translation": "她对这一时期法国作家的作品以及19世纪英国作家奥斯卡·王尔德格外感兴趣；她对待生活和工作的态度活泼而富有魅力，因此在女王学院的同学中颇受欣赏。",
+      "structure": [
+        {
+          "text": "She",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "particularly interested in the works of the French writers of this period and in the 19th century British writer, Oscar Wilde",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "in the works of the French writers of this period",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "in the 19th century British writer, Oscar Wilde",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Oscar Wilde",
+          "role": "apposition",
+          "level": 3
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was appreciated",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "amongst fellow students at Queen's",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "for her lively and charismatic approach to life and work",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "be interested in 后由 and 并列两个 in 短语：一是法国作家的作品，二是王尔德这位作家本人。",
+        "Oscar Wilde 是 the 19th century British writer 的同位语。",
+        "第二个 and 连接两个独立分句；was appreciated 为被动语态，for 引出她受欣赏的原因。"
+      ],
+      "expressions": [
+        {
+          "text": "be particularly interested in",
+          "meaning_zh": "对……特别感兴趣"
+        },
+        {
+          "text": "be appreciated for",
+          "meaning_zh": "因……而受赏识"
+        },
+        {
+          "text": "approach to life and work",
+          "meaning_zh": "对待生活和工作的态度"
+        }
+      ]
+    },
+    {
+      "id": "C-05",
+      "paragraph_label": "C",
+      "sentence_index": 15,
+      "sentence": "She met fellow writer Ida Baker, a South African, at the college, and the pair became lifelong friends.",
+      "translation": "她在学院结识了同为作家的南非人艾达·贝克，两人成了终生挚友。",
+      "structure": [
+        {
+          "text": "She",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "met",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "fellow writer Ida Baker",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "a South African",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "at the college",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "the pair",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "became",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "lifelong friends",
+          "role": "predicative",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "fellow writer 是 Ida Baker 的前置身份说明，意为“同为作家的”；a South African 是同位语，说明她的国籍。",
+        "and 连接两个并列分句；the pair 指 Mansfield 和 Ida Baker 两人。"
+      ],
+      "expressions": [
+        {
+          "text": "fellow writer",
+          "meaning_zh": "同行作家"
+        },
+        {
+          "text": "lifelong friends",
+          "meaning_zh": "终生好友"
+        }
+      ]
+    },
+    {
+      "id": "C-06",
+      "paragraph_label": "C",
+      "sentence_index": 16,
+      "sentence": "Mansfield did not actively support the suffragette movement in the UK.",
+      "translation": "曼斯菲尔德并没有积极支持英国的妇女参政运动。",
+      "structure": [
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "did not actively support",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the suffragette movement in the UK",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in the UK",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "not 否定的是 actively support（积极支持），并不等于说她反对这一运动。",
+        "suffragette movement 指20世纪初英国女性争取选举权的运动，in the UK 限定了地域。"
+      ],
+      "expressions": [
+        {
+          "text": "suffragette movement",
+          "meaning_zh": "妇女参政运动"
+        },
+        {
+          "text": "actively support",
+          "meaning_zh": "积极支持"
+        }
+      ]
+    },
+    {
+      "id": "C-07",
+      "paragraph_label": "C",
+      "sentence_index": 17,
+      "sentence": "Women in New Zealand had gained the right to vote in 1893.",
+      "translation": "新西兰女性早在1893年就已获得了选举权。",
+      "structure": [
+        {
+          "text": "Women in New Zealand",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "in New Zealand",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "had gained",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the right to vote",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "to vote",
+          "role": "infinitive_phrase",
+          "level": 2
+        },
+        {
+          "text": "in 1893",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "had gained 是过去完成时，表示在上句所说的时期（她在英国上学）之前就已发生。",
+        "to vote 是不定式作后置定语，修饰 right，说明是什么权利。",
+        "本句与上句并置，把新西兰早已实现女性选举权与英国的运动作对照，但原文没有直接说明二者之间的因果关系。"
+      ],
+      "expressions": [
+        {
+          "text": "gain the right to vote",
+          "meaning_zh": "获得选举权"
+        }
+      ]
+    },
+    {
+      "id": "D-01",
+      "paragraph_label": "D",
+      "sentence_index": 18,
+      "sentence": "(D) Mansfield first began journeying into other parts of Europe in the period 1903–1906, mainly to Belgium and Germany.",
+      "translation": "1903年至1906年间，曼斯菲尔德开始前往欧洲其他地区旅行，主要去了比利时和德国。",
+      "structure": [
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "first began",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "journeying into other parts of Europe",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in the period 1903–1906",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "mainly to Belgium and Germany",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "journey 在这里作动词，begin journeying into 表示“开始前往……旅行”。",
+        "mainly to Belgium and Germany 承前省略了 journeying，补充说明 other parts of Europe 中的主要目的地。",
+        "first 修饰 began，强调这是她第一次去欧洲其他地方。"
+      ],
+      "expressions": [
+        {
+          "text": "journey into",
+          "meaning_zh": "前往……旅行"
+        },
+        {
+          "text": "in the period",
+          "meaning_zh": "在……期间"
+        }
+      ]
+    },
+    {
+      "id": "D-02",
+      "paragraph_label": "D",
+      "sentence_index": 19,
+      "sentence": "After finishing her schooling in England, she returned to her New Zealand home in 1906, only then beginning to write short stories in a serious way.",
+      "translation": "在英国完成学业后，她于1906年回到新西兰的家，直到那时才开始认真地创作短篇小说。",
+      "structure": [
+        {
+          "text": "After finishing her schooling in England",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "finishing her schooling in England",
+          "role": "gerund_phrase",
+          "level": 3
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "returned",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "to her New Zealand home",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "in 1906",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "only then beginning to write short stories in a serious way",
+          "role": "participial_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "After 是介词，后接动名词短语 finishing her schooling，逻辑主语是 she。",
+        "only then 意为“直到那时才”，强调认真写作开始得较晚；beginning... 是现在分词短语作伴随状语。",
+        "in a serious way 修饰 write，表示“认真地、正式地”写作。"
+      ],
+      "expressions": [
+        {
+          "text": "finish one's schooling",
+          "meaning_zh": "完成学业"
+        },
+        {
+          "text": "only then",
+          "meaning_zh": "直到那时才"
+        },
+        {
+          "text": "in a serious way",
+          "meaning_zh": "认真地"
+        }
+      ]
+    },
+    {
+      "id": "D-03",
+      "paragraph_label": "D",
+      "sentence_index": 20,
+      "sentence": "She had several works published in Australia in a magazine called The Native Companion, which was her first paid writing work, and by this time she had her mind set on becoming a professional writer.",
+      "translation": "她在澳大利亚一本名为《本土伙伴》的杂志上发表了几篇作品，这是她第一份有稿酬的写作工作；到这时，她已下定决心要成为职业作家。",
+      "structure": [
+        {
+          "text": "She",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "had",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "several works",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "published in Australia in a magazine called The Native Companion",
+          "role": "object_complement",
+          "level": 1
+        },
+        {
+          "text": "called The Native Companion",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "which was her first paid writing work",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "by this time",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "had",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "her mind",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "set on becoming a professional writer",
+          "role": "object_complement",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "have sth done 结构：several works 是宾语，published... 是宾语补足语，表示作品“被发表”，不是她自己出版。",
+        "called The Native Companion 是过去分词短语修饰 magazine；which 引导非限制性定语从句，从语义看指“在该杂志发表作品”这件事，即她第一份有报酬的写作，而不是杂志本身。",
+        "have one's mind set on doing 表示“一心想要做某事”；by this time 与过去时连用，指“到这个时候”。"
+      ],
+      "expressions": [
+        {
+          "text": "have sth published",
+          "meaning_zh": "使作品得以发表"
+        },
+        {
+          "text": "have one's mind set on",
+          "meaning_zh": "一心想要；下定决心"
+        },
+        {
+          "text": "professional writer",
+          "meaning_zh": "职业作家"
+        }
+      ]
+    },
+    {
+      "id": "D-04",
+      "paragraph_label": "D",
+      "sentence_index": 21,
+      "sentence": "It was also the first occasion on which she used the pseudonym “K. Mansfield”.",
+      "translation": "这也是她第一次使用“K. 曼斯菲尔德”这个笔名。",
+      "structure": [
+        {
+          "text": "It",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "the first occasion on which she used the pseudonym “K. Mansfield”",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "on which she used the pseudonym “K. Mansfield”",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "“K. Mansfield”",
+          "role": "apposition",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "It 指上一句在 The Native Companion 上发表作品这件事。",
+        "on which 引导定语从句修饰 occasion，介词 on 来自 on an occasion（在某个场合）。",
+        "引号中的 K. Mansfield 是 pseudonym 的同位语，K. 是名字缩写，不是句子结束。"
+      ],
+      "expressions": [
+        {
+          "text": "the first occasion on which",
+          "meaning_zh": "第一次……的场合"
+        },
+        {
+          "text": "pseudonym",
+          "meaning_zh": "笔名"
+        }
+      ]
+    },
+    {
+      "id": "D-05",
+      "paragraph_label": "D",
+      "sentence_index": 22,
+      "sentence": "Mansfield rapidly grew discontented with the provincial New Zealand lifestyle, and with her family.",
+      "translation": "曼斯菲尔德很快就对新西兰偏狭的乡土生活方式以及自己的家庭感到不满。",
+      "structure": [
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "rapidly grew",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "discontented with the provincial New Zealand lifestyle, and with her family",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "with the provincial New Zealand lifestyle",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "with her family",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "grow 在这里是系动词，grow discontented 表示“逐渐变得不满”，rapidly 说明变化很快。",
+        "两个 with 短语由 and 并列，都说明不满的对象；逗号把 with her family 隔开，带有补充强调的意味。",
+        "provincial 在此意为“偏狭的、土气的”，带贬义，不只是“省级的、地方的”。"
+      ],
+      "expressions": [
+        {
+          "text": "grow discontented with",
+          "meaning_zh": "对……日益不满"
+        },
+        {
+          "text": "provincial lifestyle",
+          "meaning_zh": "偏狭（乡土）的生活方式"
+        }
+      ]
+    },
+    {
+      "id": "D-06",
+      "paragraph_label": "D",
+      "sentence_index": 23,
+      "sentence": "Two years later she headed again to London.",
+      "translation": "两年后，她再次前往伦敦。",
+      "structure": [
+        {
+          "text": "Two years later",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "headed",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "again",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "to London",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "Two years later 以 D-02 中她1906年回到新西兰为参照，即回国两年之后。",
+        "head 作动词表示“前往”，again 呼应 C-01 她1903年第一次去伦敦。"
+      ],
+      "expressions": [
+        {
+          "text": "head to",
+          "meaning_zh": "前往"
+        }
+      ]
+    },
+    {
+      "id": "D-07",
+      "paragraph_label": "D",
+      "sentence_index": 24,
+      "sentence": "Her father sent her an annual subsidy of £100 for the rest of her life.",
+      "translation": "她的父亲在她的余生中每年给她寄去100英镑的补贴。",
+      "structure": [
+        {
+          "text": "Her father",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "sent",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "her",
+          "role": "indirect_object",
+          "level": 1
+        },
+        {
+          "text": "an annual subsidy of £100",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "for the rest of her life",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "send sb sth 为双宾语结构：her 是间接宾语，an annual subsidy of £100 是直接宾语。",
+        "for the rest of her life 中的 her 指 Mansfield，表示补贴一直持续到她去世。"
+      ],
+      "expressions": [
+        {
+          "text": "annual subsidy",
+          "meaning_zh": "年度补贴"
+        },
+        {
+          "text": "for the rest of one's life",
+          "meaning_zh": "在余生中"
+        }
+      ]
+    },
+    {
+      "id": "D-08",
+      "paragraph_label": "D",
+      "sentence_index": 25,
+      "sentence": "In later years, she would express both admiration and disdain for New Zealand in her journals.",
+      "translation": "在后来的岁月里，她会在日记中对新西兰既表达赞赏，也流露出轻蔑。",
+      "structure": [
+        {
+          "text": "In later years",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "would express",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "both admiration and disdain for New Zealand",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in her journals",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "would 在此是过去将来用法，叙述她此后多年里的情况。",
+        "both A and B 并列两种相反的情感，for New Zealand 同时是 admiration 和 disdain 的对象。"
+      ],
+      "expressions": [
+        {
+          "text": "in later years",
+          "meaning_zh": "在后来的岁月里"
+        },
+        {
+          "text": "both ... and ...",
+          "meaning_zh": "既……又……"
+        },
+        {
+          "text": "admiration and disdain for",
+          "meaning_zh": "对……的赞赏与轻蔑"
+        }
+      ]
+    },
+    {
+      "id": "E-01",
+      "paragraph_label": "E",
+      "sentence_index": 26,
+      "sentence": "(E) In 1911, Mansfield met John Middleton Murry, the Oxford scholar and editor of the literary magazine Rhythm.",
+      "translation": "1911年，曼斯菲尔德结识了牛津学者、文学杂志《节奏》的编辑约翰·米德尔顿·默里。",
+      "structure": [
+        {
+          "text": "In 1911",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "met",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "John Middleton Murry",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "the Oxford scholar and editor of the literary magazine Rhythm",
+          "role": "apposition",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "逗号后的名词短语是 John Middleton Murry 的同位语；scholar 和 editor 由 and 并列，共用一个 the，指同一个人的两种身份。",
+        "Rhythm 是杂志名，紧跟在 the literary magazine 之后说明是哪本杂志。"
+      ],
+      "expressions": [
+        {
+          "text": "literary magazine",
+          "meaning_zh": "文学杂志"
+        }
+      ]
+    },
+    {
+      "id": "E-02",
+      "paragraph_label": "E",
+      "sentence_index": 27,
+      "sentence": "They were later to marry in 1918.",
+      "translation": "两人后来于1918年结婚。",
+      "structure": [
+        {
+          "text": "They",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "were later to marry",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "in 1918",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "be to do 用在过去的叙述中表示“后来将会”，从1911年相识的时间点预告后来发生的事。",
+        "They 指 Mansfield 和 John Middleton Murry 两人。"
+      ],
+      "expressions": [
+        {
+          "text": "be to do",
+          "meaning_zh": "（过去叙述中）后来将会"
+        }
+      ]
+    },
+    {
+      "id": "E-03",
+      "paragraph_label": "E",
+      "sentence_index": 28,
+      "sentence": "Mansfield became a co-editor of Rhythm, which was subsequently called The Blue Review, in which more of her works were published.",
+      "translation": "曼斯菲尔德成为《节奏》的联合编辑，这本杂志后来更名为《蓝色评论》，她更多的作品也在上面发表。",
+      "structure": [
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "became",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "a co-editor of Rhythm",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "which was subsequently called The Blue Review",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "in which more of her works were published",
+          "role": "relative_clause",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "两个定语从句都修饰 Rhythm：which 从句说明它后来改名，in which 从句说明她的更多作品在该刊发表。",
+        "in which 中的 in 来自 be published in a magazine（在杂志上发表）。",
+        "subsequently 意为“随后”，说明改名发生在后来。"
+      ],
+      "expressions": [
+        {
+          "text": "co-editor",
+          "meaning_zh": "联合编辑"
+        },
+        {
+          "text": "be subsequently called",
+          "meaning_zh": "后来被称为（更名为）"
+        }
+      ]
+    },
+    {
+      "id": "E-04",
+      "paragraph_label": "E",
+      "sentence_index": 29,
+      "sentence": "She and Murry lived in various houses in England and briefly in Paris.",
+      "translation": "她和默里在英格兰辗转住过多处房子，也曾在巴黎短暂居住。",
+      "structure": [
+        {
+          "text": "She and Murry",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "lived",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "in various houses in England",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "briefly in Paris",
+          "role": "adverbial",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "主语是 She and Murry 两个并列成分。",
+        "and 连接两个地点状语，briefly in Paris 前省略了 lived，briefly 说明在巴黎停留的时间很短。"
+      ],
+      "expressions": []
+    },
+    {
+      "id": "E-05",
+      "paragraph_label": "E",
+      "sentence_index": 30,
+      "sentence": "The Blue Review failed to gain enough readers and was no longer published.",
+      "translation": "《蓝色评论》未能吸引足够的读者，随后停刊。",
+      "structure": [
+        {
+          "text": "The Blue Review",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "failed to gain",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "enough readers",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "was no longer published",
+          "role": "passive_predicate",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "fail to do 表示“未能做成某事”，本身含否定意义。",
+        "and 连接两个并列谓语，was no longer published 为被动，表示杂志停刊；前后两件事有因果关系。"
+      ],
+      "expressions": [
+        {
+          "text": "fail to do",
+          "meaning_zh": "未能做成某事"
+        },
+        {
+          "text": "no longer",
+          "meaning_zh": "不再"
+        }
+      ]
+    },
+    {
+      "id": "E-06",
+      "paragraph_label": "E",
+      "sentence_index": 31,
+      "sentence": "Their attempt to set up as writers in Paris was cut short by Murry's bankruptcy, which resulted from the failure of this and other journals.",
+      "translation": "他们想在巴黎以作家身份立足，但这一尝试因默里破产而中断；而默里破产是由这本刊物及其他几份刊物的失败造成的。",
+      "structure": [
+        {
+          "text": "Their attempt to set up as writers in Paris",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "to set up as writers in Paris",
+          "role": "infinitive_phrase",
+          "level": 2
+        },
+        {
+          "text": "was cut short",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "by Murry's bankruptcy",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "which resulted from the failure of this and other journals",
+          "role": "relative_clause",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "主语中心词是 attempt，不定式 to set up as writers in Paris 作后置定语，说明尝试的内容；set up as 表示“以……身份立足”。",
+        "be cut short 表示“被迫中断”，by 引出原因 Murry's bankruptcy。",
+        "which 指 Murry's bankruptcy；this 指上一句的 The Blue Review，与 other journals 并列。"
+      ],
+      "expressions": [
+        {
+          "text": "set up as",
+          "meaning_zh": "以……身份立足（开业）"
+        },
+        {
+          "text": "be cut short",
+          "meaning_zh": "被迫中断"
+        },
+        {
+          "text": "result from",
+          "meaning_zh": "由……导致"
+        }
+      ]
+    },
+    {
+      "id": "E-07",
+      "paragraph_label": "E",
+      "sentence_index": 32,
+      "sentence": "Life back in England meant frequently changed addresses and very limited funds.",
+      "translation": "回到英格兰后的生活意味着频繁搬家，手头也十分拮据。",
+      "structure": [
+        {
+          "text": "Life back in England",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "back in England",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "meant",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "frequently changed addresses and very limited funds",
+          "role": "object",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "back in England 后置修饰 Life，指“回到英格兰之后的生活”。",
+        "mean 在这里表示“意味着、带来”，宾语是两个并列名词短语；changed 是过去分词作定语，frequently changed addresses 即“频繁更换的住址”。"
+      ],
+      "expressions": [
+        {
+          "text": "mean",
+          "meaning_zh": "意味着；带来"
+        },
+        {
+          "text": "limited funds",
+          "meaning_zh": "有限的资金"
+        }
+      ]
+    },
+    {
+      "id": "F-01",
+      "paragraph_label": "F",
+      "sentence_index": 33,
+      "sentence": "(F) Between 1915 and 1918, Mansfield moved between England and Bandol, France.",
+      "translation": "1915年至1918年间，曼斯菲尔德往返于英格兰与法国邦多勒之间。",
+      "structure": [
+        {
+          "text": "Between 1915 and 1918",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "moved",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "between England and Bandol, France",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "两个 between 用法不同：第一个表示时间段，第二个表示在两地之间来回。",
+        "Bandol, France 中逗号后的 France 说明 Bandol 所在的国家。"
+      ],
+      "expressions": [
+        {
+          "text": "move between A and B",
+          "meaning_zh": "在A与B之间往返"
+        }
+      ]
+    },
+    {
+      "id": "F-02",
+      "paragraph_label": "F",
+      "sentence_index": 34,
+      "sentence": "She and Murry developed close contact with other well-known writers of the time such as D. H. Lawrence, Bertrand Russell and Aldous Huxley.",
+      "translation": "她和默里与当时其他知名作家建立了密切联系，如 D. H. 劳伦斯、伯特兰·罗素和奥尔德斯·赫胥黎。",
+      "structure": [
+        {
+          "text": "She and Murry",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "developed",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "close contact with other well-known writers of the time such as D. H. Lawrence, Bertrand Russell and Aldous Huxley",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "with other well-known writers of the time",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "such as D. H. Lawrence, Bertrand Russell and Aldous Huxley",
+          "role": "example_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "develop close contact with 表示“与……建立密切联系”。",
+        "such as 引出的三位作家是 other well-known writers of the time 的例子；D. H. 是人名缩写，不是句子结束。",
+        "of the time 意为“当时的”，修饰 writers。"
+      ],
+      "expressions": [
+        {
+          "text": "develop close contact with",
+          "meaning_zh": "与……建立密切联系"
+        },
+        {
+          "text": "of the time",
+          "meaning_zh": "当时的"
+        }
+      ]
+    },
+    {
+      "id": "F-03",
+      "paragraph_label": "F",
+      "sentence_index": 35,
+      "sentence": "By October 1918 Mansfield had become seriously ill; she had been diagnosed with tuberculosis and was advised to enter a sanatorium.",
+      "translation": "到1918年10月，曼斯菲尔德已病得很重；她被诊断出患有肺结核，并被建议住进疗养院。",
+      "structure": [
+        {
+          "text": "By October 1918",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "had become",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "seriously ill",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "had been diagnosed",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "with tuberculosis",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "was advised",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "to enter a sanatorium",
+          "role": "infinitive_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "By + 过去时间点 常与过去完成时连用，had become 表示到1918年10月时她已病重。",
+        "分号后两个被动谓语由 and 并列：had been diagnosed 用过去完成时，表示确诊在先，被建议住院在后。",
+        "be diagnosed with 表示“被诊断患有”；be advised to do 表示“被建议做某事”。"
+      ],
+      "expressions": [
+        {
+          "text": "be diagnosed with",
+          "meaning_zh": "被诊断患有"
+        },
+        {
+          "text": "be advised to do",
+          "meaning_zh": "被建议做某事"
+        },
+        {
+          "text": "enter a sanatorium",
+          "meaning_zh": "住进疗养院"
+        }
+      ]
+    },
+    {
+      "id": "F-04",
+      "paragraph_label": "F",
+      "sentence_index": 36,
+      "sentence": "She could no longer spend winters in London.",
+      "translation": "她再也不能在伦敦过冬了。",
+      "structure": [
+        {
+          "text": "She",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "could no longer spend",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "winters",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in London",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "no longer 表示“不再”，与上句的病情构成因果衔接：重病使她无法再在伦敦过冬。",
+        "winters 用复数，指每年的冬季，而不是某一个冬天。"
+      ],
+      "expressions": [
+        {
+          "text": "no longer",
+          "meaning_zh": "不再"
+        },
+        {
+          "text": "spend winters",
+          "meaning_zh": "过冬"
+        }
+      ]
+    },
+    {
+      "id": "F-05",
+      "paragraph_label": "F",
+      "sentence_index": 37,
+      "sentence": "In the autumn of 1918 she was so ill that she decided to go to Ospedaletti in Italy.",
+      "translation": "1918年秋天，她病得非常严重，于是决定前往意大利的奥斯佩达莱蒂。",
+      "structure": [
+        {
+          "text": "In the autumn of 1918",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "so ill",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "that she decided to go to Ospedaletti in Italy",
+          "role": "result_clause",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "decided",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "to go to Ospedaletti in Italy",
+          "role": "object",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "so ... that ... 是结果结构：so ill 说明病情程度，that 从句说明因此作出的决定。",
+        "decide to do 表示“决定做某事”，不定式短语作 decided 的宾语。",
+        "本句与 F-03、F-04 衔接：病重使她无法留在英国过冬，于是前往意大利。"
+      ],
+      "expressions": [
+        {
+          "text": "so ... that ...",
+          "meaning_zh": "如此……以至于……"
+        },
+        {
+          "text": "decide to do",
+          "meaning_zh": "决定做某事"
+        }
+      ]
+    },
+    {
+      "id": "F-06",
+      "paragraph_label": "F",
+      "sentence_index": 38,
+      "sentence": "It was the publication of Bliss and Other Stories in 1920 that was to solidify Mansfield's reputation as a writer.",
+      "translation": "正是1920年出版的《幸福及其他故事》奠定了曼斯菲尔德作为作家的声誉。",
+      "structure": [
+        {
+          "text": "It was the publication of Bliss and Other Stories in 1920 that was to solidify Mansfield's reputation as a writer",
+          "role": "cleft_sentence",
+          "level": 1
+        },
+        {
+          "text": "the publication of Bliss and Other Stories in 1920",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "of Bliss and Other Stories",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "in 1920",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "was to solidify",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "Mansfield's reputation as a writer",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "as a writer",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "It was ... that ... 是强调句，强调 the publication of Bliss and Other Stories in 1920；去掉 It was 和 that，句子还原为 The publication ... was to solidify Mansfield's reputation，主干仍完整。",
+        "was to solidify 用 be to do 表示“后来将会巩固”，从出版时点预告其后果。",
+        "as a writer 修饰 reputation，表示“作为作家的声誉”。"
+      ],
+      "expressions": [
+        {
+          "text": "It was ... that ...",
+          "meaning_zh": "正是……（强调句）"
+        },
+        {
+          "text": "solidify one's reputation as",
+          "meaning_zh": "巩固某人作为……的声誉"
+        }
+      ]
+    },
+    {
+      "id": "F-07",
+      "paragraph_label": "F",
+      "sentence_index": 39,
+      "sentence": "Mansfield also spent time in Menton, France, as the tenant of her father's cousin at “The Villa Isola Bella”.",
+      "translation": "曼斯菲尔德还在法国芒通住过一段时间，作为房客租住在她父亲的表亲名下的“伊索拉贝拉别墅”。",
+      "structure": [
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "also spent",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "time",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in Menton, France",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "as the tenant of her father's cousin at “The Villa Isola Bella”",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "at “The Villa Isola Bella”",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "spend time in 表示“在某地住（待）了一段时间”。",
+        "as 是介词，表示身份“作为……的房客”；at “The Villa Isola Bella” 说明她租住的具体地点。",
+        "her father's cousin 中的 her 指 Mansfield，即“她父亲的表亲”是房东。"
+      ],
+      "expressions": [
+        {
+          "text": "spend time in",
+          "meaning_zh": "在某地待一段时间"
+        },
+        {
+          "text": "the tenant of",
+          "meaning_zh": "……的房客"
+        }
+      ]
+    },
+    {
+      "id": "F-08",
+      "paragraph_label": "F",
+      "sentence_index": 40,
+      "sentence": "There she wrote eight stories including Miss Brill and The Daughters of the Late Colonel, the latter of which she pronounced to be “…the only story that satisfies me to any extent”.",
+      "translation": "她在那里写了八篇小说，包括《布里尔小姐》和《已故上校的女儿们》；对于后者，她称之为“……唯一一篇多少让我满意的小说”。",
+      "structure": [
+        {
+          "text": "There",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "wrote",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "eight stories including Miss Brill and The Daughters of the Late Colonel",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "including Miss Brill and The Daughters of the Late Colonel",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "the latter of which she pronounced to be “…the only story that satisfies me to any extent”",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "the latter of which",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "pronounced",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "to be “…the only story that satisfies me to any extent”",
+          "role": "object_complement",
+          "level": 3
+        },
+        {
+          "text": "that satisfies me to any extent",
+          "role": "relative_clause",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "There 指上一句的 Menton 和 The Villa Isola Bella。",
+        "the latter of which 引导非限制性定语从句，which 指前面两篇作品，the latter 指其中后者 The Daughters of the Late Colonel。",
+        "pronounce sth to be... 表示“宣称某物是……”，to be 引出的引语作宾语补足语。",
+        "to any extent 与 only 连用，表示“在任何程度上、多少”；引语开头的省略号表示原话前有删节。"
+      ],
+      "expressions": [
+        {
+          "text": "the latter of which",
+          "meaning_zh": "其中的后者"
+        },
+        {
+          "text": "pronounce sth to be",
+          "meaning_zh": "宣称某物是……"
+        },
+        {
+          "text": "to any extent",
+          "meaning_zh": "在任何程度上；多少"
+        }
+      ]
+    },
+    {
+      "id": "G-01",
+      "paragraph_label": "G",
+      "sentence_index": 41,
+      "sentence": "(G) Mansfield produced a great deal of work in the final years of her life, and much of her prose and poetry remained unpublished at her death in 1923.",
+      "translation": "曼斯菲尔德在生命的最后几年创作了大量作品，而到她1923年去世时，她的许多散文和诗歌仍未发表。",
+      "structure": [
+        {
+          "text": "Mansfield",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "produced",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "a great deal of work",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in the final years of her life",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "much of her prose and poetry",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "remained",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "unpublished",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "at her death in 1923",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "a great deal of 修饰不可数名词 work，表示“大量的”。",
+        "and 连接两个并列分句；remain 是系动词，remained unpublished 表示“一直没有发表”。",
+        "at her death 意为“在她去世时”，in 1923 补充具体年份。"
+      ],
+      "expressions": [
+        {
+          "text": "a great deal of",
+          "meaning_zh": "大量的"
+        },
+        {
+          "text": "remain unpublished",
+          "meaning_zh": "仍未发表"
+        },
+        {
+          "text": "at one's death",
+          "meaning_zh": "在某人去世时"
+        }
+      ]
+    },
+    {
+      "id": "G-02",
+      "paragraph_label": "G",
+      "sentence_index": 42,
+      "sentence": "After her death, her husband, Murry, took on the task of editing and publishing her works.",
+      "translation": "她去世后，丈夫默里承担起编辑和出版她作品的工作。",
+      "structure": [
+        {
+          "text": "After her death",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "her husband",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "Murry",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "took on",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the task of editing and publishing her works",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "of editing and publishing her works",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "Murry 是 her husband 的同位语。",
+        "take on 表示“承担（任务）”；of 后接两个并列的动名词 editing and publishing，二者共用宾语 her works。"
+      ],
+      "expressions": [
+        {
+          "text": "take on the task of",
+          "meaning_zh": "承担……的任务"
+        },
+        {
+          "text": "edit and publish",
+          "meaning_zh": "编辑出版"
+        }
+      ]
+    },
+    {
+      "id": "G-03",
+      "paragraph_label": "G",
+      "sentence_index": 43,
+      "sentence": "His efforts resulted in two additional volumes of short stories, The Doves' Nest and Something Childish, published in 1923 and 1924 respectively; the publication of her Poems; as well as a collection of critical writings (Novels and Novelists) and a number of editions of Mansfield's previously unpublished letters and journals.",
+      "translation": "在他的努力下，曼斯菲尔德又有两部短篇小说集《鸽巢》和《稚气》分别于1923年和1924年出版；她的《诗集》也得以出版；此外还有一部评论文集（《小说与小说家》）以及曼斯菲尔德此前未发表的书信和日记的多个版本。",
+      "structure": [
+        {
+          "text": "His efforts",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "resulted in",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "two additional volumes of short stories, The Doves' Nest and Something Childish, published in 1923 and 1924 respectively",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "The Doves' Nest and Something Childish",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "published in 1923 and 1924 respectively",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "the publication of her Poems",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "a collection of critical writings (Novels and Novelists)",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "(Novels and Novelists)",
+          "role": "parenthesis",
+          "level": 2
+        },
+        {
+          "text": "a number of editions of Mansfield's previously unpublished letters and journals",
+          "role": "object",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "result in 表示“带来、导致”，后接一长串并列宾语：两部小说集、诗集的出版、一部评论文集和书信日记的多个版本。",
+        "The Doves' Nest and Something Childish 是 two additional volumes 的同位语；respectively 表示两个书名与两个年份按顺序一一对应。",
+        "这里的分号用来分隔内部已含逗号的并列项，as well as 引出最后一组宾语，并不是新的句子。",
+        "previously unpublished 修饰 letters and journals，表示这些书信和日记“此前从未发表”。"
+      ],
+      "expressions": [
+        {
+          "text": "result in",
+          "meaning_zh": "带来；导致"
+        },
+        {
+          "text": "respectively",
+          "meaning_zh": "分别地"
+        },
+        {
+          "text": "previously unpublished",
+          "meaning_zh": "此前未发表的"
+        },
+        {
+          "text": "a number of",
+          "meaning_zh": "若干；许多"
+        }
+      ]
+    }
+  ]
+}

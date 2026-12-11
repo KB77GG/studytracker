@@ -1,0 +1,2201 @@
+{
+  "schema_version": 1,
+  "generation_standard": "reading_study_v1",
+  "source_kind": "reading_jijing",
+  "test_id": "ninefen_2063871798731182081_ed09ffeb10e5",
+  "passage_id": "ninefen_2063871798731182081_ed09ffeb10e5_p2",
+  "passage_title": "Facial Expression",
+  "difficulty": "medium",
+  "sentences": [
+    {
+      "id": "A-01",
+      "paragraph_label": "A",
+      "sentence_index": 1,
+      "sentence": "A facial expression is one or more motions or positions of the muscles in the skin.",
+      "translation": "面部表情是皮肤中肌肉的一种或多种运动或位置状态。",
+      "structure": [
+        {
+          "text": "A facial expression",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "is",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "one or more motions or positions of the muscles in the skin",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "of the muscles in the skin",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "in the skin",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "本句是主系表结构的定义句；表语中心词是由 or 并列的 motions 和 positions，one or more 同时修饰二者。",
+        "of the muscles 说明是哪部分的运动或位置，in the skin 再修饰 muscles。"
+      ],
+      "expressions": [
+        {
+          "text": "one or more",
+          "meaning_zh": "一个或多个"
+        },
+        {
+          "text": "facial expression",
+          "meaning_zh": "面部表情"
+        }
+      ]
+    },
+    {
+      "id": "A-02",
+      "paragraph_label": "A",
+      "sentence_index": 2,
+      "sentence": "These movements convey the emotional state of the individual to observers.",
+      "translation": "这些动作向观察者传达出个人的情绪状态。",
+      "structure": [
+        {
+          "text": "These movements",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "convey",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the emotional state of the individual",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "of the individual",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "to observers",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "These movements 回指上句的 motions or positions of the muscles。",
+        "convey A to B 表示“把A传达给B”，宾语 the emotional state of the individual 较长，to observers 放在句末。"
+      ],
+      "expressions": [
+        {
+          "text": "convey sth to sb",
+          "meaning_zh": "向某人传达某事"
+        },
+        {
+          "text": "emotional state",
+          "meaning_zh": "情绪状态"
+        }
+      ]
+    },
+    {
+      "id": "A-03",
+      "paragraph_label": "A",
+      "sentence_index": 3,
+      "sentence": "Facial expressions are a form of nonverbal communication.",
+      "translation": "面部表情是一种非语言交流形式。",
+      "structure": [
+        {
+          "text": "Facial expressions",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "a form of nonverbal communication",
+          "role": "predicative",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "a form of 表示“……的一种形式”，把面部表情归入更大的类别。",
+        "nonverbal 意为“非语言的”，指不借助言语的交流方式。"
+      ],
+      "expressions": [
+        {
+          "text": "a form of",
+          "meaning_zh": "……的一种形式"
+        },
+        {
+          "text": "nonverbal communication",
+          "meaning_zh": "非语言交流"
+        }
+      ]
+    },
+    {
+      "id": "A-04",
+      "paragraph_label": "A",
+      "sentence_index": 4,
+      "sentence": "They are a primary means of conveying social information among aliens, but also occur in most other mammals and some other animal species.",
+      "translation": "它们是人类之间传递社会信息的一种主要方式，但也出现在大多数其他哺乳动物和其他一些动物物种身上。",
+      "structure": [
+        {
+          "text": "They",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "a primary means of conveying social information among aliens",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "of conveying social information among aliens",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "among aliens",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "also occur",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "in most other mammals and some other animal species",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "They 指 facial expressions；but also 连接两个并列谓语 are... 和 also occur...，主语都是 They。",
+        "means 单复数同形，a primary means of doing 表示“做……的一种主要方式”，of 后接动名词 conveying。",
+        "aliens（外星人；外来者）在此语境不通：后半句说表情“也出现在大多数其他哺乳动物中”，与之对照的应是人类，疑为 humans 的讹误，译文按“人类”处理。",
+        "most other mammals 中的 other 也说明前半句的主体本身是哺乳动物，即人类。"
+      ],
+      "expressions": [
+        {
+          "text": "a primary means of",
+          "meaning_zh": "……的主要方式"
+        },
+        {
+          "text": "convey social information",
+          "meaning_zh": "传递社会信息"
+        },
+        {
+          "text": "animal species",
+          "meaning_zh": "动物物种"
+        }
+      ]
+    },
+    {
+      "id": "A-05",
+      "paragraph_label": "A",
+      "sentence_index": 5,
+      "sentence": "Facial expressions and their significance in the perceiver can, to some extent, vary between cultures with evidence from descriptions in the works of Charles Darwin.",
+      "translation": "面部表情及其对感知者而言的含义在一定程度上可能因文化而异，相关证据来自查尔斯·达尔文著作中的描述。",
+      "structure": [
+        {
+          "text": "Facial expressions and their significance in the perceiver",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "in the perceiver",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "can, to some extent, vary",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "to some extent",
+          "role": "parenthesis",
+          "level": 2
+        },
+        {
+          "text": "between cultures",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "with evidence from descriptions in the works of Charles Darwin",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "from descriptions in the works of Charles Darwin",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "主语由 and 并列：facial expressions 与 their significance，their 指 facial expressions，in the perceiver 指“在感知者心中的”含义。",
+        "to some extent 插在情态动词 can 与 vary 之间，表示只是“在一定程度上”可能不同，语气有保留。",
+        "with evidence from... 是介词短语作伴随状语，说明证据来源；但 E 段引用达尔文是为了支持表情具有普遍性，与本句说法存在张力，阅读时应以后文论证为准。"
+      ],
+      "expressions": [
+        {
+          "text": "to some extent",
+          "meaning_zh": "在一定程度上"
+        },
+        {
+          "text": "vary between cultures",
+          "meaning_zh": "因文化而异"
+        }
+      ]
+    },
+    {
+      "id": "B-01",
+      "paragraph_label": "B",
+      "sentence_index": 6,
+      "sentence": "Human can adopt a facial expression to read as a voluntary action.",
+      "translation": "人可以主动做出某种面部表情，这可以视为一种自主行为。",
+      "structure": [
+        {
+          "text": "Human",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "can adopt",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "a facial expression",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "to read as a voluntary action",
+          "role": "infinitive_phrase",
+          "level": 2
+        },
+        {
+          "text": "as a voluntary action",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "Human 作主语缺少冠词或复数形式，规范写法应为 Humans；本句意在说明人可以有意识地做出表情。",
+        "to read as a voluntary action 是不定式短语，字面搭配较别扭，按语境理解为“（表情）可被看作一种自主行为”。",
+        "本句与下句 However... more often involuntary 形成“自主／非自主”的对照。"
+      ],
+      "expressions": [
+        {
+          "text": "adopt a facial expression",
+          "meaning_zh": "做出某种面部表情"
+        },
+        {
+          "text": "voluntary action",
+          "meaning_zh": "自主行为"
+        }
+      ]
+    },
+    {
+      "id": "B-02",
+      "paragraph_label": "B",
+      "sentence_index": 7,
+      "sentence": "However, because expressions are closely tied to emotion, they are more often involuntary.",
+      "translation": "然而，由于表情与情绪紧密相连，它们更多时候是不由自主的。",
+      "structure": [
+        {
+          "text": "However",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "because expressions are closely tied to emotion",
+          "role": "reason_clause",
+          "level": 2
+        },
+        {
+          "text": "expressions",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 3
+        },
+        {
+          "text": "closely tied to emotion",
+          "role": "predicative",
+          "level": 3
+        },
+        {
+          "text": "they",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "more often",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "involuntary",
+          "role": "predicative",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "However 表示与上句转折：上句说表情可以是自主的，本句强调更多时候是非自主的。",
+        "because 引导原因状语从句；be closely tied to 表示“与……紧密相连”。",
+        "they 指 expressions；more often 是比较级，隐含“非自主的表情比自主的更常见”。"
+      ],
+      "expressions": [
+        {
+          "text": "be closely tied to",
+          "meaning_zh": "与……紧密相关"
+        },
+        {
+          "text": "more often",
+          "meaning_zh": "更常见地；更多时候"
+        }
+      ]
+    },
+    {
+      "id": "B-03",
+      "paragraph_label": "B",
+      "sentence_index": 8,
+      "sentence": "It can be nearly impossible to avoid expressions for certain emotions, even when it would be strongly desirable to do so; a person who is trying to avoid insulting an individual he or she finds highly unattractive might, nevertheless, show a brief expression of disgust before being able to reassume a neutral expression.",
+      "translation": "对于某些情绪，要避免流露出相应的表情几乎是不可能的，即使在非常希望这样做的时候也是如此；比如，一个人即使努力不去冒犯一个自己觉得非常没有吸引力的人，也仍可能先短暂地流露出厌恶的表情，然后才能恢复中性的表情。",
+      "structure": [
+        {
+          "text": "It",
+          "role": "formal_subject",
+          "level": 1
+        },
+        {
+          "text": "can be",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "nearly impossible",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "to avoid expressions for certain emotions",
+          "role": "infinitive_phrase",
+          "level": 1
+        },
+        {
+          "text": "even when it would be strongly desirable to do so",
+          "role": "concessive_clause",
+          "level": 2
+        },
+        {
+          "text": "to do so",
+          "role": "infinitive_phrase",
+          "level": 3
+        },
+        {
+          "text": "a person who is trying to avoid insulting an individual he or she finds highly unattractive",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "who is trying to avoid insulting an individual he or she finds highly unattractive",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "he or she finds highly unattractive",
+          "role": "relative_clause",
+          "level": 3
+        },
+        {
+          "text": "might, nevertheless, show",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "a brief expression of disgust",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "before being able to reassume a neutral expression",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "前半句 It 是形式主语，真正的主语是不定式 to avoid expressions for certain emotions；to do so 指 avoid expressions。",
+        "分号后的句子举例说明前句；主语 a person 后接 who 定语从句，从句中 an individual 后又省略了关系代词 whom/that，即 he or she finds (him or her) highly unattractive。",
+        "nevertheless 插在 might 和 show 之间，表示“尽管努力避免，仍然可能流露”。",
+        "before being able to... 说明先流露厌恶、后恢复中性表情的时间顺序；reassume 中的 re- 表示“重新”。"
+      ],
+      "expressions": [
+        {
+          "text": "avoid doing",
+          "meaning_zh": "避免做某事"
+        },
+        {
+          "text": "be desirable to do",
+          "meaning_zh": "做……是可取的；希望做……"
+        },
+        {
+          "text": "a brief expression of disgust",
+          "meaning_zh": "一闪而过的厌恶表情"
+        },
+        {
+          "text": "reassume a neutral expression",
+          "meaning_zh": "恢复中性表情"
+        }
+      ]
+    },
+    {
+      "id": "B-04",
+      "paragraph_label": "B",
+      "sentence_index": 9,
+      "sentence": "Microexpressions are one example of this phenomenon.",
+      "translation": "微表情就是这一现象的一个例子。",
+      "structure": [
+        {
+          "text": "Microexpressions",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "one example of this phenomenon",
+          "role": "predicative",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "this phenomenon 指上句描述的现象：即使想掩饰，仍会短暂流露出真实情绪。",
+        "microexpressions 指一闪而过、难以控制的表情，与上句的 a brief expression 相呼应。"
+      ],
+      "expressions": [
+        {
+          "text": "one example of",
+          "meaning_zh": "……的一个例子"
+        }
+      ]
+    },
+    {
+      "id": "B-05",
+      "paragraph_label": "B",
+      "sentence_index": 10,
+      "sentence": "The close link between emotion and expression can also work in the other direction; it has been observed that voluntarily assuming an expression can actually cause the associated emotion.",
+      "translation": "情绪与表情之间的紧密联系也可以反向起作用：人们观察到，主动做出某种表情实际上能够引发相应的情绪。",
+      "structure": [
+        {
+          "text": "The close link between emotion and expression",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "between emotion and expression",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "can also work",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "in the other direction",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "it",
+          "role": "formal_subject",
+          "level": 1
+        },
+        {
+          "text": "has been observed",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "that voluntarily assuming an expression can actually cause the associated emotion",
+          "role": "subject_clause",
+          "level": 1
+        },
+        {
+          "text": "voluntarily assuming an expression",
+          "role": "gerund_phrase",
+          "level": 2
+        },
+        {
+          "text": "can actually cause",
+          "role": "verb_phrase",
+          "level": 2
+        },
+        {
+          "text": "the associated emotion",
+          "role": "object",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "in the other direction 指“反方向”：不只是情绪引起表情，表情也能反过来引起情绪。",
+        "分号后的 it 是形式主语，真正的主语是 that 从句；it has been observed that... 是学术文章常用的客观陈述句型。",
+        "that 从句的主语是动名词短语 voluntarily assuming an expression，谓语是 can actually cause；the associated emotion 指与该表情相对应的情绪。"
+      ],
+      "expressions": [
+        {
+          "text": "work in the other direction",
+          "meaning_zh": "反向起作用"
+        },
+        {
+          "text": "it has been observed that",
+          "meaning_zh": "据观察……"
+        },
+        {
+          "text": "assume an expression",
+          "meaning_zh": "做出某种表情"
+        }
+      ]
+    },
+    {
+      "id": "C-01",
+      "paragraph_label": "C",
+      "sentence_index": 11,
+      "sentence": "Some expression can be accurately interpreted even between members of different species-anger and extreme contentment being the primary examples.",
+      "translation": "有些表情甚至在不同物种的成员之间也能被准确解读——愤怒和极度满足就是最主要的例子。",
+      "structure": [
+        {
+          "text": "Some expression",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "can be accurately interpreted",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "even between members of different species",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "anger and extreme contentment being the primary examples",
+          "role": "absolute_construction",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "Some expression 用了单数，结合下句的 Others 可知应理解为复数 Some expressions。",
+        "species-anger 中的连字符实为破折号，后面的 anger and extreme contentment being the primary examples 是独立主格结构，补充举例。",
+        "even between members of different species 强调“甚至在不同物种之间”，与下句“即使在熟悉的个体身上也难以解读”形成对比。"
+      ],
+      "expressions": [
+        {
+          "text": "be accurately interpreted",
+          "meaning_zh": "被准确解读"
+        },
+        {
+          "text": "primary examples",
+          "meaning_zh": "最主要的例子"
+        },
+        {
+          "text": "extreme contentment",
+          "meaning_zh": "极度满足"
+        }
+      ]
+    },
+    {
+      "id": "C-02",
+      "paragraph_label": "C",
+      "sentence_index": 12,
+      "sentence": "Others, however, are difficult to interpret even in familiar individuals.",
+      "translation": "然而，另一些表情即使出现在熟悉的个体身上，也很难解读。",
+      "structure": [
+        {
+          "text": "Others",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "however",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "difficult to interpret",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "even in familiar individuals",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "Others 指 other expressions，与上句 Some expression 构成 some...others 的对照。",
+        "be difficult to interpret 中不定式用主动形式表被动含义，主语 Others 是 interpret 的逻辑宾语。",
+        "however 插在句中表示转折；even in familiar individuals 意为“即使在熟悉的人身上”。"
+      ],
+      "expressions": [
+        {
+          "text": "be difficult to interpret",
+          "meaning_zh": "难以解读"
+        }
+      ]
+    },
+    {
+      "id": "C-03",
+      "paragraph_label": "C",
+      "sentence_index": 13,
+      "sentence": "For instance, disgust and fear can be tough to tell apart.",
+      "translation": "例如，厌恶和恐惧可能很难区分。",
+      "structure": [
+        {
+          "text": "For instance",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "disgust and fear",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "can be",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "tough to tell apart",
+          "role": "predicative",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "For instance 引出上句“难以解读”的例子。",
+        "tell A and B apart 表示“区分A和B”；be tough to tell apart 中不定式表被动意义，逻辑宾语是主语 disgust and fear。"
+      ],
+      "expressions": [
+        {
+          "text": "for instance",
+          "meaning_zh": "例如"
+        },
+        {
+          "text": "tell apart",
+          "meaning_zh": "区分；辨别"
+        }
+      ]
+    },
+    {
+      "id": "C-04",
+      "paragraph_label": "C",
+      "sentence_index": 14,
+      "sentence": "Because faces have only a limited range of movement, expressions rely upon fairly minuscule differences in the proportion and relative position of facial features, and reading them requires considerable sensitivity to some.",
+      "translation": "由于面部的活动范围有限，表情依赖于五官比例和相对位置上相当细微的差异，而解读表情需要对这些差异有相当高的敏感度。",
+      "structure": [
+        {
+          "text": "Because faces have only a limited range of movement",
+          "role": "reason_clause",
+          "level": 2
+        },
+        {
+          "text": "expressions",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "rely upon",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "fairly minuscule differences in the proportion and relative position of facial features",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in the proportion and relative position of facial features",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "reading them",
+          "role": "gerund_phrase",
+          "level": 1
+        },
+        {
+          "text": "requires",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "considerable sensitivity to some",
+          "role": "object",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "Because 从句说明原因：面部活动范围有限，所以表情只能靠细微差异来区分。",
+        "rely upon 的宾语中心词是 differences，in the proportion and relative position 说明差异体现在哪里，of facial features 同时修饰 proportion 和 position。",
+        "and 后的分句以动名词短语 reading them 作主语，them 指 expressions。",
+        "句末 to some 意义不完整，疑为 to same（对上述差异）之误，按语境理解为“需要对这些细微差异相当敏感”。"
+      ],
+      "expressions": [
+        {
+          "text": "a limited range of",
+          "meaning_zh": "有限范围的"
+        },
+        {
+          "text": "rely upon",
+          "meaning_zh": "依赖于"
+        },
+        {
+          "text": "minuscule differences",
+          "meaning_zh": "极其细微的差别"
+        },
+        {
+          "text": "sensitivity to",
+          "meaning_zh": "对……的敏感度"
+        }
+      ]
+    },
+    {
+      "id": "C-05",
+      "paragraph_label": "C",
+      "sentence_index": 15,
+      "sentence": "Some faces are often falsely read as expressing some emotion, even when they are neutral, because their proportions naturally resemble those another face would temporarily assume when emoting.",
+      "translation": "有些面孔即使处于中性状态，也常被误读为在表达某种情绪，因为它们的比例天生就与另一张脸在流露情绪时暂时呈现的比例相似。",
+      "structure": [
+        {
+          "text": "Some faces",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "are often falsely read",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "as expressing some emotion",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "even when they are neutral",
+          "role": "concessive_clause",
+          "level": 2
+        },
+        {
+          "text": "because their proportions naturally resemble those another face would temporarily assume when emoting",
+          "role": "reason_clause",
+          "level": 2
+        },
+        {
+          "text": "their proportions",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "naturally resemble",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "those another face would temporarily assume when emoting",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "another face would temporarily assume when emoting",
+          "role": "relative_clause",
+          "level": 4
+        },
+        {
+          "text": "when emoting",
+          "role": "time_clause",
+          "level": 5
+        }
+      ],
+      "difficult_points": [
+        "be read as 表示“被解读为”，as 后接动名词短语 expressing some emotion。",
+        "even when they are neutral 中 they 指 Some faces；because 从句解释误读的原因。",
+        "those 代替 proportions；another face would temporarily assume 是省略了关系代词 that/which 的定语从句，修饰 those。",
+        "when emoting 是省略形式，相当于 when it is emoting，emote 意为“流露情绪”。"
+      ],
+      "expressions": [
+        {
+          "text": "be falsely read as",
+          "meaning_zh": "被误读为"
+        },
+        {
+          "text": "resemble",
+          "meaning_zh": "与……相似"
+        },
+        {
+          "text": "temporarily assume",
+          "meaning_zh": "暂时呈现"
+        }
+      ]
+    },
+    {
+      "id": "D-01",
+      "paragraph_label": "D",
+      "sentence_index": 16,
+      "sentence": "Also, a person’s eyes reveal much about how they are feeling, or what they are thinking.",
+      "translation": "此外，一个人的眼睛能透露出很多关于其感受或想法的信息。",
+      "structure": [
+        {
+          "text": "Also",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "a person’s eyes",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "reveal",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "much",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "about how they are feeling, or what they are thinking",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "how they are feeling",
+          "role": "noun_clause",
+          "level": 3
+        },
+        {
+          "text": "what they are thinking",
+          "role": "noun_clause",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "Also 引出新的话题，从整体面部表情转到眼睛。",
+        "reveal much about 中 much 作宾语，about 后接两个由 or 并列的名词性从句。",
+        "they 指 a person，用 they 泛指单数的人，避免区分性别。"
+      ],
+      "expressions": [
+        {
+          "text": "reveal much about",
+          "meaning_zh": "透露出很多关于……的信息"
+        }
+      ]
+    },
+    {
+      "id": "D-02",
+      "paragraph_label": "D",
+      "sentence_index": 17,
+      "sentence": "Blink rate can reveal how nervous or at ease a person may be.",
+      "translation": "眨眼频率能够反映出一个人有多紧张或多放松。",
+      "structure": [
+        {
+          "text": "Blink rate",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "can reveal",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "how nervous or at ease a person may be",
+          "role": "object_clause",
+          "level": 1
+        },
+        {
+          "text": "how nervous or at ease",
+          "role": "predicative",
+          "level": 2
+        },
+        {
+          "text": "a person",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "may be",
+          "role": "linking_verb",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "how 引导宾语从句，从句为陈述语序，还原后是 a person may be (how) nervous or at ease。",
+        "nervous 和 at ease 由 or 并列，同时受 how 修饰；at ease 意为“放松自在”。",
+        "从句中的 may 表示推测，说明只是“可能”处于这种状态。"
+      ],
+      "expressions": [
+        {
+          "text": "blink rate",
+          "meaning_zh": "眨眼频率"
+        },
+        {
+          "text": "at ease",
+          "meaning_zh": "放松；自在"
+        }
+      ]
+    },
+    {
+      "id": "D-03",
+      "paragraph_label": "D",
+      "sentence_index": 18,
+      "sentence": "Research by Boston College professor Joe Tecce suggests that stress levels are revealed by blink rates.",
+      "translation": "波士顿学院教授乔·特西的研究表明，压力水平会通过眨眼频率体现出来。",
+      "structure": [
+        {
+          "text": "Research by Boston College professor Joe Tecce",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "by Boston College professor Joe Tecce",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "suggests",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "that stress levels are revealed by blink rates",
+          "role": "object_clause",
+          "level": 1
+        },
+        {
+          "text": "stress levels",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "are revealed",
+          "role": "passive_predicate",
+          "level": 2
+        },
+        {
+          "text": "by blink rates",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "Research by... 中 by 引出研究者，Boston College professor 是 Joe Tecce 的前置身份说明。",
+        "suggest 在这里意为“表明”，不是“建议”，所以 that 从句用陈述语气。",
+        "that 从句为被动语态，by blink rates 说明压力水平通过什么显现出来。"
+      ],
+      "expressions": [
+        {
+          "text": "research suggests that",
+          "meaning_zh": "研究表明"
+        },
+        {
+          "text": "stress levels",
+          "meaning_zh": "压力水平"
+        },
+        {
+          "text": "be revealed by",
+          "meaning_zh": "通过……显现出来"
+        }
+      ]
+    },
+    {
+      "id": "D-04",
+      "paragraph_label": "D",
+      "sentence_index": 19,
+      "sentence": "He supports his data with statistics on the relation between the blink rates of presidential candidates and their success in their races.",
+      "translation": "他用总统候选人的眨眼频率与其竞选成败之间关系的统计数据来支撑自己的研究数据。",
+      "structure": [
+        {
+          "text": "He",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "supports",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "his data",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "with statistics on the relation between the blink rates of presidential candidates and their success in their races",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "on the relation between the blink rates of presidential candidates and their success in their races",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "between the blink rates of presidential candidates and their success in their races",
+          "role": "prepositional_phrase",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "support A with B 表示“用B来支持A”，He 指 Joe Tecce。",
+        "between A and B 中，A 是 the blink rates of presidential candidates，B 是 their success in their races；两个 their 都指 presidential candidates。",
+        "races 在这里指竞选，而不是赛跑或种族。"
+      ],
+      "expressions": [
+        {
+          "text": "support sth with statistics",
+          "meaning_zh": "用统计数据支持……"
+        },
+        {
+          "text": "presidential candidates",
+          "meaning_zh": "总统候选人"
+        }
+      ]
+    },
+    {
+      "id": "D-05",
+      "paragraph_label": "D",
+      "sentence_index": 20,
+      "sentence": "Tecce claims that the faster blinker in the presidential debates has lost every election since 1980.",
+      "translation": "特西声称，自1980年以来，在总统辩论中眨眼较快的一方在每次大选中都落败了。",
+      "structure": [
+        {
+          "text": "Tecce",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "claims",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "that the faster blinker in the presidential debates has lost every election since 1980",
+          "role": "object_clause",
+          "level": 1
+        },
+        {
+          "text": "the faster blinker in the presidential debates",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "in the presidential debates",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "has lost",
+          "role": "verb_phrase",
+          "level": 2
+        },
+        {
+          "text": "every election",
+          "role": "object",
+          "level": 2
+        },
+        {
+          "text": "since 1980",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "claim that... 表示“声称”，说明这是 Tecce 本人的观点。",
+        "the faster blinker 是“the + 比较级”，指辩论双方中眨眼较快的那一位。",
+        "since 1980 与现在完成时 has lost 连用，表示从1980年至今每一次都如此。"
+      ],
+      "expressions": [
+        {
+          "text": "claim that",
+          "meaning_zh": "声称"
+        },
+        {
+          "text": "lose an election",
+          "meaning_zh": "竞选失败"
+        }
+      ]
+    },
+    {
+      "id": "D-06",
+      "paragraph_label": "D",
+      "sentence_index": 21,
+      "sentence": "Though Tecce’s data is interesting, it is important to recognize that non-verbal communication is multi-channeled, and focusing on only one aspect is reckless.",
+      "translation": "虽然特西的数据很有意思，但必须认识到，非语言交流是多渠道的，只关注其中一个方面是轻率的。",
+      "structure": [
+        {
+          "text": "Though Tecce’s data is interesting",
+          "role": "concessive_clause",
+          "level": 2
+        },
+        {
+          "text": "Tecce’s data",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "is",
+          "role": "linking_verb",
+          "level": 3
+        },
+        {
+          "text": "interesting",
+          "role": "predicative",
+          "level": 3
+        },
+        {
+          "text": "it",
+          "role": "formal_subject",
+          "level": 1
+        },
+        {
+          "text": "is",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "important",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "to recognize that non-verbal communication is multi-channeled, and focusing on only one aspect is reckless",
+          "role": "infinitive_phrase",
+          "level": 1
+        },
+        {
+          "text": "that non-verbal communication is multi-channeled, and focusing on only one aspect is reckless",
+          "role": "object_clause",
+          "level": 2
+        },
+        {
+          "text": "non-verbal communication",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "is",
+          "role": "linking_verb",
+          "level": 3
+        },
+        {
+          "text": "multi-channeled",
+          "role": "predicative",
+          "level": 3
+        },
+        {
+          "text": "focusing on only one aspect",
+          "role": "gerund_phrase",
+          "level": 3
+        },
+        {
+          "text": "is",
+          "role": "linking_verb",
+          "level": 3
+        },
+        {
+          "text": "reckless",
+          "role": "predicative",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "Though 引导让步状语从句，与主句构成“虽然……但……”的转折；data 在此按不可数名词处理，用单数 is。",
+        "it 是形式主语，真正的主语是不定式 to recognize that...。",
+        "that 从句中由 and 并列两层意思：非语言交流是多渠道的；只关注一个方面是轻率的。",
+        "focusing on only one aspect 是动名词短语作主语，only 限定 one aspect。"
+      ],
+      "expressions": [
+        {
+          "text": "it is important to recognize that",
+          "meaning_zh": "必须认识到……"
+        },
+        {
+          "text": "multi-channeled",
+          "meaning_zh": "多渠道的"
+        },
+        {
+          "text": "focus on",
+          "meaning_zh": "专注于"
+        }
+      ]
+    },
+    {
+      "id": "D-07",
+      "paragraph_label": "D",
+      "sentence_index": 22,
+      "sentence": "Nervousness can also be measured by examining each candidates' perspiration, eye contact and stiffness.",
+      "translation": "紧张程度也可以通过观察每位候选人的出汗情况、眼神接触和身体僵硬程度来衡量。",
+      "structure": [
+        {
+          "text": "Nervousness",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "can also be measured",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "by examining each candidates' perspiration, eye contact and stiffness",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "examining each candidates' perspiration, eye contact and stiffness",
+          "role": "gerund_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "by + 动名词 表示方式，“通过……来衡量”。",
+        "examining 的宾语是三个并列名词：perspiration、eye contact 和 stiffness。",
+        "each 后应接单数名词，each candidates' 是原文的语法错误，规范写法为 each candidate's。"
+      ],
+      "expressions": [
+        {
+          "text": "be measured by",
+          "meaning_zh": "通过……来衡量"
+        },
+        {
+          "text": "eye contact",
+          "meaning_zh": "眼神接触"
+        }
+      ]
+    },
+    {
+      "id": "E-01",
+      "paragraph_label": "E",
+      "sentence_index": 23,
+      "sentence": "As Charles Darwin noted in his book The Expression of the Emotions in Man and Animals: the young and the old of widely different races, both with man and animals, express the same state of mind by the same movements.",
+      "translation": "正如查尔斯·达尔文在《人类与动物的情感表达》一书中所指出的：不同种族中的老老少少，无论是人还是动物，都会用相同的动作表达同样的心理状态。",
+      "structure": [
+        {
+          "text": "As Charles Darwin noted in his book The Expression of the Emotions in Man and Animals",
+          "role": "adverbial_clause",
+          "level": 2
+        },
+        {
+          "text": "Charles Darwin",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "noted",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "in his book The Expression of the Emotions in Man and Animals",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "the young and the old of widely different races",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "of widely different races",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "both with man and animals",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "express",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the same state of mind",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "by the same movements",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "As 引导的从句交代引述出处，冒号后才是达尔文的观点，也是本句的主干。",
+        "the young and the old 是“the + 形容词”表示一类人，即“年轻人和老年人”；of widely different races 修饰二者。",
+        "both with man and animals 是插入的补充，说明这一规律对人和动物都适用；by the same movements 表示“通过相同的动作”。"
+      ],
+      "expressions": [
+        {
+          "text": "as sb noted",
+          "meaning_zh": "正如某人所指出的"
+        },
+        {
+          "text": "state of mind",
+          "meaning_zh": "心理状态"
+        },
+        {
+          "text": "widely different",
+          "meaning_zh": "差异很大的"
+        }
+      ]
+    },
+    {
+      "id": "E-02",
+      "paragraph_label": "E",
+      "sentence_index": 24,
+      "sentence": "Still, up to the mid-20th century most anthropologists believed that facial expressions were entirely learned and could therefore differ among cultures.",
+      "translation": "尽管如此，直到20世纪中叶，大多数人类学家仍认为面部表情完全是后天习得的，因此可能因文化而异。",
+      "structure": [
+        {
+          "text": "Still",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "up to the mid-20th century",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "most anthropologists",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "believed",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "that facial expressions were entirely learned and could therefore differ among cultures",
+          "role": "object_clause",
+          "level": 1
+        },
+        {
+          "text": "facial expressions",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "were entirely learned",
+          "role": "passive_predicate",
+          "level": 2
+        },
+        {
+          "text": "could therefore differ",
+          "role": "verb_phrase",
+          "level": 2
+        },
+        {
+          "text": "among cultures",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "Still 是连接副词，意为“尽管如此”，与上句达尔文的观点形成转折。",
+        "up to 表示“直到……为止”，说明这种看法一直持续到20世纪中叶。",
+        "that 从句中 were entirely learned 和 could therefore differ 由 and 并列，therefore 表示后者是前者的推论。"
+      ],
+      "expressions": [
+        {
+          "text": "up to",
+          "meaning_zh": "直到"
+        },
+        {
+          "text": "be entirely learned",
+          "meaning_zh": "完全是后天习得的"
+        },
+        {
+          "text": "differ among cultures",
+          "meaning_zh": "因文化而异"
+        }
+      ]
+    },
+    {
+      "id": "E-03",
+      "paragraph_label": "E",
+      "sentence_index": 25,
+      "sentence": "Studies conducted in the 1960s by Paul Ekman eventually supported Darwin’s belief to a large degree.",
+      "translation": "保罗·埃克曼在20世纪60年代开展的研究最终在很大程度上证实了达尔文的观点。",
+      "structure": [
+        {
+          "text": "Studies conducted in the 1960s by Paul Ekman",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "conducted in the 1960s by Paul Ekman",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "eventually supported",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "Darwin’s belief",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "to a large degree",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "conducted... 是过去分词短语作后置定语，修饰 Studies；in the 1960s 和 by Paul Ekman 分别说明时间和研究者。",
+        "eventually 表示“最终”，与上句“直到20世纪中叶多数人类学家持相反看法”衔接。",
+        "to a large degree 意为“在很大程度上”，说明支持并非百分之百。"
+      ],
+      "expressions": [
+        {
+          "text": "conduct studies",
+          "meaning_zh": "开展研究"
+        },
+        {
+          "text": "to a large degree",
+          "meaning_zh": "在很大程度上"
+        }
+      ]
+    },
+    {
+      "id": "F-01",
+      "paragraph_label": "F",
+      "sentence_index": 26,
+      "sentence": "Ekman’s work on facial expressions had its starting point in the work of psychologist Silvan Tomkins.",
+      "translation": "埃克曼对面部表情的研究起源于心理学家西尔万·汤姆金斯的研究。",
+      "structure": [
+        {
+          "text": "Ekman’s work on facial expressions",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "on facial expressions",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "had",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "its starting point",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in the work of psychologist Silvan Tomkins",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "have its starting point in 表示“起源于、以……为出发点”。",
+        "its 指 Ekman’s work；psychologist 是 Silvan Tomkins 的前置身份说明。"
+      ],
+      "expressions": [
+        {
+          "text": "have its starting point in",
+          "meaning_zh": "起源于；以……为起点"
+        },
+        {
+          "text": "work on",
+          "meaning_zh": "关于……的研究"
+        }
+      ]
+    },
+    {
+      "id": "F-02",
+      "paragraph_label": "F",
+      "sentence_index": 27,
+      "sentence": "Ekman showed that contrary to the belief of some anthropologists including Margaret Mead, facial expressions of emotion are not culturally determined, but universal across human cultures.",
+      "translation": "埃克曼证明，与玛格丽特·米德等一些人类学家的看法相反，表达情绪的面部表情并非由文化决定，而是在人类各种文化中普遍存在的。",
+      "structure": [
+        {
+          "text": "Ekman",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "showed",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "that contrary to the belief of some anthropologists including Margaret Mead, facial expressions of emotion are not culturally determined, but universal across human cultures",
+          "role": "object_clause",
+          "level": 1
+        },
+        {
+          "text": "contrary to the belief of some anthropologists including Margaret Mead",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "including Margaret Mead",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "facial expressions of emotion",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 2
+        },
+        {
+          "text": "not culturally determined, but universal across human cultures",
+          "role": "predicative",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "that 引导宾语从句，contrary to... 是从句里提前的介词短语，表示“与……相反”。",
+        "including Margaret Mead 修饰 some anthropologists，举出持相反观点的代表人物。",
+        "not A but B 结构：not culturally determined 与 universal across human cultures 并列作表语，否定“由文化决定”，肯定“普遍存在”。"
+      ],
+      "expressions": [
+        {
+          "text": "contrary to",
+          "meaning_zh": "与……相反"
+        },
+        {
+          "text": "culturally determined",
+          "meaning_zh": "由文化决定的"
+        },
+        {
+          "text": "universal across",
+          "meaning_zh": "在……中普遍存在的"
+        }
+      ]
+    },
+    {
+      "id": "F-03",
+      "paragraph_label": "F",
+      "sentence_index": 28,
+      "sentence": "The South Fore people of New Guinea were chosen as subjects for one such survey.",
+      "translation": "新几内亚的南佛尔人被选为其中一项此类调查的研究对象。",
+      "structure": [
+        {
+          "text": "The South Fore people of New Guinea",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "of New Guinea",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "were chosen",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "as subjects for one such survey",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "be chosen as 表示“被选为”；subjects 在此指“受试者、研究对象”，不是“科目”。",
+        "one such survey 意为“一项这样的调查”，such 回指上句验证表情普遍性的研究。"
+      ],
+      "expressions": [
+        {
+          "text": "be chosen as",
+          "meaning_zh": "被选为"
+        },
+        {
+          "text": "subjects",
+          "meaning_zh": "（研究的）受试者"
+        }
+      ]
+    },
+    {
+      "id": "F-04",
+      "paragraph_label": "F",
+      "sentence_index": 29,
+      "sentence": "The study consisted of 189 adults and 130 children from among a very isolated population, as well as twenty three members of the culture who lived a less isolated lifestyle as a control group.",
+      "translation": "该研究的对象包括来自一个极为封闭群体的189名成年人和130名儿童，以及作为对照组、生活方式没那么封闭的23名同族成员。",
+      "structure": [
+        {
+          "text": "The study",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "consisted of",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "189 adults and 130 children from among a very isolated population",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "from among a very isolated population",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "twenty three members of the culture who lived a less isolated lifestyle",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "who lived a less isolated lifestyle",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "as a control group",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "consist of 表示“由……组成”，宾语是由 as well as 连接的两组受试者。",
+        "from among 是双介词，意为“从……之中”；who 引导定语从句，修饰 members of the culture。",
+        "as a control group 说明这23人的作用是“对照组”，用来与封闭群体作比较。"
+      ],
+      "expressions": [
+        {
+          "text": "consist of",
+          "meaning_zh": "由……组成"
+        },
+        {
+          "text": "from among",
+          "meaning_zh": "从……当中"
+        },
+        {
+          "text": "a control group",
+          "meaning_zh": "对照组"
+        },
+        {
+          "text": "isolated population",
+          "meaning_zh": "与外界隔绝的群体"
+        }
+      ]
+    },
+    {
+      "id": "F-05",
+      "paragraph_label": "F",
+      "sentence_index": 30,
+      "sentence": "Participants were told a story that described one particular emotion; they were then shown three pictures (two for children) of facial expressions and asked to match the picture which expressed the story’s emotion.",
+      "translation": "研究人员给参与者讲一个描述某种特定情绪的故事；然后向他们展示三张面部表情图片（儿童为两张），要求他们选出表达了故事中情绪的那张图片。",
+      "structure": [
+        {
+          "text": "Participants",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "were told",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "a story that described one particular emotion",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "that described one particular emotion",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "they",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "were then shown",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "three pictures (two for children) of facial expressions",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "(two for children)",
+          "role": "parenthesis",
+          "level": 2
+        },
+        {
+          "text": "of facial expressions",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "asked",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "to match the picture which expressed the story’s emotion",
+          "role": "infinitive_phrase",
+          "level": 2
+        },
+        {
+          "text": "which expressed the story’s emotion",
+          "role": "relative_clause",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "were told a story 是双宾语结构的被动：主语 Participants 原是间接宾语，a story 保留为直接宾语；were shown three pictures 同理。",
+        "分号后 were then shown 和 asked 由 and 并列，asked 前省略了 were，主语都是 they。",
+        "括号 (two for children) 补充说明儿童只看两张图片；which 引导的定语从句修饰 the picture。"
+      ],
+      "expressions": [
+        {
+          "text": "be asked to do",
+          "meaning_zh": "被要求做某事"
+        },
+        {
+          "text": "match the picture",
+          "meaning_zh": "匹配图片"
+        },
+        {
+          "text": "one particular emotion",
+          "meaning_zh": "某一种特定情绪"
+        }
+      ]
+    },
+    {
+      "id": "G-01",
+      "paragraph_label": "G",
+      "sentence_index": 31,
+      "sentence": "While the isolated South Fore people could identify emotions with the same accuracy as the non-isolated control group, problems associated with the study include the fact that both fear and surprise were constantly misidentified.",
+      "translation": "尽管与世隔绝的南佛尔人识别情绪的准确度与非隔绝的对照组相同，但这项研究也存在问题，其中包括恐惧和惊讶两种情绪总是被识别错误。",
+      "structure": [
+        {
+          "text": "While the isolated South Fore people could identify emotions with the same accuracy as the non-isolated control group",
+          "role": "concessive_clause",
+          "level": 2
+        },
+        {
+          "text": "the isolated South Fore people",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "could identify",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "emotions",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "with the same accuracy as the non-isolated control group",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "problems associated with the study",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "associated with the study",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "include",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the fact that both fear and surprise were constantly misidentified",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "that both fear and surprise were constantly misidentified",
+          "role": "appositive_clause",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "While 在此表示让步“虽然”，不是“当……时”。",
+        "the same accuracy as 构成同等比较：南佛尔人与对照组识别情绪的准确度相同。",
+        "associated with the study 是过去分词短语，修饰 problems；that 引导同位语从句，说明 the fact 的具体内容。"
+      ],
+      "expressions": [
+        {
+          "text": "with the same accuracy as",
+          "meaning_zh": "与……同样准确"
+        },
+        {
+          "text": "associated with",
+          "meaning_zh": "与……相关的"
+        },
+        {
+          "text": "the fact that",
+          "meaning_zh": "……这一事实"
+        },
+        {
+          "text": "be misidentified",
+          "meaning_zh": "被误认"
+        }
+      ]
+    },
+    {
+      "id": "G-02",
+      "paragraph_label": "G",
+      "sentence_index": 32,
+      "sentence": "The study concluded that certain facial expressions correspond to particular emotions and can not be covered, regardless of cultural background, and regardless of whether or not the culture has been isolated or exposed to the mainstream.",
+      "translation": "该研究得出结论：某些面部表情与特定情绪相对应，而且无法被掩盖，这与文化背景无关，也与该文化是否与外界隔绝、是否接触过主流文化无关。",
+      "structure": [
+        {
+          "text": "The study",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "concluded",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "that certain facial expressions correspond to particular emotions and can not be covered, regardless of cultural background, and regardless of whether or not the culture has been isolated or exposed to the mainstream",
+          "role": "object_clause",
+          "level": 1
+        },
+        {
+          "text": "certain facial expressions",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "correspond to",
+          "role": "verb_phrase",
+          "level": 2
+        },
+        {
+          "text": "particular emotions",
+          "role": "object",
+          "level": 2
+        },
+        {
+          "text": "can not be covered",
+          "role": "passive_predicate",
+          "level": 2
+        },
+        {
+          "text": "regardless of cultural background",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "regardless of whether or not the culture has been isolated or exposed to the mainstream",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "whether or not the culture has been isolated or exposed to the mainstream",
+          "role": "noun_clause",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "that 从句中 correspond to 和 can not be covered 由 and 并列，主语都是 certain facial expressions；be covered 在此指表情“被掩盖”。",
+        "两个 regardless of 短语并列，分别说明“不论文化背景”和“不论是否与主流隔绝”；第二个 of 后接 whether or not 引导的名词性从句。",
+        "has been isolated or exposed to 中 isolated 与 exposed 共用 has been，be exposed to 意为“接触到”。"
+      ],
+      "expressions": [
+        {
+          "text": "correspond to",
+          "meaning_zh": "与……相对应"
+        },
+        {
+          "text": "regardless of",
+          "meaning_zh": "不论；不管"
+        },
+        {
+          "text": "whether or not",
+          "meaning_zh": "是否"
+        },
+        {
+          "text": "be exposed to",
+          "meaning_zh": "接触到"
+        }
+      ]
+    },
+    {
+      "id": "H-01",
+      "paragraph_label": "H",
+      "sentence_index": 33,
+      "sentence": "Expressions Ekman found to be universal included those indicating anger, disgust, fear, joy, sadness, and surprise (note that none of these emotions has a definitive social component, such as shame, pride, or schadenfreude).",
+      "translation": "埃克曼发现具有普遍性的表情包括表示愤怒、厌恶、恐惧、喜悦、悲伤和惊讶的表情（注意，这些情绪都不带有明确的社会成分，而羞耻、骄傲或幸灾乐祸等情绪则带有这种成分）。",
+      "structure": [
+        {
+          "text": "Expressions Ekman found to be universal",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "Ekman found to be universal",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "included",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "those indicating anger, disgust, fear, joy, sadness, and surprise",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "indicating anger, disgust, fear, joy, sadness, and surprise",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "(note that none of these emotions has a definitive social component, such as shame, pride, or schadenfreude)",
+          "role": "parenthesis",
+          "level": 2
+        },
+        {
+          "text": "that none of these emotions has a definitive social component, such as shame, pride, or schadenfreude",
+          "role": "object_clause",
+          "level": 3
+        },
+        {
+          "text": "such as shame, pride, or schadenfreude",
+          "role": "example_phrase",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "主语 Expressions 后省略了关系代词 that/which，Ekman found (them) to be universal 是定语从句；find sth to be 表示“发现某物是……”。",
+        "those 代替 expressions，indicating... 是现在分词短语作后置定语，列出六种情绪。",
+        "括号内 note that... 是祈使句，提醒读者这六种情绪都没有明确的社会成分；such as 列举的是带有社会成分的情绪，与前六种形成对比。"
+      ],
+      "expressions": [
+        {
+          "text": "find sth to be",
+          "meaning_zh": "发现某物是……"
+        },
+        {
+          "text": "a definitive social component",
+          "meaning_zh": "明确的社会成分"
+        }
+      ]
+    },
+    {
+      "id": "H-02",
+      "paragraph_label": "H",
+      "sentence_index": 34,
+      "sentence": "Findings on contempt (which is social) are less clear, though there is at least some preliminary evidence that this emotion and its expression are universally recognized.",
+      "translation": "关于轻蔑（一种社会性情绪）的研究结果则不那么明确，不过至少已有一些初步证据表明，这种情绪及其表情能被普遍识别。",
+      "structure": [
+        {
+          "text": "Findings on contempt (which is social)",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "on contempt (which is social)",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "(which is social)",
+          "role": "relative_clause",
+          "level": 3
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "less clear",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "though there is at least some preliminary evidence that this emotion and its expression are universally recognized",
+          "role": "concessive_clause",
+          "level": 2
+        },
+        {
+          "text": "at least some preliminary evidence that this emotion and its expression are universally recognized",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "that this emotion and its expression are universally recognized",
+          "role": "appositive_clause",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "括号中的 which is social 补充说明 contempt 属于社会性情绪，与 H-01 括号里的说明相呼应。",
+        "though 引导让步状语从句，从句是 there be 句型，真正的主语是 some preliminary evidence。",
+        "that 引导同位语从句，说明 evidence 的内容；this emotion 指 contempt，its expression 指轻蔑的表情。"
+      ],
+      "expressions": [
+        {
+          "text": "preliminary evidence",
+          "meaning_zh": "初步证据"
+        },
+        {
+          "text": "at least",
+          "meaning_zh": "至少"
+        },
+        {
+          "text": "be universally recognized",
+          "meaning_zh": "被普遍识别"
+        }
+      ]
+    },
+    {
+      "id": "H-03",
+      "paragraph_label": "H",
+      "sentence_index": 35,
+      "sentence": "This may suggest that the facial expressions are largely related to the mind and each parts on the face can express specific emotion.",
+      "translation": "这或许表明，面部表情在很大程度上与心理相关，而且脸上的各个部位都能表达特定的情绪。",
+      "structure": [
+        {
+          "text": "This",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "may suggest",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "that the facial expressions are largely related to the mind and each parts on the face can express specific emotion",
+          "role": "object_clause",
+          "level": 1
+        },
+        {
+          "text": "the facial expressions",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 2
+        },
+        {
+          "text": "largely related to the mind",
+          "role": "predicative",
+          "level": 2
+        },
+        {
+          "text": "each parts on the face",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "on the face",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "can express",
+          "role": "verb_phrase",
+          "level": 2
+        },
+        {
+          "text": "specific emotion",
+          "role": "object",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "This 概括前文的研究发现；may suggest 表示推测性的结论，语气不绝对。",
+        "that 从句内由 and 并列两个分句：表情与心理相关；面部各部位能表达特定情绪。",
+        "each 后应接单数，each parts 是原文的语法错误，规范写法为 each part；largely 意为“在很大程度上”。"
+      ],
+      "expressions": [
+        {
+          "text": "be related to",
+          "meaning_zh": "与……有关"
+        },
+        {
+          "text": "largely",
+          "meaning_zh": "在很大程度上"
+        }
+      ]
+    }
+  ]
+}

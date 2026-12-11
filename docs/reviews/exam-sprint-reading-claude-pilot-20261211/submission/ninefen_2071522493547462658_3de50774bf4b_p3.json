@@ -1,0 +1,2611 @@
+{
+  "schema_version": 1,
+  "generation_standard": "reading_study_v1",
+  "source_kind": "reading_jijing",
+  "test_id": "ninefen_2071522493547462658_3de50774bf4b",
+  "passage_id": "ninefen_2071522493547462658_3de50774bf4b_p3",
+  "passage_title": "Lawrence Johnston and Hidcote Garden V2",
+  "difficulty": "complex",
+  "sentences": [
+    {
+      "id": "A-01",
+      "paragraph_label": "A",
+      "sentence_index": 1,
+      "sentence": "(A) Today, the National Trust in the UK administers hundreds of public gardens, but sixty-odd years ago there was only one: Hidcote Manor near the English village of Chipping Campden.",
+      "translation": "如今，英国国民信托管理着数百座公共花园，但在六十多年前，这样的花园只有一座：位于英格兰奇平卡姆登村附近的希德科特庄园。",
+      "structure": [
+        {
+          "text": "Today",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "the National Trust in the UK",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "in the UK",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "administers",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "hundreds of public gardens",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "sixty-odd years ago",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "there was only one",
+          "role": "existential_clause",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "only one",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "Hidcote Manor near the English village of Chipping Campden",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "near the English village of Chipping Campden",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "but 连接两个并列分句，Today 与 sixty-odd years ago 形成今昔对比。",
+        "there was only one 是 there be 句型，真正的主语 one 代替前文的 public garden，即当时由国民信托管理的公共花园。",
+        "冒号后的 Hidcote Manor... 是对 one 的具体说明；-odd 接在整数后表示“……多”，sixty-odd years 即“六十多年”。"
+      ],
+      "expressions": [
+        {
+          "text": "administer",
+          "meaning_zh": "管理"
+        },
+        {
+          "text": "hundreds of",
+          "meaning_zh": "数以百计的"
+        },
+        {
+          "text": "sixty-odd years ago",
+          "meaning_zh": "六十多年前"
+        }
+      ]
+    },
+    {
+      "id": "A-02",
+      "paragraph_label": "A",
+      "sentence_index": 2,
+      "sentence": "In 1949, Hidcote attracted a mere 600 visitors and took only £30 during its first public season.",
+      "translation": "1949年，希德科特在首个对公众开放的季度里只吸引了区区600名游客，收入仅30英镑。",
+      "structure": [
+        {
+          "text": "In 1949",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Hidcote",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "attracted",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "a mere 600 visitors",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "took",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "only £30",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "during its first public season",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "and 连接两个并列谓语 attracted 和 took，主语都是 Hidcote。",
+        "a mere 和 only 都强调数量之少，为下句今日的盛况作铺垫。",
+        "take 在这里表示“收入、进账”；its 指 Hidcote。"
+      ],
+      "expressions": [
+        {
+          "text": "a mere",
+          "meaning_zh": "仅仅；区区"
+        },
+        {
+          "text": "attract visitors",
+          "meaning_zh": "吸引游客"
+        },
+        {
+          "text": "take (money)",
+          "meaning_zh": "收入（钱款）"
+        }
+      ]
+    },
+    {
+      "id": "A-03",
+      "paragraph_label": "A",
+      "sentence_index": 3,
+      "sentence": "Nowadays, Hidcote is famous worldwide as a masterpiece of design and planting, attracting 150,000 visitors and raising nearly £1 million annually from entrance tickets.",
+      "translation": "如今，希德科特作为设计与种植的杰作闻名世界，每年吸引15万名游客，门票收入近100万英镑。",
+      "structure": [
+        {
+          "text": "Nowadays",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "Hidcote",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "is",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "famous worldwide as a masterpiece of design and planting",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "as a masterpiece of design and planting",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "attracting 150,000 visitors and raising nearly £1 million annually from entrance tickets",
+          "role": "participial_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "be famous as 表示“作为……而闻名”，worldwide 修饰 famous。",
+        "attracting 和 raising 是两个并列的现在分词，逻辑主语都是 Hidcote，补充说明它的成就。",
+        "annually 同时修饰两个分词，from entrance tickets 说明收入来源；与 A-02 的600人、30英镑形成鲜明对比。"
+      ],
+      "expressions": [
+        {
+          "text": "be famous worldwide as",
+          "meaning_zh": "作为……闻名世界"
+        },
+        {
+          "text": "a masterpiece of",
+          "meaning_zh": "……的杰作"
+        },
+        {
+          "text": "raise money from",
+          "meaning_zh": "从……获得收入"
+        }
+      ]
+    },
+    {
+      "id": "B-01",
+      "paragraph_label": "B",
+      "sentence_index": 4,
+      "sentence": "(B) Hidcote Garden was the creation of an American in Britain, the shy Major Lawrence Johnston, who came to live on the site in 1907 with his widowed mother, Gertrude Winthrop.",
+      "translation": "希德科特花园出自一位旅居英国的美国人之手，他就是生性腼腆的劳伦斯·约翰斯顿少校；1907年，他和寡居的母亲格特鲁德·温思罗普一起搬到这里居住。",
+      "structure": [
+        {
+          "text": "Hidcote Garden",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "the creation of an American in Britain",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "of an American in Britain",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "the shy Major Lawrence Johnston",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "who came to live on the site in 1907 with his widowed mother, Gertrude Winthrop",
+          "role": "relative_clause",
+          "level": 3
+        },
+        {
+          "text": "Gertrude Winthrop",
+          "role": "apposition",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "the shy Major Lawrence Johnston 是 an American in Britain 的同位语，点出这位美国人是谁。",
+        "who 引导非限制性定语从句，先行词是 Lawrence Johnston；came to live 表示“搬来居住”，on the site 指 Hidcote 所在地。",
+        "Gertrude Winthrop 是 his widowed mother 的同位语，widowed 意为“守寡的”。"
+      ],
+      "expressions": [
+        {
+          "text": "the creation of",
+          "meaning_zh": "……的创造物（作品）"
+        },
+        {
+          "text": "come to live",
+          "meaning_zh": "搬来居住"
+        },
+        {
+          "text": "widowed mother",
+          "meaning_zh": "寡母"
+        }
+      ]
+    },
+    {
+      "id": "B-02",
+      "paragraph_label": "B",
+      "sentence_index": 5,
+      "sentence": "In some respects, Winthrop feared her son's talents for expensive landscape gardening and never allowed him full access to the family's funds.",
+      "translation": "在某些方面，温思罗普对儿子热衷于昂贵景观园艺的天赋心存顾虑，从不让他完全动用家里的资金。",
+      "structure": [
+        {
+          "text": "In some respects",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Winthrop",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "feared",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "her son's talents for expensive landscape gardening",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "for expensive landscape gardening",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "never allowed",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "him",
+          "role": "indirect_object",
+          "level": 1
+        },
+        {
+          "text": "full access to the family's funds",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "to the family's funds",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "feared 的宾语中心词是 talents；for expensive landscape gardening 说明是哪方面的才能，expensive 暗示她担心的是开销。",
+        "and 连接两个并列谓语；allow sb sth 为双宾语结构：him 是间接宾语，full access 是直接宾语。",
+        "access to 表示“使用……的权限”，full 说明她并非完全不给，而是不让他随意支配。"
+      ],
+      "expressions": [
+        {
+          "text": "in some respects",
+          "meaning_zh": "在某些方面"
+        },
+        {
+          "text": "a talent for",
+          "meaning_zh": "在……方面的天赋"
+        },
+        {
+          "text": "access to",
+          "meaning_zh": "使用……的权限"
+        }
+      ]
+    },
+    {
+      "id": "B-03",
+      "paragraph_label": "B",
+      "sentence_index": 6,
+      "sentence": "Nonetheless, with her inspiration and guidance, Johnston started his design in 1908 and brought it to a peak in the early 1930s when he was in his 60s.",
+      "translation": "尽管如此，在母亲的启发和指导下，约翰斯顿于1908年开始了他的设计，并在20世纪30年代初、他六十多岁时将其推向巅峰。",
+      "structure": [
+        {
+          "text": "Nonetheless",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "with her inspiration and guidance",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Johnston",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "started",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "his design",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in 1908",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "brought",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "it",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "to a peak",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "in the early 1930s when he was in his 60s",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "when he was in his 60s",
+          "role": "relative_clause",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "Nonetheless 与上句转折：母亲虽然限制资金，却仍给了他启发和指导；her 指 Winthrop。",
+        "started 和 brought 是并列谓语，it 指 his design；bring sth to a peak 表示“使……达到顶峰”。",
+        "when he was in his 60s 修饰 the early 1930s；in one's 60s 意为“六十多岁”。"
+      ],
+      "expressions": [
+        {
+          "text": "inspiration and guidance",
+          "meaning_zh": "启发与指导"
+        },
+        {
+          "text": "bring sth to a peak",
+          "meaning_zh": "使……达到顶峰"
+        },
+        {
+          "text": "in one's 60s",
+          "meaning_zh": "六十多岁时"
+        }
+      ]
+    },
+    {
+      "id": "B-04",
+      "paragraph_label": "B",
+      "sentence_index": 7,
+      "sentence": "At that time, Johnston may rightly be ranked beside Harold Nicolson and Vita Sackville-West, creators of Sissinghurst, his garden's only surviving equal.",
+      "translation": "就那个时期而言，约翰斯顿完全有资格与哈罗德·尼科尔森和维塔·萨克维尔-韦斯特相提并论；这两人是西辛赫斯特花园的创造者，而西辛赫斯特是唯一一座留存至今、能与他的花园媲美的花园。",
+      "structure": [
+        {
+          "text": "At that time",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Johnston",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "may rightly be ranked",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "beside Harold Nicolson and Vita Sackville-West",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "creators of Sissinghurst",
+          "role": "apposition",
+          "level": 3
+        },
+        {
+          "text": "his garden's only surviving equal",
+          "role": "apposition",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "At that time 指上句所说的20世纪30年代初，即 Hidcote 的鼎盛时期。",
+        "may rightly be ranked 是被动语态，rightly 表示“有理由地、当之无愧地”，带有作者的评价。",
+        "creators of Sissinghurst 是 Harold Nicolson and Vita Sackville-West 的同位语；his garden's only surviving equal 又是 Sissinghurst 的同位语，his 指 Johnston，equal 作名词表示“可与之匹敌者”。"
+      ],
+      "expressions": [
+        {
+          "text": "be ranked beside",
+          "meaning_zh": "与……并列"
+        },
+        {
+          "text": "rightly",
+          "meaning_zh": "理所当然地；当之无愧地"
+        },
+        {
+          "text": "an equal",
+          "meaning_zh": "可与之匹敌的人（物）"
+        }
+      ]
+    },
+    {
+      "id": "C-01",
+      "paragraph_label": "C",
+      "sentence_index": 8,
+      "sentence": "(C) In the last years of his life, Johnston placed faith in his head gardener Nancy Lindsay.",
+      "translation": "在生命的最后几年，约翰斯顿十分信任他的首席园丁南希·林赛。",
+      "structure": [
+        {
+          "text": "In the last years of his life",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Johnston",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "placed",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "faith",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in his head gardener Nancy Lindsay",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "place faith in sb 表示“信任某人”，in 后是信任的对象。",
+        "head gardener 是 Nancy Lindsay 的前置身份说明，意为“首席园丁”；his 指 Johnston。"
+      ],
+      "expressions": [
+        {
+          "text": "place faith in",
+          "meaning_zh": "信任"
+        },
+        {
+          "text": "head gardener",
+          "meaning_zh": "首席园丁"
+        }
+      ]
+    },
+    {
+      "id": "C-02",
+      "paragraph_label": "C",
+      "sentence_index": 9,
+      "sentence": "Lindsay was undoubtedly a skilled plantswoman, but she had many other talents as well, including one for taking offence.",
+      "translation": "林赛无疑是一位技艺娴熟的植物专家，但她还有许多别的“才能”，其中包括动辄生气的本事。",
+      "structure": [
+        {
+          "text": "Lindsay",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "undoubtedly",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "a skilled plantswoman",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "she",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "had",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "many other talents",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "as well",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "including one for taking offence",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "for taking offence",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "but 引出转折，作者在这里用 talents 带有讽刺意味。",
+        "including one for taking offence 中 one 代替 talent，“生气的才能”实为讽刺她容易动怒。",
+        "take offence 意为“生气、见怪”，for 后接动名词。"
+      ],
+      "expressions": [
+        {
+          "text": "take offence",
+          "meaning_zh": "生气；见怪"
+        },
+        {
+          "text": "as well",
+          "meaning_zh": "也；还"
+        }
+      ]
+    },
+    {
+      "id": "C-03",
+      "paragraph_label": "C",
+      "sentence_index": 10,
+      "sentence": "Johnston was ill-suited to dealing with her impassioned views.",
+      "translation": "约翰斯顿并不擅长应对她那些激烈的观点。",
+      "structure": [
+        {
+          "text": "Johnston",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "ill-suited to dealing with her impassioned views",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "to dealing with her impassioned views",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "be ill-suited to 中的 to 是介词，后接动名词 dealing。",
+        "impassioned 意为“激烈的、情绪激昂的”；her 指 Nancy Lindsay，与上句她“容易生气”相呼应。"
+      ],
+      "expressions": [
+        {
+          "text": "be ill-suited to (doing)",
+          "meaning_zh": "不适合（做）"
+        },
+        {
+          "text": "deal with",
+          "meaning_zh": "应对；处理"
+        },
+        {
+          "text": "impassioned views",
+          "meaning_zh": "激烈的观点"
+        }
+      ]
+    },
+    {
+      "id": "C-04",
+      "paragraph_label": "C",
+      "sentence_index": 11,
+      "sentence": "When the National Trust subsequently acquired the garden from Johnston, none of his crucial garden diaries could be found, and some speculated that Lindsay had burned them to hurt her employer.",
+      "translation": "后来国民信托从约翰斯顿手中接管这座花园时，他那些至关重要的园艺日记一本也找不到了，有人推测是林赛为了伤害雇主而把它们烧掉了。",
+      "structure": [
+        {
+          "text": "When the National Trust subsequently acquired the garden from Johnston",
+          "role": "time_clause",
+          "level": 2
+        },
+        {
+          "text": "the National Trust",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "subsequently acquired",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "the garden",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "from Johnston",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "none of his crucial garden diaries",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "could be found",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "some",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "speculated",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "that Lindsay had burned them to hurt her employer",
+          "role": "object_clause",
+          "level": 1
+        },
+        {
+          "text": "Lindsay",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "had burned",
+          "role": "verb_phrase",
+          "level": 2
+        },
+        {
+          "text": "them",
+          "role": "object",
+          "level": 2
+        },
+        {
+          "text": "to hurt her employer",
+          "role": "infinitive_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "When 引导时间状语从句；主句由 and 连接两个并列分句。",
+        "none of... could be found 是全部否定，表示“一本也找不到”。",
+        "that 从句用过去完成时 had burned，表示烧毁发生在寻找日记之前；them 指 diaries，her employer 指 Johnston，to hurt 表目的。",
+        "speculate 意为“推测”，说明这只是猜测，并无确证。"
+      ],
+      "expressions": [
+        {
+          "text": "acquire sth from sb",
+          "meaning_zh": "从某人处获得某物"
+        },
+        {
+          "text": "speculate that",
+          "meaning_zh": "推测"
+        }
+      ]
+    },
+    {
+      "id": "C-05",
+      "paragraph_label": "C",
+      "sentence_index": 12,
+      "sentence": "Whatever their actual fate, Trust gardener Graham Thomas was tasked with reviving Hidcote.",
+      "translation": "无论这些日记的真实下落如何，国民信托的园丁格雷厄姆·托马斯都被委以复兴希德科特的任务。",
+      "structure": [
+        {
+          "text": "Whatever their actual fate",
+          "role": "concessive_clause",
+          "level": 2
+        },
+        {
+          "text": "Trust gardener Graham Thomas",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was tasked",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "with reviving Hidcote",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "Whatever their actual fate 是省略了 was 的让步状语从句，相当于 Whatever their actual fate was；their 指上句的 garden diaries。",
+        "be tasked with doing 表示“被委派做某事”，with 后接动名词。",
+        "Trust gardener 中的 Trust 指 the National Trust。"
+      ],
+      "expressions": [
+        {
+          "text": "whatever",
+          "meaning_zh": "无论……"
+        },
+        {
+          "text": "be tasked with",
+          "meaning_zh": "被委以……任务"
+        }
+      ]
+    },
+    {
+      "id": "C-06",
+      "paragraph_label": "C",
+      "sentence_index": 13,
+      "sentence": "Without these crucial documents, Thomas had to rely on his instincts.",
+      "translation": "由于没有这些关键文件，托马斯只能凭直觉行事。",
+      "structure": [
+        {
+          "text": "Without these crucial documents",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Thomas",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "had to rely on",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "his instincts",
+          "role": "object",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "Without 短语表示条件和原因，these crucial documents 指 Johnston 下落不明的园艺日记。",
+        "had to 表示客观上“不得不”，rely on 意为“依靠”。"
+      ],
+      "expressions": [
+        {
+          "text": "rely on one's instincts",
+          "meaning_zh": "凭直觉"
+        }
+      ]
+    },
+    {
+      "id": "C-07",
+      "paragraph_label": "C",
+      "sentence_index": 14,
+      "sentence": "He knew that for the gardens to be a commercial success, he needed to extend areas of most interest to the general public, so he introduced new plants and a Mediterranean Bank where Johnston had planted nothing of the sort, while retaining the superb structure of avenues and evergreen rooms.",
+      "translation": "他明白，要让花园在商业上取得成功，就必须扩大公众最感兴趣的区域，于是他在约翰斯顿从未种过此类植物的地方引入了新的植物，并建了一片地中海风格的花坡，同时保留了由林荫道和常绿“房间”组成的出色整体结构。",
+      "structure": [
+        {
+          "text": "He",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "knew",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "that for the gardens to be a commercial success, he needed to extend areas of most interest to the general public",
+          "role": "object_clause",
+          "level": 1
+        },
+        {
+          "text": "for the gardens to be a commercial success",
+          "role": "infinitive_phrase",
+          "level": 2
+        },
+        {
+          "text": "he",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "needed to extend",
+          "role": "verb_phrase",
+          "level": 2
+        },
+        {
+          "text": "areas of most interest to the general public",
+          "role": "object",
+          "level": 2
+        },
+        {
+          "text": "of most interest to the general public",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "he",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "introduced",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "new plants and a Mediterranean Bank",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "where Johnston had planted nothing of the sort",
+          "role": "place_clause",
+          "level": 2
+        },
+        {
+          "text": "while retaining the superb structure of avenues and evergreen rooms",
+          "role": "participial_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "that 从句中 for the gardens to be a commercial success 是带逻辑主语的不定式短语，表示目的或条件：“要使花园在商业上成功”。",
+        "areas of most interest to the general public 中 of interest 相当于 interesting，most 表最高级，即“公众最感兴趣的区域”。",
+        "so 连接因果：他明白需要做什么，所以引种新植物；where 从句说明引种的位置，nothing of the sort 指“此类植物”，暗示他改变了花园原貌。",
+        "while retaining 表示“与此同时保留”，逻辑主语是 he，说明他没有改动整体结构。"
+      ],
+      "expressions": [
+        {
+          "text": "be a commercial success",
+          "meaning_zh": "在商业上取得成功"
+        },
+        {
+          "text": "of interest to",
+          "meaning_zh": "令……感兴趣的"
+        },
+        {
+          "text": "nothing of the sort",
+          "meaning_zh": "没有此类东西"
+        },
+        {
+          "text": "while retaining",
+          "meaning_zh": "同时保留"
+        }
+      ]
+    },
+    {
+      "id": "C-08",
+      "paragraph_label": "C",
+      "sentence_index": 15,
+      "sentence": "As a result, since 1949, the visiting public has innocently been admiring Thomas's flower plantings, not Johnston's own.",
+      "translation": "结果，自1949年以来，前来参观的公众一直在不知情地欣赏着托马斯种下的花卉，而不是约翰斯顿本人的原作。",
+      "structure": [
+        {
+          "text": "As a result",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "since 1949",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "the visiting public",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "has innocently been admiring",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "Thomas's flower plantings, not Johnston's own",
+          "role": "object",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "As a result 承接上文：托马斯改种了植物，所以游客看到的并非原貌。",
+        "has been admiring 是现在完成进行时，与 since 1949 连用，表示从1949年一直持续到现在；innocently 意为“不知情地”。",
+        "not Johnston's own 与 Thomas's flower plantings 对照，own 后省略了 flower plantings。"
+      ],
+      "expressions": [
+        {
+          "text": "as a result",
+          "meaning_zh": "结果；因此"
+        },
+        {
+          "text": "the visiting public",
+          "meaning_zh": "前来参观的公众"
+        },
+        {
+          "text": "innocently",
+          "meaning_zh": "不知情地"
+        }
+      ]
+    },
+    {
+      "id": "C-09",
+      "paragraph_label": "C",
+      "sentence_index": 16,
+      "sentence": "When the important designer Russell Page visited Hidcote in 1934, he hailed the half-hardy plants in the summer house as one of the highlights.",
+      "translation": "1934年，著名设计师拉塞尔·佩奇参观希德科特时，盛赞凉亭里的半耐寒植物是这里的亮点之一。",
+      "structure": [
+        {
+          "text": "When the important designer Russell Page visited Hidcote in 1934",
+          "role": "time_clause",
+          "level": 2
+        },
+        {
+          "text": "the important designer Russell Page",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "visited",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "Hidcote",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "in 1934",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "he",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "hailed",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the half-hardy plants in the summer house",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in the summer house",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "as one of the highlights",
+          "role": "object_complement",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "When 引导时间状语从句，主句中的 he 指 Russell Page。",
+        "hail A as B 表示“盛赞A为B”，as one of the highlights 是对宾语的补充说明。",
+        "half-hardy 指“半耐寒的”植物；in the summer house 交代植物的位置，为下句凉亭被拆埋下伏笔。"
+      ],
+      "expressions": [
+        {
+          "text": "hail ... as",
+          "meaning_zh": "盛赞……为"
+        },
+        {
+          "text": "one of the highlights",
+          "meaning_zh": "亮点之一"
+        },
+        {
+          "text": "summer house",
+          "meaning_zh": "凉亭；避暑小屋"
+        }
+      ]
+    },
+    {
+      "id": "C-10",
+      "paragraph_label": "C",
+      "sentence_index": 17,
+      "sentence": "However, Thomas later removed these plants and pulled the house down, fearing that such relatively colourless exhibits would not capture the public's imagination.",
+      "translation": "然而，托马斯后来移走了这些植物，还拆除了凉亭，因为他担心这类颜色相对单调的展品无法激发公众的兴趣。",
+      "structure": [
+        {
+          "text": "However",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "Thomas",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "later removed",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "these plants",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "pulled",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the house",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "fearing that such relatively colourless exhibits would not capture the public's imagination",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "that such relatively colourless exhibits would not capture the public's imagination",
+          "role": "object_clause",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "removed 和 pulled ... down 是并列谓语；pull sth down 意为“拆除”，宾语 the house 指上句的 summer house。",
+        "fearing... 是现在分词短语作原因状语，逻辑主语是 Thomas。",
+        "such relatively colourless exhibits 指那些半耐寒植物；capture the public's imagination 意为“吸引公众、激发兴趣”。"
+      ],
+      "expressions": [
+        {
+          "text": "pull sth down",
+          "meaning_zh": "拆除"
+        },
+        {
+          "text": "capture the public's imagination",
+          "meaning_zh": "激发公众的兴趣"
+        },
+        {
+          "text": "relatively colourless",
+          "meaning_zh": "色彩相对单调的"
+        }
+      ]
+    },
+    {
+      "id": "D-01",
+      "paragraph_label": "D",
+      "sentence_index": 18,
+      "sentence": "(D) Then, in 2002, Johnston's old diaries and notebooks resurfaced.",
+      "translation": "后来，到了2002年，约翰斯顿的旧日记和笔记本重新现身。",
+      "structure": [
+        {
+          "text": "Then",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "in 2002",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Johnston's old diaries and notebooks",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "resurfaced",
+          "role": "verb_phrase",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "Then 在此推进叙事，意为“后来”，与 C 段日记丢失的情节相呼应。",
+        "resurface 是不及物动词，意为“重新出现”，前缀 re- 暗示日记曾经消失。"
+      ],
+      "expressions": [
+        {
+          "text": "resurface",
+          "meaning_zh": "重新出现"
+        }
+      ]
+    },
+    {
+      "id": "D-02",
+      "paragraph_label": "D",
+      "sentence_index": 19,
+      "sentence": "The present head gardener had started giving lectures about Hidcote's lost early designs, during which he appealed for memories from his audience.",
+      "translation": "现任首席园丁此前已开始举办讲座，介绍希德科特已失传的早期设计，并在讲座中请听众提供相关的回忆。",
+      "structure": [
+        {
+          "text": "The present head gardener",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "had started",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "giving lectures about Hidcote's lost early designs",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "about Hidcote's lost early designs",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "during which he appealed for memories from his audience",
+          "role": "relative_clause",
+          "level": 2
+        },
+        {
+          "text": "he",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "appealed for",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "memories",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "from his audience",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "had started 是过去完成时，表示讲座开始于日记重新出现之前。",
+        "during which 引导非限制性定语从句，which 指 lectures，表示“在讲座期间”。",
+        "appeal for 表示“呼吁、请求得到”，he 指 the present head gardener；present 用在名词前意为“现任的”。"
+      ],
+      "expressions": [
+        {
+          "text": "give lectures about",
+          "meaning_zh": "做关于……的讲座"
+        },
+        {
+          "text": "appeal for",
+          "meaning_zh": "呼吁；请求"
+        },
+        {
+          "text": "the present head gardener",
+          "meaning_zh": "现任首席园丁"
+        }
+      ]
+    },
+    {
+      "id": "D-03",
+      "paragraph_label": "D",
+      "sentence_index": 20,
+      "sentence": "A few months later, an envelope arrived.",
+      "translation": "几个月后，一个信封寄到了。",
+      "structure": [
+        {
+          "text": "A few months later",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "an envelope",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "arrived",
+          "role": "verb_phrase",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "A few months later 以上句的讲座和呼吁为时间参照。",
+        "arrive 是不及物动词；an envelope 用不定冠词，暗示这是一个来历不明的信封。"
+      ],
+      "expressions": [
+        {
+          "text": "a few months later",
+          "meaning_zh": "几个月后"
+        }
+      ]
+    },
+    {
+      "id": "D-04",
+      "paragraph_label": "D",
+      "sentence_index": 21,
+      "sentence": "There was no letter inside, only Johnston's personal diaries from the 1920s and 30s.",
+      "translation": "信封里没有附信，只有约翰斯顿20世纪二三十年代的私人日记。",
+      "structure": [
+        {
+          "text": "There was no letter inside",
+          "role": "existential_clause",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "no letter",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "inside",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "only Johnston's personal diaries from the 1920s and 30s",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "from the 1920s and 30s",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "There was 是 there be 句型，真正的主语是 no letter；inside 指“在信封里”。",
+        "逗号后的 only... 省略了 there were，与 no letter 形成“没有信，只有日记”的对比。",
+        "the 1920s and 30s 中的 30s 省略了 19，即20世纪二三十年代。"
+      ],
+      "expressions": [
+        {
+          "text": "the 1920s and 30s",
+          "meaning_zh": "20世纪二三十年代"
+        }
+      ]
+    },
+    {
+      "id": "D-05",
+      "paragraph_label": "D",
+      "sentence_index": 22,
+      "sentence": "The sender remains unknown, but the importance of these documents to Hidcote is certain.",
+      "translation": "寄件人至今身份不明，但这些文件对希德科特的重要性是毋庸置疑的。",
+      "structure": [
+        {
+          "text": "The sender",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "remains",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "unknown",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "the importance of these documents to Hidcote",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "of these documents",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "to Hidcote",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "is",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "certain",
+          "role": "predicative",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "remain 是系动词，remains unknown 表示“至今仍不明”，一般现在时说明现状。",
+        "but 连接两个并列分句，unknown 与 certain 形成对比。",
+        "the importance of A to B 表示“A对B的重要性”。"
+      ],
+      "expressions": [
+        {
+          "text": "remain unknown",
+          "meaning_zh": "仍不为人知"
+        },
+        {
+          "text": "the importance of A to B",
+          "meaning_zh": "A对B的重要性"
+        }
+      ]
+    },
+    {
+      "id": "D-06",
+      "paragraph_label": "D",
+      "sentence_index": 23,
+      "sentence": "They contain invaluable notes regarding the selection of plants and, even better still, detailed sketches by Johnston himself showing how the different parts of the garden are related and how those relationships evolve over the seasons.",
+      "translation": "这些文件中有关于植物选择的宝贵笔记，更难得的是，还有约翰斯顿亲手绘制的详细草图，展示了花园各部分之间如何关联，以及这些关系如何随季节变化。",
+      "structure": [
+        {
+          "text": "They",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "contain",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "invaluable notes regarding the selection of plants",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "regarding the selection of plants",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "even better still",
+          "role": "parenthesis",
+          "level": 2
+        },
+        {
+          "text": "detailed sketches by Johnston himself showing how the different parts of the garden are related and how those relationships evolve over the seasons",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "by Johnston himself",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "showing how the different parts of the garden are related and how those relationships evolve over the seasons",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "how the different parts of the garden are related",
+          "role": "noun_clause",
+          "level": 3
+        },
+        {
+          "text": "how those relationships evolve over the seasons",
+          "role": "noun_clause",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "contain 有两个由 and 连接的宾语：invaluable notes 和 detailed sketches；even better still 插在中间，表示递进“更妙的是”。",
+        "regarding 是介词，意为“关于”，修饰 notes；invaluable 意为“极其宝贵的”，不是“没有价值的”。",
+        "showing... 是现在分词短语，修饰 sketches；showing 后接两个 how 引导的宾语从句，those relationships 指前一个从句所说的各部分之间的关系。"
+      ],
+      "expressions": [
+        {
+          "text": "invaluable",
+          "meaning_zh": "极其宝贵的"
+        },
+        {
+          "text": "regarding",
+          "meaning_zh": "关于"
+        },
+        {
+          "text": "even better still",
+          "meaning_zh": "更妙的是"
+        },
+        {
+          "text": "evolve over the seasons",
+          "meaning_zh": "随季节演变"
+        }
+      ]
+    },
+    {
+      "id": "D-07",
+      "paragraph_label": "D",
+      "sentence_index": 24,
+      "sentence": "These documents are a rarity in other ways too, for they never dwell on the issues typically addressed in diaries—relationships, loves, and longings.",
+      "translation": "这些文件在其他方面也很少见，因为它们从不细谈日记里通常会涉及的话题——人际关系、爱情和渴望。",
+      "structure": [
+        {
+          "text": "These documents",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "a rarity",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "in other ways too",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "for they never dwell on the issues typically addressed in diaries—relationships, loves, and longings",
+          "role": "reason_clause",
+          "level": 2
+        },
+        {
+          "text": "they",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "never dwell on",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "the issues typically addressed in diaries—relationships, loves, and longings",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "typically addressed in diaries",
+          "role": "participial_phrase",
+          "level": 4
+        },
+        {
+          "text": "relationships, loves, and longings",
+          "role": "apposition",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "for 在此是并列连词，意为“因为”，用于补充解释原因，不是介词。",
+        "dwell on 表示“详谈、老想着”，never dwell on 即“从不细述”。",
+        "typically addressed in diaries 是过去分词短语，修饰 issues；破折号后的三个名词具体说明是哪些话题。"
+      ],
+      "expressions": [
+        {
+          "text": "a rarity",
+          "meaning_zh": "罕见之物"
+        },
+        {
+          "text": "dwell on",
+          "meaning_zh": "详述；纠结于"
+        },
+        {
+          "text": "address issues",
+          "meaning_zh": "论及问题"
+        }
+      ]
+    },
+    {
+      "id": "D-08",
+      "paragraph_label": "D",
+      "sentence_index": 25,
+      "sentence": "These are far more interesting, as they represent a classic social history of an English country house during the inter-war years.",
+      "translation": "这些文件要有趣得多，因为它们呈现了两次世界大战之间一座英国乡间宅邸的典型社会史。",
+      "structure": [
+        {
+          "text": "These",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "far more interesting",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "as they represent a classic social history of an English country house during the inter-war years",
+          "role": "reason_clause",
+          "level": 2
+        },
+        {
+          "text": "they",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "represent",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "a classic social history of an English country house",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "during the inter-war years",
+          "role": "prepositional_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "These 承接上句，指约翰斯顿的这些文件；far more interesting 隐含与只写人际和情感的普通日记相比较。",
+        "as 引导原因状语从句，they 同样指这些文件；far 修饰比较级，表示“……得多”。",
+        "the inter-war years 指一战与二战之间的时期，与 D-04 的20世纪二三十年代相对应。"
+      ],
+      "expressions": [
+        {
+          "text": "far more",
+          "meaning_zh": "（修饰比较级）……得多"
+        },
+        {
+          "text": "social history",
+          "meaning_zh": "社会史"
+        },
+        {
+          "text": "the inter-war years",
+          "meaning_zh": "两次世界大战之间的年代"
+        }
+      ]
+    },
+    {
+      "id": "E-01",
+      "paragraph_label": "E",
+      "sentence_index": 26,
+      "sentence": "(E) On page after page, Johnston describes the layout of the plants and gardens, interspersed with notes about that day's guests.",
+      "translation": "约翰斯顿在一页又一页的日记中描述植物和花园的布局，其间穿插着关于当天来客的记录。",
+      "structure": [
+        {
+          "text": "On page after page",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "Johnston",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "describes",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the layout of the plants and gardens",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "of the plants and gardens",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "interspersed with notes about that day's guests",
+          "role": "participial_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "page after page 表示“一页又一页”，强调记录之多；describes 用一般现在时叙述日记的内容。",
+        "interspersed with... 是过去分词短语，说明的是这些布局描述之间穿插着访客记录，而不是修饰 guests。",
+        "that day's guests 指每一页所记那一天的客人。"
+      ],
+      "expressions": [
+        {
+          "text": "page after page",
+          "meaning_zh": "一页又一页"
+        },
+        {
+          "text": "be interspersed with",
+          "meaning_zh": "其间穿插着"
+        },
+        {
+          "text": "layout",
+          "meaning_zh": "布局"
+        }
+      ]
+    },
+    {
+      "id": "E-02",
+      "paragraph_label": "E",
+      "sentence_index": 27,
+      "sentence": "The famous novelist Edith Wharton is recorded as coming for lunch, beside a recipe for poison to kill garden weeds.",
+      "translation": "日记记载，著名小说家伊迪丝·沃顿曾来共进午餐，而这条记录旁边就是一份用来杀死花园杂草的毒药配方。",
+      "structure": [
+        {
+          "text": "The famous novelist Edith Wharton",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "is recorded",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "as coming for lunch",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "beside a recipe for poison to kill garden weeds",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "for poison to kill garden weeds",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "to kill garden weeds",
+          "role": "infinitive_phrase",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "be recorded as doing 表示“据记载曾做某事”，as 后接动名词短语 coming for lunch。",
+        "beside... 说明这条记录在日记中的位置：紧挨着一份除草毒药的配方。",
+        "to kill garden weeds 是不定式作定语，修饰 poison，说明毒药的用途；名人来访与日常琐事并列，为下句“光鲜与日常的混合”作铺垫。"
+      ],
+      "expressions": [
+        {
+          "text": "be recorded as doing",
+          "meaning_zh": "据记载曾做某事"
+        },
+        {
+          "text": "come for lunch",
+          "meaning_zh": "来吃午饭"
+        },
+        {
+          "text": "a recipe for",
+          "meaning_zh": "……的配方"
+        }
+      ]
+    },
+    {
+      "id": "E-03",
+      "paragraph_label": "E",
+      "sentence_index": 28,
+      "sentence": "It is this mix of glamour and the everyday that makes the diaries so fascinating.",
+      "translation": "正是这种光鲜与日常的交织，让这些日记如此引人入胜。",
+      "structure": [
+        {
+          "text": "It is this mix of glamour and the everyday that makes the diaries so fascinating",
+          "role": "cleft_sentence",
+          "level": 1
+        },
+        {
+          "text": "this mix of glamour and the everyday",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "of glamour and the everyday",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "makes",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the diaries",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "so fascinating",
+          "role": "object_complement",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "It is ... that ... 是强调句，强调 this mix of glamour and the everyday；还原后为 This mix of glamour and the everyday makes the diaries so fascinating。",
+        "the everyday 是“the + 形容词”作名词，表示“日常琐事”，与 glamour 并列。",
+        "make sth + 形容词 表示“使……变得……”，so fascinating 是宾语补足语。"
+      ],
+      "expressions": [
+        {
+          "text": "It is ... that ...",
+          "meaning_zh": "正是……（强调句）"
+        },
+        {
+          "text": "a mix of A and B",
+          "meaning_zh": "A与B的交织"
+        },
+        {
+          "text": "the everyday",
+          "meaning_zh": "日常事物"
+        }
+      ]
+    },
+    {
+      "id": "E-04",
+      "paragraph_label": "E",
+      "sentence_index": 29,
+      "sentence": "At their heart, though, these are useful documents containing, for example, lengthy lists of those who might one day be of service around the estate, including local stonemasons and glaziers, or repairers of broken china from as far away as France.",
+      "translation": "不过，这些日记本质上是实用的文件，例如其中列有长长的名单，记录着日后可能为庄园提供服务的人，包括当地的石匠和玻璃匠，甚至远在法国的瓷器修补匠。",
+      "structure": [
+        {
+          "text": "At their heart",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "though",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "these",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "useful documents containing, for example, lengthy lists of those who might one day be of service around the estate, including local stonemasons and glaziers, or repairers of broken china from as far away as France",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "containing, for example, lengthy lists of those who might one day be of service around the estate, including local stonemasons and glaziers, or repairers of broken china from as far away as France",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "for example",
+          "role": "parenthesis",
+          "level": 3
+        },
+        {
+          "text": "lengthy lists of those who might one day be of service around the estate",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "who might one day be of service around the estate",
+          "role": "relative_clause",
+          "level": 4
+        },
+        {
+          "text": "including local stonemasons and glaziers, or repairers of broken china from as far away as France",
+          "role": "prepositional_phrase",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "At their heart 意为“就其本质而言”，though 插在句中表示转折，与上句“光鲜有趣”相对。",
+        "containing... 是现在分词短语修饰 documents，for example 是插入语；lists of those 中的 those 指“那些人”，由 who 定语从句限定。",
+        "be of service 相当于 be useful，意为“提供帮助、派上用场”；including... 列举这些人，from as far away as France 强调修补匠远至法国。"
+      ],
+      "expressions": [
+        {
+          "text": "at heart",
+          "meaning_zh": "本质上"
+        },
+        {
+          "text": "be of service",
+          "meaning_zh": "有用；提供帮助"
+        },
+        {
+          "text": "one day",
+          "meaning_zh": "（将来的）某一天"
+        },
+        {
+          "text": "as far away as",
+          "meaning_zh": "远至"
+        }
+      ]
+    },
+    {
+      "id": "F-01",
+      "paragraph_label": "F",
+      "sentence_index": 30,
+      "sentence": "(F) The discovery of the diaries has offered Hidcote a new direction for the years ahead.",
+      "translation": "这些日记的发现为希德科特未来的发展指明了新方向。",
+      "structure": [
+        {
+          "text": "The discovery of the diaries",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "of the diaries",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "has offered",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "Hidcote",
+          "role": "indirect_object",
+          "level": 1
+        },
+        {
+          "text": "a new direction for the years ahead",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "for the years ahead",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "offer sb sth 为双宾语结构：Hidcote 是间接宾语，a new direction 是直接宾语。",
+        "for the years ahead 意为“未来几年”；has offered 用现在完成时，说明这一影响延续至今。"
+      ],
+      "expressions": [
+        {
+          "text": "offer a new direction",
+          "meaning_zh": "提供新方向"
+        },
+        {
+          "text": "the years ahead",
+          "meaning_zh": "未来的岁月"
+        }
+      ]
+    },
+    {
+      "id": "F-02",
+      "paragraph_label": "F",
+      "sentence_index": 31,
+      "sentence": "Inspired by them, an anonymous American has donated £1.6 million to the gardens.",
+      "translation": "受这些日记的启发，一位匿名的美国人向花园捐赠了160万英镑。",
+      "structure": [
+        {
+          "text": "Inspired by them",
+          "role": "participial_phrase",
+          "level": 2
+        },
+        {
+          "text": "an anonymous American",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "has donated",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "£1.6 million",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "to the gardens",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "Inspired by them 是过去分词短语作原因状语，逻辑主语是 an anonymous American；them 指 the diaries。",
+        "donate sth to sb 表示“向……捐赠”，has donated 用现在完成时强调捐款的现实影响。"
+      ],
+      "expressions": [
+        {
+          "text": "be inspired by",
+          "meaning_zh": "受……启发"
+        },
+        {
+          "text": "donate ... to",
+          "meaning_zh": "向……捐赠"
+        },
+        {
+          "text": "anonymous",
+          "meaning_zh": "匿名的"
+        }
+      ]
+    },
+    {
+      "id": "F-03",
+      "paragraph_label": "F",
+      "sentence_index": 32,
+      "sentence": "This remarkable chance has been seized by the Trust to fund crucial repair work on paths and the famous pool, as well as the reconstruction of the old summer house.",
+      "translation": "国民信托抓住了这次难得的机会，用这笔钱资助小径和那座著名水池的关键修缮工程，并重建旧凉亭。",
+      "structure": [
+        {
+          "text": "This remarkable chance",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "has been seized",
+          "role": "passive_predicate",
+          "level": 1
+        },
+        {
+          "text": "by the Trust",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "to fund crucial repair work on paths and the famous pool, as well as the reconstruction of the old summer house",
+          "role": "infinitive_phrase",
+          "level": 2
+        },
+        {
+          "text": "crucial repair work on paths and the famous pool",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "the reconstruction of the old summer house",
+          "role": "object",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "This remarkable chance 指上句的匿名捐款；被动语态 has been seized 突出“机会被抓住”，by the Trust 指国民信托。",
+        "to fund... 是不定式作目的状语；fund 的宾语有两部分：repair work 和 the reconstruction，由 as well as 连接。",
+        "on paths and the famous pool 修饰 repair work，说明修缮的对象；old summer house 即 C-10 中被拆除的凉亭。"
+      ],
+      "expressions": [
+        {
+          "text": "seize a chance",
+          "meaning_zh": "抓住机会"
+        },
+        {
+          "text": "fund repair work",
+          "meaning_zh": "资助修缮工程"
+        },
+        {
+          "text": "reconstruction",
+          "meaning_zh": "重建"
+        }
+      ]
+    },
+    {
+      "id": "F-04",
+      "paragraph_label": "F",
+      "sentence_index": 33,
+      "sentence": "However, the real implications of the discoveries made from the diaries are more challenging, as the Trust now possesses information about the very plants that most appealed to Johnston during the garden's golden years.",
+      "translation": "然而，从日记中获得的发现所带来的真正影响更具挑战性，因为国民信托如今掌握了约翰斯顿在花园鼎盛时期最钟爱的那些植物的信息。",
+      "structure": [
+        {
+          "text": "However",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "the real implications of the discoveries made from the diaries",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "of the discoveries made from the diaries",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "made from the diaries",
+          "role": "participial_phrase",
+          "level": 3
+        },
+        {
+          "text": "are",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "more challenging",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "as the Trust now possesses information about the very plants that most appealed to Johnston during the garden's golden years",
+          "role": "reason_clause",
+          "level": 2
+        },
+        {
+          "text": "the Trust",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "now possesses",
+          "role": "verb_phrase",
+          "level": 3
+        },
+        {
+          "text": "information about the very plants that most appealed to Johnston during the garden's golden years",
+          "role": "object",
+          "level": 3
+        },
+        {
+          "text": "that most appealed to Johnston during the garden's golden years",
+          "role": "relative_clause",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "主语中心词是 implications；made from the diaries 是过去分词短语，修饰 discoveries。",
+        "as 引导原因状语从句，解释为什么“更具挑战性”：知道了原有植物，就面临是否以及如何恢复的问题。",
+        "the very plants 中的 very 是形容词，意为“正是那些”；that 从句修饰 plants，appeal to 表示“吸引、令……喜爱”。"
+      ],
+      "expressions": [
+        {
+          "text": "implications",
+          "meaning_zh": "影响；后果"
+        },
+        {
+          "text": "appeal to",
+          "meaning_zh": "吸引；令……喜爱"
+        },
+        {
+          "text": "golden years",
+          "meaning_zh": "鼎盛时期"
+        },
+        {
+          "text": "the very",
+          "meaning_zh": "正是那个（些）"
+        }
+      ]
+    },
+    {
+      "id": "F-05",
+      "paragraph_label": "F",
+      "sentence_index": 34,
+      "sentence": "Today, these may not be easy to source or appealing to contemporary tastes.",
+      "translation": "如今，这些植物可能不易获得，也未必符合当代人的品味。",
+      "structure": [
+        {
+          "text": "Today",
+          "role": "adverbial",
+          "level": 2
+        },
+        {
+          "text": "these",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "may not be",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "easy to source or appealing to contemporary tastes",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "to contemporary tastes",
+          "role": "prepositional_phrase",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "these 指上句的 the very plants，即约翰斯顿当年钟爱的植物。",
+        "not 同时否定由 or 并列的两个表语 easy to source 和 appealing to contemporary tastes；source 作动词，意为“采购、找到来源”。",
+        "本句具体解释上句所说的“挑战”：原有植物难以获得，也未必受今人喜爱。"
+      ],
+      "expressions": [
+        {
+          "text": "source",
+          "meaning_zh": "采购；寻找来源"
+        },
+        {
+          "text": "appealing to",
+          "meaning_zh": "对……有吸引力"
+        },
+        {
+          "text": "contemporary tastes",
+          "meaning_zh": "当代人的品味"
+        }
+      ]
+    },
+    {
+      "id": "G-01",
+      "paragraph_label": "G",
+      "sentence_index": 35,
+      "sentence": "(G) ‘But isn’t it all so long ago?’ a non-gardening academic recently asked me.",
+      "translation": "“可那不都是很久以前的事了吗？”一位不搞园艺的学者最近这样问我。",
+      "structure": [
+        {
+          "text": "‘But isn’t it all so long ago?’",
+          "role": "direct_speech",
+          "level": 1
+        },
+        {
+          "text": "isn’t",
+          "role": "linking_verb",
+          "level": 2
+        },
+        {
+          "text": "it all",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "so long ago",
+          "role": "predicative",
+          "level": 2
+        },
+        {
+          "text": "a non-gardening academic recently asked me",
+          "role": "reporting_clause",
+          "level": 1
+        },
+        {
+          "text": "a non-gardening academic",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "recently asked",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "me",
+          "role": "object",
+          "level": 1
+        }
+      ],
+      "difficult_points": [
+        "引号内的直接引语作 asked 的宾语；引述句 a non-gardening academic recently asked me 放在引语之后，主谓没有倒装。",
+        "isn’t it all...? 是否定疑问句，带有“难道不是……吗”的质疑语气；it all 指与 Hidcote 有关的那一切历史。",
+        "non-gardening 意为“不从事园艺的”；me 指本文作者。"
+      ],
+      "expressions": [
+        {
+          "text": "so long ago",
+          "meaning_zh": "很久以前"
+        }
+      ]
+    },
+    {
+      "id": "G-02",
+      "paragraph_label": "G",
+      "sentence_index": 36,
+      "sentence": "On the contrary, Hidcote is still with us, a living legacy.",
+      "translation": "恰恰相反，希德科特依然与我们同在，是一份活着的遗产。",
+      "structure": [
+        {
+          "text": "On the contrary",
+          "role": "discourse_marker",
+          "level": 2
+        },
+        {
+          "text": "Hidcote",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "is",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "still with us",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "a living legacy",
+          "role": "apposition",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "On the contrary 直接反驳上句的提问，意为“恰恰相反”。",
+        "be with us 表示“仍然存在、与我们同在”；a living legacy 是对 Hidcote 的同位补充，living 强调它仍在生长、仍有生命力。"
+      ],
+      "expressions": [
+        {
+          "text": "on the contrary",
+          "meaning_zh": "恰恰相反"
+        },
+        {
+          "text": "a living legacy",
+          "meaning_zh": "活着的遗产"
+        }
+      ]
+    },
+    {
+      "id": "G-03",
+      "paragraph_label": "G",
+      "sentence_index": 37,
+      "sentence": "It includes the greatest central vista in British gardening, a design I regard as the greatest in British art in the past century.",
+      "translation": "它拥有英国园艺史上最伟大的中央景观轴线，我认为这一设计是过去一个世纪英国艺术中最伟大的作品。",
+      "structure": [
+        {
+          "text": "It",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "includes",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the greatest central vista in British gardening",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "in British gardening",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "a design I regard as the greatest in British art in the past century",
+          "role": "apposition",
+          "level": 2
+        },
+        {
+          "text": "I regard as the greatest in British art in the past century",
+          "role": "relative_clause",
+          "level": 3
+        },
+        {
+          "text": "I",
+          "role": "subject",
+          "level": 4
+        },
+        {
+          "text": "regard",
+          "role": "verb_phrase",
+          "level": 4
+        },
+        {
+          "text": "as the greatest in British art in the past century",
+          "role": "object_complement",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "It 指 Hidcote；vista 指透视景观、视线轴线。",
+        "a design... 是 the greatest central vista 的同位语；design 后省略了关系代词 that/which，I regard (it) as... 是定语从句。",
+        "regard A as B 表示“把A视为B”，the greatest 后省略了 design。"
+      ],
+      "expressions": [
+        {
+          "text": "regard A as B",
+          "meaning_zh": "把A视为B"
+        },
+        {
+          "text": "central vista",
+          "meaning_zh": "中央景观轴线"
+        }
+      ]
+    },
+    {
+      "id": "G-04",
+      "paragraph_label": "G",
+      "sentence_index": 38,
+      "sentence": "It was the work of an American genius building an un-American garden of his own.",
+      "translation": "它出自一位美国天才之手，他打造了一座属于自己的、毫无美国风格的花园。",
+      "structure": [
+        {
+          "text": "It",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "was",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "the work of an American genius building an un-American garden of his own",
+          "role": "predicative",
+          "level": 1
+        },
+        {
+          "text": "of an American genius building an un-American garden of his own",
+          "role": "prepositional_phrase",
+          "level": 2
+        },
+        {
+          "text": "building an un-American garden of his own",
+          "role": "participial_phrase",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "It 承接上句，可指那条中央景观轴线这一设计，也可泛指整座 Hidcote；二者都出自 Johnston 之手，不影响理解。",
+        "building... 是现在分词短语，修饰 genius；an American 与 un-American 构成对照，突出美国人造出了非美国风格的花园。",
+        "of his own 表示“他自己的”，强调独创性。"
+      ],
+      "expressions": [
+        {
+          "text": "the work of",
+          "meaning_zh": "……的作品"
+        },
+        {
+          "text": "of one's own",
+          "meaning_zh": "属于自己的"
+        },
+        {
+          "text": "un-American",
+          "meaning_zh": "非美国式的"
+        }
+      ]
+    },
+    {
+      "id": "G-05",
+      "paragraph_label": "G",
+      "sentence_index": 39,
+      "sentence": "I do not believe the fashionable guess that Johnston was informed by books on contemporary design by Britain’s Thomas Mawson, an altogether less innovative mind.",
+      "translation": "有一种流行的猜测认为，约翰斯顿受到了英国人托马斯·莫森所写的当代设计书籍的影响，我并不相信这一点；莫森是一个远没有那么具有创新精神的人。",
+      "structure": [
+        {
+          "text": "I",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "do not believe",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "the fashionable guess that Johnston was informed by books on contemporary design by Britain’s Thomas Mawson, an altogether less innovative mind",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "that Johnston was informed by books on contemporary design by Britain’s Thomas Mawson, an altogether less innovative mind",
+          "role": "appositive_clause",
+          "level": 2
+        },
+        {
+          "text": "Johnston",
+          "role": "subject",
+          "level": 3
+        },
+        {
+          "text": "was informed",
+          "role": "passive_predicate",
+          "level": 3
+        },
+        {
+          "text": "by books on contemporary design by Britain’s Thomas Mawson",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "by Britain’s Thomas Mawson",
+          "role": "prepositional_phrase",
+          "level": 4
+        },
+        {
+          "text": "an altogether less innovative mind",
+          "role": "apposition",
+          "level": 4
+        }
+      ],
+      "difficult_points": [
+        "that 引导同位语从句，说明 the fashionable guess 的内容；I do not believe 否定的是这一猜测。",
+        "be informed by 在此意为“受……影响、启发”，不是“被告知”。",
+        "两个 by 作用不同：第一个引出影响来源 books，第二个说明这些书的作者 Thomas Mawson；an altogether less innovative mind 是 Mawson 的同位语，altogether 加强 less，带有作者对 Mawson 的贬低。"
+      ],
+      "expressions": [
+        {
+          "text": "fashionable guess",
+          "meaning_zh": "流行的猜测"
+        },
+        {
+          "text": "be informed by",
+          "meaning_zh": "受……影响"
+        },
+        {
+          "text": "an innovative mind",
+          "meaning_zh": "富有创新精神的人"
+        },
+        {
+          "text": "altogether",
+          "meaning_zh": "完全；全然"
+        }
+      ]
+    },
+    {
+      "id": "G-06",
+      "paragraph_label": "G",
+      "sentence_index": 40,
+      "sentence": "This is because so much in the garden reminds us how Johnston had travelled widely in Europe, which Mawson had not.",
+      "translation": "这是因为花园里有太多东西让我们想起约翰斯顿曾在欧洲各地广泛游历，而莫森却没有这样的经历。",
+      "structure": [
+        {
+          "text": "This",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "is",
+          "role": "linking_verb",
+          "level": 1
+        },
+        {
+          "text": "because so much in the garden reminds us how Johnston had travelled widely in Europe, which Mawson had not",
+          "role": "predicative_clause",
+          "level": 1
+        },
+        {
+          "text": "so much in the garden",
+          "role": "subject",
+          "level": 2
+        },
+        {
+          "text": "in the garden",
+          "role": "prepositional_phrase",
+          "level": 3
+        },
+        {
+          "text": "reminds",
+          "role": "verb_phrase",
+          "level": 2
+        },
+        {
+          "text": "us",
+          "role": "object",
+          "level": 2
+        },
+        {
+          "text": "how Johnston had travelled widely in Europe",
+          "role": "object_clause",
+          "level": 2
+        },
+        {
+          "text": "which Mawson had not",
+          "role": "relative_clause",
+          "level": 3
+        }
+      ],
+      "difficult_points": [
+        "This is because... 中 because 从句作表语，解释作者不相信上句那种猜测的原因。",
+        "remind sb how... 表示“让某人想起……”，how 从句说明 Johnston 的游历；had travelled 用过去完成时，表示游历发生在建园之前。",
+        "which 引导非限制性定语从句，指代 Johnston 广泛游历欧洲这件事；Mawson had not 后省略了 travelled widely in Europe。"
+      ],
+      "expressions": [
+        {
+          "text": "This is because",
+          "meaning_zh": "这是因为"
+        },
+        {
+          "text": "remind sb how",
+          "meaning_zh": "让某人想起……"
+        },
+        {
+          "text": "travel widely",
+          "meaning_zh": "广泛游历"
+        }
+      ]
+    },
+    {
+      "id": "G-07",
+      "paragraph_label": "G",
+      "sentence_index": 41,
+      "sentence": "Johnston’s own origins, the events of his life, and his individual design flair all contribute to making Hidcote so unique.",
+      "translation": "约翰斯顿自身的出身、人生经历以及他独特的设计天赋，共同造就了希德科特的独一无二。",
+      "structure": [
+        {
+          "text": "Johnston’s own origins, the events of his life, and his individual design flair",
+          "role": "subject",
+          "level": 1
+        },
+        {
+          "text": "all contribute to",
+          "role": "verb_phrase",
+          "level": 1
+        },
+        {
+          "text": "making Hidcote so unique",
+          "role": "object",
+          "level": 1
+        },
+        {
+          "text": "so unique",
+          "role": "object_complement",
+          "level": 2
+        }
+      ],
+      "difficult_points": [
+        "主语由三个并列名词短语构成，all 复指这三者，表示“它们共同”。",
+        "contribute to 中的 to 是介词，后接动名词 making；make Hidcote so unique 是“使宾语怎么样”的结构，so unique 是宾语补足语。",
+        "本句总结全文：出身（美国人）、经历（游历欧洲）与个人天赋共同成就了 Hidcote。"
+      ],
+      "expressions": [
+        {
+          "text": "contribute to (doing)",
+          "meaning_zh": "促成；有助于"
+        },
+        {
+          "text": "design flair",
+          "meaning_zh": "设计天赋"
+        },
+        {
+          "text": "origins",
+          "meaning_zh": "出身"
+        }
+      ]
+    }
+  ]
+}
