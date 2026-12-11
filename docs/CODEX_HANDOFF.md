@@ -1,5 +1,12 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-11 — Claude 热榜精读试做交接分支
+
+- 用户授权将试做方案、原文及填稿材料提交到独立 GitHub 分支 `codex/exam-sprint-reading-claude-pilot-20261211`。入口 [试做交接](reviews/exam-sprint-reading-claude-pilot-20261211/README.md)，目录包含 `CLAUDE_TASK.md`、12 月 7 日榜单每组榜首原文、版本及断句清单、三份 v1 模板和自检器。P1/P2/P3 分别 43/35/41 句，共 22 段、119 句。未包含 Claude 解析成稿、题目答案、账号数据或学生记录。
+- 发布前确认 `gh repo view --json nameWithOwner,visibility,url` 为 `KB77GG/studytracker` 的公开仓库。用 `curl -fsS --max-time 12 --write-out '\n%{http_code}' 'https://studytracker.xin/practice/sprint/reading/<test_id>?passage=1'` 匿名读三篇，均 HTTP 200。解析 `const rawTestData` 后比对 3 个篇章 ID 和 22 个原文段落，正文与段落 SHA 完全一致。目录内项目 v1 标准和校验器与基线逐字节一致。合成结构值运行 `python -B docs/reviews/exam-sprint-reading-claude-pilot-20261211/verify_submission.py <临时回传目录>` 通过 119 句，篡改原文验证失败。定向 Ruff 和 `git diff --cached --check` 通过。合成结果仅用于校验器测试。
+- 本分支工作树 `/Users/zhouxin/.codex/worktrees/exam-sprint-reading-claude-pilot-20261211/studytracker`，从远端 `main@109639cc95b7f88955bb8950d8a74654fc173dde` 创建时 clean。首次提交只含交接目录 12 个文件和两份交接文档。当前提交及远端引用用 `git rev-parse HEAD` 与 `git ls-remote --heads origin refs/heads/codex/exam-sprint-reading-claude-pilot-20261211` 核对。原资料树 `/Users/zhouxin/Desktop/studytracker` 的 `main@6ded77d24586327ad94e151e172ae4811b4a2eed` 和产品实施树 `/Users/zhouxin/.codex/worktrees/exam-sprint-study-modes-20261211/studytracker` 的 `codex/exam-sprint-study-modes-20261211@109639cc` 均保留既有脏状态，产品实现仍仅在本机实施树。本分支不触发 main 的部署流程，无生产库写入、正式 Mac 周更变动或小程序上传、提审、发布。
+- 下一步。Claude 按目录方案提交三份 v1 JSON，Codex 用同一清单验收句法、翻译、标注词位和临时导入。三篇核准后，按 README 的相同目录结构切分剩余热榜批次。本分支只推远端交接，无合并或上线授权。
+
 ## 2026-12-10 08:36 — 历史未完成补做修复已上线，3项补发与只读回验成功
 
 - **授权/完成**：用户再次明确真正未完成的历史内容应补做，并随后明确批准本次commit/push/deploy及3项补发。业务提交 `bf2d926a28983be52a11211bf53f5b6b1d6abfa2` 已推任务分支与main，实际部署已核验。08:35:46经正式 `followup_assign.check/publish` 新发布3项补做，08:36:11独立只读回验3/3；稳定键、源范围、Task/PlanItem、两类审计和祖先均符合清单。`check=done`表示已有发布收据，不是学生已完成作答。凌晨成功44项未重发，累计本次日安排47项（37补做+10新内容、20人）；另1项已有完成历史的新内容候选与2名学生的人工条件待办不在本次补发范围。
