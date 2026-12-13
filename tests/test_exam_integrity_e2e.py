@@ -168,6 +168,18 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             if suffix:
                 include = "{% if exam_context %}" + include + "{% endif %}"
             source = (ROOT / "templates" / template_name).read_text().replace(include, "")
+            # Remove only the exact approved homework caption from the reference
+            # source. Keep the original SHA and compare the actual exam response,
+            # including all whitespace, against the pre-homework template.
+            if suffix in {"/listening", "/reading"}:
+                indent = " " * (10 if suffix == "/listening" else 6)
+                caption = "".join(indent + line + "\n" for line in (
+                    "{%- if not exam_context and practice_context and practice_context.assignment_note %}",
+                    '<div class="meta">{{ practice_context.assignment_note }}</div>',
+                    "{%- endif %}",
+                ))
+                self.assertEqual(source.count(caption), 1)
+                source = source.replace(caption, "")
             # Reviewed upstream sources keep this test usable in shallow CI clones.
             # Listening/reading track the reviewed 2026-11-27 batch1 integration
             # (exit/save state and analysis readiness); integrity includes are
@@ -178,6 +190,16 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             with s.app.test_request_context(s.process_url + suffix):
                 baseline = s.app.jinja_env.from_string(source).render(captured[-1])
             self.assertEqual(response.get_data(as_text=True), baseline, template_name)
+            if suffix in {"/listening", "/reading"}:
+                # Both pages must still display the note on assigned practice.
+                note = "老师布置 · 7 天有效 · 12月20日 03:00 截止"
+                context = dict(captured[-1], practice_context={"assignment_note": note})
+                with s.app.test_request_context(s.process_url + suffix):
+                    actual = s.app.jinja_env.get_template(template_name)
+                    tag = f'<div class="meta">{note}</div>'
+                    self.assertNotIn(tag, actual.render(context))
+                    context["exam_context"] = None
+                    self.assertIn(tag, actual.render(context))
 
 
 if __name__ == "__main__":
