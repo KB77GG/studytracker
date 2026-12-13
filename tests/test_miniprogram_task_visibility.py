@@ -10,6 +10,8 @@ from sqlalchemy import select
 
 from api.miniprogram import mp_bp
 from models import (
+    AuditLogEntry,
+    ListeningSegmentResult,
     ListeningTestSubmission,
     PracticeSubmissionAttempt,
     ReadingTestSubmission,
@@ -529,6 +531,178 @@ class MiniprogramTaskVisibilityApiTest(unittest.TestCase):
         self.assertEqual(completed["practice_result"]["kind"], "listening")
         self.assertEqual(completed["practice_result"]["correct_count"], 8)
         self.assertEqual(completed["practice_result"]["wrong_numbers"], [2, 7])
+
+    def _teacher_items(self, day=None):
+        query = {"student_name": "可见性学生", "scope": "recent"}
+        if day:
+            query.update(date=day.isoformat(), scope="date")
+        response = self.client.get(
+            "/api/miniprogram/teacher/homework",
+            query_string=query,
+            headers=self._headers(self.teacher_id, User.ROLE_TEACHER),
+        )
+        self.assertEqual(response.status_code, 200)
+        return {item["id"]: item for item in response.get_json()["tasks"]}
+
+    def _listening_task(self, day, *, source=None, section=1, status="pending"):
+        creator = self.other_teacher_id if source else self.teacher_id
+        task = self._task(day, "Section 1" if source else "Part 1", status, creator)
+        task.listening_resource_type = "cambridge_test"
+        task.listening_exercise_id = "ielts17_test4"
+        task.question_ids = json.dumps({"listening_section_number": section}) if section else None
+        if source:
+            task.assignment_idempotency_key = f"daily:makeup:{source.id}:{task.date}"
+        db.session.add(task)
+        db.session.flush()
+        return task
+
+    def _listening_result(self, task):
+        result = ListeningTestSubmission(
+            task_id=task.id,
+            student_name=task.student_name,
+            test_id=task.listening_exercise_id,
+            correct_count=8,
+            total_count=10,
+            submitted_at=datetime(2026, 1, 2, 16, 8),
+        )
+        db.session.add(result)
+        return result
+
+    def test_makeup_displays_only_verified_completion_and_exact_expired_duplicate(self):
+        with self.app.app_context():
+            old = self._listening_task(self.d3)
+            whole = self._listening_task(self.d3, section=None)
+            unrelated = self._listening_task(self.d3)
+            source = self._listening_task(self.d2)
+            child = self._listening_task(self.d1, source=source, status="done")
+            self._listening_result(child)
+            db.session.add(
+                AuditLogEntry(
+                    entity_type="task",
+                    entity_id=child.id,
+                    field="daily_desk",
+                    action="create",
+                    metadata_payload={
+                        "fingerprint": "a" * 64,
+                        "request_hash": "b" * 64,
+                        "expired_unfinished_overlap_task_ids": [old.id, whole.id],
+                    },
+                )
+            )
+            db.session.commit()
+            items = self._teacher_items()
+            self.assertNotIn(child.id, items)
+            self.assertEqual(items[source.id]["status_label"], "已补做 1月3日 · 8/10")
+            self.assertIsNone(items[source.id]["practice_result"])
+            self.assertEqual(items[old.id]["status_label"], "同题已完成")
+            self.assertEqual(items[whole.id]["status_label"], "待完成")
+            self.assertEqual(items[unrelated.id]["status_label"], "待完成")
+            self.assertEqual(self._teacher_items(self.d3)[old.id]["status_label"], "同题已完成")
+            self.assertEqual(source.status, "pending")
+            self.assertIsNone(source.listening_test_submission)
+            detail = self.client.get(
+                f"/api/miniprogram/teacher/homework/{child.id}/result",
+                headers=self._headers(self.teacher_id, User.ROLE_TEACHER),
+            )
+            self.assertEqual(detail.status_code, 403)
+
+    def test_chain_requires_a_real_submission_and_an_unbroken_same_student_scope(self):
+        with self.app.app_context():
+            source = self._listening_task(self.d3)
+            middle = self._listening_task(self.d2, source=source)
+            child = self._listening_task(self.d1, source=middle, status="done")
+            db.session.commit()
+            self.assertEqual(self._teacher_items()[source.id]["status_label"], "待完成")
+            result = self._listening_result(child)
+            db.session.commit()
+            self.assertIn("已补做", self._teacher_items()[source.id]["status_label"])
+            for obj, attr, value in (
+                (middle, "student_name", "另一学生"),
+                (middle, "question_ids", '{"listening_section_number":2}'),
+                (child, "listening_resource_type", "intensive"),
+                (child, "cancelled_at", datetime(2026, 1, 4)),
+                (child, "status", "submitted"),
+                (child, "status", "progress"),
+                (result, "completion_rate", 50),
+                (result, "student_name", "另一学生"),
+                (result, "test_id", "ielts19_test4"),
+                (child, "assignment_idempotency_key", None),
+            ):
+                with self.subTest(attr=attr, value=value):
+                    previous = getattr(obj, attr)
+                    setattr(obj, attr, value)
+                    db.session.commit()
+                    self.assertEqual(self._teacher_items()[source.id]["status_label"], "待完成")
+                    setattr(obj, attr, previous)
+                    db.session.commit()
+
+    def test_intensive_makeup_checks_selected_sentences_and_mode(self):
+        with self.app.app_context():
+            source = self._listening_task(self.d2)
+            child = self._listening_task(self.d1, source=source, status="done")
+            for task in (source, child):
+                task.listening_resource_type = "intensive"
+                task.listening_exercise_id = "ielts17_test4_s1"
+                task.listening_training_mode = "system"
+                task.question_ids = "[0,1]"
+            child.completion_rate = 100
+            for index, label in [(1, "待完成"), (0, "已补做")]:
+                db.session.add(
+                    ListeningSegmentResult(
+                        task_id=child.id,
+                        student_name=child.student_name,
+                        segment_index=index,
+                        is_completed=True,
+                    )
+                )
+                db.session.commit()
+                self.assertEqual(self._teacher_items()[source.id]["status_label"], label)
+            child.question_ids = "[1]"
+            db.session.commit()
+            self.assertEqual(self._teacher_items()[source.id]["status_label"], "待完成")
+            child.question_ids = "[0,1]"
+            child.listening_training_mode = "review"
+            db.session.commit()
+            self.assertEqual(self._teacher_items()[source.id]["status_label"], "待完成")
+            child.listening_training_mode = "system"
+            source.question_ids = child.question_ids = None
+            db.session.commit()
+            with patch(
+                "services.teacher_homework_progress.load_registered_intensive_exercise",
+                return_value=({"parts": [{"segments": [{}, {}, {}]}]}, None, None),
+            ):
+                self.assertEqual(self._teacher_items()[source.id]["status_label"], "待完成")
+                db.session.add(
+                    ListeningSegmentResult(
+                        task_id=child.id,
+                        student_name=child.student_name,
+                        segment_index=2,
+                        is_completed=True,
+                    )
+                )
+                db.session.commit()
+                self.assertEqual(self._teacher_items()[source.id]["status_label"], "已补做")
+
+    def test_independent_review_is_not_a_makeup(self):
+        with self.app.app_context():
+            source = self._listening_task(self.d2)
+            child = self._listening_task(self.d1, source=source, status="done")
+            child.assignment_idempotency_key = "daily:new:1:review"
+            self._listening_result(child)
+            audit = AuditLogEntry(
+                entity_type="task",
+                entity_id=child.id,
+                field="assignment_repeat",
+                action="create",
+                metadata_payload={"mode": "daily_review", "source_task_ids": [source.id]},
+            )
+            db.session.add(audit)
+            db.session.commit()
+            self.assertEqual(self._teacher_items()[source.id]["status_label"], "待完成")
+            child.assignment_idempotency_key = None
+            audit.metadata_payload = {"mode": "daily_makeup", "source_task_ids": [source.id]}
+            db.session.commit()
+            self.assertIn("已补做", self._teacher_items()[source.id]["status_label"])
 
     def test_student_history_keeps_completed_tasks_available_for_review(self):
         response = self.client.get(

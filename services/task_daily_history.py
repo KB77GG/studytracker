@@ -6,6 +6,7 @@ from collections import defaultdict
 
 from models import AuditLogEntry, Task
 from models_task_planner import TaskPlannerRecoveryDecision, TaskPlannerSeries
+from services.listening_training import selected_segment_indices
 from services.task_assignment_duplicates import resource_identity_from_task
 
 
@@ -62,18 +63,55 @@ def _legacy_words_makeup(child, parent, verified_pairs, receipts):
 
 def parent_graph(student_name, tasks=None):
     tasks = tasks if tasks is not None else Task.query.filter_by(student_name=student_name).all()
+    return _parent_graph({student_name}, tasks)
+
+
+def makeup_links(tasks):
+    """Batch teacher display links. Expired overlaps never become assignment ancestors."""
+    overlaps = defaultdict(set)
+    graph = _parent_graph({t.student_name for t in tasks}, tasks, overlaps=overlaps)
+    return graph, overlaps
+
+
+def _same_makeup_scope(child, parent, identity, *, overlap):
+    if child.date <= parent.date:
+        return False
+    if not identity["certain"]:
+        return not overlap and (child.category, child.detail) == (parent.category, parent.detail)
+    if identity["kind"] == "listening" and identity["base"][0] == "intensive":
+        # Sentence zero is significant even when the general picker omits falsy IDs.
+        # The daily adapter maps a legacy student-choice task to system mode.
+        mode = parent.listening_training_mode
+        if not mode and not overlap and child.listening_training_mode == "system":
+            mode = "system"
+        return child.listening_training_mode == mode and selected_segment_indices(
+            child
+        ) == selected_segment_indices(parent)
+    if identity["kind"] == "dictation":
+        return (child.vocabulary_goal, child.dictation_mode) == (
+            parent.vocabulary_goal,
+            parent.dictation_mode,
+        )
+    return True
+
+
+def _parent_graph(names, tasks, *, overlaps=None):
+    makeup_only = overlaps is not None
     by_id = {t.id: t for t in tasks}
     graph = defaultdict(set)
     identities = {}
-    audits = (
-        AuditLogEntry.query.join(Task, Task.id == AuditLogEntry.entity_id)
-        .filter(
-            Task.student_name == student_name,
-            AuditLogEntry.entity_type == "task",
-            AuditLogEntry.field.in_(["assignment_repeat", "daily_desk"]),
-        )
-        .all()
+    query = AuditLogEntry.query.filter(
+        AuditLogEntry.entity_type == "task",
+        AuditLogEntry.field.in_(["assignment_repeat", "daily_desk"]),
     )
+    if makeup_only:
+        audits = query.filter(AuditLogEntry.entity_id.in_(by_id)).all()
+    else:
+        audits = (
+            query.join(Task, Task.id == AuditLogEntry.entity_id)
+            .filter(Task.student_name.in_(names))
+            .all()
+        )
     receipts = set()
     verified_pairs = set()
     for audit in audits:
@@ -90,13 +128,13 @@ def parent_graph(student_name, tasks=None):
                 if isinstance(parent, int)
             )
 
-    def link(child_id, parent_id):
+    def link(child_id, parent_id, *, overlap=False):
         child, parent = by_id.get(child_id), by_id.get(parent_id)
         if (
             not child
             or not parent
-            or child.student_name != student_name
-            or parent.student_name != student_name
+            or child.student_name not in names
+            or parent.student_name != child.student_name
             or child_id <= parent_id
             or not parent.date
             or not child.date
@@ -104,7 +142,8 @@ def parent_graph(student_name, tasks=None):
         ):
             return
         for task in (child, parent):
-            identities.setdefault(task.id, resource_identity_from_task(task))
+            if task.id not in identities:
+                identities[task.id] = resource_identity_from_task(task)
         if (
             parent.plan_item
             and child.plan_item
@@ -112,6 +151,16 @@ def parent_graph(student_name, tasks=None):
         ):
             return
         same = identities[child_id] == identities[parent_id]
+        if makeup_only:
+            if not same or not _same_makeup_scope(
+                child, parent, identities[child_id], overlap=overlap
+            ):
+                return
+            if overlap:
+                overlaps[child_id].add(parent_id)
+            else:
+                graph[child_id].add(parent_id)
+            return
         if (same or _legacy_words_makeup(child, parent, verified_pairs, receipts)) and (
             identities[child_id]["kind"] != "custom"
             or (child.category, child.detail) == (parent.category, parent.detail)
@@ -127,9 +176,23 @@ def parent_graph(student_name, tasks=None):
     for audit in audits:
         if audit.field != "assignment_repeat":
             continue
+        if makeup_only and (audit.metadata_payload or {}).get("mode") != "daily_makeup":
+            continue
         for parent in (audit.metadata_payload or {}).get("source_task_ids", []):
             if isinstance(parent, int):
                 link(audit.entity_id, parent)
+    if makeup_only:
+        for audit in audits:
+            if audit.field != "daily_desk" or audit.entity_id not in receipts:
+                continue
+            parents = graph.get(audit.entity_id)
+            if not parents:
+                continue
+            source_date = max(by_id[source].date for source in parents)
+            for old_id in audit.metadata_payload.get("expired_unfinished_overlap_task_ids") or []:
+                old = by_id.get(old_id) if isinstance(old_id, int) else None
+                if old and old.date and old.date <= source_date:
+                    link(audit.entity_id, old_id, overlap=True)
     decisions = (
         TaskPlannerRecoveryDecision.query.join(
             TaskPlannerSeries, TaskPlannerSeries.id == TaskPlannerRecoveryDecision.series_id

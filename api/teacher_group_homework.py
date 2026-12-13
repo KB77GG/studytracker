@@ -15,21 +15,18 @@ from api.miniprogram import (
     _normalize_subscribe_push_error,
     _serialize_teacher_homework_task,
     _task_template_id,
-    _teacher_practice_result_with_attempts,
+    _teacher_homework_list,
     _update_teacher_homework,
     send_subscribe_message_result,
 )
 from api.teacher_practice_access import validate_quick_practice_request
 from models import (
     AuditLogEntry,
-    ListeningTestSubmission,
-    ReadingTestSubmission,
     StudentProfile,
     Task,
     User,
     db,
 )
-from services.practice_attempt_reporting import load_attempts_by_task
 from services.task_assignment_duplicates import begin_assignment_transaction
 from services.task_date_gate import task_date_cutoff_local
 from services.teacher_homework_recipients import (
@@ -324,21 +321,7 @@ def list_group_homework():
     if scope == "date":
         query = query.filter(Task.date == task_date)
     tasks = query.order_by(Task.date.desc(), Task.id.desc()).limit(300).all()
-    return jsonify(ok=True, tasks=_tasks_with_results(tasks))
-
-
-def _tasks_with_results(tasks):
-    if not tasks:
-        return []
-    by_id = {task.id: task for task in tasks}
-    attempts = load_attempts_by_task(list(by_id))
-    results = {}
-    for kind, model in (("listening", ListeningTestSubmission), ("reading", ReadingTestSubmission)):
-        for row in model.query.filter(model.task_id.in_(list(by_id))).all():
-            results[row.task_id], _overview = _teacher_practice_result_with_attempts(
-                by_id[row.task_id], kind, row, attempts.get(row.task_id, [])
-            )
-    return [_serialize_teacher_homework_task(task, results.get(task.id)) for task in tasks]
+    return jsonify(ok=True, tasks=_teacher_homework_list(tasks))
 
 
 @teacher_group_homework_bp.patch("/group/<int:task_id>")

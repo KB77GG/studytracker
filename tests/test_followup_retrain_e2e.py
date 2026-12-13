@@ -4,6 +4,7 @@ import unittest
 
 from models import AuditLogEntry, StudentProfile, Task, db
 from models_followup import FollowupStudent
+from services.teacher_homework_progress import makeup_status_labels
 from tests.recovery_e2e_support import RecoverySandbox
 
 
@@ -74,6 +75,12 @@ class FollowupRetrainJourneyTest(unittest.TestCase):
         self.assertIn(made, [task["id"] for task in s.tasks() if task["can_write"]])
         self.assertNotIn(made, [task["id"] for task in s.tasks("other")])
         self.assertEqual(s.submit(made)["result"]["correct"], 13)
+        with s.app.app_context():
+            originals = Task.query.filter(Task.id.in_([old_id, source])).all()
+            labels = makeup_status_labels(originals)
+            self.assertIn("已补做", labels[source])
+            self.assertIn("13/13", labels[source])
+            self.assertEqual(labels[old_id], "同题已完成")
         self.assertEqual(s.original_snapshot([old_id, source]), before)
         retry = s.staff("/api/followup/assign/commit", payload)["results"][0]
         self.assertEqual((retry["status"], retry["task_id"]), ("done", made))

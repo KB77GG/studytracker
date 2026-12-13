@@ -68,6 +68,7 @@ from services.task_plan_item_sync import (
 )
 from services.vocabulary_task_submission import settle_vocabulary_group_submission
 from services.task_deletion import TaskDeletionError, delete_unstarted_task
+from services.teacher_homework_progress import makeup_status_labels
 from services.teacher_homework_recipients import legacy_homework_is_group
 from services.task_date_gate import (
     TaskDateGateError,
@@ -5005,6 +5006,25 @@ def _build_teacher_homework_values(
     return values, None, 200
 
 
+def _teacher_homework_list(tasks):
+    if not tasks:
+        return []
+    by_id = {task.id: task for task in tasks}
+    attempts = load_attempts_by_task(list(by_id))
+    results = {}
+    for kind, model in (("listening", ListeningTestSubmission), ("reading", ReadingTestSubmission)):
+        for row in model.query.filter(model.task_id.in_(list(by_id))).all():
+            results[row.task_id], _overview = _teacher_practice_result_with_attempts(
+                by_id[row.task_id], kind, row, attempts.get(row.task_id, [])
+            )
+    labels = makeup_status_labels(tasks)
+    rows = [_serialize_teacher_homework_task(task, results.get(task.id)) for task in tasks]
+    for row in rows:
+        if row["id"] in labels:
+            row["status_label"] = labels[row["id"]]
+    return rows
+
+
 @mp_bp.route("/teacher/homework", methods=["GET"])
 @require_api_user(User.ROLE_TEACHER)
 def list_teacher_homework():
@@ -5060,43 +5080,12 @@ def list_teacher_homework():
         .all()
     )
 
-    task_ids = [task.id for task in tasks]
-    practice_results = {}
-    if task_ids:
-        tasks_by_id = {task.id: task for task in tasks}
-        attempts_by_task = load_attempts_by_task(task_ids)
-        listening_rows = ListeningTestSubmission.query.filter(
-            ListeningTestSubmission.task_id.in_(task_ids)
-        ).all()
-        reading_rows = ReadingTestSubmission.query.filter(
-            ReadingTestSubmission.task_id.in_(task_ids)
-        ).all()
-        for row in listening_rows:
-            task = tasks_by_id[row.task_id]
-            practice_results[row.task_id], _overview = _teacher_practice_result_with_attempts(
-                task,
-                "listening",
-                row,
-                attempts_by_task.get(row.task_id, []),
-            )
-        for row in reading_rows:
-            task = tasks_by_id[row.task_id]
-            practice_results[row.task_id], _overview = _teacher_practice_result_with_attempts(
-                task,
-                "reading",
-                row,
-                attempts_by_task.get(row.task_id, []),
-            )
-
     return jsonify({
         "ok": True,
         "date": task_date,
         "scope": scope,
         "student_name": profile.full_name,
-        "tasks": [
-            _serialize_teacher_homework_task(task, practice_results.get(task.id))
-            for task in tasks
-        ],
+        "tasks": _teacher_homework_list(tasks),
     })
 
 

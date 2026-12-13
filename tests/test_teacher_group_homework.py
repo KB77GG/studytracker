@@ -4,7 +4,7 @@ import copy
 import json
 import time
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -429,6 +429,54 @@ class TeacherGroupHomeworkTest(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(db.session.get(Task, task_id).detail, "仅修改当前学生")
             self.assertEqual(Task.query.filter_by(detail="仅修改当前学生").count(), 1)
+
+    def test_group_original_date_shows_only_the_right_students_completed_makeup(self):
+        payload = self._payload()
+        created = self._post(payload).get_json()["tasks"]
+        earlier = (date.today() - timedelta(days=1)).isoformat()
+        with self.app.app_context():
+            for row in created:
+                task = db.session.get(Task, row["id"])
+                task.date = earlier
+                task.reading_test_id = "ielts18_test1_reading"
+                task.reading_passage_number = 1
+            child = Task(
+                student_name=created[0]["student_name"],
+                date=self.today,
+                created_by=self.other_teacher_id,
+                reading_test_id="ielts18_test1_reading",
+                reading_passage_number=1,
+                assignment_idempotency_key=f"daily:makeup:{created[0]['id']}:{self.today}",
+                status="done",
+            )
+            db.session.add(child)
+            db.session.flush()
+            db.session.add(
+                ReadingTestSubmission(
+                    task_id=child.id,
+                    student_name=child.student_name,
+                    test_id=child.reading_test_id,
+                    correct_count=0,
+                    total_count=13,
+                )
+            )
+            db.session.commit()
+        response = self.client.get(
+            "/api/miniprogram/teacher/homework/group",
+            query_string={
+                **self.schedule,
+                "roster_token": payload["roster_token"],
+                "date": earlier,
+            },
+            headers=self._headers(),
+        )
+        self.assertEqual(response.status_code, 200, response.get_json())
+        labels = {row["id"]: row["status_label"] for row in response.get_json()["tasks"]}
+        self.assertEqual(len(labels), 3)
+        self.assertIn("已补做", labels[created[0]["id"]])
+        self.assertIn("0/13", labels[created[0]["id"]])
+        for row in created[1:]:
+            self.assertEqual(labels[row["id"]], "待完成")
 
     def test_group_list_retains_listening_reading_scores_and_attempt_details(self):
         payload = self._payload()
