@@ -86,6 +86,7 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
             return "today"
 
         for endpoint in (
+            "writing_library.index",
             "materials_list",
             "word_examples_page",
             "tasks_page",
@@ -193,7 +194,8 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
         response = self.client.get("/practice/question-types")
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
         body = response.get_data(as_text=True)
-        self.assertIn("按题型练完整题组", body)
+        self.assertIn("<h1>IELTS 题型专项</h1>", body)
+        self.assertIn("共享题干、选项库和素材保持完整", body)
         self.assertIn("开始练习（已选", body)
         self.assertIn("当前学生：测试学生", body)
 
@@ -381,7 +383,10 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
         self.assertEqual(created.status_code, 200, created.get_data(as_text=True))
         task_id = created.get_json()["task"]["id"]
         with self.app.app_context():
-            token = db.session.get(Task, task_id).reading_access_token
+            task = db.session.get(Task, task_id)
+            self.assertEqual(task.homework_role, "self")
+            self.assertEqual(task.plan_item.homework_role, "self")
+            token = task.reading_access_token
         submitted = self.client.post(
             f"/api/question-type-practice/task/{task_id}/submit?token={token}",
             json={"answers": {}, "duration_seconds": 3},

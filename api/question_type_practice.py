@@ -23,6 +23,7 @@ from flask import (
 from flask_login import current_user, login_required
 
 from models import QuestionTypePracticeAttempt, StudentProfile, Task, User, db
+from services.homework_policy import assignment_note
 from services.ielts_practice_scoring import (
     grade_listening_test_answers,
     grade_reading_test_answers,
@@ -773,6 +774,7 @@ def self_assign_api():
             due_date=due_date,
             planned_minutes=minutes,
             note=note or "学生自主题型专项",
+            self_practice=True,
         )
         db.session.commit()
     except (TypeError, ValueError) as exc:
@@ -803,6 +805,7 @@ def _practice_context(
             "question_type_practice.task_page", task_id=task.id
         ),
     }
+    context["assignment_note"] = assignment_note(task)
     context.update(task_date_access(task).as_dict())
     return context
 

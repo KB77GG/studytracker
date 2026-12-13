@@ -499,6 +499,7 @@ body[data-experience-mode="simulation"] .group {
         <span id="practiceCrumbTail">整套练习</span>
       </div>
       <h1 id="practiceTitle">{{ test.title }}</h1>
+      {% if practice_context and practice_context.assignment_note %}<div class="meta">{{ practice_context.assignment_note }}</div>{% endif %}
       <div class="meta" id="practiceMeta">3 篇 Passage · 40 题 · 建议 60 分钟完成</div>
       </div>
     </div>

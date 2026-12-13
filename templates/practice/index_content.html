@@ -284,6 +284,7 @@ a.practice-resource:hover {
   background: #fff;
   box-shadow: var(--shadow-sm);
 }
+.practice-assigned__head > div:first-child .practice-assigned__meta { margin-top: 5px; white-space: normal; }
 .practice-assigned__head {
   display: flex;
   align-items: flex-end;
@@ -364,6 +365,13 @@ a.practice-resource:hover {
   font-size: var(--fs-md);
   font-weight: 900;
 }
+.practice-task-group__title small {
+  display: inline-block;
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
 .practice-task-group__count {
   color: var(--muted);
   font-size: var(--fs-sm);
@@ -393,15 +401,33 @@ a.practice-resource:hover {
 }
 .practice-task__top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
-.practice-task__source {
-  color: var(--brand-dark);
-  font-size: var(--fs-xs);
-  font-weight: 900;
+.practice-task__assignment {
+  display: flex;
+  flex: 1 1 126px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }
+.practice-task__by {
+  padding: 3px 8px;
+  border-radius: var(--r-sm);
+  color: #07665d;
+  background: #e0f6ef;
+  font-weight: 800;
+}
+.practice-task__by--assistant {
+  color: #1759b7;
+  background: #e7f0ff;
+}
+.practice-task__assignment time { white-space: nowrap; }
 .practice-task__status {
   border-radius: var(--r-pill);
   padding: 3px 8px;
@@ -467,6 +493,15 @@ a.practice-resource:hover {
   .practice-assigned__groups {
     grid-template-columns: 1fr;
   }
+}
+@media (max-width: 380px) {
+  .practice-task-group__title small {
+    display: block;
+    margin: 3px 0 0;
+    font-size: 12px;
+  }
+  .practice-task__meta { display: block; }
+  .practice-task__meta span { margin: 0 5px; }
 }
 @media (max-width: 680px) {
   .practice-page {
@@ -543,7 +578,10 @@ a.practice-resource:hover {
 
   <section class="practice-assigned" id="practiceAssignedTasks" aria-label="刷题任务">
     <div class="practice-assigned__head">
-      <h3>当前任务</h3>
+      <div>
+        <h3>当前任务</h3>
+        <div class="practice-assigned__meta">作业有效期从任务日期算起，截止时间为北京时间</div>
+      </div>
       <div class="practice-assigned__meta" id="practiceAssignedMeta">加载中</div>
     </div>
     {% if not is_practice_staff_mode %}
@@ -556,17 +594,24 @@ a.practice-resource:hover {
     <div class="practice-assigned__groups" id="practiceCurrentGroups">
       <article class="practice-task-group" id="practiceAssistantGroup">
         <h4 class="practice-task-group__title">
-          助教推送教辅刷题
+          <span>助教布置 <small>当天有效 · 次日 03:00 截止</small></span>
           <span class="practice-task-group__count" id="practiceAssistantCount">0</span>
         </h4>
         <div class="practice-task-list" id="practiceAssistantTasks"></div>
       </article>
       <article class="practice-task-group" id="practiceTeacherGroup">
         <h4 class="practice-task-group__title">
-          老师布置作业
+          <span>老师布置 <small>7 天有效 · 第 8 天 03:00 截止</small></span>
           <span class="practice-task-group__count" id="practiceTeacherCount">0</span>
         </h4>
         <div class="practice-task-list" id="practiceTeacherTasks"></div>
+      </article>
+      <article class="practice-task-group" id="practiceSelfGroup" hidden>
+        <h4 class="practice-task-group__title">
+          自主练习
+          <span class="practice-task-group__count" id="practiceSelfCount">0</span>
+        </h4>
+        <div class="practice-task-list" id="practiceSelfTasks"></div>
       </article>
     </div>
     <details class="practice-task-archive" id="practiceUpcoming" hidden>
@@ -741,14 +786,16 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
   const identitySection = document.querySelector('.practice-identity');
   const assignedSection = document.getElementById('practiceAssignedTasks');
   const assignedMeta = document.getElementById('practiceAssignedMeta');
-  const assistantList = document.getElementById('practiceAssistantTasks');
-  const teacherList = document.getElementById('practiceTeacherTasks');
-  const assistantCount = document.getElementById('practiceAssistantCount');
-  const teacherCount = document.getElementById('practiceTeacherCount');
+  const currentSections = ['Assistant', 'Teacher', 'Self'].map(function (name) {
+    return {
+      key: name.toLowerCase(),
+      section: document.getElementById('practice' + name + 'Group'),
+      count: document.getElementById('practice' + name + 'Count'),
+      list: document.getElementById('practice' + name + 'Tasks'),
+    };
+  });
   const currentEmpty = document.getElementById('practiceCurrentEmpty');
   const currentGroups = document.getElementById('practiceCurrentGroups');
-  const assistantGroup = document.getElementById('practiceAssistantGroup');
-  const teacherGroup = document.getElementById('practiceTeacherGroup');
   const taskArchives = ['Upcoming', 'History', 'Expired'].map(function (name) {
     return {
       key: name.toLowerCase(),
@@ -778,10 +825,11 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
 
   function hideAssignedTasks() {
     assignedSection.style.display = 'none';
-    assistantList.innerHTML = '';
-    teacherList.innerHTML = '';
-    assistantCount.textContent = '0';
-    teacherCount.textContent = '0';
+    currentSections.forEach(function (group) {
+      group.list.innerHTML = '';
+      group.count.textContent = '0';
+      group.section.hidden = true;
+    });
     assignedMeta.textContent = '';
     resetTaskArchives();
   }
@@ -854,9 +902,21 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
     }
   }
 
+  function assignmentHeading(task) {
+    const group = task.assigned_group || task.assigned_by_role;
+    const label = group === 'assistant' ? '助教布置'
+      : group === 'teacher' || group === 'admin' ? '老师布置'
+      : group === 'self' ? '自主练习' : '';
+    const badge = label ? '<span class="practice-task__by' + (group === 'assistant' ? ' practice-task__by--assistant' : '') + '">' + label + '</span>' : '';
+    // Keep the server's Beijing date/time on devices in other time zones.
+    const match = /^\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(task.task_cutoff_at || '');
+    const deadline = match ? '<time datetime="' + escapeHtml(task.task_cutoff_at) + '">' + match[1] + '月' + match[2] + '日 ' + match[3] + ' 截止</time>' : '';
+    return '<div class="practice-task__assignment">' + badge + deadline + '</div>';
+  }
+
   function taskMeta(task) {
-    const parts = [];
-    if (task.date) parts.push(task.date);
+    const parts = [task.source_label || task.category || '刷题'];
+    if (task.date) parts.push('任务日期 ' + task.date);
     if (task.status === 'done' && task.accuracy != null) {
       parts.push(`正确率 ${task.accuracy}%`);
     } else if (task.completion_rate != null) {
@@ -878,7 +938,7 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
       return `
         <a class="practice-task${locked ? ' practice-task--locked' : ''}" href="${escapeHtml(href)}"${locked ? ' aria-disabled="true" onclick="return false"' : ''}>
           <div class="practice-task__top">
-            <span class="practice-task__source">${escapeHtml(task.source_label || task.category || '刷题')}</span>
+            ${assignmentHeading(task)}
             <span class="practice-task__status practice-task__status--${escapeHtml(status)}">${escapeHtml(task.status_label || '')}</span>
           </div>
           <p class="practice-task__title">${escapeHtml(task.title || '未命名任务')}</p>
@@ -901,18 +961,17 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
         return;
       }
       const groups = data.groups || {};
-      const assistantTasks = PracticeTaskLists.partition(groups.assistant).current;
-      const teacherTasks = PracticeTaskLists.partition(groups.teacher).current;
-      assistantCount.textContent = String(assistantTasks.length);
-      teacherCount.textContent = String(teacherTasks.length);
-      renderTaskList(assistantList, assistantTasks);
-      renderTaskList(teacherList, teacherTasks);
-      const total = assistantTasks.length + teacherTasks.length;
+      let total = 0;
+      currentSections.forEach(function (group) {
+        const tasks = PracticeTaskLists.partition(groups[group.key]).current;
+        group.count.textContent = String(tasks.length);
+        group.section.hidden = tasks.length === 0;
+        renderTaskList(group.list, tasks);
+        total += tasks.length;
+      });
       assignedMeta.textContent = total ? `${total} 个可做任务` : '暂无可做任务';
       currentEmpty.hidden = total > 0;
       currentGroups.hidden = total === 0;
-      assistantGroup.hidden = assistantTasks.length === 0;
-      teacherGroup.hidden = teacherTasks.length === 0;
       const sections = PracticeTaskLists.fromGroups(groups);
       taskArchives.forEach(function (archive) {
         const tasks = sections[archive.key];

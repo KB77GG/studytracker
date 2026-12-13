@@ -58,8 +58,10 @@ def classify(task, profile, now=None):
     state, label = desk.workflow(task, profile)
     if state in board.DONE:
         return "done", label
-    if task_date_access(task, now).can_write:
-        return "open", "还能继续做（截至次日03:00）"
+    access = task_date_access(task, now)
+    if access.can_write:
+        deadline = access.cutoff_at.strftime("%m月%d日 %H:%M") if access.cutoff_at else ""
+        return "open", f"还能继续做（{deadline} 截止）" if deadline else "还能继续做"
     if state in REDO_REVIEW:
         return "makeup", label
     if state == "in_progress" or _seconds(task) or task.completion_rate:

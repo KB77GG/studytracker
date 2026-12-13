@@ -21,6 +21,7 @@ from sqlalchemy.dialects.sqlite import insert
 from api.reading_study_scoring import score_sentence
 from models import PlanItem, StudentProfile, StudyPlan, Task, User, db, utcnow_naive
 from models_reading_study_tasks import ReadingStudyTaskAttempt as Attempt
+from services.homework_policy import assignment_note
 from services.task_assignment_duplicates import begin_assignment_transaction
 from services.task_date_gate import task_date_access
 
@@ -206,10 +207,15 @@ def summary(context, *, rows=None, now=None):
     )
     # The independent record is authoritative even if a legacy manual route
     # previously wrote a generic status. GET stays strictly read-only.
-    access = task_date_access(SimpleNamespace(date=context.task.date, status=status), now)
+    projected = SimpleNamespace(
+        date=context.task.date, status=status, homework_role=getattr(context.task, "homework_role", None),
+        plan_item=getattr(context.task, "plan_item", None),
+    )
+    access = task_date_access(projected, now)
     return {
         "id": context.task.id,
         "title": context.task.detail,
+        "assignment_note": assignment_note(context.task),
         "date": context.task.date,
         "passage_id": context.snapshot["passage_id"],
         **progress,

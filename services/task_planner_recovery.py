@@ -159,7 +159,7 @@ def _source(data, actor_id, now):
             raise planner.TaskPlannerError("原任务学生、日期或学习计划关联已变化，请核对任务管理")
     if _source_still_open(unfinished, now):
         raise planner.TaskPlannerError(
-            "原任务仍在次日03:00宽限期内，请截止后再处理未完成作业",
+            "原任务仍可提交，请等到截止日 03:00 后再处理未完成作业",
             code="source_still_open", status=409,
         )
     return line, profile, today, source_date, rows, unfinished

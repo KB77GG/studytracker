@@ -10,6 +10,7 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from models import VocabularyLearningQuestion, db
 from services import vocabulary_autonomous_review as review
 from services import vocabulary_group_learning as learning
+from services.homework_policy import assignment_note
 from services.practice_student_identity import PracticeIdentityError, resolve_practice_student
 from services.practice_vocabulary_http import enabled as _enabled
 from services.practice_vocabulary_http import payload_fields, prepare_request
@@ -60,6 +61,7 @@ def task_page(task_id):
         student, task = _context(task_id)
         boot.update(
             task=task_metadata(task),
+            assignment_note=assignment_note(task),
             access={**task_date_access(task).as_dict(), "label": task_date_access(task).label},
             identity_key=student.identity_key,
         )

@@ -27,6 +27,7 @@ from models import (
     User,
     db,
 )
+from services.homework_policy import record_assignment
 from services.task_assignment_duplicates import begin_assignment_transaction
 from services.task_date_gate import task_date_cutoff_local
 from services.teacher_homework_recipients import (
@@ -180,6 +181,7 @@ def _create_tasks(user, profiles, prepared, request_key, fingerprint):
                 status="pending",
                 assignment_idempotency_key=f"ghw:{request_key}:{profile_id}:{index}",
             )
+            record_assignment(task)
             db.session.add(task)
             tasks.append(task)
     db.session.flush()

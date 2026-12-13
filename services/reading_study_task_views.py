@@ -88,7 +88,11 @@ def practice_task_payload(task):
             "in_progress" if progress["submitted_count"] or progress["skipped_count"] else "pending"
         )
     )
-    access = task_date_access(SimpleNamespace(date=task.date, status=status))
+    projected = SimpleNamespace(
+        date=task.date, status=status, homework_role=getattr(task, "homework_role", None),
+        plan_item=getattr(task, "plan_item", None),
+    )
+    access = task_date_access(projected)
     return {
         "id": task.id,
         "category": "精读",

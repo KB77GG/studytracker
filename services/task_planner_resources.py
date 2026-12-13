@@ -27,6 +27,7 @@ from models import (
 )
 from services import task_daily_catalog, task_followup_catalog_extra
 from services.dictation_assignment_range import dictation_range_error
+from services.homework_policy import record_assignment
 from services.listening_training import TRAINING_MODE_OPTIONS, VALID_TRAINING_MODES
 from services.practice_library_offline import load_offline_test_ids
 from services.question_type_assignments import assignment_title, create_assignment
@@ -1119,6 +1120,7 @@ def create_resource_task(
         assignment_idempotency_key=idempotency_key,
         **fields,
     )
+    record_assignment(task, item)
     db.session.add(task)
     db.session.flush()
     return task

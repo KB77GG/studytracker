@@ -2,21 +2,30 @@
 {% block content %}{% endblock %}
 {% block content_dashboard %}
 <h2>今日计划</h2>
+<p class="muted">老师作业从任务日起 7 天有效，助教作业当天有效。均在有效期结束后的凌晨 03:00 截止（北京时间）。</p>
 
-{% if plan %}
+<p><a href="/practice#practiceAssignedTasks">去练习中心查看所有可做的刷题作业</a></p>
+{% if not plan %}<p class="muted">今天暂无计划，请联系老师确认安排。</p>{% endif %}
+{% set today_items = plan.items | rejectattr("is_deleted") | list if plan else [] %}
+{% for earlier, items in [(false, today_items), (true, earlier_items)] if items %}
 <section class="card student-plan">
   <header>
+    {% if earlier %}
+    <h3>往日老师作业 · 仍可提交</h3>
+    {% else %}
     <h3>{{ plan.plan_date }} · {{ plan.student.full_name }}</h3>
     {% if plan.notes %}<p class="muted">{{ plan.notes }}</p>{% endif %}
+    {% endif %}
   </header>
   <div class="plan-items">
-    {% for item in plan.items | selectattr("is_deleted", "equalto", False) | list %}
+    {% for item in items %}
     <article class="plan-item" data-id="{{ item.id }}" data-planned="{{ item.planned_minutes }}"
       data-actual-seconds="{{ item.actual_seconds or 0 }}" data-manual-minutes="{{ item.manual_minutes or 0 }}"
       data-student-status="{{ item.student_status }}" data-review-status="{{ item.review_status }}">
       <header>
         <div class="title">
           <strong>{{ item.module }} · {{ item.task_name }}</strong>
+          <small class="muted">{% if earlier %}{{ item.plan.plan_date }} · {% endif %}{{ assignment_note(item) }}</small>
         </div>
         {% if item.custom_title %}<div class="muted">{{ item.custom_title }}</div>{% endif %}
         {% if item.instructions %}<div class="muted small">目标：{{ item.instructions }}</div>{% endif %}
@@ -90,9 +99,7 @@
     {% endfor %}
   </div>
 </section>
-{% else %}
-<p class="muted">今天暂无计划，请联系老师确认安排。</p>
-{% endif %}
+{% endfor %}
 
 {% if listening_tasks %}
 <section class="card listening-section">
@@ -102,6 +109,7 @@
   <article class="task-card">
     <div class="task-card__body">
       <div class="task-card__title">{{ lt.detail or lt.listening_exercise_id }}</div>
+      <div class="task-card__meta">{{ assignment_note(lt) }}</div>
       <div class="task-card__meta">
         {% if lt.listening_resource_type == 'cambridge_test' %}
           整套 Test · {{ lt.listening_segment_count or 40 }} 题
@@ -140,6 +148,7 @@
   <article class="task-card">
     <div class="task-card__body">
       <div class="task-card__title">{{ task.detail }}</div>
+      <div class="task-card__meta">{{ assignment_note(task) }}</div>
       <div class="task-card__meta">
         {% if task_status_label == '已完成' %}已完成 · 正确率 {{ '%.1f'|format(task.accuracy or 0) }}%
         {% elif task_status_label == '已提交，待批改' %}{{ task_status_label }}
@@ -163,6 +172,7 @@
   <article class="task-card">
     <div class="task-card__body">
       <div class="task-card__title">{{ task.detail }}</div>
+      <div class="task-card__meta">{{ assignment_note(task) }}</div>
       <div class="task-card__meta">
         {{ task.writing_label }} ·
         {% if writing_status == '已完成' %}已完成

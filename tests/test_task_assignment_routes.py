@@ -3,7 +3,7 @@
 import json
 import tempfile
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from flask import Flask
@@ -28,6 +28,7 @@ from models import (
     db,
 )
 from services.dictation_assignment_range import build_dictation_range_hints, dictation_range_error
+from services.task_date_gate import task_date_cutoff_local
 from services.task_deletion import task_reference_columns
 
 
@@ -146,7 +147,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
         return self.client.post("/tasks", data=payload, headers={"Accept": "application/json"})
 
     def test_ordinary_publish_is_idempotent_and_returns_staff_safe_payload(self):
-        first = self._post()
+        first = self._post(homework_role="teacher")
         self.assertEqual(first.status_code, 200, first.get_data(as_text=True))
         second = self._post()
         self.assertEqual(second.status_code, 200, second.get_data(as_text=True))
@@ -155,7 +156,11 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
         self.assertEqual(set(body), {"id", "student_name", "status", "review_url"})
         self.assertNotIn("token=", second.get_data(as_text=True))
         with self.app.app_context():
-            self.assertEqual(Task.query.count(), 1)
+            task = Task.query.one()
+            for item in (task, task.plan_item):
+                self.assertEqual(item.homework_role, "assistant")
+                expected = date.today() + timedelta(days=1)
+                self.assertEqual(task_date_cutoff_local(item).isoformat(), f"{expected}T03:00:00+08:00")
 
     def _range_book(self, sequences=range(1, 144)):
         with self.app.app_context():
@@ -511,6 +516,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
             inspector = inspect(db.engine)
             columns = {column["name"] for column in inspector.get_columns("task")}
             indexes = {index["name"] for index in inspector.get_indexes("task")}
+            self.assertIn("homework_role", columns)
             self.assertIn("assignment_idempotency_key", columns)
             self.assertIn("ix_task_assignment_idempotency_key", indexes)
             self.assertIn("cancelled_at", columns)

@@ -70,8 +70,10 @@ from services.vocabulary_task_submission import settle_vocabulary_group_submissi
 from services.task_deletion import TaskDeletionError, delete_unstarted_task
 from services.teacher_homework_progress import makeup_status_labels
 from services.teacher_homework_recipients import legacy_homework_is_group
+from services.homework_policy import assignment_group, assignment_note, previous_teacher_days, record_assignment
 from services.task_date_gate import (
     TaskDateGateError,
+    TEACHER_HOMEWORK_DAYS,
     active_task_grace_date,
     add_task_date_access,
     assert_task_write_allowed,
@@ -1650,7 +1652,7 @@ def speaking_tts():
 
 # --- 学生接口 ---
 
-# 学生首页固定展示「前两天、今天、后两天」五个日期。
+# 常规五日窗口之外，仅允许回看本周仍在展示范围内的老师作业。
 HOME_DATE_PAST_DAYS = 2
 HOME_DATE_FUTURE_DAYS = 2
 
@@ -1673,7 +1675,7 @@ def _student_task_access(task, now=None):
 
 
 def _task_access_payload(task) -> dict:
-    return _student_task_access(task).as_dict()
+    return {**_student_task_access(task).as_dict(), "assignment_note": assignment_note(task)}
 
 
 def _task_gate_response(task):
@@ -1684,7 +1686,7 @@ def _task_gate_response(task):
     return None
 
 
-def _student_home_grace_payload(student_name: str, now: datetime) -> dict:
+def _student_home_grace_payload(student, now: datetime) -> dict:
     """Describe the previous assignment day while its 03:00 window is open."""
 
     grace_date = active_task_grace_date(now)
@@ -1697,11 +1699,13 @@ def _student_home_grace_payload(student_name: str, now: datetime) -> dict:
         }
 
     grace_tasks = Task.query.filter(
-        Task.student_name == student_name,
+        Task.student_name == student.full_name,
+        Task.status != Task.STATUS_CANCELLED,
         Task.date == grace_date.isoformat(),
     ).all()
     pending_count = sum(
-        _student_task_access(task, now).can_write
+        reading_study_belongs_to_profile(task, student)
+        and _student_task_access(task, now).is_grace_period
         and task_workflow_status(task) in {"pending", "in_progress"}
         for task in grace_tasks
     )
@@ -1716,7 +1720,7 @@ def _student_home_grace_payload(student_name: str, now: datetime) -> dict:
 @mp_bp.route("/student/tasks/today", methods=["GET"])
 @require_api_user(User.ROLE_STUDENT)
 def get_student_today_tasks():
-    """获取学生首页五日窗口内某一天的任务，不跨日期混入任务。"""
+    """按原任务日返回作业，跨日未完成的老师作业仅提供日期入口。"""
     from models import Task
 
     user = request.current_api_user
@@ -1727,7 +1731,11 @@ def get_student_today_tasks():
     now = beijing_now()
     today = now.date()
     query_date = today
-    grace_period = _student_home_grace_payload(student.full_name, now)
+    home_info = {
+        "grace_period": _student_home_grace_payload(student, now),
+        "teacher_days": previous_teacher_days(student, now),
+        "server_date": today.isoformat(),
+    }
 
     date_str = request.args.get("date")
     if date_str:
@@ -1738,38 +1746,25 @@ def get_student_today_tasks():
 
     window_start = today - timedelta(days=HOME_DATE_PAST_DAYS)
     window_end = today + timedelta(days=HOME_DATE_FUTURE_DAYS)
-    if query_date < window_start or query_date > window_end:
-        return jsonify({
-            "ok": True,
-            "date": query_date.isoformat(),
-            "tasks": [],
-            "outside_home_window": True,
-            "message": "该日期不在首页五日范围内，请联系练习助教或老师重新布置。",
-            "server_date": today.isoformat(),
-            "grace_period": grace_period,
-        })
-
-    task_filters = [
-        Task.student_name == student.full_name,
-        Task.date == query_date.isoformat(),
-    ]
-
-    tasks = (
-        Task.query.filter(*task_filters)
-        .order_by(Task.date.desc(), Task.id.desc())
-        .all()
-    )
-    tasks = [task for task in tasks if reading_study_belongs_to_profile(task, student)]
-
+    extended = today - timedelta(days=TEACHER_HOMEWORK_DAYS) <= query_date < window_start
+    outside = not window_start <= query_date <= window_end
+    tasks = []
+    if extended or not outside:
+        query = Task.query.filter_by(student_name=student.full_name, date=query_date.isoformat())
+        if extended:
+            query = query.filter_by(homework_role="teacher")
+        tasks = [
+            task for task in query.order_by(Task.id.desc())
+            if reading_study_belongs_to_profile(task, student)
+        ]
     if not tasks:
         return jsonify({
             "ok": True,
             "date": query_date.isoformat(),
             "tasks": [],
-            "outside_home_window": False,
-            "message": "当前日期无任务",
-            "server_date": today.isoformat(),
-            "grace_period": grace_period,
+            "outside_home_window": outside,
+            "message": "该日期暂无可查看的作业，如需补做请联系助教或老师重新布置。" if outside else "当前日期无任务",
+            **home_info,
         })
 
     # 只给当前可操作或已完成任务补齐访问令牌；过期未完成任务的 GET 保持真正只读。
@@ -1840,7 +1835,9 @@ def get_student_today_tasks():
             "web_practice": web_practice_payload(task),
             "date": task.date,
             "is_carryover": False,
+            "weekly_homework": task.homework_role == "teacher",
             "assigned_by_role": creator_roles.get(task.created_by, ""),
+            "assigned_group": assignment_group(task, creator_roles.get(task.created_by)),
             "task_name": f"{task.category} - {task.detail}" if task.detail else task.category,
             "module": task.category or "其他",
             "exam_system": "",
@@ -1894,8 +1891,7 @@ def get_student_today_tasks():
         "date": query_date.isoformat(),
         "tasks": tasks_data,
         "outside_home_window": False,
-        "server_date": today.isoformat(),
-        "grace_period": grace_period,
+        **home_info,
     })
 
 
@@ -2001,6 +1997,7 @@ def get_task_detail(task_id):
                 "raw_status": status,
                 "status_label": status_label,
                 **access.as_dict(),
+                "assignment_note": assignment_note(task),
                 "is_locked": False,
                 "submitted_at": task.submitted_at.isoformat() if task.submitted_at else None,
                 # 反馈字段
@@ -2302,6 +2299,7 @@ def list_student_task_history():
             "date": task.date,
             "category": task.category or "学习任务",
             "title": _task_display_title(task),
+            "assignment_note": assignment_note(task),
             "state": "completed" if is_completed else "pending_review",
             "state_label": (
                 "已完成"
@@ -2457,6 +2455,7 @@ def get_reading_vocab_practice(task_id):
             "planned_minutes": task.planned_minutes,
             "status": task.status or "pending",
             **access.as_dict(),
+            "assignment_note": assignment_note(task),
             "accuracy": task.accuracy,
         },
         "is_done": is_done,
@@ -3455,6 +3454,7 @@ def get_parent_task_detail(task_id):
         "date": task.date,
         "category": task.category or "学习任务",
         "title": _task_display_title(task),
+        "assignment_note": assignment_note(task),
         "state": state,
         "state_label": state_label,
         "accuracy": report.get("accuracy", task.accuracy),
@@ -3504,6 +3504,7 @@ def get_parent_stats():
         today_states.append(state)
         today_task_items.append({
             "id": t.id,
+            "assignment_note": assignment_note(t),
             "category": t.category or "学习任务",
             "task_name": t.detail or t.category or "学习任务",
             "planned_minutes": t.planned_minutes or 0,
@@ -3535,6 +3536,7 @@ def get_parent_stats():
         task_report = _parent_task_report(t, include_items=False)
         recent_feed.append({
             "id": t.id,
+            "assignment_note": assignment_note(t),
             "date": t.date,
             "category": t.category,
             "detail": t.detail,
@@ -4681,6 +4683,7 @@ def _serialize_teacher_homework_task(task: Task, practice_result: dict | None = 
     return {
         "id": task.id,
         "date": task.date,
+        "assignment_note": assignment_note(task),
         "student_name": task.student_name,
         "category": task.category,
         "detail": task.detail,
@@ -5196,6 +5199,7 @@ def _create_teacher_homework(data: dict, *, force_quick: bool = False):
         reading_access_token=values["reading_access_token"],
         question_ids=values["question_ids"],
     )
+    record_assignment(task)
     db.session.add(task)
     db.session.commit()
 

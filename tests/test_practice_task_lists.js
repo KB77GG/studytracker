@@ -355,3 +355,24 @@ test('the actual practice center handles all-history accounts and clears old rec
     assert.equal(elements.get(`practice${name}Tasks`).innerHTML, '');
   }
 });
+
+test('practice titles show assignment source and exact Beijing cutoff in every section', async () => {
+  const a = { assigned_by_role: 'admin', assigned_group: 'assistant', task_cutoff_at: '2026-12-28T03:00:00+08:00' };
+  const t = { assigned_by_role: 'teacher', task_cutoff_at: '2027-01-03T03:00:00+08:00' };
+  const { sandbox, elements, html } = templatePage('practice/index_content.html', {
+    ok: true, groups: {
+      assistant: [current(1, a), expired(2, a)],
+      teacher: [current(3, t), current(4, { ...t, task_status: 'submitted' }),
+        current(5, { ...t, task_date_state: 'future' })],
+    },
+  });
+  await sandbox.taskPage.loadAssignedTasks();
+  assert.match(html, /7 天有效 · 第 8 天 03:00 截止/);
+  assert.match(html, /当天有效 · 次日 03:00 截止/);
+  for (const section of ['Teacher', 'History', 'Upcoming']) {
+    assert.match(elements.get('practice' + section + 'Tasks').innerHTML, /老师布置.*01月03日 03:00 截止/);
+  }
+  for (const section of ['Assistant', 'Expired']) {
+    assert.match(elements.get('practice' + section + 'Tasks').innerHTML, /助教布置.*12月28日 03:00 截止/);
+  }
+});

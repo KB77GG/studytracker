@@ -331,7 +331,7 @@
       addHistoryRow(data.attempt);
       localStorage.removeItem(storageKey());
       stopAttempt();
-      setStatus(data.task_completed ? '本次结果已保存，助教布置的任务已自动提交。' : '本次结果已保存到学生记录。', 'success');
+      setStatus(data.task_completed ? '结果已保存，作业已自动提交。' : '本次结果已保存到学生记录。', 'success');
     } catch (_error) {
       finishButton.disabled = false;
       setStatus('保存失败，输入内容仍保留在当前浏览器，请重试。', 'error');

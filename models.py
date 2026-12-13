@@ -309,6 +309,8 @@ class PlanItem(db.Model, TimestampMixin, SoftDeleteMixin):
     RESOURCE_FREEFORM = "freeform"
 
     id = db.Column(db.Integer, primary_key=True)
+    # Publication snapshot. NULL preserves the original next-day cutoff.
+    homework_role = db.Column(db.String(12), nullable=True)
     plan_id = db.Column(db.Integer, db.ForeignKey("study_plan.id"), nullable=False, index=True)
     template_item_id = db.Column(db.Integer, db.ForeignKey("plan_template_item.id"))
     catalog_id = db.Column(db.Integer, db.ForeignKey("task_catalog.id"))
@@ -526,6 +528,8 @@ class Task(db.Model):
     STATUS_CANCELLED = "cancelled"
 
     id = db.Column(db.Integer, primary_key=True)
+    # Publication snapshot. NULL preserves the original next-day cutoff.
+    homework_role = db.Column(db.String(12), nullable=True)
     date = db.Column(db.String(10), index=True)  # YYYY-MM-DD
     student_name = db.Column(db.String(64), index=True)
     category = db.Column(db.String(32))

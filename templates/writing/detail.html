@@ -67,7 +67,7 @@
 
       {% if assigned_task %}
       <aside class="writing-assignment-callout {{ 'is-complete' if assigned_task.completed else '' }}" role="status">
-        <div><small>助教布置 · {{ assigned_task.date }}</small><strong>{{ '任务已完成，可继续复习' if assigned_task.completed else '完成任一档范文打字后，任务将自动提交' }}</strong></div>
+        <div><small>{{ assigned_task.assignment_note or assigned_task.date }}</small><strong>{{ '任务已完成，可继续复习' if assigned_task.completed else '完成任一档范文打字后，任务将自动提交' }}</strong></div>
         <span>{{ '已完成' if assigned_task.completed else '待完成' }}</span>
       </aside>
       {% endif %}

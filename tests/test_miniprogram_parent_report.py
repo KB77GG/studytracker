@@ -97,6 +97,7 @@ class ParentTaskDetailApiTest(unittest.TestCase):
                 status="done",
                 accuracy=50,
                 created_by=teacher.id,
+                homework_role="teacher",
                 dictation_book_id=book.id,
                 dictation_word_start=1,
                 dictation_word_end=2,
@@ -171,6 +172,7 @@ class ParentTaskDetailApiTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         detail = response.get_json()["detail"]
         self.assertEqual(detail["kind"], "dictation")
+        self.assertEqual(detail["assignment_note"], "老师布置 · 7 天有效 · 06月28日 03:00 截止")
         self.assertEqual(detail["summary"]["assigned_total"], 2)
         self.assertEqual(detail["summary"]["correct_total"], 1)
         self.assertEqual(detail["summary"]["wrong_total"], 1)
@@ -186,6 +188,7 @@ class ParentTaskDetailApiTest(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         detail = response.get_json()["detail"]
+        self.assertEqual(detail["assignment_note"], "老师布置 · 06月22日 03:00 截止")
         self.assertEqual(detail["summary"]["pending_total"], 1)
         self.assertEqual(detail["items"][0]["student_answer"], "B. right")
         self.assertEqual(detail["items"][0]["correct_answer"], "B. right")

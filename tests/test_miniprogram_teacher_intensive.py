@@ -1,6 +1,6 @@
 import time
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -129,13 +129,15 @@ class MiniprogramTeacherIntensiveTest(unittest.TestCase):
     def test_create_and_edit_intensive_task_reuses_token_and_serializes_source(self):
         response = self.client.post(
             "/api/miniprogram/teacher/homework",
-            json=self._common(),
+            json={**self._common(), "homework_role": "assistant"},
             headers=self._headers(self.teacher_id),
         )
         self.assertEqual(response.status_code, 200)
         task_payload = response.get_json()["task"]
         self.assertEqual(task_payload["source_type"], "listening_intensive")
         self.assertTrue(task_payload["can_edit"])
+        deadline = (date.today() + timedelta(days=7)).strftime("%m月%d日 03:00 截止")
+        self.assertEqual(task_payload["assignment_note"], f"老师布置 · 7 天有效 · {deadline}")
 
         with self.app.app_context():
             task = Task.query.get(task_payload["id"])
@@ -167,6 +169,9 @@ class MiniprogramTeacherIntensiveTest(unittest.TestCase):
         student_task = student_tasks.get_json()["tasks"][0]
         self.assertEqual(student_task["listening_resource_type"], "intensive")
         self.assertEqual(student_task["listening_exercise_id"], "jfdr6_test1_s2")
+        self.assertEqual(student_task["assigned_group"], "teacher")
+        self.assertTrue(student_task["weekly_homework"])
+        self.assertEqual(student_task["task_cutoff_at"][:10], (date.today() + timedelta(days=7)).isoformat())
         self.assertTrue(student_task["listening_token"])
         self.assertIn("/listening/jfdr6_test1_s2", student_task["listening_url"])
 

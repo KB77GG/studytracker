@@ -8,6 +8,7 @@ from flask import Blueprint, abort, jsonify, redirect, render_template, request,
 from flask_login import current_user
 
 from models import StudentProfile, User, WritingTypingAttempt, db, utcnow_naive
+from services.homework_policy import assignment_note
 from services.writing_assignments import (
     RESOURCE_EXERCISE,
     RESOURCE_MOTHER_TOPIC,
@@ -108,6 +109,7 @@ def _assigned_context(
         "status": task.status or "pending",
         "completed": task.status in {"done", "completed", "finished"},
         "date": task.date or "",
+        "assignment_note": assignment_note(task),
     }
 
 

@@ -202,7 +202,7 @@
         <option value="done">已完成</option>
       </select>
     </label>
-    <label>截止日期<input id="filterDueDate" type="date" value="{{ task_filters.due_date }}"></label>
+    <label>任务日期<input id="filterDueDate" type="date" value="{{ task_filters.due_date }}"></label>
     <div class="task-filter-actions">
       <button id="filterApply" type="button"><i class="fas fa-search" aria-hidden="true"></i> 查询</button>
       <button id="filterClear" type="button"><i class="fas fa-undo" aria-hidden="true"></i> 重置</button>
@@ -244,11 +244,11 @@
 
   <div id="taskDrawerBackdrop" class="task-drawer-backdrop" hidden></div>
   <form id="taskForm" class="task-form task-assignment-drawer" method="post" action="{{ url_for('tasks_page') }}" aria-label="布置新任务">
-    <div class="task-assignment-drawer__header"><div><span class="drawer-kicker">NEW ASSIGNMENT</span><h3>布置新任务</h3><p>可从材料、听力、阅读和写作题库选择；发布前自动检查重复。</p></div><button type="button" class="drawer-close" id="closeTaskAssignment" aria-label="关闭布置任务面板">关闭</button></div>
+    <div class="task-assignment-drawer__header"><div><span class="drawer-kicker">NEW ASSIGNMENT</span><h3>布置新任务</h3><p>{{ '助教作业当天有效，次日 03:00 截止' if current_user.role == 'assistant' else '老师作业从任务日起 7 天有效，第 8 天 03:00 截止' }}（北京时间）</p></div><button type="button" class="drawer-close" id="closeTaskAssignment" aria-label="关闭布置任务面板">关闭</button></div>
     <div class="task-assignment-drawer__body">
     <div class="task-form-row task-assignment-meta">
       <div class="field">
-        <label for="taskDate">日期</label>
+        <label for="taskDate">任务日期</label>
         <input id="taskDate" type="date" name="date" value="{{ today }}" required>
       </div>
       <div class="field field--student">
@@ -714,7 +714,7 @@
         <th class="task-detail">任务内容</th>
         <th class="task-time">计划时间</th>
         <th class="task-status">进度 / 状态</th>
-        <th class="task-deadline">截止日期</th>
+        <th class="task-deadline">截止时间（北京）</th>
         <th class="task-date">计划日期</th>
         <th class="task-evidence">证据</th>
         <th class="task-progress">完成率</th>
@@ -745,13 +745,13 @@
           </div>
         </td>
         <td class="task-category"><span class="task-category__icon" aria-hidden="true"><i class="fas {{ category_icon }}"></i></span><span>{{ t.category }}</span></td>
-        <td class="task-detail"><strong class="task-detail__title">{{ t.detail }}</strong><small class="task-detail__range">{{ t.note or '按计划完成并提交' }}</small></td>
+        <td class="task-detail"><strong class="task-detail__title">{{ t.detail }}</strong>{% if t.assignment_note %}<small class="task-assignment-note">{{ t.assignment_note }}</small>{% endif %}<small class="task-detail__range">{{ t.note or '按计划完成并提交' }}</small></td>
         <td class="task-time"><span class="task-time__planned">{{ t.planned_minutes or 0 }} 分钟</span><small class="task-time__actual">实际 {{ '%.1f'|format(t.actual_minutes or 0) }} 分钟</small></td>
         <td class="task-status">
           <div class="task-status__line"><span class="badge {{ 'status-pending' if t.status=='pending' else ('status-progress' if t.status=='progress' else ('status-submitted' if t.status=='submitted' else 'status-done')) }}"><i class="task-status__dot" aria-hidden="true"></i>{{ status_label }}</span><span class="task-status__percent">{{ '%.0f'|format(display_completion or 0) }}%</span></div>
           <div class="task-progress-bar" aria-label="完成 {{ '%.0f'|format(display_completion or 0) }}%"><span style="width: {{ display_completion or 0 }}%"></span></div>
         </td>
-        <td class="task-deadline"><strong>{{ t.date }}</strong><small>{% if t.date == today_obj.isoformat() %}今天{% elif t.date < today_obj.isoformat() %}已过期{% else %}计划{% endif %}</small></td>
+        <td class="task-deadline"><strong>{{ t.deadline_day or '—' }}</strong> <small>{{ t.deadline_time }}</small></td>
         <td class="task-date">{{ t.date }}</td>
         <td class="task-evidence">
           {% if is_reading_study %}<span>逐句提交自动记录</span>
@@ -800,7 +800,7 @@
       </tr>
       {% endfor %}
       {% if not items %}
-      <tr class="task-table-empty"><td colspan="13">当前范围内没有匹配任务。请检查顶部搜索词、学生和截止日期，或重置筛选后切换本月／本年查看历史记录。</td></tr>
+      <tr class="task-table-empty"><td colspan="13">当前范围内没有匹配任务。请检查顶部搜索词、学生和任务日期，或重置筛选后切换本月／本年查看历史记录。</td></tr>
       {% endif %}
     </tbody>
   </table>
@@ -833,7 +833,7 @@
     <div class="task-inspector__body">
     <section class="task-inspector__section"><h4>来源与布置时间</h4><dl class="task-inspector__facts"><div><dt>任务类型</dt><dd id="taskInspectorCategory">—</dd></div><div><dt>计划日期</dt><dd id="taskInspectorDate">—</dd></div></dl></section>
     <section class="task-inspector__section"><h4>学生与适用范围</h4><p class="task-inspector__value" id="taskInspectorScope">—</p></section>
-    <section class="task-inspector__section"><h4>计划时间与截止日期</h4><dl class="task-inspector__facts"><div><dt>计划用时</dt><dd id="taskInspectorMinutes">—</dd></div><div><dt>截止日期</dt><dd id="taskInspectorDeadline">—</dd></div></dl></section>
+    <section class="task-inspector__section"><h4>计划时间与截止日期</h4><dl class="task-inspector__facts"><div><dt>计划用时</dt><dd id="taskInspectorMinutes">—</dd></div><div><dt>截止时间</dt><dd id="taskInspectorDeadline">—</dd></div></dl></section>
     <section class="task-inspector__section task-inspector__evidence"><h4>完成证据</h4><div class="task-inspector__progress-line"><span>当前进度</span><strong id="taskInspectorProgressValue">—</strong></div><div class="task-progress-bar task-progress-bar--inspector"><span id="taskInspectorProgressBar"></span></div><p id="taskInspectorEvidence" class="task-inspector__muted">—</p><p class="task-inspector__submission"><span>提交方式</span><strong id="taskInspectorSubmission">—</strong></p><p class="task-inspector__submission"><span id="taskInspectorScoresLabel">完成率 / 正确率</span><strong id="taskInspectorScores">—</strong></p></section>
     <section class="task-inspector__section"><h4>教师备注</h4><p class="task-inspector__note" id="taskInspectorNote">—</p></section>
     <section class="task-inspector__section"><h4>时间线</h4><ol class="task-inspector__timeline" id="taskInspectorTimeline"><li>选择任务后显示时间线</li></ol></section>
@@ -5162,7 +5162,7 @@
         completeBtn.style.display = 'none';
       }
 
-      const detail = row.querySelector('.task-detail')?.textContent?.trim() || '';
+      const detail = row.querySelector('.task-detail__title')?.textContent?.trim() || '';
       const note = row.querySelector('.task-note')?.textContent?.trim() || '';
       document.getElementById('editDetail').value = detail;
       document.getElementById('editNote').value = note;
@@ -5296,7 +5296,8 @@
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'update_failed');
         // 更新表格
-        editingRow.querySelector('.task-detail').textContent = data.task.detail;
+        editingRow.querySelector('.task-detail__title').textContent = data.task.detail;
+        editingRow.querySelector('.task-detail__range').textContent = data.task.note || '按计划完成并提交';
         editingRow.querySelector('.task-note').textContent = data.task.note || '';
         editingRow.dataset.planned = newPlanned;
         const accCell = editingRow.querySelector('.task-accuracy');
@@ -6266,7 +6267,7 @@
         const isReadingStudy = row.dataset.gradingMode === 'reading_study';
         const statusBadge = row.querySelector('.task-status .badge');
         const statusSelect = row.querySelector('.status-select');
-        const detailTitle = text('.task-detail');
+        const detailTitle = text('.task-detail__title');
         const student = row.dataset.student || '未填写学生';
         const category = text('.task-category');
         const status = statusBadge?.textContent.trim() || '—';
@@ -6274,7 +6275,7 @@
         const progressBar = document.getElementById('taskInspectorProgressBar');
         document.getElementById('taskInspectorTitle').textContent = detailTitle || `任务 #${taskId}`;
         document.getElementById('taskInspectorStudent').textContent = `${student} · ${category}`;
-        document.getElementById('taskInspectorSource').textContent = category;
+        document.getElementById('taskInspectorSource').textContent = row.querySelector('.task-assignment-note')?.textContent || category;
         document.getElementById('taskInspectorStatus').textContent = status;
         document.getElementById('taskInspectorCategory').textContent = category;
         document.getElementById('taskInspectorDate').textContent = text('.task-date');

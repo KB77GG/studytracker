@@ -506,6 +506,7 @@ table.practice-table {
         <h1>{{ part.part_title }} · {{ part.question_name }}</h1>
         <div class="meta">{{ part.question_type }} · Paper {{ part.paper_id }}</div>
           {% endif %}
+          <div class="meta" id="assignmentNote" hidden></div>
         </div>
         <div class="player-shell-actions">
           <span class="practice-shell__save" data-practice-save-status aria-live="polite">已保存</span>
@@ -600,6 +601,11 @@ let taskDateStatusText = '';
 function applyTaskDateGate(task) {
   taskReadOnly = !!(listeningTaskId && task && task.read_only);
   taskDateStatusText = (task && (task.status_label || task.task_status_label || task.availability_label)) || '';
+  const note = document.getElementById('assignmentNote');
+  if (note && listeningTaskId && task?.assignment_note) {
+    note.textContent = task.assignment_note;
+    note.hidden = false;
+  }
   const banner = document.getElementById('dateGateBanner');
   if (banner) {
     banner.classList.toggle('visible', !!(listeningTaskId && taskReadOnly));

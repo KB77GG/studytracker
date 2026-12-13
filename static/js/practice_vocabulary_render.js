@@ -198,7 +198,7 @@
           '本次任务已截止',
           model.error === 'task_expired'
             ? ERROR_MESSAGES.task_expired
-            : '已于次日 03:00 截止，作答已保存。',
+            : '作业已截止，作答已保存。',
         );
         card.append(
           D.stats([

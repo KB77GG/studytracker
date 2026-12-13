@@ -206,6 +206,9 @@ class TeacherGroupHomeworkTest(unittest.TestCase):
             expected_ids = {task["id"] for task in body["tasks"] if task["student_name"] == name}
             self.assertEqual({task["id"] for task in tasks}, expected_ids)
             self.assertEqual(len(tasks), 2)
+            end = date.fromisoformat(self.today) + timedelta(days=7)
+            self.assertEqual({task["task_cutoff_at"] for task in tasks}, {f"{end}T03:00:00+08:00"})
+            self.assertTrue(all(task["assigned_group"] == "teacher" for task in tasks))
         self.assertEqual(self.push.call_count, 6)
 
     def test_replay_does_not_create_tasks_or_send_more_notifications(self):

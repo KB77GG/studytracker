@@ -224,6 +224,48 @@ class MiniprogramTaskVisibilityApiTest(unittest.TestCase):
             details["课后作业 - today assistant"]["assigned_by_role"], "assistant"
         )
 
+    def test_weekly_homework_stays_reachable_by_original_date_until_last_cutoff(self):
+        day = self.today - timedelta(days=7)
+        with self.app.app_context():
+            active = self._task(day, "weekly", "progress", self.teacher_id)
+            active.homework_role = "teacher"
+            closed = self._task(day, "daily", "pending", self.teacher_id)
+            closed.homework_role = "assistant"
+            done = self._task(day, "weekly done", "done", self.teacher_id)
+            done.homework_role = "teacher"
+            unrelated = self._task(day, "unrelated", "pending", self.teacher_id)
+            unrelated.student_name = "other"
+            unrelated.homework_role = "teacher"
+            db.session.add_all([active, closed, done, unrelated])
+            db.session.commit()
+            task_id = active.id
+        headers = self._headers(self.student_id, User.ROLE_STUDENT)
+        url = "/api/miniprogram/student/tasks"
+        cutoff = datetime.combine(self.today, datetime.min.time(), tzinfo=SHANGHAI).replace(hour=3)
+        for now, available in [(cutoff - timedelta(seconds=1), True), (cutoff, False)]:
+            with patch("api.miniprogram.beijing_now", return_value=now), patch(
+                "services.task_date_gate._local_now", return_value=now
+            ):
+                today = self._today_tasks()
+                self.assertNotIn(task_id, [t["id"] for t in today["tasks"]])
+                self.assertEqual([d["date"] for d in today["teacher_days"]],
+                                 [day.isoformat()] if available else [])
+                if available:
+                    self.assertEqual(today["teacher_days"][0]["pending_count"], 1)
+                rows = self.client.get(f"{url}/today?date={day}", headers=headers).json["tasks"]
+                self.assertEqual(len(rows), 2)
+                row = next(t for t in rows if t["id"] == task_id)
+                self.assertEqual(row["can_write"], available)
+                self.assertEqual(row["is_grace_period"], available)
+                self.assertEqual(row["task_cutoff_at"], cutoff.isoformat())
+                detail = self.client.get(f"{url}/{task_id}", headers=headers).json["task"]
+                self.assertIn("老师布置 · 7 天有效", detail["assignment_note"])
+                self.assertEqual(detail["can_write"], available)
+                if not available:
+                    result = self.client.post(f"{url}/{task_id}/submit", json={}, headers=headers)
+                    self.assertEqual(result.status_code, 403)
+                    self.assertEqual(result.json["error"], "task_expired")
+
     def test_home_exposes_yesterday_grace_link_and_keeps_dates_separate(self):
         grace_now = datetime.combine(
             self.today,

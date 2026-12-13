@@ -19,6 +19,7 @@ from models import (
     db,
 )
 from services import task_planner_resources as resources
+from services.homework_policy import record_assignment
 from services.writing_assignments import build_snapshot, dump_snapshot, plan_resource
 
 
@@ -434,6 +435,7 @@ def create(profile, prepared, actor_id, target, minutes, note, key):
         assignment_idempotency_key=key,
         **fields,
     )
+    record_assignment(task, item)
     db.session.add(task)
     db.session.flush()
     return task

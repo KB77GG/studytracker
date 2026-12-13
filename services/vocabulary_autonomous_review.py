@@ -865,6 +865,10 @@ def _review_date_for_origin_task(task: Task | None, now: datetime):
     """Keep a task-linked review batch attributed to the task's own date."""
 
     if task is not None and task_date_access(task, now).can_write:
+        # Weekly homework can outlive the daily review queue. Use the current
+        # review day rather than reclaiming an expired batch from its first day.
+        if getattr(task, "homework_role", None) == "teacher":
+            return local_date(now)
         assigned_date = task_date(task)
         if assigned_date is not None:
             return assigned_date

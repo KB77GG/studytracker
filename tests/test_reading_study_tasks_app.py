@@ -187,11 +187,37 @@ class ReadingStudyTasksAppTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.json)
         return response.json
 
+    def test_dashboard_retains_only_available_prior_manual_homework(self):
+        day = beijing_today() - timedelta(days=6)
+        with self.app.app_context():
+            plan = StudyPlan(student_id=self.student_id, plan_date=day,
+                             created_by=self.staff_id, status=StudyPlan.STATUS_PUBLISHED)
+            for title, role, locked in [
+                ("仍可作答", "teacher", False),
+                ("已锁定", "teacher", True),
+                ("助教旧任务", "assistant", False),
+                ("旧规则", None, False),
+            ]:
+                db.session.add(PlanItem(
+                    plan=plan, exam_system="IELTS", module="合成任务", task_name=title,
+                    locked=locked, homework_role=role,
+                ))
+            db.session.commit()
+        page = self.student.get("/student/today")
+        self.assertEqual(page.status_code, 200)
+        html = page.get_data(as_text=True)
+        self.assertIn("往日老师作业", html)
+        self.assertIn("合成任务 · 仍可作答", html)
+        self.assertEqual(html.count("合成任务 ·"), 1)
+        self.assertIn((day + timedelta(days=7)).strftime("老师布置 · 7 天有效 · %m月%d日 03:00 截止"), html)
+
     def test_teacher_assignment_student_completion_and_staff_review(self):
         self.publish()
         page = self.staff.get("/tasks", query_string={"task_id": self.task_id})
         self.assertEqual(page.status_code, 200)
         page_html = page.get_data(as_text=True)
+        self.assertIn("老师布置 · 7 天有效", page_html)
+        self.assertIn((beijing_today() + timedelta(days=7)).isoformat(), page_html)
         source_values = [
             attrs.get("value")
             for _, attrs in Elements(page_html).rows
@@ -400,7 +426,7 @@ class ReadingStudyTasksAppTest(unittest.TestCase):
         )
         headers = {"Authorization": f"Bearer {bearer}"}
         task_path = f"/api/miniprogram/student/tasks/{self.task_id}"
-        for offset, read_only in ((1, True), (-2, True), (0, False)):
+        for offset, read_only in ((1, True), (-8, True), (-6, False), (-2, False), (0, False)):
             day = beijing_today() + timedelta(days=offset)
             with self.app.app_context():
                 task = db.session.get(Task, self.task_id)
@@ -411,6 +437,9 @@ class ReadingStudyTasksAppTest(unittest.TestCase):
             payload = detail.json["task"]
             self.assertEqual(payload["web_practice"]["kind"], "reading_study")
             self.assertEqual(payload["read_only"], read_only)
+            deadline = day + timedelta(days=7)
+            self.assertIn(deadline.strftime("%m月%d日 03:00 截止"), payload["assignment_note"])
+            self.assertEqual(payload["task_cutoff_at"], f"{deadline}T03:00:00+08:00")
             self.assertFalse(payload["reading_test_id"])
             self.assertEqual(payload["reading_url"], payload["web_practice"]["url"])
             target = urlsplit(payload["reading_url"])

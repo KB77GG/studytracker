@@ -1,10 +1,9 @@
 """Beijing-time availability rules for scheduled student tasks.
 
-The assignment date is a calendar day, not a rolling 24-hour window. Each
-assignment keeps that date while receiving a fixed grace period until 03:00
-the following day. This module is deliberately model-light so every
-student-facing workflow can use the same decision without importing a
-blueprint or duplicating date math.
+Assignments open on their original calendar date. Teacher homework spans
+seven calendar days, daily work one. Both close at 03:00 after the final day.
+This module is deliberately model-light so every student-facing workflow can
+use the same decision without importing a blueprint or duplicating date math.
 """
 
 from __future__ import annotations
@@ -17,6 +16,7 @@ from zoneinfo import ZoneInfo
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 UTC = timezone.utc  # noqa: UP017 -- production runs Python 3.10.
 TASK_CUTOFF_HOUR = 3
+TEACHER_HOMEWORK_DAYS = 7
 
 STATE_TODAY = "today"
 STATE_FUTURE = "future"
@@ -177,8 +177,9 @@ def task_date_cutoff_local(task: Any) -> datetime | None:
     planned = task_date(task)
     if planned is None:
         return None
+    days = TEACHER_HOMEWORK_DAYS if getattr(task, "homework_role", None) == "teacher" else 1
     return datetime.combine(
-        planned + timedelta(days=1),
+        planned + timedelta(days=days),
         time(hour=TASK_CUTOFF_HOUR),
         tzinfo=SHANGHAI,
     )
@@ -190,7 +191,7 @@ def task_is_completed(task: Any) -> bool:
     ``submitted`` remains a separate workflow state and is intentionally not
     treated as completed here. A submitted task stays eligible for the
     existing withdrawal flow during the assignment window, but becomes
-    read-only after the next-day 03:00 cutoff.
+    read-only after the final 03:00 cutoff.
     """
 
     status = str(getattr(task, "status", "") or "").strip().lower()
@@ -304,7 +305,7 @@ def task_date_access(
         and starts_at <= current < cutoff
     )
     is_grace_period = bool(
-        within_assigned_window and planned is not None and current.date() > planned
+        within_assigned_window and cutoff is not None and current.date() == cutoff.date()
     )
     if completed:
         state = STATE_COMPLETED
@@ -343,7 +344,7 @@ def task_date_access(
 
 
 def task_date_end_utc(task: Any) -> datetime | None:
-    """Return the exclusive next-day 03:00 cutoff as naive UTC."""
+    """Return the exclusive final 03:00 cutoff as naive UTC."""
 
     local_end = task_date_cutoff_local(task)
     if local_end is None:
@@ -384,7 +385,7 @@ def close_expired_task_session(
     task: Any,
     now: datetime | None = None,
 ) -> bool:
-    """Close one open session exactly at the next-day 03:00 boundary.
+    """Close one open session exactly at the final 03:00 boundary.
 
     Callers must verify ownership before invoking this helper. It only
     handles an already-expired task whose session started before the boundary;
@@ -432,9 +433,12 @@ def assert_task_write_allowed(
             status_label=access.workflow_label,
         )
     if access.state == STATE_EXPIRED:
+        deadline = "次日凌晨3:00"
+        if getattr(task, "homework_role", None) == "teacher" and access.cutoff_at:
+            deadline = access.cutoff_at.strftime("%m月%d日 %H:%M")
         raise TaskDateGateError(
             "task_expired",
-            "该任务已于次日凌晨3:00截止，当前仅可查看，不能继续提交。",
+            f"该任务已于{deadline}截止，当前仅可查看，不能继续提交。",
             state=access.state,
             task_date=access.task_date,
             status_label=access.workflow_label,

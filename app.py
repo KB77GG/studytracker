@@ -165,6 +165,14 @@ from models import (
     MockExamSession,
 )
 from services.task_deletion import TaskDeletionError, delete_unstarted_task
+from services.homework_migration import ensure_homework_schema
+from services.homework_policy import (
+    assignment_group,
+    assignment_note,
+    earlier_manual_homework,
+    record_assignment,
+    workspace_fields,
+)
 from services.task_date_gate import (
     TaskDateGateError,
     add_task_date_access,
@@ -603,6 +611,7 @@ def _web_assigned_practice_context(
     return {
         "task_id": task.id,
         "task_type": "assigned_task",
+        "assignment_note": assignment_note(task),
         "task_date": access.task_date.isoformat() if access.task_date else None,
         "task_date_state": access.state,
         "availability_status": access.state,
@@ -952,6 +961,7 @@ def _sync_plan_item_from_task(task: Task) -> None:
             access_token=task.listening_access_token or task.reading_access_token,
             resource_metadata=resource_metadata,
         )
+        item.homework_role = task.homework_role
         task.plan_item = item
     if task.student_name and (not item.plan or item.plan.student.full_name != task.student_name):
         if creator_id:
@@ -2450,6 +2460,7 @@ def ensure_legacy_schema() -> None:
     # module; keep this call here so existing production databases upgrade on
     # startup without a destructive migration.
     _ensure_dictation_review_schema(db.engine, current_app.logger)
+    ensure_homework_schema(db.engine)
 
 
 with app.app_context():
@@ -3022,6 +3033,8 @@ def student_today():
 
     return render_template(
         "student_today.html",
+        assignment_note=assignment_note,
+        earlier_items=earlier_manual_homework(profile),
         profile=profile,
         today=today,
         plan=plan,
@@ -3664,6 +3677,7 @@ def api_create_plan():
 
         plan_item = PlanItem(
             plan=plan,
+            homework_role=assignment_group(None, current_user.role),
             catalog_id=catalog_id,
             exam_system=exam_system,
             module=module,
@@ -4197,6 +4211,7 @@ def tasks_page():
                 reading_access_token=reading_access_token,
                 assignment_idempotency_key=assignment_idempotency_key or None,
             )
+            record_assignment(t, plan_item)
             db.session.add(t)
             db.session.flush()
             task_cutoff = task_date_cutoff_local(t)
@@ -4402,6 +4417,7 @@ def tasks_page():
 
         enriched_items.append({
             "id": t.id,
+            **workspace_fields(t),
             "grading_mode": t.grading_mode,
             "reading_study_review_url": (
                 url_for("reading_study_practice.review_page",
@@ -5272,6 +5288,7 @@ def bulk_page():
                     created_by=current_user.id,
                     plan_item_id=plan_item.id,
                 )
+                record_assignment(t, plan_item)
                 db.session.add(t)
                 created += 1
             if created:
@@ -7687,6 +7704,7 @@ def api_listening_jijing_submission(part_id):
                 "id": task.id,
                 "status": task.status,
                 **access.as_dict(),
+                "assignment_note": assignment_note(task),
                 "accuracy": task.accuracy,
                 "completion_rate": task.completion_rate,
                 "submitted_at": task.submitted_at.isoformat() if task.submitted_at else None,
@@ -9319,14 +9337,6 @@ def _practice_title_with_scope(
     return f"{clean_title} · {display_label} {int(number)}" if clean_title else f"{display_label} {int(number)}"
 
 
-def _practice_role_group(role: str | None) -> str | None:
-    if role == User.ROLE_ASSISTANT:
-        return "assistant"
-    if role in (User.ROLE_TEACHER, User.ROLE_ADMIN):
-        return "teacher"
-    return None
-
-
 def _practice_task_payload(task, *, vocabulary_payloads=None, profile=None) -> dict | None:
     if vocabulary_payloads and task.id in vocabulary_payloads:
         return vocabulary_payloads[task.id]
@@ -9489,7 +9499,7 @@ def api_practice_tasks():
     for task in vocabulary_tasks.sort_practice_tasks(
         rows, vocabulary_payloads, _practice_task_sort_key
     ):
-        group_key = _practice_role_group(creator_roles.get(task.created_by))
+        group_key = assignment_group(task, creator_roles.get(task.created_by))
         if not group_key:
             continue
         had_listening_token = task.listening_access_token
@@ -9499,7 +9509,7 @@ def api_practice_tasks():
             continue
         payload["assigned_by_role"] = creator_roles.get(task.created_by) or ""
         payload["assigned_group"] = group_key
-        groups[group_key].append(payload)
+        groups.setdefault(group_key, []).append(payload)
         if (
             task.listening_access_token != had_listening_token
             or task.reading_access_token != had_reading_token
@@ -9984,6 +9994,7 @@ def api_student_listening_task(task_id):
             "student_name": task.student_name,
             "status": task.status,
             **access.as_dict(),
+            "assignment_note": assignment_note(task),
             "accuracy": task.accuracy,
             "completion_rate": task.completion_rate,
             "selected_segment_count": task_exercise_data.get("selected_segment_count"),

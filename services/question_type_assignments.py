@@ -9,6 +9,7 @@ from datetime import date, datetime
 from sqlalchemy import func
 
 from models import PlanItem, StudentProfile, StudyPlan, Task, db
+from services.homework_policy import record_assignment
 from services.question_type_practice import (
     TASK_TYPE,
     dump_snapshot,
@@ -111,6 +112,7 @@ def create_assignment(
     planned_minutes: int,
     note: str = "",
     idempotency_key: str | None = None,
+    self_practice: bool = False,
 ) -> Task:
     """Create one Task plus its normal published PlanItem shadow."""
 
@@ -144,6 +146,10 @@ def create_assignment(
         reading_access_token=token if snapshot["subject"] == "reading" else None,
         assignment_idempotency_key=idempotency_key,
     )
+    if self_practice:
+        task.homework_role = plan_item.homework_role = "self"
+    else:
+        record_assignment(task, plan_item)
     db.session.add(task)
     db.session.flush()
     return task

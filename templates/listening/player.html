@@ -868,6 +868,7 @@ body {
   <aside class="sidebar">
     <div class="sidebar-header">
       <h2 id="exerciseTitle">精听练习</h2>
+      <div class="subtitle" id="assignmentNote" hidden></div>
       <div class="subtitle" id="exerciseSubtitle"></div>
     </div>
     <div class="part-tabs" id="partTabs"></div>
@@ -1546,6 +1547,11 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
         if (!d.ok) { alert('加载失败: ' + (d.error || '未知错误')); return; }
         data = d.exercise;
         taskProgress = d.progress || {};
+        const note = document.getElementById('assignmentNote');
+        if (note && d.task?.assignment_note) {
+          note.textContent = d.task.assignment_note;
+          note.hidden = false;
+        }
         taskTrainingPolicy = d.task?.listening_training_policy || { locked: false, review_only: false };
         taskReadOnly = !!d.task?.read_only;
         taskDateStatusText = d.task?.status_label || d.task?.task_status_label || d.task?.availability_label || '';
@@ -1934,7 +1940,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
       button.setAttribute('aria-disabled', String(button.disabled));
       if (button.disabled) button.title = challengeBlocked
         ? '本句较长，不开放整句听写'
-        : (beforeFirstAttempt ? '正式首答使用助教布置的档位' : '复盘只可保持或升档');
+        : (beforeFirstAttempt ? '正式首答使用作业指定的档位' : '复盘只可保持或升档');
       button.onclick = () => changeDictationLevel(level.key);
       options.appendChild(button);
     });

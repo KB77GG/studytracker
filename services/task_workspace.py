@@ -15,7 +15,7 @@ from math import ceil
 from sqlalchemy import case, func, or_
 from sqlalchemy.orm import joinedload
 
-from models import Task
+from models import PlanItem, Task
 
 PAGE_SIZES = (10, 25, 50)
 TASK_STATUSES = {"pending", "progress", "submitted", "done"}
@@ -177,6 +177,8 @@ def paginate_tasks(query, filters: TaskWorkspaceFilters) -> tuple[list[Task], di
     page = min(filters.page, page_count)
     items = (
         query.options(
+            joinedload(Task.creator),
+            joinedload(Task.plan_item).joinedload(PlanItem.plan),
             joinedload(Task.listening_test_submission),
             joinedload(Task.reading_test_submission),
         )

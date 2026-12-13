@@ -52,7 +52,7 @@
     banner.hidden = false;
     const completed = Number(taskState.submitted_count || 0), total = Number(taskState.total_count || 0);
     $("#taskTitle").textContent = taskState.title || "阅读精读任务";
-    $("#taskProgress").textContent = `${taskState.date || ""} · 已提交 ${completed}/${total} 句`;
+    $("#taskProgress").textContent = `${taskState.assignment_note || taskState.date || ""} · 已提交 ${completed}/${total} 句`;
     const statusLabel = $("#taskStateLabel");
     if (statusLabel) statusLabel.textContent = taskState.status_label || (completed >= total && total > 0 ? "已完成" : taskState.can_write ? "进行中" : "只读回看");
     const progress = $("#taskProgressBar");

@@ -59,7 +59,7 @@
 
   function fromGroups(groups) {
     groups = groups || {};
-    return partition(['assistant', 'teacher'].flatMap(function (key) {
+    return partition(['assistant', 'teacher', 'self'].flatMap(function (key) {
       return Array.isArray(groups[key]) ? groups[key] : [];
     }));
   }
