@@ -52,6 +52,29 @@
     } catch (_) { /* An unavailable or malformed hint never affects the list. */ }
   }
 
+  // lottie_light is a classic UMD script that defines window.lottie. Load it as
+  // a script, not import(), so it does not depend on how the bundle detects its
+  // global. One request is shared; a failure is forgotten so a later award retries.
+  let player = null;
+  function loadPlayer() {
+    if (window.lottie) return Promise.resolve(window.lottie);
+    if (!player) player = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = assets.player;
+      script.async = true;
+      script.onload = () => (window.lottie ? resolve(window.lottie) : reject(new Error('lottie')));
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('lottie'));
+      };
+      document.head.append(script);
+    }).catch((error) => {
+      player = null;
+      throw error;
+    });
+    return player;
+  }
+
   function complete(key, label) {
     if (!key || shown.has(key)) return;
     shown.add(key);
@@ -85,9 +108,9 @@
     reduced.addEventListener?.('change', stop);
     if (reduced.matches) return;
     // The CSS check and receipt are immediately visible, even offline.
-    import(assets.player).then(() => {
+    loadPlayer().then((lottie) => {
       if (!toast.isConnected || reduced.matches) return;
-      animation = window.lottie.loadAnimation({
+      animation = lottie.loadAnimation({
         container: icon, renderer: 'svg', loop: false, autoplay: true, path: assets.award,
       });
       animation.addEventListener('data_failed', stop);
