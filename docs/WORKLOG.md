@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-14 23:17 — 审查 Codex 学生端动效分支并修两处
+
+审查 `codex/student-motion-20261214@45b9512b`，在 `claude/youthful-davinci-18464y` 上修复阅读重做重复弹完成奖励（接口新增 `newly_completed`）和 Lottie 加载方式（`<script>` 注入、共享请求、失败可重试）。Node 71 文件、Python 相关 19 项、browser.cjs 两轮通过；全量 Python 21 项失败与 main 相同。未合并 main、未部署；Lottie 去留待定。详见 CODEX_HANDOFF 顶部。
+
 ## 2026-12-10 08:36 — 补做冲突修复已部署，3项补发回验成功
 
 用户明确批准后提交/推送业务bf2d926a；分支CI48439345768及main CI48440590804三个业务job均成功（既有lint advisory仍在），Deploy48440590562成功。生产HEAD/2SHA/HTTP/1worker-gthread6-5002及退役timer核验通过；备份371318784字节quick_check=ok后，08:35正式补发3项，08:36独立SQLite只读check同收据3/3，0写。26原Task/PlanItem哈希不变，既有44不可变绑定保持，累计47项；未触及另1复习候选与2人工待办。118唯一测试和私有脚本合成演练通过。修复与匿名交接归档可从远端取得，旧资料/精读树脏改动及学生私有证据仅本机；小程序未操作。
