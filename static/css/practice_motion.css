@@ -121,7 +121,7 @@
 #btnPlay[data-state="playing"] { background: #20756f; }
 @media (max-width: 768px) { .sentence-list .sentence-item { width: auto; } }
 
-/* A compact, non-interactive receipt with a static check as the fallback. */
+/* A compact, non-interactive receipt. At rest it is the finished check; motion only adds the entrance. */
 .practice-award {
   position: fixed; z-index: 1100; inset: max(14px, env(safe-area-inset-top)) 0 auto;
   display: flex; width: max-content; max-width: calc(100% - 32px); margin: auto;
@@ -133,11 +133,16 @@
 @media (max-width: 980px) {
   .practice-award { top: auto; bottom: calc(env(safe-area-inset-bottom) + 154px); }
 }
-.practice-award span { display: grid; place-items: center; width: 48px; height: 48px; }
-.practice-award span:empty::before {
-  content: "✓"; color: white; background: #20756f; border-radius: 50%;
-  width: 28px; text-align: center; line-height: 28px;
+.practice-award__icon { flex: none; width: 48px; height: 48px; overflow: visible; }
+.practice-award__disc { fill: #20756f; }
+.practice-award__ring { fill: none; stroke: #8ad3ba; stroke-width: 2.5; opacity: 0; }
+.practice-award__check {
+  fill: none; stroke: #fff; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 0;
 }
+.practice-award__sparks line { stroke: #5bbab0; stroke-width: 2; stroke-linecap: round; opacity: 0; }
+.practice-award__sparks g:nth-child(odd) line { stroke: #e6a039; }
+.practice-award__disc, .practice-award__ring { transform-box: fill-box; transform-origin: center; }
 
 @media (prefers-reduced-motion: no-preference) {
   .practice-task, .practice-task-archive summary, .listening-section .task-card,
@@ -159,6 +164,13 @@
   [data-playback="playing"] .sentence-item.active .sent-meter i:last-child { animation-delay: -.2s; }
   #btnPlay[data-state="waiting"]::after { animation: practice-wait .85s linear infinite; }
   .practice-award { animation: practice-leave .2s 2.1s ease-in forwards; }
+  /* Pop the badge, ripple the ring, draw the check, then let the sparks fly out. */
+  .practice-award__disc { animation: practice-award-pop .42s cubic-bezier(.34, 1.56, .64, 1) both; }
+  .practice-award__ring { animation: practice-award-ring .55s .12s ease-out both; }
+  .practice-award__check { animation: practice-award-draw .3s .24s cubic-bezier(.65, 0, .35, 1) both; }
+  .practice-award__sparks line { animation: practice-award-spark .5s .3s ease-out both; }
+  .practice-award__sparks g:nth-child(even) line { animation-delay: .36s; }
+  .practice-award__label { animation: practice-award-label .3s .18s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sentence-list .sentence-item, .app .ctrl-btn, .app .progress-fill,
@@ -173,3 +185,12 @@
 @keyframes practice-level { to { transform: scaleY(.35); } }
 @keyframes practice-wait { to { transform: rotate(1turn); } }
 @keyframes practice-leave { to { opacity: 0; } }
+@keyframes practice-award-pop { from { transform: scale(.35); opacity: 0; } 35% { opacity: 1; } }
+@keyframes practice-award-ring {
+  from { transform: scale(.95); opacity: 0; } 20% { opacity: .9; } to { transform: scale(1.6); opacity: 0; }
+}
+@keyframes practice-award-draw { from { stroke-dashoffset: 1; } }
+@keyframes practice-award-spark {
+  from { transform: translateY(4px); opacity: 0; } 25% { opacity: 1; } to { transform: translateY(-3px); opacity: 0; }
+}
+@keyframes practice-award-label { from { opacity: 0; transform: translateX(-4px); } }

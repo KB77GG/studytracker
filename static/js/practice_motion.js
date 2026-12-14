@@ -1,7 +1,6 @@
 // Presentational only. No animation participates in navigation, grading or saves.
 (function () {
   'use strict';
-  const assets = document.currentScript.dataset;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const shown = new Set();
 
@@ -52,28 +51,17 @@
     } catch (_) { /* An unavailable or malformed hint never affects the list. */ }
   }
 
-  // lottie_light is a classic UMD script that defines window.lottie. Load it as
-  // a script, not import(), so it does not depend on how the bundle detects its
-  // global. One request is shared; a failure is forgotten so a later award retries.
-  let player = null;
-  function loadPlayer() {
-    if (window.lottie) return Promise.resolve(window.lottie);
-    if (!player) player = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = assets.player;
-      script.async = true;
-      script.onload = () => (window.lottie ? resolve(window.lottie) : reject(new Error('lottie')));
-      script.onerror = () => {
-        script.remove();
-        reject(new Error('lottie'));
-      };
-      document.head.append(script);
-    }).catch((error) => {
-      player = null;
-      throw error;
-    });
-    return player;
-  }
+  // The completion mark is inline SVG animated by practice_motion.css: no
+  // player or network request, so it is complete even offline. Its resting
+  // state is the finished check, which is all that reduced motion shows.
+  const sparks = [0, 45, 90, 135, 180, 225, 270, 315]
+    .map((angle) => `<g transform="rotate(${angle} 24 24)"><line x1="24" y1="7" x2="24" y2="4"/></g>`)
+    .join('');
+  const awardIcon = '<svg class="practice-award__icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">'
+    + `<g class="practice-award__sparks">${sparks}</g>`
+    + '<circle class="practice-award__ring" cx="24" cy="24" r="13"/>'
+    + '<circle class="practice-award__disc" cx="24" cy="24" r="13"/>'
+    + '<path class="practice-award__check" pathLength="1" d="M18.5 24.5l4 4 7.5-8"/></svg>';
 
   function complete(key, label) {
     if (!key || shown.has(key)) return;
@@ -81,40 +69,25 @@
     const toast = document.createElement('div');
     toast.className = 'practice-award';
     toast.setAttribute('role', 'status');
-    const icon = document.createElement('span');
-    icon.setAttribute('aria-hidden', 'true');
-    toast.append(icon, label);
+    toast.innerHTML = awardIcon;
+    const text = document.createElement('span');
+    text.className = 'practice-award__label';
+    text.textContent = label;
+    toast.append(text);
     document.body.append(toast);
     enter(toast);
 
-    let animation;
-    function stop() {
-      animation?.destroy();
-      animation = null;
-    }
     function close() {
       clearTimeout(timer);
       window.removeEventListener('pagehide', close);
       document.removeEventListener('pointerdown', close, true);
       document.removeEventListener('keydown', close, true);
-      reduced.removeEventListener?.('change', stop);
-      stop();
       toast.remove();
     }
     const timer = setTimeout(close, 2300);
     window.addEventListener('pagehide', close);
     document.addEventListener('pointerdown', close, true);
     document.addEventListener('keydown', close, true);
-    reduced.addEventListener?.('change', stop);
-    if (reduced.matches) return;
-    // The CSS check and receipt are immediately visible, even offline.
-    loadPlayer().then((lottie) => {
-      if (!toast.isConnected || reduced.matches) return;
-      animation = lottie.loadAnimation({
-        container: icon, renderer: 'svg', loop: false, autoplay: true, path: assets.award,
-      });
-      animation.addEventListener('data_failed', stop);
-    }).catch(stop);
   }
 
   function locate(id) {

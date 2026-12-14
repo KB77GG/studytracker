@@ -31,7 +31,7 @@ print(json.dumps({'/practice':render_practice(),'/today':today,'/words':render('
     '/listen':render('listening/player',exercise_id='demo'),'/read':render('reading/test_practice',test=test),
     '/mock':render('reading/test_practice',test=test,practice_context={'embed_review':True,'task_type':'mock_exam_review'})}))
 `], {encoding:'utf8', maxBuffer:4e6}));
-assert.doesNotMatch(pages['/mock'], /practice_motion|MotionMini|PracticeMotion|lottie_light/);
+assert.doesNotMatch(pages['/mock'], /practice_motion|MotionMini|PracticeMotion|practice-award/);
 const base = 'https://practice.test';
 const viewport = {width:1280, height:800};
 const makeQuestion = n => ({learning_question_id:n+1, mode:'zh_to_en', question:{prompt:{meaning:['环境','温度'][n]}}});
@@ -97,7 +97,7 @@ async function check(browser, reduce) {
     if (dir) await page.screenshot({path:path.join(dir,name+'-'+id+'.png')});
   };
   const go = url=>page.goto(base+url,{waitUntil:'load'});
-  let n=0, saved=false, archived=false, failed=false, playerRequests=0;
+  let n=0, saved=false, archived=false, failed=false;
   await page.exposeFunction('reportAward',label=>awards.push(label));
   await page.addInitScript(()=>{
     new MutationObserver(changes=>{
@@ -110,7 +110,6 @@ async function check(browser, reduce) {
     const json = obj=>route.fulfill({json:obj});
     if(origin!==base) return route.abort();
     if(pages[url]) return route.fulfill({contentType:'text/html; charset=utf-8',body:pages[url]});
-    if(url.endsWith('lottie_light.min.js')) playerRequests++;
     if(url==='/static/listening/sample.wav'){
       const body=wav(), range=route.request().headers().range;
       if(!range) return route.fulfill({body,contentType:'audio/wav'});
@@ -141,14 +140,16 @@ async function check(browser, reduce) {
     const count = css=>page.locator(css).count();
     const active = css=>page.locator(css).first().evaluate(el=>el.getAnimations().length);
     async function award(id){
-      await page.waitForSelector('.practice-award');
-      if(!reduce) {
-        await page.waitForSelector('.practice-award svg path');
-        await page.waitForTimeout(510);
-      }
+      await page.waitForSelector('.practice-award .practice-award__check');
+      const entering = await page.locator('.practice-award').evaluate(el=>
+        el.getAnimations({subtree:true}).filter(a=>a.animationName!=='practice-leave').length);
+      assert.equal(entering>0,!reduce);
+      if(!reduce) await page.waitForTimeout(900);
+      // At rest, and at once under reduced motion, the check is fully drawn.
+      assert.equal(await page.locator('.practice-award__check').evaluate(el=>
+        parseFloat(getComputedStyle(el).strokeDashoffset)),0);
       await shot(id);
       assert.equal(await count('.practice-award'),1);
-      if (reduce) assert.equal(await active('.practice-award'),0);
     }
     await go('/practice');
     await page.waitForSelector('[data-task-id="12"]');
@@ -158,7 +159,6 @@ async function check(browser, reduce) {
     await shot('home');
     await page.click('[data-task-id="12"]');
     await page.waitForSelector('#pv-answer');
-    assert.equal(playerRequests,0);
     await checkWordEntry(page,shot);
     await page.evaluate(()=>{window.firstFill=document.querySelector('.pv-railbar span')});
     await page.fill('#pv-answer','enviroment');
@@ -178,7 +178,6 @@ async function check(browser, reduce) {
     assert.equal(await count('.practice-award'),0);
     await page.keyboard.press('Enter');
     await award('complete');
-    assert.equal(playerRequests,reduce?0:1);
     await page.waitForSelector('.practice-award',{state:'detached'});
     await page.reload();
     await page.waitForSelector('.pv-result');
@@ -239,7 +238,6 @@ async function check(browser, reduce) {
     await shot('mobile');
     assert.ok(selected.y >= panel.y && selected.y < panel.y + panel.height, 'active question title visible');
     assert.deepEqual(awards,['背词任务完成','精听任务完成','阅读任务完成']);
-    assert.equal(playerRequests===0,reduce);
     console.log(name,'reading, failed submit, review and reduced motion OK');
     await go('/today');
     page.on('dialog',dialog=>dialog.accept());
@@ -249,18 +247,14 @@ async function check(browser, reduce) {
     await page.waitForSelector('.status-footer .submitted');
     await page.click('.btn-reset');
     await page.waitForSelector('.status-footer .pending');
-    if (!reduce) {
-      await page.route('**/lottie_light.min.js',route=>route.abort());
-      await go('/words');
-      await page.evaluate(()=> {
-        window.PracticeMotion.complete('fallback', '离线完成');
-        window.PracticeMotion.complete('fallback', '重复回执');
-      });
-      await page.waitForTimeout(120);
-      assert.equal(await count('.practice-award span:empty'),1);
-      await page.keyboard.press('Escape');
-      assert.equal(await count('.practice-award'),0);
-    }
+    await go('/words');
+    await page.evaluate(()=> {
+      window.PracticeMotion.complete('repeat', '完成');
+      window.PracticeMotion.complete('repeat', '重复回执');
+    });
+    assert.equal(await count('.practice-award'),1);
+    await page.keyboard.press('Escape');
+    assert.equal(await count('.practice-award'),0);
     const reverse = learning(0);
     reverse.flow.current_question = {learning_question_id:3,mode:'en_to_zh',
       question:{prompt:{word:'environment',phonetic:'/ɪnˈvaɪrənmənt/'}}};

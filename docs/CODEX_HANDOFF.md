@@ -1,12 +1,12 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-14 23:17 — 学生端动效分支审查与两处修复（未合并、未部署）
+## 2026-12-14 23:37 — 学生端动效分支审查、两处修复、完成动画改为 SVG+CSS（未合并、未部署）
 
 - **来源**：Codex 分支 `codex/student-motion-20261214@45b9512b`（基线 main `b7da7572`）：任务首页状态动效、背词答题卡改版、精听播放状态、阅读定位与选项反馈、Motion/Lottie 完成奖励。原提交未写交接，本条补记。
-- **本轮修复**（云端 Claude 会话，分支 `claude/youthful-davinci-18464y`，叠在 45b9512b 之上）：① 阅读同日重做再提交会重复弹“阅读任务完成”（阅读提交从不返回 `already_saved`）：`api_reading_test_submit` 新增 `newly_completed`（提交前任务不是 done），前端只按它判断；自主练习复用当日任务，同样只在首次完成时弹。② Lottie 播放器由 `import()` 加载 UMD 改为插入 `<script>`，并发奖励共享一次请求，加载失败后下次奖励可重试。
-- **验证**：Node 全部 71 个测试文件通过（新增“已完成任务重做不再弹奖励”，旧判断下该用例失败）；Python 相关 19 项通过（新增首提 `newly_completed=true`、再提 `false`；同日重提断言 `false`）。全量 Python 有 11 failures + 10 errors，main 上同样出现（云端环境缺数据/依赖），非本分支引入。`docs/reviews/student-motion-20261214/browser.cjs` 在 Chromium 正常与减少动效两轮通过，运行方式：`OUTPUT=<截图目录> PYTHON=<装有 jinja2 的 python> NODE_PATH=$(npm root -g) node docs/reviews/student-motion-20261214/browser.cjs`；另做 Lottie 失败重试/并发共享一次请求的浏览器校验。WebKit 未跑。
+- **本轮修复**（云端 Claude 会话，分支 `claude/youthful-davinci-18464y`，叠在 45b9512b 之上）：① 阅读同日重做再提交会重复弹“阅读任务完成”（阅读提交从不返回 `already_saved`）：`api_reading_test_submit` 新增 `newly_completed`（提交前任务不是 done），前端只按它判断；自主练习复用当日任务，同样只在首次完成时弹。② Lottie 播放器由 `import()` 加载 UMD 改为插入 `<script>`，并发奖励共享一次请求，加载失败后下次奖励可重试。③ 用户无设计师出 AE 动画，并请 Claude 代为制作：完成奖励改为内联 SVG + CSS（圆章弹出、光环扩散、对勾描绘、琥珀/青色火花，约 0.86 秒），删除 `lottie_light.min.js`、`LOTTIE-LICENSE.md`、`static/brand/practice_complete.json`；静止态即完整对勾，减少动效时直接显示，无网络请求。Motion 精简版保留。若要恢复 Lottie，回退该提交即可。
+- **验证**：Node 全部 71 个测试文件通过（新增“已完成任务重做不再弹奖励”，旧判断下该用例失败）；Python 相关 19 项通过（新增首提 `newly_completed=true`、再提 `false`；同日重提断言 `false`）。全量 Python 有 11 failures + 10 errors，main 上同样出现（云端环境缺数据/依赖），非本分支引入。`docs/reviews/student-motion-20261214/browser.cjs` 在 Chromium 正常与减少动效两轮通过，运行方式：`OUTPUT=<截图目录> PYTHON=<装有 jinja2 的 python> NODE_PATH=$(npm root -g) node docs/reviews/student-motion-20261214/browser.cjs`；SVG 改版后同一脚本两轮再通过，并断言减少动效下无动画、对勾已画完。WebKit 未跑。
 - **发布状态**：未合并 main、未部署、无生产访问。合并 main 即触发后端部署，模板、静态文件和接口字段同一次上线，无先后依赖。小程序无改动。
-- **待决/后续**：Lottie 去留待用户决定（有设计师 AE/LottieFiles 素材则保留，否则改 SVG+CSS）。审查列出、尚未做的可选优化：`practice_motion.css` 把页面布局拆回各页 CSS；品牌青色收成变量；阅读模板里包 JS 的 Jinja 条件改成事件钩子；奖励提示移动端 154px 定位；`locate()` 对 `.bottom-bar` 空判断、`openReviewCard` 传 `currentQuestionId`；精听“完成本句听辨”先判 `response.ok`；`:has()` 老浏览器抽查；`browser.cjs` 移入 tests 并纳入 CI。
+- **后续**：审查列出、尚未做的可选优化：`practice_motion.css` 把页面布局拆回各页 CSS；品牌青色收成变量；阅读模板里包 JS 的 Jinja 条件改成事件钩子；奖励提示移动端 154px 定位；`locate()` 对 `.bottom-bar` 空判断、`openReviewCard` 传 `currentQuestionId`；精听“完成本句听辨”先判 `response.ok`；`:has()` 老浏览器抽查；`browser.cjs` 移入 tests 并纳入 CI。
 
 ## 2026-12-10 08:36 — 历史未完成补做修复已上线，3项补发与只读回验成功
 

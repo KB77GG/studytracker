@@ -8,9 +8,6 @@ npm install --ignore-scripts --no-audit --no-fund --save-exact motion@15.0.2 fra
 echo 'export {animate} from "motion/mini";' | node_modules/.bin/esbuild --bundle --minify --format=iife --global-name=MotionMini --outfile=motion-mini.js
 cp node_modules/motion/LICENSE.md MOTION-LICENSE.md
 cp node_modules/framer-motion/LICENSE.md FRAMER-MOTION-LICENSE.md
-npm pack lottie-web@5.13.0 --ignore-scripts
-tar -xOzf lottie-web-5.13.0.tgz package/build/player/lottie_light.min.js > lottie_light.min.js
-tar -xOzf lottie-web-5.13.0.tgz package/LICENSE.md > LOTTIE-LICENSE.md
 ```
 
-Motion, motion-dom and motion-utils share the same MIT notice. The SVG-only light Lottie player loads on confirmed completion. The checkmark animation is original to StudyTracker.
+Motion, motion-dom and motion-utils share the same MIT notice. The completion mark is original to StudyTracker: inline SVG built in `static/js/practice_motion.js` and animated in `static/css/practice_motion.css`, so it needs no player or download.

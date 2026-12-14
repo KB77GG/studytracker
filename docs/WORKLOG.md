@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-14 23:37 — 完成奖励动画改为 SVG+CSS，移除 Lottie
+
+应用户请求代做完成动画：`claude/youthful-davinci-18464y` 上改为内联 SVG + CSS 动画，删除 Lottie 播放器、许可证和动画 JSON。browser.cjs 两轮、Node 全部、相关 Python 15 项通过。未合并 main、未部署。详见 CODEX_HANDOFF 顶部。
+
 ## 2026-12-14 23:17 — 审查 Codex 学生端动效分支并修两处
 
 审查 `codex/student-motion-20261214@45b9512b`，在 `claude/youthful-davinci-18464y` 上修复阅读重做重复弹完成奖励（接口新增 `newly_completed`）和 Lottie 加载方式（`<script>` 注入、共享请求、失败可重试）。Node 71 文件、Python 相关 19 项、browser.cjs 两轮通过；全量 Python 21 项失败与 main 相同。未合并 main、未部署；Lottie 去留待定。详见 CODEX_HANDOFF 顶部。
