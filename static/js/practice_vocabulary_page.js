@@ -235,7 +235,7 @@
       this.model.audioUrl = C.audioUrl(this.model.q, state, this.model.feedback, familiar);
       this.view.show(this.model);
       if (state.endsWith('question') && (this.model.draft || this.model.selected >= 0)) {
-        this.view.status('答案待提交', '');
+        this.view.status('待提交', '');
       }
       if (
         state.endsWith('question') &&
@@ -330,7 +330,7 @@
         : C.answerValue(q, this.model.draft, this.model.selected);
       if (kind !== 'forgot' && !answer) {
         this.view.message(
-          C.choice(q) && !correction ? '请选择一个答案，或点“忘了”。' : '请输入答案，或点“忘了”。',
+          correction ? '请输入正确答案。' : C.choice(q) ? '请选择一个答案，或点“忘了”。' : '请输入答案，或点“忘了”。',
         );
         return;
       }
@@ -377,10 +377,17 @@
       } else if (kind.endsWith('corrections')) {
         await this.acceptCorrection(kind, data, payload, q);
       } else if (kind === 'review/settle') {
-        if (this.boot.review_only) this.apply(data);
-        else await this.sync();
+        if (this.boot.review_only) {
+          this.apply(data);
+          if (data.stage === 'review_done' && data.settlement && payload.session_id)
+            root.PracticeMotion?.complete('review:' + payload.session_id, '本批复习完成');
+        } else await this.sync();
+      } else {
+        this.apply(data);
+        if (kind === 'settle' && data.stage === 'result' && data.settlement &&
+            !data.already_settled && !data.settlement.already_settled)
+          root.PracticeMotion?.complete('vocab:' + this.boot.task_id, '背词任务完成');
       }
-      else this.apply(data);
     }
     async claimReview() {
       const data = await this.request(this.boot.review_only ? 'sync' : 'review/claim', {});

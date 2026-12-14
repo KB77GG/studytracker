@@ -129,7 +129,10 @@ function templateFunction(kind, name) {
   const rest = source.slice(declaration.index)
   const next = /\n(?:async )?function \w+\(/.exec(rest)
   assert.ok(next, `${kind}.${name} has a following function`)
-  return rest.slice(0, next.index)
+  const script = rest.slice(0, next.index)
+  return kind === 'reading' && name === 'submitAnswers'
+    ? script.replace('{% if student_motion %}', '').replace('{% endif %}', '')
+    : script
 }
 function pageHarness(kind, options = {}) {
   const f = fixture(options), elements = new Map(), applied = [], requests = [], answers = {}
@@ -215,13 +218,18 @@ for (const kind of ['listening', 'reading']) {
     f.context.fetch = async () => ({ ok: state !== 'failed', json: () => pending })
     const name = kind === 'listening' ? 'syncListeningTestSubmission' : 'submitAnswers'
     vm.runInContext(templateFunction(kind, name), f.context)
+    const awards = []
+    f.context.window.PracticeMotion = { complete: (key) => awards.push(key) }
     const submitting = f.context[name]('initial result')
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(f.button.disabled, true)
     assert.equal(resumed.restart(), false)
     assert.equal(resumed.skipRestore(), true)
-    resolve({ ok: state !== 'failed', synced: state === 'synced', result: { correct: 1, total: 1, results: [] } })
+    assert.deepEqual(awards, [])
+    resolve({ ok: state !== 'failed', synced: state === 'synced', task: { id: 7, status: 'done' },
+      result: { correct: 1, total: 1, results: [] } })
     await submitting
+    if (kind === 'reading') assert.deepEqual(awards, state === 'synced' ? ['reading:7'] : [])
     assert.equal(resumed.skipRestore(), state !== 'synced')
     assert.equal(f.button.disabled, false)
   })

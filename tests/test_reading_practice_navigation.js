@@ -5,7 +5,9 @@ const test = require('node:test')
 const vm = require('node:vm')
 
 const ROOT = path.resolve(__dirname, '..')
+// Evaluate the practice half of the optional scroll expression in the VM.
 const template = fs.readFileSync(path.join(ROOT, 'templates/reading/test_practice.html'), 'utf8')
+  .replaceAll('{% if student_motion %}if (!globalThis.PracticeMotion?.locate(id)) {% endif %}', 'if (!globalThis.PracticeMotion?.locate(id)) ')
 
 function extractFunction(name, nextName) {
   const start = template.indexOf(`function ${name}(`)

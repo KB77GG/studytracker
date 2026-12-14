@@ -237,7 +237,6 @@
     const node = document.getElementById('pv-rail'),
       steps = el('div', 'pv-steps'),
       f = data.flow || {};
-    node.replaceChildren();
     let done = 0,
       total = 0;
     if (state.startsWith('review')) {
@@ -272,23 +271,32 @@
       });
     }
     if (!steps.childNodes.length) {
+      node.replaceChildren();
       node.hidden = true;
       return;
     }
     node.hidden = false;
-    node.append(steps);
-    const bar = el('div', 'pv-railbar'),
-      value =
-        state === 'result' ? 100 : Math.min(100, total ? Math.round((done / total) * 100) : 0),
-      fill = el('span');
+    // Keep the fill mounted while advancing within a phase. Never animate a
+    // reset from the previous group's 100% to the new group's first word.
+    const phase = state.startsWith('review')
+      ? 'review:' + (data.review || {}).session_id
+      : [data.task_id, f.group_index, f.phase].join(':');
+    const value = state === 'result' ? 100 : Math.min(100, total ? Math.round((done / total) * 100) : 0);
+    let bar = node.children[1];
+    if (!bar || bar.dataset.phase !== phase) {
+      bar = el('div', 'pv-railbar');
+      bar.dataset.phase = phase;
+      bar.append(el('span'));
+      node.replaceChildren(steps, bar);
+    } else {
+      node.children[0].replaceChildren(...steps.childNodes);
+    }
     bar.setAttribute('role', 'progressbar');
     bar.setAttribute('aria-label', '当前阶段进度');
     bar.setAttribute('aria-valuemin', '0');
     bar.setAttribute('aria-valuemax', '100');
     bar.setAttribute('aria-valuenow', value);
-    fill.style.width = value + '%';
-    bar.append(fill);
-    node.append(bar);
+    bar.children[0].style.width = value + '%';
   }
   root.PracticeVocabularyDetails = {
     el,

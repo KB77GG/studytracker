@@ -40,13 +40,15 @@
     field.setAttribute('autocapitalize', 'off');
     field.setAttribute('enterkeyhint', 'done');
     field.setAttribute('data-gramm', 'false');
-    field.placeholder = chinese ? '输入中文释义' : '在这里输入';
-    field.setAttribute('aria-describedby', 'pv-input-message');
-    wrap.append(label, field, el('p', 'pv-linehint', 'Enter 提交 · 中文输入法确认候选词不会提交'));
+    field.placeholder = correction ? '输入正确答案' : chinese ? '输入中文释义' : '输入英文答案';
+    field.setAttribute('aria-describedby', 'pv-input-hint pv-input-message');
+    const hint = el('p', 'pv-linehint');
+    hint.id = 'pv-input-hint';
+    hint.append(el('span', '', '按'), el('kbd', '', 'Enter'), el('span', '', '提交，输入法选词时除外'));
     const message = el('p', 'pv-status-message');
     message.id = 'pv-input-message';
     message.setAttribute('role', 'status');
-    wrap.append(message);
+    wrap.append(label, field, message, hint);
     return wrap;
   }
   function familiarity(model) {
@@ -87,7 +89,7 @@
       prompt = (q.question || {}).prompt || {},
       card = el('section', 'pv-card pv-q');
     const kind = el('div', 'pv-qkind');
-    kind.append(el('span', '', C.MODE_LABELS[mode] || '词汇练习'));
+    kind.append(el('span', 'pv-mode', C.MODE_LABELS[mode] || '词汇练习'));
     if (q.context_role === 'guide') kind.append(el('span', 'pv-badge', '引导练习 · 不计分'));
     card.append(kind);
     if (mode === 'en_to_zh') {
@@ -114,16 +116,12 @@
       }
     }
     if (model.audioUrl) card.append(audio(model.audioUrl, mode.startsWith('audio')));
-    card.append(
-      el(
-        'p',
-        'pv-instr',
-        (mode === 'context_choice' && prompt.sentence && prompt.target_word
-          ? '选择目标词的中文释义。'
-          : prompt.instruction) ||
-          (C.choice(q) ? '选择最合适的一项。' : '凭记忆作答；想不起来可以点“忘了”。'),
-      ),
-    );
+    const instruction = mode === 'context_choice' && prompt.sentence && prompt.target_word
+      ? '选择目标词的中文释义。'
+      : prompt.instruction;
+    if (instruction) card.append(el('p', 'pv-instr', instruction));
+    else if (mode !== 'en_to_zh')
+      card.append(el('p', 'pv-instr', C.choice(q) ? '选择最合适的一项。' : '凭记忆作答，想不起来可以点“忘了”。'));
     if (prompt.input_hint) card.append(el('p', 'pv-instr', prompt.input_hint));
     if (C.choice(q)) {
       const list = el('div', 'pv-options');
@@ -290,6 +288,8 @@
         content = wrap;
       }
       this.stage.replaceChildren(content);
+      if (model.state === 'familiarity' || /(?:question|feedback|correction)$/.test(model.state))
+        root.PracticeMotion?.enter(content);
       this.stage.setAttribute('aria-busy', String(model.busy));
       this.controls(model);
       if (!keepFocus && !model.busy) {
@@ -369,7 +369,7 @@
     }
     message(text) {
       const node = document.getElementById('pv-input-message');
-      if (node) node.textContent = text;
+      if (node && node.textContent !== text) node.textContent = text;
     }
     toast(text) {
       const node = document.getElementById('pv-toast');

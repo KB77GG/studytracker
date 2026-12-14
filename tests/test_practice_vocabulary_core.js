@@ -444,7 +444,7 @@ function pageHarness(
     calls.push({ kind, payload });
     return page.reply;
   };
-  return { page, calls, output };
+  return { page, calls, output, win };
 }
 test('actual submit includes domain identity tuple and audio choice submits label', async () => {
   const { page, calls } = pageHarness(),
@@ -1300,6 +1300,39 @@ test('unknown saved option ids use a readable fallback without guessing the answ
   assert.equal(definitions[0].textContent, '含义甲');
   assert.equal(definitions[1].textContent, '已保存的选项（当前选项不可用）');
   assert.equal(ids['pv-stage'].textContent.includes('option_missing_private'), false);
+});
+
+test('progress reuses the fill for the same phase only, including on a retry', () => {
+  const { view, ids } = renderHarness();
+  function render(group, phase, index) {
+    const flow = { group_index: group, phase, phase_index: index, phase_counts: { [phase]: 10 } };
+    view.show({ state: 'question', data: { flow }, q: question(), draft: '', selected: -1 });
+    return ids['pv-rail'].querySelector('.pv-railbar').children[0];
+  }
+  const first = render(0, 'active_recall', 3);
+  assert.equal(first.style.width, '30%');
+  assert.equal(render(0, 'active_recall', 4), first);
+  assert.equal(first.style.width, '40%');
+  const next = render(1, 'active_recall', 0);
+  assert.notEqual(next, first);
+  const retry = render(1, 'retry', 0);
+  assert.notEqual(retry, next);
+  assert.equal(render(1, 'retry', 1), retry);
+});
+
+test('award follows a fresh vocabulary settlement, never restore, failure, or replay', async () => {
+  const { page, win } = pageHarness();
+  const awards = [];
+  win.PracticeMotion = { complete: (key) => awards.push(key) };
+  const result = { stage: 'result', settlement: { accuracy: 80 } };
+  page.apply(result);
+  await page.settle(false);
+  page.reply = { ...result, already_settled: true };
+  await page.settle(false);
+  assert.deepEqual(awards, []);
+  page.reply = result;
+  await page.settle(false);
+  assert.deepEqual(awards, ['vocab:10']);
 });
 
 test('settled task marks stages complete while retaining the pending review count', () => {

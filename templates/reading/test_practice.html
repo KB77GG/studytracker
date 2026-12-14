@@ -468,7 +468,7 @@ body[data-experience-mode="simulation"] .group {
 {% if practice_context and practice_context.embed_review %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/mock_review_paper.css') }}">
 {% endif %}
-</head>
+{% set student_motion = not exam_context and not (practice_context and (practice_context.embed_review or practice_context.task_type == "mock_exam_review")) %}{% if student_motion %}{% include "practice/_motion.html" %}{% endif %}</head>
 <body class="practice-shell-page practice-reading-page{% if exam_context %} exam-mode{% endif %}{% if practice_context and practice_context.embed_review %} mock-review-embedded{% endif %}"{% if practice_context and practice_context.embed_review %} data-review-paper-embed="true"{% endif %} data-reading-pane="questions">
 {% if exam_context %}
 <header class="exam-mode-shell">
@@ -1332,7 +1332,7 @@ function openReviewCard(id, scroll = false) {
   });
   syncQuestionNav();
   if (scroll) {
-    document.querySelector(`[data-question-id="${CSS.escape(currentQuestionId)}"], [data-row-qid="${CSS.escape(currentQuestionId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    {% if student_motion %}if (!globalThis.PracticeMotion?.locate(id)) {% endif %}document.querySelector(`[data-question-id="${CSS.escape(currentQuestionId)}"], [data-row-qid="${CSS.escape(currentQuestionId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 }
 
@@ -1465,7 +1465,7 @@ function goToQuestion(id) {
   requestAnimationFrame(() => {
     if (navigationRevision !== questionNavigationRevision) return;
     const target = document.querySelector(`[data-question-id="${CSS.escape(String(id))}"], [data-row-qid="${CSS.escape(String(id))}"], [data-inline-qid="${CSS.escape(String(id))}"]`);
-    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    {% if student_motion %}if (!globalThis.PracticeMotion?.locate(id)) {% endif %}target?.scrollIntoView({ behavior: "smooth", block: "center" });
     if (resultMode) openReviewCard(id);
     else syncQuestionNav();
     requestAnimationFrame(() => {
@@ -1519,7 +1519,9 @@ async function submitAnswers() {
     paintResults();
     updateSummary();
     if (data.synced) {
-      setSyncStatus(`已同步到练习记录和报告${data.task?.id ? ` · 任务 #${data.task.id}` : ""}`, "ok");
+      setSyncStatus(`已同步到练习记录和报告${data.task?.id ? ` · 任务 #${data.task.id}` : ""}`, "ok");{% if student_motion %}
+      if (data.task?.id && data.task.status === "done" && !historyAttemptId && !data.already_saved)
+        window.PracticeMotion?.complete("reading:" + data.task.id, "阅读任务完成");{% endif %}
     } else {
       setSyncStatus("未绑定学生姓名，仅完成本地判分", "warn");
     }

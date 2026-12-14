@@ -70,7 +70,8 @@
       if (event.target.id !== 'pv-answer') return;
       app.model.draft = event.target.value;
       app.saveDraft();
-      app.view.status('答案待提交', '');
+      if (app.model.draft.trim()) app.view.message('');
+      app.view.status('待提交', '');
     });
     document.addEventListener('click', (event) => {
       app.player.interacted = true;

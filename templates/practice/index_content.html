@@ -547,6 +547,7 @@ a.practice-resource:hover {
 }
 </style>
 
+{% include "practice/_motion.html" %}
 <main class="practice-page" data-practice-hub="root">
   <section class="practice-hero">
     <div>
@@ -582,7 +583,7 @@ a.practice-resource:hover {
         <h3>当前任务</h3>
         <div class="practice-assigned__meta">作业有效期从任务日期算起，截止时间为北京时间</div>
       </div>
-      <div class="practice-assigned__meta" id="practiceAssignedMeta">加载中</div>
+      <div class="practice-assigned__meta" id="practiceAssignedMeta" role="status">加载中</div>
     </div>
     {% if not is_practice_staff_mode %}
     <p class="practice-vocabulary-review-entry">
@@ -936,7 +937,7 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
       const href = !locked && url.startsWith('/') ? url : '#';
       const status = task.status || 'pending';
       return `
-        <a class="practice-task${locked ? ' practice-task--locked' : ''}" href="${escapeHtml(href)}"${locked ? ' aria-disabled="true" onclick="return false"' : ''}>
+        <a data-task-id="${escapeHtml(task.id)}" data-status="${escapeHtml(status)}" class="practice-task${locked ? ' practice-task--locked' : ''}" href="${escapeHtml(href)}"${locked ? ' aria-disabled="true" onclick="return false"' : ''}>
           <div class="practice-task__top">
             ${assignmentHeading(task)}
             <span class="practice-task__status practice-task__status--${escapeHtml(status)}">${escapeHtml(task.status_label || '')}</span>
@@ -979,6 +980,7 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
         archive.section.hidden = tasks.length === 0;
         renderTaskList(archive.list, tasks);
       });
+      window.PracticeMotion?.tasksLoaded(assignedSection);
     } catch (_error) {
       assignedMeta.textContent = '任务加载失败';
       currentGroups.hidden = true;

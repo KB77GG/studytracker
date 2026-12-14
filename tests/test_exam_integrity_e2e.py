@@ -180,6 +180,22 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 ))
                 self.assertEqual(source.count(caption), 1)
                 source = source.replace(caption, "")
+            if suffix == "/reading":
+                # Strip just the practice-only hooks, leaving the approved SHA unchanged.
+                motion_head = (
+                    '{% set student_motion = not exam_context and not (practice_context and '
+                    '(practice_context.embed_review or practice_context.task_type == "mock_exam_review")) %}'
+                    '{% if student_motion %}{% include "practice/_motion.html" %}{% endif %}'
+                )
+                scroll = '{% if student_motion %}if (!globalThis.PracticeMotion?.locate(id)) {% endif %}'
+                award = (
+                    '{% if student_motion %}\n'
+                    '      if (data.task?.id && data.task.status === "done" && !historyAttemptId && !data.already_saved)\n'
+                    '        window.PracticeMotion?.complete("reading:" + data.task.id, "阅读任务完成");{% endif %}'
+                )
+                for snippet, count in [(motion_head, 1), (scroll, 2), (award, 1)]:
+                    self.assertEqual(source.count(snippet), count)
+                    source = source.replace(snippet, "")
             # Reviewed upstream sources keep this test usable in shallow CI clones.
             # Listening/reading track the reviewed 2026-11-27 batch1 integration
             # (exit/save state and analysis readiness); integrity includes are

@@ -209,7 +209,7 @@ test('real event wiring uses trusted input/IME/wheel, ignores script and key-rep
   vm.runInNewContext(fs.readFileSync(require.resolve('../static/js/practice_vocabulary_events.js'), 'utf8'),
     { window: root, document, Date, setTimeout() {} });
   const timing = { activity: () => calls.push('activity'), visibility: v => calls.push(['visible', v]), tick: () => calls.push('tick') };
-  const app = { timing, boot: {}, model: {}, player: { stop() {} }, view: { status() {} }, saveDraft() {}, refresh() { calls.push('refresh'); } };
+  const app = { timing, boot: {}, model: {}, player: { stop() {} }, view: { status() {}, message() {} }, saveDraft() {}, refresh() { calls.push('refresh'); } };
   root.PracticeVocabularyEvents.install(app);
   const target = { id: 'pv-answer', value: '中文', closest: () => null };
   const dispatch = (name, extra = {}) => (listeners[name] || []).forEach(fn => fn({ target, isTrusted: true, ...extra }));

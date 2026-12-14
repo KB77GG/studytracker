@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}{% endblock %}
 {% block content_dashboard %}
+{% include "practice/_motion.html" %}
 <h2>今日计划</h2>
 <p class="muted">老师作业从任务日起 7 天有效，助教作业当天有效。均在有效期结束后的凌晨 03:00 截止（北京时间）。</p>
 
@@ -71,7 +72,7 @@
         {% endif %}
       </div>
       <footer class="status-footer">
-        <span>状态：
+        <span role="status">状态：
           {% if item.student_status == item.STUDENT_SUBMITTED %}
           <em class="tag submitted">已提交，等待老师审核</em>
           {% elif item.student_status == item.STUDENT_IN_PROGRESS %}
@@ -228,6 +229,21 @@
     }
   }
 
+  function updateStudentStatus(el, status) {
+    const states = {
+      pending: ['pending', '未开始'],
+      in_progress: ['progress', '进行中'],
+      submitted: ['submitted', '已提交，等待老师审核'],
+    };
+    const tag = el.querySelector('.status-footer .tag');
+    if (!tag || !states[status] || el.dataset.studentStatus === status) return;
+    el.dataset.studentStatus = status;
+    const [style, label] = states[status];
+    tag.className = 'tag ' + style;
+    tag.textContent = label;
+    window.PracticeMotion?.enter(tag);
+  }
+
   async function startTimer(el) {
     const id = el.dataset.id;
     try {
@@ -237,6 +253,7 @@
         alert('无法开始计时：' + (data.error || '未知错误'));
         return;
       }
+      if (el.dataset.studentStatus === 'pending') updateStudentStatus(el, 'in_progress');
       el.dataset.sessionId = data.session_id;
       el.dataset.timerStart = Date.now();
       const timerEl = el.querySelector('.timer');
@@ -309,7 +326,7 @@
       }
       el.dataset.actualSeconds = data.item.actual_seconds;
       el.dataset.manualMinutes = data.item.manual_minutes;
-      el.dataset.studentStatus = data.item.student_status;
+      updateStudentStatus(el, data.item.student_status);
       el.dataset.reviewStatus = data.item.review_status;
       updateUsage(el);
       el.querySelector('.btn-reset').style.display = '';
@@ -331,7 +348,7 @@
       }
       alert('已撤回提交，可重新编辑。');
       el.querySelector('.btn-reset').style.display = 'none';
-      el.dataset.studentStatus = data.item.student_status;
+      updateStudentStatus(el, data.item.student_status);
       el.dataset.reviewStatus = data.item.review_status;
     } catch (err) {
       console.error(err);

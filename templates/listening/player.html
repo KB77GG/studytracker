@@ -860,6 +860,7 @@ body {
   .dictation-actions { align-items: flex-start; flex-direction: column; }
 }
 </style>
+{% include "practice/_motion.html" %}
 </head>
 <body>
 
@@ -914,7 +915,7 @@ body {
     <!-- Controls -->
     <div class="controls">
       <div class="ctrl-group">
-        <button class="ctrl-btn primary" id="btnPlay" title="播放/暂停 (空格)">
+        <button class="ctrl-btn primary" id="btnPlay" aria-label="播放当前句" title="播放/暂停 (空格)">
           <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
           <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="5" y="3" width="4" height="18"/><rect x="15" y="3" width="4" height="18"/></svg>
         </button>
@@ -1447,7 +1448,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     selectSegment(location.segmentIndex);
   }
 
-  function updateTaskCompletionPanel() {
+  function updateTaskCompletionPanel(receipt) {
     const panel = document.getElementById('taskCompletionPanel');
     if (!panel) return;
     if (!taskId || taskReadOnly) {
@@ -1464,6 +1465,8 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     panel.classList.add('visible');
     panel.classList.toggle('completed', !pending && locations.length > 0);
     if (!pending && locations.length > 0) {
+      if (receipt?.task?.status === 'done' && !receipt.already_saved)
+        window.PracticeMotion?.complete('intensive:' + taskId, '精听任务完成');
       title.textContent = `全部 ${locations.length} 句已完成`;
       desc.textContent = '最后一句保存后，系统已自动提交整项精听任务，无需再次整批提交。';
       action.textContent = '返回任务列表';
@@ -1496,7 +1499,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     showDictationValidationMessage(taskId
       ? '全部句子已保存，任务已自动提交。'
       : '已经到最后一句。');
-    document.getElementById('taskCompletionPanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    document.getElementById('taskCompletionPanel')?.scrollIntoView({ behavior: window.PracticeMotion?.scrollBehavior() || 'smooth', block: 'nearest' });
   }
 
   function getCurrentSegmentProgress(segGlobalIdx) {
@@ -1720,13 +1723,16 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     container.innerHTML = '';
     const segments = currentSegments();
     segments.forEach((seg, i) => {
-      const div = document.createElement('div');
+      const div = document.createElement('button');
+      div.type = 'button';
+      if (i === currentSegIdx) div.setAttribute('aria-current', 'true');
       div.className = 'sentence-item' + (i === currentSegIdx ? ' active' : '');
       if (completedSegs.has(`${currentPartIdx}-${i}`)) div.classList.add('completed');
       const dur = (seg.end - seg.start).toFixed(1);
       div.innerHTML = `
         <span class="sent-status">${completedSegs.has(`${currentPartIdx}-${i}`) ? '✓' : ''}</span>
         <span class="sent-label">第${i + 1}句</span>
+        <span class="sent-meter" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="sent-dur">${dur}s</span>
       `;
       div.onclick = () => selectSegment(i);
@@ -1764,10 +1770,12 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     // Update sidebar
     document.querySelectorAll('.sentence-item').forEach((el, i) => {
       el.classList.toggle('active', i === idx);
+      if (i === idx) el.setAttribute('aria-current', 'true');
+      else el.removeAttribute('aria-current');
     });
     // Scroll active into view
     const activeEl = document.querySelector('.sentence-item.active');
-    if (activeEl) activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (activeEl) activeEl.scrollIntoView({ block: 'nearest', behavior: window.PracticeMotion?.scrollBehavior() || 'smooth' });
 
     document.getElementById('currentSentenceLabel').textContent =
       `第${idx + 1}句 / 共${segs.length}句`;
@@ -1780,6 +1788,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
 
     // Render content based on mode
     renderContent();
+    window.PracticeMotion?.enter(document.getElementById('dictationArea'));
     // 加载本句的错因总结
     loadErrorSummaryForCurrent();
   }
@@ -1798,7 +1807,8 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     scoreBar.style.display = 'none';
 
     origEl.textContent = modeRange?.text || practiceText;
-    origEl.className = 'original-text' + (showOriginal ? ' visible' : '');
+    // Sentence mode already shows the transcript in the main reading area.
+    origEl.className = 'original-text' + (showOriginal && mode === 'dictation' ? ' visible' : '');
     transEl.textContent = modeRange?.translation || '';
     transEl.className = 'translation-text' + (showTranslation ? ' visible' : '');
 
@@ -1818,7 +1828,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
         block.style.color = 'var(--text)';
         block.textContent = modeRange?.text || practiceText || '当前片段没有可显示的文本';
       } else {
-        block.innerHTML = '<span style="opacity:0.45;">当前为精听模式。先听，再按“显示原文”核对。</span>';
+        block.textContent = '当前为精听模式。先听，再按“显示原文”核对。';
       }
       area.appendChild(block);
       if (taskTrainingPolicy.review_only && taskId) {
@@ -2373,7 +2383,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
           duration_seconds: computeDurationSeconds(),
         })
       })
-      .then(r => r.json())
+      .then(r => r.ok ? r.json() : { ok: false })
       .then(d => {
         if (d.ok) {
           pendingFirstAttempts.delete(context.stateKey);
@@ -2393,7 +2403,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
           applyCompletedMarkers(taskProgress);
           buildSentenceList();
           updatePracticeSubtitle(taskProgress, totalSegmentCount());
-          updateTaskCompletionPanel();
+          updateTaskCompletionPanel(d);
           renderContent();
           confirmDisplayedFirstAttempt(taskProgress[context.segGlobalIdx]);
           practiceShellController?.markSaved();
@@ -2526,21 +2536,31 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     }
   }
 
-  function updatePlayBtn(playing) {
+  function updatePlayBtn(playing, waiting = false) {
     isPlaying = playing;
+    const button = document.getElementById('btnPlay');
+    const state = waiting ? 'waiting' : playing ? 'playing' : 'paused';
+    button.dataset.state = state;
+    button.setAttribute('aria-label', waiting ? '正在缓冲，点击暂停' : playing ? '暂停当前句' : '播放当前句');
+    document.getElementById('sentenceList').dataset.playback = state;
     document.getElementById('iconPlay').style.display = playing ? 'none' : 'block';
     document.getElementById('iconPause').style.display = playing ? 'block' : 'none';
   }
 
+  audio.addEventListener('playing', () => { if (!audio.paused) updatePlayBtn(true); });
+  audio.addEventListener('waiting', () => { if (!audio.paused) updatePlayBtn(true, true); });
   audio.addEventListener('play', () => {
-    updatePlayBtn(true);
+    updatePlayBtn(true, audio.readyState < 3);
     startSegmentBoundaryMonitor();
   });
   audio.addEventListener('pause', () => {
     updatePlayBtn(false);
     stopSegmentBoundaryMonitor();
   });
-  audio.addEventListener('ended', stopSegmentBoundaryMonitor);
+  audio.addEventListener('ended', () => {
+    updatePlayBtn(false);
+    stopSegmentBoundaryMonitor();
+  });
   audio.addEventListener('error', showPlaybackError);
 
   // Button bindings
@@ -2676,13 +2696,14 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
         revealed_original: true,
         duration_seconds: computeDurationSeconds(),
       }),
-    }).then(r => r.json()).then(result => {
-      if (!result.ok) throw new Error(result.error || '保存失败');
+    }).then(async response => {
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || '保存失败');
       taskProgress[segGlobalIdx] = result.segment;
       applyCompletedMarkers(taskProgress);
       buildSentenceList();
       updatePracticeSubtitle(taskProgress, totalSegmentCount());
-      updateTaskCompletionPanel();
+      updateTaskCompletionPanel(result);
       renderContent();
     }).catch(error => alert('保存听辨进度失败：' + error.message));
   }
