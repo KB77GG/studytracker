@@ -86,6 +86,43 @@ async function checkWordEntry(page, shot) {
   await page.setViewportSize(viewport);
 }
 
+// Check the actual completion receipt against controls and study content while it is visible.
+async function checkAwardLayout(page, id, shot) {
+  const sizes = [viewport, {width:768,height:600}, {width:390,height:844},
+    {width:375,height:667}, {width:320,height:568}];
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    const conflict = await page.locator('.practice-award').evaluate(mark => {
+      const box = mark.getBoundingClientRect();
+      if (box.top < 0 || box.left < 0 || box.bottom > innerHeight || box.right > innerWidth)
+        return 'mark outside the viewport';
+      if (['absolute','fixed'].includes(getComputedStyle(mark).position)) return 'floating mark';
+      const panel = document.querySelector('.result-mode #questionPanel');
+      if (panel && panel.getBoundingClientRect().bottom > document.querySelector('.bottom-bar').getBoundingClientRect().top + 1)
+        return 'score bar covers review panel';
+      const targets = document.querySelectorAll([
+        '.pv-stat', '.pv-score h2', '.pv-score .big', '.pv-review-link', '.question-text',
+        '.review-summary__stat', '#practiceTitle', '#passageTabs', '#exerciseTitle', '#exerciseSubtitle',
+        '.dictation-area', 'a', 'button', 'input', 'select', 'textarea',
+      ].join(','));
+      for (const el of targets) {
+        // Scrollable content outside its clipping pane isn't painted over the mark.
+        const r = el.getBoundingClientRect();
+        const pane = el.closest('.main, .question-card, .sentence-list')?.getBoundingClientRect();
+        const left = Math.max(r.left, box.left, pane?.left ?? 0);
+        const top = Math.max(r.top, box.top, pane?.top ?? 0);
+        if (Math.min(r.right, box.right, pane?.right ?? innerWidth) > left &&
+            Math.min(r.bottom, box.bottom, pane?.bottom ?? innerHeight) > top)
+          return el.id || el.className || el.tagName;
+      }
+      return null;
+    });
+    assert.equal(conflict,null,id+' at '+size.width+' overlaps '+conflict);
+    if (size.width === 390 || size.width === 320) await shot(id+'-'+size.width);
+  }
+  await page.setViewportSize(viewport);
+}
+
 async function check(browser, reduce) {
   const name = browser.browserType().name()+(reduce?'-reduce':'');
   const context = await browser.newContext({viewport, reducedMotion:reduce?'reduce':'no-preference',locale:'zh-CN'});
@@ -150,6 +187,7 @@ async function check(browser, reduce) {
         parseFloat(getComputedStyle(el).strokeDashoffset)),0);
       await shot(id);
       assert.equal(await count('.practice-award'),1);
+      await checkAwardLayout(page,id,shot);
     }
     await go('/practice');
     await page.waitForSelector('[data-task-id="12"]');
@@ -179,6 +217,7 @@ async function check(browser, reduce) {
     await page.keyboard.press('Enter');
     await award('complete');
     await page.waitForSelector('.practice-award',{state:'detached'});
+    assert.match(await page.textContent('.pv-score .pv-eyebrow'),/本次任务已完成/);
     await page.reload();
     await page.waitForSelector('.pv-result');
     assert.equal(await count('.practice-award'),0);
@@ -248,6 +287,7 @@ async function check(browser, reduce) {
     await page.click('.btn-reset');
     await page.waitForSelector('.status-footer .pending');
     await go('/words');
+    await page.waitForSelector('.pv-score .pv-eyebrow');
     await page.evaluate(()=> {
       window.PracticeMotion.complete('repeat', '完成');
       window.PracticeMotion.complete('repeat', '重复回执');
@@ -255,6 +295,18 @@ async function check(browser, reduce) {
     assert.equal(await count('.practice-award'),1);
     await page.keyboard.press('Escape');
     assert.equal(await count('.practice-award'),0);
+    assert.match(await page.textContent('.pv-score .pv-eyebrow'),/本次任务已完成/);
+    // Render the independent review receipt, which uses a heading instead of an eyebrow.
+    await page.evaluate(() => {
+      const summary = window.PracticeVocabularyReview.render({state:'review_done', data:{
+        settlement:{correct_count:4,total_count:4}, summary:{review_due_count:0},
+      }});
+      document.getElementById('pv-stage').replaceChildren(summary);
+      window.PracticeMotion.complete('review:sample', '本批复习完成');
+    });
+    await award('review-done');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.textContent('.pv-review-summary h2'),'本批复习完成');
     const reverse = learning(0);
     reverse.flow.current_question = {learning_question_id:3,mode:'en_to_zh',
       question:{prompt:{word:'environment',phonetic:'/ɪnˈvaɪrənmənt/'}}};

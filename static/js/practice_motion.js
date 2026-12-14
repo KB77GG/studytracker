@@ -65,8 +65,12 @@
 
   function complete(key, label) {
     if (!key || shown.has(key)) return;
+    // Anchor each receipt to a status row, never over an answer or a control.
+    const title = document.querySelector('.pv-score .pv-eyebrow, .pv-review-summary h2');
+    const row = title || document.querySelector('.practice-reading-page.result-mode .crumb, .app .sidebar-header');
+    if (!row) return;
     shown.add(key);
-    const toast = document.createElement('div');
+    const toast = document.createElement('span');
     toast.className = 'practice-award';
     toast.setAttribute('role', 'status');
     toast.innerHTML = awardIcon;
@@ -74,7 +78,10 @@
     text.className = 'practice-award__label';
     text.textContent = label;
     toast.append(text);
-    document.body.append(toast);
+    // Vocabulary already has a completion caption. Restore it on dismissal.
+    const caption = title?.textContent;
+    if (title) title.replaceChildren(toast);
+    else row.append(toast);
     enter(toast);
 
     function close() {
@@ -82,7 +89,8 @@
       window.removeEventListener('pagehide', close);
       document.removeEventListener('pointerdown', close, true);
       document.removeEventListener('keydown', close, true);
-      toast.remove();
+      if (title && toast.parentNode === title) title.textContent = caption;
+      else toast.remove();
     }
     const timer = setTimeout(close, 2300);
     window.addEventListener('pagehide', close);
