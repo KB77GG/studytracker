@@ -190,7 +190,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 scroll = '{% if student_motion %}if (!globalThis.PracticeMotion?.locate(id)) {% endif %}'
                 award = (
                     '{% if student_motion %}\n'
-                    '      if (data.task?.id && data.task.status === "done" && !historyAttemptId && !data.already_saved)\n'
+                    '      if (data.task?.id && data.newly_completed === true && !historyAttemptId)\n'
                     '        window.PracticeMotion?.complete("reading:" + data.task.id, "阅读任务完成");{% endif %}'
                 )
                 for snippet, count in [(motion_head, 1), (scroll, 2), (award, 1)]:

@@ -8153,6 +8153,9 @@ def api_reading_test_submit(test_id):
         return jsonify({"ok": True, "synced": False, "result": grade})
 
     now = datetime.utcnow()
+    # A same-day redo resubmits a task that is already done; only the first
+    # completion should be celebrated by the student page.
+    newly_completed = task.status != "done"
     submission = ReadingTestSubmission.query.filter_by(task_id=task.id).first()
     if submission:
         preserve_legacy_submission(
@@ -8216,6 +8219,7 @@ def api_reading_test_submit(test_id):
     return jsonify({
         "ok": True,
         "synced": True,
+        "newly_completed": newly_completed,
         "result": grade,
         "task": {
             "id": task.id,

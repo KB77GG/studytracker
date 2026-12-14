@@ -1520,7 +1520,7 @@ async function submitAnswers() {
     updateSummary();
     if (data.synced) {
       setSyncStatus(`已同步到练习记录和报告${data.task?.id ? ` · 任务 #${data.task.id}` : ""}`, "ok");{% if student_motion %}
-      if (data.task?.id && data.task.status === "done" && !historyAttemptId && !data.already_saved)
+      if (data.task?.id && data.newly_completed === true && !historyAttemptId)
         window.PracticeMotion?.complete("reading:" + data.task.id, "阅读任务完成");{% endif %}
     } else {
       setSyncStatus("未绑定学生姓名，仅完成本地判分", "warn");

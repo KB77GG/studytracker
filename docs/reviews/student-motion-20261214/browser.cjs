@@ -134,7 +134,7 @@ async function check(browser, reduce) {
     if(url.startsWith('/api/student/plan-items/')) return json({ok:true,item:{student_status:url.endsWith('submit')?'submitted':'pending',review_status:'pending'}});
     if(url==='/api/student/listening/task/45') return json({ok:true,exercise,task:{listening_training_policy:{review_only:true,locked:true,initial_mode:'listen'}},progress:{0:{is_completed:true,segment_text:lines[0]}}});
     if(url.endsWith('/review')) return json({ok:true,segment:{is_completed:true,segment_text:lines[1]},task:{status:'done'}});
-    if(url.endsWith('/submit')) return failed?json({ok:false,error:'暂时无法保存'}):json({ok:true,synced:true,task:{id:13,status:'done'}});
+    if(url.endsWith('/submit')) return failed?json({ok:false,error:'暂时无法保存'}):json({ok:true,synced:true,newly_completed:true,task:{id:13,status:'done'}});
     return json({ok:true});
   });
   try {

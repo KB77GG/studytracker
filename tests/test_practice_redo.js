@@ -226,14 +226,29 @@ for (const kind of ['listening', 'reading']) {
     assert.equal(resumed.restart(), false)
     assert.equal(resumed.skipRestore(), true)
     assert.deepEqual(awards, [])
-    resolve({ ok: state !== 'failed', synced: state === 'synced', task: { id: 7, status: 'done' },
-      result: { correct: 1, total: 1, results: [] } })
+    resolve({ ok: state !== 'failed', synced: state === 'synced', newly_completed: state === 'synced',
+      task: { id: 7, status: 'done' }, result: { correct: 1, total: 1, results: [] } })
     await submitting
     if (kind === 'reading') assert.deepEqual(awards, state === 'synced' ? ['reading:7'] : [])
     assert.equal(resumed.skipRestore(), state !== 'synced')
     assert.equal(f.button.disabled, false)
   })
 }
+test('reading: a synced redo of a task that was already done does not repeat the award', async () => {
+  const f = pageHarness('reading')
+  f.context.practiceRedo = create(f.options)
+  vm.runInContext(templateFunction('reading', 'submitAnswers'), f.context)
+  const awards = []
+  f.context.window.PracticeMotion = { complete: (key) => awards.push(key) }
+  for (const newlyCompleted of [false, undefined]) {
+    f.context.fetch = async () => ({ ok: true, json: async () => ({
+      ok: true, synced: true, newly_completed: newlyCompleted,
+      task: { id: 7, status: 'done' }, result: { correct: 1, total: 1, results: [] },
+    }) })
+    await f.context.submitAnswers()
+  }
+  assert.deepEqual(awards, [])
+})
 for (const kind of ['listening', 'reading']) {
   const persistName = kind === 'listening' ? 'persistAnswers' : 'persistExamDraft'
   test(`${kind}: new answers after reload save normally and remain protected from old history`, async () => {

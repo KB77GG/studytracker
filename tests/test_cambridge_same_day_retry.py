@@ -207,12 +207,60 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
         self.assertFalse(response.get_json()["task"]["read_only"])
+        # The task was already done, so the student page must not celebrate again.
+        self.assertIs(response.get_json()["newly_completed"], False)
         with self.app.app_context():
             self._assert_attempts_preserved(
                 task_id,
                 "reading",
                 ReadingTestSubmission,
             )
+
+    def test_reading_first_submit_reports_completion_once(self):
+        with self.app.app_context():
+            task = Task(
+                date=beijing_today().isoformat(),
+                student_name="同日重练测试",
+                category="雅思刷题",
+                detail="reading first completion",
+                status="pending",
+                reading_test_id="retry_reading",
+                reading_access_token="reading-token",
+                reading_passage_number=1,
+            )
+            db.session.add(task)
+            db.session.commit()
+            task_id = task.id
+
+        def submit():
+            with (
+                patch.object(
+                    app_module,
+                    "_load_reading_test_payload",
+                    return_value=({"title": "Reading first"}, None, "retry_reading"),
+                ),
+                patch.object(
+                    app_module,
+                    "_grade_reading_test_answers",
+                    return_value=self._second_grade(),
+                ),
+                patch.object(app_module, "_sync_reading_test_score_record"),
+                self.app.test_request_context(
+                    "/api/reading/test/retry_reading/submit",
+                    method="POST",
+                    json={"task_id": task_id, "token": "reading-token", "answers": {"1": "a"}},
+                ),
+            ):
+                response = self.app.make_response(
+                    app_module.api_reading_test_submit("retry_reading")
+                )
+            self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+            return response.get_json()
+
+        first = submit()
+        self.assertEqual(first["task"]["status"], "done")
+        self.assertIs(first["newly_completed"], True)
+        self.assertIs(submit()["newly_completed"], False)
 
     def test_reading_jijing_same_day_retry_preserves_both_attempts(self):
         with self.app.app_context():
