@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-15 12:03 — 背词忘词订正与审查修复（独立分支，未上线）
+
+背词“忘了”即时订正，组末再测，自主复习批末回想。修复长释义、旧题选项编号和干扰项歧义，保留首答成绩。代码 `d2899219`，微信累计 11 项差异见审查 README。实施树 Python 535、Node 740、双浏览器通过，微信树 Node 87、Python 20、WXML、跨端八组通过。未合并或上线。详见 `docs/CODEX_HANDOFF.md`。
+
 ## 2026-12-14 23:37 — 完成奖励动画改为 SVG+CSS，移除 Lottie
 
 应用户请求代做完成动画：`claude/youthful-davinci-18464y` 上改为内联 SVG + CSS 动画，删除 Lottie 播放器、许可证和动画 JSON。browser.cjs 两轮、Node 全部、相关 Python 15 项通过。未合并 main、未部署。详见 CODEX_HANDOFF 顶部。
