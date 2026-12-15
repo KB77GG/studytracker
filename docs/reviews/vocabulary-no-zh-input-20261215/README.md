@@ -6,10 +6,38 @@
 
 ## 本轮复核入口
 
-对照上轮反馈，请先看 [A 组本轮代码与测试 ce2801b9](https://github.com/KB77GG/studytracker/commit/ce2801b9680516b167464e413f537f7422765d81) 和 [B 组本轮 4 文件增量](wechat-compat.patch)。在审查分支上执行 `git diff a069861c ce2801b9` 可只看 A 组 18 个文件。下方的 B 组累计差异已包含该增量。
+本次基于 [3a28a654](https://github.com/KB77GG/studytracker/commit/3a28a6543cb1cc12837b514a03f803607d2e619b)。只看本轮请对照 [A 组接口和回归测试 c6738cf8](https://github.com/KB77GG/studytracker/commit/c6738cf871997abc06b0fca5f9894dfa173ba922) 与 [B 组两文件增量](wechat-continue.patch)。可用 `git diff 3a28a654 c6738cf8` 检查 A 组。B 组的两个文件都已包含在下方 11 个文件的累计差异中。
 
-- **A 组** 以[上次复审点 a069861c](https://github.com/KB77GG/studytracker/blob/a069861cf234a06ec009053bf50a2315fdbee368/docs/reviews/vocabulary-no-zh-input-20261215/README.md)为基线，包含此前的[选义改动](https://github.com/KB77GG/studytracker/commit/9d19329755f5831e2b3f0f1ca7e1738cb4a9e9c3)和[忘词订正](https://github.com/KB77GG/studytracker/commit/d28992196b57b42657daae1dc20920660def445e)。重点检查跨版本恢复、首答计分和语境出题。
-- **B 组** 在下文列出微信开发者工具固定目录三轮累计的 11 个文件差异。本轮改了学习和复习的两个 `index.js` 及 `test_vocabulary_forgot_client.js`、`test_vocabulary_learning_client.js`。该树基于 `d03a2749eb99cde041cdae18305b624956d46e90`，任务前已有其他本地改动。完整候选仍在 Mac，文末附选项处理函数和点击校验。审查时配对 **A 组后端和 B 组微信页面**。请勿将 B 组差异叠加到 A 组仓库内的简版小程序，也不要从简版上传。
+### 第三次复审后在 Mac 核对的入口
+
+微信固定树执行 `grep -rn 'vocabulary-review/' miniprogram`。首页摘要、任务预检和页面跳转不读取批次题目。以下四处 GET 原本都带 `supports_forgot_correction=1`。新增的客户端测试在模拟的 `wx.request` 处逐一核对页面和请求封装实际发送的参数。
+
+| 学生操作 | 微信复习页入口 | 接口 |
+| --- | --- | --- |
+| 加载今日批次 | `fetchSession` | GET today |
+| 重开结算结果待确认的页面 | `resumePendingSettlement` | GET sessions/{id} |
+| 提交超时后找回原进度 | `requestCurrentSessionSnapshot` | GET sessions/{id} |
+| 结算发现有未完成的题 | `recoverIncompleteSettlement` | GET sessions/{id} |
+| 从上一批结算页继续复习 | `continueReview` | POST sessions/{id}/continue |
+
+最后一处 POST 也可能返回其他设备已开始的下一批。请按下面的顺序复测。
+
+1. 微信停在第一批的结算页。用网页开始第二批，先答一道，再在中文选择题点“忘了”，暂不订正。
+2. 旧微信点“继续复习”。此前这个入口会带回待订正状态。现在服务端只在响应中隐藏忘词订正，并相应更新已答、待答数量。未发送标记、字符串 `"true"`、数字 `1` 都按旧版处理。
+3. 再用新版微信从上一批继续。请求体带布尔值 `supports_forgot_correction: true`，应进入第二批待订正题并显示中文选项，跳过前面已完成的题。旧端仅查看不会抹掉新端待订正状态。
+4. 见[后端用例](../../../tests/test_vocabulary_autonomous_review.py)的 `test_continue_previous_batch_hides_cross_device_forgot_only_from_old_wechat` 和 B 组的 `test_vocabulary_forgot_client.js`。本机在修复前、后分别复现了旧端错误显示和修复后的新旧端分流。
+
+### 已确认的学习流程和统计口径
+
+- 阅读、听力、写作目标中的中文选择题，选错和“忘了”都保留点选订正。点对一次即可继续，订正仍有原来的两次尝试上限。短组也保留一次主问题再测。首答计分，订正和再测不补分。
+- 综合目标中，完成订正的题进入主问题再测，无需等中间再做五题。关联维度补测保留间隔和次数限制。再次忘词、订正机会用完等仍可标为薄弱并安排复习。不会因首次答错就强制标记所有这些词。
+- 在同一份一词两题的合成数据上，对比 `a069861c` 和本轮的再测安排。第一题答错并订正，此后均答对。两种情况首答都是 1/2。组末再测从 0 变 1，`deferred_review_count` 从 1 变 0，`weak_word_ids` 的词数从 1 变 0。按切换时间分开比较，待复习和薄弱词数下降不能直接说明首答表现提高。统计代码没有在本轮调整。
+- 未改语境题不同干扰项之间的近义筛选。与正确答案重合或相包含的完整义项仍会被排除，缺乏字面重合的近义词仍有局限。
+
+### 前几轮对照
+
+- 上轮 [A 组代码 ce2801b9](https://github.com/KB77GG/studytracker/commit/ce2801b9680516b167464e413f537f7422765d81) 和 [B 组四文件增量](wechat-compat.patch) 以 `a069861c` 为基线，已覆盖此前的选义与忘词订正改动。
+- B 组基于微信开发者工具固定树 `d03a2749eb99cde041cdae18305b624956d46e90` 的任务前本地状态。完整候选仍在 Mac。请配对 A 组后端和 B 组微信页面复核，勿将这些补丁套用到 A 组简版小程序，也不要从简版上传。
 
 ## 第二次审查后的修复
 
@@ -42,12 +70,12 @@
 
 ## 验证和上线顺序
 
-- A 组本机 `../../.venv/bin/python -B -m unittest discover -s tests -p 'test*vocabulary*.py'` 541 项、`node --test tests/test*.js` 740 项及听写答案单测 13 项通过。Chromium、WebKit 的普通和减少动态效果模式均通过合成页面测试，覆盖 320 像素窄屏点“忘了”、订正与隐藏答案后翻看。
-- B 组本机 Node 89 项、Python 20 项、两页 WXML 编译及 JavaScript 未定义变量检查通过。用微信选项处理函数把普通及 700 字释义的首答和订正编号交给 A 组判分，看词和听音的新旧题共八组通过。尚未真机或生产验收。
+- A 组本机 `../../.venv/bin/python -B -m unittest discover -s tests -p 'test*vocabulary*.py'` 542 项、`node --test tests/test*.js` 740 项及听写答案单测 13 项通过。上轮 Chromium、WebKit 的普通和减少动态效果模式均通过合成页面测试，覆盖 320 像素窄屏点“忘了”、订正与隐藏答案后翻看。
+- B 组本机 Node 91 项、Python 20 项、本轮复习页 WXML 编译及 JavaScript 未定义变量检查通过。用微信选项处理函数把普通及 700 字释义的首答和订正编号交给 A 组判分，看词和听音的新旧题共八组通过。尚未真机或生产验收。
 - 获授权后先部署匹配的后端和网页，确认新旧题均返回选项、长释义提交与订正成功、“忘了”能恢复，并用仅发普通订正标记的旧客户端复核不会弹出新的输入框。再从微信固定目录重新编译、真机核验，获授权后上传、提审、发布。**小程序先于后端发布会造成旧复习题缺选项或旧题编号误判。**
 - 尚无生产切换时间。实际发布时分别记录后端上线和微信正式发布的北京时间，跨版本分析时分开看已识别的点选和旧版文字记录。进行中的任务可能跨越两种答题方式。
 
-## B 组 · 微信固定目录的三轮累计差异
+## B 组 · 微信固定目录的四轮累计差异
 
 ```diff
 --- a/miniprogram/pages/student/vocabulary-learning/index.js
@@ -719,6 +747,51 @@
              }
          }), REVIEW_SUBMIT_TIMEOUT_MS, 'review_settle').then((res) => {
              if (!this.isReviewPageActive()) return
+@@ -1070,39 +1121,26 @@
+         if (this.returnTaskId) return
+         if (!this.data.sessionId) return this.fetchSession()
+         return this.requestWithDeadline(() => request(`/miniprogram/student/vocabulary-review/sessions/${this.data.sessionId}/continue`, {
+             method: 'POST',
+             timeout: REVIEW_LOAD_TIMEOUT_MS,
+-            data: { session_token: this.data.sessionToken }
++            data: { session_token: this.data.sessionToken, supports_forgot_correction: true }
+         }), REVIEW_LOAD_TIMEOUT_MS, 'review_continue').then((res) => {
+             if (!this.isReviewPageActive()) return
+             if (!res || !res.ok) throw new Error((res && res.error) || 'review_continue_failed')
+-            this.applyPolicyPresentation(res)
+             if (!res.items || !res.items.length) {
++                this.applyPolicyPresentation(res)
+                 this._reviewQueue = []
+                 this._reviewSkippedItems = []
+                 this.setData({ empty: true, finished: false, result: res, totalCount: 0, answeredCount: 0,
+                     sessionId: null, sessionToken: '', queueToken: '', currentItem: null,
+                     remainingDueCount: Number(res.remaining_due_count || 0) })
+                 return
+             }
+-            const normalized = this.setReviewQueue(res.items)
+-            if (!normalized.items.length) throw new Error('review_items_invalid')
+-            this.setData({
+-                empty: false,
+-                finished: false,
+-                sessionId: res.session_id,
+-                sessionToken: res.session_token,
+-                queueToken: res.queue_token || '',
+-                supportsForgotResponse: res.supports_forgot_response === true,
+-                totalCount: normalized.items.length,
+-                answeredCount: normalized.items.filter((item) => item.first_attempt_id && !item.correction_required).length,
+-                currentIndex: 0,
+-                remainingDueCount: Number(res.remaining_due_count || 0),
+-                forgotCount: 0,
+-                forgotItems: []
+-            }, () => this.showItem(0))
++            // Another device may already have answered part of this batch.
++            this.setData({ forgotCount: 0, forgotItems: [], recallCard: null })
++            this.applySessionSnapshot(res)
+         }).catch((err) => {
+             if (err && err.pageUnloaded) return
+             if (!this.isReviewPageActive()) return
+             wx.showToast({ title: '继续复习失败，请重试', icon: 'none' })
+         })
 --- a/miniprogram/pages/student/vocabulary-review/index.wxml
 +++ b/miniprogram/pages/student/vocabulary-review/index.wxml
 @@ -23,10 +23,20 @@
@@ -1080,7 +1153,7 @@
          ok: true, response_kind: 'forgot', first_response_kind: 'forgot', is_correct: false, revealed_answer: 'analyze'
      } })
      await saving
-@@ -1016,5 +1018,121 @@
+@@ -1016,5 +1018,163 @@
          const nextButton = source.match(/<button\b[^>]*class="[^"]*next-question-btn[^"]*"[^>]*>/)[0]
          assert.ok(nextButton.includes('data-question-id='))
          assert.ok(nextButton.includes('data-render-epoch='))
@@ -1155,6 +1228,48 @@
 +    await flushRequestTurns()
 +    assert.equal(requests[0].data.answer, id)
 +    assert.equal(requests[0].data.attempt_id, 'vocabulary-group-correction:42:11:retry:1')
++})
++
++test('all four batch reads preserve the forgot correction flag through wx.request', async () => {
++    const marker = { sessionId: 7, sessionToken: 'session-token' }
++    for (const action of ['fetchSession', 'resumePendingSettlement', 'requestCurrentSessionSnapshot', 'recoverIncompleteSettlement']) {
++        reset()
++        const page = pageFor('review')
++        handlers.push(success({ ok: true, session_id: 7, session_token: 'session-token',
++            queue_token: 'queue-token', items: [reviewItem(1)] }))
++        await page[action](marker)
++        assert.equal(requests.length, 1, action)
++        assert.equal(requests[0].method, 'GET', action)
++        assert.equal(requests[0].data.supports_forgot_correction, 1, action)
++    }
++})
++
++test('continue from a previous settlement resumes the next batch at its pending choice correction', async () => {
++    reset()
++    const page = pageFor('review')
++    page.setData({ finished: true })
++    const done = reviewItem(1, { first_attempt_id: 'done', first_is_correct: true })
++    const pending = reviewItem(2, {
++        mode: 'en_to_zh', dimension: 'meaning_recall', first_attempt_id: 'on-web',
++        first_response_kind: 'forgot', correction_required: true, revealed_answer: '分析',
++        question: { prompt: { word: 'analyze' }, options: [
++            { id: 'meaning_0123456789abcdef', label: '分析' }, { id: 'other', label: '借入' }
++        ] }
++    })
++    handlers.push(success({ ok: true, status: 'active', session_id: 8, session_token: 'next',
++        queue_token: 'next-queue', items: [done, pending], supports_forgot_response: true }))
++    await page.continueReview()
++    assert.equal(requests.length, 1)
++    assert.match(requests[0].url, /sessions\/7\/continue$/)
++    assert.equal(requests[0].method, 'POST')
++    assert.equal(requests[0].data.supports_forgot_correction, true)
++    assert.equal(page.data.sessionId, 8)
++    assert.equal(page.data.sessionToken, 'next')
++    assert.equal(page.data.queueToken, 'next-queue')
++    assert.equal(page.data.currentIndex, 1)
++    assert.equal(page.data.answeredCount, 1)
++    assert.equal(page.data.correctionRequired, true)
++    assert.equal(page.data.correctionOptions.length, 2)
 +})
 +
 +test('reopening an unsettled batch preserves recall cue and hidden answer through normalization', async () => {

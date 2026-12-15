@@ -1,0 +1,94 @@
+--- a/miniprogram/pages/student/vocabulary-review/index.js
++++ b/miniprogram/pages/student/vocabulary-review/index.js
+@@ -1123,12 +1123,12 @@
+         return this.requestWithDeadline(() => request(`/miniprogram/student/vocabulary-review/sessions/${this.data.sessionId}/continue`, {
+             method: 'POST',
+             timeout: REVIEW_LOAD_TIMEOUT_MS,
+-            data: { session_token: this.data.sessionToken }
++            data: { session_token: this.data.sessionToken, supports_forgot_correction: true }
+         }), REVIEW_LOAD_TIMEOUT_MS, 'review_continue').then((res) => {
+             if (!this.isReviewPageActive()) return
+             if (!res || !res.ok) throw new Error((res && res.error) || 'review_continue_failed')
+-            this.applyPolicyPresentation(res)
+             if (!res.items || !res.items.length) {
++                this.applyPolicyPresentation(res)
+                 this._reviewQueue = []
+                 this._reviewSkippedItems = []
+                 this.setData({ empty: true, finished: false, result: res, totalCount: 0, answeredCount: 0,
+@@ -1136,22 +1136,9 @@
+                     remainingDueCount: Number(res.remaining_due_count || 0) })
+                 return
+             }
+-            const normalized = this.setReviewQueue(res.items)
+-            if (!normalized.items.length) throw new Error('review_items_invalid')
+-            this.setData({
+-                empty: false,
+-                finished: false,
+-                sessionId: res.session_id,
+-                sessionToken: res.session_token,
+-                queueToken: res.queue_token || '',
+-                supportsForgotResponse: res.supports_forgot_response === true,
+-                totalCount: normalized.items.length,
+-                answeredCount: normalized.items.filter((item) => item.first_attempt_id && !item.correction_required).length,
+-                currentIndex: 0,
+-                remainingDueCount: Number(res.remaining_due_count || 0),
+-                forgotCount: 0,
+-                forgotItems: []
+-            }, () => this.showItem(0))
++            // Another device may already have answered part of this batch.
++            this.setData({ forgotCount: 0, forgotItems: [], recallCard: null })
++            this.applySessionSnapshot(res)
+         }).catch((err) => {
+             if (err && err.pageUnloaded) return
+             if (!this.isReviewPageActive()) return
+--- a/tests/test_vocabulary_forgot_client.js
++++ b/tests/test_vocabulary_forgot_client.js
+@@ -1091,6 +1091,48 @@
+     assert.equal(requests[0].data.attempt_id, 'vocabulary-group-correction:42:11:retry:1')
+ })
+
++test('all four batch reads preserve the forgot correction flag through wx.request', async () => {
++    const marker = { sessionId: 7, sessionToken: 'session-token' }
++    for (const action of ['fetchSession', 'resumePendingSettlement', 'requestCurrentSessionSnapshot', 'recoverIncompleteSettlement']) {
++        reset()
++        const page = pageFor('review')
++        handlers.push(success({ ok: true, session_id: 7, session_token: 'session-token',
++            queue_token: 'queue-token', items: [reviewItem(1)] }))
++        await page[action](marker)
++        assert.equal(requests.length, 1, action)
++        assert.equal(requests[0].method, 'GET', action)
++        assert.equal(requests[0].data.supports_forgot_correction, 1, action)
++    }
++})
++
++test('continue from a previous settlement resumes the next batch at its pending choice correction', async () => {
++    reset()
++    const page = pageFor('review')
++    page.setData({ finished: true })
++    const done = reviewItem(1, { first_attempt_id: 'done', first_is_correct: true })
++    const pending = reviewItem(2, {
++        mode: 'en_to_zh', dimension: 'meaning_recall', first_attempt_id: 'on-web',
++        first_response_kind: 'forgot', correction_required: true, revealed_answer: '分析',
++        question: { prompt: { word: 'analyze' }, options: [
++            { id: 'meaning_0123456789abcdef', label: '分析' }, { id: 'other', label: '借入' }
++        ] }
++    })
++    handlers.push(success({ ok: true, status: 'active', session_id: 8, session_token: 'next',
++        queue_token: 'next-queue', items: [done, pending], supports_forgot_response: true }))
++    await page.continueReview()
++    assert.equal(requests.length, 1)
++    assert.match(requests[0].url, /sessions\/7\/continue$/)
++    assert.equal(requests[0].method, 'POST')
++    assert.equal(requests[0].data.supports_forgot_correction, true)
++    assert.equal(page.data.sessionId, 8)
++    assert.equal(page.data.sessionToken, 'next')
++    assert.equal(page.data.queueToken, 'next-queue')
++    assert.equal(page.data.currentIndex, 1)
++    assert.equal(page.data.answeredCount, 1)
++    assert.equal(page.data.correctionRequired, true)
++    assert.equal(page.data.correctionOptions.length, 2)
++})
++
+ test('reopening an unsettled batch preserves recall cue and hidden answer through normalization', async () => {
+     reset()
+     const page = pageFor('review')
