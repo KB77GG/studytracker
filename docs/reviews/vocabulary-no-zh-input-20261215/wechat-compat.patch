@@ -1,0 +1,254 @@
+--- a/miniprogram/pages/student/vocabulary-learning/index.js
++++ b/miniprogram/pages/student/vocabulary-learning/index.js
+@@ -215,11 +215,11 @@
+         if (!this._learningDeadlineTimers) return
+         Array.from(this._learningDeadlineTimers).forEach((entry) => entry.cancel())
+     },
+
+     queueUrl() {
+-        return `/miniprogram/student/tasks/${this.data.taskId}/vocabulary-queue?supports_correction=1`
++        return `/miniprogram/student/tasks/${this.data.taskId}/vocabulary-queue?supports_correction=1&supports_forgot_correction=1`
+     },
+
+     fetchTaskAccess() {
+         const accessVersion = Number(this._learningAccessRequestVersion || 0) + 1
+         this._learningAccessRequestVersion = accessVersion
+@@ -841,10 +841,11 @@
+             dimension: question.dimension,
+             answer,
+             attempt_id: attemptId,
+             retry,
+             supports_correction: true,
++            supports_forgot_correction: true,
+             input_mode: 'native'
+         }
+         if (responseKind === 'forgot') postData.response_kind = 'forgot'
+         this.setData({ submitting: true })
+         return this.requestWithDeadline(() => request('/dictation/submit', {
+@@ -856,10 +857,14 @@
+             if (!res || !res.ok) throw (res || new Error('vocabulary_group_answer_failed'))
+             this.applyLearningAnswerResult(question, res, answer)
+         }).catch((err) => {
+             if (err && err.pageUnloaded) return
+             console.warn('submit vocabulary group answer failed', err)
++            if (err && err.error === 'question_not_current' && err.state && err.state.current_question) {
++                wx.showToast({ title: '题目已更新，请重新选择', icon: 'none' })
++                return this.fetchQueue()
++            }
+             if (shouldRecoverLearningAnswer(err)) return this.recoverLearningAnswer(pending, true)
+             if (!this.handleMutationError(err)) wx.showToast({ title: '提交失败，请重试', icon: 'none' })
+         }).finally(() => {
+             if (this.isLearningPageActive()) this.setData({ submitting: false })
+         })
+@@ -912,11 +917,12 @@
+         if (!answer) {
+             wx.showToast({ title: '请先完成纠正', icon: 'none' })
+             return
+         }
+         const correctionNumber = Number(question.correction_count || this.data.correctionCount || 0) + 1
+-        const phase = this.data.phase === 'retry' ? 'retry:' : ''
++        const slot = question.correction_phase || (question.remediation_kind ? 'first' : this.data.phase)
++        const phase = slot === 'retry' ? 'retry:' : ''
+         const attemptId = `vocabulary-group-correction:${this.data.taskId}:${question.learning_question_id}:${phase}${correctionNumber}`
+         this.setData({ correctionSubmitting: true })
+         this.requestWithDeadline(() => request(`/miniprogram/student/tasks/${this.data.taskId}/vocabulary-learning/correction`, {
+             method: 'POST',
+             timeout: LEARNING_MUTATION_TIMEOUT_MS,
+--- a/miniprogram/pages/student/vocabulary-review/index.js
++++ b/miniprogram/pages/student/vocabulary-review/index.js
+@@ -234,11 +234,11 @@
+     resumePendingSettlement(marker) {
+         const token = encodeURIComponent(marker.sessionToken)
+         const url = `/miniprogram/student/vocabulary-review/sessions/${marker.sessionId}?session_token=${token}`
+         this.setData({ loading: true, loadError: '', conflictingReviewMode: '' })
+         return this.requestWithDeadline(
+-            () => request(url, { timeout: REVIEW_LOAD_TIMEOUT_MS }),
++            () => request(url, { timeout: REVIEW_LOAD_TIMEOUT_MS, data: { supports_forgot_correction: 1 } }),
+             REVIEW_LOAD_TIMEOUT_MS,
+             'review_pending_settlement'
+         ).then((res) => {
+             if (!this.isReviewPageActive()) return
+             if (!res || !res.ok || String(res.session_id) !== String(marker.sessionId)) {
+@@ -302,11 +302,11 @@
+     fetchSession() {
+         this.setData({ loading: true, loadError: '', conflictingReviewMode: '' })
+         const url = `/miniprogram/student/vocabulary-review/today${this.sessionQuery()}`
+         if (this._reviewTrace) this._reviewTrace.mark('request_start', { endpoint: 'today' })
+         return this.requestWithDeadline(
+-            () => request(url, { timeout: REVIEW_LOAD_TIMEOUT_MS }),
++            () => request(url, { timeout: REVIEW_LOAD_TIMEOUT_MS, data: { supports_forgot_correction: 1 } }),
+             REVIEW_LOAD_TIMEOUT_MS,
+             'review_load'
+         )
+             .then((res) => {
+                 if (!this.isReviewPageActive()) return
+@@ -671,11 +671,11 @@
+                     Number(this.reviewRecoveryRequestTimeoutMs) || REVIEW_RECOVERY_REQUEST_TIMEOUT_MS,
+                     remainingMs
+                 )
+             )
+             return this.requestWithDeadline(
+-                () => request(url, { timeout: requestTimeoutMs }),
++                () => request(url, { timeout: requestTimeoutMs, data: { supports_forgot_correction: 1 } }),
+                 remainingMs,
+                 'review_recovery'
+             )
+         }
+         if (this.data.sessionId && this.data.sessionToken) {
+@@ -778,11 +778,11 @@
+                 ? correctedReviewItem(snapshotItems, pending.reviewItemId, pending.attemptId)
+                 : answeredReviewItem(snapshotItems, pending.reviewItemId)
+             this.applySessionSnapshot(
+                 res,
+                 pending.reviewItemId,
+-                recoveredItem && !savedItem ? {
++                recoveredItem && !savedItem && failure.code !== 'review_question_changed' ? {
+                     inputValue: pending.answer,
+                     selectedOption: pending.selectedOption
+                 } : {}
+             )
+             if (savedItem) {
+@@ -874,10 +874,11 @@
+             sense_id: item.sense_id,
+             dimension: item.dimension,
+             answer,
+             attempt_id: attemptId,
+             supports_correction: true,
++            supports_forgot_correction: true,
+             input_mode: 'native'
+         }
+         if (responseKind === 'forgot') postData.response_kind = 'forgot'
+         return this.requestWithDeadline(() => request(answerRequestUrl, {
+             method: 'POST',
+@@ -1006,11 +1007,11 @@
+         const token = encodeURIComponent(this.data.sessionToken)
+         // Recover this frozen batch only. A failed GET must not claim a new
+         // batch through /today or silently treat this one as completed.
+         return this.requestWithDeadline(() => request(
+             `/miniprogram/student/vocabulary-review/sessions/${sessionId}?session_token=${token}`,
+-            { timeout: REVIEW_RECOVERY_REQUEST_TIMEOUT_MS }
++            { timeout: REVIEW_RECOVERY_REQUEST_TIMEOUT_MS, data: { supports_forgot_correction: 1 } }
+         ), REVIEW_RECOVERY_DEADLINE_MS, 'review_settlement_recovery').then((res) => {
+             if (!this.isReviewPageActive()) return
+             if (!res || !res.ok || String(res.session_id) !== String(sessionId)) {
+                 throw new Error('review_settlement_recovery_failed')
+             }
+@@ -1071,10 +1072,11 @@
+             timeout: REVIEW_SUBMIT_TIMEOUT_MS,
+             data: {
+                 session_token: this.data.sessionToken,
+                 queue_token: this.data.queueToken,
+                 supports_correction: true,
++                supports_forgot_correction: true,
+                 skipped_items: this._reviewSkippedItems || [],
+                 duration_seconds: 0
+             }
+         }), REVIEW_SUBMIT_TIMEOUT_MS, 'review_settle').then((res) => {
+             if (!this.isReviewPageActive()) return
+--- a/tests/test_vocabulary_forgot_client.js
++++ b/tests/test_vocabulary_forgot_client.js
+@@ -163,10 +163,12 @@
+     page.submitForgot()
+     await Promise.resolve()
+     assert.equal(requests.length, 1)
+     assert.equal(requests[0].data.answer, '')
+     assert.equal(requests[0].data.response_kind, 'forgot')
++    assert.equal(requests[0].data.supports_correction, true)
++    assert.equal(requests[0].data.supports_forgot_correction, true)
+     assert.equal(requests[0].data.attempt_id, 'vocabulary-group:42:first:11')
+     pendingPost.success({ statusCode: 200, data: {
+         ok: true, response_kind: 'forgot', first_response_kind: 'forgot', is_correct: false, revealed_answer: 'analyze'
+     } })
+     await saving
+@@ -1035,10 +1037,12 @@
+     handlers.push(success({
+         ok: true, attempt_id: 'wx-vocabulary-review:7:1', response_kind: 'forgot',
+         is_correct: false, revealed_answer: label, correction_required: true
+     }))
+     await page.submitForgot()
++    assert.equal(requests[0].data.supports_correction, true)
++    assert.equal(requests[0].data.supports_forgot_correction, true)
+     assert.equal(page.data.correctionRequired, true)
+     await page.nextItem(event)
+     assert.equal(requests.length, 1)
+     event.currentTarget.dataset.count = 0
+     page.selectCorrectionOption(event)
+@@ -1056,10 +1060,11 @@
+     page.advanceRecall(first)
+     assert.equal(page.data.recallCard.answer, label)
+     assert.equal(requests.length, 2)
+     handlers.push(success({ ok: true, status: 'settled', total_count: 1, correct_count: 0, accuracy: 0 }))
+     await page.advanceRecall(tap())
++    assert.equal(requests[2].data.supports_forgot_correction, true)
+     assert.equal(page.data.finished, true)
+     assert.equal(requests.length, 3)
+     assert.equal(page.data.result.correct_count, 0)
+ })
+
+@@ -1083,5 +1088,51 @@
+     await page.submitCorrection()
+     await flushRequestTurns()
+     assert.equal(requests[0].data.answer, id)
+     assert.equal(requests[0].data.attempt_id, 'vocabulary-group-correction:42:11:retry:1')
+ })
++
++test('reopening an unsettled batch preserves recall cue and hidden answer through normalization', async () => {
++    reset()
++    const page = pageFor('review')
++    const raw = reviewItem(1, {
++        first_attempt_id: 'first', first_response_kind: 'forgot', first_is_correct: false,
++        correction_count: 1, correction_is_correct: true, correction_required: false,
++        recall_cue: '分析', revealed_answer: 'analyze'
++    })
++    handlers.push(success({ ok: true, status: 'active', session_id: 7, session_token: 's',
++        queue_token: 'q', items: [raw], supports_forgot_response: true }))
++    await page.fetchSession()
++    assert.equal(requests[0].data.supports_forgot_correction, 1)
++    assert.equal(page.data.recallCard.cue, '分析')
++    assert.equal(page.data.recallCard.answer, '')
++    const tap = () => ({ currentTarget: { dataset: { key: page.data.recallCard.key } } })
++    page.advanceRecall(tap())
++    assert.equal(page.data.recallCard.answer, 'analyze')
++    assert.equal(requests.length, 1)
++    handlers.push(success({ ok: true, status: 'settled', total_count: 1, correct_count: 0, accuracy: 0 }))
++    await page.advanceRecall(tap())
++    assert.equal(page.data.finished, true)
++    assert.equal(requests.length, 2)
++})
++
++test('learning stale option reloads available options and clears the old selection', async () => {
++    reset()
++    const page = pageFor('learning')
++    const old = learningQuestion(11, 'en_to_zh')
++    const next = learningQuestion(11, 'en_to_zh')
++    const id = 'meaning_0123456789abcdef'
++    old.question.options = [{ id, label: '旧项' }]
++    next.question.options = [{ id: 'meaning_fedcba9876543210', label: '新项' }]
++    page.applyQueue(learningQueue(old))
++    page.setData({ selectedOption: id })
++    handlers.push(options => options.success({ statusCode: 409, data: {
++        error: 'question_not_current', state: learningQueue(next)
++    } }))
++    handlers.push(success(learningQueue(next)))
++    await page.submitAnswer()
++    assert.equal(requests.length, 2)
++    assert.match(requests[1].url, /supports_forgot_correction=1/)
++    assert.equal(page.data.selectedOption, '')
++    assert.equal(page.data.showResult, false)
++    assert.equal(page.data.meaningOptions[0].label, '新项')
++})
+--- a/tests/test_vocabulary_learning_client.js
++++ b/tests/test_vocabulary_learning_client.js
+@@ -200,11 +200,11 @@
+     assert.strictEqual(page.data.correctionInputValue, '', 'success must clear correction input')
+     assert.strictEqual(page.data.queueToken, 'queue-after-correction')
+
+     handlers.push((options) => {
+         assert.strictEqual(options.method || 'GET', 'GET')
+-        assert.strictEqual(options.url, 'https://studytracker.test/api/miniprogram/student/tasks/42/vocabulary-queue?supports_correction=1')
++        assert.strictEqual(options.url, 'https://studytracker.test/api/miniprogram/student/tasks/42/vocabulary-queue?supports_correction=1&supports_forgot_correction=1')
+         options.success({
+             statusCode: 200,
+             data: makeFamiliarityQueue(familiarityWords(1, true), 1, 1)
+         })
+     })

@@ -1,5 +1,13 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-15 13:47 — 背词第二次复审修复（独立审查分支，未上线）
+
+- 实施树 `/Users/zhouxin/Desktop/studytracker/.tmp/vocabulary-no-zh-input-20261215`，`codex/vocabulary-no-zh-input-20261215` 从 `a069861cf234a06ec009053bf50a2315fdbee368` 继续。上一轮验证的业务与测试文件已逐字节核对并提交为 `ce2801b9680516b167464e413f537f7422765d81`，执行 `git diff --name-only a069861c ce2801b9` 可见 18 个文件，包含新增的 `services/vocabulary_meaning_choices.py`。提交前 20 M、1 ??，含两份本地交接。保留以前未暂存的交接，仅同步本节、工作日志新条目及[审查说明](reviews/vocabulary-no-zh-input-20261215/README.md)和[微信本轮 4 文件补丁](reviews/vocabulary-no-zh-input-20261215/wechat-compat.patch)。
+- 微信点“忘了”后是否订正取决于新能力标志，原有普通订正标志不会开启此流程。新版分组选错中文与忘词均需订正。修复过期词义编号、短组再测和首次订正留痕，语境选义也排除同词、重叠和包含义项。无字面重合的近义词仍可能产生歧义。成绩仍只看首答。
+- 资料树 `/Users/zhouxin/Desktop/studytracker` 的 `main@6ded77d24586327ad94e151e172ae4811b4a2eed` 有 8 M、28 ??、无暂存，保留本机交接和 `artifacts/vocabulary-no-zh-input-20261215/compat/` 验收材料。微信固定树 `/Users/zhouxin/Desktop/studytracker-release` 的 `codex/miniprogram-release@d03a2749eb99cde041cdae18305b624956d46e90` 有 77 M、38 ??、无暂存。微信本轮改动两个学习和复习页面脚本、两项客户端测试和本地交接，完整候选仅在固定树。审查分支提供三个阶段累计 11 文件差异及本轮单独增量，勿重复应用。
+- 本机实施树 `../../.venv/bin/python -B -m unittest discover -s tests -p 'test*vocabulary*.py'` 541 项、`../../.venv/bin/python -B -m unittest discover -s tests -p 'test_dictation_answers.py'` 13 项、`node --test tests/test*.js` 740 项通过，Chromium 和 WebKit 普通及减少动态效果均通过。微信树 `node --test tests/test*vocab*.js` 89 项、Python 20 项、WXML、未定义变量检查及跨端 8 组通过。实施树改动的 Python 文件有 4 项与 a069861c 相同的旧 Ruff 告警，无新增。
+- 本轮仅授权推送独立审查分支。未合主线、部署后端或网页、改生产数据库或外部服务，微信未上传、提审、发布。下一步从上次审查点比对代码和微信增量。上线需另获授权，先验后端和网页，再在微信固定目录重编译并验新旧版本。未做真机和生产验证。
+
 ## 2026-12-15 12:03 — 背词忘词订正与审查修复（独立分支，未上线）
 
 - 实施树 `/Users/zhouxin/Desktop/studytracker/.tmp/vocabulary-no-zh-input-20261215`，`codex/vocabulary-no-zh-input-20261215` 从 `78eb76d7f2974372f60a6a7dc2d9168685ce9f5f` 继续。代码提交 `d28992196b57b42657daae1dc20920660def445e` 包含 19 个文件，精确清单见 `git show --name-only --format= d2899219`。原有未暂存 `docs/{CODEX_HANDOFF,WORKLOG}.md` 两份，无未跟踪，保留前两段本机交接。新增本轮交接及 [微信开发者工具固定目录的 11 项累计差异](reviews/vocabulary-no-zh-input-20261215/README.md)。仅授权推送独立审查分支。

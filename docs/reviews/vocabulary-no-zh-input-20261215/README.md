@@ -6,17 +6,30 @@
 
 ## 本轮复核入口
 
-- **A 组** 的[本轮修复和测试](https://github.com/KB77GG/studytracker/commit/d28992196b57b42657daae1dc20920660def445e)基于上一轮审查点 `78eb76d7`。最初的[选义改动](https://github.com/KB77GG/studytracker/commit/9d19329755f5831e2b3f0f1ca7e1738cb4a9e9c3)基于 `5cfb0df536146297346e12a1411c9d53e56f026d`。只看这次修订可执行 `git diff 78eb76d7 d2899219`。
-- **B 组** 在下文列出微信开发者工具固定目录两轮累计的 11 个文件差异，包括本次变动的 7 个文件。该树基于 `d03a2749eb99cde041cdae18305b624956d46e90`，任务前已有其他本地改动。完整候选仍在 Mac，文末附选项处理函数和点击校验。审查时配对 **A 组后端和 B 组微信页面**。请勿将 B 组差异叠加到 A 组仓库内的简版小程序，也不要从简版上传。
-- 老版本的[微信差异说明](https://github.com/KB77GG/studytracker/blob/78eb76d7f2974372f60a6a7dc2d9168685ce9f5f/docs/reviews/vocabulary-no-zh-input-20261215/README.md)仍可对照。请优先检查误判、卡住、重复计分及漏订正问题，标明涉及的组别、文件、触发条件和实际结果。
+对照上轮反馈，请先看 [A 组本轮代码与测试 ce2801b9](https://github.com/KB77GG/studytracker/commit/ce2801b9680516b167464e413f537f7422765d81) 和 [B 组本轮 4 文件增量](wechat-compat.patch)。在审查分支上执行 `git diff a069861c ce2801b9` 可只看 A 组 18 个文件。下方的 B 组累计差异已包含该增量。
+
+- **A 组** 以[上次复审点 a069861c](https://github.com/KB77GG/studytracker/blob/a069861cf234a06ec009053bf50a2315fdbee368/docs/reviews/vocabulary-no-zh-input-20261215/README.md)为基线，包含此前的[选义改动](https://github.com/KB77GG/studytracker/commit/9d19329755f5831e2b3f0f1ca7e1738cb4a9e9c3)和[忘词订正](https://github.com/KB77GG/studytracker/commit/d28992196b57b42657daae1dc20920660def445e)。重点检查跨版本恢复、首答计分和语境出题。
+- **B 组** 在下文列出微信开发者工具固定目录三轮累计的 11 个文件差异。本轮改了学习和复习的两个 `index.js` 及 `test_vocabulary_forgot_client.js`、`test_vocabulary_learning_client.js`。该树基于 `d03a2749eb99cde041cdae18305b624956d46e90`，任务前已有其他本地改动。完整候选仍在 Mac，文末附选项处理函数和点击校验。审查时配对 **A 组后端和 B 组微信页面**。请勿将 B 组差异叠加到 A 组仓库内的简版小程序，也不要从简版上传。
+
+## 第二次审查后的修复
+
+| 复现场景 | 期望行为和测试入口 |
+| --- | --- |
+| 旧微信发送 `supports_correction: true` 后点“忘了” | 只声明普通错题订正能力的客户端继续旧流程，不触发新的中文输入框。微信首答新增独立字段 `supports_forgot_correction`，必须为布尔真，字符串不生效。网页适配层主动声明。见[学习接口](../../../tests/test_vocabulary_answer_contracts.py)和[复习测试](../../../tests/test_vocabulary_autonomous_review.py)。 |
+| 新客户端点“忘了”后切到旧微信 | 新微信取队列、重进和超时恢复携带 `supports_forgot_correction=1`，复习结算也带布尔标记。旧版学习按兼容流程放行新增的待订正题，旧版自主复习 GET 只隐藏待忘词订正状态，不写库，可在结算时按旧流程完成。 |
+| 语境选义出现同词或部分正确的选项 | [共享比较函数](../../../services/vocabulary_meaning_choices.py)用于新建普通及语境选义，排除规范化后同词头、共同义项和至少两字的完整中文义项相包含，例如“重要的”和“至关重要的”。保留“可见”和“不可见”一类直接否定对。语境题可用性预检同步更新。保留既有冻结选项和原判分规则。见[语境测试](../../../tests/test_vocabulary_context_availability.py)。 |
+| 分组中选错比承认忘记更省事 | 新版分组学习的选义题选错和点“忘了”都要订正，包含语境选义。短组完成订正后也给一次主问题再测，关联维度另按原间隔处理。仅首答计分。见[分组测试](../../../tests/test_vocabulary_group_learning.py)。 |
+| 再测重新订正覆盖第一次记录 | 首轮订正的答案、次数、判定和请求编号保存到已有审计记录的 `first_correction`。微信优先使用题目的 `correction_phase` 区分请求编号，避免把关联题首答当成再测。 |
+| 旧页面提交过期的词义选项编号 | 形如 `meaning_` 加 16 位小写十六进制数字的未知编号返回 409 和当前题目。首答不计错，订正不消耗次数。普通文字答题仍兼容。 |
+| 退出后重开未结算的复习批次 | 微信回归测试通过实际 `normalizeReviewQueue` 路径验证 `recall_cue` 和 `revealed_answer` 仍在。回想卡先显示提示，点开后再看答案。 |
 
 ## 学生点“忘了”后
 
-1. [分组学习](../../../services/vocabulary_group_learning.py)和[自主复习](../../../services/vocabulary_autonomous_review.py)的首答都记为未掌握。支持订正的客户端立即展示正确答案和订正操作。未完成前不能跳题，刷新或恢复同一请求也能找回待订正状态。每次最多订正两次，达到上限仍可往下走。旧客户端未声明支持时保留原流程，不重开历史成绩。
+1. [分组学习](../../../services/vocabulary_group_learning.py)和[自主复习](../../../services/vocabulary_autonomous_review.py)的首答都记为未掌握。单独声明支持忘词订正的新版客户端立即展示正确答案和订正操作。未完成前不能跳题，刷新或恢复同一请求也能找回待订正状态。每次最多订正两次，达到上限仍可往下走。旧客户端未声明支持时保留原流程，不重开历史成绩。
 2. 学习组末做一次不改分的再测，短组也能再见到这个词。再测移动中文选项的位置，编号不变。再点“忘了”仍可订正，之后不循环出同一题。
 3. 自主复习在本批结算前给有可用提示的忘词显示“再想一次”。先回想，再翻看答案。它不写新答题记录，不增加分数，不替代后续的间隔复习。关闭页面后重进未结算批次可能再次看到这张卡。
 
-## 逐项核对审查发现
+## 第一次审查的修复与保留限制
 
 | 风险 | 本轮处理与验证入口 |
 | --- | --- |
@@ -29,17 +42,18 @@
 
 ## 验证和上线顺序
 
-- A 组本机 `../../.venv/bin/python -B -m unittest discover -s tests -p 'test*vocabulary*.py'` 535 项、`node --test tests/test*.js` 740 项通过。Chromium、WebKit 的普通和减少动态效果模式均通过合成页面测试，覆盖 320 像素窄屏点“忘了”、订正与隐藏答案后翻看。
-- B 组本机 Node 87 项、Python 20 项、两页 WXML 编译及 JavaScript 未定义变量检查通过。用微信选项处理函数把普通及 700 字释义的首答和订正编号交给 A 组判分，看词和听音的新旧题共八组通过。尚未真机或生产验收。
-- 先部署匹配的后端和网页，确认新旧题均返回选项、长释义提交与订正成功、“忘了”能恢复。再从微信固定目录重新编译、真机核验，获授权后上传、提审、发布。**小程序先于后端发布会造成旧复习题缺选项或旧题编号误判。**
+- A 组本机 `../../.venv/bin/python -B -m unittest discover -s tests -p 'test*vocabulary*.py'` 541 项、`node --test tests/test*.js` 740 项及听写答案单测 13 项通过。Chromium、WebKit 的普通和减少动态效果模式均通过合成页面测试，覆盖 320 像素窄屏点“忘了”、订正与隐藏答案后翻看。
+- B 组本机 Node 89 项、Python 20 项、两页 WXML 编译及 JavaScript 未定义变量检查通过。用微信选项处理函数把普通及 700 字释义的首答和订正编号交给 A 组判分，看词和听音的新旧题共八组通过。尚未真机或生产验收。
+- 获授权后先部署匹配的后端和网页，确认新旧题均返回选项、长释义提交与订正成功、“忘了”能恢复，并用仅发普通订正标记的旧客户端复核不会弹出新的输入框。再从微信固定目录重新编译、真机核验，获授权后上传、提审、发布。**小程序先于后端发布会造成旧复习题缺选项或旧题编号误判。**
 - 尚无生产切换时间。实际发布时分别记录后端上线和微信正式发布的北京时间，跨版本分析时分开看已识别的点选和旧版文字记录。进行中的任务可能跨越两种答题方式。
 
-## B 组 · 微信固定目录的本次增量
+## B 组 · 微信固定目录的三轮累计差异
 
 ```diff
 --- a/miniprogram/pages/student/vocabulary-learning/index.js
 +++ b/miniprogram/pages/student/vocabulary-learning/index.js
-@@ -3,10 +3,13 @@
+@@ -2,12 +2,15 @@
+ const { request } = require('../../../utils/request.js')
  const { pageLoadError } = require('../../../utils/page-load.js')
  const { createReliableAudioPlayer } = require('../../../utils/dictation-audio.js')
  const {
@@ -54,7 +68,9 @@
  } = require('../../../utils/vocabulary-interaction.js')
  const { normalizeAnswerFeedback } = require('../../../utils/vocabulary-feedback.js')
  const { createVocabularyPerformanceTracker } = require('../../../utils/vocabulary-performance.js')
-@@ -73,8 +76,9 @@
+ const {
+@@ -72,10 +75,11 @@
+         submittedAnswer: '',
          responseKind: 'answer',
          correctAnswer: '',
          answerFeedback: null,
@@ -64,7 +80,22 @@
          correctionInputValue: '',
          correctionPlaceholder: '请重新输入正确答案',
          correctionPrompt: '请重新输入正确答案',
-@@ -359,9 +363,9 @@
+         correctionHasInput: false,
+@@ -211,11 +215,11 @@
+         if (!this._learningDeadlineTimers) return
+         Array.from(this._learningDeadlineTimers).forEach((entry) => entry.cancel())
+     },
+
+     queueUrl() {
+-        return `/miniprogram/student/tasks/${this.data.taskId}/vocabulary-queue?supports_correction=1`
++        return `/miniprogram/student/tasks/${this.data.taskId}/vocabulary-queue?supports_correction=1&supports_forgot_correction=1`
+     },
+
+     fetchTaskAccess() {
+         const accessVersion = Number(this._learningAccessRequestVersion || 0) + 1
+         this._learningAccessRequestVersion = accessVersion
+@@ -358,11 +362,11 @@
+     applyQueue(queue) {
          const familiarity = Array.isArray(queue.familiarity) ? queue.familiarity : []
          const firstUnviewed = familiarity.findIndex((item) => !item.viewed)
          const displayIndex = firstUnviewed >= 0 ? firstUnviewed : Math.max(0, familiarity.length - 1)
@@ -75,7 +106,9 @@
              ? buildMeaningChoiceOptions(question, familiarity)
              : []
          const isFinished = !!queue.completed
-@@ -376,8 +380,11 @@
+         const isLastFamiliarity = queue.phase === 'familiarity'
+@@ -375,10 +379,13 @@
+             : baseProgressTotal
          const groupPosition = queue.phase === 'familiarity'
              ? displayIndex + 1
              : Math.min(baseProgressCompleted + 1, Math.max(1, baseProgressTotal))
@@ -87,7 +120,9 @@
              ? normalizeAnswerFeedback({}, this.feedbackFallback(question))
              : null
          if (this._learningTrace) {
-@@ -418,19 +425,21 @@
+             this._learningTrace.setMetric('returned_words', familiarity.length)
+@@ -417,21 +424,23 @@
+             familiarityConfirming: false,
              familiarityEntering: false,
              currentQuestion: question,
              answerRenderEpoch: Number(this.data.answerRenderEpoch || 0) + 1,
@@ -112,7 +147,9 @@
                  ? safeAnswerDisplay(question.revealed_answer, this.answerOptions(question), '暂无法显示正确答案')
                  : '',
              answerFeedback: fallbackFeedback,
-@@ -679,9 +688,9 @@
+             correctionRequired,
+@@ -678,11 +687,11 @@
+
      answerValue() {
          const question = this.data.currentQuestion || {}
          if (question.mode === 'context_choice') return this.data.selectedOption
@@ -123,7 +160,9 @@
          return String(this.data.inputValue || '').trim()
      },
 
-@@ -697,17 +706,16 @@
+     feedbackFallback(question) {
+@@ -696,19 +705,18 @@
+         const snapshot = question && question.question
          return snapshot && Array.isArray(snapshot.options) ? snapshot.options : []
      },
 
@@ -144,7 +183,9 @@
              const target = String(prompt && prompt.target_word || '').trim()
              return target ? `请重新输入目标词“${target}”` : '请重新输入目标词'
          }
-@@ -768,9 +776,9 @@
+         return this.correctionPlaceholder(question)
+@@ -767,11 +775,11 @@
+                 this.setData({ submitting: false })
                  wx.showToast({ title: '本题已保存，先完成今日复习', icon: 'none' })
                  this.redirectToReview()
                  return true
@@ -155,7 +196,36 @@
              } else {
                  this.applyLearningAnswerResult(pending.question, saved, pending.answer)
              }
-@@ -867,9 +875,21 @@
+             wx.showToast({
+@@ -833,10 +841,11 @@
+             dimension: question.dimension,
+             answer,
+             attempt_id: attemptId,
+             retry,
+             supports_correction: true,
++            supports_forgot_correction: true,
+             input_mode: 'native'
+         }
+         if (responseKind === 'forgot') postData.response_kind = 'forgot'
+         this.setData({ submitting: true })
+         return this.requestWithDeadline(() => request('/dictation/submit', {
+@@ -848,10 +857,14 @@
+             if (!res || !res.ok) throw (res || new Error('vocabulary_group_answer_failed'))
+             this.applyLearningAnswerResult(question, res, answer)
+         }).catch((err) => {
+             if (err && err.pageUnloaded) return
+             console.warn('submit vocabulary group answer failed', err)
++            if (err && err.error === 'question_not_current' && err.state && err.state.current_question) {
++                wx.showToast({ title: '题目已更新，请重新选择', icon: 'none' })
++                return this.fetchQueue()
++            }
+             if (shouldRecoverLearningAnswer(err)) return this.recoverLearningAnswer(pending, true)
+             if (!this.handleMutationError(err)) wx.showToast({ title: '提交失败，请重试', icon: 'none' })
+         }).finally(() => {
+             if (this.isLearningPageActive()) this.setData({ submitting: false })
+         })
+@@ -866,11 +879,23 @@
+         if (!matchesAnswerEvent(event, question, 'learningQuestionId',
              question.learning_question_id, this.data.answerRenderEpoch)) return
          return this.fetchQueue()
      },
@@ -177,7 +247,9 @@
          const value = (e && e.detail && e.detail.value) || ''
          this.setData({
              correctionInputValue: value,
-@@ -885,15 +905,18 @@
+             correctionHasInput: String(value).trim().length > 0
+@@ -884,17 +909,21 @@
+             || !this.data.correctionRequired
              || this.data.correctionSubmitting
              || !question.learning_question_id
          ) return
@@ -193,13 +265,16 @@
          }
          const correctionNumber = Number(question.correction_count || this.data.correctionCount || 0) + 1
 -        const attemptId = `vocabulary-group-correction:${this.data.taskId}:${question.learning_question_id}:${correctionNumber}`
-+        const phase = this.data.phase === 'retry' ? 'retry:' : ''
++        const slot = question.correction_phase || (question.remediation_kind ? 'first' : this.data.phase)
++        const phase = slot === 'retry' ? 'retry:' : ''
 +        const attemptId = `vocabulary-group-correction:${this.data.taskId}:${question.learning_question_id}:${phase}${correctionNumber}`
          this.setData({ correctionSubmitting: true })
          this.requestWithDeadline(() => request(`/miniprogram/student/tasks/${this.data.taskId}/vocabulary-learning/correction`, {
              method: 'POST',
              timeout: LEARNING_MUTATION_TIMEOUT_MS,
-@@ -962,8 +985,9 @@
+             data: this.correctionRequestData(question, answer, attemptId)
+@@ -961,10 +990,11 @@
+             !this.data.showResult
              || this.data.isCorrect
              || this.data.responseKind === 'forgot'
              || this.data.appealSubmitting
@@ -209,9 +284,11 @@
              || !question.word_id
              || !answer
          ) return
+         wx.showModal({
 --- a/miniprogram/pages/student/vocabulary-learning/index.wxml
 +++ b/miniprogram/pages/student/vocabulary-learning/index.wxml
-@@ -101,9 +101,9 @@
+@@ -100,11 +100,11 @@
+     <block wx:elif="{{currentQuestion}}">
        <view class="card question-card">
          <text class="question-kind">{{phaseLabel}}</text>
          <block wx:if="{{currentQuestion.mode === 'en_to_zh'}}">
@@ -222,7 +299,9 @@
          <block wx:elif="{{currentQuestion.mode === 'zh_to_en'}}">
            <text class="prompt-meaning">{{currentQuestion.question.prompt.meaning}}</text>
            <text class="mode-copy">看中文 · 写英文表达</text>
-@@ -116,15 +116,8 @@
+         </block>
+@@ -115,17 +115,10 @@
+             </button>
              <text class="audio-label">{{audioButtonLabel}}</text>
            </view>
            <text class="mode-copy">{{currentQuestion.question.answer_type === 'numeric' ? (currentQuestion.question.prompt.instruction || '听音 · 输入数字、日期或号码') : (currentQuestion.mode === 'audio_to_en' ? '听音 · 拼写英文表达' : '听音 · 选择中文释义')}}</text>
@@ -238,7 +317,9 @@
          <block wx:elif="{{currentQuestion.mode === 'context_choice'}}">
            <text class="prompt-copy">{{currentQuestion.question.prompt.instruction}}</text>
            <text class="target-word" wx:if="{{currentQuestion.question.prompt.target_word}}">目标词：{{currentQuestion.question.prompt.target_word}}</text>
-@@ -145,8 +138,15 @@
+           <text class="sentence" wx:if="{{currentQuestion.question.prompt.sentence}}">{{currentQuestion.question.prompt.sentence}}</text>
+@@ -144,10 +137,17 @@
+             <text class="translation-label">{{currentQuestion.question.prompt.translation_label || '中文提示'}}</text>
              <text class="translation">{{currentQuestion.question.prompt.translation}}</text>
            </view>
          </block>
@@ -254,7 +335,9 @@
                 class="answer-input" value="{{inputValue}}" bindinput="onInput"
                 bindconfirm="submitAnswer" data-learning-question-id="{{currentQuestion.learning_question_id}}"
                 data-question-id="{{currentQuestion.question_id}}" data-render-epoch="{{answerRenderEpoch}}"
-@@ -159,17 +159,24 @@
+                confirm-type="done" placeholder="{{currentQuestion.question.answer_type === 'numeric' ? '输入听到的答案，保留必要符号' : '输入答案'}}"
+@@ -158,19 +158,26 @@
+             <image wx:else class="result-icon" src="/images/icons/vocabulary-xmark-outline.svg" mode="aspectFit" />
              <text>{{responseKind === 'forgot' ? '已记为未掌握' : (isCorrect ? '答对了' : (phase === 'retry' ? '仍需巩固' : '首答需要加强'))}}</text>
            </view>
            <text class="result-line">你的答案：{{submittedAnswer}}</text>
@@ -282,7 +365,9 @@
                   confirm-type="done" placeholder="{{correctionPrompt}}"
                   placeholder-style="color: #9AA3AE;" />
            <button class="primary-btn correction-btn {{correctionSubmitting ? 'is-loading' : ''}}" bindtap="submitCorrection"
-@@ -180,9 +187,9 @@
+                   disabled="{{correctionSubmitting || !correctionHasInput}}">
+@@ -179,11 +186,11 @@
+         </view>
          <view wx:if="{{showResult && correctionCompleted}}" class="correction-done">
            {{correctionExhausted ? '纠正次数已达上限，已标记为待后续复习。' : '正确纠正已记录，不计入正式题；后续会按间隔再次检查。'}}
          </view>
@@ -293,7 +378,9 @@
            bindtap="submitAnswerAppeal"
            disabled="{{appealSubmitting || appealSubmitted}}"
          >
-@@ -205,13 +212,13 @@
+           {{appealSubmitting ? '提交中…' : (appealSubmitted ? '已提交人工审核' : '判分有疑问？申诉')}}
+@@ -204,15 +211,15 @@
+                 data-learning-question-id="{{currentQuestion.learning_question_id}}" data-question-id="{{currentQuestion.question_id}}"
                  data-render-epoch="{{answerRenderEpoch}}" disabled="{{submitting || finishing || correctionSubmitting}}">
            {{submitting ? '保存中…' : '提交答案'}}
          </button>
@@ -309,9 +396,11 @@
        <text class="hint" wx:if="{{phase === 'retry'}}">错题至少完成一次纠正性重试；再次答错也不会无限循环。</text>
      </block>
    </block>
+
 --- a/miniprogram/pages/student/vocabulary-review/index.js
 +++ b/miniprogram/pages/student/vocabulary-review/index.js
-@@ -11,10 +11,13 @@
+@@ -10,12 +10,15 @@
+     findReviewItem,
      mergeAnswerResult
  } = require('../../../utils/vocabulary-review-submit.js')
  const {
@@ -326,7 +415,9 @@
  } = require('../../../utils/vocabulary-interaction.js')
  const { normalizeAnswerFeedback } = require('../../../utils/vocabulary-feedback.js')
  const { createVocabularyPerformanceTracker } = require('../../../utils/vocabulary-performance.js')
-@@ -65,8 +68,10 @@
+ const { normalizeReviewQueue } = require('../../../utils/vocabulary-review-normalize.js')
+@@ -64,10 +67,12 @@
+         correctAnswer: '',
          submittedAnswer: '',
          responseKind: 'answer',
          answerFeedback: null,
@@ -337,7 +428,35 @@
          correctionInputValue: '',
          correctionPlaceholder: '请重新输入正确答案',
          correctionPrompt: '请重新输入正确答案',
-@@ -345,8 +350,9 @@
+         correctionHasInput: false,
+@@ -229,11 +234,11 @@
+     resumePendingSettlement(marker) {
+         const token = encodeURIComponent(marker.sessionToken)
+         const url = `/miniprogram/student/vocabulary-review/sessions/${marker.sessionId}?session_token=${token}`
+         this.setData({ loading: true, loadError: '', conflictingReviewMode: '' })
+         return this.requestWithDeadline(
+-            () => request(url, { timeout: REVIEW_LOAD_TIMEOUT_MS }),
++            () => request(url, { timeout: REVIEW_LOAD_TIMEOUT_MS, data: { supports_forgot_correction: 1 } }),
+             REVIEW_LOAD_TIMEOUT_MS,
+             'review_pending_settlement'
+         ).then((res) => {
+             if (!this.isReviewPageActive()) return
+             if (!res || !res.ok || String(res.session_id) !== String(marker.sessionId)) {
+@@ -297,11 +302,11 @@
+     fetchSession() {
+         this.setData({ loading: true, loadError: '', conflictingReviewMode: '' })
+         const url = `/miniprogram/student/vocabulary-review/today${this.sessionQuery()}`
+         if (this._reviewTrace) this._reviewTrace.mark('request_start', { endpoint: 'today' })
+         return this.requestWithDeadline(
+-            () => request(url, { timeout: REVIEW_LOAD_TIMEOUT_MS }),
++            () => request(url, { timeout: REVIEW_LOAD_TIMEOUT_MS, data: { supports_forgot_correction: 1 } }),
+             REVIEW_LOAD_TIMEOUT_MS,
+             'review_load'
+         )
+             .then((res) => {
+                 if (!this.isReviewPageActive()) return
+@@ -344,10 +349,11 @@
+                     })
                  }
                  this.setData({
                      loading: false,
@@ -347,7 +466,9 @@
                      sessionToken: res.session_token || '',
                      queueToken: res.queue_token || '',
                      supportsForgotResponse: res.supports_forgot_response === true,
-@@ -390,9 +396,9 @@
+                     totalCount: items.length,
+@@ -389,11 +395,11 @@
+         options = options || {}
          const item = this.queueItemAt(index)
          if (!item) return
          const answered = !!item.first_attempt_id
@@ -358,7 +479,9 @@
              ? buildMeaningChoiceOptions(item, [])
              : []
          const answerFeedback = answered
-@@ -407,8 +413,10 @@
+             ? normalizeAnswerFeedback({ answer_feedback: item.answer_feedback })
+@@ -406,10 +412,12 @@
+             stageLabel: `阶段 ${Number(item.stage || 0) + 1}`,
              inputValue: answered && item.first_answer ? item.first_answer : (options.inputValue || ''),
              selectedOption: answered ? (item.revealed_answer_option_id || '') : (options.selectedOption || ''),
              meaningOptions,
@@ -369,7 +492,9 @@
              showResult: answered,
              isCorrect: !!item.first_is_correct,
              correctAnswer: answered
-@@ -419,9 +427,9 @@
+                 ? safeAnswerDisplay(item.revealed_answer_option_id || item.revealed_answer, answerOptions, '暂无法显示正确答案')
+@@ -418,11 +426,11 @@
+                 ? (isForgotResponse(item) ? '忘了' : safeAnswerDisplay(item.first_answer, answerOptions))
                  : '',
              responseKind: isForgotResponse(item) ? 'forgot' : 'answer',
              answerFeedback,
@@ -380,7 +505,9 @@
              correctionPlaceholder: this.correctionPlaceholder(item),
              correctionPrompt: this.correctionPrompt(item),
              correctionHasInput: false,
-@@ -459,17 +467,16 @@
+             correctionSubmitting: false,
+@@ -458,19 +466,18 @@
+         const snapshot = item && item.question
          return snapshot && Array.isArray(snapshot.options) ? snapshot.options : []
      },
 
@@ -401,7 +528,9 @@
              const target = String(prompt && prompt.target_word || '').trim()
              return target ? `请重新输入目标词“${target}”` : '请重新输入目标词'
          }
-@@ -550,9 +557,21 @@
+         return this.correctionPlaceholder(item)
+@@ -549,11 +556,23 @@
+             item.review_item_id, this.data.answerRenderEpoch)) return
          const optionId = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id
          if (optionId) this.setData({ selectedOption: String(optionId) })
      },
@@ -423,7 +552,9 @@
          const value = (e && e.detail && e.detail.value) || ''
          this.setData({
              correctionInputValue: value,
-@@ -563,9 +582,9 @@
+             correctionHasInput: String(value).trim().length > 0
+@@ -562,11 +581,11 @@
+
      answerValue() {
          const item = this.data.currentItem || {}
          if (item.mode === 'context_choice') return this.data.selectedOption
@@ -434,7 +565,9 @@
          return String(this.data.inputValue || '').trim()
      },
 
-@@ -597,9 +616,9 @@
+     correctionValue() {
+@@ -596,11 +615,11 @@
+                 this.answerOptions(updatedItem),
                  '暂无法显示正确答案'
              ),
              answerFeedback,
@@ -445,7 +578,47 @@
              correctionCount: Number(updatedItem.correction_count || 0),
              correctionMaxAttempts: Number(updatedItem.correction_max_attempts || 2),
              correctionExhausted: !!updatedItem.correction_exhausted
-@@ -879,13 +898,15 @@
+         })
+@@ -652,11 +671,11 @@
+                     Number(this.reviewRecoveryRequestTimeoutMs) || REVIEW_RECOVERY_REQUEST_TIMEOUT_MS,
+                     remainingMs
+                 )
+             )
+             return this.requestWithDeadline(
+-                () => request(url, { timeout: requestTimeoutMs }),
++                () => request(url, { timeout: requestTimeoutMs, data: { supports_forgot_correction: 1 } }),
+                 remainingMs,
+                 'review_recovery'
+             )
+         }
+         if (this.data.sessionId && this.data.sessionToken) {
+@@ -759,11 +778,11 @@
+                 ? correctedReviewItem(snapshotItems, pending.reviewItemId, pending.attemptId)
+                 : answeredReviewItem(snapshotItems, pending.reviewItemId)
+             this.applySessionSnapshot(
+                 res,
+                 pending.reviewItemId,
+-                recoveredItem && !savedItem ? {
++                recoveredItem && !savedItem && failure.code !== 'review_question_changed' ? {
+                     inputValue: pending.answer,
+                     selectedOption: pending.selectedOption
+                 } : {}
+             )
+             if (savedItem) {
+@@ -855,10 +874,11 @@
+             sense_id: item.sense_id,
+             dimension: item.dimension,
+             answer,
+             attempt_id: attemptId,
+             supports_correction: true,
++            supports_forgot_correction: true,
+             input_mode: 'native'
+         }
+         if (responseKind === 'forgot') postData.response_kind = 'forgot'
+         return this.requestWithDeadline(() => request(answerRequestUrl, {
+             method: 'POST',
+@@ -878,15 +898,17 @@
+
      submitCorrection() {
          const item = this.data.currentItem
          if (!item || !this.data.correctionRequired || this.data.correctionSubmitting) return
@@ -464,7 +637,9 @@
          const attemptId = buildReviewCorrectionAttemptId(
              this.data.sessionId,
              item.review_item_id,
-@@ -924,8 +945,9 @@
+             correctionNumber
+@@ -923,10 +945,11 @@
+             const updatedItem = Object.assign({}, item, {
                  correction_required: !!res.correction_required,
                  correction_attempt_id: res.correction_attempt_id || attemptId,
                  correction_is_correct: res.correction_is_correct,
@@ -474,7 +649,22 @@
                  correction_max_attempts: Number(res.correction_max_attempts || 2),
                  correction_retry_allowed: !!res.correction_retry_allowed,
                  correction_exhausted: !!res.correction_exhausted,
-@@ -1006,15 +1028,42 @@
+                 deferred_to_review: !!res.deferred_to_review
+@@ -984,11 +1007,11 @@
+         const token = encodeURIComponent(this.data.sessionToken)
+         // Recover this frozen batch only. A failed GET must not claim a new
+         // batch through /today or silently treat this one as completed.
+         return this.requestWithDeadline(() => request(
+             `/miniprogram/student/vocabulary-review/sessions/${sessionId}?session_token=${token}`,
+-            { timeout: REVIEW_RECOVERY_REQUEST_TIMEOUT_MS }
++            { timeout: REVIEW_RECOVERY_REQUEST_TIMEOUT_MS, data: { supports_forgot_correction: 1 } }
+         ), REVIEW_RECOVERY_DEADLINE_MS, 'review_settlement_recovery').then((res) => {
+             if (!this.isReviewPageActive()) return
+             if (!res || !res.ok || String(res.session_id) !== String(sessionId)) {
+                 throw new Error('review_settlement_recovery_failed')
+             }
+@@ -1005,27 +1028,55 @@
+             if (!this.isReviewPageActive() || (err && err.pageUnloaded)) return
              wx.showToast({ title: '复习进度同步失败，请重试', icon: 'none' })
          })
      },
@@ -517,9 +707,22 @@
          this.savePendingSettlement()
          this.setData({ settling: true })
          return this.requestWithDeadline(() => request(`/miniprogram/student/vocabulary-review/sessions/${this.data.sessionId}/settle`, {
+             method: 'POST',
+             timeout: REVIEW_SUBMIT_TIMEOUT_MS,
+             data: {
+                 session_token: this.data.sessionToken,
+                 queue_token: this.data.queueToken,
+                 supports_correction: true,
++                supports_forgot_correction: true,
+                 skipped_items: this._reviewSkippedItems || [],
+                 duration_seconds: 0
+             }
+         }), REVIEW_SUBMIT_TIMEOUT_MS, 'review_settle').then((res) => {
+             if (!this.isReviewPageActive()) return
 --- a/miniprogram/pages/student/vocabulary-review/index.wxml
 +++ b/miniprogram/pages/student/vocabulary-review/index.wxml
-@@ -24,8 +24,18 @@
+@@ -23,10 +23,20 @@
+     <text class="empty-desc">{{reviewPolicyEnabled ? (remainingDueCount > 0 ? '部分题目暂时无法使用，请继续加载其余题目。' : '可以返回首页继续学习。自选巩固不会阻止新任务。') : '到期词会自动进入这里；老师任务不会被复习词占用。'}}</text>
      <button class="primary-btn" wx:if="{{reviewPolicyEnabled && remainingDueCount > 0}}" bindtap="retry">继续加载</button>
      <button class="primary-btn" bindtap="exitPage">返回</button>
    </view>
@@ -538,7 +741,9 @@
      <view class="header">
        <view class="header-copy">
          <text class="header-kicker">{{reviewPolicyEnabled ? (reviewMode === 'maintenance' ? '自选巩固' : '今日必做') : '今日复习'}}</text>
-@@ -49,9 +59,9 @@
+         <text class="header-title">{{reviewPolicyEnabled ? (reviewMode === 'maintenance' ? '轻量巩固，不影响新任务' : '错词复测与记忆抽查') : '今日词汇复习'}}</text>
+@@ -48,11 +58,11 @@
+
      <view class="card" wx:if="{{currentItem}}">
        <text class="dimension">{{currentDimensionLabel}}</text>
        <block wx:if="{{currentItem.mode === 'en_to_zh'}}">
@@ -549,7 +754,9 @@
        <block wx:elif="{{currentItem.mode === 'zh_to_en'}}">
          <text class="prompt-meaning">{{currentItem.question.prompt.meaning}}</text>
          <text class="mode">看中文 · 写英文表达</text>
-@@ -64,17 +74,8 @@
+       </block>
+@@ -63,19 +73,10 @@
+           </button>
            <text class="audio-label">{{audioButtonLabel}}</text>
          </view>
          <text class="mode">{{currentItem.question.answer_type === 'numeric' ? (currentItem.question.prompt.instruction || '听音 · 输入数字、日期或号码') : (currentItem.mode === 'audio_to_en' ? '听音 · 拼写英文表达' : '听音 · 选择中文释义')}}</text>
@@ -567,7 +774,9 @@
        <block wx:elif="{{currentItem.mode === 'context_choice'}}">
          <text class="prompt-text">{{currentItem.question.prompt.instruction}}</text>
          <text class="target-word" wx:if="{{currentItem.question.prompt.target_word}}">目标词：{{currentItem.question.prompt.target_word}}</text>
-@@ -97,8 +98,17 @@
+         <text class="sentence" wx:if="{{currentItem.question.prompt.sentence}}">{{currentItem.question.prompt.sentence}}</text>
+@@ -96,10 +97,19 @@
+           <text class="translation-label">{{currentItem.question.prompt.translation_label || '中文提示'}}</text>
            <text class="translation">{{currentItem.question.prompt.translation}}</text>
          </view>
        </block>
@@ -585,7 +794,9 @@
               class="answer-input" value="{{inputValue}}" bindinput="onInput"
               bindconfirm="submitAnswer" data-review-item-id="{{currentItem.review_item_id}}"
               data-question-id="{{currentItem.question_id}}" data-render-epoch="{{answerRenderEpoch}}"
-@@ -111,16 +121,25 @@
+              confirm-type="done" placeholder="{{currentItem.question.answer_type === 'numeric' ? '输入听到的答案，保留必要符号' : '输入答案'}}"
+@@ -110,18 +120,27 @@
+           <image wx:else class="result-icon" src="/images/icons/vocabulary-xmark-outline.svg" mode="aspectFit" />
            <text>{{responseKind === 'forgot' ? '已记为未掌握' : (isCorrect ? '答对了' : '需要加强')}}</text>
          </view>
          <text class="submitted">你的答案：{{submittedAnswer}}</text>
@@ -614,7 +825,9 @@
                 confirm-type="done" placeholder="{{correctionPrompt}}"
                 placeholder-style="color: #9AA3AE;" />
          <button class="primary-btn correction-btn {{correctionSubmitting ? 'is-loading' : ''}}" bindtap="submitCorrection"
-@@ -148,13 +167,13 @@
+                 disabled="{{correctionSubmitting || !correctionHasInput}}">
+@@ -147,15 +166,15 @@
+               data-review-item-id="{{currentItem.review_item_id}}" data-question-id="{{currentItem.question_id}}"
                data-render-epoch="{{answerRenderEpoch}}" disabled="{{submitting || settling || correctionSubmitting}}">
          {{submitting ? '保存中…' : '提交答案'}}
        </button>
@@ -630,9 +843,11 @@
      </view>
    </block>
 
+   <view class="summary" wx:elif="{{finished}}">
 --- a/miniprogram/utils/vocabulary-interaction.js
 +++ b/miniprogram/utils/vocabulary-interaction.js
-@@ -9,8 +9,32 @@
+@@ -8,10 +8,34 @@
+     for (let index = 0; index < source.length; index += 1) {
          hash ^= source.charCodeAt(index)
          hash = Math.imul(hash, 16777619)
      }
@@ -665,7 +880,9 @@
 
  function buildMeaningChoiceOptions(question, familiarity) {
      question = question || {}
-@@ -47,11 +71,16 @@
+     const snapshot = question.question || {}
+@@ -46,13 +70,18 @@
+             .sort((left, right) => stableHash(`${seed}|pick|${left.label}`) - stableHash(`${seed}|pick|${right.label}`))
              .slice(0, 3)
          return [targetOption, ...distractors]
              .sort((left, right) => stableHash(`${seed}|order|${left.label}`) - stableHash(`${seed}|order|${right.label}`))
@@ -683,7 +900,9 @@
 
  function selectedOptionLabel(options, selectedId) {
      const selected = (Array.isArray(options) ? options : []).find(
-@@ -146,8 +175,12 @@
+         (option) => String(option && option.id) === String(selectedId || '')
+@@ -145,9 +174,13 @@
+
  module.exports = {
      SAFE_UNRESOLVED_OPTION,
      buildMeaningChoiceOptions,
@@ -698,7 +917,8 @@
  }
 --- a/miniprogram/utils/vocabulary-review-normalize.js
 +++ b/miniprogram/utils/vocabulary-review-normalize.js
-@@ -27,16 +27,17 @@
+@@ -26,18 +26,19 @@
+     if (typeof value === 'number') return Number.isFinite(value) ? value : null
      const result = clean(value, max)
      return result || null
  }
@@ -718,7 +938,9 @@
          seenIds.add(id)
          seenLabels.add(label)
          result.push({ id, label })
-@@ -82,9 +83,9 @@
+         return result
+@@ -81,11 +82,11 @@
+     if (promptText.some((value) => typeof value === 'string' && value.length > MAX_TEXT_LENGTH)) {
          return { item: null, reason: 'long_text' }
      }
      const safeQuestion = Object.assign({}, question, {
@@ -729,7 +951,9 @@
      })
      if (mode === 'context_fill' && !clean(prompt.sentence, MAX_TEXT_LENGTH)) {
          return { item: null, reason: 'missing_context' }
-@@ -102,9 +103,9 @@
+     }
+@@ -101,11 +102,11 @@
+         return { item: null, reason: 'missing_meaning_prompt' }
      }
      if (mode === 'zh_to_en' && !clean(prompt.meaning, MAX_TEXT_LENGTH)) {
          return { item: null, reason: 'missing_meaning_prompt' }
@@ -740,9 +964,11 @@
      }
      if ((mode === 'audio_to_en' || mode === 'audio_to_zh')
          && !clean(prompt.audio_url || prompt.audio_tts_url || raw.audio_url || raw.audio_tts_url, MAX_TEXT_LENGTH)) {
+         return { item: null, reason: 'missing_audio' }
 --- a/tests/test_miniprogram_vocabulary_learning.py
 +++ b/tests/test_miniprogram_vocabulary_learning.py
-@@ -74,8 +74,10 @@
+@@ -73,10 +73,12 @@
+     def test_listening_meaning_uses_choices_and_reliable_audio(self):
          learning_markup = self.read("miniprogram/pages/student/vocabulary-learning/index.wxml")
          review_markup = self.read("miniprogram/pages/student/vocabulary-review/index.wxml")
          for markup in (learning_markup, review_markup):
@@ -753,7 +979,9 @@
              self.assertIn('class="play-icon"', markup)
              self.assertNotIn("▶ 播放发音", markup)
          for page in ("vocabulary-learning", "vocabulary-review"):
-@@ -214,24 +216,26 @@
+             script = self.read(f"miniprogram/pages/student/{page}/index.js")
+@@ -213,26 +215,28 @@
+             self.assertIn(field, script)
          self.assertIn("vocabulary-learning/correction", script)
          self.assertIn("立即纠正（不计正式题）", markup)
          self.assertIn("先完成纠正", markup)
@@ -784,7 +1012,9 @@
              self.assertIn("height: 96rpx", styles)
              self.assertIn("min-height: 96rpx", styles)
              self.assertIn("flex-shrink: 0", styles)
-@@ -447,9 +451,10 @@
+
+@@ -446,22 +450,23 @@
+     def test_wrong_v2_answer_can_be_appealed_for_teacher_review(self):
          markup = self.read("miniprogram/pages/student/vocabulary-learning/index.wxml")
          script = self.read("miniprogram/pages/student/vocabulary-learning/index.js")
          styles = self.read("miniprogram/pages/student/vocabulary-learning/index.wxss")
@@ -796,7 +1026,8 @@
          self.assertIn("判分有疑问？申诉", markup)
          self.assertIn('bindtap="submitAnswerAppeal"', markup)
          self.assertIn("submitAnswerAppeal()", script)
-@@ -458,9 +463,9 @@
+         self.assertIn("request('/dictation/appeals'", script)
+         for field in ("word_id", "task_id", "answer", "mode"):
              self.assertIn(field, script[script.index("submitAnswerAppeal()") :])
          self.assertIn("appealSubmitting: false", script)
          self.assertIn("appealSubmitted: false", script)
@@ -807,9 +1038,11 @@
 
 
  if __name__ == "__main__":
+     unittest.main()
 --- a/tests/test_vocabulary_error_policy_client.js
 +++ b/tests/test_vocabulary_error_policy_client.js
-@@ -125,12 +125,20 @@
+@@ -124,14 +124,22 @@
+     assert.match(page.data.loadError, /加载失败/)
      page.resumeOtherReview()
      assert.equal(calls.requests.length, 1)
  })
@@ -831,9 +1064,24 @@
      ])
      assert.equal(result.items.length, 2)
  })
+
 --- a/tests/test_vocabulary_forgot_client.js
 +++ b/tests/test_vocabulary_forgot_client.js
-@@ -1017,4 +1017,71 @@
+@@ -163,10 +163,12 @@
+     page.submitForgot()
+     await Promise.resolve()
+     assert.equal(requests.length, 1)
+     assert.equal(requests[0].data.answer, '')
+     assert.equal(requests[0].data.response_kind, 'forgot')
++    assert.equal(requests[0].data.supports_correction, true)
++    assert.equal(requests[0].data.supports_forgot_correction, true)
+     assert.equal(requests[0].data.attempt_id, 'vocabulary-group:42:first:11')
+     pendingPost.success({ statusCode: 200, data: {
+         ok: true, response_kind: 'forgot', first_response_kind: 'forgot', is_correct: false, revealed_answer: 'analyze'
+     } })
+     await saving
+@@ -1016,5 +1018,121 @@
+         const nextButton = source.match(/<button\b[^>]*class="[^"]*next-question-btn[^"]*"[^>]*>/)[0]
          assert.ok(nextButton.includes('data-question-id='))
          assert.ok(nextButton.includes('data-render-epoch='))
      }
@@ -857,6 +1105,8 @@
 +        is_correct: false, revealed_answer: label, correction_required: true
 +    }))
 +    await page.submitForgot()
++    assert.equal(requests[0].data.supports_correction, true)
++    assert.equal(requests[0].data.supports_forgot_correction, true)
 +    assert.equal(page.data.correctionRequired, true)
 +    await page.nextItem(event)
 +    assert.equal(requests.length, 1)
@@ -878,6 +1128,7 @@
 +    assert.equal(requests.length, 2)
 +    handlers.push(success({ ok: true, status: 'settled', total_count: 1, correct_count: 0, accuracy: 0 }))
 +    await page.advanceRecall(tap())
++    assert.equal(requests[2].data.supports_forgot_correction, true)
 +    assert.equal(page.data.finished, true)
 +    assert.equal(requests.length, 3)
 +    assert.equal(page.data.result.correct_count, 0)
@@ -905,9 +1156,69 @@
 +    assert.equal(requests[0].data.answer, id)
 +    assert.equal(requests[0].data.attempt_id, 'vocabulary-group-correction:42:11:retry:1')
 +})
++
++test('reopening an unsettled batch preserves recall cue and hidden answer through normalization', async () => {
++    reset()
++    const page = pageFor('review')
++    const raw = reviewItem(1, {
++        first_attempt_id: 'first', first_response_kind: 'forgot', first_is_correct: false,
++        correction_count: 1, correction_is_correct: true, correction_required: false,
++        recall_cue: '分析', revealed_answer: 'analyze'
++    })
++    handlers.push(success({ ok: true, status: 'active', session_id: 7, session_token: 's',
++        queue_token: 'q', items: [raw], supports_forgot_response: true }))
++    await page.fetchSession()
++    assert.equal(requests[0].data.supports_forgot_correction, 1)
++    assert.equal(page.data.recallCard.cue, '分析')
++    assert.equal(page.data.recallCard.answer, '')
++    const tap = () => ({ currentTarget: { dataset: { key: page.data.recallCard.key } } })
++    page.advanceRecall(tap())
++    assert.equal(page.data.recallCard.answer, 'analyze')
++    assert.equal(requests.length, 1)
++    handlers.push(success({ ok: true, status: 'settled', total_count: 1, correct_count: 0, accuracy: 0 }))
++    await page.advanceRecall(tap())
++    assert.equal(page.data.finished, true)
++    assert.equal(requests.length, 2)
++})
++
++test('learning stale option reloads available options and clears the old selection', async () => {
++    reset()
++    const page = pageFor('learning')
++    const old = learningQuestion(11, 'en_to_zh')
++    const next = learningQuestion(11, 'en_to_zh')
++    const id = 'meaning_0123456789abcdef'
++    old.question.options = [{ id, label: '旧项' }]
++    next.question.options = [{ id: 'meaning_fedcba9876543210', label: '新项' }]
++    page.applyQueue(learningQueue(old))
++    page.setData({ selectedOption: id })
++    handlers.push(options => options.success({ statusCode: 409, data: {
++        error: 'question_not_current', state: learningQueue(next)
++    } }))
++    handlers.push(success(learningQueue(next)))
++    await page.submitAnswer()
++    assert.equal(requests.length, 2)
++    assert.match(requests[1].url, /supports_forgot_correction=1/)
++    assert.equal(page.data.selectedOption, '')
++    assert.equal(page.data.showResult, false)
++    assert.equal(page.data.meaningOptions[0].label, '新项')
++})
 --- a/tests/test_vocabulary_learning_client.js
 +++ b/tests/test_vocabulary_learning_client.js
-@@ -362,10 +362,10 @@
+@@ -200,11 +200,11 @@
+     assert.strictEqual(page.data.correctionInputValue, '', 'success must clear correction input')
+     assert.strictEqual(page.data.queueToken, 'queue-after-correction')
+
+     handlers.push((options) => {
+         assert.strictEqual(options.method || 'GET', 'GET')
+-        assert.strictEqual(options.url, 'https://studytracker.test/api/miniprogram/student/tasks/42/vocabulary-queue?supports_correction=1')
++        assert.strictEqual(options.url, 'https://studytracker.test/api/miniprogram/student/tasks/42/vocabulary-queue?supports_correction=1&supports_forgot_correction=1')
+         options.success({
+             statusCode: 200,
+             data: makeFamiliarityQueue(familiarityWords(1, true), 1, 1)
+         })
+     })
+@@ -361,12 +361,12 @@
+     pendingWords[2].viewed = false
      page.applyQueue(makeFamiliarityQueue(pendingWords, 2, 2))
      assert.strictEqual(page.data.familiarityIndex, 1, 're-entry resumes at the first unviewed word')
      assert.strictEqual(page.data.isLastFamiliarity, false)
@@ -920,7 +1231,9 @@
          page.correctionPrompt({
              mode: 'context_choice',
              question: { prompt: { target_word: 'rotate' } }
-@@ -571,10 +571,51 @@
+         }),
+@@ -570,12 +570,53 @@
+     ]) {
          assert.strictEqual(page.data[key], false, `${key} must unlock when the task expires`)
      }
  }
@@ -972,9 +1285,11 @@
      await testCorrectionNetworkFailureRetainsInputAndRetries()
      await testCorrectionDeadlineSyncThrowAndUnloadLateCallback()
      await testLastWordConfirmationAndSingleEntry()
+     testReturnToLastWordAndQueueResumeDoNotAutoEnter()
 --- a/tests/test_vocabulary_review_submit.js
 +++ b/tests/test_vocabulary_review_submit.js
-@@ -340,8 +340,43 @@
+@@ -339,10 +339,45 @@
+         options.success({ statusCode: 200, data: sessionPayload(baseItem()) })
      })
      await returnPage.fetchSession()
  }
@@ -1018,7 +1333,9 @@
      resetHarness()
      const wrongItem = baseItem({
          first_attempt_id: 'first-wrong',
-@@ -503,8 +538,9 @@
+         first_is_correct: false,
+@@ -502,10 +537,11 @@
+     await testConflictRecoversFromServerSnapshot()
      await testUncertainAnswerDoesNotClaimAnotherSession()
      await testNeverSettlingPostWatchdogRecoversAndIgnoresLateSuccess()
      await testUnloadingPageCancelsPendingDeadline()
@@ -1028,6 +1345,7 @@
      await testContextChoiceCorrectionUsesDedicatedTextInput()
      await testSettlementSendsServerValidatedSkippedItems()
      console.log('vocabulary review submit recovery tests passed')
+ })().catch((error) => {
 ```
 
 ## 微信客户端相关函数
@@ -1241,5 +1559,71 @@ function matchesAnswerEvent(event, item, idKey, itemId, renderEpoch) {
     // Real buttons and keyboard confirm controls always carry this epoch.
     if (dataset.renderEpoch === undefined) return Number(renderEpoch) <= 1
     return String(dataset.renderEpoch) === String(renderEpoch)
+}
+```
+
+### B 组 · miniprogram/utils/vocabulary-review-normalize.js 的恢复逻辑
+
+恢复时先复制原对象，再覆盖下列字段。回想提示和供翻看的答案都随原对象保留。
+
+```javascript
+    const item = Object.assign({}, raw, {
+        review_item_id: reviewItemId,
+        queue_item_id: reviewItemId,
+        word_id: wordId,
+        sense_id: senseId,
+        question_id: questionId,
+        dimension,
+        mode,
+        question: safeQuestion,
+        first_answer: clean(raw.first_answer, 200),
+        correction_answer: clean(raw.correction_answer, 200)
+    })
+    return { item, reason: '' }
+}
+
+function skippedIdentity(raw) {
+    if (!raw || typeof raw !== 'object') return null
+    return identity(raw.review_item_id || raw.queue_item_id)
+}
+
+function normalizeReviewQueue(rawItems) {
+    const items = []
+    const reasons = {}
+    const skippedItems = []
+    const seen = new Set()
+    ;(Array.isArray(rawItems) ? rawItems : []).forEach((raw) => {
+        const rawId = skippedIdentity(raw)
+        const rawDimension = raw && typeof raw === 'object'
+            ? clean(raw.dimension, 64).toLowerCase()
+            : ''
+        const rawKey = rawId !== null && rawDimension ? `${rawId}|${rawDimension}` : ''
+        if (rawKey && seen.has(rawKey)) {
+            reasons.duplicate = Number(reasons.duplicate || 0) + 1
+            return
+        }
+        const result = normalizeReviewItem(raw)
+        if (!result.item) {
+            reasons[result.reason] = Number(reasons[result.reason] || 0) + 1
+            const reviewItemId = skippedIdentity(raw)
+            if (reviewItemId !== null) {
+                skippedItems.push({ review_item_id: reviewItemId, reason: result.reason })
+            }
+            return
+        }
+        const key = `${result.item.review_item_id}|${result.item.dimension}`
+        if (seen.has(key)) {
+            reasons.duplicate = Number(reasons.duplicate || 0) + 1
+            return
+        }
+        seen.add(key)
+        items.push(result.item)
+    })
+    return {
+        items,
+        skipped: Object.values(reasons).reduce((sum, value) => sum + value, 0),
+        reasons,
+        skipped_items: skippedItems
+    }
 }
 ```
