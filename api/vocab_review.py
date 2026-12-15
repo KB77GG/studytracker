@@ -404,7 +404,7 @@ def get_vocabulary_review_due_compat():
     try:
         result = claim_today_review(request.current_api_user)
         db.session.commit()
-        return jsonify(result)
+        return _review_for_client(result)
     except VocabularyAutonomousReviewError as error:
         db.session.rollback()
         return _autonomous_error_response(error)

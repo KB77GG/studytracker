@@ -1505,20 +1505,32 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
             self.assertTrue(saved["correction_required"])
             db.session.commit()
 
-        url = f"/api/miniprogram/student/vocabulary-review/sessions/{previous['session_id']}/continue"
+        def assert_snapshot(response, pending):
+            self.assertEqual(response.status_code, 200, response.get_json())
+            result = response.get_json()
+            self.assertEqual(result["session_id"], active["session_id"])
+            self.assertEqual(result["items"][0]["correction_required"], pending)
+            self.assertEqual(result["items"][0]["correction_retry_allowed"], pending)
+            answered = int(not pending)
+            self.assertEqual(result["answered_count"], answered)
+            self.assertEqual(result["remaining_count"], active["total_count"] - answered)
+
+        base = "/api/miniprogram/student/vocabulary-review"
+        url = f"{base}/sessions/{previous['session_id']}/continue"
         with patch("services.vocabulary_autonomous_review.utc_naive", return_value=self.now):
+            # Reading via a legacy alias must not cancel the pending correction.
+            for flag in (None, "true", "1"):
+                params = {} if flag is None else {"supports_forgot_correction": flag}
+                for route in ("today", "due"):
+                    with self.subTest(route=route, flag=flag):
+                        response = self.client.get(f"{base}/{route}", query_string=params, headers=self.headers)
+                        assert_snapshot(response, flag == "1")
             for flag in (None, "true", 1, True):
                 body = {"session_token": previous["session_token"]}
                 if flag is not None:
                     body["supports_forgot_correction"] = flag
                 response = self.client.post(url, json=body, headers=self.headers)
-                self.assertEqual(response.status_code, 200, response.get_json())
-                result = response.get_json()
-                self.assertEqual(result["session_id"], active["session_id"])
-                self.assertEqual(result["items"][0]["correction_required"], flag is True)
-                answered = int(flag is not True)
-                self.assertEqual(result["answered_count"], answered)
-                self.assertEqual(result["remaining_count"], active["total_count"] - answered)
+                assert_snapshot(response, flag is True)
 
     def test_http_wrong_review_requires_correction_and_keeps_false_feedback(self):
         today = self.client.get(
