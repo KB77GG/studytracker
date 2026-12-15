@@ -1482,6 +1482,44 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
         self.assertEqual(continued.status_code, 200)
         self.assertGreater(continued.get_json()["total_count"], 0)
 
+    def test_continue_previous_batch_hides_cross_device_forgot_only_from_old_wechat(self):
+        # A different device starts the next batch while WeChat still displays
+        # the previous settlement. Continue can return this active batch.
+        with self.app.app_context():
+            user = db.session.get(User, self.student_id)
+            previous = claim_today_review(user, now=self.now)
+            self._answer_all(db.session.get(VocabularyReviewSession, previous["session_id"]))
+            settle_review_session(
+                user, previous["session_id"],
+                {"session_token": previous["session_token"], "queue_token": previous["queue_token"]},
+                now=self.now,
+            )
+            active = claim_today_review(user, now=self.now)
+            item = active["items"][0]
+            self.assertEqual(item["mode"], "en_to_zh")
+            payload = dict(
+                self._review_identity(active, item), response_kind="forgot", answer="",
+                attempt_id="forgot-on-web", supports_correction=True, supports_forgot_correction=True,
+            )
+            saved = submit_review_answer(user, active["session_id"], payload, now=self.now)
+            self.assertTrue(saved["correction_required"])
+            db.session.commit()
+
+        url = f"/api/miniprogram/student/vocabulary-review/sessions/{previous['session_id']}/continue"
+        with patch("services.vocabulary_autonomous_review.utc_naive", return_value=self.now):
+            for flag in (None, "true", 1, True):
+                body = {"session_token": previous["session_token"]}
+                if flag is not None:
+                    body["supports_forgot_correction"] = flag
+                response = self.client.post(url, json=body, headers=self.headers)
+                self.assertEqual(response.status_code, 200, response.get_json())
+                result = response.get_json()
+                self.assertEqual(result["session_id"], active["session_id"])
+                self.assertEqual(result["items"][0]["correction_required"], flag is True)
+                answered = int(flag is not True)
+                self.assertEqual(result["answered_count"], answered)
+                self.assertEqual(result["remaining_count"], active["total_count"] - answered)
+
     def test_http_wrong_review_requires_correction_and_keeps_false_feedback(self):
         today = self.client.get(
             "/api/miniprogram/student/vocabulary-review/today",

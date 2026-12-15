@@ -244,10 +244,14 @@ def get_vocabulary_learning_diagnostics(task_id):
         return _group_error_response(error)
 
 
-def _review_for_client(result):
-    # A batch may have started on the web. An old WeChat view must not open
-    # its text box for a pending forgot correction. GET never cancels it.
-    if request.args.get("supports_forgot_correction") != "1":
+def _review_for_client(result, *, payload=None):
+    # Both GET and POST /continue can resume a batch started on the web.
+    # Hide pending forgot corrections from old clients without cancelling them.
+    supports_forgot = (
+        request.args.get("supports_forgot_correction") == "1"
+        if payload is None else payload.get("supports_forgot_correction") is True
+    )
+    if not supports_forgot:
         items = result.get("items") or []
         for item in items:
             if item.get("first_response_kind") == "forgot" and item.get("correction_required"):
@@ -387,7 +391,7 @@ def continue_vocabulary_review(session_id):
             session_token=session_token,
         )
         db.session.commit()
-        return jsonify(result)
+        return _review_for_client(result, payload=payload)
     except VocabularyAutonomousReviewError as error:
         db.session.rollback()
         return _autonomous_error_response(error)
