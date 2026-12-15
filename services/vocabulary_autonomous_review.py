@@ -58,6 +58,7 @@ from services.vocabulary_mastery import (
     DIMENSIONS,
     MAX_ENGLISH_ANSWER_LENGTH,
     REVIEW_INTERVALS_DAYS,
+    VocabularyMasteryError,
     _apply_dimension_answer,
     _dimension_due,
     _dimension_stage,
@@ -131,6 +132,15 @@ def _correction_required(item: VocabularyReviewItem) -> bool:
     )
 
 
+def _resolve_review_submission(item, answer):
+    try:
+        return resolve_recall_submission(item, answer)
+    except VocabularyMasteryError as error:
+        raise VocabularyAutonomousReviewError(
+            "review_question_changed", 409, current_question=_public_item(item)
+        ) from error
+
+
 def _response_kind(payload: dict) -> str:
     """Keep a missing kind compatible with clients released before Forgot."""
 
@@ -145,9 +155,10 @@ def _response_kind(payload: dict) -> str:
     return kind
 
 
-def _supports_correction(payload: dict) -> bool:
-    """Default direct service callers to v2; HTTP routes inject legacy False."""
-
+def _supports_correction(payload: dict, item: VocabularyReviewItem) -> bool:
+    """Ordinary corrections predate the opt-in forgot correction screen."""
+    if item.first_response_kind == "forgot":
+        return payload.get("supports_forgot_correction") is True
     return payload.get("supports_correction", True) is not False
 
 
@@ -1698,7 +1709,7 @@ def submit_review_answer(
         if existing_attempt.item_id != item.id or not existing_attempt.is_first_attempt:
             raise VocabularyAutonomousReviewError("attempt_id_conflict", 409)
         _restore_first_attempt_state(user, item, existing_attempt)
-        if not _supports_correction(payload):
+        if not _supports_correction(payload, item):
             _bypass_legacy_correction(item)
         return _answer_result(item, existing_attempt, idempotent=True)
     if item.first_attempt_id:
@@ -1714,14 +1725,14 @@ def submit_review_answer(
             # A second tab may submit a stale local answer after the first tab
             # won.  Return the durable first result instead of grading twice.
             _restore_first_attempt_state(user, item, first_attempt)
-            if not _supports_correction(payload):
+            if not _supports_correction(payload, item):
                 _bypass_legacy_correction(item)
             return _answer_result(item, first_attempt, idempotent=True)
         raise VocabularyAutonomousReviewError("review_item_already_answered", 409)
     answer = str(payload.get("answer") or "").strip()
     selected = False
     if response_kind == "answer":
-        answer, selected = resolve_recall_submission(item, answer)
+        answer, selected = _resolve_review_submission(item, answer)
     if (not answer and response_kind == "answer") or (response_kind == "forgot" and len(answer) > 200):
         raise VocabularyAutonomousReviewError("missing_answer", 400)
     if response_kind == "forgot":
@@ -1809,9 +1820,9 @@ def submit_review_answer(
     item.first_answer = answer[:100]
     item.first_response_kind = response_kind
     if response_kind == "forgot":
-        item.deferred_to_review = payload.get("supports_correction") is not True
+        item.deferred_to_review = not _supports_correction(payload, item)
     _apply_review_item_state(user, item, is_correct, now)
-    if not _supports_correction(payload):
+    if not _supports_correction(payload, item):
         _bypass_legacy_correction(item)
     return _answer_result(item, attempt)
 
@@ -1883,7 +1894,7 @@ def submit_review_correction(
         return _correction_result(item, existing, idempotent=True)
     if not _correction_required(item):
         raise VocabularyAutonomousReviewError("correction_not_required", 409)
-    answer, selected = resolve_recall_submission(item, str(payload.get("answer") or "").strip())
+    answer, selected = _resolve_review_submission(item, str(payload.get("answer") or "").strip())
     if not answer:
         raise VocabularyAutonomousReviewError("missing_answer", 400)
 
@@ -2039,8 +2050,8 @@ def settle_review_session(
     outside_due_exists = (
         False if policy_mode else _has_due(user, now, exclude_sense_ids=affected_senses)
     )
-    if not _supports_correction(payload):
-        for item in items:
+    for item in items:
+        if not _supports_correction(payload, item):
             _bypass_legacy_correction(item)
     missing = [
         item.id

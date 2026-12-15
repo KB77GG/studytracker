@@ -493,6 +493,7 @@ test('forgot opens correction immediately and a single hidden review recall prec
   await page.submit('forgot');
   assert.equal(page.model.state, 'review_correction');
   assert.equal(calls[0].payload.supports_correction, true);
+  assert.equal(calls[0].payload.supports_forgot_correction, true);
   page.action('select:1');
   page.reply = { feedback: { correction_is_correct: true }, review: { ...review, items: [
     { ...pending, correction_required: false, recall_cue: 'word' }, { answered: true },
@@ -508,6 +509,7 @@ test('forgot opens correction immediately and a single hidden review recall prec
   page.reply = undefined;
   await page.action('primary');
   assert.deepEqual(calls.map(call => call.kind), ['review/answers', 'review/corrections', 'review/settle']);
+  assert.equal(calls[2].payload.supports_forgot_correction, true);
 });
 test('group forgot opens the saved correction and generated IDs match the stored label on replay', async () => {
   const { page, calls } = pageHarness();

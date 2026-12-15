@@ -9,12 +9,13 @@ and ``answer`` objects separately and grades against the latter.
 from __future__ import annotations
 
 import hashlib
-import heapq
 import re
 from collections import Counter
 from collections.abc import Iterable
+from itertools import islice
 
 from dictation_answers import parse_vocabulary_word_variants
+from services.vocabulary_meaning_choices import ambiguous_meanings, meaning_cue, meaning_keys
 from services.vocabulary_synonyms import is_synonym_word
 
 _WORD_BOUNDARY = r"(?<![A-Za-z]){target}(?![A-Za-z])"
@@ -263,14 +264,26 @@ def _collocation_fill(word, seed):
     }
 
 
+def _catalog_keys(word):
+    return meaning_keys(getattr(word, "core_meaning_zh", None) or getattr(word, "translation", None))
+
+
+def _usable_meaning(candidate, cue, target):
+    if cue and meaning_cue(candidate) == cue:
+        return False
+    keys = _catalog_keys(candidate)
+    return bool(keys) and not ambiguous_meanings(target, keys)
+
+
 def _meaning_choice(word, candidates, seed):
     sentence = _text(getattr(word, "example_en", None))
     meaning = _meaning(word)
     if not sentence or not meaning or not _lemma(word) or len(sentence) < 12:
         return None
     distractors = []
+    cue, target = meaning_cue(word), _catalog_keys(word)
     for candidate in _stable_candidates(candidates, f"{seed}|meaning_distractors"):
-        if candidate is word:
+        if candidate is word or not _usable_meaning(candidate, cue, target):
             continue
         candidate_meaning = _meaning(candidate)
         if candidate_meaning and candidate_meaning != meaning:
@@ -383,27 +396,21 @@ class ContextChoiceAvailability:
         distinct = len(self._meanings) - int(meaning in self._meanings)
         if distinct < 3:
             return False
-        count = self._meaning_count - self._meanings[meaning]
-        if count == distinct:
-            # Every usable label is unique, so any first three are valid.
-            return True
-        prefix = f"{seed}|meaning_distractors|"
+        cue, target = meaning_cue(word), _catalog_keys(word)
+        rows = self._rows
+        if self._meaning_count - self._meanings[meaning] != distinct:
+            # Only duplicate labels make order significant. Sort the prepared
+            # keys first so we need to compare just enough senses for one item.
+            prefix = f"{seed}|meaning_distractors|"
+            rows = sorted(rows, key=lambda row: hashlib.sha256((prefix + row[3]).encode()).digest())
         eligible = (
-            (index, row)
-            for index, row in enumerate(self._rows)
+            row[2] for row in rows
             if row[0] is not word and row[2] and row[2] != meaning
-        )
-        first = heapq.nsmallest(
-            3,
-            eligible,
-            key=lambda item: (
-                hashlib.sha256((prefix + item[1][3]).encode()).digest(),
-                item[0],
-            ),
+            and _usable_meaning(row[0], cue, target)
         )
         # Preserve the builder's first-three-then-deduplicate behavior. Taking
         # any three distinct labels would incorrectly admit some old words.
-        return len({row[2] for _index, row in first}) == 3
+        return len(set(islice(eligible, 3))) == 3
 
     def _collocation_available(self, word):
         lemma = _lemma(word)

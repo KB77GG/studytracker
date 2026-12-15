@@ -367,6 +367,7 @@
           retry: !!q.retry,
           input_mode: 'native',
           supports_correction: true,
+          supports_forgot_correction: true,
         };
       if (review)
         Object.assign(payload, {
@@ -435,6 +436,7 @@
           queue_token: review ? r.queue_token : f.queue_token,
           duration_seconds: this.timing.snapshot(review ? r.session_id : null),
           supports_correction: true,
+          supports_forgot_correction: true,
         };
       if (review)
         Object.assign(payload, { session_id: r.session_id, session_token: r.session_token });

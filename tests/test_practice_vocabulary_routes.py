@@ -804,7 +804,9 @@ class VocabularyWebRoutesTest(unittest.TestCase):
     def test_stale_question_error_snapshot_and_retry_never_leak_answer(self):
         flow = self._view()
         payload = self._question_payload(flow, wrong=True)
-        self._post("answers", payload)
+        first = self._post("answers", payload)["feedback"]
+        self.assertTrue(first["correction_required"])
+        self._post("corrections", dict(payload, attempt_id="correct-first", answer=first["revealed_answer"]))
         stale = self._post("answers", dict(payload, attempt_id="stale-position"), expected=409)
         self.assertEqual(stale["error"], "question_not_current")
         self.assertNotIn("last_saved_response", stale["state"])

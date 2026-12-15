@@ -2189,6 +2189,38 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
             next_mastery = db.session.get(StudentVocabularyMastery, next_row.sense_id)
             self.assertEqual(getattr(next_mastery, f"{next_row.dimension}_stage"), 1)
 
+    def test_old_wechat_forgot_with_ordinary_correction_support_defers_and_settles(self):
+        with self.app.app_context():
+            _, claimed = self._claim_protocol_fixture(count=3)
+            db.session.commit()
+        base = f"/api/miniprogram/student/vocabulary-review/sessions/{claimed['session_id']}"
+        for n, item in enumerate(claimed["items"]):
+            payload = dict(
+                self._review_identity(claimed, item), answer="", response_kind="forgot",
+                attempt_id=f"old-forgot-{n}", supports_correction=True,
+            )
+            if n:
+                payload["supports_forgot_correction"] = ["true", 1][n - 1]
+            result = self._api_review_request_with_clock(
+                "POST", base + "/answers", now=self.now, payload=payload,
+            )
+            self.assertEqual(result.status_code, 200, result.get_json())
+            self.assertTrue(result.get_json()["deferred_to_review"])
+            self.assertFalse(result.get_json()["correction_required"])
+            replay = self._api_review_request_with_clock(
+                "POST", base + "/answers", now=self.now,
+                payload=dict(payload, supports_forgot_correction=True),
+            )
+            self.assertFalse(replay.get_json()["correction_required"])
+        settled = self._api_review_request_with_clock(
+            "POST", base + "/settle", now=self.now, payload={
+                "supports_correction": True, "session_token": claimed["session_token"],
+                "queue_token": claimed["queue_token"],
+            },
+        )
+        self.assertEqual(settled.status_code, 200, settled.get_json())
+        self.assertEqual(settled.get_json()["correct_count"], 0)
+
     def test_http_forgot_rejects_bad_identity_and_recovers_durable_first(self):
         with self.app.app_context():
             _user, claimed = self._claim_protocol_fixture(count=1)
@@ -2204,6 +2236,7 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
             response_kind="forgot",
             attempt_id="http-forgot-first",
             supports_correction=True,
+            supports_forgot_correction=True,
         )
         for changed, error in (
             ({"session_token": "wrong"}, "review_session_token_invalid"),
@@ -2243,11 +2276,12 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
                 VocabularyReviewAttempt.query.filter_by(item_id=item["review_item_id"]).count(),
                 1,
             )
-        restored = self.client.get(
-            f"/api/miniprogram/student/vocabulary-review/sessions/"
-            f"{claimed['session_id']}?session_token={claimed['session_token']}",
-            headers=self.headers,
-        )
+        url = (f"/api/miniprogram/student/vocabulary-review/sessions/"
+               f"{claimed['session_id']}?session_token={claimed['session_token']}")
+        old = self.client.get(url, headers=self.headers).get_json()
+        self.assertFalse(old["items"][0]["correction_required"])
+        self.assertEqual(old["remaining_count"], 0)
+        restored = self.client.get(url + "&supports_forgot_correction=1", headers=self.headers)
         self.assertEqual(restored.status_code, 200, restored.get_json())
         self.assertEqual(restored.get_json()["items"][0]["first_response_kind"], "forgot")
         self.assertTrue(restored.get_json()["items"][0]["correction_required"])

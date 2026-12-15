@@ -41,6 +41,30 @@ class ContextChoiceAvailabilityTest(unittest.TestCase):
         )
         self.assertEqual(index.has_question(target, seed=seed), expected)
 
+    def test_ambiguous_distractors_are_removed_in_both_builders_and_availability(self):
+        from services.vocabulary_context_catalog import PreparedQuestionCatalog
+        from services.vocabulary_mastery import build_meaning_recall_options
+
+        for term, meaning, ambiguous in [
+            ("record n.", "记录；唱片", [("record v.", "录制"), ("disc", "唱片；圆盘")]),
+            ("magnificent", "壮丽的；宏伟的；华丽的", [("great", "宏伟的；重大的"), ("gorgeous", "华丽的；艳丽的")]),
+            ("important", "adj. 重要的", [("vital", "至关重要的")]),
+            ("vital", "至关重要的", [("important", "重要的")]),
+        ]:
+            target = word(1, word=term, core_meaning_zh=meaning)
+            bad = [word(i, word=w, core_meaning_zh=m) for i, (w, m) in enumerate(ambiguous, 2)]
+            safe = [word(i, word=w, core_meaning_zh=m) for i, (w, m) in
+                    enumerate([("wind", "风"), ("sun", "太阳"), ("rain", "雨")], 10)]
+            for prepare in (list, PreparedQuestionCatalog):
+                short = prepare([target, *bad, *safe[:2]])
+                self.assertFalse(ContextChoiceAvailability(short).has_question(target, seed="check"))
+                self.assertIsNone(build_context_question(target, short, seed="check", allowed_kinds=["meaning_choice"]))
+                full = prepare([target, *bad, *safe])
+                self.assertTrue(ContextChoiceAvailability(full).has_question(target, seed="check"))
+                public, _ = build_context_question(target, full, seed="check", allowed_kinds=["meaning_choice"])
+                for options in (public["options"], build_meaning_recall_options(target, full, "check")):
+                    self.assertCountEqual([o["label"] for o in options], [meaning, "风", "太阳", "雨"])
+
     def test_duplicate_first_three_remain_ineligible(self):
         target = word(1)
         candidates = [target] + [

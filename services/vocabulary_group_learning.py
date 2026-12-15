@@ -22,6 +22,7 @@ from dictation_answers import (
 )
 from dictation_numeric import classify_numeric_dictation, is_numeric_answer_correct
 from models import (
+    AuditLogEntry,
     DictationRecord,
     DictationWord,
     Task,
@@ -46,7 +47,9 @@ from services.vocabulary_collocation_glosses import display_items, hydrate_famil
 from services.vocabulary_context import build_context_question, grade_context_answer
 from services.vocabulary_mastery import (
     MAX_ENGLISH_ANSWER_LENGTH,
+    MEANING_INSTRUCTIONS,
     SAFE_ENGLISH_SEPARATORS,
+    VocabularyMasteryError,
     _apply_dimension_answer,
     _assigned_words,
     _bootstrap_unstarted_dimensions,
@@ -915,6 +918,12 @@ def _defer_forgotten_retry(flow, user, question, now):
         setattr(mastery, due_attr, next_day)
 
 
+def _meaning_choice(snapshot):
+    return snapshot.get("mode") in MEANING_INSTRUCTIONS or (
+        snapshot.get("mode") == "context_choice" and snapshot.get("kind") == "meaning_choice"
+    )
+
+
 def _set_retry_questions(flow):
     questions = [
         question
@@ -962,9 +971,9 @@ def _set_retry_questions(flow):
     for offset, question in enumerate(questions):
         retry_position = base_count + offset + 1
         last_position = question.formal_ordinal or question.question_order + 1
-        # Even a one-word group gets a single unscored retest after "forgot".
-        corrected_forgot = question.first_response_kind == "forgot" and question.correction_count
-        if not corrected_forgot and retry_position - last_position < MIN_OTHER_FORMAL_QUESTIONS + 1:
+        # A completed correction earns one primary retest, even for a single
+        # word. A later related-dimension diagnostic still has its own cooldown.
+        if not question.correction_count and retry_position - last_position < MIN_OTHER_FORMAL_QUESTIONS + 1:
             question.deferred_to_review = True
             _mark_weak_word(flow, question.word_id)
             continue
@@ -1545,6 +1554,7 @@ def get_vocabulary_group_queue(
     *,
     now: datetime | None = None,
     supports_correction: bool = True,
+    supports_forgot_correction: bool = True,
     recovery_attempt_id: str | None = None,
 ) -> dict:
     now = utc_naive(now)
@@ -1570,8 +1580,15 @@ def get_vocabulary_group_queue(
     _require_daily_clearance(user, task_id, now)
     task, flow = _flow_or_error(user, task_id, lock=True)
     flow = flow or _ensure_flow(user, task, now)
-    if not supports_correction and recovery_attempt_id is None:
-        _release_legacy_pending_correction(flow)
+    if flow.pending_correction_question_id and recovery_attempt_id is None:
+        if not supports_correction:
+            _release_legacy_pending_correction(flow)
+        elif not supports_forgot_correction:
+            pending = db.session.get(VocabularyLearningQuestion, flow.pending_correction_question_id)
+            if pending:
+                kind = pending.retry_response_kind if pending.retry_attempt_id else pending.first_response_kind
+                if kind == "forgot" or not _uses_comprehensive_scheduler(flow):
+                    _release_legacy_pending_correction(flow)
     _advance_after_answer(flow, user, now)
     result = _public_flow(flow, recovery_attempt_id=recovery_attempt_id)
     result.update(access.as_dict())
@@ -1641,6 +1658,15 @@ def _current_question(flow):
         questions = _retry_questions(flow)
         return questions[flow.phase_index] if flow.phase_index < len(questions) else None
     return None
+
+
+def _resolve_group_submission(question, answer):
+    try:
+        return resolve_recall_submission(question, answer)
+    except VocabularyMasteryError as error:
+        raise VocabularyGroupLearningError(
+            "question_not_current", 409, state=_public_flow(question.flow)
+        ) from error
 
 
 def _grade_question(question, answer: str) -> bool:
@@ -1790,7 +1816,7 @@ def submit_vocabulary_group_answer(user: User, payload: dict, *, now=None) -> di
     answer = str(payload.get("answer") or "").strip()
     selected = False
     if not forgot:
-        answer, selected = resolve_recall_submission(question, answer)
+        answer, selected = _resolve_group_submission(question, answer)
     if (not answer and not forgot) or (forgot and len(answer) > 200):
         raise VocabularyGroupLearningError("missing_answer", 400)
     snapshot = _json_dict(question.question_snapshot_json)
@@ -1978,14 +2004,29 @@ def submit_vocabulary_group_answer(user: User, payload: dict, *, now=None) -> di
                     user, question.word, question.sense
                 )
                 _schedule_related_dimension(mastery, question.dimension, now)
-    if (
-        not is_correct
-        and (
-            payload.get("supports_correction") is True
-            if forgot
-            else _uses_comprehensive_scheduler(flow) and payload.get("supports_correction", True) is not False
-        )
-    ):
+    # The earlier correction screen requires typing Chinese. Only clients that
+    # opt in to the new flow can handle an extra tap-to-correct meaning question.
+    new_client = payload.get("supports_forgot_correction") is True
+    needs_correction = new_client if forgot else (
+        payload.get("supports_correction", True) is not False
+        and (_uses_comprehensive_scheduler(flow) or (new_client and _meaning_choice(snapshot)))
+    )
+    if not is_correct and needs_correction:
+        if not is_first and question.correction_attempt_id:
+            # Keep the displaced first-round result out of formal score records.
+            db.session.add(AuditLogEntry(
+                entity_type="vocabulary_learning_question",
+                entity_id=question.id,
+                actor_id=user.id,
+                action="update",
+                field="first_correction",
+                old_value=question.correction_answer,
+                metadata_payload={
+                    "attempt_id": question.correction_attempt_id,
+                    "count": question.correction_count,
+                    "is_correct": question.correction_is_correct,
+                },
+            ))
         # A correction is a one-shot action for the current formal attempt.
         # The same question may later be shown as a delayed retry, so its
         # idempotency slot must be reopened for that new attempt.
@@ -2054,7 +2095,7 @@ def submit_vocabulary_group_correction(user: User, payload: dict, *, now=None) -
         raise VocabularyGroupLearningError("correction_not_required", 409, state=_public_flow(flow))
     if int(question.correction_count or 0) >= MAX_CORRECTION_ATTEMPTS:
         raise VocabularyGroupLearningError("correction_limit_reached", 409, state=_public_flow(flow))
-    answer, _ = resolve_recall_submission(question, str(payload.get("answer") or "").strip())
+    answer, _ = _resolve_group_submission(question, str(payload.get("answer") or "").strip())
     if not answer:
         raise VocabularyGroupLearningError("missing_answer", 400)
     is_correct = _grade_question(question, answer)

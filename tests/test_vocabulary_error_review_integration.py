@@ -102,7 +102,7 @@ class ErrorReviewIntegrationTest(unittest.TestCase):
             "supports_correction": True,
         }
         if forgot:
-            payload.update(response_kind="forgot", answer="")
+            payload.update(response_kind="forgot", answer="", supports_forgot_correction=True)
         result = review.submit_review_answer(user, session.id, payload, now=now or self.now)
         db.session.commit()
         return result, payload

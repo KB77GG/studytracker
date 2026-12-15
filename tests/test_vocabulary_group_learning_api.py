@@ -376,6 +376,7 @@ class VocabularyGroupLearningApiTest(unittest.TestCase):
             "attempt_id": "http-felt-forgotten",
             "retry": False,
             "response_kind": "forgot",
+            "supports_correction": True,
             "input_mode": "native",
         }
         submitted = self.client.post(
@@ -384,6 +385,7 @@ class VocabularyGroupLearningApiTest(unittest.TestCase):
         self.assertEqual(submitted.status_code, 200, submitted.get_json())
         self.assertFalse(submitted.get_json()["is_correct"])
         self.assertEqual(submitted.get_json()["response_kind"], "forgot")
+        self.assertFalse(submitted.get_json()["correction_required"])
         restored = self.client.get(
             f"{queue_url}?supports_correction=1&attempt_id=http-felt-forgotten",
             headers=self.headers,

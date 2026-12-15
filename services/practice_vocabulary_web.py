@@ -298,6 +298,9 @@ def sync_state(student, task, payload):
 
 def sanitized_error_details(details):
     result = deepcopy(details)
+    if isinstance(result.get("current_question"), dict):
+        question = result["current_question"]
+        result["current_question"] = sanitize_question(question, reveal=bool(question.get("answered")))
     for key in ("state", "flow"):
         if isinstance(result.get(key), dict):
             result[key] = sanitize_flow(result[key])

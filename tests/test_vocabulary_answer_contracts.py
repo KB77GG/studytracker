@@ -187,7 +187,19 @@ class VocabularyAnswerRouteContractTest(unittest.TestCase):
             flow = self._post("sync", task_id=task_id)["flow"]
         self.fail("audio choice was not reached")
 
+    def _correct_wrong_choice(self, task_id):
+        pending = self._post("sync", task_id=task_id)["flow"]
+        self.assertTrue(pending["correction_required"])
+        question = pending["current_question"]
+        answer = self._browser_choice(question, question["revealed_answer"])
+        result = self._post("corrections", {
+            "learning_question_id": question["learning_question_id"], "answer": answer,
+            "queue_token": pending["queue_token"], "attempt_id": "correct-tap",
+        }, task_id)
+        self.assertTrue(result["feedback"]["correction_is_correct"])
+
     def _listening_retry(self, task_id, original):
+        self._correct_wrong_choice(task_id)
         # One word gets two prompts. The stable shuffle may put either one first.
         flow = self._post("sync", task_id=task_id)["flow"]
         if not flow["retry"]:
@@ -268,6 +280,7 @@ class VocabularyAnswerRouteContractTest(unittest.TestCase):
             row = db.session.get(VocabularyLearningQuestion, flow["current_question"]["learning_question_id"])
             self.assertFalse(row.first_is_correct)
             self.assertFalse(DictationRecord.query.filter_by(attempt_id=payload["attempt_id"]).one().is_correct)
+        self._correct_wrong_choice(task_id)
         for _ in range(3):
             pending = self._post("sync", task_id=task_id)["flow"]
             if pending["retry"]:
@@ -382,6 +395,57 @@ class VocabularyAnswerRouteContractTest(unittest.TestCase):
             word.translation = meaning
             db.session.commit()
         return meaning
+
+    def test_wechat_learning_forgot_requires_explicit_boolean_and_keeps_ordinary_corrections_separate(self):
+        for flags, needs_correction in [
+            ({}, False), ({"supports_forgot_correction": 1}, False),
+            ({"supports_forgot_correction": "true"}, False),
+            ({"supports_forgot_correction": True}, True),
+        ]:
+            task_id = self._task("reading", start=1, end=1)
+            flow = self._view(task_id)
+            payload = dict(self._question_payload(flow, task_id, forgot=True),
+                           task_id=task_id, supports_correction=True, **flags)
+            response = self.client.post("/api/dictation/submit", json=payload, headers=self.headers)
+            self.assertEqual(response.status_code, 200, response.get_json())
+            self.assertEqual(response.get_json()["correction_required"], needs_correction)
+            self.assertEqual(self._post("sync", task_id=task_id)["flow"]["correction_required"], needs_correction)
+            url = f"/api/miniprogram/student/tasks/{task_id}/vocabulary-queue?supports_correction=1"
+            modern = self.client.get(url + "&supports_forgot_correction=1", headers=self.headers).get_json()
+            self.assertEqual(modern["correction_required"], needs_correction)
+            old = self.client.get(url, headers=self.headers).get_json()
+            self.assertFalse(old["correction_required"])
+
+    def test_stale_ids_are_rejected_before_scoring_or_using_a_correction(self):
+        task_id = self._task("reading", start=1, end=1)
+        flow = self._view(task_id)
+        payload = dict(self._question_payload(flow, task_id), answer="meaning_0000000000000000")
+        rejected = self._post("answers", payload, task_id, expected=409)
+        self.assertEqual(rejected["error"], "question_not_current")
+        self.assertNotIn("revealed_answer", rejected["state"]["current_question"])
+        with self.app.app_context():
+            self.assertIsNone(DictationRecord.query.filter_by(attempt_id=payload["attempt_id"]).first())
+        wrong = self._browser_choice(flow["current_question"], "不可见")
+        self._post("answers", dict(payload, answer=wrong), task_id)
+        correction = dict(payload, attempt_id="stale-correction")
+        self._post("corrections", correction, task_id, expected=409)
+        current = self._post("sync", task_id=task_id)["flow"]["current_question"]
+        self.assertEqual(current["correction_count"], 0)
+        self._correct_wrong_choice(task_id)
+
+    def test_review_stale_ids_are_rejected_without_consuming_attempts(self):
+        review, item = self._review("reading")
+        payload = self._review_payload(review, item, "meaning_0000000000000000", "stale-review")
+        rejected = self._post("review/answers", payload, expected=409)
+        self.assertEqual(rejected["error"], "review_question_changed")
+        self.assertNotIn("revealed_answer", rejected["current_question"])
+        self._post("review/answers", dict(payload, answer=self._browser_choice(item, "不可见")))
+        correction = dict(payload, attempt_id="stale-review-correction")
+        self._post("review/corrections", correction, expected=409)
+        accepted = self._post("review/corrections", dict(correction, answer=self._browser_choice(item, "可见")))
+        self.assertEqual(accepted["feedback"]["correction_count"], 1)
+        self.assertTrue(accepted["feedback"]["correction_is_correct"])
+        self._post("review/settle", payload)
 
     def test_long_choice_accepts_full_label_and_browser_id_but_not_unrelated_long_input(self):
         meaning = self._long_meaning()

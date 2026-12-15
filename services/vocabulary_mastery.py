@@ -19,7 +19,6 @@ from sqlalchemy.exc import IntegrityError
 
 from dictation_answers import (
     canonical_vocabulary_word,
-    chinese_meaning_keys,
     is_chinese_answer_correct,
     is_english_answer_correct,
     normalize_chinese_answer,
@@ -53,6 +52,7 @@ from services.task_date_gate import (
     task_date_access,
 )
 from services.vocabulary_context import build_context_question, grade_context_answer
+from services.vocabulary_meaning_choices import ambiguous_meanings, meaning_cue, meaning_keys
 from services.vocabulary_synonyms import build_synonym_question, is_synonym_word
 
 UTC = timezone.utc  # noqa: UP017 - production remains Python 3.10 compatible
@@ -300,13 +300,6 @@ _BASIC_MEANINGS = (
 )
 
 
-def _meaning_cue(word):
-    raw = getattr(word, "word", None)
-    return _normalize_key(
-        canonical_vocabulary_word(raw, getattr(word, "accepted_answers", None)) or raw
-    )
-
-
 def build_meaning_recall_options(word, candidates, seed: str, limit: int = 4) -> list[dict]:
     """Build stable choices without offering another sense of the same cue."""
 
@@ -315,8 +308,8 @@ def build_meaning_recall_options(word, candidates, seed: str, limit: int = 4) ->
     if not correct or limit <= 0:
         return []
     distractors = []
-    seen = chinese_meaning_keys(correct) | chinese_meaning_keys(original)
-    cue = _meaning_cue(word)
+    seen = set(meaning_keys(original))
+    cue = meaning_cue(word)
     ordered = sorted(
         list(candidates or []),
         key=lambda candidate: hashlib.sha256(
@@ -337,14 +330,14 @@ def build_meaning_recall_options(word, candidates, seed: str, limit: int = 4) ->
             break
         if (word.id is not None and getattr(candidate, "id", None) == word.id) or is_synonym_word(candidate):
             continue
-        if cue and _meaning_cue(candidate) == cue:
+        if cue and meaning_cue(candidate) == cue:
             continue
         raw = getattr(candidate, "core_meaning_zh", None) or getattr(candidate, "translation", None)
         label = " ".join(str(raw or "").split())
         if not label or len(label) > 200:
             continue
-        keys = chinese_meaning_keys(raw) | chinese_meaning_keys(label)
-        if not keys or not seen.isdisjoint(keys):
+        keys = meaning_keys(raw)
+        if not keys or ambiguous_meanings(seen, keys):
             continue
         seen.update(keys)
         distractors.append(label)
@@ -863,6 +856,8 @@ def resolve_recall_submission(item, answer: str) -> tuple[str, bool]:
             for option in options or ():
                 if isinstance(option, dict) and answer == option.get("id") and option.get("label"):
                     return option["label"], True
+            if re.fullmatch(r"meaning_[0-9a-f]{16}", answer):
+                raise VocabularyMasteryError("question_changed", 409)
         if len(answer) > 200:
             frozen = str(_safe_json(item.answer_payload_json).get("answer") or "").strip()
             if answer in (frozen, " ".join(frozen.split())):

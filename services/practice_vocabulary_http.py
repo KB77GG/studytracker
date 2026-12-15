@@ -100,5 +100,5 @@ def payload_fields(payload, *fields):
             raise PracticeVocabularyError("invalid_" + key, 400)
     if len(result.get("attempt_id", "")) > 96:
         raise PracticeVocabularyError("attempt_id_too_long", 400, max_length=96)
-    result.update(input_mode="native", supports_correction=True)
+    result.update(input_mode="native", supports_correction=True, supports_forgot_correction=True)
     return result

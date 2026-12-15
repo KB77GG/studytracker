@@ -120,6 +120,7 @@ def get_dictation_queue(task_id):
                 request.current_api_user,
                 task_id,
                 supports_correction=request.args.get("supports_correction") == "1",
+                supports_forgot_correction=request.args.get("supports_forgot_correction") == "1",
                 recovery_attempt_id=request.args.get("attempt_id"),
             )
         else:
@@ -174,6 +175,7 @@ def get_vocabulary_queue(task_id):
             request.current_api_user,
             task_id,
             supports_correction=request.args.get("supports_correction") == "1",
+            supports_forgot_correction=request.args.get("supports_forgot_correction") == "1",
             recovery_attempt_id=request.args.get("attempt_id"),
         )
         db.session.commit()
@@ -242,6 +244,19 @@ def get_vocabulary_learning_diagnostics(task_id):
         return _group_error_response(error)
 
 
+def _review_for_client(result):
+    # A batch may have started on the web. An old WeChat view must not open
+    # its text box for a pending forgot correction. GET never cancels it.
+    if request.args.get("supports_forgot_correction") != "1":
+        items = result.get("items") or []
+        for item in items:
+            if item.get("first_response_kind") == "forgot" and item.get("correction_required"):
+                item.update(correction_required=False, correction_retry_allowed=False)
+                result["answered_count"] += 1
+                result["remaining_count"] = max(0, result["remaining_count"] - 1)
+    return jsonify(result)
+
+
 @vocab_review_bp.route("/miniprogram/student/vocabulary-review/today", methods=["GET"])
 @require_api_user(User.ROLE_STUDENT)
 def get_vocabulary_review_today():
@@ -253,7 +268,7 @@ def get_vocabulary_review_today():
             **options,
         )
         db.session.commit()
-        return jsonify(result)
+        return _review_for_client(result)
     except VocabularyAutonomousReviewError as error:
         db.session.rollback()
         return _autonomous_error_response(error)
@@ -282,7 +297,7 @@ def get_vocabulary_review_preflight(task_id):
 def get_vocabulary_review_session(session_id):
     try:
         session_token = (request.args.get("session_token") or "").strip() or None
-        return jsonify(get_review_session(request.current_api_user, session_id, session_token))
+        return _review_for_client(get_review_session(request.current_api_user, session_id, session_token))
     except VocabularyAutonomousReviewError as error:
         return _autonomous_error_response(error)
 
@@ -296,6 +311,7 @@ def submit_vocabulary_review_answer(session_id):
     try:
         payload = request.get_json(silent=True) or {}
         payload["supports_correction"] = payload.get("supports_correction") is True
+        payload["supports_forgot_correction"] = payload.get("supports_forgot_correction") is True
         session_token = str(payload.get("session_token") or "").strip() or None
         result = submit_review_answer(
             request.current_api_user,
@@ -341,6 +357,7 @@ def settle_vocabulary_review_session(session_id):
     try:
         payload = request.get_json(silent=True) or {}
         payload["supports_correction"] = payload.get("supports_correction") is True
+        payload["supports_forgot_correction"] = payload.get("supports_forgot_correction") is True
         session_token = str(payload.get("session_token") or "").strip() or None
         result = settle_review_session(
             request.current_api_user,

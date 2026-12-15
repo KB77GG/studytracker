@@ -8,6 +8,7 @@ from flask_login import LoginManager
 from sqlalchemy.exc import OperationalError
 
 from models import (
+    AuditLogEntry,
     DictationBook,
     DictationRecord,
     DictationWord,
@@ -649,6 +650,7 @@ class VocabularyGroupLearningTest(unittest.TestCase):
                     seen.append(slot)
                     payload = self._forgot_payload(task.id, queue, attempt_id=f"forgot-{slot}")
                     payload["supports_correction"] = True
+                    payload["supports_forgot_correction"] = True
                     submit_vocabulary_group_answer(user, payload)
                     queue = get_vocabulary_group_queue(user, task.id)
                     self.assertTrue(queue["correction_required"])
@@ -657,9 +659,53 @@ class VocabularyGroupLearningTest(unittest.TestCase):
                 queue = get_vocabulary_group_queue(user, task.id)
             self.assertTrue(queue["completed"])
             self.assertEqual(seen, ["first", "retry"])
+            archive = AuditLogEntry.query.filter_by(
+                entity_type="vocabulary_learning_question", entity_id=original, field="first_correction"
+            ).one()
+            self.assertEqual(archive.metadata_payload, {"attempt_id": "correct-first", "count": 1, "is_correct": True})
+            self.assertTrue(archive.old_value)
+            self.assertEqual(db.session.get(VocabularyLearningQuestion, original).correction_attempt_id, "correct-retry")
             result = finalize_vocabulary_group_task(user, task.id, {"queue_token": queue["queue_token"]})
             self.assertEqual(result["scored_forgotten_count"], 1)
             self.assertEqual(result["retry_count"], 1)
+
+    def test_short_comprehensive_group_retests_wrong_form_and_meaning_after_correction(self):
+        with self.app.app_context():
+            task = self._task("comprehensive", end=1)
+            user = self._user()
+            for word in DictationWord.query.all():
+                word.usage_pattern = ""
+            db.session.commit()
+            queue = self._view_group(user, task.id, get_vocabulary_group_queue(user, task.id))
+            corrected = {}
+            for _ in range(10):
+                if queue["completed"]:
+                    break
+                question = queue["current_question"]
+                if not queue["retry"]:
+                    key = question["learning_question_id"]
+                    corrected[question["mode"]] = key
+                    payload = self._forgot_payload(task.id, queue, attempt_id=f"wrong-{key}")
+                    wrong = "wrong"
+                    if question["mode"] == "context_choice":
+                        self.assertEqual(question["question"]["kind"], "meaning_choice")
+                        stored = db.session.get(VocabularyLearningQuestion, key)
+                        correct = json.loads(stored.answer_payload_json)["answer_option_id"]
+                        wrong = next(o["id"] for o in question["question"]["options"] if o["id"] != correct)
+                    payload.update(response_kind="answer", answer=wrong,
+                                   supports_correction=True, supports_forgot_correction=True)
+                    first = submit_vocabulary_group_answer(user, payload)
+                    self.assertTrue(first["correction_required"])
+                    self._correct_current(user, task.id, get_vocabulary_group_queue(user, task.id))
+                else:
+                    self._answer_for_current(user, task.id, queue)
+                queue = get_vocabulary_group_queue(user, task.id)
+            self.assertTrue(queue["completed"])
+            self.assertEqual(set(corrected), {"zh_to_en", "context_choice"})
+            for key in corrected.values():
+                stored = db.session.get(VocabularyLearningQuestion, key)
+                self.assertFalse(stored.first_is_correct)
+                self.assertTrue(stored.retry_is_correct)
 
     def test_constrained_scheduler_handles_sparse_errors_and_tiny_pool(self):
         with self.app.app_context():

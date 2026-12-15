@@ -1285,6 +1285,8 @@ def submit_answer():
     # builds predating the correction UI must retain their original flow and
     # must never be trapped behind a server-only correction step.
     data["supports_correction"] = data.get("supports_correction") is True
+    # Some builds already support ordinary corrections but can only type Chinese.
+    data["supports_forgot_correction"] = data.get("supports_forgot_correction") is True
     try:
         task = None
         if data.get("task_id") not in (None, ""):
