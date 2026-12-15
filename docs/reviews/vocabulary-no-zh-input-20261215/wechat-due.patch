@@ -1,0 +1,10 @@
+--- a/tests/test_vocabulary_forgot_client.js
++++ b/tests/test_vocabulary_forgot_client.js
+@@ -1124,6 +1124,7 @@
+     assert.match(requests[0].url, /sessions\/7\/continue$/)
+     assert.equal(requests[0].method, 'POST')
+     assert.equal(requests[0].data.supports_forgot_correction, true)
++    assert.equal(page.data.finished, false)
+     assert.equal(page.data.sessionId, 8)
+     assert.equal(page.data.sessionToken, 'next')
+     assert.equal(page.data.queueToken, 'next-queue')

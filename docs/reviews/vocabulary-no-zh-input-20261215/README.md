@@ -6,7 +6,17 @@
 
 ## 本轮复核入口
 
-本次基于 [3a28a654](https://github.com/KB77GG/studytracker/commit/3a28a6543cb1cc12837b514a03f803607d2e619b)。只看本轮请对照 [A 组接口和回归测试 c6738cf8](https://github.com/KB77GG/studytracker/commit/c6738cf871997abc06b0fca5f9894dfa173ba922) 与 [B 组两文件增量](wechat-continue.patch)。可用 `git diff 3a28a654 c6738cf8` 检查 A 组。B 组的两个文件都已包含在下方 11 个文件的累计差异中。
+对照 [ee978608](https://github.com/KB77GG/studytracker/commit/ee9786080abf1a532ecce43136b7bfe09c1a9c62)，本轮请看 [A 组接口和回归测试 654c80fd](https://github.com/KB77GG/studytracker/commit/654c80fdefe9394b7550cb12f17024d7ed6375ff) 及 [B 组一行测试增量](wechat-due.patch)。可在审查分支运行 `git diff ee978608 654c80fd`。B 组累计差异已包含该断言，无需重复应用。
+
+### 第四次复审后的兼容接口验证
+
+- **A 组** 的 `GET /miniprogram/student/vocabulary-review/due` 现在和 `/today` 共用 `_review_for_client`。在网页点“忘了”且尚未订正时，用同一学生的同一批次分别读取两个接口。未带标记或传 `supports_forgot_correction=true` 时均隐藏忘词待订正，传 `supports_forgot_correction=1` 时仍可继续订正。旧端只读不清除新端状态。
+- [跨设备回归测试](../../../tests/test_vocabulary_autonomous_review.py)逐一校验批次编号、是否需要订正、能否再次订正及已答和剩余数量。修改前只有 `/due` 的两种旧端请求失败，改后全部通过。`POST /continue` 仍要求 JSON 布尔真值。独立的 `/legacy-due` 只返回到期记录，不返回复习批次。
+- **B 组** 仅在 `tests/test_vocabulary_forgot_client.js` 增加 `assert.equal(page.data.finished, false)`，确认从上一批继续后退出结算页。当前微信固定目录和仓库小程序均未发现 `/due` 调用。无法从这些文件判断所有已安装旧版的行为，未做真机或生产验证。
+
+### 上一轮审查对照
+
+上一轮基于 [3a28a654](https://github.com/KB77GG/studytracker/commit/3a28a6543cb1cc12837b514a03f803607d2e619b)，包含 [A 组接口和回归测试 c6738cf8](https://github.com/KB77GG/studytracker/commit/c6738cf871997abc06b0fca5f9894dfa173ba922) 与 [B 组两文件增量](wechat-continue.patch)。
 
 ### 第三次复审后在 Mac 核对的入口
 
@@ -70,12 +80,12 @@
 
 ## 验证和上线顺序
 
-- A 组本机 `../../.venv/bin/python -B -m unittest discover -s tests -p 'test*vocabulary*.py'` 542 项、`node --test tests/test*.js` 740 项及听写答案单测 13 项通过。上轮 Chromium、WebKit 的普通和减少动态效果模式均通过合成页面测试，覆盖 320 像素窄屏点“忘了”、订正与隐藏答案后翻看。
+- A 组本机 `../../.venv/bin/python -B -m unittest discover -s tests -p 'test*vocabulary*.py'` 542 项、`node --test tests/test*.js` 740 项及听写答案单测 13 项通过。此前 Chromium、WebKit 的普通和减少动态效果模式均通过合成页面测试，覆盖 320 像素窄屏点“忘了”、订正与隐藏答案后翻看。
 - B 组本机 Node 91 项、Python 20 项、本轮复习页 WXML 编译及 JavaScript 未定义变量检查通过。用微信选项处理函数把普通及 700 字释义的首答和订正编号交给 A 组判分，看词和听音的新旧题共八组通过。尚未真机或生产验收。
 - 获授权后先部署匹配的后端和网页，确认新旧题均返回选项、长释义提交与订正成功、“忘了”能恢复，并用仅发普通订正标记的旧客户端复核不会弹出新的输入框。再从微信固定目录重新编译、真机核验，获授权后上传、提审、发布。**小程序先于后端发布会造成旧复习题缺选项或旧题编号误判。**
 - 尚无生产切换时间。实际发布时分别记录后端上线和微信正式发布的北京时间，跨版本分析时分开看已识别的点选和旧版文字记录。进行中的任务可能跨越两种答题方式。
 
-## B 组 · 微信固定目录的四轮累计差异
+## B 组 · 微信固定目录的五轮累计差异
 
 ```diff
 --- a/miniprogram/pages/student/vocabulary-learning/index.js
@@ -1153,7 +1163,7 @@
          ok: true, response_kind: 'forgot', first_response_kind: 'forgot', is_correct: false, revealed_answer: 'analyze'
      } })
      await saving
-@@ -1016,5 +1018,163 @@
+@@ -1016,5 +1018,164 @@
          const nextButton = source.match(/<button\b[^>]*class="[^"]*next-question-btn[^"]*"[^>]*>/)[0]
          assert.ok(nextButton.includes('data-question-id='))
          assert.ok(nextButton.includes('data-render-epoch='))
@@ -1263,6 +1273,7 @@
 +    assert.match(requests[0].url, /sessions\/7\/continue$/)
 +    assert.equal(requests[0].method, 'POST')
 +    assert.equal(requests[0].data.supports_forgot_correction, true)
++    assert.equal(page.data.finished, false)
 +    assert.equal(page.data.sessionId, 8)
 +    assert.equal(page.data.sessionToken, 'next')
 +    assert.equal(page.data.queueToken, 'next-queue')
