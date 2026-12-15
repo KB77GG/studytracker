@@ -55,7 +55,7 @@
         inFlight: app.model.busy,
         dialogOpen: dialog.open,
         canAudio: !!app.model.audioUrl,
-        isChoice: C.choice(app.model.q),
+        isChoice: C.choice(app.model.q, app.model.state?.endsWith('correction')),
         feedbackWait: Date.now() < app.feedbackUntil,
       });
       if (!action) return;

@@ -18,7 +18,6 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from dictation_answers import (
     canonical_vocabulary_word,
-    is_chinese_answer_correct,
     is_english_answer_correct,
 )
 from dictation_numeric import classify_numeric_dictation, is_numeric_answer_correct
@@ -57,8 +56,10 @@ from services.vocabulary_mastery import (
     dimensions_for_goal,
     ensure_mastery,
     ensure_word_sense,
+    grade_meaning_recall,
     is_vocabulary_v2_task,
     normalize_goal,
+    public_recall_snapshot,
     utc_naive,
 )
 from services.vocabulary_remediation import (
@@ -572,7 +573,7 @@ def _public_question(
     retry=False,
     correction=False,
 ) -> dict:
-    snapshot = _json_dict(question.question_snapshot_json)
+    snapshot = public_recall_snapshot(question)
     payload = {
         "learning_question_id": question.id,
         "queue_item_id": question.id,
@@ -1646,11 +1647,7 @@ def _grade_question(question, answer: str) -> bool:
             answer, expected.get("answer") or "", expected.get("numeric_kind")
         )
     if expected.get("answer_type") == "chinese":
-        return is_chinese_answer_correct(
-            answer, expected.get("answer") or "",
-            options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
-            choice=snapshot.get("mode") == "audio_to_zh",
-        )
+        return grade_meaning_recall(snapshot, expected, answer)
     return is_english_answer_correct(
         answer,
         expected.get("answer") or "",

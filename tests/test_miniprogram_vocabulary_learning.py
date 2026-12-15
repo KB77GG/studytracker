@@ -68,11 +68,14 @@ class VocabularyLearningMiniProgramStructureTest(unittest.TestCase):
             self.assertIn("question.prompt.translation", markup)
             self.assertIn("中文提示", markup)
 
-    def test_listening_meaning_uses_choices_and_reliable_audio(self):
+    def test_written_and_audio_meaning_prompts_share_choices_outside_the_audio_block(self):
         learning_markup = self.read("miniprogram/pages/student/vocabulary-learning/index.wxml")
         review_markup = self.read("miniprogram/pages/student/vocabulary-review/index.wxml")
         for markup in (learning_markup, review_markup):
             self.assertIn("听音 → 选择中文释义", markup)
+            self.assertIn("看英文 → 选择中文释义", markup)
+            self.assertNotIn("写中文释义", markup)
+            self.assertGreater(markup.index('wx:for="{{meaningOptions}}"'), markup.index("context_fill"))
             self.assertIn("!isMeaningChoice", markup)
             self.assertIn('class="play-icon"', markup)
             self.assertNotIn("▶ 播放发音", markup)

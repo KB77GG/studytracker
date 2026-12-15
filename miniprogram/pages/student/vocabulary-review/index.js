@@ -108,7 +108,7 @@ Page({
         const item = this.data.items[index]
         if (!item) return
         const answered = !!item.first_attempt_id
-        const isMeaningChoice = item.mode === 'audio_to_zh'
+        const isMeaningChoice = ['en_to_zh', 'audio_to_zh'].includes(item.mode)
         const meaningOptions = isMeaningChoice
             ? buildMeaningChoiceOptions(item, [])
             : []

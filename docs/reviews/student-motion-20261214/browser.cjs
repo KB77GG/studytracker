@@ -309,15 +309,37 @@ async function check(browser, reduce) {
     assert.equal(await page.textContent('.pv-review-summary h2'),'本批复习完成');
     const reverse = learning(0);
     reverse.flow.current_question = {learning_question_id:3,mode:'en_to_zh',
-      question:{prompt:{word:'environment',phonetic:'/ɪnˈvaɪrənmənt/'}}};
+      question:{prompt:{word:'environment',phonetic:'/ɪnˈvaɪrənmənt/',instruction:'看英文，选择中文释义',audio_tts_url:'/dictation/words/3/tts'},
+        options:['树木','环境','温度','建筑物'].map((label,i)=>({id:String(i),label}))}};
     await page.route('**/vocab/**', route=>route.fulfill({json:reverse}));
     await page.setViewportSize({width:320,height:568});
     await go('/words');
-    await page.waitForSelector('#pv-answer[lang="zh"]');
+    await page.waitForSelector('.pv-opt');
+    assert.equal(await count('#pv-answer'),0);
+    assert.equal(await count('.pv-opt'),4);
     await page.waitForFunction(()=>!document.querySelector('.pv-qwrap').getAnimations().some(a=>a.playState==='running'));
     assert.ok(await page.locator('.pv-prompt-word').evaluate(el=>el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight))));
-    await page.fill('#pv-answer','环境');
+    await page.keyboard.press('2');
+    assert.match(await page.textContent('.pv-opt[aria-checked="true"]'),/环境/);
+    const checkChoiceLayout = async () => {
+      const button = await page.locator('#pv-bar [data-action="primary"]').boundingBox();
+      const last = await page.locator('.pv-opt').last().boundingBox();
+      assert.ok(last.y + last.height < button.y && button.y + button.height <= 568, JSON.stringify({last,button}));
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+    };
+    await checkChoiceLayout();
     await shot('word-meaning');
+    reverse.flow.correction_required = true;
+    Object.assign(reverse.flow.current_question,{correction_required:true,revealed_answer:'环境'});
+    await go('/words');
+    await page.waitForSelector('.pv-opt');
+    assert.equal(await count('#pv-answer'),0);
+    assert.equal(await count('.pv-opt[aria-checked="true"]'),0);
+    await page.waitForFunction(()=>!document.querySelector('.pv-qwrap').getAnimations().some(a=>a.playState==='running'));
+    await checkChoiceLayout();
+    await page.locator('.pv-opt').nth(1).click();
+    assert.match(await page.textContent('.pv-opt[aria-checked="true"]'),/环境/);
+    await shot('word-meaning-correction');
     assert.deepEqual(errors,[]);
   } catch(error) {
     console.log(page.url(), (await page.locator('body').innerText()).slice(0,500));

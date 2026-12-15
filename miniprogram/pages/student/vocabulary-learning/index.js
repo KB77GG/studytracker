@@ -135,7 +135,7 @@ Page({
         const firstUnviewed = familiarity.findIndex((item) => !item.viewed)
         const displayIndex = firstUnviewed >= 0 ? firstUnviewed : Math.max(0, familiarity.length - 1)
         const question = queue.current_question || null
-        const isMeaningChoice = !!question && question.mode === 'audio_to_zh'
+        const isMeaningChoice = !!question && ['en_to_zh', 'audio_to_zh'].includes(question.mode)
         const meaningOptions = isMeaningChoice
             ? buildMeaningChoiceOptions(question, familiarity)
             : []

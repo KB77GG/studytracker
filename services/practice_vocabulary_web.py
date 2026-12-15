@@ -20,7 +20,7 @@ from services.practice_vocabulary_tasks import vocabulary_task_metadata as task_
 from services.task_date_gate import task_date_access
 from services.vocabulary_autonomous_review import review_preflight
 from services.vocabulary_collocation_glosses import display_items
-from services.vocabulary_mastery import is_vocabulary_v2_task
+from services.vocabulary_mastery import MEANING_INSTRUCTIONS, is_vocabulary_v2_task
 
 PROMPT_FIELDS = {
     "en_to_zh": {"word", "phonetic", "instruction", "audio_url", "audio_tts_url"},
@@ -147,7 +147,7 @@ def sanitize_question(question, *, reveal=False):
     clean_snapshot["prompt"] = {
         key: value for key, value in (snapshot.get("prompt") or {}).items() if key in allowed
     }
-    if mode in {"audio_to_zh", "context_choice"}:
+    if mode in MEANING_INSTRUCTIONS or mode == "context_choice":
         clean_snapshot["options"] = [
             {"id": row.get("id"), "label": row.get("label")}
             for row in snapshot.get("options") or []
@@ -162,7 +162,7 @@ def sanitize_flow(payload, flow=None):
     familiarity = result.get("familiarity") or []
     question = result.get("current_question")
     if question:
-        if question.get("mode") == "audio_to_zh":
+        if question.get("mode") in MEANING_INSTRUCTIONS:
             question.setdefault("question", {})["options"] = meaning_choice_options(
                 question, familiarity
             )

@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
@@ -20,6 +21,7 @@ from dictation_answers import (
     canonical_vocabulary_word,
     is_chinese_answer_correct,
     is_english_answer_correct,
+    normalize_chinese_answer,
     parse_answer_variants,
     parse_vocabulary_word_variants,
 )
@@ -44,13 +46,13 @@ from models import (
 )
 from services.dictation_input_policy import resolve_submission_input
 from services.dictation_review import local_date
-from services.vocabulary_context import build_context_question, grade_context_answer
-from services.vocabulary_synonyms import build_synonym_question, is_synonym_word
 from services.task_date_gate import (
     TaskDateGateError,
     assert_task_write_allowed,
     task_date_access,
 )
+from services.vocabulary_context import build_context_question, grade_context_answer
+from services.vocabulary_synonyms import build_synonym_question, is_synonym_word
 
 UTC = timezone.utc  # noqa: UP017 - production remains Python 3.10 compatible
 
@@ -69,6 +71,10 @@ CONTEXT_FIRST_DELAY_DAYS = 7
 MAX_QUEUE_ITEMS = 1200
 SAFE_ENGLISH_SEPARATORS = [" ", "-", "'"]
 MAX_ENGLISH_ANSWER_LENGTH = 100
+MEANING_INSTRUCTIONS = {
+    "en_to_zh": "看英文，选择中文释义",
+    "audio_to_zh": "听音，选择中文释义",
+}
 
 
 class VocabularyMasteryError(Exception):
@@ -285,7 +291,7 @@ def _english_word_variants(word: DictationWord) -> list[str]:
 
 
 def build_meaning_recall_options(word, candidates, seed: str, limit: int = 4) -> list[dict]:
-    """Build stable Chinese choices while keeping free-text grading compatible."""
+    """Build stable choices without offering another sense of the same cue."""
 
     correct = " ".join(
         str(getattr(word, "core_meaning_zh", None) or getattr(word, "translation", None) or "").split()
@@ -293,7 +299,8 @@ def build_meaning_recall_options(word, candidates, seed: str, limit: int = 4) ->
     if not correct:
         return []
     distractors = []
-    seen = {correct}
+    seen = {normalize_chinese_answer(correct)}
+    cue = _normalize_key(getattr(word, "word", None))
     ordered = sorted(
         list(candidates or []),
         key=lambda candidate: hashlib.sha256(
@@ -301,7 +308,9 @@ def build_meaning_recall_options(word, candidates, seed: str, limit: int = 4) ->
         ).hexdigest(),
     )
     for candidate in ordered:
-        if is_synonym_word(candidate):
+        if getattr(candidate, "id", None) == word.id or is_synonym_word(candidate):
+            continue
+        if cue and _normalize_key(getattr(candidate, "word", None)) == cue:
             continue
         label = " ".join(
             str(
@@ -310,9 +319,12 @@ def build_meaning_recall_options(word, candidates, seed: str, limit: int = 4) ->
                 or ""
             ).split()
         ).strip()
-        if not label or label in seen:
+        key = normalize_chinese_answer(label)
+        if not key or key in seen or len(label) > 200:
             continue
-        seen.add(label)
+        if is_chinese_answer_correct(label, correct) or is_chinese_answer_correct(correct, label):
+            continue
+        seen.add(key)
         distractors.append(label)
         if len(distractors) >= max(0, limit - 1):
             break
@@ -326,6 +338,33 @@ def build_meaning_recall_options(word, candidates, seed: str, limit: int = 4) ->
         }
         for index, label in enumerate(labels)
     ]
+
+
+def public_recall_snapshot(item, candidate_cache=None):
+    """Give pre-choice questions options without changing saved IDs, answers or scores."""
+    snapshot = _safe_json(item.question_snapshot_json)
+    instruction = MEANING_INSTRUCTIONS.get(str(snapshot.get("mode") or ""))
+    if not instruction or not isinstance(snapshot.get("prompt"), dict):
+        return snapshot
+    prompt = dict(snapshot["prompt"], instruction=instruction)
+    snapshot["prompt"] = prompt
+    if snapshot.get("options") or snapshot.get("catalog_options_frozen"):
+        return snapshot
+    # The book may have been edited since the student began. Only use it for
+    # distractors. The original private snapshot is still used for grading.
+    answer = _safe_json(item.answer_payload_json).get("answer")
+    if answer:
+        from services.vocabulary_context_catalog import load_question_catalog
+
+        cache = candidate_cache if candidate_cache is not None else {}
+        if item.book_id not in cache:
+            cache[item.book_id] = load_question_catalog(item.book_id)
+        snapshot["options"] = build_meaning_recall_options(
+            SimpleNamespace(id=item.word_id, word=prompt.get("word"), core_meaning_zh=answer),
+            cache[item.book_id],
+            f"legacy:{item.id}:{item.question_id}",
+        )
+    return snapshot
 
 
 def _question_for(word, dimension, goal, stage, candidates):
@@ -354,7 +393,7 @@ def _question_for(word, dimension, goal, stage, candidates):
         if not meaning or (not listening_mode and not canonical_vocabulary_word(word.word, word.accepted_answers)):
             return None
         prompt = {
-            "instruction": "听音选择/填写中文释义" if listening_mode else "看英文填写中文释义",
+            "instruction": MEANING_INSTRUCTIONS[mode],
             "phonetic": word.phonetic if not listening_mode else None,
             # The word-id endpoint serves imported audio when available and
             # falls back to TTS without exposing answer text in the snapshot.
@@ -366,7 +405,7 @@ def _question_for(word, dimension, goal, stage, candidates):
             prompt["word"] = canonical_vocabulary_word(word.word, word.accepted_answers)
         answer = meaning
         answer_type = "chinese"
-        options = build_meaning_recall_options(word, candidates, seed) if listening_mode else []
+        options = build_meaning_recall_options(word, candidates, seed)
     elif dimension == "form_recall":
         mode = "zh_to_en"
         meaning = str(word.core_meaning_zh or word.translation or "").strip()
@@ -525,8 +564,8 @@ def _queue_token(items: list[VocabularyTaskReview]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def _public_item(item: VocabularyTaskReview) -> dict:
-    snapshot = _safe_json(item.question_snapshot_json)
+def _public_item(item: VocabularyTaskReview, candidate_cache=None) -> dict:
+    snapshot = public_recall_snapshot(item, candidate_cache)
     answer_payload = _safe_json(item.answer_payload_json)
     english_mode = snapshot.get("mode") in {"audio_to_en", "zh_to_en", "context_fill"}
     mastery = _mastery_for(item.student_id, item.sense_id)
@@ -737,7 +776,8 @@ def get_vocabulary_task_queue(user: User, task_id: int, now: datetime | None = N
         db.session.flush()
         existing = snapshots
 
-    items = [_public_item(item) for item in existing]
+    candidate_cache = {}
+    items = [_public_item(item, candidate_cache) for item in existing]
     result = {
         "ok": True,
         "task_id": task.id,
@@ -783,6 +823,25 @@ def _find_item(user: User, task_id: int, payload: dict) -> VocabularyTaskReview 
     return None
 
 
+def grade_meaning_recall(snapshot: dict, expected: dict, answer: str) -> bool:
+    translation = expected.get("answer") or ""
+    options = snapshot.get("options")
+    if is_chinese_answer_correct(answer, translation, options=options, choice=True):
+        return True
+    # Older WeChat builds still type one listed sense even on newly issued
+    # reading questions. Never reinterpret a distractor or ID as free text.
+    if not options or snapshot.get("mode") != "en_to_zh":
+        return False
+    if not is_chinese_answer_correct(answer, translation):
+        return False
+    key = normalize_chinese_answer(" ".join(answer.split()))
+    return not any(
+        answer.strip() == str(row.get("id"))
+        or key == normalize_chinese_answer(" ".join(str(row.get("label") or "").split()))
+        for row in options
+    )
+
+
 def _grade_recall(item: VocabularyTaskReview, answer: str) -> bool:
     expected = _safe_json(item.answer_payload_json)
     answer_type = expected.get("answer_type")
@@ -792,11 +851,7 @@ def _grade_recall(item: VocabularyTaskReview, answer: str) -> bool:
         )
     if answer_type == "chinese":
         snapshot = _safe_json(item.question_snapshot_json)
-        return is_chinese_answer_correct(
-            answer, expected.get("answer") or "",
-            options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
-            choice=snapshot.get("mode") == "audio_to_zh",
-        )
+        return grade_meaning_recall(snapshot, expected, answer)
     return is_english_answer_correct(
         answer,
         expected.get("answer") or "",

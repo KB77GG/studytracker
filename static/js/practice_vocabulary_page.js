@@ -79,6 +79,7 @@
         this.storage.put('draft:' + C.questionKey(this.model.q, this.model.data.review), {
           text: this.model.draft,
           selected: this.model.selected,
+          optionId: C.options(this.model.q)[this.model.selected]?.id,
         });
     }
     async request(kind, payload, readOnly) {
@@ -202,8 +203,11 @@
       if (!C.sameQuestion(this.model.q, this.model.feedback)) this.model.feedback = null;
       const key = C.questionKey(this.model.q, review),
         saved = this.storage.get('draft:' + key);
-      this.model.draft = (saved && saved.text) || '';
-      this.model.selected = saved && Number.isInteger(saved.selected) ? saved.selected : -1;
+      this.model.draft = C.choice(this.model.q, state.endsWith('correction')) ? '' : (saved && saved.text) || '';
+      // Resuming an old text question can regenerate its distractors after a catalog edit.
+      this.model.selected = saved?.optionId != null
+        ? C.options(this.model.q).findIndex(option => option.id === saved.optionId)
+        : Number.isInteger(saved?.selected) ? saved.selected : -1;
       if (key !== oldKey) this.model.correctionError = false;
       if (state === 'familiarity') {
         const index = (f.familiarity || []).findIndex((w) => !w.viewed);
@@ -294,6 +298,8 @@
         : (this.model.selected + (action === 'option:next' ? 1 : -1) + count) % count;
       if (index < 0 || index >= count) return;
       this.model.selected = index;
+      this.view.message('');
+      this.view.status('待提交', '');
       this.saveDraft();
       document.querySelectorAll('[data-option]').forEach((node) => {
         const selected = Number(node.dataset.option) === index;
@@ -325,12 +331,15 @@
       if (!q) return;
       const review = this.model.data.stage === 'review' ? this.model.data.review : null,
         correction = this.model.state.endsWith('correction');
-      const answer = correction
+      const selecting = C.choice(q, correction);
+      const answer = correction && !selecting
         ? C.correctionValue(q, this.model.draft)
         : C.answerValue(q, this.model.draft, this.model.selected);
       if (kind !== 'forgot' && !answer) {
         this.view.message(
-          correction ? '请输入正确答案。' : C.choice(q) ? '请选择一个答案，或点“忘了”。' : '请输入答案，或点“忘了”。',
+          correction
+            ? selecting ? '请选择正确释义。' : '请输入正确答案。'
+            : selecting ? '请选择一个答案，或点“忘了”。' : '请输入答案，或点“忘了”。',
         );
         return;
       }

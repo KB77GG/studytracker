@@ -66,7 +66,7 @@
         <text class="question-kind">{{phaseLabel}}</text>
         <block wx:if="{{currentQuestion.mode === 'en_to_zh'}}">
           <text class="prompt-word">{{currentQuestion.question.prompt.word}}</text>
-          <text class="mode-copy">看英文 → 写中文释义</text>
+          <text class="mode-copy">看英文 → 选择中文释义</text>
         </block>
         <block wx:elif="{{currentQuestion.mode === 'zh_to_en'}}">
           <text class="prompt-meaning">{{currentQuestion.question.prompt.meaning}}</text>
@@ -78,11 +78,6 @@
             <text>{{audioButtonLabel}}</text>
           </button>
           <text class="mode-copy">{{currentQuestion.mode === 'audio_to_en' ? '听音 → 拼写英文表达' : '听音 → 选择中文释义'}}</text>
-          <view class="options" wx:if="{{isMeaningChoice}}">
-            <view wx:for="{{meaningOptions}}" wx:key="id"
-                  class="option {{selectedOption === item.id ? 'selected' : ''}}"
-                  bindtap="selectOption" data-id="{{item.id}}">{{item.label}}</view>
-          </view>
         </block>
         <block wx:elif="{{currentQuestion.mode === 'context_choice'}}">
           <text class="prompt-copy">{{currentQuestion.question.prompt.instruction}}</text>
@@ -103,6 +98,11 @@
           </view>
         </block>
 
+        <view class="options" wx:if="{{isMeaningChoice}}">
+          <view wx:for="{{meaningOptions}}" wx:key="id"
+                class="option {{selectedOption === item.id ? 'selected' : ''}}"
+                bindtap="selectOption" data-id="{{item.id}}">{{item.label}}</view>
+        </view>
         <input wx:if="{{!showResult && !isMeaningChoice && currentQuestion.mode !== 'context_choice'}}"
                class="answer-input" value="{{inputValue}}" bindinput="onInput"
                bindconfirm="submitAnswer" confirm-type="done" placeholder="输入答案" />

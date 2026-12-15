@@ -21,7 +21,6 @@ from sqlalchemy.orm import joinedload
 
 from dictation_answers import (
     canonical_vocabulary_word,
-    is_chinese_answer_correct,
     is_english_answer_correct,
 )
 from dictation_numeric import classify_numeric_dictation, is_numeric_answer_correct
@@ -65,9 +64,10 @@ from services.vocabulary_mastery import (
     _mastery_for,
     _question_for,
     _safe_json,
-    build_meaning_recall_options,
     ensure_mastery,
+    grade_meaning_recall,
     is_vocabulary_v2_task,
+    public_recall_snapshot,
     utc_naive,
 )
 from services.vocabulary_remediation import (
@@ -1011,24 +1011,8 @@ def _public_item(
     candidate_cache=None,
     word: DictationWord | None = None,
 ) -> dict:
-    snapshot = _safe_json(item.question_snapshot_json)
+    snapshot = public_recall_snapshot(item, candidate_cache)
     answer_payload = _safe_json(item.answer_payload_json)
-    if (
-        snapshot.get("mode") == "audio_to_zh"
-        and not snapshot.get("options")
-        and not snapshot.get("catalog_options_frozen")
-    ):
-        word = word or db.session.get(DictationWord, item.word_id)
-        if word:
-            candidates = _candidate_words(
-                word, candidate_cache if candidate_cache is not None else {}
-            )
-            snapshot = dict(snapshot)
-            snapshot["options"] = build_meaning_recall_options(
-                word,
-                candidates,
-                f"review-item:{item.id}:{item.question_id}",
-            )
     english_mode = snapshot.get("mode") in {"audio_to_en", "zh_to_en", "context_fill"}
     payload = {
         "review_item_id": item.id,
@@ -1730,12 +1714,7 @@ def submit_review_answer(
     elif item.dimension == "context_use":
         is_correct = grade_context_answer(snapshot, expected, answer)
     elif expected.get("answer_type") == "chinese":
-        is_correct = is_chinese_answer_correct(
-            answer,
-            expected.get("answer") or "",
-            options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
-            choice=snapshot.get("mode") == "audio_to_zh",
-        )
+        is_correct = grade_meaning_recall(snapshot, expected, answer)
     elif expected.get("answer_type") == "numeric":
         is_correct = is_numeric_answer_correct(
             answer, expected.get("answer") or "", kind=expected.get("numeric_kind")
@@ -1889,12 +1868,7 @@ def submit_review_correction(
     if item.dimension == "context_use":
         is_correct = grade_context_answer(snapshot, expected, answer)
     elif expected.get("answer_type") == "chinese":
-        is_correct = is_chinese_answer_correct(
-            answer,
-            expected.get("answer") or "",
-            options=snapshot.get("options") if snapshot.get("mode") == "audio_to_zh" else None,
-            choice=snapshot.get("mode") == "audio_to_zh",
-        )
+        is_correct = grade_meaning_recall(snapshot, expected, answer)
     elif expected.get("answer_type") == "numeric":
         is_correct = is_numeric_answer_correct(
             answer, expected.get("answer") or "", kind=expected.get("numeric_kind")

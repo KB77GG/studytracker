@@ -135,14 +135,32 @@ function renderHarness() {
   return { view: new window.PracticeVocabularyView(), stage: ids['pv-stage'] };
 }
 
-test('English-to-Chinese questions explain complete meaning grading without revealing an answer', () => {
+test('English-to-Chinese questions show unselected options and no Chinese text field', () => {
   for (const state of ['question', 'review_question']) {
     const { view, stage } = renderHarness();
-    const q = { mode: 'en_to_zh', question: { mode: 'en_to_zh', prompt: { word: 'bank' } } };
-    view.show({ state, q, data: { task: {}, flow: {} }, draft: '', selected: -1 });
-    assert.ok(stage.textContent.includes('按词书填写一个完整中文释义；多义词可答其中一义。'));
+    const q = { mode: 'en_to_zh', question: { mode: 'en_to_zh', prompt: { word: 'bank' },
+      options: [{ id: 'a', label: '银行' }, { id: 'b', label: '温度' }] } };
+    view.show({ state, q, data: { task: {}, flow: {} }, draft: '旧草稿', selected: -1 });
+    assert.ok(stage.textContent.includes('看词选义'));
     assert.ok(stage.textContent.includes('bank'));
-    assert.ok(!stage.textContent.includes('银行'));
+    assert.ok(stage.textContent.includes('银行'));
+    assert.equal(stage.querySelectorAll('.pv-opt').length, 2);
+    assert.ok(stage.querySelectorAll('.pv-opt').every(node => node.attrs['aria-checked'] === 'false'));
+    assert.ok(!stage.walk().some(node => node.tagName === 'INPUT'));
+    assert.doesNotMatch(stage.textContent, /填写|旧草稿|正确答案/);
+  }
+});
+
+test('word, audio and contextual meaning corrections all use options', () => {
+  for (const state of ['correction', 'review_correction']) {
+    for (const mode of ['en_to_zh', 'audio_to_zh', 'context_choice']) {
+      const { view, stage } = renderHarness(), q = choice('meaning_choice', '银行');
+      q.mode = q.question.mode = mode;
+      view.show({ state, q, data: { task: {}, flow: {} }, draft: '', selected: -1 });
+      assert.equal(stage.querySelectorAll('.pv-opt').length, 2);
+      assert.match(stage.textContent, /重新选择正确释义/);
+      assert.ok(!stage.walk().some(node => node.tagName === 'INPUT'));
+    }
   }
 });
 

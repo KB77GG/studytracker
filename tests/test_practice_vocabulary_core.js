@@ -59,6 +59,7 @@ test('text input keeps digits, arrow keys and R; option selection uses 1–4 and
     'option:next',
   );
   assert.equal(C.routeKey('question', key('ArrowUp'), ctx({ isChoice: true })), 'option:previous');
+  assert.equal(C.routeKey('review_correction', key('2'), ctx({ isChoice: true })), 'select:1');
   assert.equal(C.routeKey('familiarity', key('ArrowLeft'), ctx()), 'previous');
 });
 test('audio shortcuts respect disclosure rules and native controls keep native Enter', () => {
@@ -70,9 +71,11 @@ test('audio shortcuts respect disclosure rules and native controls keep native E
 });
 test('six modes submit the correct representation without normalizing student text', () => {
   assert.equal(C.answerValue(question('audio_to_zh'), '', 1), '含义乙');
+  assert.equal(C.answerValue(question('en_to_zh'), '旧草稿', 1), '含义乙');
+  assert.equal(C.answerValue(question('en_to_zh'), '旧草稿', -1), '');
   assert.equal(C.answerValue(question('context_choice'), '', 1), 'b');
   assert.equal(C.answerValue(question('context_choice'), '', -1), '');
-  for (const mode of ['en_to_zh', 'zh_to_en', 'audio_to_en', 'context_fill'])
+  for (const mode of ['zh_to_en', 'audio_to_en', 'context_fill'])
     assert.equal(
       C.answerValue(question(mode), "  12 May / don't-guess 中 文  ", -1),
       "12 May / don't-guess 中 文",
@@ -465,6 +468,40 @@ test('actual submit includes domain identity tuple and audio choice submits labe
   assert.equal(sent.dimension, 'form_recall');
   assert.equal(sent.retry, false);
   assert.equal(page.model.state, 'feedback');
+});
+test('a resumed meaning choice never substitutes a new option at the same index', () => {
+  const { page } = pageHarness();
+  const q = question('en_to_zh');
+  const load = options => page.apply({ stage: 'learning', flow: { phase: 'active_recall',
+    current_question: { ...q, question: { ...q.question, options } } } });
+  load(q.question.options);
+  page.action('select:1');
+  load([...q.question.options].reverse());
+  assert.equal(page.model.selected, 0);
+  load([{ id: 'new', label: '含义丙' }]);
+  assert.equal(page.model.selected, -1);
+});
+test('meaning corrections only submit an explicit selection in task and review', async () => {
+  for (const review of [false, true]) {
+    for (const mode of ['en_to_zh', 'audio_to_zh', 'context_choice']) {
+      const { page, calls } = pageHarness();
+      const q = question(mode, { correction_required: true, revealed_answer: '含义乙' });
+      page.model = {
+        state: review ? 'review_correction' : 'correction',
+        data: review
+          ? { stage: 'review', review: { session_id: 4, session_token: 's', queue_token: 'q' } }
+          : { stage: 'learning', flow: { queue_token: 'q' } },
+        q, selected: -1, draft: '含义乙',
+      };
+      await page.submit('answer');
+      assert.equal(calls.length, 0);
+      assert.match(page.view.lastMessage, /选择/);
+      page.action('select:1');
+      await page.submit('answer');
+      assert.equal(calls[0].kind, review ? 'review/corrections' : 'corrections');
+      assert.equal(calls[0].payload.answer, mode === 'context_choice' ? 'b' : '含义乙');
+    }
+  }
 });
 test('empty answers stay local; forgotten response is explicit and distinct', async () => {
   const { page, calls } = pageHarness();
@@ -1160,7 +1197,7 @@ test('all six prompt renderers reject hidden answer fields and treat strings as 
     );
     if (!C.choice(q)) {
       const field = stage.walk().find((n) => n.tagName === 'INPUT');
-      assert.equal(field.maxLength, mode === 'en_to_zh' ? 200 : 100);
+      assert.equal(field.maxLength, 100);
       assert.equal(field.spellcheck, false);
       assert.equal(field.autocomplete, 'off');
     }

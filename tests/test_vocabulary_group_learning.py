@@ -1322,7 +1322,7 @@ class VocabularyGroupLearningTest(unittest.TestCase):
                     )
                     self.assertIn(
                         queue["current_question"]["mode"],
-                        {"en_to_zh", "audio_to_en", "zh_to_en"},
+                        {"audio_to_zh", "audio_to_en"} if goal == "listening" else {"zh_to_en"},
                     )
                     response = submit_vocabulary_group_answer(
                         user,

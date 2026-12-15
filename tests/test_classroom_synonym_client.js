@@ -106,6 +106,31 @@ function loadQuestion(fixture, pageName, item = synonym()) {
 }
 
 for (const pageName of ['vocabulary-learning', 'vocabulary-review']) {
+  test(`${pageName} selects a Chinese meaning without sending a typed answer`, async () => {
+    const f = mount(pageName);
+    const item = synonym({
+      mode: 'en_to_zh',
+      question: { mode: 'en_to_zh', prompt: { word: 'participate' },
+        options: [{ id: 'a', label: '参加；参与' }, { id: 'b', label: '放弃' }] }
+    });
+    loadQuestion(f, pageName, item);
+    assert.equal(f.page.data.isMeaningChoice, true);
+    assert.equal(f.page.data.meaningOptions.length, 2);
+    f.page.onInput({ detail: { value: '旧草稿' } });
+    f.page.submitAnswer();
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.toasts.at(-1).title, '请选择答案');
+    f.page.selectOption({ currentTarget: { dataset: { id: 'a' } } });
+    f.responses.push({ data: { ok: true, is_correct: true, revealed_answer: '参加；参与' } });
+    f.page.submitAnswer();
+    await flush();
+    assert.equal(f.calls[0].data.answer, '参加；参与');
+    assert.equal(f.page.data.isCorrect, true);
+    loadQuestion(f, pageName);
+    assert.equal(f.page.data.isMeaningChoice, false);
+    assert.equal(f.page.data.selectedOption, '');
+  });
+
   test(`${pageName} keeps synonym recall in the meaning dimension with free-text input`, () => {
     const f = mount(pageName);
     loadQuestion(f, pageName);

@@ -107,6 +107,23 @@ class ErrorReviewIntegrationTest(unittest.TestCase):
         db.session.commit()
         return result, payload
 
+    def test_required_and_optional_reading_reviews_freeze_meaning_choices(self):
+        with self.app.app_context():
+            user = self._enable()
+            word = DictationWord.query.first()
+            self._error(user, word)
+            for optional in (False, True):
+                payload, session = self._session(user, optional=optional)
+                self.assertGreater(payload["total_count"], 0)
+                for item in payload["items"]:
+                    self.assertEqual(item["mode"], "en_to_zh")
+                    self.assertEqual(len(item["question"]["options"]), 4)
+                    self.assertTrue(item["question"]["catalog_options_frozen"])
+                    self.assertNotIn("revealed_answer", item)
+                self._answer_all(session)
+                db.session.commit()
+                self._settle(user, session)
+
     def test_off_makes_no_new_table_queries_and_keeps_legacy_shape(self):
         with self.app.app_context():
             user = db.session.get(User, self.student_id)

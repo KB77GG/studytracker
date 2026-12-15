@@ -125,6 +125,8 @@ body { margin: 0; }
 .pv-desk:has(.pv-qwrap) .pv-q { border: none; box-shadow: none; background: transparent; }
 .pv-q { min-height: 322px; padding: 32px var(--pv-inset, 40px) 26px; }
 .pv-qkind { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 600; color: var(--pv-ink-muted); }
+.pv .pv-correction-label { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
+.pv-ipa-row .pv-prompt-zh { margin: 0; }
 .pv-mode { display: inline-flex; align-items: center; gap: 8px; color: var(--pv-primary); }
 .pv-mode::before {
   content: ""; width: 18px; height: 18px;
@@ -336,6 +338,13 @@ body { margin: 0; }
   .pv-q { min-height: 0; padding-block: 16px; }
   .pv-desk:has(.pv-qwrap) .pv-bar { padding-block: 12px; }
   .pv-line, .pv-prompt-zh { margin-top: 12px; }
+  .pv-q:has(.pv-options) { padding-block: 12px; }
+  .pv-q:has(.pv-options) .pv-prompt-word { margin: 4px 0 2px; }
+  .pv-q:has(.pv-prompt-word) .pv-instr { display: none; }
+  .pv-options { gap: 8px; margin-top: 12px; }
+  .pv-opt { min-height: 44px; padding: 6px 12px; gap: 10px; }
+  .pv-options + .pv-status-message:empty { margin: 0; min-height: 0; }
+  .pv .pv-correction-label { margin: 8px 0 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .pv * { animation: none !important; transition: none !important; } }
 

@@ -26,7 +26,12 @@ from models import (
 )
 from services.dictation_review import local_date
 from services.task_date_gate import TaskDateGateError, assert_task_write_allowed
-from services.vocabulary_mastery import _dimension_due, _dimension_stage, utc_naive
+from services.vocabulary_mastery import (
+    MEANING_INSTRUCTIONS,
+    _dimension_due,
+    _dimension_stage,
+    utc_naive,
+)
 
 
 def _legacy():
@@ -241,9 +246,7 @@ def _build_candidate_question(candidate, catalog):
     legacy = _legacy()
     word = candidate["word"]
     goal = legacy._goal_for_dimension(candidate["dimension"], candidate["mastery"], word)
-    needs_catalog = candidate["dimension"] == "context_use" or (
-        candidate["dimension"] == "meaning_recall" and goal == "listening"
-    )
+    needs_catalog = candidate["dimension"] in {"context_use", "meaning_recall"}
     question = legacy._question_for(
         word,
         candidate["dimension"],
@@ -253,7 +256,7 @@ def _build_candidate_question(candidate, catalog):
     )
     if question:
         public = dict(question[0])
-        if public.get("mode") == "audio_to_zh":
+        if public.get("mode") in MEANING_INSTRUCTIONS:
             public["catalog_options_frozen"] = True
         candidate.update(public=public, answer=question[1])
         return candidate

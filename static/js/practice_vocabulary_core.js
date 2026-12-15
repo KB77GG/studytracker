@@ -18,7 +18,7 @@
     retry: '错题再测',
   };
   const MODE_LABELS = {
-    en_to_zh: '看词写义',
+    en_to_zh: '看词选义',
     zh_to_en: '看义写词',
     audio_to_en: '听音拼写',
     audio_to_zh: '听音选义',
@@ -58,8 +58,9 @@
   function mode(q) {
     return (q && (q.mode || q.dictation_mode || (q.question || {}).mode)) || '';
   }
-  function choice(q) {
-    return ['audio_to_zh', 'context_choice'].includes(mode(q));
+  function choice(q, correction = false) {
+    if (correction && collocationTarget(q)) return false;
+    return ['en_to_zh', 'audio_to_zh', 'context_choice'].includes(mode(q));
   }
   function options(q) {
     return (q && q.question && q.question.options) || [];
@@ -67,7 +68,7 @@
   function answerValue(q, text, selected) {
     if (!choice(q)) return String(text || '').trim();
     const item = options(q)[selected];
-    return item ? String(mode(q) === 'audio_to_zh' ? item.label : item.id) : '';
+    return item ? String(mode(q) === 'context_choice' ? item.id : item.label) : '';
   }
   function collocationTarget(q) {
     const snapshot = (q && q.question) || {};
@@ -257,7 +258,7 @@
       if (key === 'ArrowLeft') return 'previous';
       if (key === 'ArrowRight') return 'primary';
     }
-    if (['question', 'review_question'].includes(state) && ctx.isChoice && !ctx.inInput) {
+    if (/(?:question|correction)$/.test(state) && ctx.isChoice && !ctx.inInput) {
       if (/^[1-4]$/.test(key)) return `select:${Number(key) - 1}`;
       if (['ArrowDown', 'ArrowRight'].includes(key)) return 'option:next';
       if (['ArrowUp', 'ArrowLeft'].includes(key)) return 'option:previous';

@@ -23,16 +23,15 @@
         'pv-input-label',
         collocation
           ? '输入目标词或完整正确搭配'
-          : correction ? '照正确答案输入一次' : C.mode(q) === 'en_to_zh' ? '中文释义' : '你的答案',
+          : correction ? '照正确答案输入一次' : '你的答案',
       );
     label.htmlFor = 'pv-answer';
     const field = el('input');
     field.id = 'pv-answer';
     field.type = 'text';
     field.value = draft || '';
-    const chinese = C.mode(q) === 'en_to_zh' || (correction && C.mode(q) === 'audio_to_zh');
-    field.maxLength = chinese || (correction && C.choice(q)) ? 200 : Number(q.answer_length) || 100;
-    field.lang = chinese ? 'zh' : 'en';
+    field.maxLength = collocation ? 200 : Number(q.answer_length) || 100;
+    field.lang = 'en';
     field.inputMode = 'text';
     field.autocomplete = 'off';
     field.spellcheck = false;
@@ -40,7 +39,7 @@
     field.setAttribute('autocapitalize', 'off');
     field.setAttribute('enterkeyhint', 'done');
     field.setAttribute('data-gramm', 'false');
-    field.placeholder = correction ? '输入正确答案' : chinese ? '输入中文释义' : '输入英文答案';
+    field.placeholder = correction ? '输入正确答案' : '输入英文答案';
     field.setAttribute('aria-describedby', 'pv-input-hint pv-input-message');
     const hint = el('p', 'pv-linehint');
     hint.id = 'pv-input-hint';
@@ -93,9 +92,9 @@
     if (q.context_role === 'guide') kind.append(el('span', 'pv-badge', '引导练习 · 不计分'));
     card.append(kind);
     if (mode === 'en_to_zh') {
+      if (model.audioUrl) kind.append(audio(model.audioUrl));
       card.append(el('h2', 'pv-prompt-word', prompt.word));
       if (prompt.phonetic) card.append(el('p', 'pv-ipa', prompt.phonetic));
-      card.append(el('p', 'pv-instr', '按词书填写一个完整中文释义；多义词可答其中一义。'));
     } else if (mode === 'zh_to_en') card.append(el('h2', 'pv-prompt-zh', prompt.meaning));
     else if (mode.startsWith('context')) {
       if (mode === 'context_choice' && prompt.target_word)
@@ -115,63 +114,70 @@
         card.append(translated);
       }
     }
-    if (model.audioUrl) card.append(audio(model.audioUrl, mode.startsWith('audio')));
+    if (model.audioUrl && mode !== 'en_to_zh') card.append(audio(model.audioUrl, mode.startsWith('audio')));
     const instruction = mode === 'context_choice' && prompt.sentence && prompt.target_word
       ? '选择目标词的中文释义。'
       : prompt.instruction;
     if (instruction) card.append(el('p', 'pv-instr', instruction));
-    else if (mode !== 'en_to_zh')
+    else
       card.append(el('p', 'pv-instr', C.choice(q) ? '选择最合适的一项。' : '凭记忆作答，想不起来可以点“忘了”。'));
     if (prompt.input_hint) card.append(el('p', 'pv-instr', prompt.input_hint));
-    if (C.choice(q)) {
-      const list = el('div', 'pv-options');
-      list.setAttribute('role', 'radiogroup');
-      list.setAttribute('aria-label', '答案选项');
-      C.options(q).forEach((option, index) => {
-        const item = button('', `select:${index}`, 'pv-opt');
-        item.dataset.option = index;
-        item.setAttribute('role', 'radio');
-        item.setAttribute('aria-checked', String(model.selected === index));
-        item.tabIndex = index === (model.selected >= 0 ? model.selected : 0) ? 0 : -1;
-        item.append(
-          el('kbd', '', index + 1),
-          el('span', 'pv-option-label', option.label),
-          el('span', 'mark', model.selected === index ? '✓' : ''),
-        );
-        list.append(item);
-      });
-      card.append(list);
-      const message = el('p', 'pv-status-message');
-      message.id = 'pv-input-message';
-      message.setAttribute('role', 'status');
-      card.append(message);
-    } else card.append(input(q, model.draft, false));
+    appendAnswer(card, model, false);
     return card;
+  }
+  function appendAnswer(card, model, correction) {
+    const q = model.q || {};
+    if (!C.choice(q, correction)) {
+      card.append(input(q, model.draft, correction));
+      return;
+    }
+    const list = el('div', 'pv-options');
+    list.setAttribute('role', 'radiogroup');
+    list.setAttribute('aria-label', '答案选项');
+    C.options(q).forEach((option, index) => {
+      const item = button('', `select:${index}`, 'pv-opt');
+      item.dataset.option = index;
+      item.setAttribute('role', 'radio');
+      item.setAttribute('aria-checked', String(model.selected === index));
+      item.tabIndex = index === (model.selected >= 0 ? model.selected : 0) ? 0 : -1;
+      item.append(
+        el('kbd', '', index + 1),
+        el('span', 'pv-option-label', option.label),
+        el('span', 'mark', model.selected === index ? '✓' : ''),
+      );
+      list.append(item);
+    });
+    card.append(list);
+    const message = el('p', 'pv-status-message');
+    message.id = 'pv-input-message';
+    message.setAttribute('role', 'status');
+    card.append(message);
   }
   function correction(model) {
     const q = model.q || {},
       f = model.feedback || {},
+      selecting = C.choice(q, true),
+      prompt = q.question?.prompt || {},
+      word = prompt.word || prompt.target_word || f.answer_feedback?.word,
       card = el('section', 'pv-card pv-q');
-    card.append(
-      el('div', 'pv-alert', '订正：照正确答案输入一次（不计分）'),
-      el(
-        'div',
-        'pv-qkind',
-        `第 ${Number(q.correction_count || f.correction_count || 0) + 1} / ${q.correction_max_attempts || 2} 次`,
-      ),
+    const kind = el('div', 'pv-qkind');
+    kind.append(
+      el('span', '', selecting ? '重新选择正确释义（不计分）' : '照正确答案输入一次（不计分）'),
+      el('span', '', `第 ${Number(q.correction_count || f.correction_count || 0) + 1} / ${q.correction_max_attempts || 2} 次`),
     );
-    card.append(
-      el('p', 'pv-input-label', '正确答案'),
-      el('h2', 'pv-prompt-zh', C.displayAnswer(
-        q, q.revealed_answer != null ? q.revealed_answer : f.revealed_answer,
-      )),
-    );
+    card.append(kind);
+    card.append(el('p', 'pv-correction-label', selecting && word ? word + ' 的正确释义' : '正确答案'));
+    const answer = el('div', 'pv-ipa-row');
+    answer.append(el('h2', 'pv-prompt-zh', C.displayAnswer(
+      q, q.revealed_answer != null ? q.revealed_answer : f.revealed_answer,
+    )));
+    if (model.audioUrl) answer.append(audio(model.audioUrl));
+    card.append(answer);
     const target = C.collocationTarget(q);
     if (target)
       card.append(el('p', 'pv-instr', `可以输入目标词“${target}”，或输入上方完整正确搭配。`));
     if (model.correctionError) card.append(el('p', 'pv-status-message', '还不对，再试一次。'));
-    if (model.audioUrl) card.append(audio(model.audioUrl));
-    card.append(input(q, model.draft, true));
+    appendAnswer(card, model, true);
     return card;
   }
   function inter(title, text) {
