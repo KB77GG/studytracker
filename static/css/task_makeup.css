@@ -1,0 +1,80 @@
+#openTaskMakeup,
+#taskMakeup button {
+  padding: 8px 13px;
+  border: 1px solid var(--tasks-line-strong);
+  border-radius: 8px;
+  background: var(--tasks-surface);
+  color: var(--tasks-sage-dark);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#openTaskMakeup {
+  align-self: center;
+  margin-left: 10px;
+  white-space: nowrap;
+}
+#openTaskMakeup:hover,
+#taskMakeup button:hover:enabled { background: var(--tasks-sage-soft); }
+#taskMakeup {
+  width: min(680px, 94vw);
+  max-height: 90vh;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 22px;
+  box-sizing: border-box;
+  border: 1px solid var(--tasks-line);
+  border-radius: 16px;
+  background: var(--tasks-surface);
+  color: var(--tasks-ink);
+  box-shadow: 0 16px 64px #132a3633;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#taskMakeup::backdrop { background: #132a3666; }
+#taskMakeup[open] { display: flex; flex-direction: column; gap: 14px; }
+#taskMakeup header,
+#taskMakeup footer,
+#makeupLookup { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#taskMakeup header { justify-content: space-between; }
+#taskMakeup h2 { margin: 0; font-size: 21px; }
+#taskMakeup p { margin: 0; color: var(--tasks-ink-soft); font-size: 13px; line-height: 1.6; }
+#makeupLookup { align-items: end; }
+#makeupLookup label { display: grid; flex: 1; min-width: 0; gap: 5px; font-size: 13px; }
+#makeupLookup label:first-child { flex: 1.6; }
+#makeupLookup input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--tasks-line-strong);
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+#makeupItems { overflow-y: auto; overscroll-behavior: contain; max-height: 45vh; }
+#makeupItems:empty, #makeupMessage:empty { display: none; }
+#makeupItems label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 6px;
+  border-top: 1px solid var(--tasks-line);
+  cursor: pointer;
+}
+#makeupItems label:has(:checked) { background: var(--tasks-sage-soft); }
+#makeupItems input { width: 16px; height: 16px; flex: none; accent-color: var(--tasks-sage-dark); }
+#makeupItems small { display: block; font-size: 12px; color: var(--tasks-ink-soft); margin-top: 4px; }
+#taskMakeup .makeup-error { color: var(--tasks-danger); }
+#taskMakeup footer { justify-content: flex-end; }
+#taskMakeup button.makeup-primary { background: var(--tasks-sage-dark); border-color: transparent; color: white; }
+#taskMakeup button.makeup-primary:hover:enabled { background: #155247; }
+#taskMakeup button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 540px) {
+  #taskMakeup { padding: 15px; gap: 10px; }
+  #makeupLookup label:first-child { flex-basis: 100%; }
+  #openTaskMakeup { margin-left: 0; padding-inline: 9px; }
+}

@@ -17,10 +17,9 @@
 {% block content %}{% endblock %}
 {% block content_dashboard %}
 {% set stats = stats or {"total":0,"completed":0,"total_minutes":0,"avg_accuracy":0} %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/task_daily_desk.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/task_makeup.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/reading_study_assignment.css') }}">
-<script src="{{ url_for('static', filename='js/task_daily_desk.js') }}" defer></script>
-{% include 'partials/task_daily_desk.html' %}
+<script src="{{ url_for('static', filename='js/task_makeup.js') }}" defer></script>
 <section class="tasks-page">
 <details class="task-secondary-panel">
   <summary><span><i class="fas fa-chart-line" aria-hidden="true"></i> 数据摘要与近期任务</span><span class="task-secondary-panel__hint">统计、Recent Tasks、Top Students</span></summary>
@@ -120,7 +119,9 @@
     <a class="task-period-tab {{ 'is-active' if period == 'month' else '' }}" href="{{ period_urls.month }}">本月<span>Month</span></a>
     <a class="task-period-tab {{ 'is-active' if period == 'year' else '' }}" href="{{ period_urls.year }}">本年<span>Year</span></a>
     <span class="task-period-tabs__count">{{ task_page.total }} 条任务</span>
+    <button type="button" id="openTaskMakeup" aria-haspopup="dialog" aria-controls="taskMakeup">历史补做</button>
   </nav>
+  {% include 'partials/task_makeup.html' %}
 
   <div class="task-date-strip" id="taskDateStrip" data-period="{{ period }}" data-start-date="{{ start_date.isoformat() }}" data-end-date="{{ today_obj.isoformat() }}" data-selected-date="{{ task_filters.due_date }}" aria-label="按日期查看任务">
     <button type="button" class="task-date-nav" data-date-shift="-1" aria-label="前一组日期"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
@@ -3621,7 +3622,6 @@
         });
       }
 
-      window.taskDailyRepeatPreset = applyRepeatPreset;
       window.renderPreviousDayTasks = renderPreviousDayTasks;
       renderPreviousDayTasks(document.getElementById('taskStudent')?.value || '');
     }
@@ -4878,7 +4878,6 @@
         }
         syncDetail();
         event.preventDefault();
-        if (window.taskDailyCaptureForm?.(Object.fromEntries(new FormData(taskForm)))) return;
         if (window.__taskSubmitting) return;
         const keyInput = document.getElementById('taskIdempotencyKey');
         if (keyInput && !keyInput.value) {
@@ -6135,7 +6134,6 @@
       window.taskQtaPublish = async () => {
         const names = selectedStudents();
         if (!names.length || !qtaGroups.length) { setStatus('请先选择学生并完成预览', true); return; }
-        if (window.taskDailyCaptureQuestion?.(qtaPayload({student_names: names, group_ids: qtaGroups.map(row => row.question_group_id)}))) return;
         const needsConfirmation = Boolean(qtaDuplicateResult?.requires_confirmation);
         const confirmed = Boolean(qtaConfirm?.checked);
         const reason = qtaReason?.value.trim() || '';

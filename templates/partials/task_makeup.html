@@ -1,0 +1,23 @@
+<dialog id="taskMakeup" aria-labelledby="makeupTitle" aria-describedby="makeupHelp">
+  <header>
+    <h2 id="makeupTitle">历史补做</h2>
+    <button type="button" id="makeupClose">关闭</button>
+  </header>
+  <p id="makeupHelp">按需勾选已过期的任务。补做会新建一份完整任务，保留原答案、进度和成绩。</p>
+  <form id="makeupLookup">
+    <label>学生
+      <input type="search" id="makeupStudent" list="makeupNames" placeholder="姓名或拼音首字母" autocomplete="off" required autofocus>
+      <datalist id="makeupNames"></datalist>
+    </label>
+    <label>补做日期<input type="date" id="makeupDate" required></label>
+    <button type="submit" id="makeupSearch">查找任务</button>
+  </form>
+  <p id="makeupMessage" role="status" aria-live="polite"></p>
+  <div id="makeupItems"></div>
+  <footer>
+    <button type="button" id="makeupReload" hidden>刷新任务列表</button>
+    <button type="button" id="makeupBack" hidden>返回修改</button>
+    <button type="button" class="makeup-primary" id="makeupPreview" disabled>检查所选任务</button>
+    <button type="button" class="makeup-primary" id="makeupCommit" hidden disabled>确认布置</button>
+  </footer>
+</dialog>

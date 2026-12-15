@@ -39,7 +39,7 @@
 7. 点学生行最右侧「详情」：改目标、考试日期/大概时间、薄弱项、兴趣；看近 7 天完成情况（往日为“当时”的记录，后来有变化会注明）和改动记录；移出跟进名单。
 8. 「＋ 加学生」从学生档案里按姓名/拼音选人加入名单。
 
-## 在表格里布置任务（已并入原「今日处理」）
+## 在表格里布置任务
 
 1. 日期选今天或之后 7 天内，点右上「布置任务」。每个学生下面多出一行：
    - **x-x 已有**：这天已经布置的任务。
@@ -52,7 +52,7 @@
    - **同份内容只保留一项**：如果已经勾选补做，又从「＋ 选内容」加入同份内容，检查会提示「与本批已选内容重叠」；返回修改、去掉重复选择即可。复习确认不会绕过这项检查。
    - **做过标签**：「＋ 选内容」里每一项后面有一个短标签，说明**这名学生**的情况：绿色「做过 · 11-04」= 已完成或已提交（和表格里的“完成”一样；模考交卷的写「做过 · 11-21 模考」，题型专项写「题型练习」，做过多次写「等N次」）；橙色「布置过 · 11-04 未完成」= 布置了但没做完（这种应该勾补做，不要重复新布置）；灰色「做过部分 · Section 2 / 题型练习」= 只做完了其中一部分。默认勾选「隐藏这名学生已做完的」，只隐藏绿色那种，会提示隐藏了几项；取消勾选能看到，按钮变成「仍要加入」。词汇显示「已布置到第N词」和最近一段没做完的范围，起始词序自动接在已布置的最后一个词之后；词汇和口语材料不隐藏，口语句序不打标签。**只认系统里的任务（取消的不算）和模考**，学生在系统外做的看不到。
 2. 规则（2026-12-05 与用户确认，刻意保持简单）：
-   - 只看前一天。更早没做完的不在这里堆积，需要时切换日期或到任务管理查看、处理。
+   - 补做勾选只列前一天。更早的任务可到任务管理 → [历史补做](TASK_DAILY_DESK.md) 按学生查询。
    - 完全没做 → 可以补做；做了一部分（有任何用时或完成记录）→ 不补做，下一份照常排。
    - 前一天的任务还在作答时间内（截至次日 03:00，即晚上提前排明天时）：不补做，但这条线的下一份照常给（12-05 修正：原先连下一份也不给，导致晚上排明天时表格只有状态、无可勾选项）。
    - 某个学生既没有可补做的、也没有下一份时，显示一行提示，用「＋ 选内容」或「＋ 自定义」布置。
@@ -105,13 +105,12 @@
 - 接口：`api/followup.py` 蓝图，`/api/followup/{board,students,profile,day,roster,routine,routine/check,history/<id>,import/preview,import/commit}`；写接口走 `task_planner_csrf`。
 - 任务完成判定复用 `services.task_daily_desk.workflow`，与任务管理一致；北京日期用 `task_date_gate`。
 - 前端：`templates/followup.html`、`static/js/followup.js`（UMD，纯函数可 `node --test`）、`static/css/followup.css`。编辑中或弹窗打开时暂停轮询。
-- 布置任务：`services/followup_assign.py`。`plan` 每人返回 `today`、`previous`（布置日前一天的任务，`status` 为 done/partial/makeup/open/redone，`can_makeup` 只给完全没做或老师退回、且不属于自动安排的）和 `next`；“做了一部分”= 进行中，或有任何用时/完成率记录，用时取任务与 PlanItem 两处的较大值（小程序计时可能只汇总到 PlanItem）。续排复用 `services/task_daily_suggestions.py` 的 `line_of` / `next_form`（与今日处理「建议下一份」同一引擎）。`check` / `publish` 只接受补做与新任务、学生须在跟进名单、日期为今天至 7 天内，然后调用 `task_daily_desk.preview` / `commit`，校验、幂等键、审计与今日处理完全一致；成功后写 `followup_log`（field=`assign`）。接口 `/api/followup/assign/{plan,catalog,preview,commit}`。选内容 `catalog`（`services/followup_catalog.py`，只读，参数与分页同 `task_planner_resources.catalog`：kind/query/subject/standard_type/limit/offset，另加 student_id/hide_done）：按学生给目录行加一个 `mark` 短标签、`mark_tone`（done/open/part）和 `done_full`。“做完”= `task_daily_desk.workflow` 状态属于 `followup_board.DONE`（completed/submitted；词汇=已结算），或已交卷的模考科目（UTC 转北京日期）；来源为该生未取消的任务，按与 `task_assignment_history._resource_source` 相同的顺序归到内容键：阅读/剑桥听力按规范化 Test ID + Passage/Section，其他听力（精听/热榜/虾滑）按资源类型+ID，写作按资源类型+ID，材料库按 ID，题型专项按题组 ID（整篇/整 Section 做完也算该题组做完；对整篇只算部分），口语句序不标。「下一份」续排的 `_StudentState` 历史另加已交卷模考科目（`HistoryIndex.add_mock_exams`），手动布置检查不受影响。状态按需查询并缓存。`hide_done` 只去掉整篇做完的行并返回 `hidden`。复习：`services/task_daily_conflicts.py` 计算结构化 `code` / `can_repeat`，前端只按服务端资格显示确认按钮；新任务把 `confirm_repeat` / `force_reason` 放在 form，补做放在行顶层，补做内容仍由服务端根据 source 重建。只放行已完成历史及可验证的同内容祖先；独立未完成/未结算/待批改/待发仍拦，同批重叠双向检查。补做叠加历史复习分别记 `daily_makeup` / `daily_review` 审计。`task_daily_history.py` 对旧词汇无终点的规范化补做，仅在 key、审计、发布收据、PlanItem 冻结快照全部一致时关联，不用当前词书大小反推历史。前端复检期间禁用按钮，失败后可重试；`仍要加入` 直接带复习标记但不绕过检查。词汇不隐藏，返回 `next_word` = 已布置最大词序 + 1。前端 `static/js/followup_assign.js`（UMD）。
-- 看板本身不发通知；除「布置任务」新建任务外，不改任务、不写学生数据；只读排课与口语练习记录。布置不发微信提醒（与今日处理相同）。
+- 布置任务：`services/followup_assign.py`。`plan` 每人返回 `today`、`previous`（布置日前一天的任务，`status` 为 done/partial/makeup/open/redone，`can_makeup` 只给完全没做或老师退回、且不属于自动安排的）和 `next`；“做了一部分”= 进行中，或有任何用时/完成率记录，用时取任务与 PlanItem 两处的较大值（小程序计时可能只汇总到 PlanItem）。续排复用 `services/task_daily_suggestions.py` 的 `line_of` / `next_form`。`check` / `publish` 只接受补做与新任务、学生须在跟进名单、日期为今天至 7 天内，然后调用 `task_daily_desk.preview` / `commit`，与历史补做共用校验、幂等键和审计逻辑；成功后写 `followup_log`（field=`assign`）。接口 `/api/followup/assign/{plan,catalog,preview,commit}`。选内容 `catalog`（`services/followup_catalog.py`，只读，参数与分页同 `task_planner_resources.catalog`：kind/query/subject/standard_type/limit/offset，另加 student_id/hide_done）：按学生给目录行加一个 `mark` 短标签、`mark_tone`（done/open/part）和 `done_full`。“做完”= `task_daily_desk.workflow` 状态属于 `followup_board.DONE`（completed/submitted；词汇=已结算），或已交卷的模考科目（UTC 转北京日期）；来源为该生未取消的任务，按与 `task_assignment_history._resource_source` 相同的顺序归到内容键：阅读/剑桥听力按规范化 Test ID + Passage/Section，其他听力（精听/热榜/虾滑）按资源类型+ID，写作按资源类型+ID，材料库按 ID，题型专项按题组 ID（整篇/整 Section 做完也算该题组做完；对整篇只算部分），口语句序不标。「下一份」续排的 `_StudentState` 历史另加已交卷模考科目（`HistoryIndex.add_mock_exams`），手动布置检查不受影响。状态按需查询并缓存。`hide_done` 只去掉整篇做完的行并返回 `hidden`。复习：`services/task_daily_conflicts.py` 计算结构化 `code` / `can_repeat`，前端只按服务端资格显示确认按钮；新任务把 `confirm_repeat` / `force_reason` 放在 form，补做放在行顶层，补做内容仍由服务端根据 source 重建。只放行已完成历史及可验证的同内容祖先；独立未完成/未结算/待批改/待发仍拦，同批重叠双向检查。补做叠加历史复习分别记 `daily_makeup` / `daily_review` 审计。`task_daily_history.py` 对旧词汇无终点的规范化补做，仅在 key、审计、发布收据、PlanItem 冻结快照全部一致时关联，不用当前词书大小反推历史。前端复检期间禁用按钮，失败后可重试；`仍要加入` 直接带复习标记但不绕过检查。词汇不隐藏，返回 `next_word` = 已布置最大词序 + 1。前端 `static/js/followup_assign.js`（UMD）。
+- 看板本身不发通知；除「布置任务」新建任务外，不改任务、不写学生数据；只读排课与口语练习记录。布置不发微信提醒。
 - 测试：`python -m unittest tests.test_followup tests.test_followup_assign`、`node --test tests/test_followup_client.js tests/test_followup_assign_client.js`（均已加入 CI task-planner 作业）。
 - 选题目录补齐：`services/task_daily_catalog.py` 复用当前7天热榜可布置资源；`services/task_followup_catalog_extra.py` 复用写作、材料库、口语、虾滑目录；只扩只读 `CATALOG_KINDS`，不恢复自动安排写入口。新增 `tests.test_task_daily_catalog`、`tests.test_followup_catalog_extra` 已纳入 CI。表格仍不提供普通阅读整套、精听片段/训练方式、词汇方式/顺序/目标、材料逐题配置，需要这些细项时到任务管理页。
 
 ## 后续（待试用反馈）
 
 - 布置已并入表格（2026-12-04）。“今日任务（常规安排）”仍是文字备注；若要按它自动生成建议，需要先写成结构化规则，生成的仍是建议、由助教勾选确认，不并入旧的自动推送。
-- 表格版布置试用确认后，再决定是否下线任务管理里的「今日处理」入口（自动安排改为人工、取消待发目前只在那里）。
 - 按试用反馈调整列、提醒条件和导入兼容。
