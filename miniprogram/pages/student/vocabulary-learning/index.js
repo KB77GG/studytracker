@@ -3,7 +3,7 @@ const { request } = require('../../../utils/request.js')
 const { createReliableAudioPlayer } = require('../../../utils/dictation-audio.js')
 const {
     buildMeaningChoiceOptions,
-    selectedOptionLabel
+    meaningSubmissionValue
 } = require('../../../utils/vocabulary-interaction.js')
 const { normalizeAnswerFeedback } = require('../../../utils/vocabulary-feedback.js')
 
@@ -222,7 +222,7 @@ Page({
         const question = this.data.currentQuestion || {}
         if (question.mode === 'context_choice') return this.data.selectedOption
         if (this.data.isMeaningChoice) {
-            return selectedOptionLabel(this.data.meaningOptions, this.data.selectedOption)
+            return meaningSubmissionValue(this.data.meaningOptions, this.data.selectedOption)
         }
         return String(this.data.inputValue || '').trim()
     },

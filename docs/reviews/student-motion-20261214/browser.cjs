@@ -340,6 +340,37 @@ async function check(browser, reduce) {
     await page.locator('.pv-opt').nth(1).click();
     assert.match(await page.textContent('.pv-opt[aria-checked="true"]'),/环境/);
     await shot('word-meaning-correction');
+    const review = {session_id:9,session_token:'demo',queue_token:'demo',items:[{
+      ...reverse.flow.current_question,review_item_id:3,answered:false,correction_required:false,
+      revealed_answer:null,question_id:'sample',
+    }]};
+    const item = review.items[0];
+    let settlements = 0;
+    await page.route('**/vocab/**', route=>{
+      const url = new URL(route.request().url()).pathname;
+      const reply = {ok:true,stage:'review',review};
+      if (url.endsWith('/review/answers')) {
+        assert.equal(route.request().postDataJSON().response_kind,'forgot');
+        Object.assign(item,{answered:true,correction_required:true,first_response_kind:'forgot',revealed_answer:'环境'});
+        reply.feedback = {response_kind:'forgot',correction_required:true};
+      } else if (url.endsWith('/review/corrections')) {
+        Object.assign(item,{correction_required:false,correction_count:1,recall_cue:'environment'});
+        reply.feedback = {correction_is_correct:true};
+      } else if (url.endsWith('/review/settle')) settlements++;
+      return route.fulfill({json:reply});
+    });
+    await go('/words');
+    await page.click('[data-action="forgot"]');
+    await page.getByText('已记为未掌握', {exact:false}).waitFor();
+    await page.locator('.pv-opt').nth(1).click();
+    await page.click('#pv-bar [data-action="primary"]');
+    await page.getByText('再想一次', {exact:false}).waitFor();
+    assert.doesNotMatch(await page.textContent('#pv-stage'),/环境/);
+    assert.equal(settlements,0);
+    await shot('word-forgot-recall');
+    await page.click('#pv-bar [data-action="primary"]');
+    assert.match(await page.textContent('#pv-stage'),/环境/);
+    assert.equal(settlements,0);
     assert.deepEqual(errors,[]);
   } catch(error) {
     console.log(page.url(), (await page.locator('body').innerText()).slice(0,500));

@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 
 from dictation_answers import (
     canonical_vocabulary_word,
+    chinese_meaning_keys,
     is_chinese_answer_correct,
     is_english_answer_correct,
     normalize_chinese_answer,
@@ -290,53 +291,72 @@ def _english_word_variants(word: DictationWord) -> list[str]:
     return variants
 
 
+# Use a small public vocabulary when a classroom list cannot supply three
+# distinct choices. Never borrow material from another teacher's private list.
+_BASIC_MEANINGS = (
+    ("umbrella", "雨伞"), ("bridge", "桥梁"), ("kitchen", "厨房"), ("lake", "湖泊"),
+    ("repair", "修理"), ("borrow", "借入"), ("arrive", "到达"), ("explain", "解释"),
+    ("quiet", "安静的"), ("narrow", "狭窄的"), ("round", "圆形的"), ("heavy", "沉重的"),
+)
+
+
+def _meaning_cue(word):
+    raw = getattr(word, "word", None)
+    return _normalize_key(
+        canonical_vocabulary_word(raw, getattr(word, "accepted_answers", None)) or raw
+    )
+
+
 def build_meaning_recall_options(word, candidates, seed: str, limit: int = 4) -> list[dict]:
     """Build stable choices without offering another sense of the same cue."""
 
-    correct = " ".join(
-        str(getattr(word, "core_meaning_zh", None) or getattr(word, "translation", None) or "").split()
-    ).strip()
-    if not correct:
+    original = getattr(word, "core_meaning_zh", None) or getattr(word, "translation", None)
+    correct = " ".join(str(original or "").split())
+    if not correct or limit <= 0:
         return []
     distractors = []
-    seen = {normalize_chinese_answer(correct)}
-    cue = _normalize_key(getattr(word, "word", None))
+    seen = chinese_meaning_keys(correct) | chinese_meaning_keys(original)
+    cue = _meaning_cue(word)
     ordered = sorted(
         list(candidates or []),
         key=lambda candidate: hashlib.sha256(
             f"{seed}|candidate|{getattr(candidate, 'id', '')}".encode()
         ).hexdigest(),
     )
-    for candidate in ordered:
-        if getattr(candidate, "id", None) == word.id or is_synonym_word(candidate):
-            continue
-        if cue and _normalize_key(getattr(candidate, "word", None)) == cue:
-            continue
-        label = " ".join(
-            str(
-                getattr(candidate, "core_meaning_zh", None)
-                or getattr(candidate, "translation", None)
-                or ""
-            ).split()
-        ).strip()
-        key = normalize_chinese_answer(label)
-        if not key or key in seen or len(label) > 200:
-            continue
-        if is_chinese_answer_correct(label, correct) or is_chinese_answer_correct(correct, label):
-            continue
-        seen.add(key)
-        distractors.append(label)
-        if len(distractors) >= max(0, limit - 1):
+
+    def candidates_in_order():
+        yield from ordered
+        if len(distractors) < 2:
+            for term, meaning in sorted(
+                _BASIC_MEANINGS, key=lambda row: hashlib.sha256(f"{seed}|{row[0]}".encode()).digest()
+            ):
+                yield SimpleNamespace(id=None, word=term, core_meaning_zh=meaning)
+
+    for candidate in candidates_in_order():
+        if len(distractors) >= limit - 1:
             break
+        if (word.id is not None and getattr(candidate, "id", None) == word.id) or is_synonym_word(candidate):
+            continue
+        if cue and _meaning_cue(candidate) == cue:
+            continue
+        raw = getattr(candidate, "core_meaning_zh", None) or getattr(candidate, "translation", None)
+        label = " ".join(str(raw or "").split())
+        if not label or len(label) > 200:
+            continue
+        keys = chinese_meaning_keys(raw) | chinese_meaning_keys(label)
+        if not keys or not seen.isdisjoint(keys):
+            continue
+        seen.update(keys)
+        distractors.append(label)
     labels = [correct, *distractors]
     labels.sort(key=lambda label: hashlib.sha256(f"{seed}|option|{label}".encode()).hexdigest())
     return [
         {
             "id": "meaning_"
-            + hashlib.sha256(f"{seed}|{index}|{label}".encode()).hexdigest()[:16],
+            + hashlib.sha256(f"{seed}|{label}".encode()).hexdigest()[:16],
             "label": label,
         }
-        for index, label in enumerate(labels)
+        for label in labels
     ]
 
 
@@ -359,9 +379,14 @@ def public_recall_snapshot(item, candidate_cache=None):
         cache = candidate_cache if candidate_cache is not None else {}
         if item.book_id not in cache:
             cache[item.book_id] = load_question_catalog(item.book_id)
+        rows = cache[item.book_id]
+        source = next((row for row in rows if row.id == item.word_id), None)
         snapshot["options"] = build_meaning_recall_options(
-            SimpleNamespace(id=item.word_id, word=prompt.get("word"), core_meaning_zh=answer),
-            cache[item.book_id],
+            SimpleNamespace(
+                id=item.word_id, word=prompt.get("word") or getattr(source, "word", None),
+                accepted_answers=getattr(source, "accepted_answers", None), core_meaning_zh=answer,
+            ),
+            rows,
             f"legacy:{item.id}:{item.question_id}",
         )
     return snapshot
@@ -823,6 +848,28 @@ def _find_item(user: User, task_id: int, payload: dict) -> VocabularyTaskReview 
     return None
 
 
+def resolve_recall_submission(item, answer: str) -> tuple[str, bool]:
+    """Resolve generated IDs against precisely the public options, including legacy rows.
+
+    Persist readable labels. Keep the 200-character input guard except for a
+    verbatim long server answer from clients that still send the label.
+    """
+    if len(answer) <= 200 and not answer.startswith("meaning_"):
+        return answer, False
+    snapshot = _safe_json(item.question_snapshot_json)
+    if snapshot.get("mode") in MEANING_INSTRUCTIONS:
+        if answer.startswith("meaning_") and len(answer) <= 200:
+            options = snapshot.get("options") or public_recall_snapshot(item).get("options")
+            for option in options or ():
+                if isinstance(option, dict) and answer == option.get("id") and option.get("label"):
+                    return option["label"], True
+        if len(answer) > 200:
+            frozen = str(_safe_json(item.answer_payload_json).get("answer") or "").strip()
+            if answer in (frozen, " ".join(frozen.split())):
+                return answer, False
+    return (answer if len(answer) <= 200 else ""), False
+
+
 def grade_meaning_recall(snapshot: dict, expected: dict, answer: str) -> bool:
     translation = expected.get("answer") or ""
     options = snapshot.get("options")
@@ -1042,8 +1089,8 @@ def submit_vocabulary_answer(user: User, payload: dict, *, now: datetime | None 
         raise VocabularyMasteryError("question_not_in_queue", 409)
     if str(payload.get("question_id") or "").strip() != item.question_id:
         raise VocabularyMasteryError("question_changed", 409)
-    answer = str(payload.get("answer") or "").strip()
-    if not answer or len(answer) > 200:
+    answer, selected = resolve_recall_submission(item, str(payload.get("answer") or "").strip())
+    if not answer:
         raise VocabularyMasteryError("missing_answer", 400)
 
     snapshot = _safe_json(item.question_snapshot_json)
@@ -1080,7 +1127,7 @@ def submit_vocabulary_answer(user: User, payload: dict, *, now: datetime | None 
         word_id=item.word_id,
         student_answer=answer[:100],
         is_correct=is_correct,
-        input_mode=input_mode,
+        input_mode="choice" if selected else input_mode,
         input_grant_id=input_grant_id,
         attempt_id=attempt_id,
         is_first_attempt=is_first,

@@ -48,9 +48,14 @@ function buildMeaningChoiceOptions(question, familiarity) {
         return [targetOption, ...distractors]
             .sort((left, right) => stableHash(`${seed}|order|${left.label}`) - stableHash(`${seed}|order|${right.label}`))
     }
-    return candidates
+    const ordered = candidates
         .sort((left, right) => stableHash(`${seed}|order|${left.label}`) - stableHash(`${seed}|order|${right.label}`))
         .slice(0, 4)
+    if (ordered.length > 1 && (question.retry || question.correction_phase === 'retry')) {
+        const offset = 1 + stableHash(`${seed}|retry`) % (ordered.length - 1)
+        return ordered.slice(offset).concat(ordered.slice(0, offset))
+    }
+    return ordered
 }
 
 function selectedOptionLabel(options, selectedId) {
@@ -60,4 +65,9 @@ function selectedOptionLabel(options, selectedId) {
     return selected ? text(selected.label) : ''
 }
 
-module.exports = { buildMeaningChoiceOptions, selectedOptionLabel }
+function meaningSubmissionValue(options, id) {
+    const label = selectedOptionLabel(options, id)
+    return label && /^meaning_[a-f0-9]{16}$/.test(id) ? String(id) : label
+}
+
+module.exports = { buildMeaningChoiceOptions, meaningSubmissionValue, selectedOptionLabel }

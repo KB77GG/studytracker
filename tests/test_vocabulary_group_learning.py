@@ -632,6 +632,35 @@ class VocabularyGroupLearningTest(unittest.TestCase):
             )
             self.assertEqual(result["retry_count"], 12)
 
+    def test_one_word_forgot_at_first_and_retry_requires_two_distinct_corrections_then_finishes(self):
+        with self.app.app_context():
+            user = self._user()
+            task = self._task("comprehensive", end=1)
+            queue = self._view_group(user, task.id, get_vocabulary_group_queue(user, task.id))
+            original = queue["current_question"]["learning_question_id"]
+            seen = []
+            for _ in range(8):
+                if queue["completed"]:
+                    break
+                if queue["current_question"]["learning_question_id"] != original:
+                    self._answer_for_current(user, task.id, queue)
+                else:
+                    slot = "retry" if queue["retry"] else "first"
+                    seen.append(slot)
+                    payload = self._forgot_payload(task.id, queue, attempt_id=f"forgot-{slot}")
+                    payload["supports_correction"] = True
+                    submit_vocabulary_group_answer(user, payload)
+                    queue = get_vocabulary_group_queue(user, task.id)
+                    self.assertTrue(queue["correction_required"])
+                    self.assertEqual(queue["current_question"]["correction_phase"], slot)
+                    self._correct_current(user, task.id, queue, attempt_id=f"correct-{slot}")
+                queue = get_vocabulary_group_queue(user, task.id)
+            self.assertTrue(queue["completed"])
+            self.assertEqual(seen, ["first", "retry"])
+            result = finalize_vocabulary_group_task(user, task.id, {"queue_token": queue["queue_token"]})
+            self.assertEqual(result["scored_forgotten_count"], 1)
+            self.assertEqual(result["retry_count"], 1)
+
     def test_constrained_scheduler_handles_sparse_errors_and_tiny_pool(self):
         with self.app.app_context():
             self._ensure_six_words()

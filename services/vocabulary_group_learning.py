@@ -60,6 +60,7 @@ from services.vocabulary_mastery import (
     is_vocabulary_v2_task,
     normalize_goal,
     public_recall_snapshot,
+    resolve_recall_submission,
     utc_naive,
 )
 from services.vocabulary_remediation import (
@@ -613,7 +614,10 @@ def _public_question(
         payload["correction_max_attempts"] = MAX_CORRECTION_ATTEMPTS
         payload["correction_retry_allowed"] = int(question.correction_count or 0) < MAX_CORRECTION_ATTEMPTS
         payload["correction_is_correct"] = question.correction_is_correct
-        payload["correction_exhausted"] = bool(question.deferred_to_review)
+        payload["correction_exhausted"] = int(question.correction_count or 0) >= MAX_CORRECTION_ATTEMPTS
+        payload["correction_phase"] = "retry" if question.retry_attempt_id else "first"
+        if question.retry_attempt_id:
+            payload["retry_answer"] = question.retry_answer
     return payload
 
 
@@ -958,7 +962,9 @@ def _set_retry_questions(flow):
     for offset, question in enumerate(questions):
         retry_position = base_count + offset + 1
         last_position = question.formal_ordinal or question.question_order + 1
-        if retry_position - last_position < MIN_OTHER_FORMAL_QUESTIONS + 1:
+        # Even a one-word group gets a single unscored retest after "forgot".
+        corrected_forgot = question.first_response_kind == "forgot" and question.correction_count
+        if not corrected_forgot and retry_position - last_position < MIN_OTHER_FORMAL_QUESTIONS + 1:
             question.deferred_to_review = True
             _mark_weak_word(flow, question.word_id)
             continue
@@ -1782,7 +1788,10 @@ def submit_vocabulary_group_answer(user: User, payload: dict, *, now=None) -> di
         if payload.get(field) in (None, "") or str(payload.get(field)) != str(expected):
             raise VocabularyGroupLearningError("question_not_current", 409, state=_public_flow(flow))
     answer = str(payload.get("answer") or "").strip()
-    if (not answer and not forgot) or len(answer) > 200:
+    selected = False
+    if not forgot:
+        answer, selected = resolve_recall_submission(question, answer)
+    if (not answer and not forgot) or (forgot and len(answer) > 200):
         raise VocabularyGroupLearningError("missing_answer", 400)
     snapshot = _json_dict(question.question_snapshot_json)
     try:
@@ -1828,7 +1837,7 @@ def submit_vocabulary_group_answer(user: User, payload: dict, *, now=None) -> di
         student_answer=answer[:100],
         is_correct=is_correct,
         response_kind=response_kind,
-        input_mode=input_mode,
+        input_mode="choice" if selected else input_mode,
         input_grant_id=input_grant_id,
         attempt_id=attempt_id,
         is_first_attempt=is_first,
@@ -1971,8 +1980,11 @@ def submit_vocabulary_group_answer(user: User, payload: dict, *, now=None) -> di
                 _schedule_related_dimension(mastery, question.dimension, now)
     if (
         not is_correct
-        and _uses_comprehensive_scheduler(flow)
-        and payload.get("supports_correction", True) is not False
+        and (
+            payload.get("supports_correction") is True
+            if forgot
+            else _uses_comprehensive_scheduler(flow) and payload.get("supports_correction", True) is not False
+        )
     ):
         # A correction is a one-shot action for the current formal attempt.
         # The same question may later be shown as a delayed retry, so its
@@ -1981,8 +1993,7 @@ def submit_vocabulary_group_answer(user: User, payload: dict, *, now=None) -> di
         question.correction_is_correct = None
         question.correction_answer = None
         question.correction_count = 0
-        if not forgot:
-            flow.pending_correction_question_id = question.id
+        flow.pending_correction_question_id = question.id
     flow.phase_index = next_phase_index
     flow.state_version = expected_version + 1
     _advance_after_answer(flow, user, now)
@@ -2043,8 +2054,8 @@ def submit_vocabulary_group_correction(user: User, payload: dict, *, now=None) -
         raise VocabularyGroupLearningError("correction_not_required", 409, state=_public_flow(flow))
     if int(question.correction_count or 0) >= MAX_CORRECTION_ATTEMPTS:
         raise VocabularyGroupLearningError("correction_limit_reached", 409, state=_public_flow(flow))
-    answer = str(payload.get("answer") or "").strip()
-    if not answer or len(answer) > 200:
+    answer, _ = resolve_recall_submission(question, str(payload.get("answer") or "").strip())
+    if not answer:
         raise VocabularyGroupLearningError("missing_answer", 400)
     is_correct = _grade_question(question, answer)
     previous_count = int(question.correction_count or 0)

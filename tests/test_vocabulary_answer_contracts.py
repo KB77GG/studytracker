@@ -24,11 +24,35 @@ from services.vocabulary_mastery import (
     build_meaning_recall_options,
     ensure_mastery,
     ensure_word_sense,
+    public_recall_snapshot,
 )
 from tests import test_practice_vocabulary_routes as fixture
 
 
 class ChineseAnswerContractTest(unittest.TestCase):
+    def test_pos_suffixes_partial_overlap_and_legacy_audio_do_not_create_ambiguous_options(self):
+        rows = [
+            SimpleNamespace(id=i, word=w, core_meaning_zh=m, accepted_answers=None)
+            for i, (w, m) in enumerate([
+                ("record n.", "记录；唱片"), ("record v.", "录制；记载"),
+                ("archive", "记录；档案"), ("disc", "唱片；圆盘"),
+            ], 1)
+        ]
+        item = SimpleNamespace(
+            id=31, word_id=1, book_id=7, question_id="q1",
+            question_snapshot_json=json.dumps({"mode": "audio_to_zh", "prompt": {}}),
+            answer_payload_json=json.dumps({"answer": "记录；唱片", "answer_type": "chinese"}),
+        )
+        for options in (
+            build_meaning_recall_options(rows[0], rows[:1], "tiny"),
+            build_meaning_recall_options(rows[0], rows, "pos"),
+            public_recall_snapshot(item, {7: rows})["options"],
+        ):
+            labels = {option["label"] for option in options}
+            self.assertGreaterEqual(len(labels), 3)
+            self.assertIn("记录；唱片", labels)
+            self.assertFalse(labels.intersection({"录制；记载", "记录；档案", "唱片；圆盘"}))
+
     def test_meaning_choices_exclude_duplicate_labels_other_senses_and_listed_meanings(self):
         rows = [
             SimpleNamespace(id=i, word=word, core_meaning_zh=meaning)
@@ -250,7 +274,11 @@ class VocabularyAnswerRouteContractTest(unittest.TestCase):
                 break
             self._post("answers", self._question_payload(pending, task_id), task_id)
         self.assertTrue(pending["retry"])
-        self.assertEqual(pending["current_question"]["question"], flow["current_question"]["question"])
+        original_options = flow["current_question"]["question"]["options"]
+        retry_options = pending["current_question"]["question"]["options"]
+        self.assertCountEqual(retry_options, original_options)
+        self.assertTrue(all(a["id"] != b["id"] for a, b in zip(original_options, retry_options, strict=True)))
+        self.assertEqual(self._post("sync", task_id=task_id)["flow"]["current_question"]["question"]["options"], retry_options)
         self.assertNotIn("revealed_answer", pending["current_question"])
         retry = self._question_payload(pending, task_id)
         retry["answer"] = self._browser_choice(pending["current_question"], "可见")
@@ -345,6 +373,114 @@ class VocabularyAnswerRouteContractTest(unittest.TestCase):
         payload.update(session_id=review["session_id"], session_token=review["session_token"],
                        queue_token=review["queue_token"], answer=text, attempt_id=attempt)
         return payload
+
+    def _long_meaning(self):
+        meaning = "完整中文释义" * 110
+        with self.app.app_context():
+            word = DictationWord.query.order_by(DictationWord.sequence).first()
+            word.core_meaning_zh = None
+            word.translation = meaning
+            db.session.commit()
+        return meaning
+
+    def test_long_choice_accepts_full_label_and_browser_id_but_not_unrelated_long_input(self):
+        meaning = self._long_meaning()
+        for as_id in (True, False):
+            task_id = self._task("reading", start=1, end=1)
+            flow = self._view(task_id)
+            payload = self._question_payload(flow, task_id)
+            self._post("answers", dict(payload, answer="x" * 201), task_id, expected=400)
+            if as_id:
+                payload["answer"] = self._browser_choice(flow["current_question"], meaning)
+                self.assertTrue(payload["answer"].startswith("meaning_"))
+            self.assertTrue(self._post("answers", payload, task_id)["feedback"]["is_correct"])
+            with self.app.app_context():
+                record = DictationRecord.query.filter_by(attempt_id=payload["attempt_id"]).one()
+                self.assertEqual(record.input_mode, "choice" if as_id else "native")
+                self.assertEqual(record.student_answer, meaning[:100])
+
+    def test_forgot_long_meaning_correct_then_retest_same_group_without_regrading(self):
+        meaning = self._long_meaning()
+        task_id = self._task("reading", start=1, end=1)
+        flow = self._view(task_id)
+        payload = self._question_payload(flow, task_id, forgot=True)
+        first = self._post("answers", payload, task_id)["feedback"]
+        self.assertTrue(first["correction_required"])
+        pending = self._post("sync", task_id=task_id)["flow"]
+        self.assertTrue(pending["correction_required"])
+        self.assertEqual(pending["current_question"]["revealed_answer"], meaning)
+        self._post("answers", dict(payload, attempt_id="skip-correction"), task_id, expected=409)
+        correction = dict(payload, answer=meaning, attempt_id="first-correction")
+        self.assertTrue(self._post("corrections", correction, task_id)["feedback"]["correction_is_correct"])
+        for _ in range(3):
+            next_flow = self._post("sync", task_id=task_id)["flow"]
+            if next_flow["retry"]:
+                break
+            self._post("answers", self._question_payload(next_flow, task_id), task_id)
+        self.assertTrue(next_flow["retry"])
+        self.assertEqual(next_flow["current_question"]["question_id"], payload["question_id"])
+        self.assertNotIn("revealed_answer", next_flow["current_question"])
+        self._post("answers", self._question_payload(next_flow, task_id), task_id)
+        final = self._post("settle", {"queue_token": flow["queue_token"]}, task_id)["settlement"]
+        self.assertEqual(final["scored_forgotten_count"], 1)
+        self.assertEqual(final["correct_count"], final["total_count"] - 1)
+
+    def test_review_forgot_replay_correct_long_label_then_settle_at_zero(self):
+        meaning = self._long_meaning()
+        review, item = self._review("reading")
+        payload = dict(self._review_payload(review, item, "", "review-forgot"), response_kind="forgot")
+        for _ in range(2):
+            result = self._post("review/answers", payload)["feedback"]
+            self.assertFalse(result["is_correct"])
+            self.assertTrue(result["correction_required"])
+        self._post("review/settle", payload, expected=409)
+        restored = self._post("review/claim")["review"]["items"][0]
+        self.assertTrue(restored["correction_required"])
+        self.assertNotIn("recall_cue", restored)
+        correction = dict(payload, answer=meaning, attempt_id="correct-long")
+        saved = self._post("review/corrections", correction)["feedback"]
+        self.assertTrue(saved["correction_is_correct"])
+        self.assertFalse(saved["correction_required"])
+        self.assertEqual(saved["recall_cue"], "visible")
+        reloaded = self._post("review/claim")["review"]["items"][0]
+        self.assertEqual((reloaded["recall_cue"], reloaded["revealed_answer"]), ("visible", meaning))
+        self._post("review/settle", payload)
+        with self.app.app_context():
+            row = db.session.get(VocabularyReviewItem, item["review_item_id"])
+            self.assertEqual((row.first_response_kind, row.first_is_correct, row.correction_count), ("forgot", False, 1))
+
+    def test_review_wrong_then_long_meaning_id_completes_correction_and_settles(self):
+        meaning = self._long_meaning()
+        review, item = self._review("reading")
+        options = item["question"]["options"]
+        wrong = next(row["id"] for row in options if row["label"] != meaning)
+        payload = self._review_payload(review, item, wrong, "wrong-click")
+        first = self._post("review/answers", payload)["feedback"]
+        self.assertTrue(first["correction_required"])
+        correct = self._browser_choice(item, meaning)
+        feedback = self._post("review/corrections", dict(payload, answer=correct, attempt_id="correct-click"))["feedback"]
+        self.assertTrue(feedback["correction_is_correct"])
+        self.assertNotIn("recall_cue", feedback)
+        self._post("review/settle", payload)
+        with self.app.app_context():
+            saved = VocabularyReviewAttempt.query.filter_by(attempt_id="correct-click").one()
+            self.assertEqual((saved.input_mode, saved.student_answer), ("choice", meaning[:100]))
+
+    def test_legacy_audio_review_accepts_rebuilt_id_after_reload(self):
+        review, item = self._review()
+        with self.app.app_context():
+            row = db.session.get(VocabularyReviewItem, item["review_item_id"])
+            raw = json.loads(row.question_snapshot_json)
+            raw.pop("options", None)
+            raw.pop("catalog_options_frozen", None)
+            row.question_snapshot_json = json.dumps(raw)
+            db.session.commit()
+        current = self._post("review/claim")["review"]["items"][0]
+        value = self._browser_choice(current, "可见")
+        self.assertTrue(value.startswith("meaning_"))
+        payload = self._review_payload(review, current, value, "legacy-audio-id")
+        self.assertTrue(self._post("review/answers", payload)["feedback"]["is_correct"])
+        self._post("review/settle", payload)
 
     def test_review_wrong_choice_and_correction_rejected_then_correct_id_passes(self):
         review, item = self._review()

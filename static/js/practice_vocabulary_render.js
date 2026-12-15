@@ -166,6 +166,8 @@
       el('span', '', `第 ${Number(q.correction_count || f.correction_count || 0) + 1} / ${q.correction_max_attempts || 2} 次`),
     );
     card.append(kind);
+    if ((q.retry_response_kind || q.first_response_kind || f.response_kind) === 'forgot')
+      card.append(el('p', 'pv-status-message', '已记为未掌握，订正不改变首答成绩。'));
     card.append(el('p', 'pv-correction-label', selecting && word ? word + ' 的正确释义' : '正确答案'));
     const answer = el('div', 'pv-ipa-row');
     answer.append(el('h2', 'pv-prompt-zh', C.displayAnswer(
@@ -218,6 +220,18 @@
           '先完成今日复习',
           `开始本任务前先完成今日复习${C.reviewCount(r) ? `，本批约 ${C.reviewCount(r)} 题` : ''}。完成后自动回到本任务。`,
         );
+      case 'review_recall': {
+        const { cards, index, revealed } = model.recall;
+        const item = cards[index];
+        const card = el('section', 'pv-card pv-q');
+        card.append(
+          el('div', 'pv-qkind', `再想一次 · 不计分　${index + 1} / ${cards.length}`),
+          el('h2', 'pv-prompt-zh', item.recall_cue),
+          el('p', revealed ? 'pv-prompt-zh' : 'pv-instr',
+            revealed ? item.revealed_answer : '这是刚才点过“忘了”的词，先回想一下答案。'),
+        );
+        return card;
+      }
       case 'retry_intro':
         return inter(
           '错题再测',
@@ -335,6 +349,8 @@
         review_correction: '提交订正',
         feedback: '继续',
         review_feedback: '继续',
+        review_recall: !model.recall?.revealed ? '查看答案'
+          : model.recall.index + 1 < model.recall.cards.length ? '下一个' : '完成本批复习',
         retry_intro: '开始再测',
         group_done: '开始下一组',
         not_started: '开始学习',

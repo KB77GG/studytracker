@@ -280,6 +280,14 @@
       }
       if (action !== 'primary') return;
       const state = this.model.state;
+      if (state === 'review_recall') {
+        const recall = this.model.recall;
+        if (recall.revealed) recall.index++;
+        recall.revealed = !recall.revealed;
+        if (recall.index < recall.cards.length) return this.show('review_recall');
+        this.show('review_settling');
+        return this.settle(true);
+      }
       if (state.endsWith('question') || state.endsWith('correction')) this.submit('answer');
       else if (state === 'familiarity') this.nextFamiliar();
       else if (state.endsWith('feedback')) {
@@ -376,10 +384,18 @@
         const feedback = data.feedback || data;
         feedback.local_answer_differs =
           !!feedback.idempotent &&
-          String(feedback.student_answer || '') !== String(payload.answer || '');
+          !C.sameSavedAnswer(q, feedback.student_answer, payload.answer);
         this.model.feedback = feedback;
         this.model.q = q || this.model.q;
         if (data.review) this.model.data = { ...this.model.data, ...data, stage: 'review' };
+        if (feedback.response_kind === 'forgot' && feedback.correction_required) {
+          // The correction already shows the answer. Skip the extra "continue"
+          // screen and let the server decide which item is still pending.
+          this.storage.remove('feedback');
+          if (data.review) this.apply({ ...data, stage: 'review' }, true);
+          else await this.sync();
+          return;
+        }
         this.feedbackUntil = feedback.is_correct ? 0 : Date.now() + 500;
         this.rememberFeedback(kind);
         this.show(kind.startsWith('review/') ? 'review_feedback' : 'feedback');
@@ -405,6 +421,14 @@
       }
     }
     async settle(review) {
+      if (review) {
+        const session = this.model.data.review || {};
+        if (!this.model.recall || this.model.recall.session !== session.session_id) {
+          const cards = (session.items || []).filter(item => item.recall_cue && item.revealed_answer);
+          this.model.recall = { session: session.session_id, cards, index: 0, revealed: false };
+        }
+        if (this.model.recall.index < this.model.recall.cards.length) return this.show('review_recall');
+      }
       const r = this.model.data.review || {},
         f = this.model.data.flow || {},
         payload = {

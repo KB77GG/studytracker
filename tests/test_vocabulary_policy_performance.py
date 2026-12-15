@@ -629,17 +629,19 @@ class PolicyPerformanceTest(unittest.TestCase):
                                 user, session.id, answer, now=fixture.now
                             ),
                         )
+                    if index in (0, 1):
+                        self.assertTrue(result["correction_required"])
                         expected = json.loads(item.answer_payload_json)
                         record(
-                            "correction",
-                            lambda answer=answer, expected=expected: review.submit_review_correction(
+                            "correction" if index == 0 else "forgot_correction",
+                            lambda answer=answer, expected=expected, index=index: review.submit_review_correction(
                                 user,
                                 session.id,
                                 {
                                     **answer,
                                     "answer": expected.get("answer_option_id")
                                     or expected.get("answer"),
-                                    "attempt_id": "perf-correction",
+                                    "attempt_id": f"perf-correction-{index}",
                                 },
                                 now=fixture.now,
                             ),

@@ -68,6 +68,7 @@ from services.vocabulary_mastery import (
     grade_meaning_recall,
     is_vocabulary_v2_task,
     public_recall_snapshot,
+    resolve_recall_submission,
     utc_naive,
 )
 from services.vocabulary_remediation import (
@@ -122,7 +123,9 @@ def _correction_required(item: VocabularyReviewItem) -> bool:
     return bool(
         item.first_attempt_id
         and item.first_is_correct is False
-        and item.first_response_kind != "forgot"
+        # Older clients persisted forgotten answers as already deferred.
+        # Never reopen a session they have already finished.
+        and not (item.first_response_kind == "forgot" and item.deferred_to_review)
         and item.correction_is_correct is not True
         and not item.correction_exhausted
     )
@@ -1006,6 +1009,27 @@ def _answer_feedback(
     }
 
 
+def _add_recall_cue(payload, item, snapshot):
+    """Offer a single, unscored self-check at the end of this batch."""
+    if (
+        item.first_response_kind != "forgot"
+        or not item.correction_count
+        or _correction_required(item)
+        or not payload.get("revealed_answer")
+    ):
+        return
+    prompt = snapshot.get("prompt") or {}
+    feedback = payload["answer_feedback"]
+    if snapshot.get("mode") in ("en_to_zh", "audio_to_zh"):
+        cue = prompt.get("word") or feedback.get("word")
+    elif snapshot.get("mode") in ("zh_to_en", "audio_to_en"):
+        cue = prompt.get("meaning") or feedback.get("core_meaning_zh")
+    else:
+        cue = prompt.get("sentence") or prompt.get("target_word") or feedback.get("word")
+    if cue and cue != payload["revealed_answer"]:
+        payload["recall_cue"] = cue
+
+
 def _public_item(
     item: VocabularyReviewItem,
     candidate_cache=None,
@@ -1064,6 +1088,7 @@ def _public_item(
         payload["revealed_answer"] = revealed_answer
         payload["revealed_answer_option_id"] = revealed_option_id
         payload["answer_feedback"] = _answer_feedback(item, word)
+        _add_recall_cue(payload, item, snapshot)
     return payload
 
 
@@ -1139,7 +1164,10 @@ def _review_item_skip_reason(item: VocabularyReviewItem) -> str | None:
         return "invalid_question"
     if not isinstance(item.due_at, datetime):
         return "invalid_time"
-    if len(item.question_snapshot_json) > 12000 or len(item.answer_payload_json) > 8000:
+    meaning = snapshot.get("mode") in ("en_to_zh", "audio_to_zh") and answer_payload.get("answer_type") == "chinese"
+    frozen = str(answer_payload.get("answer") or "").strip() if meaning else ""
+    label_text = " ".join(frozen.split())
+    if len(item.question_snapshot_json) > 12000 + len(label_text) or len(item.answer_payload_json) > 8000 + len(frozen):
         return "long_text"
 
     dimension = str(item.dimension or "").strip().lower()
@@ -1180,7 +1208,9 @@ def _review_item_skip_reason(item: VocabularyReviewItem) -> str | None:
             if not isinstance(option, dict):
                 return "missing_options"
             option_id = text(option.get("id"), 200)
-            label = text(option.get("label"), 500)
+            label = option.get("label")
+            if not label_text or label != label_text:
+                label = text(label, 500)
             if not option_id or not label or option_id in seen:
                 return "missing_options"
             seen.add(option_id)
@@ -1194,7 +1224,9 @@ def _review_item_skip_reason(item: VocabularyReviewItem) -> str | None:
         prompt.get("audio_url") or prompt.get("audio_tts_url")
     ):
         return "missing_audio"
-    if mode == "audio_to_zh" and not normalized_options:
+    if mode == "audio_to_zh" and not normalized_options and not (
+        meaning and public_recall_snapshot(item).get("options")
+    ):
         return "missing_options"
     if mode == "context_fill" and not text(prompt.get("sentence")):
         return "missing_context"
@@ -1210,7 +1242,7 @@ def _review_item_skip_reason(item: VocabularyReviewItem) -> str | None:
         if not answer_option_id or answer_option_id not in normalized_options:
             return "missing_options"
     elif answer_type in {"chinese", "english", "english_text"}:
-        if not text(answer_payload.get("answer"), 200):
+        if not frozen and not text(answer_payload.get("answer"), 200):
             return "missing_answer"
     elif answer_type == "numeric":
         if mode != "audio_to_en":
@@ -1534,12 +1566,11 @@ def _apply_review_item_state(
     record_review_answer(user, item, is_correct, utc_naive(answered_at))
     if (
         item.first_response_kind == "forgot"
+        and item.deferred_to_review
         and item.remediation_kind == "same_dimension"
         and not is_correct
     ):
-        # A normal wrong answer reaches this release after its bounded
-        # correction. Forgot deliberately has no immediate correction, so
-        # carry the same related-dimension schedule through the first answer.
+        # Only legacy clients skip the immediate correction.
         _schedule_related_dimension(mastery, item.dimension, utc_naive(answered_at))
     item.state_applied = True
 
@@ -1578,8 +1609,8 @@ def _restore_first_attempt_state(
     item.first_is_correct = bool(attempt.is_correct)
     item.first_answer = attempt.student_answer[:100]
     item.first_response_kind = attempt.response_kind
-    if attempt.response_kind == "forgot":
-        item.deferred_to_review = True
+    # The persisted deferred flag distinguishes old clients from a current
+    # correction. A replay must not change the pending action.
     _apply_review_item_state(
         user,
         item,
@@ -1688,7 +1719,10 @@ def submit_review_answer(
             return _answer_result(item, first_attempt, idempotent=True)
         raise VocabularyAutonomousReviewError("review_item_already_answered", 409)
     answer = str(payload.get("answer") or "").strip()
-    if (not answer and response_kind == "answer") or len(answer) > 200:
+    selected = False
+    if response_kind == "answer":
+        answer, selected = resolve_recall_submission(item, answer)
+    if (not answer and response_kind == "answer") or (response_kind == "forgot" and len(answer) > 200):
         raise VocabularyAutonomousReviewError("missing_answer", 400)
     if response_kind == "forgot":
         invalid_reason = _review_item_skip_reason(item)
@@ -1736,7 +1770,7 @@ def submit_review_answer(
         is_correct=is_correct,
         is_first_attempt=True,
         attempt_kind="first",
-        input_mode=input_mode,
+        input_mode="choice" if selected else input_mode,
         input_grant_id=input_grant_id,
         submitted_at=now,
     )
@@ -1775,7 +1809,7 @@ def submit_review_answer(
     item.first_answer = answer[:100]
     item.first_response_kind = response_kind
     if response_kind == "forgot":
-        item.deferred_to_review = True
+        item.deferred_to_review = payload.get("supports_correction") is not True
     _apply_review_item_state(user, item, is_correct, now)
     if not _supports_correction(payload):
         _bypass_legacy_correction(item)
@@ -1849,8 +1883,8 @@ def submit_review_correction(
         return _correction_result(item, existing, idempotent=True)
     if not _correction_required(item):
         raise VocabularyAutonomousReviewError("correction_not_required", 409)
-    answer = str(payload.get("answer") or "").strip()
-    if not answer or len(answer) > 200:
+    answer, selected = resolve_recall_submission(item, str(payload.get("answer") or "").strip())
+    if not answer:
         raise VocabularyAutonomousReviewError("missing_answer", 400)
 
     snapshot = _safe_json(item.question_snapshot_json)
@@ -1889,7 +1923,7 @@ def submit_review_correction(
         is_correct=is_correct,
         is_first_attempt=False,
         attempt_kind="correction",
-        input_mode=input_mode,
+        input_mode="choice" if selected else input_mode,
         input_grant_id=input_grant_id,
         submitted_at=now,
     )
@@ -1932,6 +1966,7 @@ def _correction_result(
     idempotent: bool = False,
 ) -> dict:
     result = _answer_result(item, attempt, idempotent=idempotent)
+    _add_recall_cue(result, item, _safe_json(item.question_snapshot_json))
     result.update(
         {
             "correction_completed": bool(item.correction_is_correct)

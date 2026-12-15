@@ -68,7 +68,18 @@
   function answerValue(q, text, selected) {
     if (!choice(q)) return String(text || '').trim();
     const item = options(q)[selected];
-    return item ? String(mode(q) === 'context_choice' ? item.id : item.label) : '';
+    if (!item) return '';
+    // Local fallback options on older servers have no server-side ID.
+    return String(mode(q) === 'context_choice' || /^meaning_[a-f0-9]{16}$/.test(item.id)
+      ? item.id : item.label);
+  }
+  function sameSavedAnswer(q, saved, submitted) {
+    const raw = String(submitted || '');
+    const actual = String(saved || '');
+    if (actual === raw) return true;
+    if (!/^meaning_[a-f0-9]{16}$/.test(raw)) return false;
+    const option = options(q).find(item => item.id === raw);
+    return !!option && actual === Array.from(option.label).slice(0, 100).join('');
   }
   function collocationTarget(q) {
     const snapshot = (q && q.question) || {};
@@ -243,6 +254,7 @@
           'familiarity',
           'feedback',
           'review_feedback',
+          'review_recall',
           'retry_intro',
           'group_done',
           'review_gate',
@@ -325,6 +337,7 @@
     choice,
     options,
     answerValue,
+    sameSavedAnswer,
     collocationTarget,
     displayAnswer,
     correctionValue,

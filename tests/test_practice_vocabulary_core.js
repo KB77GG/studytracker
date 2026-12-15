@@ -481,6 +481,52 @@ test('a resumed meaning choice never substitutes a new option at the same index'
   load([{ id: 'new', label: '含义丙' }]);
   assert.equal(page.model.selected, -1);
 });
+test('forgot opens correction immediately and a single hidden review recall precedes settlement', async () => {
+  const { page, calls } = pageHarness();
+  const item = question('en_to_zh', { review_item_id: 10, answered: false });
+  const review = { session_id: 12, session_token: 's', queue_token: 'q', items: [item] };
+  page.apply({ stage: 'review', review });
+  const pending = { ...item, answered: true, first_response_kind: 'forgot', correction_required: true,
+    revealed_answer: '含义乙' };
+  page.reply = { feedback: { response_kind: 'forgot', correction_required: true },
+    review: { ...review, items: [pending] } };
+  await page.submit('forgot');
+  assert.equal(page.model.state, 'review_correction');
+  assert.equal(calls[0].payload.supports_correction, true);
+  page.action('select:1');
+  page.reply = { feedback: { correction_is_correct: true }, review: { ...review, items: [
+    { ...pending, correction_required: false, recall_cue: 'word' }, { answered: true },
+  ] } };
+  await page.submit('answer');
+  assert.equal(page.model.state, 'review_recall');
+  assert.equal(page.model.recall.revealed, false);
+  assert.equal(page.model.recall.cards.length, 1);
+  assert.equal(C.routeKey('review_recall', key('Enter'), ctx()), 'primary');
+  page.action('primary');
+  assert.equal(page.model.recall.revealed, true);
+  assert.equal(calls.length, 2);
+  page.reply = undefined;
+  await page.action('primary');
+  assert.deepEqual(calls.map(call => call.kind), ['review/answers', 'review/corrections', 'review/settle']);
+});
+test('group forgot opens the saved correction and generated IDs match the stored label on replay', async () => {
+  const { page, calls } = pageHarness();
+  const q = question('en_to_zh');
+  q.question.options[0] = { id: 'meaning_0123456789abcdef', label: '长释义'.repeat(100) };
+  const flow = { phase: 'active_recall', current_question: q };
+  page.apply({ stage: 'learning', flow });
+  page.reply = { stage: 'learning', flow: { ...flow, correction_required: true, current_question: {
+    ...q, first_response_kind: 'forgot', correction_required: true, revealed_answer: '含义乙',
+  } } };
+  await page.acceptWrite('answers', { feedback: { response_kind: 'forgot', correction_required: true } },
+    { answer: '' }, q);
+  assert.equal(calls[0].kind, 'sync');
+  assert.equal(page.model.state, 'correction');
+  const submitted = C.answerValue(q, '', 0);
+  assert.equal(submitted, q.question.options[0].id);
+  assert.equal(C.sameSavedAnswer(q, q.question.options[0].label.slice(0, 100), submitted), true);
+  assert.equal(C.sameSavedAnswer(q, '含义乙', submitted), false);
+});
 test('meaning corrections only submit an explicit selection in task and review', async () => {
   for (const review of [false, true]) {
     for (const mode of ['en_to_zh', 'audio_to_zh', 'context_choice']) {

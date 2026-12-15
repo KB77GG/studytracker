@@ -219,6 +219,11 @@ def _chinese_meanings(value, *, reference=False):
     return variants
 
 
+def chinese_meaning_keys(value):
+    """Complete listed senses for comparing catalog entries, never substrings."""
+    return _chinese_meanings(value, reference=True)
+
+
 def _chinese_choice_label(value):
     # The choice builder collapses catalog whitespace before freezing labels.
     # Match that display contract without weakening free-text meaning borders.

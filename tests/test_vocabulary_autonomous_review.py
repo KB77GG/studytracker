@@ -2227,7 +2227,7 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
             "POST", answer_url, now=self.now, payload=payload
         )
         self.assertEqual(saved.status_code, 200, saved.get_json())
-        self.assertFalse(saved.get_json()["correction_required"])
+        self.assertTrue(saved.get_json()["correction_required"])
         self.assertFalse(saved.get_json()["correction_exhausted"])
         retry = self._api_review_request_with_clock(
             "POST",
@@ -2250,6 +2250,7 @@ class AutonomousVocabularyReviewTest(unittest.TestCase):
         )
         self.assertEqual(restored.status_code, 200, restored.get_json())
         self.assertEqual(restored.get_json()["items"][0]["first_response_kind"], "forgot")
+        self.assertTrue(restored.get_json()["items"][0]["correction_required"])
         self.assertEqual(restored.get_json()["items"][0]["first_answer"], "")
 
     def test_forgot_cannot_write_another_students_or_expired_session(self):

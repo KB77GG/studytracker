@@ -82,7 +82,7 @@
       const feedback = data.feedback || data,
         wrong = feedback.correction_is_correct === false,
         savedAnswer = feedback.correction_answer ?? feedback.student_answer ?? payload.answer ?? '',
-        differs = !!feedback.idempotent && String(savedAnswer) !== String(payload.answer || '');
+        differs = !!feedback.idempotent && !C.sameSavedAnswer(q || this.model.q, savedAnswer, payload.answer);
       if ((wrong && feedback.correction_exhausted) || differs) {
         const current = q || this.model.q;
         this.model.feedback = {
@@ -167,6 +167,7 @@
       if (recovered && pending.kind.endsWith('answers')) {
         this.apply(data, true, true);
         this.storage.remove('pending');
+        if (recovered.response_kind === 'forgot' && this.model.state === 'correction') return;
         this.model.feedback = recovered;
         this.model.q = pending.context && pending.context.q;
         this.feedbackUntil = recovered.is_correct ? 0 : Date.now() + 500;
@@ -182,6 +183,7 @@
       if (savedItem && pending.kind === 'review/answers') {
         this.apply(data, true, true);
         this.storage.remove('pending');
+        if (savedItem.first_response_kind === 'forgot' && this.model.state === 'review_correction') return;
         this.model.q = pending.context && pending.context.q;
         this.model.feedback = {
           ...savedItem,
@@ -222,6 +224,7 @@
           'settle_failed',
           'feedback',
           'review_feedback',
+          'review_recall',
           'result',
           'review_done',
           'read_only',

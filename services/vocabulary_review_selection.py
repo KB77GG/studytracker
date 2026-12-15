@@ -93,7 +93,11 @@ def _due_metadata_query(
         correction_required = and_(
             func.coalesce(latest.first_attempt_id, "") != "",
             latest.first_is_correct.is_(False),
-            or_(latest.first_response_kind.is_(None), latest.first_response_kind != "forgot"),
+            or_(
+                latest.first_response_kind.is_(None),
+                latest.first_response_kind != "forgot",
+                latest.deferred_to_review.is_not(True),
+            ),
             latest.correction_is_correct.is_not(True),
             func.coalesce(latest.correction_exhausted, False).is_(False),
         )

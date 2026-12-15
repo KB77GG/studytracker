@@ -120,7 +120,11 @@ def meaning_choice_options(question, familiarity):
             key=lambda row: stable_hash(f"{seed}|pick|{row['label']}"),
         )[:3]
         candidates = [target, *others]
-    return sorted(candidates, key=lambda row: stable_hash(f"{seed}|order|{row['label']}"))[:4]
+    ordered = sorted(candidates, key=lambda row: stable_hash(f"{seed}|order|{row['label']}"))[:4]
+    if supplied and len(ordered) > 1 and (question.get("retry") or question.get("correction_phase") == "retry"):
+        offset = 1 + stable_hash(f"{seed}|retry") % (len(ordered) - 1)
+        return ordered[offset:] + ordered[:offset]
+    return ordered
 
 
 def sanitize_question(question, *, reveal=False):
