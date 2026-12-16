@@ -867,8 +867,11 @@ class VocabularyGroupLearningTest(unittest.TestCase):
                 last_word.sense_id,
             )
 
-    def test_three_context_senses_apply_once_and_choice_is_guidance(self):
+    def test_reading_keeps_only_scheduled_collocation_guides_and_scores_each_fill_once(self):
         with self.app.app_context():
+            # Four distinct collocation frames make both choice builders viable.
+            # The existing rotation picks collocations for words 1 and 3.
+            self._ensure_six_words()
             user = self._user()
             task = self._task("reading", end=3)
             queue = self._view_group(user, task.id, get_vocabulary_group_queue(user, task.id))
@@ -885,16 +888,18 @@ class VocabularyGroupLearningTest(unittest.TestCase):
                 {"queue_token": queue["queue_token"]},
             )
             self.assertEqual(result["dimensions"]["context_use"]["total"], 3)
-            self.assertEqual(result["guidance_count"], 3)
+            self.assertEqual(result["dimensions"]["meaning_recall"]["total"], 3)
+            self.assertEqual(result["guidance_count"], 2)
+            self.assertEqual(result["total_count"], 6)
+            self.assertEqual(result["diagnostics"], [])
             masteries = StudentVocabularyMastery.query.order_by(StudentVocabularyMastery.id).all()
             self.assertEqual([mastery.context_use_stage for mastery in masteries], [1, 1, 1])
+            guides = VocabularyLearningQuestion.query.filter_by(
+                task_id=task.id, context_role="guide", score_eligible=False
+            ).all()
             self.assertEqual(
-                VocabularyLearningQuestion.query.filter_by(
-                    task_id=task.id,
-                    context_role="guide",
-                    score_eligible=False,
-                ).count(),
-                3,
+                {q.word_id: json.loads(q.question_snapshot_json)["kind"] for q in guides},
+                {self.word_ids[i]: "collocation_choice" for i in (0, 2)},
             )
 
     def test_wrong_mastery_encounter_requires_one_retry_but_retry_does_not_advance(self):
@@ -1412,31 +1417,24 @@ class VocabularyGroupLearningTest(unittest.TestCase):
                         "",
                     )
 
-    def test_context_choice_only_is_explicit_degraded_single_encounter(self):
-        with self.app.app_context(), patch(
-            "services.vocabulary_group_learning._context_question"
-        ) as context_question:
-            context_question.side_effect = lambda word, candidates, **kwargs: (
-                (
-                    {
-                        "question_id": f"safe-choice-{word.id}",
-                        "mode": "context_choice",
-                        "dimension": "context_use",
-                        "prompt": {"sentence": "Choose the meaning.", "instruction": "选择词义"},
-                        "options": [{"id": "correct", "label": "依赖"}],
-                    },
-                    {"answer_option_id": "correct", "answer_type": "option_id"},
-                )
-                if "context-choice" in kwargs["seed"]
-                else None
-            )
+    def test_no_fill_does_not_repeat_reading_meaning_or_drop_writing_context(self):
+        with self.app.app_context():
+            # The inflected word cannot be masked as an exact answer.
+            word = db.session.get(DictationWord, self.word_ids[0])
+            word.example_en = "The project depended on clear feedback."
+            word.usage_pattern = ""
             user = self._user()
             task = self._task("reading", end=1)
-            queue = self._view_group(user, task.id, get_vocabulary_group_queue(user, task.id))
-            while not queue["completed"]:
-                self.assertIsNotNone(queue["current_question"])
-                self._answer_for_current(user, task.id, queue)
-                queue = get_vocabulary_group_queue(user, task.id)
+            queue = self._finish_flow(user, task)
+            result = finalize_vocabulary_group_task(user, task.id, {"queue_token": queue["queue_token"]})
+            self.assertEqual(result["total_count"], 1)
+            self.assertEqual(result["dimensions"]["meaning_recall"]["total"], 1)
+            self.assertEqual(result["skipped_count"], 1)
+            self.assertEqual(StudentVocabularyMastery.query.one().context_use_stage, 0)
+            self.assertEqual(VocabularyLearningQuestion.query.filter_by(task_id=task.id).count(), 1)
+
+            task = self._task("writing", end=1)
+            queue = self._finish_flow(user, task)
             result = finalize_vocabulary_group_task(
                 user,
                 task.id,
@@ -1444,6 +1442,9 @@ class VocabularyGroupLearningTest(unittest.TestCase):
             )
             self.assertEqual(result["dimensions"]["context_use"]["total"], 1)
             self.assertEqual(result["guidance_count"], 0)
+            degraded = VocabularyLearningQuestion.query.filter_by(task_id=task.id, context_role="degraded").one()
+            self.assertEqual(json.loads(degraded.question_snapshot_json)["kind"], "meaning_choice")
+            self.assertTrue(degraded.mastery_applied)
             self.assertTrue(
                 any(item["reason"] == "degraded_to_context_discrimination" for item in result["diagnostics"])
             )

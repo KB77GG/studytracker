@@ -328,6 +328,7 @@ def _build_group_specs(
     for word in group_words:
         sense = ensure_word_sense(word)
         mastery = ensure_mastery(user, word, sense)
+        has_word_meaning = False
         for dimension in dimensions_for_goal(goal):
             if dimension == "context_use":
                 continue
@@ -351,6 +352,8 @@ def _build_group_specs(
                 )
                 continue
             public, answer = question
+            if public.get("mode") == "en_to_zh":
+                has_word_meaning = True
             score_key = (sense.id, dimension)
             by_phase[PHASE_RECALL].append(
                 _question_spec(
@@ -381,7 +384,11 @@ def _build_group_specs(
             allowed_kinds={"example_fill", "collocation_fill"},
             rotation=1,
         )
-        if choice:
+        # Both prompts use the same Chinese gloss. Filter after rotation so
+        # dropping a repeat never adds a replacement collocation exercise.
+        if has_word_meaning and choice and choice[0].get("kind") == "meaning_choice":
+            choice = None
+        elif choice:
             public, answer = choice
             by_phase[PHASE_DISCRIMINATION].append(
                 _question_spec(

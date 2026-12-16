@@ -560,8 +560,14 @@ class VocabularyGroupLearningApiTest(unittest.TestCase):
             question["learning_question_id"],
         )
 
-    def test_http_context_choice_and_fill_share_one_mastery_encounter(self):
-        task_id = self._task("reading")
+    def test_http_reading_goes_from_word_meaning_to_fill_without_repeating_the_meaning(self):
+        self._check_context_flow("reading", ["en_to_zh", "context_fill"])
+
+    def test_http_writing_context_choice_and_fill_share_one_mastery_encounter(self):
+        self._check_context_flow("writing", ["zh_to_en", "context_choice", "context_fill"])
+
+    def _check_context_flow(self, goal, modes):
+        task_id = self._task(goal)
         queue_url = f"/api/miniprogram/student/tasks/{task_id}/vocabulary-queue"
         queue = self.client.get(queue_url, headers=self.headers).get_json()
         familiarity_url = (
@@ -575,26 +581,17 @@ class VocabularyGroupLearningApiTest(unittest.TestCase):
                 headers=self.headers,
             ).get_json()
 
-        choice_seen = False
-        fill_seen = False
-        attempt_number = 0
-        while queue["phase"] != "context_discrimination":
-            self.assertIsNotNone(queue["current_question"])
-            response = self._answer_current(task_id, queue, f"http-context-pre-{attempt_number}")
+        for mode in modes:
+            question = queue["current_question"]
+            self.assertEqual(question["mode"], mode)
+            if mode == "context_choice":
+                self.assertEqual(question["question"]["kind"], "meaning_choice")
+            if mode == "context_fill":
+                self.assertEqual(queue["phase"], "context_production")
+                self.assertEqual(question["question"]["kind"], "example_fill")
+            response = self._answer_current(task_id, queue, f"http-context-{mode}")
             self.assertEqual(response.status_code, 200, response.get_json())
-            attempt_number += 1
             queue = self.client.get(queue_url, headers=self.headers).get_json()
-        self.assertEqual(queue["current_question"]["mode"], "context_choice")
-        choice_seen = True
-        response = self._answer_current(task_id, queue, "http-context-choice")
-        self.assertEqual(response.status_code, 200, response.get_json())
-        queue = self.client.get(queue_url, headers=self.headers).get_json()
-        self.assertEqual(queue["phase"], "context_production")
-        self.assertEqual(queue["current_question"]["mode"], "context_fill")
-        fill_seen = True
-        response = self._answer_current(task_id, queue, "http-context-fill")
-        self.assertEqual(response.status_code, 200, response.get_json())
-        queue = self.client.get(queue_url, headers=self.headers).get_json()
         self.assertTrue(queue["completed"])
         settled = self.client.post(
             f"/api/miniprogram/student/tasks/{task_id}/submit",
@@ -603,9 +600,10 @@ class VocabularyGroupLearningApiTest(unittest.TestCase):
         )
         self.assertEqual(settled.status_code, 200, settled.get_json())
         result = settled.get_json()
-        self.assertTrue(choice_seen and fill_seen)
+        self.assertEqual(result["total_count"], 2)
+        self.assertEqual(result["correct_count"], 2)
         self.assertEqual(result["dimensions"]["context_use"]["total"], 1)
-        self.assertEqual(result["guidance_count"], 1)
+        self.assertEqual(result["guidance_count"], modes.count("context_choice"))
 
     def test_http_mismatched_word_and_dimension_are_rejected(self):
         task_id = self._task("listening")
