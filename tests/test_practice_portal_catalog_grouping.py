@@ -62,7 +62,7 @@ class PracticePortalCatalogGroupingTest(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 html = response.get_data(as_text=True)
                 self.assertIn('href="/login?next=/practice"', html)
-                self.assertIn('href="/classroom"', html)
+                self.assertIn('href="/classroom?next=/practice"', html)
                 self.assertNotIn('id="practiceIdentityForm"', html)
                 self.assertNotIn('id="practiceAssignedTasks"', html)
                 self.assertNotIn('class="practice-subject"', html)

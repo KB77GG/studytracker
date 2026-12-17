@@ -11,6 +11,7 @@ import sys
 import unittest
 import uuid
 from datetime import timedelta
+from urllib.parse import parse_qs, urlsplit
 
 from models import ListeningTestSubmission, StudentProfile, Task, User, db
 from services.task_date_gate import beijing_today
@@ -145,6 +146,29 @@ class TaskLinkWithoutSessionTest(unittest.TestCase):
             self.assertEqual(self.webview.get(self.link).status_code, 403, offset)
         with self.app.app_context():
             self.assertEqual(db.session.get(Task, self.task_id).status, "pending")
+
+    def test_refused_link_page_logs_in_and_returns_to_the_same_link(self):
+        stale = f"/listening/jijing/{PART}?task_id={self.task_id}&token=stale"
+        page = self.webview.get(stale)
+        self.assertEqual(page.status_code, 403)
+        links = dict(re.findall(r'href="/(login|classroom)\?([^"]+)"', page.get_data(as_text=True)))
+        self.assertEqual(parse_qs(links["login"])["next"], [stale])
+        self.assertEqual(parse_qs(links["classroom"])["next"], [stale])
+
+        password = secrets.token_urlsafe(16)
+        with self.app.app_context():
+            owner = db.session.get(User, self.user_ids[0])
+            owner.set_password(password)
+            username = owner.username
+            db.session.commit()
+        login = self.webview.post(
+            "/login?" + links["login"], data={"username": username, "password": password}
+        )
+        self.assertEqual(login.status_code, 302)
+        target = urlsplit(login.headers["Location"])
+        self.assertEqual(f"{target.path}?{target.query}", stale)
+        # Signed in as the owner, the account opens the task even though the token is stale.
+        self.assertEqual(self.webview.get(stale).status_code, 200)
 
     def test_staff_pages_still_redirect_anonymous_visitors_to_login(self):
         for path in (
