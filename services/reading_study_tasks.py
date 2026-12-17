@@ -15,8 +15,6 @@ from urllib.parse import urlsplit
 
 from flask import jsonify, request, session
 from flask_login import current_user
-
-from services.practice_access import classroom
 from sqlalchemy import case, or_
 from sqlalchemy.dialects.sqlite import insert
 
@@ -24,6 +22,7 @@ from api.reading_study_scoring import score_sentence
 from models import PlanItem, StudentProfile, StudyPlan, Task, User, db, utcnow_naive
 from models_reading_study_tasks import ReadingStudyTaskAttempt as Attempt
 from services.homework_policy import assignment_note
+from services.practice_access import classroom, legacy_classroom
 from services.task_assignment_duplicates import begin_assignment_transaction
 from services.task_date_gate import task_date_access
 
@@ -70,7 +69,7 @@ def _known_identity_matches(student):
             or student.user_id != current_user.id
         ):
             raise ReadingStudyTaskError("task_forbidden", "请使用该任务学生身份进入", 403)
-    elif classroom():
+    elif classroom() or legacy_classroom():
         raise ReadingStudyTaskError("task_forbidden", "课堂模式不能代学生完成任务", 403)
     elif session.get("practice_student_name"):
         name = str(session["practice_student_name"]).strip()

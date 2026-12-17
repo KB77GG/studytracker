@@ -43,11 +43,23 @@ def classroom():
     return check() if check else False
 
 
+def legacy_classroom():
+    """A device unlocked before classroom rooms existed (180-day cookie or session flag).
+
+    It no longer opens any material, but it must not act as a student either: shared
+    classroom computers fail closed until /classroom or /logout clears the old marker.
+    """
+    return bool(
+        request.cookies.get("classroom_unlocked") == "1" or session.get("classroom_unlocked")
+    )
+
+
 def can_use_name():
     return (
         not session.get("_user_id")
         and getattr(current_user, "is_anonymous", True)
         and not classroom()
+        and not legacy_classroom()
     )
 
 

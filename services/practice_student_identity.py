@@ -7,9 +7,8 @@ from dataclasses import dataclass
 from flask import current_app, session
 from flask_login import current_user
 
-from services.practice_access import classroom
-
 from models import StudentProfile, User
+from services.practice_access import classroom, legacy_classroom
 
 
 @dataclass(frozen=True)
@@ -62,6 +61,9 @@ def resolve_practice_student() -> PracticeStudent:
     name = str(session.get("practice_student_name") or "").strip()
     if not name:
         raise PracticeIdentityError("identity_missing", 401)
+    if legacy_classroom():
+        # A shared computer unlocked before classroom rooms must not act as this name.
+        raise PracticeIdentityError("staff_mode")
     profiles = StudentProfile.query.filter_by(full_name=name, is_deleted=False).limit(2).all()
     if not profiles:
         session.pop("practice_student_name", None)

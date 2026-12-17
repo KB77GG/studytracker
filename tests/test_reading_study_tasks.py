@@ -278,6 +278,19 @@ class ReadingStudyTaskTest(TaskFixture):
         g.pop("_login_user", None)
         self.assertEqual(self.task_submit().status_code, 403)
 
+    def test_legacy_classroom_marker_cannot_submit_with_student_token(self):
+        # Shared computers unlocked before classroom rooms keep the old marker.
+        with self.client.session_transaction() as sess:
+            sess["classroom_unlocked"] = True
+        self.assertEqual(self.task_submit().status_code, 403)
+        with self.client.session_transaction() as sess:
+            sess.clear()
+        self.client.set_cookie("classroom_unlocked", "1")
+        self.assertEqual(self.task_submit().status_code, 403)
+        self.assertEqual(ReadingStudyTaskAttempt.query.count(), 0)
+        self.client = self.app.test_client()
+        self.assertEqual(self.task_submit().status_code, 200)
+
     def test_invalid_task_context_never_falls_back_to_anonymous_mode(self):
         for value in ("", "bad", "0", True, "999999"):
             response = self.client.post(
