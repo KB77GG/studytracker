@@ -74,7 +74,8 @@ def _answer(item: dict) -> str:
 
 def _fill(value, numbers: dict) -> str:
     """Plain text with each ``$id$`` blank shown as its question number, e.g. ``[21]``."""
-    return _PLACEHOLDER.sub(lambda match: f"[{numbers.get(match.group(1), '?')}]", text(value))
+    filled = _PLACEHOLDER.sub(lambda match: f" [{numbers.get(match.group(1), '?')}] ", text(value))
+    return "\n".join(re.sub(r"[ \t]{2,}", " ", line).strip() for line in filled.split("\n"))
 
 
 def _option(option) -> tuple[str, str] | None:
