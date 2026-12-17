@@ -1,5 +1,15 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-17 15:53 — W0–W3 远端审阅与修复（Claude，未合并、未部署）
+
+审阅 `codex/student-practice-wechat-login-20261217@0e16007e`，修复提交在 `claude/loving-gates-ie47p2`，已推送：
+
+- 修复：门禁顺序、`wrong_numbers` 的含义、旧课堂标记、考试模板哈希、CI 一个失败遮住后续步骤、任务归属查询性能、课堂口令（加尝试次数限制，删除默认值）。
+- 新增：只读的任务可见性对比脚本。
+- 验证：本地 CI 28/28 步、GitHub CI 三个测试任务通过。
+- 安全：GitHub 仓库是公开的，`config.py` 里的微信 AppSecret 兜底值需要重置。
+- 详见 `CODEX_HANDOFF.md` 顶部和 `reviews/student-practice-w3-20261216/CLAUDE_REVIEW_20261217.md`。
+
 ## 2026-12-15 16:51 — 第四次复审，旧版 GET /due 修复
 
 代码 654c80fd 让 /due 与 /today 共用忘词订正兼容逻辑。微信只补从结算页继续后 finished 为假的断言。实施树 Python 555、Node 740，微信 Node 91、Python 20 及跨端 8 组通过。已更新审查说明和微信差异。未合并、部署或发版。

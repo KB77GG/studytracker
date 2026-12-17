@@ -1,5 +1,49 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-17 15:53 — W0–W3 远端审阅与修复（Claude 云端会话，未合并、未部署）
+
+- **分支**：`claude/loving-gates-ie47p2`，从 `codex/student-practice-wechat-login-20261217@0e16007e` 开出，审阅基线 `675e9426`。用户授权提交并推送到这个分支，已推送到 GitHub。
+- **没做的**：没有合并 main 或 codex 分支，没有部署，没有改动、上传或发布小程序，没有连接生产服务、使用真实账号或生产数据。云端容器会被回收，本次工作只以这个分支上已推送的提交为准，没有仅存于本机的内容。
+- **审阅结论**：逐项说明在 [CLAUDE_REVIEW_20261217.md](reviews/student-practice-w3-20261216/CLAUDE_REVIEW_20261217.md)。原结论"不建议合入"的四个阻断点已修复：
+  - 门禁顺序（`11ff74a`）
+  - `wrong_numbers` 的含义（`6f90077`）
+  - 旧课堂标记（`94ac49e`）
+  - CI 一个失败就遮住后续步骤（`2858a6b`）
+  REMOTE_REVIEW 要求保持原返回值的两条用例，不改期望即通过。
+- **其余提交**：
+  - `929fbb0` 考试模板哈希：有 Chromium 真实模考的基线对照证据。
+  - `06f10a6` 任务归属查询：加部分索引 `ix_task_practice_student_id` 并改写查询。
+  - `b2efc56` 修复 `11ff74a` 引起的抽取测试失败。
+  - `ec58170`、`5a9ca06` 课堂口令：加尝试次数限制，删除默认值。
+  - `b119891` 只读的任务可见性对比脚本。
+  - `44d5059` 无权访问页登录后回到原链接。
+  - `2105a3a` 学习桌"最近练习"不再逐条查询任务。
+  - `ea0dd4b` lint 格式检查不再被跳过。
+  - `0f4057b` 测试排版；最后一个提交是审阅文档与本交接。
+- **验证**：
+  - 本地按 `ci.yml` 跑 test、account-provisioning、task-planner 的全部步骤：`ea0dd4b` 上 28/28 步通过，`5a9ca06` 之后重跑了受影响的测试。
+  - REMOTE_REVIEW 复测：`w2 access`、`test_practice_wx_media.js` 4/4、`w3` 的 coverage/contracts/browser（Chrome 158）、`regress.py` 132 项均通过（`5a9ca06`）。
+  - `w3 devices` 没跑，环境里没有 WebKit。
+  - GitHub CI：运行 50003658126（`5a9ca06`）test、account-provisioning、task-planner 全部通过；lint 是建议性检查，存量问题照旧失败。
+- **上线前（Git 之外，需要人工）**：
+  1. 服务器环境设置至少 8 位的随机 `CLASSROOM_PASSCODE`。代码里已经没有默认值，不设的话课堂模式关闭。
+  2. nginx 的 7 个受保护目录必须经过 Flask 鉴权。
+  3. 通知老师课堂用法的变化：开课堂会登出当前账号，旧的免输口令失效，课堂 8 小时过期。
+  4. 部署后核对 `ix_task_practice_student_id` 索引已建立。
+  5. 在 Mac 上对生产库副本跑 `scripts/audit_practice_task_visibility.py`。
+- **安全（基线就有，与本分支无关）**：GitHub 仓库是公开的。
+  - `config.py` 里的微信小程序 AppSecret 兜底值需要到微信公众平台重置，新值只放服务器环境变量，再删掉代码里的兜底值。
+  - 确认生产设置了随机的 `SECRET_KEY`。
+  - 任何文档都没有写出密钥的值。
+- **待决定**：
+  - 题型专项 token 链接和 7 天热榜阅读，是否恢复成凭链接打开；
+  - 课堂开房用口令，还是只允许已登录老师开房；
+  - 词汇模块是否保留姓名入口；
+  - 教师页账号监视脚本的范围；
+  - 删除查看时自动重新判分是否有意；
+  - 登录页地图是否拆成单独的 PR。
+- **下一步**：由用户或 Codex 决定是否把本分支并入 codex 分支（可整体合并或逐个 cherry-pick），再走正常的合入和部署流程。微信扫码登录还没开始。
+
 ## 2026-12-15 16:51 — 第四次复审，旧版复习入口与继续复习断言
 
 - 实施树 `/Users/zhouxin/Desktop/studytracker/.tmp/vocabulary-no-zh-input-20261215`，`codex/vocabulary-no-zh-input-20261215` 以 `ee9786080abf1a532ecce43136b7bfe09c1a9c62` 为基线。原仅两份本地交接未暂存，无未跟踪，保留原内容。代码 `654c80fdefe9394b7550cb12f17024d7ed6375ff` 在 `api/vocab_review.py` 将 GET /due 接到与 /today 相同的版本兼容逻辑，在 `tests/test_vocabulary_autonomous_review.py` 扩展已有跨设备测试。另提交本节及日志、[复核说明和五轮累计差异](reviews/vocabulary-no-zh-input-20261215/README.md)、[微信一行断言](reviews/vocabulary-no-zh-input-20261215/wechat-due.patch)。只授权推送原审查分支。
