@@ -58,6 +58,39 @@ MODULES = (
     "writing_library",
     "study_desk",
 )
+# Staff pages and APIs keep their own @login_required and role checks, so an anonymous
+# visit still redirects to /login and the APIs still answer 401/403. The glossary only
+# holds the grammar-term explanations shared by every Reading Study page.
+SELF_CHECKED = frozenset(
+    (
+        "reading_study_practice.review_page",
+        "reading_study_practice.review_students",
+        "reading_study_practice.review_student",
+        "reading_study_practice.review_student_task",
+        "reading_study_practice.review_student_passage",
+        "question_type_practice.teacher_index",
+        "question_type_practice.teacher_result",
+        "question_type_practice.assign_api",
+        "question_type_practice.repush_api",
+        "reading_study.reading_study_glossary_view",
+    )
+)
+# A mini-program web-view opens a task link without any browser session. Reading Study
+# routes validate that link in reading_study_tasks.load_context() whenever task_id is sent.
+STUDY_LINK_ROUTES = frozenset(
+    (
+        "reading_study.reading_study_page",
+        "reading_study.reading_study_passage",
+        "reading_study.list_expressions",
+        "reading_study.save_expression",
+        "reading_study.delete_expression",
+        "reading_study_practice.list_attempts",
+        "reading_study_practice.submit_attempt",
+    )
+)
+JIJING_LINK_ROUTES = frozenset(
+    ("listening_jijing_part", "api_listening_jijing_submission", "api_listening_jijing_submit")
+)
 
 
 def _digest(value):
@@ -130,6 +163,10 @@ def _stamp(user, task):
     )
 
 
+def _sign(user, task, path):
+    return _signer().dumps([user.id, task.id, _stamp(user, task), _digest(path)])
+
+
 def native_media(payload, task):
     """WeChat InnerAudioContext and image elements cannot supply bearer headers."""
     user = getattr(request, "current_api_user", None)
@@ -142,8 +179,7 @@ def native_media(payload, task):
             path = prefix + path
         if not path.startswith(("/static/", "/practice/sprint/assets/")):
             return ""
-        signature = _signer().dumps([user.id, task.id, _stamp(user, task), _digest(path)])
-        return value + "?play=" + signature
+        return value + "?play=" + _sign(user, task, path)
 
     for part in payload.get("sections") or payload.get("passages") or [payload]:
         if part.get("audio"):
@@ -186,7 +222,22 @@ def _asset():
     return None
 
 
-def _bound_task(profile):
+def _link_token(task, fields):
+    """The listening token of a jijing task link, as sent in the query or the JSON body."""
+    token = fields.get("token", request.args.get("token"))
+    if "token" in fields and str(fields["token"]) != request.args.get("token", fields["token"]):
+        return False
+    expected = task.listening_access_token
+    return bool(
+        task.listening_resource_type == "jijing"
+        and isinstance(token, str)
+        and token
+        and expected
+        and secrets.compare_digest(expected.encode(), token.encode())
+    )
+
+
+def _bound_task(profile, *, link=False):
     args = request.view_args or {}
     fields = request.get_json(silent=True) or {} if request.is_json else {}
     if not isinstance(fields, dict):
@@ -196,12 +247,12 @@ def _bound_task(profile):
         return access.deny("task_mismatch", 409)
     tid = args.get("task_id", fields.get("task_id", request.args.get("task_id")))
     if tid is None:
-        return None
+        return access.deny("material_access_required") if link else None
     try:
         task = db.session.get(Task, int(tid))
     except (ValueError, TypeError):
         return access.deny("invalid_task", 400)
-    if not task or not access.owns(task, profile):
+    if not task or not (access.owns(task, profile) or (link and _link_token(task, fields))):
         if request.blueprint == "miniprogram":
             return access.deny("task_not_found", 404)
         return access.deny()
@@ -213,13 +264,28 @@ def _bound_task(profile):
         return access.deny()
     if args.get("exercise_id") and task.listening_exercise_id != args["exercise_id"]:
         return access.deny()
+    if link:
+        g.task_link = task
     return None
+
+
+def _task_link():
+    """Without an account, staff or classroom session only a valid task link may pass."""
+    if "Authorization" not in request.headers:
+        if request.endpoint in STUDY_LINK_ROUTES:
+            from services.reading_study_tasks import requested_task
+
+            if requested_task(request.get_json(silent=True) if request.is_json else None):
+                return None
+        elif request.endpoint in JIJING_LINK_ROUTES:
+            return _bound_task(None, link=True)
+    return access.deny("material_access_required")
 
 
 def _authorize():
     profile = access.account_profile()
     if not (profile or staff() or (not hasattr(request, "current_api_user") and room_active())):
-        return access.deny("material_access_required")
+        return _task_link()
     if (
         (request.endpoint in PAGES and request.endpoint not in access.PAPER_ENDPOINTS)
         or request.endpoint.startswith("api_student_listening_")
@@ -236,6 +302,8 @@ def _authorize():
 
 def protect():
     endpoint = request.endpoint or ""
+    if endpoint in SELF_CHECKED:
+        return None
     asset = _asset()
     if asset:
         g.protected_material = True
@@ -427,4 +495,29 @@ def jijing(payload):
         ):
             group["response_layout"] = "combined_multi"
     _strip_forbidden(safe)
+    if g.get("task_link") is not None:
+        _link_media(safe, g.task_link)
     return safe
+
+
+def _link_media(payload, task):
+    """A task-link page has no session, so its audio and images play through signed URLs."""
+    owner = access.score_owner(task)
+    user = owner.user if owner else None
+    if not user:
+        return
+
+    def signed(value, prefix):
+        if not isinstance(value, str) or not value or value.startswith(("http:", "https:")):
+            return value
+        path = value if value.startswith("/") else prefix + value
+        if not path.startswith(("/static/", "/practice/sprint/assets/")):
+            return value
+        return value + "?play=" + _sign(user, task, path)
+
+    audio = payload.get("audio")
+    if isinstance(audio, dict):
+        audio["local_path"] = signed(audio.get("local_path"), "/static/listening_jijing/")
+    for group in payload.get("groups") or []:
+        if group.get("img_url"):
+            group["img_url"] = signed(group["img_url"], "/static/listening_jijing/")

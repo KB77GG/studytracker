@@ -587,7 +587,7 @@ const intensiveScope = {{ intensive_scope|default('anon', true)|tojson }};
 let intensiveController = null;
 const staticBase = "{{ url_for('static', filename='listening_jijing/') }}";
 const audio = document.getElementById('audio');
-const isSprintAsset = value => /^\/practice\/sprint\/assets\/[a-f0-9]{64}\.(mp3|png|jpg|jpeg|webp|gif)$/.test(value || '');
+const isSprintAsset = value => /^\/practice\/sprint\/assets\/[a-f0-9]{64}\.(mp3|png|jpg|jpeg|webp|gif)(\?play=[\w.-]+)?$/.test(value || '');
 audio.src = isSprintAsset(part.audio.local_path) ? part.audio.local_path : staticBase + part.audio.local_path;
 const practiceStartedAt = Date.now();
 const jijingDraftOwner = (() => {
