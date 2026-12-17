@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作业链接已失效 · Sage Path</title>
+<link rel="stylesheet" href="/static/css/desk.css"></head>
+<body class="sp-access"><main><img src="/static/brand/sagepath-mark.png" width="64" alt="Sage Path">
+<h1>这个作业链接已失效，请从我的任务重新打开</h1>
+<p>{{ message }}</p>
+<p>你还没有在这个旧链接上作答，也不会被计时。</p>
+{% if current_link %}<a class="sp-btn primary" href="{{ current_link }}" data-current-task>{{ '查看我的提交' if completed else '打开当前作业' }}</a>{% endif %}
+<a class="sp-btn{% if not current_link %} primary{% endif %}" href="{{ my_tasks }}">返回我的任务</a>
+</main></body></html>

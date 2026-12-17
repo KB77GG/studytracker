@@ -5,6 +5,7 @@ so the link itself has to carry the task, while free practice still needs an acc
 Staff pages keep their own login redirect, and the shared grammar glossary stays open.
 """
 
+import html
 import re
 import secrets
 import sys
@@ -167,8 +168,93 @@ class TaskLinkWithoutSessionTest(unittest.TestCase):
         self.assertEqual(login.status_code, 302)
         target = urlsplit(login.headers["Location"])
         self.assertEqual(f"{target.path}?{target.query}", stale)
-        # Signed in as the owner, the account opens the task even though the token is stale.
-        self.assertEqual(self.webview.get(stale).status_code, 200)
+        # Signed in as the owner, the stale link explains itself before anything is answered.
+        recovery = self.webview.get(stale)
+        self.assertEqual(recovery.status_code, 200)
+        self.assertIn("no-store", recovery.headers["Cache-Control"])
+        body = recovery.get_data(as_text=True)
+        self.assertIn("这个作业链接已失效，请从我的任务重新打开", body)
+        self.assertNotIn("questionRoot", body)
+        self.assertNotIn('"answer":', body)
+        current = html.unescape(re.search(r'href="([^"]+)" data-current-task', body).group(1))
+        self.assertEqual(current, self.link)
+        # The stale token still reads back and submits nothing.
+        stale_query = {"task_id": self.task_id, "token": "stale"}
+        self.assertEqual(
+            self.webview.get(
+                f"/api/listening/jijing/{PART}/submission", query_string=stale_query
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.webview.post(
+                f"/api/listening/jijing/{PART}/submit", json={"answers": {}, **stale_query}
+            ).status_code,
+            403,
+        )
+
+        # The current link is the task itself: read back, answer once, and review.
+        self.assertEqual(self.webview.get(current).status_code, 200)
+        readback = self.webview.get(
+            f"/api/listening/jijing/{PART}/submission", query_string=self.query
+        )
+        self.assertEqual(readback.status_code, 200, readback.json)
+        self.assertFalse(readback.json["task"].get("read_only"))
+        payload = {"answers": {}, "duration_seconds": 30, **self.query}
+        first = self.webview.post(f"/api/listening/jijing/{PART}/submit", json=payload)
+        self.assertEqual(first.status_code, 200, first.json)
+        again = self.webview.post(f"/api/listening/jijing/{PART}/submit", json=payload)
+        self.assertNotEqual(again.status_code, 200)
+        with self.app.app_context():
+            rows = ListeningTestSubmission.query.filter_by(task_id=self.task_id).all()
+            self.assertEqual([row.attempt_count for row in rows], [1])
+            self.assertEqual(db.session.get(Task, self.task_id).status, "done")
+        review = self.webview.get(
+            f"/api/listening/jijing/{PART}/submission", query_string=self.query
+        )
+        self.assertEqual(review.status_code, 200)
+        self.assertTrue(review.json["submission"])
+
+        # Once submitted, the old link offers the submission, never a fresh attempt.
+        done = self.webview.get(stale).get_data(as_text=True)
+        self.assertIn("查看我的提交", done)
+        self.assertNotIn("打开当前作业", done)
+
+    def test_stale_link_recovery_is_only_for_the_owner_of_an_open_task(self):
+        stale = f"/listening/jijing/{PART}?task_id={self.task_id}&token=stale"
+        other = self.app.test_client()
+        with other.session_transaction() as session:
+            session["_user_id"] = str(self.other_user_id)
+        refused = other.get(stale)
+        self.assertEqual(refused.status_code, 403)
+        # The stale link never hands another account the current token.
+        self.assertNotIn(self.token, refused.get_data(as_text=True))
+        self.assertEqual(other.get(self.link).status_code, 403)
+        self.assertEqual(
+            other.post(
+                f"/api/listening/jijing/{PART}/submit", json={"answers": {}, **self.query}
+            ).status_code,
+            403,
+        )
+
+        owner = self.app.test_client()
+        with owner.session_transaction() as session:
+            session["_user_id"] = str(self.user_ids[0])
+        # A link to another part or an expired task keeps the existing refusal.
+        wrong_part = (
+            f"/listening/jijing/jijing_10_test_22_part_2_1664?task_id={self.task_id}&token=stale"
+        )
+        self.assertEqual(owner.get(wrong_part).status_code, 403)
+        self._set_date(-10)
+        expired = owner.get(stale)
+        self.assertEqual(expired.status_code, 403)
+        self.assertNotIn(self.token, expired.get_data(as_text=True))
+        self._set_date(0)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Task, self.task_id).status, "pending")
+            self.assertEqual(
+                ListeningTestSubmission.query.filter_by(task_id=self.task_id).count(), 0
+            )
 
     def test_staff_pages_still_redirect_anonymous_visitors_to_login(self):
         for path in (

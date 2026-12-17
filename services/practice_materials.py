@@ -296,7 +296,10 @@ def _authorize():
             not in {"question_type_practice.teacher_result", "question_type_practice.repush_api"}
         )
     ):
-        return _bound_task(profile)
+        from services.task_link_recovery import stale_link_page
+
+        # An owner holding an old jijing link is told before answering, not after.
+        return _bound_task(profile) or stale_link_page(profile)
     return None
 
 

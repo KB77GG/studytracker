@@ -525,6 +525,7 @@ table.practice-table {
     {% set nav_active = 'jijing' %}
     {% include "practice/_nav.html" %}
     <div class="date-gate-banner" id="dateGateBanner" role="status"></div>
+    <div class="date-gate-banner" id="taskCheckBanner" role="alert"></div>
     <nav class="tabs" aria-label="练习视图">
       <button class="tab active" data-tab="practice">题目练习</button>
       <button class="tab" data-tab="dictation">精听</button>
@@ -589,7 +590,8 @@ const staticBase = "{{ url_for('static', filename='listening_jijing/') }}";
 const audio = document.getElementById('audio');
 const isSprintAsset = value => /^\/practice\/sprint\/assets\/[a-f0-9]{64}\.(mp3|png|jpg|jpeg|webp|gif)(\?play=[\w.-]+)?$/.test(value || '');
 audio.src = isSprintAsset(part.audio.local_path) ? part.audio.local_path : staticBase + part.audio.local_path;
-const practiceStartedAt = Date.now();
+// A task link counts time only after the server has confirmed the task.
+let practiceStartedAt = Date.now();
 const jijingDraftOwner = (() => {
   // Blocked storage (private mode, strict webviews) must not stop practice.
   try { return localStorage.getItem('listening_student') || 'guest'; } catch (_error) { return 'guest'; }
@@ -597,6 +599,37 @@ const jijingDraftOwner = (() => {
 const jijingDraftKey = `listening_jijing_answers_${part.id}_${jijingDraftOwner}`;
 let practiceShellController = null;
 let taskReadOnly = false;
+// A task link must be confirmed by the server before any answer or timing counts.
+let taskConfirmed = !listeningTaskId;
+
+function setTaskAnswering(enabled) {
+  document.querySelectorAll('.answer-unit').forEach(unit => {
+    if (unit.matches('input, select, textarea')) unit.disabled = !enabled;
+    unit.querySelectorAll('input, select, textarea').forEach(input => { input.disabled = !enabled; });
+  });
+  const submit = document.getElementById('submitBtn');
+  if (submit) submit.disabled = !enabled;
+}
+
+function showTaskCheck(message, canRetry) {
+  const banner = document.getElementById('taskCheckBanner');
+  if (!banner) return;
+  banner.replaceChildren();
+  banner.classList.toggle('visible', !!message);
+  if (!message) return;
+  banner.append(message);
+  if (canRetry) {
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = '重试';
+    retry.addEventListener('click', () => loadExistingJijingSubmission());
+    banner.append(' ', retry);
+  }
+  const back = document.createElement('a');
+  back.href = '/student/today';
+  back.textContent = '返回我的任务';
+  banner.append(' ', back);
+}
 let taskDateStatusText = '';
 
 function applyTaskDateGate(task) {
@@ -987,7 +1020,7 @@ function applyServerResults(results) {
 }
 
 async function syncJijingSubmission(results, correct, total, baseHtml) {
-  if (taskReadOnly) return;
+  if (taskReadOnly || !taskConfirmed) return;
   const resultBox = document.getElementById('resultBox');
   resultBox.innerHTML = `${baseHtml}<br><span class="muted">正在同步后台记录...</span>`;
   const payload = {
@@ -1028,6 +1061,11 @@ async function syncJijingSubmission(results, correct, total, baseHtml) {
 }
 
 async function loadExistingJijingSubmission() {
+  const checking = !!listeningTaskId && !taskConfirmed;
+  if (checking) {
+    setTaskAnswering(false);
+    showTaskCheck('正在确认作业，确认前不能作答，也不会计时。', false);
+  }
   try {
     const params = new URLSearchParams();
     if (listeningTaskId && listeningTaskToken) {
@@ -1038,7 +1076,23 @@ async function loadExistingJijingSubmission() {
     const response = await fetch(`/api/listening/jijing/${encodeURIComponent(part.id)}/submission${query ? `?${query}` : ''}`, {
       credentials: 'same-origin'
     });
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
+    if (checking) {
+      if (!response.ok || !data.ok) {
+        const stale = data.error === 'invalid_token';
+        showTaskCheck(
+          stale
+            ? '这个作业链接已失效，请从我的任务重新打开。'
+            : '暂时无法确认作业状态，请稍后重试。确认前不能作答，也不会计时。',
+          !stale
+        );
+        return;
+      }
+      taskConfirmed = true;
+      practiceStartedAt = Date.now();
+      showTaskCheck('');
+      setTaskAnswering(true);
+    }
     if (data && data.task) applyTaskDateGate(data.task);
     if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
     const submission = data?.submission;
@@ -1063,7 +1117,8 @@ async function loadExistingJijingSubmission() {
     `;
     practiceShellController?.markSaved();
   } catch (_error) {
-    // 历史记录加载失败时不影响本次练习。
+    // 自由练习不受影响；作业链接在确认前保持不可作答。
+    if (checking) showTaskCheck('网络连接中断，暂时无法确认作业状态。确认前不能作答，也不会计时。', true);
   }
 }
 
@@ -1158,7 +1213,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 document.getElementById('submitBtn').addEventListener('click', () => {
-  if (taskReadOnly) return;
+  if (taskReadOnly || !taskConfirmed) return;
   const units = Array.from(document.querySelectorAll('.answer-unit'));
   const results = units.map(markUnit);
   const total = results.reduce((sum, row) => sum + row.marks, 0);
