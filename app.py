@@ -33,7 +33,6 @@ from flask_login import (
     LoginManager,
     current_user,
     login_required,
-    logout_user,
 )
 from werkzeug.utils import secure_filename
 from sqlalchemy.orm import joinedload
@@ -2453,13 +2452,8 @@ def login():
 # 登出路由
 @app.route("/logout")
 def logout():
-    logout_user()
-    session.pop("practice_student_name", None)
-    practice_materials.close_room()
-    practice_materials.clear_exam_scope()
-    response = redirect(url_for("login"))
-    response.delete_cookie(CLASSROOM_COOKIE_NAME)
-    return response
+    web_session.end()
+    return web_session.finish(redirect(url_for("login")))
 
 
 # ---- 课堂模式门禁 ----
@@ -2500,13 +2494,9 @@ def classroom_gate():
         code = (request.form.get("passcode") or "").strip()
         if classroom_passcode.matches(code, expected):
             classroom_passcode.forget()
-            session.pop("practice_student_name", None)
-            logout_user()
-            practice_materials.clear_exam_scope()
+            web_session.end()
             practice_materials.open_room()
-            resp = redirect(next_url)
-            resp.delete_cookie(CLASSROOM_COOKIE_NAME)
-            return resp
+            return web_session.finish(redirect(next_url))
         classroom_passcode.record_failure()
         error = "口令不正确"
     return render_template("classroom_gate.html", error=error, next_url=next_url)

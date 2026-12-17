@@ -12,6 +12,8 @@ A cross-device approval in the style of RFC 8628, ending in this site's own web 
 - Every action rechecks the flag, the study desk pilot list, the student role, a live profile
   and the WeChat binding seen at scan time, so disabling, unbinding, rebinding, deleting the
   profile or leaving the pilot invalidates requests still in flight.
+- Any identity change in the browser (password sign-in, sign-out, classroom room) ends the
+  request it started, so an approval cannot sign a browser back in after someone else used it.
 - An existing account, classroom room or mock-exam scope in the browser is never replaced
   silently: the browser is asked to sign out first.
 """
@@ -357,6 +359,19 @@ def cancel_browser(ticket) -> dict:
     return {"state": CANCELLED}
 
 
+def abandon() -> None:
+    """This browser is changing identity (password sign-in, sign-out, classroom room): end the
+    request it started, in the database as well as the session, so neither a phone approval
+    nor an old copy of the session cookie can finish it later. Touches the database only
+    when the session holds a request."""
+    state = session.pop(SESSION_KEY, None)
+    if not isinstance(state, dict) or not state.get("id"):
+        return
+    row = db.session.get(PracticeQrLogin, state.get("id"))
+    if row is not None and _same(row.browser_digest, state.get("proof")):
+        _cancel(row.id)
+
+
 def _disabled(row: PracticeQrLogin | None, message: str) -> QrLoginError:
     """Switching the feature off also ends any request it meets, so switching it back on
     within the two minutes cannot revive one."""
@@ -393,7 +408,7 @@ def consume(ticket) -> str:
         values={"status": CONSUMED, "finished_at": now},
     ):
         raise _refuse("used")
-    target = session.pop(SESSION_KEY, {}).get("next") or DEFAULT_TARGET
+    target = session.pop(SESSION_KEY, {}).get("next") or DEFAULT_TARGET  # done: not abandoned
     web_session.start(user)
     return safe_target(target)
 

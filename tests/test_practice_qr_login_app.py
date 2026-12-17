@@ -476,6 +476,75 @@ class PracticeQrLoginTest(unittest.TestCase):
             # The three refused browsers created nothing; only the confirmed request exists.
             self.assertEqual(PracticeQrLogin.query.count(), 1)
 
+    def password_login(self, client, user_id):
+        password = secrets.token_urlsafe(20)
+        with self.app.app_context():
+            user = db.session.get(User, user_id)
+            user.set_password(password)
+            name = user.username
+            db.session.commit()
+        response = client.post("/login", data={"username": name, "password": password})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.signed_in(client), str(user_id))
+
+    def test_identity_changes_in_the_browser_void_its_unfinished_request(self):
+        """W4.1-2: password sign-in, sign-out and classroom entry end the QR request this
+        browser started, in the database too, so no later step can bring it back."""
+        # A only scanned: B signs in with a password in the same browser.
+        client = self.browser()
+        created, code = self.create(client)
+        phone = self.phone(self.a)
+        self.assertEqual(self.phone_post(phone, "scan", code).status_code, 200)
+        self.password_login(client, self.b)
+        self.assertEqual(self.row(created.json["ticket"]).status, "cancelled")
+        self.assertEqual(self.phone_post(phone, "confirm", code).status_code, 410)
+        self.assertEqual(self.signed_in(client), str(self.b))
+
+        # A confirmed, the browser never finished. B signs in, then signs out; an old copy
+        # of the session cookie (an old tab, a back-up of the profile) is replayed too.
+        client, ticket, _, _ = self.ready()
+        before = client.get_cookie("session").value
+        self.password_login(client, self.b)
+        self.assertEqual(self.row(ticket).status, "cancelled")
+        # The request is gone from this browser, so the old ticket finds nothing; B stays.
+        self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 410)
+        self.assertEqual(self.signed_in(client), str(self.b))
+        self.assertEqual(client.get("/logout").status_code, 302)
+        self.assertIsNone(self.signed_in(client))
+        self.assertEqual(self.status(client, ticket).json["state"], "expired")
+        self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 410)
+        self.assertIsNone(self.signed_in(client))
+        client.set_cookie("session", before)
+        self.assertEqual(self.status(client, ticket).json["state"], "cancelled")
+        self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 410)
+        self.assertIsNone(self.signed_in(client))
+
+        # Signing out alone ends it as well, and so does a teacher opening a classroom room.
+        client, ticket, _, _ = self.ready()
+        self.assertEqual(client.get("/logout").status_code, 302)
+        self.assertEqual(self.row(ticket).status, "cancelled")
+        self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 410)
+
+        passcode = secrets.token_urlsafe(12)
+        saved = self.app.config.get("CLASSROOM_PASSCODE")
+        self.app.config["CLASSROOM_PASSCODE"] = passcode
+        self.addCleanup(self.app.config.update, {"CLASSROOM_PASSCODE": saved})
+        client, ticket, _, _ = self.ready()
+        opened = client.post("/classroom", data={"passcode": passcode, "next": "/practice"})
+        self.assertEqual(opened.status_code, 302)
+        self.assertEqual(self.row(ticket).status, "cancelled")
+        self.assertIsNone(self.signed_in(client))
+
+        # Password sign-in and the session it makes are unchanged; a request made after the
+        # change still works from scratch.
+        client = self.browser()
+        self.password_login(client, self.b)
+        self.assertEqual(client.get("/logout").status_code, 302)
+        client = self.browser()
+        client, ticket, _, _ = self.ready(client)
+        self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 200)
+        self.assertEqual(self.signed_in(client), str(self.a))
+
     def test_students_take_turns_on_one_computer(self):
         client, ticket, code_a, _ = self.ready(user_id=self.a)
         self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 200)
