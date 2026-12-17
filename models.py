@@ -3117,3 +3117,6 @@ class PracticeQrLogin(db.Model):
     scanned_at = db.Column(db.DateTime)
     confirmed_at = db.Column(db.DateTime)
     finished_at = db.Column(db.DateTime)
+    # Who ended a cancelled request: "phone", "browser" or "server" (a restart, the feature
+    # switched off, an account change). NULL on rows cancelled before this was recorded.
+    ended_by = db.Column(db.String(16))

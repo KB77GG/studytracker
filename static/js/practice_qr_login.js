@@ -18,6 +18,7 @@
     scanned: '已扫码，请在手机上点“确认登录”',
     confirmed: '已确认，正在登录…',
     cancelled: '已在手机上取消。需要的话请刷新二维码重新扫码。',
+    revoked: '二维码已失效，请刷新二维码重新扫码。',
     expired: '二维码已过期，请刷新二维码。',
     used: '这个二维码已经用过了，请刷新二维码。',
     replaced: '二维码已在其他标签页刷新，请使用最新的页面，或在这里刷新。',
@@ -39,12 +40,25 @@
     return parts.join('');
   }
 
+  // A cancelled request names who ended it. Only the phone's own cancel says so; a restart,
+  // a switch-off or a missing reason reads as a code that is no longer valid.
+  function message(state, endedBy) {
+    if (state === 'cancelled' && endedBy !== 'phone') return MESSAGES.revoked;
+    return MESSAGES[state];
+  }
+
   function localTarget(value, fallback) {
     var text = String(value || '');
     return /^\/(?!\/)[^\\\s]*$/.test(text) ? text : fallback;
   }
 
-  var api = { nextDelay: nextDelay, modulesPath: modulesPath, localTarget: localTarget, MESSAGES: MESSAGES };
+  var api = {
+    nextDelay: nextDelay,
+    modulesPath: modulesPath,
+    localTarget: localTarget,
+    message: message,
+    MESSAGES: MESSAGES
+  };
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
     return;
@@ -154,12 +168,12 @@
     pollHandle = root.setTimeout(poll, ms);
   }
 
-  function show(state) {
+  function show(state, endedBy) {
     if (state === 'waiting' || state === 'scanned') say(MESSAGES[state]);
     if (FINAL[state]) {
       stopTimers();
       stale();
-      say(MESSAGES[state], state !== 'disabled' && state !== 'cancelled');
+      say(message(state, endedBy), state !== 'disabled' && state !== 'cancelled');
     }
   }
 
@@ -187,7 +201,7 @@
         say('这台电脑已登录。', false, { href: localTarget(next, '/practice'), text: '进入练习' });
         return;
       }
-      show(data.state);
+      show(data.state, data.ended_by);
       if (!FINAL[data.state]) schedule(delay);
     }).catch(function () {
       delay = nextDelay(delay, true);

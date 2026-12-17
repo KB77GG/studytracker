@@ -77,6 +77,17 @@ test('web helpers: 2 s polling, capped backoff, local targets only', () => {
     }
 })
 
+test('web status text: only a cancel on the phone blames the phone', () => {
+    assert.match(web.message('cancelled', 'phone'), /已在手机上取消/)
+    for (const endedBy of ['server', 'browser', null, undefined, 'unknown']) {
+        const text = web.message('cancelled', endedBy)
+        assert.match(text, /失效/)
+        assert.match(text, /刷新二维码/)
+        assert.doesNotMatch(text, /手机|取消/)
+    }
+    assert.equal(web.message('expired'), web.MESSAGES.expired)
+})
+
 test('scan, show the short code and confirm through the Bearer request wrapper', async () => {
     reset()
     reply = options => options.url.endsWith('/scan')

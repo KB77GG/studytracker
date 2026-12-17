@@ -585,6 +585,79 @@ class PracticeQrLoginTest(unittest.TestCase):
         client, ticket, _, _ = self.ready()
         self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 200)
 
+    def test_a_restart_ends_requests_without_saying_the_phone_cancelled(self):
+        """W4.2-7: a request ended by the server reads as expired-and-refresh on both screens;
+        only the phone's own cancel is reported as the phone cancelling."""
+        signed = self.browser()
+        _, ticket, _, _ = self.ready(signed, user_id=self.b)
+        self.assertEqual(self.post(signed, "/consume", {"ticket": ticket}).status_code, 200)
+        phone = self.phone(self.a)
+        waiting = self.browser()
+        created, waiting_code = self.create(waiting)
+        scanned = self.browser()
+        seen, scanned_code = self.create(scanned)
+        self.assertEqual(self.phone_post(phone, "scan", scanned_code).status_code, 200)
+        confirmed, confirmed_ticket, _, _ = self.ready()
+        self.restart()
+
+        for client, ticket in (
+            (waiting, created.json["ticket"]),
+            (scanned, seen.json["ticket"]),
+            (confirmed, confirmed_ticket),
+        ):
+            reply = self.status(client, ticket).json
+            self.assertEqual((reply["state"], reply["ended_by"]), ("cancelled", "server"))
+            self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 410)
+            self.assertIsNone(self.signed_in(client))
+        for action, code in (("scan", waiting_code), ("confirm", scanned_code)):
+            refused = self.phone_post(phone, action, code)
+            self.assertEqual(refused.status_code, 410)
+            self.assertNotIn("取消", refused.json["message"])
+        self.assertEqual(self.signed_in(signed), str(self.b))
+
+        # A new code works, and a real cancel on the phone is still reported as one.
+        fresh, code = self.create(waiting)
+        self.assertEqual(self.phone_post(phone, "scan", code).status_code, 200)
+        self.assertEqual(self.phone_post(phone, "cancel", code).status_code, 200)
+        reply = self.status(waiting, fresh.json["ticket"]).json
+        self.assertEqual((reply["state"], reply["ended_by"]), ("cancelled", "phone"))
+        self.assertIn("取消", self.phone_post(phone, "confirm", code).json["message"])
+
+    def test_startup_upgrades_a_table_from_before_the_reason_column(self):
+        from sqlalchemy import create_engine, inspect, text
+
+        engine = create_engine("sqlite://")
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "CREATE TABLE practice_qr_login (id INTEGER PRIMARY KEY, scan_digest"
+                    " VARCHAR(64) NOT NULL UNIQUE, browser_digest VARCHAR(64) NOT NULL, status"
+                    " VARCHAR(16) NOT NULL, expires_at DATETIME NOT NULL, user_id INTEGER,"
+                    " binding_digest VARCHAR(64), created_at DATETIME NOT NULL, scanned_at"
+                    " DATETIME, confirmed_at DATETIME, finished_at DATETIME)"
+                )
+            )
+            for index, status in enumerate(("scanned", "consumed", "cancelled")):
+                connection.execute(
+                    text(
+                        "INSERT INTO practice_qr_login (scan_digest, browser_digest, status,"
+                        " expires_at, created_at) VALUES (:s, :b, :status, :t, :t)"
+                    ),
+                    {"s": f"s{index}", "b": "b", "status": status, "t": utcnow_naive()},
+                )
+        self.qr.ensure_schema(engine)
+        self.qr.ensure_schema(engine)  # repeatable
+        with engine.connect() as connection:
+            columns = {c["name"] for c in inspect(connection).get_columns("practice_qr_login")}
+            rows = connection.execute(
+                text("SELECT status, ended_by FROM practice_qr_login ORDER BY id")
+            ).all()
+        self.assertIn("ended_by", columns)
+        self.assertEqual(
+            [tuple(row) for row in rows],
+            [("cancelled", "server"), ("consumed", None), ("cancelled", None)],
+        )
+
     def test_students_take_turns_on_one_computer(self):
         client, ticket, code_a, _ = self.ready(user_id=self.a)
         self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 200)

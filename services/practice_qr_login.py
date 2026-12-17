@@ -13,6 +13,8 @@ A cross-device approval in the style of RFC 8628, ending in this site's own web 
   and the WeChat binding seen at scan time, so disabling, unbinding, rebinding, deleting the
   profile or leaving the pilot invalidates requests still in flight. Each start of the app
   also ends unfinished requests, so switching the feature off and on cannot revive one.
+- A cancelled request records who ended it. Only the phone's own cancel is reported as one;
+  an end by the server (a restart, the feature off, an account change) reads as expired.
 - Any identity change in the browser (password sign-in, sign-out, classroom room) ends the
   request it started, so an approval cannot sign a browser back in after someone else used it.
 - An existing account, classroom room or mock-exam scope in the browser is never replaced
@@ -33,7 +35,7 @@ from urllib.parse import urlsplit
 
 from flask import current_app, request, session
 from flask_login import current_user
-from sqlalchemy import update
+from sqlalchemy import inspect, text, update
 
 from models import PracticeQrLogin, StudentProfile, User, db, utcnow_naive
 from services import practice_access, practice_materials, web_session
@@ -59,6 +61,8 @@ CONFIRMED = PracticeQrLogin.STATUS_CONFIRMED
 CANCELLED = PracticeQrLogin.STATUS_CANCELLED
 CONSUMED = PracticeQrLogin.STATUS_CONSUMED
 OPEN = (WAITING, SCANNED, CONFIRMED)
+# Who ended a cancelled request. Only PHONE may be reported as "cancelled on the phone".
+PHONE, BROWSER, SERVER = "phone", "browser", "server"
 
 # (allowed calls, window seconds) per key. One gunicorn worker, so counted in-process.
 LIMITS = {
@@ -193,7 +197,9 @@ def _visible(row: PracticeQrLogin, now) -> str:
     return row.status
 
 
-def _refuse(state: str) -> QrLoginError:
+def _refuse(state: str, row: PracticeQrLogin | None = None) -> QrLoginError:
+    if state == CANCELLED and (row is None or row.ended_by != PHONE):
+        return QrLoginError("cancelled", "二维码已失效，请在电脑上刷新二维码", 410)
     return {
         "expired": QrLoginError("expired", "二维码已过期，请在电脑上刷新二维码", 410),
         CANCELLED: QrLoginError("cancelled", "这次扫码登录已取消，请在电脑上刷新二维码", 410),
@@ -224,10 +230,17 @@ def ensure_schema(engine, logger=None) -> None:
     try:
         PracticeQrLogin.__table__.create(bind=engine, checkfirst=True)
         with engine.begin() as connection:
+            columns = {
+                column["name"] for column in inspect(connection).get_columns("practice_qr_login")
+            }
+            if "ended_by" not in columns:  # tables created before W4.2
+                connection.execute(
+                    text("ALTER TABLE practice_qr_login ADD COLUMN ended_by VARCHAR(16)")
+                )
             connection.execute(
                 update(PracticeQrLogin)
                 .where(PracticeQrLogin.status.in_(OPEN))
-                .values(status=CANCELLED, finished_at=utcnow_naive())
+                .values(status=CANCELLED, finished_at=utcnow_naive(), ended_by=SERVER)
             )
     except Exception as exc:  # pragma: no cover - best-effort, like the other startup tables
         if logger:
@@ -294,9 +307,12 @@ def _busy() -> QrLoginError | None:
     return None
 
 
-def _cancel(row_id: int) -> None:
+def _cancel(row_id: int, by: str) -> None:
     _transition(
-        row_id, where={}, values={"status": CANCELLED, "finished_at": utcnow_naive()}, live=False
+        row_id,
+        where={},
+        values={"status": CANCELLED, "finished_at": utcnow_naive(), "ended_by": by},
+        live=False,
     )
 
 
@@ -324,7 +340,7 @@ def create(next_value) -> dict:
     cleanup(now)
     previous = _browser_row()
     if previous is not None:  # A refreshed code voids the old one.
-        _cancel(previous.id)
+        _cancel(previous.id, BROWSER)
     nonce, proof = _new_nonce(), secrets.token_urlsafe(32)
     row = PracticeQrLogin(
         scan_digest=_digest(nonce),
@@ -361,14 +377,18 @@ def status(ticket) -> dict:
     if row is None:
         return {"state": "expired", "expires_in": 0, "signed_in": signed_in}
     now = utcnow_naive()
-    return {"state": _visible(row, now), "expires_in": _remaining(row, now), "signed_in": signed_in}
+    state = _visible(row, now)
+    reply = {"state": state, "expires_in": _remaining(row, now), "signed_in": signed_in}
+    if state == CANCELLED:
+        reply["ended_by"] = row.ended_by  # None for rows from before it was recorded
+    return reply
 
 
 def cancel_browser(ticket) -> dict:
     row = _browser_row(ticket)
     session.pop(SESSION_KEY, None)
     if row is not None:
-        _cancel(row.id)
+        _cancel(row.id, BROWSER)
     return {"state": CANCELLED}
 
 
@@ -382,14 +402,14 @@ def abandon() -> None:
         return
     row = db.session.get(PracticeQrLogin, state.get("id"))
     if row is not None and _same(row.browser_digest, state.get("proof")):
-        _cancel(row.id)
+        _cancel(row.id, BROWSER)
 
 
 def _disabled(row: PracticeQrLogin | None, message: str) -> QrLoginError:
     """Switching the feature off also ends any request it meets, so switching it back on
     within the two minutes cannot revive one."""
     if row is not None:
-        _cancel(row.id)
+        _cancel(row.id, SERVER)
     return QrLoginError("disabled", message, 404)
 
 
@@ -406,10 +426,10 @@ def consume(ticket) -> str:
     now = utcnow_naive()
     state = _visible(row, now)
     if state != CONFIRMED:
-        raise _refuse(state)
+        raise _refuse(state, row)
     user = db.session.get(User, row.user_id)
     if eligible(user) is None or not _same(row.binding_digest, user.wechat_openid):
-        _cancel(row.id)
+        _cancel(row.id, SERVER)
         raise QrLoginError("not_allowed", "这个账号暂时不能扫码登录，请使用账号密码登录", 403)
     if not _transition(
         row.id,
@@ -484,7 +504,7 @@ def scan(code) -> dict:
         db.session.refresh(row)
         state = _visible(row, now)
     if state not in (SCANNED, CONFIRMED):
-        raise _refuse(state)
+        raise _refuse(state, row)
     _owned(row, user)
     return {
         "state": state,
@@ -502,10 +522,10 @@ def confirm(code) -> dict:
     now = utcnow_naive()
     state = _visible(row, now)
     if state not in (SCANNED, CONFIRMED):
-        raise _refuse(state)
+        raise _refuse(state, row)
     _owned(row, user)
     if not _same(row.binding_digest, user.wechat_openid):
-        _cancel(row.id)
+        _cancel(row.id, SERVER)
         raise QrLoginError("not_allowed", "微信绑定已变化，请重新扫码", 403)
     if state == SCANNED and not _transition(
         row.id,
@@ -515,7 +535,7 @@ def confirm(code) -> dict:
         db.session.refresh(row)
         state = _visible(row, now)
         if state != CONFIRMED:
-            raise _refuse(state)
+            raise _refuse(state, row)
     return {"state": CONFIRMED}
 
 
@@ -529,7 +549,7 @@ def cancel_phone(code) -> dict:
     _transition(
         row.id,
         where={"user_id": user.id},
-        values={"status": CANCELLED, "finished_at": utcnow_naive()},
+        values={"status": CANCELLED, "finished_at": utcnow_naive(), "ended_by": PHONE},
         live=False,
     )
     db.session.refresh(row)
