@@ -20,6 +20,7 @@ from sqlalchemy import func
 from models import ListeningTestSubmission, Task, db
 from services import practice_access as access
 from services import practice_materials
+from services.task_date_gate import task_date_access
 
 JIJING = "jijing"
 # What a page that keeps no draft shows instead of a save status.
@@ -124,6 +125,27 @@ def page(part_id: str, part_bytes: bytes) -> dict:
         "jijing_draft_scope": _key(identity, part_id, part_bytes),
         "jijing_no_save_notice": None,
     }
+
+
+def next_scope(part_id: str, part_bytes: bytes, task: Task | None) -> str | None:
+    """After a submission, or a round that was already recorded: the key of the page's next
+    round, the same one a reload of the page computes, so a redo begun on the page without
+    a reload comes back after one (W4.3-2). ``task`` is the assignment of a task link, None
+    for free practice. None where the page keeps no draft: a classroom, staff, a guest, or
+    an assignment that takes no more answers."""
+    if practice_materials.room_active() or practice_materials.staff():
+        return None
+    profile = access.account_profile()
+    if task is not None:
+        if task_date_access(task).read_only:
+            return None
+        owner = f"profile:{profile.id}" if profile else "link"
+        identity = f"{owner}|task:{task.id}|attempt:{_attempts(task)}"
+    elif profile is None:
+        return None
+    else:
+        identity = f"profile:{profile.id}|free|round:{_free_round(profile, part_id)}"
+    return _key(identity, part_id, part_bytes)
 
 
 def scope(part_id: str, part_bytes: bytes) -> str | None:

@@ -269,6 +269,53 @@ class JijingDraftScopeTest(unittest.TestCase):
         self.assertEqual(self.scope(a, free_url), after)
         self.assertEqual(self.free_read(a), (legacy_free, "LEGACY FREE"))
 
+    def post(self, client, answer, round_id, task_id=None):
+        body = {"answers": {"1": answer}, "round_id": round_id, "duration_seconds": 5}
+        if task_id:
+            with self.app.app_context():
+                body.update(
+                    task_id=task_id, token=db.session.get(Task, task_id).listening_access_token
+                )
+        return client.post(f"/api/listening/jijing/{PART}/submit", json=body)
+
+    def test_a_submission_names_the_round_that_a_reload_resumes(self):
+        """W4.3-2: after a submission the page keeps answering in the next round without a
+        reload; the reply names that round's draft key, the one a reload computes."""
+        a = self.client(self.a)
+        free_url = f"/listening/jijing/{PART}"
+        first = self.scope(a, free_url)
+        reply = self.post(a, "initial", first)
+        self.assertEqual(reply.status_code, 200, reply.json)
+        following = reply.json["next_draft_scope"]
+        self.assertNotIn(following, {None, first})
+        self.assertEqual(self.scope(a, free_url), following)
+        # The same request again replays and names the same round; another answer under the
+        # recorded round is refused and still names it, so the page can keep that answer.
+        again = self.post(a, "initial", first)
+        self.assertTrue(again.json.get("replayed"))
+        self.assertEqual(again.json["next_draft_scope"], following)
+        refused = self.post(a, "changed", first)
+        self.assertEqual(refused.status_code, 409)
+        self.assertEqual(refused.json["error"], "round_conflict")
+        self.assertEqual(refused.json["next_draft_scope"], following)
+        # The next round is a new attempt; its reply names the round after it.
+        second = self.post(a, "followup", following)
+        self.assertEqual(second.status_code, 200)
+        self.assertNotIn(second.json["next_draft_scope"], {first, following, None})
+        self.assertEqual(self.scope(a, free_url), second.json["next_draft_scope"])
+
+        # A completed assignment takes no more answers: no next round, and it says read-only,
+        # with or without a login (the mini program's web-view has none).
+        for client, task_id in ((a, self.a1), (self.client(), self.a2)):
+            key = self.scope(client, self.link(task_id))
+            done = self.post(client, "homework", key, task_id)
+            self.assertEqual(done.status_code, 200, done.json)
+            self.assertIsNone(done.json["next_draft_scope"])
+            self.assertTrue(done.json["task"]["read_only"])
+            self.assertEqual(done.json["task"]["id"], task_id)
+        # Assignments never moved the free round.
+        self.assertEqual(self.scope(a, free_url), second.json["next_draft_scope"])
+
     def test_shared_or_unconfirmed_pages_keep_no_draft(self):
         # A web-view without cookies holds a checked task link: the draft is the task's.
         link = self.scope(self.client(), self.link(self.a1))

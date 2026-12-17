@@ -542,6 +542,7 @@ table.practice-table {
           <div class="stat"><span>题组</span><strong id="groupCount">-</strong></div>
           <div class="stat"><span>计分项</span><strong id="markCount">-</strong></div>
           <button class="submit-btn" id="submitBtn">提交并判分</button>
+          <button class="submit-btn" id="redoBtn" type="button" hidden>重新练习</button>
           <div class="result-box" id="resultBox">完成后可查看正确率和答案。</div>
         </aside>
       </div>
@@ -608,7 +609,13 @@ let practiceStartedAt = Date.now();
 // Drafts from before this key were stored under a name field that proves no owner. They
 // are neither read nor removed here: they stay as they are in this browser.
 const jijingDraftScope = {{ jijing_draft_scope|default(none)|tojson }};
-const jijingDraftKey = jijingDraftScope ? `listening_jijing_draft_v2_${jijingDraftScope}` : '';
+const draftKeyFor = scope => (scope ? `listening_jijing_draft_v2_${scope}` : '');
+let jijingDraftKey = draftKeyFor(jijingDraftScope);
+// The round being answered is the one the key names; a submission is sent under it, so a
+// resend of the same round counts once (W4.3-6). The reply names the next round, and the
+// page goes on answering there without a reload (W4.3-2).
+let jijingRound = jijingDraftScope;
+let jijingSubmitting = false;
 // A page without a draft says so in place of a save status, and asks before leaving answers.
 const jijingNoSaveNotice = {{ jijing_no_save_notice|default(none)|tojson }};
 // One kept attempt from the practice history, shown read-only (W4.3-6).
@@ -973,11 +980,6 @@ function persistJijingDraft() {
   }
 }
 
-function dropJijingDraft() {
-  if (!jijingDraftKey) return;
-  try { localStorage.removeItem(jijingDraftKey); } catch (_error) { /* storage unavailable */ }
-}
-
 // True when this round has a draft, now back on the page.
 function restoreJijingDraft() {
   if (!jijingDraftKey) return false;
@@ -1050,21 +1052,76 @@ function applyServerResults(results) {
   });
 }
 
+// The page moves to the next round. The finished round is on the server, so its draft goes;
+// answers typed after it was sent belong to the next round and are kept there, so a reply
+// that arrives late never deletes them. ``submitted`` is null when nothing was recorded.
+function switchJijingRound(next, submitted) {
+  const finished = jijingDraftKey;
+  jijingRound = next || null;
+  jijingDraftKey = draftKeyFor(jijingRound);
+  if (finished && finished !== jijingDraftKey) {
+    try { localStorage.removeItem(finished); } catch (_error) { /* storage unavailable */ }
+  }
+  if (!jijingDraftKey || taskReadOnly) return;
+  if (JSON.stringify(answerSnapshot()) === JSON.stringify(submitted)) return;
+  if (persistJijingDraft()) practiceShellController?.markDirty();
+  else practiceShellController?.setStatus('保存失败，点击重试', 'error');
+}
+
+function showJijingRedo(visible) {
+  const redo = document.getElementById('redoBtn');
+  if (redo) redo.hidden = !(visible && jijingDraftKey && !taskReadOnly);
+}
+
+function clearUnitFeedback(unit) {
+  unit.classList.remove('is-correct', 'is-partial', 'is-wrong');
+  delete unit.dataset.status;
+  unit.querySelectorAll('input').forEach(input => {
+    const label = input.closest('.choice');
+    if (!label) return;
+    label.classList.remove('option-selected-correct', 'option-selected-wrong', 'option-missed-correct', 'option-unselected-wrong');
+    const feedbackNode = label.querySelector('.option-feedback');
+    if (feedbackNode) feedbackNode.textContent = '';
+  });
+}
+
+// "重新练习": a clean page for the next round, kept under its key, so a reload resumes it.
+function startJijingRedo() {
+  if (taskReadOnly || !taskConfirmed || jijingSubmitting || !jijingDraftKey) return;
+  document.querySelectorAll('.answer-unit').forEach(unit => {
+    setUnitValue(unit, '');
+    clearUnitFeedback(unit);
+  });
+  document.body.classList.remove('show-answers');
+  document.getElementById('submitBtn').textContent = '提交并判分';
+  document.getElementById('resultBox').textContent = '完成后可查看正确率和答案。';
+  practiceStartedAt = Date.now();
+  showJijingRedo(false);
+  if (persistJijingDraft()) practiceShellController?.markSaved();
+  else practiceShellController?.setStatus('保存失败，点击重试', 'error');
+}
+
 async function syncJijingSubmission(results, correct, total, baseHtml) {
-  if (taskReadOnly || !taskConfirmed) return;
+  if (taskReadOnly || !taskConfirmed || jijingSubmitting) return;
   const resultBox = document.getElementById('resultBox');
+  const submitBtn = document.getElementById('submitBtn');
   resultBox.innerHTML = `${baseHtml}<br><span class="muted">正在同步后台记录...</span>`;
+  const submitted = answerSnapshot();
   const payload = {
-    answers: answerSnapshot(),
+    answers: submitted,
     results,
     correct,
     total,
     duration_seconds: Math.max(0, Math.round((Date.now() - practiceStartedAt) / 1000))
   };
+  if (jijingRound) payload.round_id = jijingRound;
   if (listeningTaskId && listeningTaskToken) {
     payload.task_id = Number(listeningTaskId);
     payload.token = listeningTaskToken;
   }
+  // One request at a time: a second click waits for this reply.
+  jijingSubmitting = true;
+  submitBtn.disabled = true;
   try {
     const response = await fetch(`/api/listening/jijing/${encodeURIComponent(part.id)}/submit`, {
       method: 'POST',
@@ -1072,7 +1129,14 @@ async function syncJijingSubmission(results, correct, total, baseHtml) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 409 && data.error === 'round_conflict') {
+      // This round was recorded with other answers (another window). Nothing was counted
+      // now; the answers on the page stay, as the next round's draft.
+      if ('next_draft_scope' in data) switchJijingRound(data.next_draft_scope, null);
+      resultBox.innerHTML = `${baseHtml}<br><span class="muted">这一轮已在其他页面提交过，本页答案已保留，可再次提交。</span>`;
+      return;
+    }
     if (!response.ok || !data.ok) {
       throw new Error(data.error || 'sync_failed');
     }
@@ -1080,15 +1144,25 @@ async function syncJijingSubmission(results, correct, total, baseHtml) {
     const grade = data.result || {};
     applyServerResults(grade.results || []);
     if (data.synced) {
-      dropJijingDraft();  // Submitted: the next attempt starts a new round with its own key.
+      practiceShellController?.markSaved();
+      if (listeningTaskId && data.task) applyTaskDateGate(data.task);
+      switchJijingRound(data.next_draft_scope, submitted);
+      practiceStartedAt = Date.now();  // the next round's time starts now
       resultBox.innerHTML = `${grade.correct}/${grade.total} · 正确率 ${Math.round((grade.accuracy || 0))}%<br>已同步后台记录`;
+      showJijingRedo(true);
     } else {
       resultBox.innerHTML = `${grade.correct}/${grade.total} · 正确率 ${Math.round((grade.accuracy || 0))}%<br><span class="muted">未绑定学生姓名，仅完成本地判分。</span>`;
+      practiceShellController?.markSaved();
     }
-    practiceShellController?.markSaved();
   } catch (_error) {
+    // Nothing on the page is lost: the answers stay, in this round's draft too, and the
+    // same round can be sent again (a round already recorded only replays its result).
+    const kept = persistJijingDraft();
     resultBox.innerHTML = `${baseHtml}<br><span style="color: var(--error);">后台同步失败，请稍后再提交。</span>`;
-    practiceShellController?.setStatus('保存失败，点击重试', 'error');
+    practiceShellController?.setStatus(kept ? '提交失败，答案已保留' : '保存失败，点击重试', 'error');
+  } finally {
+    jijingSubmitting = false;
+    if (!taskReadOnly) submitBtn.disabled = false;
   }
 }
 
@@ -1179,6 +1253,7 @@ async function loadExistingJijingSubmission() {
     }
     if (!response.ok || !data.ok || !submission?.answers) return;
     showJijingRecord(submission, '已加载后台记录', '已提交，查看复盘');
+    showJijingRedo(true);
     practiceShellController?.markSaved();
   } catch (_error) {
     // 自由练习不受影响；作业链接在确认前保持不可作答。
@@ -1280,8 +1355,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') intensiveController?.flush();
 });
 
+document.getElementById('redoBtn')?.addEventListener('click', startJijingRedo);
 document.getElementById('submitBtn').addEventListener('click', () => {
-  if (taskReadOnly || !taskConfirmed) return;
+  if (taskReadOnly || !taskConfirmed || jijingSubmitting) return;
   const units = Array.from(document.querySelectorAll('.answer-unit'));
   const results = units.map(markUnit);
   const total = results.reduce((sum, row) => sum + row.marks, 0);

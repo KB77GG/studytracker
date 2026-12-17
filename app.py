@@ -7811,12 +7811,20 @@ def api_listening_jijing_submit(part_id):
     task, refused = _listening_jijing_link_task(data, safe_id)
     if refused:
         return refused
+    linked = task
+
+    def next_round():
+        # The page's next draft round, as a reload would name it (W4.3-2).
+        return jijing_draft.next_scope(safe_id, raw_part, linked)
+
     # One real submission is one attempt; a resend of its round replays it (W4.3-6).
     profile = jijing_attempts.owner(task) if task else practice_access.account_profile()
     claim, committed = None, False
     try:
         if profile:
-            claim, reply = jijing_attempts.claim(profile, task, safe_id, answers, data.get("round_id"))
+            claim, reply = jijing_attempts.claim(
+                profile, task, safe_id, answers, data.get("round_id"), next_round
+            )
             if reply is not None:
                 return reply
         elif task:
@@ -7830,7 +7838,8 @@ def api_listening_jijing_submit(part_id):
         if not task:
             return jsonify({"ok": True, "synced": False, "result": result})
         if claim:
-            reply = jijing_attempts.bind(claim, task, jijing_draft.material_version(raw_part))
+            version = jijing_draft.material_version(raw_part)
+            reply = jijing_attempts.bind(claim, task, version, next_round)
             if reply is not None:
                 return reply
         submission = _write_listening_jijing_submission(
@@ -7849,6 +7858,7 @@ def api_listening_jijing_submit(part_id):
         "result": result,
         "task": jijing_attempts.task_payload(task),
         "submission": _serialize_listening_test_submission(submission),
+        "next_draft_scope": next_round(),
     })
 
 

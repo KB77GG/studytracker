@@ -94,7 +94,7 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
     const unit = element({ dataset: { q, kind: 'text', answer: 'x', marks: '1' } })
     return unit
   })
-  const ids = {}
+  const ids = { redoBtn: element({ id: 'redoBtn', hidden: true }) }  // hidden in the markup
   const byId = id => (ids[id] ||= element({ id }))
   const status = element()
   const retry = element()
@@ -148,10 +148,17 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
     CSS: { escape: value => value },
     fetch: async (target, options = {}) => {
       requests.push({ target: String(target), options })
-      const reply = String(target).includes('/submit')
-        ? (submit || { ok: true, synced: true, result: { correct: 0, total: 2, accuracy: 0, results: [] } })
-        : { ok: true, submission, task }
-      return { ok: true, status: 200, json: async () => reply }
+      if (!String(target).includes('/submit')) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, submission, task }) }
+      }
+      // ``submit`` is a reply, or a function of the request body giving one (or a promise of
+      // one); an Error is a lost connection, and ``status`` an HTTP status other than 200.
+      const reply = await (typeof submit === 'function'
+        ? submit(JSON.parse(options.body))
+        : (submit || { ok: true, synced: true, result: { correct: 0, total: 2, accuracy: 0, results: [] } }))
+      if (reply instanceof Error) throw reply
+      const code = reply.status || 200
+      return { ok: code >= 200 && code < 300, status: code, json: async () => reply }
     }
   }
   context.window = context
@@ -169,6 +176,13 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
     back,
     dialog,
     unblock() { access.blocked = false },
+    block() { access.blocked = true },
+    byId,
+    async submit() {
+      byId('submitBtn').fire('click')
+      await settle()
+      await settle()
+    },
     get statusLabel() { return status.textContent },
     async type(value, index = 0) {
       units[index].value = value
@@ -358,6 +372,147 @@ test('a page in a browser with blocked storage still opens and answers', async (
   const page = await openPage({ store: new Map(Object.entries(LEGACY)), scope: STUDENT, blocked: true })
   await page.type('works')
   assert.equal(page.units[0].value, 'works')
+})
+
+// W4.3-2: after a submission the page goes on in the next round, without a reload.
+const NEXT = 'c'.repeat(32)
+const keyOf = scope => `listening_jijing_draft_v2_${scope}`
+const synced = (extra = {}) => ({
+  ok: true,
+  synced: true,
+  result: { correct: 0, total: 2, accuracy: 0, results: [] },
+  next_draft_scope: NEXT,
+  ...extra
+})
+const sent = page => page.requests.filter(request => request.target.endsWith('/submit'))
+  .map(request => JSON.parse(request.options.body))
+
+test('a redo on the same page survives a refresh, and the record shows until it starts', async () => {
+  const store = new Map()
+  const page = await openPage({ store, scope: STUDENT, submit: synced() })
+  await page.type('initial')
+  await page.submit()
+  assert.deepEqual(sent(page).map(body => body.round_id), [STUDENT], 'sent under its round')
+  assert.ok(page.body.classList.contains('show-answers'), 'the record is shown')
+  assert.equal(store.has(keyOf(STUDENT)), false, 'the finished round keeps no draft')
+  const redo = page.byId('redoBtn')
+  assert.equal(redo.hidden, false, 'a redo is offered')
+  redo.fire('click')
+  await settle()
+  assert.deepEqual(page.units.map(unit => unit.value), ['', ''])
+  assert.ok(!page.body.classList.contains('show-answers'))
+  await page.type('followup')
+  await page.flushTimers()
+  assert.match(page.statusLabel, /^已保存 \d{2}:\d{2}$/)
+  assert.equal(JSON.parse(store.get(keyOf(NEXT)))['1'], 'followup')
+  // The reload's page names the same next round (the server computes it the same way).
+  const reloaded = await openPage({ store, scope: NEXT, submission: { ...HISTORY, answers: { 1: 'initial' } } })
+  assert.equal(reloaded.units[0].value, 'followup')
+  assert.ok(!reloaded.body.classList.contains('show-answers'))
+
+  // Typing straight into the shown record also goes on in the next round.
+  const direct = await openPage({ store: new Map(), scope: STUDENT, submit: synced() })
+  await direct.type('initial')
+  await direct.submit()
+  await direct.type('typed on')
+  await direct.flushTimers()
+  assert.equal((await openPage({ store: direct.context.localStorage.values, scope: NEXT })).units[0].value, 'typed on')
+})
+
+test('answers typed while a submission is on its way survive a late reply; a second click waits', async () => {
+  const store = new Map()
+  let release
+  const reply = new Promise(resolve => { release = resolve })
+  const page = await openPage({ store, scope: STUDENT, submit: () => reply })
+  await page.type('first')
+  page.byId('submitBtn').fire('click')
+  await settle()
+  for (const value of ['n', 'ne', 'new', 'newer']) await page.type(value)  // quick typing
+  page.byId('submitBtn').fire('click')  // a double click
+  await settle()
+  assert.equal(sent(page).length, 1, 'one request at a time')
+  assert.equal(sent(page)[0].answers['1'], 'first')
+  release(synced())
+  await settle()
+  await settle()
+  assert.equal(page.units[0].value, 'newer', 'nothing on the page is replaced')
+  assert.equal(JSON.parse(store.get(keyOf(NEXT)))['1'], 'newer', 'kept as the next round')
+  assert.equal(store.has(keyOf(STUDENT)), false)
+  assert.equal((await openPage({ store, scope: NEXT })).units[0].value, 'newer')
+})
+
+test('a failed submission keeps the answers, and the retry is the same round', async () => {
+  const store = new Map()
+  const replies = [new Error('offline'), { status: 502, ok: false, error: 'bad_gateway' }, synced()]
+  const page = await openPage({ store, scope: STUDENT, submit: () => replies.shift() })
+  await page.type('keep me')
+  for (const label of ['offline', 'gateway']) {
+    await page.submit()
+    assert.equal(page.units[0].value, 'keep me', label)
+    assert.equal(JSON.parse(store.get(keyOf(STUDENT)))['1'], 'keep me', label)
+    assert.match(page.statusLabel, /失败/, label)
+    assert.equal(page.byId('submitBtn').disabled, false, 'it can be sent again')
+    assert.equal(page.byId('redoBtn').hidden, true)
+  }
+  assert.equal((await openPage({ store, scope: STUDENT })).units[0].value, 'keep me')
+  await page.submit()
+  assert.deepEqual(sent(page).map(body => body.round_id), [STUDENT, STUDENT, STUDENT])
+  assert.equal(store.has(keyOf(STUDENT)), false)
+  assert.equal(page.byId('redoBtn').hidden, false)
+})
+
+test('a round already recorded elsewhere keeps this page\'s answers for the next round', async () => {
+  const store = new Map()
+  const replies = [{ status: 409, ok: false, error: 'round_conflict', next_draft_scope: NEXT }, synced({ next_draft_scope: 'd'.repeat(32) })]
+  const page = await openPage({ store, scope: STUDENT, submit: () => replies.shift() })
+  await page.type('this window')
+  await page.submit()
+  assert.equal(page.units[0].value, 'this window')
+  assert.match(page.byId('resultBox').innerHTML, /已在其他页面提交过/)
+  assert.equal(JSON.parse(store.get(keyOf(NEXT)))['1'], 'this window')
+  assert.equal(store.has(keyOf(STUDENT)), false)
+  assert.equal((await openPage({ store, scope: NEXT })).units[0].value, 'this window')
+  await page.submit()
+  assert.deepEqual(sent(page).map(body => body.round_id), [STUDENT, NEXT], 'sent again as a new round')
+})
+
+test('when storage fails as the next round begins, the page says so', async () => {
+  const store = new Map()
+  let release
+  const reply = new Promise(resolve => { release = resolve })
+  const page = await openPage({ store, scope: STUDENT, submit: () => reply })
+  await page.type('first')
+  page.byId('submitBtn').fire('click')
+  await settle()
+  await page.type('second')
+  page.block()
+  release(synced())
+  await settle()
+  await settle()
+  assert.equal(page.statusLabel, '保存失败，点击重试')
+  assert.equal(page.units[0].value, 'second')
+  page.unblock()
+  page.retry.fire('click')
+  await settle()
+  assert.equal(JSON.parse(store.get(keyOf(NEXT)))['1'], 'second')
+})
+
+test('an assignment that is complete after its submission turns read-only and keeps nothing', async () => {
+  const store = new Map()
+  const link = { scope: 'f'.repeat(32), url: `/listening/jijing/${PART}?task_id=7&token=t`, task: { id: 7, status: 'pending' } }
+  const page = await openPage({
+    store,
+    ...link,
+    submit: synced({ next_draft_scope: null, task: { id: 7, status: 'done', read_only: true, status_label: '已完成' } })
+  })
+  await page.type('homework')
+  await page.submit()
+  assert.ok(page.units.every(unit => unit.disabled))
+  assert.equal(page.byId('submitBtn').disabled, true)
+  assert.equal(page.byId('redoBtn').hidden, true)
+  assert.equal(store.size, 0)
+  assert.equal(sent(page)[0].task_id, 7)
+  assert.equal(sent(page)[0].round_id, 'f'.repeat(32))
 })
 
 module.exports = { openPage, STUDENT, PART }
