@@ -2297,9 +2297,10 @@ async function loadExistingSubmission(recovered) {
   if (examContext) return;
   try {
     const params = new URLSearchParams();
-    if (listeningTaskId && listeningTaskToken) {
+    // Staff open an assignment by its number alone and read the student's record with it.
+    if (listeningTaskId && (listeningTaskToken || practiceContext?.staff_view)) {
       params.set('task_id', listeningTaskId);
-      params.set('token', listeningTaskToken);
+      if (listeningTaskToken) params.set('token', listeningTaskToken);
     }
     if (assignedSectionNumber) {
       params.set('section', assignedSectionNumber);

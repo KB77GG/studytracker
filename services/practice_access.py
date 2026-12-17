@@ -250,7 +250,11 @@ def assigned_task(kind, test_id, fields, *, write=False):
     if not (owns(task, account_profile()) or (not write and staff_can_review(task))):
         return None, deny()
     expected = task.reading_access_token if reading else task.listening_access_token
-    if (
+    if token is None and not write and staff_can_review(task):
+        # Staff who may review the task read it with their own session; the student's
+        # credential is never needed in a teacher's link. Students still need it.
+        pass
+    elif (
         not isinstance(token, str)
         or not token
         or not expected

@@ -1590,9 +1590,10 @@ async function loadExistingSubmission(recovered) {
   if (examContext) return;
   try {
     const params = new URLSearchParams();
-    if (readingTaskId && readingTaskToken) {
+    // Staff open an assignment by its number alone and read the student's record with it.
+    if (readingTaskId && (readingTaskToken || practiceContext?.staff_view)) {
       params.set("task_id", readingTaskId);
-      params.set("token", readingTaskToken);
+      if (readingTaskToken) params.set("token", readingTaskToken);
     }
     if (assignedPassageNumber) params.set("passage", assignedPassageNumber);
     const query = params.toString();

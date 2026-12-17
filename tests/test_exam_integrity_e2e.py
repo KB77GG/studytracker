@@ -18,6 +18,34 @@ BASELINE_SHA = {
 }
 
 
+def _staff_record(name: str, quote: str) -> list[tuple[str, str]]:
+    """The W4.2-3 lines in loadExistingSubmission and the approved text they replace."""
+    exam_return = "  if (examContext) return;\n  try {\n    const params = new URLSearchParams();\n"
+    task_id, token = f"{name}TaskId", f"{name}TaskToken"
+    reviewed = (
+        exam_return
+        + "    // Staff open an assignment by its number alone and read the student's record with it.\n"
+        + f"    if ({task_id} && ({token} || practiceContext?.staff_view)) {{\n"
+        + f"      params.set({quote}task_id{quote}, {task_id});\n"
+        + f"      if ({token}) params.set({quote}token{quote}, {token});\n"
+        + "    }\n"
+    )
+    approved = (
+        exam_return
+        + f"    if ({task_id} && {token}) {{\n"
+        + f"      params.set({quote}task_id{quote}, {task_id});\n"
+        + f"      params.set({quote}token{quote}, {token});\n"
+        + "    }\n"
+    )
+    return [(reviewed, approved)]
+
+
+W4_2_STAFF_RECORD = {
+    "listening/test_practice.html": _staff_record("listening", "'"),
+    "reading/test_practice.html": _staff_record("reading", '"'),
+}
+
+
 class ExamIntegrityRealFlowTest(unittest.TestCase):
     def make_sandbox(self, tables=True):
         sandbox = IntegritySandbox(create_integrity=tables)
@@ -196,6 +224,17 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 for snippet, count in [(motion_head, 1), (scroll, 2), (award, 1)]:
                     self.assertEqual(source.count(snippet), count)
                     source = source.replace(snippet, "")
+            served = response.get_data(as_text=True)
+            if suffix in {"/listening", "/reading"}:
+                # W4.2-3: staff read a student's record by the task number alone. These
+                # lines follow the exam's early return, so an exam never runs them. Map
+                # exactly them back to the approved text, in the source and in the exam
+                # response alike: every other byte still meets the approved SHA below.
+                for reviewed, approved in W4_2_STAFF_RECORD[template_name]:
+                    self.assertEqual(source.count(reviewed), 1)
+                    self.assertEqual(served.count(reviewed), 1)
+                    source = source.replace(reviewed, approved)
+                    served = served.replace(reviewed, approved)
             # Reviewed upstream sources keep this test usable in shallow CI clones.
             # Listening/reading track the reviewed 2026-12-17 student-practice W0-W3
             # integration. Its new paths need PracticeResume, PracticeAccount and
@@ -208,7 +247,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             )
             with s.app.test_request_context(s.process_url + suffix):
                 baseline = s.app.jinja_env.from_string(source).render(captured[-1])
-            self.assertEqual(response.get_data(as_text=True), baseline, template_name)
+            self.assertEqual(served, baseline, template_name)
             if suffix in {"/listening", "/reading"}:
                 # Both pages must still display the note on assigned practice.
                 note = "老师布置 · 7 天有效 · 12月20日 03:00 截止"

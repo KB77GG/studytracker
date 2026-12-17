@@ -62,6 +62,7 @@ from services import (
     practice_access,
     practice_qr_login,
     practice_rounds,
+    staff_task_preview,
 )
 from services.dictation_review import ensure_incremental_schema as _ensure_dictation_review_schema
 from services.task_assignment_history import load_previous_day_assignments
@@ -592,7 +593,7 @@ def _web_assigned_practice_context(
 ) -> dict | None:
     """Build the read-only context for a token-linked web task page."""
 
-    if not task_id or not token:
+    if not task_id:
         return None
     task = Task.query.get(task_id)
     if not task:
@@ -605,7 +606,12 @@ def _web_assigned_practice_context(
         if secure_filename(task.reading_test_id or "") != resource_id:
             return None
         task_token = (task.reading_access_token or "").strip()
-    if not task_token or not secrets.compare_digest(task_token, token):
+    if not token:
+        # A teacher's link carries no credential: staff who may review the task get the
+        # same read-only context from their session and the task number.
+        if not practice_access.staff_can_review(task):
+            return None
+    elif not task_token or not secrets.compare_digest(task_token, token):
         return None
 
     access = task_date_access(
@@ -628,6 +634,7 @@ def _web_assigned_practice_context(
         "can_start": access.can_start or staff_mode,
         "can_write": access.can_write and not staff_mode,
         "read_only": access.read_only or staff_mode,
+        "staff_view": bool(staff_mode),
     }
 
 
@@ -4378,7 +4385,9 @@ def tasks_page():
             "note": t.note,
             "listening_resource_type": _task_listening_resource_type(t) if t.listening_exercise_id else None,
             "listening_exercise_id": t.listening_exercise_id,
-            "listening_url": _task_listening_url(t, absolute=False) if t.listening_exercise_id else None,
+            # Staff links: the task number only, never the student's credential (W4.2-3).
+            "listening_paper_url": staff_task_preview.listening_paper_url(t),
+            "reading_paper_url": staff_task_preview.reading_paper_url(t),
             "reading_test_id": t.reading_test_id,
             "reading_passage_number": t.reading_passage_number,
             "planned_minutes": planned,
@@ -4391,13 +4400,6 @@ def tasks_page():
             in {LISTENING_RESOURCE_CAMBRIDGE_TEST, LISTENING_RESOURCE_JIJING}
             else None,
             "reading_test": _serialize_reading_test_submission(t.reading_test_submission),
-            "reading_url": _task_reading_url(t, absolute=False)
-            if t.reading_test_id
-            else (
-                _reading_test_url(t.reading_test_submission.test_id, absolute=False)
-                if t.reading_test_submission
-                else None
-            ),
             "writing_url": writing_assignment_url(t)
             if t.grading_mode == WRITING_TASK_TYPE
             else None,
@@ -4887,9 +4889,11 @@ def task_listening_detail_page(tid):
         flash("该任务不是精听任务", "error")
         return redirect(url_for("tasks_page"))
     if _task_listening_resource_type(task) == LISTENING_RESOURCE_CAMBRIDGE_TEST:
-        section = _task_listening_section_number(task)
-        target = url_for("listening_test_practice", test_id=task.listening_exercise_id)
-        return redirect(f"{target}?section={int(section)}" if section else target)
+        target = staff_task_preview.listening_paper_url(task)
+        if target:
+            return redirect(target)
+        flash("该任务缺少剑桥听力试卷", "error")
+        return redirect(url_for("tasks_page"))
 
     payload, json_path, safe_id = _load_listening_meta(task.listening_exercise_id)
     if payload is None or not json_path:

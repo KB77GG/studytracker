@@ -11,6 +11,7 @@ import html
 import json
 import re
 from pathlib import Path
+from urllib.parse import quote
 
 from flask import current_app
 
@@ -45,6 +46,25 @@ def preview_url(task) -> str | None:
     """The staff link for a task button, or None where the button keeps its own target."""
     task_id = task["id"] if isinstance(task, dict) else task.id
     return f"/tasks/{task_id}/preview"
+
+
+def listening_paper_url(task) -> str | None:
+    """The staff link to a task's Cambridge listening paper: the task number only. The page
+    reads the section from the task record, and the student's credential is never part of
+    it (see practice_access.assigned_task)."""
+    exercise_id = (getattr(task, "listening_exercise_id", "") or "").strip()
+    kind = (getattr(task, "listening_resource_type", "") or "").strip()
+    if not exercise_id or kind != "cambridge_test":
+        return None
+    return f"/listening/test/{quote(exercise_id, safe='')}?task_id={task.id}"
+
+
+def reading_paper_url(task) -> str | None:
+    """The staff link to a task's Cambridge reading paper, on the same terms."""
+    test_id = (getattr(task, "reading_test_id", "") or "").strip()
+    if not test_id:
+        return None
+    return f"/reading/test/{quote(test_id, safe='')}?task_id={task.id}"
 
 
 def allowed(task: Task) -> bool:

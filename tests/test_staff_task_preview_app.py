@@ -15,6 +15,7 @@ import uuid
 from html import unescape
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from models import (
     ListeningTestSubmission,
@@ -33,6 +34,9 @@ TABLE_PART = "jijing_10_test_22_part_3_1665"
 LABELS = ("打开听力题目", "精听明细", "打开专项", "专项记录")
 BUTTON = re.compile(r'<a [^>]*href="([^"]+)"[^>]*>(' + "|".join(LABELS) + r")</a>")
 ANSWER_CONTROLS = re.compile(r"<(input|textarea|select|form)\b|submitBtn|交卷", re.I)
+PAPER_LINK = re.compile(r'<a [^>]*href="([^"]+)"[^>]*>(打开整套|打开阅读)</a>')
+CONTEXT = re.compile(r"const practiceContext = (.+?);\n")
+PAPER_DATA = re.compile(r"const (?:rawTest|rawTestData) = (.+?);\n")
 
 
 class StaffTaskPreviewTest(unittest.TestCase):
@@ -362,9 +366,138 @@ class StaffTaskPreviewTest(unittest.TestCase):
         response = self.teacher.get(f"/tasks/{task.id}/listening")
         self.assertEqual(response.status_code, 302)
         self.assertNotIn("token", response.headers["Location"])
-        self.assertTrue(response.headers["Location"].endswith("/listening/test/ielts10_test1"))
+        # W4.2-3: the read-only context of this task, not the free practice page.
+        self.assertTrue(
+            response.headers["Location"].endswith(
+                f"/listening/test/ielts10_test1?task_id={task.id}"
+            )
+        )
+        page = self.teacher.get(response.headers["Location"])
+        context = json.loads(CONTEXT.search(page.get_data(as_text=True)).group(1))
+        self.assertEqual((context["read_only"], context["can_write"]), (True, False))
         self.assertIsNone(self.tokens_now()[task.id][0])
         self.assertEqual(self.client("other").get(f"/tasks/{task.id}/listening").status_code, 403)
+
+    def paper_tasks(self):
+        """Every Cambridge scope a teacher can open, each with and without a student credential."""
+        papers = {}
+        with self.app.app_context():
+            for kind in ("listening", "reading"):
+                for scope in (None, 2):
+                    for credential in (True, False):
+                        marker = secrets.token_urlsafe(16) if credential else None
+                        if kind == "listening":
+                            fields = dict(
+                                category="听力",
+                                listening_resource_type="cambridge_test",
+                                listening_exercise_id="ielts10_test1",
+                                listening_access_token=marker,
+                                question_ids=(
+                                    json.dumps({"listening_section_number": scope})
+                                    if scope
+                                    else None
+                                ),
+                            )
+                        else:
+                            fields = dict(
+                                category="阅读",
+                                reading_test_id="ielts10_test1_reading",
+                                reading_access_token=marker,
+                                reading_passage_number=scope,
+                            )
+                        task = Task(
+                            date=beijing_today().isoformat(),
+                            detail="synthetic paper",
+                            student_name=self.student_name,
+                            created_by=self.ids["teacher"],
+                            status="pending",
+                            practice_student_id=self.profile_id,
+                            **fields,
+                        )
+                        db.session.add(task)
+                        db.session.flush()
+                        self.task_ids[f"paper_{kind}_{scope}_{credential}"] = task.id
+                        papers[task.id] = (kind, scope, marker)
+            db.session.commit()
+        return papers
+
+    def test_cambridge_papers_open_read_only_without_the_student_credential(self):
+        """W4.2-3: the four Cambridge entries on /tasks used to carry the student's credential.
+        Staff now open the paper with their own session, the task number and the review rule;
+        the section or passage comes from the task record."""
+        papers = self.paper_tasks()
+        markers = [marker for _, _, marker in papers.values() if marker]
+        before = self.state()
+        listing = self.teacher.get(f"/tasks?student={self.student_name}")
+        self.assertEqual(listing.status_code, 200)
+        html = listing.get_data(as_text=True)
+        self.assertEqual(sum(marker in html for marker in markers), 0, "credential in the list")
+        links = {}
+        for href, label in PAPER_LINK.findall(html):
+            href = unescape(href)
+            query = parse_qs(urlsplit(href).query)
+            self.assertNotIn("token", query)
+            links[int(query["task_id"][0])] = (href, label)
+        self.assertEqual(set(links), set(papers))
+
+        for task_id, (href, label) in links.items():
+            kind, scope, _ = papers[task_id]
+            self.assertEqual(label, "打开整套" if kind == "listening" else "打开阅读")
+            for role in ("teacher", "assistant", "admin"):
+                page = self.client(role).get(href, follow_redirects=True)
+                self.assertEqual(page.status_code, 200, (role, href))
+                text = page.get_data(as_text=True)
+                for response in (*page.history, page):
+                    seen = response.headers.get("Location", "") + response.get_data(as_text=True)
+                    self.assertEqual(sum(m in seen for m in markers), 0, "credential on the page")
+                context = json.loads(CONTEXT.search(text).group(1))
+                self.assertEqual(context["task_id"], task_id)
+                self.assertIs(context["read_only"], True)
+                self.assertIs(context["can_write"], False)
+                units = json.loads(PAPER_DATA.search(text).group(1))[
+                    "sections" if kind == "listening" else "passages"
+                ]
+                number = "section" if kind == "listening" else "passage"
+                expected = [str(scope)] if scope else [str(n) for n in range(1, len(units) + 1)]
+                self.assertEqual([str(unit[number]) for unit in units], expected)
+                self.assertGreater(len(units), 0)
+            for role in ("other", "student", None):
+                response = self.client(role).get(href)
+                self.assertIn(response.status_code, (302, 403), (role, href))
+                self.assertNotIn("practiceContext = {", response.get_data(as_text=True))
+            # A wrong credential is still refused, even for staff.
+            self.assertEqual(self.teacher.get(href + "&token=wrong").status_code, 403)
+        self.assertEqual(self.state(), before)
+
+    def test_staff_see_the_students_paper_record_and_still_cannot_answer(self):
+        papers = self.paper_tasks()
+        task_id = next(i for i, (kind, scope, m) in papers.items() if kind == "listening" and scope)
+        with self.app.app_context():
+            db.session.add(
+                ListeningTestSubmission(
+                    task_id=task_id,
+                    student_name=self.student_name,
+                    test_id="ielts10_test1",
+                    attempt_count=1,
+                    answers_json=json.dumps({"11": "synthetic student answer"}),
+                    results_json="[]",
+                )
+            )
+            db.session.commit()
+        record = f"/api/listening/test/ielts10_test1/submission?task_id={task_id}&section=2"
+        reply = self.teacher.get(record)
+        self.assertEqual(reply.status_code, 200)
+        self.assertEqual(reply.json["submission"]["answers"], {"11": "synthetic student answer"})
+        self.assertEqual(self.client("other").get(record).status_code, 403)
+        self.assertEqual(self.client("student").get(record).status_code, 403, "students need it")
+        before = self.state()
+        for role in ("teacher", "admin"):
+            answer = self.client(role).post(
+                f"/api/listening/test/ielts10_test1/submit?task_id={task_id}&section=2",
+                json={"answers": {"11": "staff"}, "task_id": task_id, "round_id": "staffround"},
+            )
+            self.assertIn(answer.status_code, (400, 403), role)
+        self.assertEqual(self.state(), before)
 
     def synthetic_part(self, edit):
         """A private copy of a real part with synthetic markers; the checkout is untouched."""
