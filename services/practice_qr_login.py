@@ -11,7 +11,8 @@ A cross-device approval in the style of RFC 8628, ending in this site's own web 
   creating browser can consume it, once, through an atomic database update.
 - Every action rechecks the flag, the study desk pilot list, the student role, a live profile
   and the WeChat binding seen at scan time, so disabling, unbinding, rebinding, deleting the
-  profile or leaving the pilot invalidates requests still in flight.
+  profile or leaving the pilot invalidates requests still in flight. Each start of the app
+  also ends unfinished requests, so switching the feature off and on cannot revive one.
 - Any identity change in the browser (password sign-in, sign-out, classroom room) ends the
   request it started, so an approval cannot sign a browser back in after someone else used it.
 - An existing account, classroom room or mock-exam scope in the browser is never replaced
@@ -213,12 +214,24 @@ def cleanup(now=None) -> int:
 
 
 def ensure_schema(engine, logger=None) -> None:
-    """Create the request table on existing databases; repeatable."""
+    """Create the request table on existing databases, then end every request the previous
+    run left unfinished; repeatable.
+
+    The flag and the pilot list are read from the environment, so changing either takes a
+    restart. Ending open requests here means no approval given before a switch-off, or
+    before someone left the pilot, can be finished after the next start.
+    """
     try:
         PracticeQrLogin.__table__.create(bind=engine, checkfirst=True)
+        with engine.begin() as connection:
+            connection.execute(
+                update(PracticeQrLogin)
+                .where(PracticeQrLogin.status.in_(OPEN))
+                .values(status=CANCELLED, finished_at=utcnow_naive())
+            )
     except Exception as exc:  # pragma: no cover - best-effort, like the other startup tables
         if logger:
-            logger.warning("Failed to ensure practice_qr_login table: %s", exc)
+            logger.warning("Failed to prepare practice_qr_login table: %s", exc)
 
 
 def _transition(row_id: int, *, where: dict, values: dict, live: bool = True) -> bool:

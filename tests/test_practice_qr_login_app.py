@@ -545,6 +545,46 @@ class PracticeQrLoginTest(unittest.TestCase):
         self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 200)
         self.assertEqual(self.signed_in(client), str(self.a))
 
+    def restart(self, **config):
+        """What a deploy does: new configuration, then the startup schema step."""
+        self.app.config.update(config)
+        with self.app.app_context():
+            self.qr.ensure_schema(db.engine)
+
+    def test_turning_the_feature_off_and_on_never_revives_old_requests(self):
+        """W4.1-4: the flag and pilot list change only with a restart, and every start ends
+        the requests the previous run left unfinished."""
+        signed = self.browser()
+        _, ticket, _, _ = self.ready(signed, user_id=self.b)
+        self.assertEqual(self.post(signed, "/consume", {"ticket": ticket}).status_code, 200)
+
+        # Confirmed before the switch-off; only the read-only poll runs while it is off.
+        client, ticket, _, _ = self.ready()
+        self.restart(PRACTICE_QR_LOGIN_ENABLED=False)
+        self.assertEqual(self.status(client, ticket).json["state"], "disabled")
+        self.restart(PRACTICE_QR_LOGIN_ENABLED=True)
+        self.assertEqual(self.status(client, ticket).json["state"], "cancelled")
+        self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 410)
+        self.assertIsNone(self.signed_in(client))
+
+        # Nobody touches it at all while it is off, and the pilot list change works the same.
+        for off in ({"PRACTICE_QR_LOGIN_ENABLED": False}, {"PRACTICE_DESK_ENABLED": False}):
+            client, ticket, _, _ = self.ready()
+            waiting = self.browser()
+            created, code = self.create(waiting)
+            self.restart(**off)
+            self.restart(PRACTICE_QR_LOGIN_ENABLED=True, PRACTICE_DESK_ENABLED=True)
+            self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 410)
+            self.assertIsNone(self.signed_in(client))
+            self.assertEqual(self.phone_post(self.phone(self.a), "scan", code).status_code, 410)
+
+        # The account that signed in before the restarts stays signed in.
+        self.assertEqual(self.signed_in(signed), str(self.b))
+        self.assertEqual(signed.get("/practice").status_code, 200)
+        # A fresh request after the restarts works.
+        client, ticket, _, _ = self.ready()
+        self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 200)
+
     def test_students_take_turns_on_one_computer(self):
         client, ticket, code_a, _ = self.ready(user_id=self.a)
         self.assertEqual(self.post(client, "/consume", {"ticket": ticket}).status_code, 200)
