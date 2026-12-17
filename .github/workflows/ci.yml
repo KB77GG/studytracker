@@ -200,6 +200,9 @@ jobs:
           python -m unittest tests.test_practice_vocabulary_review_routes tests.test_vocabulary_review_web_e2e -v || status=1
           python -m pytest tests/test_task_date_gate.py -q || status=1
           exit $status
+      - name: Test practice task ownership query and index
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: python -m unittest tests.test_practice_owner_filter -v
       - name: Test pilot graduation checkpoints, migration, metrics and bounded request work
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |

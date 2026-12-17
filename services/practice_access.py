@@ -10,7 +10,7 @@ from functools import wraps
 
 from flask import current_app, g, jsonify, request, session
 from flask_login import current_user
-from sqlalchemy import and_, or_
+from sqlalchemy import Integer, and_, inspect, or_, select, text, type_coerce, union_all
 
 from models import (
     PlanItem,
@@ -80,32 +80,74 @@ def owner_key():
     ).hexdigest()[:32]
 
 
+OWNER_INDEX = "ix_task_practice_student_id"
+# Ownership only. The caller's query hides cancelled tasks; repeating that rule here
+# would steer SQLite onto the cancelled_at index of the whole table.
+_OWNED = Task.__table__.alias("owned_task")
+
+
+def _not_indexed(column):
+    """The same value, but SQLite will not drive the lookup from this column's index.
+
+    Without ANALYZE statistics SQLite picks the soft-delete and plan_item_id IS NULL
+    indexes, which walk every student's rows, over the student's own selective ones.
+    """
+    return type_coerce(column, Integer) + 0
+
+
 def owner_filter(profile):
-    """A linked plan is authoritative. Never guess from a dangling link or a conflicting binding."""
+    """A linked plan is authoritative. Never guess from a dangling link or a conflicting binding.
+
+    Same rule as owns(). Each branch starts from the student (their plans, the partial
+    index on practice_student_id, the legacy name), so the cost follows the student's
+    tasks instead of a correlated check of every task in the table.
+    """
     if not profile or profile.is_deleted:
         return False
-    bound = Task.practice_student_id == profile.id
-    unbound = Task.practice_student_id.is_(None)
-    no_plan = Task.plan_item_id.is_(None)
-    plan = Task.plan_item.has(
-        and_(
-            PlanItem.is_deleted.is_(False),
-            PlanItem.plan.has(
-                and_(StudyPlan.student_id == profile.id, StudyPlan.is_deleted.is_(False))
-            ),
-        )
-    )
-    legacy = unique_profile(profile.full_name)
-    return or_(
-        and_(or_(bound, unbound), plan),
-        and_(no_plan, bound),
-        and_(
-            no_plan,
-            unbound,
-            Task.student_name == profile.full_name,
-            bool(legacy and legacy.id == profile.id),
+    task = _OWNED.c
+    unplanned = _not_indexed(task.plan_item_id).is_(None)
+    branches = [
+        select(task.id)
+        .join(PlanItem, PlanItem.id == task.plan_item_id)
+        .join(StudyPlan, StudyPlan.id == PlanItem.plan_id)
+        .where(
+            StudyPlan.student_id == profile.id,
+            _not_indexed(StudyPlan.is_deleted) == 0,
+            _not_indexed(PlanItem.is_deleted) == 0,
+            or_(task.practice_student_id == profile.id, task.practice_student_id.is_(None)),
         ),
-    )
+        select(task.id).where(task.practice_student_id == profile.id, unplanned),
+    ]
+    legacy = unique_profile(profile.full_name)
+    if legacy and legacy.id == profile.id:
+        branches.append(
+            select(task.id).where(
+                unplanned,
+                task.practice_student_id.is_(None),
+                task.student_name == profile.full_name,
+            )
+        )
+    return Task.id.in_(union_all(*(branch.correlate(None) for branch in branches)))
+
+
+def ensure_owner_index(engine, logger=None):
+    """Existing databases gain the partial index that owner_filter's bound branch uses."""
+    try:
+        inspector = inspect(engine)
+        if not inspector.has_table("task") or "practice_student_id" not in {
+            column["name"] for column in inspector.get_columns("task")
+        }:
+            return
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    f"CREATE INDEX IF NOT EXISTS {OWNER_INDEX} ON task (practice_student_id) "
+                    "WHERE practice_student_id IS NOT NULL"
+                )
+            )
+    except Exception as exc:  # pragma: no cover - best-effort, like the other task indexes
+        if logger:
+            logger.warning("Failed to ensure %s: %s", OWNER_INDEX, exc)
 
 
 def owns(task, profile):

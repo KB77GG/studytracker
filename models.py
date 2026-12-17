@@ -604,6 +604,15 @@ class Task(db.Model):
         return f"<Task {self.student_name} {self.category} {self.status}>"
 
 
+# owner_filter's bound branch. Legacy tasks (NULL) stay out of the index; existing
+# databases get it from practice_access.ensure_owner_index at startup.
+db.Index(
+    "ix_task_practice_student_id",
+    Task.practice_student_id,
+    sqlite_where=Task.practice_student_id.isnot(None),
+)
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _hide_cancelled_tasks(execute_state) -> None:
     """Keep soft-cancelled legacy tasks out of normal application reads."""

@@ -2387,6 +2387,7 @@ def ensure_legacy_schema() -> None:
     # startup without a destructive migration.
     _ensure_dictation_review_schema(db.engine, current_app.logger)
     ensure_homework_schema(db.engine)
+    practice_access.ensure_owner_index(db.engine, current_app.logger)
 
 
 with app.app_context():
