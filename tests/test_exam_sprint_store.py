@@ -243,6 +243,8 @@ class SprintStoreTests(unittest.TestCase):
             source="services/practice_materials.py",
             staff=lambda: False,
             room_active=lambda: False,
+            # An ordinary student request: no task link (flask.g offers the same get()).
+            g={},
         )
         get = self.app_function(
             "listening_jijing_part",
