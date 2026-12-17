@@ -53,7 +53,9 @@ class StudyDeskRecentTest(unittest.TestCase):
         db.session.flush()
         return (profile.id, name), user.id
 
-    def attempt(self, minutes, kind, test_id, *, owner=None, resource=None, scope=None, cancelled=False):
+    def attempt(
+        self, minutes, kind, test_id, *, owner=None, resource=None, scope=None, cancelled=False
+    ):
         owner_id, name = owner or self.owner
         task = Task(
             date="2026-12-17",
