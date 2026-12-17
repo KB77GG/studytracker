@@ -146,8 +146,11 @@ def reserve(profile, task, kind, test_id, scope, body):
 def bind_task(task, kind, payload, scope):
     """Resolve the actual task after the SQLite claim acquired the write lock.
 
-    A free URL may select an existing assignment. The same round there must
-    replay its receipt, and a second window cannot silently start a redo.
+    A free URL selects only the student's own free practice of the day; an assignment
+    is completed only through its own valid link (W4.3-5). Rounds recorded before that
+    rule, which a free URL bound to an assignment, still replay their receipt. On either
+    task the same round replays its receipt, and a second window cannot silently start
+    a redo.
     """
     group, number = ("passages", "passage") if kind == "reading" else ("sections", "section")
     # The shared scorer indexes the complete paper by position. Refuse ambiguous

@@ -1336,9 +1336,11 @@ def _upsert_reading_self_task(
     detail = f"{base_detail} Passage {passage_number}" if passage_number else base_detail
     task = None
     if safe_id:
+        # Only the student's own free practice is reused: a submission without a valid
+        # assignment link never completes a teacher's task of the same paper (W4.3-5).
         task = (
             Task.query.filter(
-                practice_access.owner_filter(profile),
+                practice_access.own_practice(profile),
                 Task.date == today,
                 Task.reading_test_id == safe_id,
                 Task.reading_passage_number == passage_number,
@@ -1390,9 +1392,11 @@ def _upsert_listening_self_task(
     today = beijing_today().isoformat()
     base_detail = payload.get("title") or safe_id or "剑雅听力整套"
     detail = f"{base_detail} Section {section_number}" if section_number else base_detail
+    # Only the student's own free practice is reused: a submission without a valid
+    # assignment link never completes a teacher's task of the same paper (W4.3-5).
     candidates = (
         Task.query.filter(
-            practice_access.owner_filter(profile),
+            practice_access.own_practice(profile),
             Task.date == today,
             Task.listening_exercise_id == safe_id,
             Task.listening_resource_type == LISTENING_RESOURCE_CAMBRIDGE_TEST,
@@ -8012,8 +8016,10 @@ def api_reading_test_submission(test_id):
     passage_number = request.args.get("passage", type=int)
     if "passage" in request.args and not practice_access.valid_scope(passage_number, "reading"):
         return practice_access.deny("invalid_scope", 400)
+    # The free page reads the student's own free practice only; assignments are read
+    # through their link (W4.3-5).
     query = Task.query.filter(
-        practice_access.owner_filter(profile),
+        practice_access.own_practice(profile),
         Task.reading_test_id == safe_id,
     )
     if passage_number:
@@ -8178,9 +8184,11 @@ def api_listening_test_submission(test_id):
         profile = practice_access.account_profile()
         if not profile:
             return jsonify({"ok": True, "submission": None})
+        # The free page reads the student's own free practice only; assignments are read
+        # through their link (W4.3-5).
         candidates = (
             Task.query.filter(
-                practice_access.owner_filter(profile),
+                practice_access.own_practice(profile),
                 Task.listening_exercise_id == safe_id,
                 Task.listening_resource_type == LISTENING_RESOURCE_CAMBRIDGE_TEST,
             )
