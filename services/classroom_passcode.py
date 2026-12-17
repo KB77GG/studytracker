@@ -7,7 +7,6 @@ A restart forgets them, which only resets a window; it never opens a room.
 from __future__ import annotations
 
 import hmac
-import os
 import threading
 import time
 from collections import defaultdict, deque
@@ -17,6 +16,8 @@ from flask import current_app, request
 FAILURE_LIMIT = 10  # per client address; a school behind one NAT shares an address
 WINDOW_SECONDS = 10 * 60
 LOCKED_MESSAGE = "尝试次数过多，请 10 分钟后再试"
+UNSET_MESSAGE = "课堂模式未开启：服务器还没有设置课堂口令，请联系管理员"
+MIN_LENGTH = 8
 _LOOPBACK = {"127.0.0.1", "::1"}
 _PRUNE_AT = 10_000
 
@@ -71,17 +72,23 @@ def matches(code: str, expected: str) -> bool:
     return bool(expected) and hmac.compare_digest(code.encode(), expected.encode())
 
 
-def weak(expected: str, *, from_env: bool) -> bool:
-    return not from_env or len(expected) < 8
+def weak(expected: str) -> bool:
+    return len(expected) < MIN_LENGTH
 
 
 def warn_if_weak(app) -> None:
-    """Advisory only: refusing a weak code would lock teachers out of a running class."""
+    """Startup notice. A missing code keeps rooms closed; a short one is only reported."""
     expected = (app.config.get("CLASSROOM_PASSCODE") or "").strip()
-    if expected and weak(expected, from_env=bool(os.environ.get("CLASSROOM_PASSCODE"))):
+    if not expected:
         app.logger.warning(
-            "CLASSROOM_PASSCODE is the built-in default or shorter than 8 characters; "
-            "set a longer one in the server environment."
+            "CLASSROOM_PASSCODE is not set; classroom mode stays closed until the server "
+            "environment sets one."
+        )
+    elif weak(expected):
+        app.logger.warning(
+            "CLASSROOM_PASSCODE is shorter than %d characters; set a longer one in the "
+            "server environment.",
+            MIN_LENGTH,
         )
 
 

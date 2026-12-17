@@ -86,7 +86,9 @@ class Config:
     MAX_CONTENT_LENGTH = 100 * 1024 * 1024
 
     # 课堂模式口令：老师上课进入刷题库的轻量门禁，验证通过后写长效 cookie
-    CLASSROOM_PASSCODE = os.environ.get("CLASSROOM_PASSCODE", "5188")
+    # No built-in code: this repository is public, and an open classroom room shows every
+    # paper's answers. Until the server environment sets one, classroom mode stays closed.
+    CLASSROOM_PASSCODE = os.environ.get("CLASSROOM_PASSCODE", "")
 
     # WeChat credentials (from environment)
     WECHAT_APPID = os.environ.get("WECHAT_APPID") or os.environ.get("WECHAT_APP_ID") or "wx75cdd8fc1ca68c69"

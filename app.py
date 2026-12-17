@@ -2489,6 +2489,11 @@ def classroom_gate():
 
     if _classroom_unlocked():
         return redirect(next_url)
+    if not expected:
+        page = render_template(
+            "classroom_gate.html", error=classroom_passcode.UNSET_MESSAGE, next_url=next_url
+        )
+        return page, 403 if request.method == "POST" else 200
 
     error = None
     if request.method == "POST":

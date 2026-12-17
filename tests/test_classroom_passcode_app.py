@@ -55,6 +55,18 @@ class ClassroomPasscodeRouteTest(unittest.TestCase):
             self.assertEqual(self.post("0000").status_code, 200)
         self.assertEqual(self.post(self.code).status_code, 302)
 
+    def test_without_a_server_code_classroom_mode_stays_closed(self):
+        with patch.dict(app.config, CLASSROOM_PASSCODE=""):
+            page = self.client.get("/classroom")
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(classroom_passcode.UNSET_MESSAGE, page.get_data(as_text=True))
+            for guess in ("", "0000"):
+                with self.assertNoLogs(app.logger, "WARNING"):
+                    refused = self.client.post("/classroom", data={"passcode": guess})
+                self.assertEqual(refused.status_code, 403)
+                self.assertIn(classroom_passcode.UNSET_MESSAGE, refused.get_data(as_text=True))
+            self.assertFalse(self.room_open())
+
 
 if __name__ == "__main__":
     unittest.main()

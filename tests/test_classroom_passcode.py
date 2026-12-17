@@ -66,9 +66,18 @@ class ClassroomPasscodeTest(unittest.TestCase):
         self.assertTrue(gate.matches("abc12345", "abc12345"))
         self.assertFalse(gate.matches("abc1234", "abc12345"))
         self.assertFalse(gate.matches("", ""))
-        self.assertTrue(gate.weak("long-enough-code", from_env=False))
-        self.assertTrue(gate.weak("1234", from_env=True))
-        self.assertFalse(gate.weak("long-enough-code", from_env=True))
+        self.assertTrue(gate.weak("1234"))
+        self.assertFalse(gate.weak("long-enough-code"))
+
+    def test_startup_notice_names_a_missing_or_short_code(self):
+        for code, words in (("", "not set"), ("1234", "shorter than 8")):
+            self.app.config["CLASSROOM_PASSCODE"] = code
+            with self.assertLogs(self.app.logger, "WARNING") as logs:
+                gate.warn_if_weak(self.app)
+            self.assertIn(words, logs.output[0])
+        self.app.config["CLASSROOM_PASSCODE"] = "long-enough-code"
+        with self.assertNoLogs(self.app.logger, "WARNING"):
+            gate.warn_if_weak(self.app)
 
 
 if __name__ == "__main__":
