@@ -6,14 +6,22 @@
     <text class="qr-account">登录账号：学生 {{account}}</text>
     <text class="qr-remaining" wx:if="{{remaining > 0}}">{{remaining}} 秒内有效</text>
     <text class="qr-message" wx:if="{{message}}">{{message}}</text>
+    <text class="qr-warning">只确认你正在操作的电脑。不要扫描别人发来的登录码。</text>
     <button class="qr-primary" bindtap="confirm">确认登录</button>
     <button class="qr-secondary" bindtap="cancel">取消</button>
-    <text class="qr-note">只扫码不会登录。核对码不一致，或不是你本人在电脑前，请点取消。</text>
+    <text class="qr-note">只扫码不会登录。核对码不一致，请点取消。</text>
   </view>
 
   <view class="qr-card" wx:elif="{{phase === 'done'}}">
     <text class="qr-title">已确认</text>
     <text class="qr-message">{{message}}</text>
+    <button class="qr-secondary" bindtap="goBack">返回首页</button>
+  </view>
+
+  <view class="qr-card" wx:elif="{{phase === 'used' || phase === 'unknown'}}">
+    <text class="qr-title">{{phase === 'used' ? '电脑已经登录' : '请核对电脑'}}</text>
+    <text class="qr-message qr-alert">{{message}}</text>
+    <button class="qr-primary" wx:if="{{phase === 'unknown'}}" bindtap="retryCancel">重试取消</button>
     <button class="qr-secondary" bindtap="goBack">返回首页</button>
   </view>
 

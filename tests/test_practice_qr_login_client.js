@@ -220,3 +220,120 @@ test('home entry follows the existing response and hides for old backends and gu
     assert.equal(guest.data.practiceQrLogin, false)
     assert.equal(calls.request.length, 0)
 })
+
+// W4.1-5: the phone reports what the server says happened to the request, never more.
+function confirmScreen(extra) {
+    reset()
+    reply = () => ({ statusCode: 200, data: Object.assign({ ok: true, short_code: 'ACEF', account: 'x', expires_in: 120 }, extra || {}) })
+    const page = makePage(confirmPage)
+    page.onLoad()
+    return settle().then(() => page)
+}
+const lastAction = () => calls.request.at(-1).url.split('/').pop()
+
+test('cancel says cancelled only after the server confirms it', async () => {
+    let page = await confirmScreen()
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'cancelled' } })
+    await page.cancel()
+    assert.equal(page.data.phase, 'cancelled')
+    assert.match(page.data.message, /不会登录/)
+    page.onUnload()
+    assert.equal(lastAction(), 'cancel')
+    assert.equal(calls.request.filter(c => c.url.endsWith('/cancel')).length, 1, 'no second cancel on leaving')
+
+    // The confirm answer was lost, the computer finished signing in, then cancel says used.
+    page = await confirmScreen()
+    reply = () => 'offline'
+    await page.confirm()
+    assert.equal(page.data.phase, 'confirm')
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'used' } })
+    await page.cancel()
+    assert.equal(page.data.phase, 'used')
+    assert.doesNotMatch(page.data.message, /不会登录/)
+    assert.match(page.data.message, /退出登录/)
+    page.onUnload()
+
+    // Expired at the server: nothing can sign in with it, and the page says so plainly.
+    page = await confirmScreen()
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'expired' } })
+    await page.cancel()
+    assert.equal(page.data.phase, 'error')
+    assert.match(page.data.message, /过期/)
+    page.onUnload()
+})
+
+test('an unknown cancel outcome asks to check again and can be retried', async () => {
+    for (const failure of ['offline', { statusCode: 500, data: {} }, { statusCode: 403, data: { ok: false, error: 'not_allowed', message: 'x' } }, { statusCode: 200, data: { ok: true } }]) {
+        const page = await confirmScreen()
+        reply = () => failure
+        await page.cancel()
+        assert.equal(page.data.phase, 'unknown', JSON.stringify(failure))
+        assert.doesNotMatch(page.data.message, /不会登录/)
+        assert.match(page.data.message, /电脑/)
+        // The code is kept for a retry, and leaving the page tries once more.
+        reply = () => ({ statusCode: 200, data: { ok: true, state: 'cancelled' } })
+        const before = calls.request.length
+        page.onUnload()
+        assert.equal(calls.request.length, before + 1)
+        assert.equal(lastAction(), 'cancel')
+    }
+    const page = await confirmScreen()
+    reply = () => 'offline'
+    await page.cancel()
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'cancelled' } })
+    await page.retryCancel()
+    assert.equal(page.data.phase, 'cancelled')
+    page.onUnload()
+})
+
+test('a double tap sends one cancel, and leaving mid-cancel sends no other', async () => {
+    const page = await confirmScreen()
+    let release
+    reply = options => (options.url.endsWith('/cancel') ? 'hold' : { statusCode: 200, data: { ok: true } })
+    const realRequest = global.wx.request
+    global.wx.request = options => {
+        calls.request.push(options)
+        release = () => options.success({ statusCode: 200, data: { ok: true, state: 'cancelled' } })
+    }
+    try {
+        const first = page.cancel()
+        const second = page.cancel()
+        assert.equal(calls.request.filter(c => c.url.endsWith('/cancel')).length, 1)
+        page.onUnload()
+        assert.equal(calls.request.filter(c => c.url.endsWith('/cancel')).length, 1)
+        release()
+        await Promise.all([first, second])
+    } finally {
+        global.wx.request = realRequest
+    }
+})
+
+test('expiry after a lost confirm does not claim the computer stayed signed out', async () => {
+    const realSet = global.setInterval
+    let tick = null
+    global.setInterval = fn => { tick = fn; return 1 }
+    try {
+        const page = await confirmScreen({ expires_in: 1 })
+        reply = () => 'offline'
+        await page.confirm()
+        tick()
+        assert.equal(page.data.phase, 'unknown')
+        assert.match(page.data.message, /电脑/)
+        // Retrying asks the server, which knows whether the computer signed in.
+        reply = () => ({ statusCode: 200, data: { ok: true, state: 'used' } })
+        await page.retryCancel()
+        assert.equal(page.data.phase, 'used')
+        page.onUnload()
+    } finally {
+        global.setInterval = realSet
+    }
+})
+
+test('the warning about forwarded codes sits above the confirm button', () => {
+    const fs = require('node:fs')
+    const path = require('node:path')
+    const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/student/qr-login/index.wxml'), 'utf8')
+    const warning = wxml.indexOf('只确认你正在操作的电脑。不要扫描别人发来的登录码。')
+    assert.ok(warning > 0)
+    assert.ok(warning < wxml.indexOf('bindtap="confirm"'))
+})

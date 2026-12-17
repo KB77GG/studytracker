@@ -3,10 +3,13 @@ const { request } = require('../../../utils/request.js')
 // 只接受刷题网页登录二维码：固定用途标记 + 一次性随机值，不会打开任何网址。
 const CODE = /^sp-qr-login:1:[A-Za-z0-9_-]{32}$/
 const HOME = '/pages/student/home/index'
+const USED = '这台电脑已经用你的账号登录，取消没有生效。请到电脑上核对：如果不是你在操作，请立即点「退出登录」，并告诉老师。'
+const UNKNOWN = '没能确认是否已取消。请点「重试取消」，并看一眼电脑：如果电脑已经进入练习而不是你在操作，请在电脑上退出登录。'
+const EXPIRED_UNKNOWN = '二维码已过期，但之前的确认可能已经送达。请看一眼电脑：如果电脑已经进入练习而不是你在操作，请在电脑上退出登录。'
 
 Page({
     data: {
-        phase: 'scanning', // scanning | busy | confirm | done | cancelled | error
+        phase: 'scanning', // scanning | busy | confirm | done | cancelled | used | unknown | error
         shortCode: '',
         account: '',
         remaining: 0,
@@ -25,16 +28,19 @@ Page({
 
     onUnload() {
         this.stopClock()
-        // 扫了但没有确认就离开：作废这次请求，电脑端会显示已取消。
-        if (this.code && this.data.phase === 'confirm') {
+        // 扫了但没有确认、或取消结果不明就离开：再发一次取消，电脑端会显示已取消。
+        const open = this.data.phase === 'confirm' || this.data.phase === 'unknown'
+        if (this.code && open && !this.cancelling) {
             request('/practice/qr-login/cancel', { method: 'POST', data: { code: this.code } }).catch(() => {})
         }
         this.code = ''
+        this.left = true
     },
 
     scan() {
         this.stopClock()
         this.code = ''
+        this.confirmUnknown = false
         this.setData({ phase: 'scanning', message: '' })
         wx.scanCode({
             onlyFromCamera: true,
@@ -89,21 +95,44 @@ Page({
             this.setData({ phase: 'done', message: '已确认。请回到电脑，网页会自动进入你的练习。' })
         } catch (err) {
             // 不确定服务器是否收到：保留扫码内容，让学生重试或取消。
+            this.confirmUnknown = true
             this.setData({ phase: 'confirm', message: '网络连接失败，请重试确认，或点取消。' })
         }
     },
 
+    // 只有服务器回答 cancelled 才说“已取消”；电脑可能已经登录时如实提示。
     async cancel() {
+        if (this.cancelling || !this.code) return
         const code = this.code
+        this.cancelling = true
         this.stopClock()
-        this.code = ''
-        this.setData({ phase: 'cancelled', message: '已取消，这台电脑不会登录。' })
-        if (!code) return
+        this.setData({ phase: 'busy', message: '' })
+        let res = null
         try {
-            await request('/practice/qr-login/cancel', { method: 'POST', data: { code } })
+            res = await request('/practice/qr-login/cancel', { method: 'POST', data: { code } })
         } catch (err) {
-            this.setData({ message: '已取消。网络恢复前，电脑上的二维码会在到期后自动失效。' })
+            res = null
         }
+        this.cancelling = false
+        if (this.left) return
+        const state = res && res.ok ? res.state : ''
+        if (state === 'cancelled') {
+            this.code = ''
+            this.setData({ phase: 'cancelled', message: '已取消，这台电脑不会登录。' })
+        } else if (state === 'used') {
+            this.code = ''
+            this.setData({ phase: 'used', message: USED })
+        } else if (state === 'expired') {
+            this.code = ''
+            this.fail('二维码已过期，这台电脑不会用它登录。')
+        } else {
+            // 网络失败或其他回答：保留扫码内容，可重试；离开页面时也会再试一次。
+            this.setData({ phase: 'unknown', message: UNKNOWN })
+        }
+    },
+
+    retryCancel() {
+        return this.cancel()
     },
 
     startClock() {
@@ -113,6 +142,11 @@ Page({
             this.setData({ remaining: left })
             if (left <= 0) {
                 this.stopClock()
+                if (this.confirmUnknown) {
+                    // 之前的确认可能已经送达，不能说电脑没有登录；保留扫码内容，重试取消可问清结果。
+                    this.setData({ phase: 'unknown', message: EXPIRED_UNKNOWN })
+                    return
+                }
                 this.code = ''
                 this.fail('二维码已过期，请在电脑上刷新二维码后重新扫码。')
             }
