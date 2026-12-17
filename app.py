@@ -58,7 +58,7 @@ from api.teacher_practice_catalog import (
     build_listening_jijing_assignment,
     build_listening_jijing_options,
 )
-from services import practice_access, practice_rounds
+from services import classroom_passcode, practice_access, practice_rounds
 from services.dictation_review import ensure_incremental_schema as _ensure_dictation_review_schema
 from services.task_assignment_history import load_previous_day_assignments
 from services.question_type_review import derive_listening_payload
@@ -2476,6 +2476,7 @@ def _classroom_unlocked() -> bool:
 
 
 app.config["PRACTICE_CLASSROOM_CHECK"] = _classroom_unlocked
+classroom_passcode.warn_if_weak(app)
 
 
 @app.route("/classroom", methods=["GET", "POST"])
@@ -2491,8 +2492,14 @@ def classroom_gate():
 
     error = None
     if request.method == "POST":
+        if classroom_passcode.locked():
+            page = render_template(
+                "classroom_gate.html", error=classroom_passcode.LOCKED_MESSAGE, next_url=next_url
+            )
+            return page, 429
         code = (request.form.get("passcode") or "").strip()
-        if expected and code == expected:
+        if classroom_passcode.matches(code, expected):
+            classroom_passcode.forget()
             session.pop("practice_student_name", None)
             logout_user()
             practice_materials.clear_exam_scope()
@@ -2500,6 +2507,7 @@ def classroom_gate():
             resp = redirect(next_url)
             resp.delete_cookie(CLASSROOM_COOKIE_NAME)
             return resp
+        classroom_passcode.record_failure()
         error = "口令不正确"
     return render_template("classroom_gate.html", error=error, next_url=next_url)
 
