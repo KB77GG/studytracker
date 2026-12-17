@@ -348,7 +348,7 @@ class ParentWebPracticeReportTest(unittest.TestCase):
     def test_real_writing_start_finish_is_visible_to_parent(self):
         task = self._task()
         with self.client.session_transaction() as session:
-            session["practice_student_name"] = self.profile.full_name
+            session["_user_id"] = str(self.profile.user_id)
         started = self.client.post(
             "/writing/api/t1-001/typing/start", json={"band": "6.0", "task_id": task.id}
         )

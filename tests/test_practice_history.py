@@ -15,6 +15,7 @@ from models import (
     ReadingTestSubmission,
     StudentProfile,
     Task,
+    User,
     db,
 )
 
@@ -33,13 +34,18 @@ class PracticeHistoryApiTest(unittest.TestCase):
 
         @login_manager.user_loader
         def _load_user(_user_id):
-            return None
+            return db.session.get(User, int(_user_id))
 
         self.app.register_blueprint(practice_history_bp)
 
         with self.app.app_context():
             db.create_all()
-            db.session.add(StudentProfile(full_name="唐文婧"))
+            user = User(username="history-test", role="student", display_name="account",
+                        is_active=True, password_hash="unused")
+            db.session.add(user)
+            db.session.flush()
+            self.user_id = user.id
+            db.session.add(StudentProfile(user_id=user.id, full_name="唐文婧"))
             db.session.flush()
 
             for section, correct, submitted_minute in (
@@ -175,7 +181,14 @@ class PracticeHistoryApiTest(unittest.TestCase):
 
     def _verify_student(self):
         with self.client.session_transaction() as flask_session:
-            flask_session["practice_student_name"] = "唐文婧"
+            flask_session["_user_id"] = str(self.user_id)
+            flask_session["practice_student_name"] = "stale-name"
+
+    def test_name_alone_cannot_read_history_or_details(self):
+        with self.client.session_transaction() as state:
+            state["practice_student_name"] = "唐文婧"
+        for url in ("/api/practice/history", "/api/practice/history/attempt/1"):
+            self.assertEqual(self.client.get(url).status_code, 401)
 
     def test_requires_verified_student(self):
         response = self.client.get("/api/practice/history")

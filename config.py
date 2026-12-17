@@ -33,6 +33,9 @@ def _env_bool(name: str, default: bool = False) -> bool:
 
 
 class Config:
+    # UI rollout only. Existing accounts, materials and records keep their own guards.
+    PRACTICE_DESK_ENABLED = os.environ.get("PRACTICE_DESK_ENABLED") == "1"
+    PRACTICE_DESK_USER_IDS = os.environ.get("PRACTICE_DESK_USER_IDS", "")
     # Production must provide a random value in .env/environment; keep the
     # development fallback so local tests and a fresh checkout still boot.
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-key-change-later")

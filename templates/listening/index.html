@@ -307,6 +307,7 @@
 </style>
 {% include "listening/_library_styles.html" %}
 {% include "practice/_workspace_styles.html" %}
+{% include "practice/_account.html" %}
 </head>
 {% set auth_gate_visible = not (staff_mode|default(show_upload)) %}
 <body class="practice-workspace-page {{ 'auth-entry-body' if auth_gate_visible else '' }}" data-practice-hub="section">
@@ -597,7 +598,6 @@ if (document.getElementById('loginGate')) {
     .then(data => {
       if (data.ok) {
         const verifiedName = data.name || name;
-        rememberStudent(verifiedName);
         showMain(verifiedName);
       } else {
         error.textContent = data.error === 'student_not_found'
@@ -616,39 +616,14 @@ if (document.getElementById('loginGate')) {
     });
   }
 
-  function rememberStudent(name) {
-    sessionStorage.setItem('listening_student', name);
-    localStorage.setItem('listening_student', name);
-  }
-
-  function verifySavedStudent(name) {
-    const savedName = String(name || '').trim();
-    if (!savedName) return;
-    fetch('/api/listening/verify', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({name: savedName})
-    })
-    .then(r => r.json())
-    .then(data => {
-      if (!data.ok) {
-        logout();
-        return;
-      }
-      const verifiedName = data.name || savedName;
-      rememberStudent(verifiedName);
-      showMain(verifiedName);
-    })
-    .catch(() => {
-      showMain(savedName);
-    });
-  }
-
   function updateIntensiveIdentity(name) {
     const label = document.querySelector('[data-practice-identity-label]');
     if (label) label.textContent = name ? `学生：${name}` : '未确认身份';
     const switchButton = document.getElementById('practiceIntensiveIdentitySwitch');
-    if (switchButton) switchButton.hidden = !name;
+    if (switchButton) {
+      switchButton.hidden = !name;
+      switchButton.textContent = window.PracticeAccount?.owner ? '退出账号' : '切换学生';
+    }
     const defaults = window.PRACTICE_NAVIGATION_DEFAULTS || {};
     if ((defaults.identityMode || defaults.identity_mode) !== 'student_account') {
       defaults.identityMode = defaults.identity_mode = name ? 'verified_student' : 'guest';
@@ -660,31 +635,23 @@ if (document.getElementById('loginGate')) {
     document.getElementById('loginGate').style.display = 'none';
     document.getElementById('mainContent').style.display = 'block';
     updateIntensiveIdentity(name);
-    refreshExerciseProgress(name);
+    refreshExerciseProgress(window.PracticeAccount?.owner || name);
   }
 
   function logout() {
-    sessionStorage.removeItem('listening_student');
-    localStorage.removeItem('listening_student');
     document.getElementById('loginGate').style.display = 'block';
     document.getElementById('mainContent').style.display = 'none';
     document.getElementById('studentName').value = '';
-    document.getElementById('errorMsg').hidden = true;
     updateIntensiveIdentity('');
-    document.getElementById('studentName').focus();
+    window.location.assign('/logout');
   }
 
-  // Auto-login if previously verified in this session
-  document.addEventListener('DOMContentLoaded', function() {
-    const saved = sessionStorage.getItem('listening_student') || localStorage.getItem('listening_student');
-    if (saved) verifySavedStudent(saved);
-  });
-
-  window.addEventListener('pageshow', function() {
-    const saved = sessionStorage.getItem('listening_student') || localStorage.getItem('listening_student');
-    if (saved && document.getElementById('mainContent').style.display !== 'none') {
-      refreshExerciseProgress(saved);
-    }
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      const response = await fetch('/api/practice/identity', {cache: 'no-store'});
+      const data = await response.json();
+      if (data.verified) showMain(data.name);
+    } catch (_) { /* Leave the name gate available when offline. */ }
   });
 
   document.getElementById('studentVerifyForm').addEventListener('submit', function(e) {

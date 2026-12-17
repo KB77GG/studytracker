@@ -44,6 +44,7 @@ Page({
         this.setData({
             taskId,
             token,
+            roundId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
             startedAt: Date.now()
         })
         this.fetchReadingTask()
@@ -551,6 +552,10 @@ Page({
             const duration = Math.max(0, Math.round((Date.now() - this.data.startedAt) / 1000))
             const body = {
                 task_id: this.data.taskId,
+                round_id: this.data.roundId,
+                redo: this.data.retryingWrong,
+                base_attempt: this.data.baseAttempt,
+                base_task_id: this.data.taskId,
                 token: this.data.token,
                 answers: this.data.answers,
                 duration_seconds: duration
@@ -683,6 +688,8 @@ Page({
             resultMap: {},
             wrongKeys: [],
             retryingWrong: true,
+            baseAttempt: this.data.submission?.attempt_count,
+            roundId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
             startedAt: Date.now()
         }, () => {
             this.selectPassage(targetIndex >= 0 ? targetIndex : this.data.activePassageIndex, false)

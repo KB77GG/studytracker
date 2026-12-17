@@ -30,7 +30,7 @@ function fakeWindow(pathname = '/listening/tests', search = '?book=7') {
 
 test('return context persists the complete list state contract', () => {
   const win = fakeWindow()
-  win.localStorage.setItem('listening_student', 'Student A')
+  win.PracticeAccount = {owner: 'student-profile-a'}
   const context = shell.captureListState(win, {
     filters: { status: 'unfinished' },
     targetPath: '/listening/test/ielts7_test2?section=1'
@@ -50,7 +50,7 @@ test('return context persists the complete list state contract', () => {
   }, {
     sourcePath: '/listening/tests',
     sourceSearchParams: '?book=7',
-    studentId: 'Student A',
+    studentId: 'student-profile-a',
     activeTab: 'cambridge-7',
     filters: { status: 'unfinished' },
     page: 3,
@@ -60,6 +60,20 @@ test('return context persists the complete list state contract', () => {
     identityMode: 'guest'
   })
   assert.deepEqual(JSON.parse(win.sessionStorage.getItem(shell.CONTEXT_KEY)), context)
+})
+
+test('legacy name and another account navigation cannot restore a personal context', () => {
+  const win = fakeWindow()
+  win.localStorage.setItem('listening_student', 'Student A')
+  assert.equal(shell.captureListState(win).studentId, '')
+  win.PracticeAccount = {owner:'student-profile-a'}
+  shell.captureListState(win, {targetPath:'/listening/test/t1'})
+  win.PracticeAccount = {owner:'student-profile-b'}
+  win.location.pathname = '/listening/test/t1'
+  win.location.search = win.location.hash = ''
+  const ctx = shell.resolveContext(win, '/practice', 'practice_library')
+  assert.equal(ctx.studentId,'student-profile-b')
+  assert.equal(ctx.sourcePath,'/practice')
 })
 
 test('return labels and stable fallbacks are source-aware', () => {

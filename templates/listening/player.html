@@ -890,8 +890,9 @@ body {
 }
 </style>
 {% include "practice/_motion.html" %}
+{% include "practice/_account.html" %}
 </head>
-<body>
+<body data-progress-owner="{{ progress_owner|default('') }}">
 
 <div class="app">
   <!-- Sidebar -->
@@ -1098,7 +1099,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
   let taskReadOnly = false;
   let taskDateStatusText = '';
   const reviewListenedSegments = new Set();
-  const freeStudentName = sessionStorage.getItem('listening_student') || localStorage.getItem('listening_student') || 'guest';
+  const freeStudentName = document.body.dataset.progressOwner || 'guest';
   let practiceShellController = null;
   let practiceRedoState = null;
 

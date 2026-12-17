@@ -940,6 +940,11 @@ body.practice-listening-page .practice-bottom-score .result-box {
 {% if practice_context and practice_context.embed_review %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/mock_review_paper.css') }}">
 {% endif %}
+{% if not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}{% include "practice/_account.html" %}<script src="{{ url_for('static', filename='js/practice_delivery.js') }}"></script><script src="{{ url_for('static', filename='js/practice_resume.js') }}"></script>{% endif %}
+{% if student_desk and not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}
+<link rel="stylesheet" href="/static/css/paper.css">
+<script defer src="/static/js/paper.js" data-subject="listening"></script>
+{% endif %}
 </head>
 <body class="practice-shell-page practice-listening-page{% if exam_context %} exam-mode{% endif %}{% if practice_context and practice_context.embed_review %} mock-review-embedded{% endif %}"{% if practice_context and practice_context.embed_review %} data-review-paper-embed="true"{% endif %}>
 {% if exam_context %}
@@ -1012,6 +1017,7 @@ body[data-experience-mode="simulation"] .group::before {
       </div>
       <div class="practice-shell__facts" aria-label="练习状态" data-capability="showPracticeSyncStatus">
         <span class="practice-shell__fact" id="practiceShellSection">Section 1</span>
+        {% if not exam_context %}<span class="practice-shell__fact" id="timerValue">00:00</span>{% endif %}
         <span class="practice-shell__fact" id="practiceShellMode">{{ '模考' if exam_context else '练习' }}</span>
         <span class="practice-shell__save" data-practice-save-status aria-live="polite">尚未保存</span>
         <button class="practice-shell__retry" type="button" data-practice-save-retry hidden>重试</button>
@@ -1147,7 +1153,8 @@ if (window.location.protocol === 'file:') {
 <script>
 const pageParams = new URLSearchParams(window.location.search);
 const examContext = {{ exam_context|default(none)|tojson }};
-const practiceContext = {{ practice_context|default(none)|tojson }};
+{% set history_view = not exam_context and 'history_attempt' in request.args and (not practice_context or practice_context.task_type == "assigned_task") %}
+const practiceContext = {{ ({"read_only":true, "can_write":false} if history_view else practice_context|default(none))|tojson }};
 const persistenceContext = examContext || practiceContext;
 const isMockExamReview = practiceContext?.task_type === "mock_exam_review";
 let experienceMode = PracticeModes.resolve(examContext
@@ -1158,6 +1165,16 @@ let experienceCapabilities = PracticeModes.capabilities(experienceMode);
 function setExperienceMode(mode) {
   experienceMode = PracticeModes.resolve(mode);
   experienceCapabilities = PracticeModes.apply(document, experienceMode);
+  // Ordinary practice starts without correctness tools. Mount them only on review.
+  if (paperResume && experienceCapabilities.canUseQuestionNotes) {
+    for (const question of allQuestions()) {
+      const id = String(question.id || question.number);
+      if (document.getElementById('note_box_' + id)) continue;
+      const escaped = CSS.escape(id);
+      const card = document.querySelector(`[data-review-question="${escaped}"], [data-review-slot="${escaped}"]`);
+      card?.insertAdjacentHTML('beforebegin', answerTools(question));
+    }
+  }
   // Capability application may re-enable controls that a date-gated
   // specialty review already locked. Re-apply the lock after every redraw.
   lockReadOnlyReviewControls();
@@ -1166,7 +1183,7 @@ function setExperienceMode(mode) {
 const listeningTaskId = pageParams.get('task_id') || '';
 const listeningTaskToken = pageParams.get('token') || '';
 const historyAttemptId = pageParams.get('history_attempt') || '';
-const assignedSectionNumber = Number(pageParams.get('section') || 0);
+const assignedSectionNumber = Number(window.PracticeAccount?.scope || pageParams.get('section') || 0);
 const rawTest = {{ test|tojson }};
 const test = assignedSectionNumber
   ? {
@@ -1182,21 +1199,23 @@ function sectionAudioUrl(section) {
   return path.startsWith('/') && !path.startsWith('//') ? path : audioBase + path;
 }
 const storageScope = assignedSectionNumber ? `section_${assignedSectionNumber}` : 'full';
-const practiceStorageOwner = localStorage.getItem('listening_student') || 'guest';
-const storageKey = examContext
+const practiceStorageOwner = practiceContext?.task_id || 'local';
+const paperResume = window.PracticeResume?.create('listening', test.id, listeningTaskId, assignedSectionNumber, practiceContext, historyAttemptId, test.material_version);
+const storageKey = paperResume ? paperResume.key : examContext
   ? `mock_exam_answers_${examContext.exam_id}_${examContext.session_token}_listening_${test.id}_${storageScope}`
   : isMockExamReview
     ? `mock_exam_review_${practiceContext.session_id}_listening_${test.id}`
   : practiceContext
     ? `question_type_answers_${practiceContext.task_id}_${test.id}`
   : `listening_test_answers_${test.id}_${storageScope}_${practiceStorageOwner}`;
-const noteStorageKey = examContext
+const noteStorageKey = paperResume ? paperResume.notes : examContext
   ? `mock_exam_notes_${examContext.exam_id}_${examContext.session_token}_listening_${test.id}_${storageScope}`
   : isMockExamReview
     ? `mock_exam_review_notes_${practiceContext.session_id}_listening_${test.id}`
   : `listening_test_error_notes_${test.id}_${storageScope}_${practiceStorageOwner}`;
 const flagStorageKey = `${storageKey}:flags`;
 const practiceRedo = PracticeRedo.create({
+  resume: paperResume,
   storageKey, flagStorageKey, examContext, practiceContext, historyAttemptId,
   taskId: listeningTaskId,
   button: document.getElementById('resetBtn')
@@ -1461,11 +1480,12 @@ function getNotes() {
 }
 
 function saveNote(questionId, value) {
+  if (practiceContext?.read_only || window.PracticeAccount?.stale) return;
   const notes = getNotes();
   notes[questionId] = value;
   try {
     localStorage.setItem(noteStorageKey, JSON.stringify(notes));
-    practiceShellController?.markDirty();
+    if (!paperResume) practiceShellController?.markDirty();
   } catch (_error) {
     practiceShellController?.setStatus('保存失败，点击重试', 'error');
   }
@@ -1490,7 +1510,7 @@ function answerTools(question, sectionIndex) {
         <button class="answer-action" type="button" onclick="toggleNote('${id}')">错因笔记</button>
       </span>
       <div class="note-box" id="note_box_${id}">
-        <textarea placeholder="记录本题错因：没听出连读 / 单词不认识 / 地图方向混淆..." oninput="saveNote('${id}', this.value)">${saved}</textarea>
+        <textarea ${practiceContext?.read_only ? 'readonly' : ''} placeholder="记录本题错因：没听出连读 / 单词不认识 / 地图方向混淆..." oninput="saveNote('${id}', this.value)">${saved}</textarea>
       </div>
     </div>
   `.trim();
@@ -2035,9 +2055,16 @@ function answerSnapshot() {
 }
 
 async function persistAnswers(reason = 'local') {
+  if (practiceRedo.resume?.persist && (practiceRedo.resume.blocked() || !practiceRedo.suppressDraftWrites())) {
+    try { await practiceRedo.resume.persist(answerSnapshot(), reason, null, Array.from(flaggedQuestions)); }
+    catch (_) { return false; }
+    refreshAnsweredCount(); syncQuestionNav(latestResults);
+    return true;
+  }
   if (practiceContext?.read_only || practiceRedo.suppressDraftWrites()) return true;
   const snapshot = answerSnapshot();
   try {
+    practiceRedo.resume?.capture();
     localStorage.setItem(storageKey, JSON.stringify(snapshot));
     refreshAnsweredCount();
     syncQuestionNav(latestResults);
@@ -2108,7 +2135,7 @@ function applyAnswerRows(rows) {
 }
 
 function restoreAnswers() {
-  if (practiceContext?.read_only) return;
+  if (practiceRedo.resume?.outstanding || practiceContext?.read_only) return;
   let rows = {};
   try { rows = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (err) { rows = {}; }
   applyAnswerRows(rows);
@@ -2180,38 +2207,48 @@ async function syncListeningTestSubmission(baseHtml) {
   try {
     const payload = {
       answers: answerSnapshot(),
-      duration_seconds: Math.max(0, Math.round((Date.now() - practiceStartedAt) / 1000)),
+      duration_seconds: Math.max(0, Math.round((practiceRedo.resume?.elapsed() ?? (Date.now() - practiceStartedAt)) / 1000)),
+      ...practiceRedo.resume?.payload,
       section_number: assignedSectionNumber || undefined
     };
     if (listeningTaskId && listeningTaskToken) {
       payload.task_id = Number(listeningTaskId);
       payload.token = listeningTaskToken;
     }
-    const response = await fetch(practiceContext?.submit_url || `/api/listening/test/${encodeURIComponent(test.id)}/submit`, {
+    const response = await (practiceRedo.resume?.delivery?.send || fetch)(practiceContext?.submit_url || `/api/listening/test/${encodeURIComponent(test.id)}/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
       body: JSON.stringify(payload)
     });
+    if (!response) return;
     const data = await response.json();
     if (!response.ok || !data.ok) {
+      if (practiceRedo.resume?.conflict(data.error)) return;
       throw new Error(data.error || 'sync_failed');
     }
-    if (data.synced || data.next_url) practiceRedo.submitted();
+    if (data.synced || data.next_url) practiceRedo.submitted(data.submission, data.attempt_id);
+    if (practiceRedo.resume?.delivery?.summary(data)) return;
     if (practiceContext?.task_type === 'question_type_practice' && data.next_url) {
       practiceShellController?.markSaved();
       window.location.replace(data.next_url);
       return;
     }
+    if (data.review) Object.assign(test, data.review);
     const grade = data.result || data.submission || {};
     applyServerResults(grade.results || []);
+    if (data.review) {
+      document.body.classList.add('show-answers','result-mode');
+      setExperienceMode('review');
+      openReviewCard(currentQuestionId || allQuestions()[0].id);
+    }
     const band = grade.ielts_score;
     const bandText = band !== undefined && band !== null ? `，IELTS Listening ${band}` : '';
     if (data.synced) {
       const syncedText = `已同步后台：原始分 ${grade.correct_count ?? grade.correct}/${grade.total_count ?? grade.total}${bandText}`;
       resultBox.innerHTML = `${resultHtml(grade.correct_count ?? grade.correct, grade.total_count ?? grade.total, (grade.results || []).filter(row => row.status !== 'correct').map(row => row.q))}<br>${syncedText}`;
     } else {
-      resultBox.innerHTML = `${resultHtml(grade.correct, grade.total, (grade.results || []).filter(row => row.status !== 'correct').map(row => row.q))}<br><span class="muted">未绑定学生姓名，仅完成本地判分。</span>`;
+      resultBox.innerHTML = `${resultHtml(grade.correct, grade.total, (grade.results || []).filter(row => row.status !== 'correct').map(row => row.q))}<br><span class="muted">未登录学生账号，仅完成本地判分。</span>`;
     }
     practiceShellController?.markSaved();
   } catch (err) {
@@ -2222,8 +2259,8 @@ async function syncListeningTestSubmission(baseHtml) {
   }
 }
 
-async function loadExistingSubmission() {
-  if (practiceRedo.skipRestore()) return;
+async function loadExistingSubmission(recovered) {
+  if (!recovered && (practiceRedo.resume?.delivery?.check(loadExistingSubmission) || practiceRedo.skipRestore())) return;
   const embeddedReview = practiceContext?.initial_review;
   if (embeddedReview?.answers && embeddedReview?.result) {
     const grade = embeddedReview.result;
@@ -2271,14 +2308,20 @@ async function loadExistingSubmission() {
     const submissionUrl = historyAttemptId
       ? `/api/practice/history/attempt/${encodeURIComponent(historyAttemptId)}`
       : `/api/listening/test/${encodeURIComponent(test.id)}/submission${query ? `?${query}` : ''}`;
-    const response = await fetch(submissionUrl, {
+    const response = recovered || await fetch(submissionUrl, {
       credentials: 'same-origin'
     });
     const data = await response.json();
-    if (!response.ok || !data.ok || !data.submission || practiceRedo.skipRestore()) return;
+    if (!response.ok || !data.ok || !data.submission || (!recovered && practiceRedo.skipRestore())) return;
+    if (practiceRedo.resume?.delivery?.summary(data)) {
+      practiceRedo.resume.finish(data.submission, data.attempt_id);
+      return;
+    }
+    if (data.review) Object.assign(test, data.review);
     const submission = data.submission;
+    practiceRedo.resume?.finish(submission, recovered && data.attempt_id);
     applyAnswerRows(submission.answers || {});
-    if (!historyAttemptId) localStorage.setItem(storageKey, JSON.stringify(answerSnapshot()));
+    if (!historyAttemptId && !practiceRedo.resume) localStorage.setItem(storageKey, JSON.stringify(answerSnapshot()));
     const results = Array.isArray(submission.results) && submission.results.length
       ? submission.results
       : Array.from(document.querySelectorAll('.answer-unit')).map(markUnit);
@@ -2316,6 +2359,8 @@ function refreshAnsweredCount() {
 
 function lockReadOnlyReviewControls() {
   if (!practiceContext?.read_only) return;
+  const flag = document.getElementById('toggleQuestionFlag');
+  if (flag) flag.disabled = true;
   document.querySelectorAll('.answer-unit').forEach(unit => {
     if ('disabled' in unit) unit.disabled = true;
     if ('readOnly' in unit) unit.readOnly = true;
@@ -2483,7 +2528,8 @@ function navigateToQuestion(questionId, sectionIndex) {
       const anchor = document.querySelector(`[data-question-id="${escapedId}"]`)
         || target.closest?.('[data-question-id], .question, .matching-row')
         || target;
-      anchor.scrollIntoView?.({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      if (globalThis.SagePaper) globalThis.SagePaper.locate(anchor);
+      else anchor.scrollIntoView?.({ behavior: 'smooth', block: 'center', inline: 'nearest' });
       focusableAnswerControl(target)?.focus({ preventScroll: true });
       syncQuestionNav(latestResults);
     });
@@ -2519,6 +2565,7 @@ function syncQuestionNav(results = null) {
       button.setAttribute('aria-label', `Question ${button.textContent.trim()}：${flagged ? '待回看' : filled ? '已作答' : '未作答'}`);
     }
   });
+  globalThis.SagePaper?.refresh();
   const flagButton = document.getElementById('toggleQuestionFlag');
   if (flagButton) {
     const active = flaggedQuestions.has(String(currentQuestionId));
@@ -2528,10 +2575,11 @@ function syncQuestionNav(results = null) {
 }
 
 function toggleCurrentQuestionFlag() {
-  if (!currentQuestionId) return;
+  if (!currentQuestionId || practiceContext?.read_only || practiceRedo.suppressDraftWrites()) return;
   if (flaggedQuestions.has(String(currentQuestionId))) flaggedQuestions.delete(String(currentQuestionId));
   else flaggedQuestions.add(String(currentQuestionId));
-  localStorage.setItem(flagStorageKey, JSON.stringify(Array.from(flaggedQuestions)));
+  if (paperResume) practiceShellController?.markDirty();
+  else localStorage.setItem(flagStorageKey, JSON.stringify(Array.from(flaggedQuestions)));
   syncQuestionNav(latestResults);
 }
 
@@ -2662,11 +2710,24 @@ function render() {
   restoreAnswers();
   restoreServerAnswers();
   switchSection(0, false);
+  paperResume?.restore(() => ({
+    updated: Date.now(), number: questionForId(currentQuestionId)?.number,
+    title: test.sections[activeSectionIndex]?.groups.find(group => group.title)?.title || test.sections[activeSectionIndex]?.title,
+    question: currentQuestionId, section: activeSectionIndex, total: allQuestions().length
+  }), saved => {
+    if (test.sections[saved.section]) switchSection(saved.section, false);
+    if (questionForId(saved.question)) currentQuestionId = String(saved.question);
+    syncQuestionNav();
+  }, audio);
   loadExistingSubmission();
 }
 
 document.getElementById('submitBtn')?.addEventListener('click', () => {
   if (!experienceCapabilities.canSubmitForScoring || practiceContext?.read_only) return;
+  if (paperResume && window.PracticeAccount?.owner) {
+    saveAnswers();
+    return syncListeningTestSubmission('正在判分');
+  }
   const units = Array.from(document.querySelectorAll('.answer-unit'));
   const results = units.map(markUnit);
   const total = results.reduce((sum, row) => sum + row.marks, 0);
@@ -2714,9 +2775,22 @@ practiceShellController = practiceContext?.embed_review ? null : PracticeShell.i
     dirty || saving || (examContext?.started_at && examContext?.deadline_at)
   ),
   initialSaved: false,
+  beforeLeave: () => {
+    try { paperResume?.capture(); }
+    catch (_) { practiceShellController.setStatus('保存失败，点击重试', 'error'); return false; }
+  },
   save: persistAnswers
 });
 render();
+if (paperResume) {
+  const updateTimer = () => {
+    const seconds = Math.floor(paperResume.elapsed() / 1000);
+    document.getElementById('timerValue').textContent = [Math.floor(seconds/60), seconds%60]
+      .map(n => String(n).padStart(2,'0')).join(':');
+  };
+  updateTimer();
+  setInterval(updateTimer, 1000);
+}
 if (examContext) {
   document.getElementById('simulationAudioVolume').addEventListener('input', (event) => {
     audio.volume = Number(event.target.value);
@@ -2833,7 +2907,7 @@ window.EXAM_CONTEXT = examContext;
 window.__PRACTICE_SOURCE__ = {{ practice_source|default('listening_test')|tojson }};
 window.__PRACTICE_SOURCE_REF__ = {{ practice_source_ref|default('')|tojson }};
 window.__SELECTION_HIGHLIGHT_PATH__ = practiceContext?.highlight_path || window.location.pathname;
-window.__SELECTION_HIGHLIGHT_READ_ONLY__ = Boolean(practiceContext?.embed_review);
+window.__SELECTION_HIGHLIGHT_READ_ONLY__ = Boolean(practiceContext?.embed_review || historyAttemptId);
 </script>
 {% if not (practice_context and practice_context.embed_review) %}
 <script src="{{ url_for('static', filename='js/selection-translate.js') }}" defer></script>

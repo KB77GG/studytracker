@@ -15,6 +15,8 @@ from urllib.parse import urlsplit
 
 from flask import jsonify, request, session
 from flask_login import current_user
+
+from services.practice_access import classroom
 from sqlalchemy import case, or_
 from sqlalchemy.dialects.sqlite import insert
 
@@ -68,7 +70,7 @@ def _known_identity_matches(student):
             or student.user_id != current_user.id
         ):
             raise ReadingStudyTaskError("task_forbidden", "请使用该任务学生身份进入", 403)
-    elif session.get("classroom_unlocked") or request.cookies.get("classroom_unlocked") == "1":
+    elif classroom():
         raise ReadingStudyTaskError("task_forbidden", "课堂模式不能代学生完成任务", 403)
     elif session.get("practice_student_name"):
         name = str(session["practice_student_name"]).strip()

@@ -1,10 +1,12 @@
 import json
 import unittest
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from flask import Flask
+from flask import Flask, session
+from flask_login import LoginManager
 
 import app as app_module
 from models import (
@@ -30,9 +32,33 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
             TESTING=True,
         )
         db.init_app(self.app)
+        self.app.extensions["practice_loaders"] = self.original_app.extensions["practice_loaders"]
         app_module.app = self.app
         with self.app.app_context():
             db.create_all()
+            user = User(username="retry", display_name="different", role="student",
+                        password_hash="unused", is_active=True)
+            db.session.add(user)
+            db.session.flush()
+            self.student_id = user.id
+            db.session.add(StudentProfile(user_id=user.id, full_name="同日重练测试"))
+            db.session.commit()
+        LoginManager(self.app).user_loader(lambda value: db.session.get(User, int(value)))
+
+    @contextmanager
+    def account_request(self, *args, **kwargs):
+        with self.app.test_request_context(*args, **kwargs):
+            session["_user_id"] = str(self.student_id)
+            yield
+
+    def test_anonymous_link_cannot_retry_a_submission(self):
+        with self.app.app_context():
+            task_id = self._seed_completed_attempt("reading")
+        with self.app.test_request_context("/api/reading/test/retry_reading/submit",
+                method="POST", json={"task_id":task_id,"token":"reading-token","answers":{"1":"second"}}):
+            response = self.app.make_response(app_module.api_reading_test_submit("retry_reading"))
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual(PracticeSubmissionAttempt.query.count(), 1)
 
     def tearDown(self):
         try:
@@ -149,7 +175,7 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
                 return_value=self._second_grade(),
             ),
             patch.object(app_module, "_sync_listening_test_score_record"),
-            self.app.test_request_context(
+            self.account_request(
                 "/api/listening/test/retry_listening/submit",
                 method="POST",
                 json={
@@ -190,7 +216,7 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
                 return_value=self._second_grade(),
             ),
             patch.object(app_module, "_sync_reading_test_score_record"),
-            self.app.test_request_context(
+            self.account_request(
                 "/api/reading/test/retry_reading/submit",
                 method="POST",
                 json={
@@ -245,7 +271,7 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
                     return_value=self._second_grade(),
                 ),
                 patch.object(app_module, "_sync_reading_test_score_record"),
-                self.app.test_request_context(
+                self.account_request(
                     "/api/reading/test/retry_reading/submit",
                     method="POST",
                     json={"task_id": task_id, "token": "reading-token", "answers": {"1": "a"}},
@@ -285,7 +311,7 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
                 return_value=self._second_grade(),
             ),
             patch.object(app_module, "_sync_reading_test_score_record"),
-            self.app.test_request_context(
+            self.account_request(
                 "/api/reading/test/reading_jijing_5_test_59/submit",
                 method="POST",
                 json={
@@ -323,7 +349,7 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
                 "_load_listening_test_payload",
                 return_value=({"title": "Historical listening"}, None, "retry_listening"),
             ),
-            self.app.test_request_context(
+            self.account_request(
                 "/api/listening/test/retry_listening/submit",
                 method="POST",
                 json={
@@ -357,7 +383,7 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
             )
             db.session.add(user)
             db.session.flush()
-            user_id = user.id
+            user_id = self.student_id = user.id
             student_name = user.display_name
             db.session.add(StudentProfile(user_id=user_id, full_name=student_name))
             task = Task(
@@ -387,7 +413,7 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
                 "_load_reading_test_payload",
                 return_value=({"title": "Reading"}, None, "ielts11_test2_reading"),
             ),
-            self.app.test_request_context(
+            self.account_request(
                 "/api/reading/test/ielts11_test2_reading/submit",
                 method="POST",
                 json={"task_id": task_id, "answers": {"1": "x"}},
@@ -397,8 +423,8 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
                 app_module.api_reading_test_submit("ielts11_test2_reading")
             )
 
-        self.assertEqual(response.status_code, 403, response.get_data(as_text=True))
-        self.assertEqual(response.get_json()["error"], "task_completed_read_only")
+        self.assertEqual(response.status_code, 404, response.get_data(as_text=True))
+        self.assertEqual(response.get_json()["error"], "task_not_found")
         with self.app.app_context():
             self.assertIsNone(
                 ReadingTestSubmission.query.filter_by(task_id=task_id).one_or_none()

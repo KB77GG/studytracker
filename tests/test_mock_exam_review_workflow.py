@@ -368,9 +368,12 @@ class MockExamReviewWorkflowTest(unittest.TestCase):
         other_review = self.client.get(f"/practice/mock-exams/{self.other_session_id}/review")
         self.assertEqual(other_review.status_code, 404)
 
-    def test_practice_name_binding_can_access_own_mock_history(self):
+    def test_mock_history_requires_more_than_a_practice_name(self):
         with self.client.session_transaction() as browser:
             browser[workflow.PRACTICE_STUDENT_NAME_KEY] = "学生甲"
+        self.assertEqual(self.client.get("/api/practice/mock-exams").status_code, 401)
+        self.assertEqual(self.client.get(f"/practice/mock-exams/{self.mock_session_id}/review").status_code, 404)
+        self._login(self.student_id)
 
         history = self.client.get("/api/practice/mock-exams")
         self.assertEqual(history.status_code, 200)
@@ -424,11 +427,12 @@ class MockExamReviewWorkflowTest(unittest.TestCase):
         review = self.client.get(f"/practice/mock-exams/{self.mock_session_id}/review")
         self.assertEqual(review.status_code, 404)
 
-    def test_unbound_student_can_use_explicit_practice_name_binding(self):
+    def test_unbound_student_cannot_use_explicit_practice_name_binding(self):
         self._login(self.unbound_student_id)
         with self.client.session_transaction() as browser:
             browser[workflow.PRACTICE_STUDENT_NAME_KEY] = "学生甲"
-
+        self.assertEqual(self.client.get("/api/practice/mock-exams").status_code, 401)
+        self._login(self.student_id)
         history = self.client.get("/api/practice/mock-exams")
         self.assertEqual(history.status_code, 200)
         self.assertEqual(

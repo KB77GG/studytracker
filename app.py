@@ -18,6 +18,7 @@ from flask import (
     Flask,
     current_app,
     flash,
+    g,
     has_request_context,
     jsonify,
     make_response,
@@ -57,6 +58,7 @@ from api.teacher_practice_catalog import (
     build_listening_jijing_assignment,
     build_listening_jijing_options,
 )
+from services import practice_access, practice_rounds
 from services.dictation_review import ensure_incremental_schema as _ensure_dictation_review_schema
 from services.task_assignment_history import load_previous_day_assignments
 from services.question_type_review import derive_listening_payload
@@ -155,6 +157,8 @@ from models import (
     ListeningSegmentResult,
     ListeningRepeatResult,
     ListeningTestSubmission,
+    ClassroomGrant,
+    PracticeRound,
     PracticeSubmissionAttempt,
     ReadingTestSubmission,
     ToeflMockAttempt,
@@ -618,8 +622,8 @@ def _web_assigned_practice_context(
         "availability_label": access.label,
         "status_label": access.workflow_label,
         "can_start": access.can_start or staff_mode,
-        "can_write": access.can_write or staff_mode,
-        "read_only": access.read_only and not staff_mode,
+        "can_write": access.can_write and not staff_mode,
+        "read_only": access.read_only or staff_mode,
     }
 
 
@@ -713,8 +717,8 @@ def _ensure_student_profile_for_task(student_name: str) -> StudentProfile:
     return profile
 
 
-def _ensure_study_plan_for_task(student_name: str, date_value: str | None, creator_id: int) -> StudyPlan:
-    profile = _ensure_student_profile_for_task(student_name)
+def _ensure_study_plan_for_task(student_name: str, date_value: str | None, creator_id: int, profile=None) -> StudyPlan:
+    profile = profile or _ensure_student_profile_for_task(student_name)
     plan_date = _safe_plan_date(date_value)
     plan = StudyPlan.query.filter_by(
         student_id=profile.id,
@@ -897,8 +901,9 @@ def _create_plan_item_shadow_for_task(
     resource_id: str | None = None,
     access_token: str | None = None,
     resource_metadata: dict | None = None,
+    profile=None,
 ) -> PlanItem:
-    plan = _ensure_study_plan_for_task(student_name, date_value, creator_id)
+    plan = _ensure_study_plan_for_task(student_name, date_value, creator_id, profile)
     exam_system, module, task_name = _plan_category_for_resource(
         category,
         resource_type,
@@ -940,6 +945,9 @@ def _sync_plan_item_from_task(task: Task) -> None:
     if not creator_id and has_request_context() and getattr(current_user, "is_authenticated", False):
         creator_id = current_user.id
     item = task.plan_item
+    profile = practice_access.score_owner(task) if practice_access.is_paper(task) else None
+    if practice_access.is_paper(task) and not profile:
+        return
     if not creator_id and item and item.plan:
         creator_id = item.plan.created_by if item.plan else None
     if not item:
@@ -948,6 +956,7 @@ def _sync_plan_item_from_task(task: Task) -> None:
         resource_type, resource_id, resource_metadata = _task_resource_binding_from_task(task)
         item = _create_plan_item_shadow_for_task(
             student_name=task.student_name,
+            profile=profile,
             date_value=task.date,
             category=task.category,
             detail=task.detail,
@@ -963,12 +972,12 @@ def _sync_plan_item_from_task(task: Task) -> None:
         )
         item.homework_role = task.homework_role
         task.plan_item = item
-    if task.student_name and (not item.plan or item.plan.student.full_name != task.student_name):
+    if task.student_name and not profile and (not item.plan or item.plan.student.full_name != task.student_name):
         if creator_id:
-            item.plan = _ensure_study_plan_for_task(task.student_name, task.date, creator_id)
+            item.plan = _ensure_study_plan_for_task(task.student_name, task.date, creator_id, profile)
     elif task.date and item.plan and item.plan.plan_date != _safe_plan_date(task.date):
         if creator_id:
-            item.plan = _ensure_study_plan_for_task(task.student_name, task.date, creator_id)
+            item.plan = _ensure_study_plan_for_task(task.student_name, task.date, creator_id, profile)
     student_status, review_status = _plan_status_from_task_status(task.status)
     resource_type, resource_id, resource_metadata = _task_resource_binding_from_task(task)
     exam_system, module, task_name = _plan_category_for_resource(
@@ -1073,9 +1082,7 @@ def _serialize_reading_test_submission(row: ReadingTestSubmission | None) -> dic
 
 
 def _sync_listening_test_score_record(task: Task, payload: dict, grade: dict) -> None:
-    student = StudentProfile.query.filter_by(
-        full_name=task.student_name, is_deleted=False
-    ).first()
+    student = practice_access.score_owner(task)
     recorder_id = task.created_by
     if not recorder_id and getattr(current_user, "is_authenticated", False):
         recorder_id = current_user.id
@@ -1122,9 +1129,7 @@ def _sync_listening_test_score_record(task: Task, payload: dict, grade: dict) ->
 
 
 def _sync_reading_test_score_record(task: Task, payload: dict, grade: dict) -> None:
-    student = StudentProfile.query.filter_by(
-        full_name=task.student_name, is_deleted=False
-    ).first()
+    student = practice_access.score_owner(task)
     recorder_id = task.created_by
     if not recorder_id and getattr(current_user, "is_authenticated", False):
         recorder_id = current_user.id
@@ -1170,73 +1175,6 @@ def _sync_reading_test_score_record(task: Task, payload: dict, grade: dict) -> N
     )
 
 
-def _reading_test_submission_needs_grade_update(row: ReadingTestSubmission, grade: dict) -> bool:
-    try:
-        existing_results = json.loads(row.results_json or "[]")
-    except Exception:
-        existing_results = []
-    try:
-        existing_wrong_numbers = json.loads(row.wrong_numbers_json or "[]")
-    except Exception:
-        existing_wrong_numbers = []
-    return (
-        int(row.correct_count or 0) != int(grade["correct"])
-        or int(row.total_count or 0) != int(grade["total"])
-        or round(float(row.accuracy or 0.0), 1) != round(float(grade["accuracy"] or 0.0), 1)
-        or row.ielts_score != grade.get("ielts_score")
-        or existing_results != grade.get("results")
-        or existing_wrong_numbers != grade.get("wrong_numbers")
-    )
-
-
-def _refresh_reading_test_submission_grade(task: Task, payload: dict, safe_id: str) -> bool:
-    submission = task.reading_test_submission
-    if not submission:
-        return False
-    try:
-        answers = json.loads(submission.answers_json or "{}")
-    except Exception:
-        return False
-    if not isinstance(answers, dict):
-        return False
-
-    grade = _grade_reading_test_answers(
-        payload,
-        answers,
-        passage_number=task.reading_passage_number,
-    )
-    if not _reading_test_submission_needs_grade_update(submission, grade):
-        return False
-
-    title = payload.get("title") or task.detail or safe_id
-    if task.reading_passage_number:
-        title = f"{title} Passage {task.reading_passage_number}"
-    submission.student_name = task.student_name
-    submission.test_id = safe_id
-    submission.test_title = title
-    submission.correct_count = grade["correct"]
-    submission.total_count = grade["total"]
-    submission.accuracy = grade["accuracy"]
-    submission.ielts_score = grade["ielts_score"]
-    submission.results_json = json.dumps(grade["results"], ensure_ascii=False)
-    submission.wrong_numbers_json = json.dumps(grade["wrong_numbers"], ensure_ascii=False)
-    submission.updated_at = datetime.utcnow()
-
-    task.accuracy = grade["accuracy"]
-    task.completion_rate = 100.0
-    wrong_numbers = grade.get("wrong_numbers") or []
-    band_text = f"IELTS Reading {grade['ielts_score']}，" if grade.get("ielts_score") is not None else ""
-    task.student_note = (
-        f"剑雅阅读自动判分：{grade['correct']}/{grade['total']}，"
-        f"{band_text}正确率 {grade['accuracy']}%。"
-        f"{' 错题：' + '、'.join('Q' + str(n) for n in wrong_numbers[:20]) if wrong_numbers else ''}"
-        f"{'…' if len(wrong_numbers) > 20 else ''}"
-    )
-    _sync_plan_item_from_task(task)
-    _sync_reading_test_score_record(task, payload, grade)
-    return True
-
-
 PRACTICE_STAFF_ROLES = {User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT}
 
 
@@ -1267,55 +1205,36 @@ def _practice_staff_hint() -> str:
     return ""
 
 
-def _current_student_profile() -> StudentProfile | None:
-    if not getattr(current_user, "is_authenticated", False):
-        return None
-    if current_user.role != User.ROLE_STUDENT:
-        return None
-    profile = StudentProfile.query.filter_by(
-        user_id=current_user.id,
-        is_deleted=False,
-    ).first()
-    if profile:
-        return profile
-    name = (current_user.display_name or current_user.username or "").strip()
-    if not name:
-        return None
-    return StudentProfile.query.filter_by(full_name=name, is_deleted=False).first()
-
-
 def _current_practice_student_profile() -> StudentProfile | None:
-    """Return the student identity used by public practice pages.
-
-    Student web accounts still win when present. Public practice pages use the
-    lightweight name verification flow, stored in session, so free practice can
-    sync without requiring a password account.
-    """
-    profile = _current_student_profile()
-    if profile:
+    profile = practice_access.account_profile()
+    if profile or _practice_staff_mode() or not practice_access.can_use_name():
         return profile
-    if _practice_staff_mode():
-        return None
     name = (session.get("practice_student_name") or "").strip()
-    if not name:
-        return None
-    matches = StudentProfile.query.filter_by(full_name=name, is_deleted=False).limit(2).all()
-    if not matches:
-        session.pop("practice_student_name", None)
-        return None
-    return matches[0] if len(matches) == 1 else None
+    return practice_access.unique_profile(name) if name else None
 
 
 def inject_practice_navigation_defaults():
     """Expose one identity-aware navigation default to every entry template."""
 
+    paper_page = request.endpoint in practice_access.PAPER_ENDPOINTS or getattr(g, "protected_material", False)
+    profile = practice_access.account_profile() if paper_page else None
+    authenticated = bool(getattr(current_user, "is_authenticated", False))
+    if paper_page and getattr(current_user, "role", None) == User.ROLE_STUDENT:
+        authenticated = bool(profile)
     defaults = navigation_defaults(
-        authenticated=bool(getattr(current_user, "is_authenticated", False)),
+        authenticated=authenticated,
         role=getattr(current_user, "role", None),
         classroom_mode=_classroom_unlocked(),
-        verified_student=bool((session.get("practice_student_name") or "").strip()),
+        verified_student=practice_access.can_use_name() and bool(session.get("practice_student_name")),
     )
-    return {"practice_navigation": defaults.as_dict()}
+    return {
+        "practice_navigation": defaults.as_dict(),
+        "paper_owner": practice_access.owner_key() if profile else "",
+        "paper_name": profile.full_name if profile else "",
+        "paper_mode": "classroom" if _classroom_unlocked() else "staff" if _current_user_is_practice_staff() else "",
+        "paper_scope": getattr(g, "paper_scope", None),
+        "student_desk": bool(profile and study_desk.enabled()),
+    }
 
 
 def _practice_navigation_query_args() -> dict[str, str]:
@@ -1336,10 +1255,10 @@ def _url_for_with_practice_navigation(endpoint: str, **values) -> str:
 
 
 def _practice_task_creator_id(profile: StudentProfile | None = None) -> int | None:
-    if getattr(current_user, "is_authenticated", False):
-        return current_user.id
     if profile and getattr(profile, "user_id", None):
         return profile.user_id
+    if getattr(current_user, "is_authenticated", False):
+        return current_user.id
     return None
 
 
@@ -1397,10 +1316,10 @@ def _upsert_reading_self_task(
     passage_number: int | None = None,
     safe_id: str | None = None,
 ) -> Task | None:
-    profile = _current_practice_student_profile()
+    profile = practice_access.account_profile()
     if not profile:
         return None
-    today = date.today().isoformat()
+    today = beijing_today().isoformat()
     safe_id = safe_id or secure_filename(str(payload.get("id") or ""))
     base_detail = payload.get("title") or safe_id or "剑雅阅读整套"
     detail = f"{base_detail} Passage {passage_number}" if passage_number else base_detail
@@ -1408,7 +1327,7 @@ def _upsert_reading_self_task(
     if safe_id:
         task = (
             Task.query.filter(
-                Task.student_name == profile.full_name,
+                practice_access.owner_filter(profile),
                 Task.date == today,
                 Task.reading_test_id == safe_id,
                 Task.reading_passage_number == passage_number,
@@ -1417,18 +1336,9 @@ def _upsert_reading_self_task(
             .first()
         )
     if not task:
-        task = (
-            Task.query.filter_by(
-                student_name=profile.full_name,
-                date=today,
-                category="雅思-阅读-整套",
-                detail=detail,
-            )
-            .order_by(Task.id.desc())
-            .first()
-        )
-    if not task:
         task = Task(
+            practice_student_id=profile.id,
+            homework_role="self",
             student_name=profile.full_name,
             date=today,
             category="雅思-阅读-整套",
@@ -1463,15 +1373,15 @@ def _upsert_listening_self_task(
     duration_seconds: int,
     section_number: int | None = None,
 ) -> Task | None:
-    profile = _current_practice_student_profile()
+    profile = practice_access.account_profile()
     if not profile:
         return None
-    today = date.today().isoformat()
+    today = beijing_today().isoformat()
     base_detail = payload.get("title") or safe_id or "剑雅听力整套"
     detail = f"{base_detail} Section {section_number}" if section_number else base_detail
     candidates = (
         Task.query.filter(
-            Task.student_name == profile.full_name,
+            practice_access.owner_filter(profile),
             Task.date == today,
             Task.listening_exercise_id == safe_id,
             Task.listening_resource_type == LISTENING_RESOURCE_CAMBRIDGE_TEST,
@@ -1480,17 +1390,6 @@ def _upsert_listening_self_task(
         .all()
     )
     task = next((row for row in candidates if _task_matches_section(row, section_number)), None)
-    if not task:
-        task = (
-            Task.query.filter_by(
-                student_name=profile.full_name,
-                date=today,
-                category="雅思-听力-整套",
-                detail=detail,
-            )
-            .order_by(Task.id.desc())
-            .first()
-        )
     metadata = (
         {"listening_section_number": section_number}
         if section_number
@@ -1498,6 +1397,8 @@ def _upsert_listening_self_task(
     )
     if not task:
         task = Task(
+            practice_student_id=profile.id,
+            homework_role="self",
             student_name=profile.full_name,
             date=today,
             category="雅思-听力-整套",
@@ -1532,10 +1433,10 @@ def _upsert_listening_jijing_self_task(
     safe_id: str,
     duration_seconds: int,
 ) -> Task | None:
-    profile = _current_practice_student_profile()
+    profile = practice_access.account_profile()
     if not profile:
         return None
-    today = date.today().isoformat()
+    today = beijing_today().isoformat()
     detail_parts = [
         str(part.get("in_book") or "").strip(),
         str(part.get("test_name") or "").strip(),
@@ -1544,7 +1445,7 @@ def _upsert_listening_jijing_self_task(
     detail = " ".join(item for item in detail_parts if item) or safe_id
     task = (
         Task.query.filter(
-            Task.student_name == profile.full_name,
+            practice_access.owner_filter(profile),
             Task.date == today,
             Task.listening_resource_type == LISTENING_RESOURCE_JIJING,
             Task.listening_exercise_id == safe_id,
@@ -1557,6 +1458,7 @@ def _upsert_listening_jijing_self_task(
             student_name=profile.full_name,
             date=today,
             category="雅思-听力-机经",
+            practice_student_id=profile.id,
             detail=detail,
             status="progress",
             note="网页端自主听力机经练习",
@@ -2051,6 +1953,22 @@ db.init_app(app)
 init_api(app)
 app.register_blueprint(toefl_bp)
 app.context_processor(inject_practice_navigation_defaults)
+from services import practice_feedback, practice_materials, practice_versions
+
+app.extensions["practice_loaders"] = {
+    "reading": _load_reading_test_payload,
+    "listening": _load_listening_test_payload,
+    "audio": derive_listening_payload,
+}
+app.after_request(practice_feedback.receipt)
+
+from api import study_desk
+
+app.register_blueprint(study_desk.desk)
+app.extensions["practice_catalog"] = {"reading": _reading_test_catalog, "listening": _listening_test_catalog}
+app.before_request(practice_materials.protect)
+app.after_request(practice_materials.private)
+app.before_request(practice_access.check_page)
 
 
 UPLOAD_ROOT = Path(app.config.get("UPLOAD_FOLDER", Path(app.root_path) / "uploads"))
@@ -2067,6 +1985,10 @@ def _add_cache_headers(response):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
+    if request.path.startswith("/api/practice/") or request.endpoint in {
+        "api_reading_test_submission", "api_listening_test_submission", "api_student_practices_today"
+    }:
+        response.headers["Cache-Control"] = "private, no-store"
     # 安卓微信的 MediaPlayer 只认首次 200 响应里的 Accept-Ranges 来判断能否 seek；
     # werkzeug 仅在 206 响应带该头，缺了它精听单句 seek 会退化成从头播放整段。
     if (
@@ -2108,6 +2030,7 @@ def ensure_legacy_schema() -> None:
 
     inspector = inspect(db.engine)
     tables = set(inspector.get_table_names())
+    practice_versions.upgrade(inspector, tables)
 
     if "task" in tables:
         columns = {col["name"] for col in inspector.get_columns("task")}
@@ -2130,6 +2053,7 @@ def ensure_legacy_schema() -> None:
             "feedback_audio": "VARCHAR(200)",
             "feedback_image": "VARCHAR(200)",
             "plan_item_id": "INTEGER",
+            "practice_student_id": "INTEGER",
             "listening_resource_type": "VARCHAR(32) DEFAULT 'intensive'",
             "listening_exercise_id": "VARCHAR(120)",
             "listening_access_token": "VARCHAR(64)",
@@ -2442,6 +2366,8 @@ def ensure_legacy_schema() -> None:
         )
     try:
         PracticeSubmissionAttempt.__table__.create(bind=db.engine, checkfirst=True)
+        ClassroomGrant.__table__.create(bind=db.engine, checkfirst=True)
+        PracticeRound.__table__.create(bind=db.engine, checkfirst=True)
     except Exception as exc:  # pragma: no cover
         current_app.logger.warning(
             "Failed to ensure practice_submission_attempt table exists: %s", exc
@@ -2517,31 +2443,38 @@ def login():
         password = request.form.get("password", "")
         user = User.query.filter_by(username=username).first()
         if user and user.is_active and user.check_password(password):
+            session.pop("practice_student_name", None)
+            practice_materials.close_room()
+            practice_materials.clear_exam_scope()
             login_user(user)
-            return redirect(next_url or url_for("index"))
+            response = redirect(next_url or url_for("index"))
+            response.delete_cookie(CLASSROOM_COOKIE_NAME)
+            return response
         flash("用户名或密码不正确，或账号已被停用。")
     return render_template("login.html", next_url=next_url)
 
 
 # 登出路由
 @app.route("/logout")
-@login_required
 def logout():
     logout_user()
-    return redirect(url_for("login"))
+    session.pop("practice_student_name", None)
+    practice_materials.close_room()
+    practice_materials.clear_exam_scope()
+    response = redirect(url_for("login"))
+    response.delete_cookie(CLASSROOM_COOKIE_NAME)
+    return response
 
 
 # ---- 课堂模式门禁 ----
 CLASSROOM_COOKIE_NAME = "classroom_unlocked"
-CLASSROOM_COOKIE_MAX_AGE = 60 * 60 * 24 * 180  # 半年
 
 
 def _classroom_unlocked() -> bool:
-    if not has_request_context():
-        return False
-    if request.cookies.get(CLASSROOM_COOKIE_NAME) == "1":
-        return True
-    return bool(session.get("classroom_unlocked"))
+    return practice_materials.room_active()
+
+
+app.config["PRACTICE_CLASSROOM_CHECK"] = _classroom_unlocked
 
 
 @app.route("/classroom", methods=["GET", "POST"])
@@ -2559,15 +2492,12 @@ def classroom_gate():
     if request.method == "POST":
         code = (request.form.get("passcode") or "").strip()
         if expected and code == expected:
-            session["classroom_unlocked"] = True
+            session.pop("practice_student_name", None)
+            logout_user()
+            practice_materials.clear_exam_scope()
+            practice_materials.open_room()
             resp = redirect(next_url)
-            resp.set_cookie(
-                CLASSROOM_COOKIE_NAME,
-                "1",
-                max_age=CLASSROOM_COOKIE_MAX_AGE,
-                httponly=True,
-                samesite="Lax",
-            )
+            resp.delete_cookie(CLASSROOM_COOKIE_NAME)
             return resp
         error = "口令不正确"
     return render_template("classroom_gate.html", error=error, next_url=next_url)
@@ -2957,7 +2887,7 @@ def teacher_plans():
 @login_required
 @role_required(User.ROLE_STUDENT)
 def student_today():
-    profile = current_user.student_profile
+    profile = practice_access.account_profile()
     if not profile or profile.is_deleted:
         flash("未找到对应的学生信息，请联系老师。")
         return redirect(url_for("logout"))
@@ -2988,7 +2918,7 @@ def student_today():
 
     # 精听任务 (legacy Task with listening_exercise_id)
     listening_tasks = Task.query.filter(
-        Task.student_name == profile.full_name,
+        practice_access.owner_filter(profile),
         Task.date == today.isoformat(),
         Task.listening_exercise_id.isnot(None),
     ).all()
@@ -3055,8 +2985,7 @@ def _load_plan_item_for_student(item_id: int) -> PlanItem:
         .filter(PlanItem.id == item_id, PlanItem.is_deleted.is_(False))
         .first_or_404()
     )
-    profile = current_user.student_profile
-    if not profile or profile.is_deleted or item.plan.student_id != profile.id:
+    if not practice_access.owns_item(item, practice_access.account_profile()):
         raise PermissionError("forbidden_student_item")
     return item
 
@@ -4164,7 +4093,14 @@ def tasks_page():
                 grading_mode=grading_mode,
                 writing_snapshot=writing_snapshot,
             )
+            paper_student = None
+            if reading_test_id or (listening_exercise_id and listening_resource_type == LISTENING_RESOURCE_CAMBRIDGE_TEST):
+                paper_student = practice_access.unique_profile(student)
+                if not paper_student and StudentProfile.query.filter_by(full_name=student).first():
+                    db.session.rollback()
+                    return practice_access.deny("student_identity_ambiguous", 409)
             plan_item = _create_plan_item_shadow_for_task(
+                profile=paper_student,
                 student_name=student,
                 date_value=d,
                 category=category,
@@ -4180,6 +4116,7 @@ def tasks_page():
             )
 
             t = Task(
+                practice_student_id=paper_student.id if paper_student else None,
                 date=d,
                 student_name=student,
                 category=category,
@@ -4821,6 +4758,10 @@ def api_task_edit(tid):
     data = request.get_json(silent=True) or {}
     if blocked := reading_study_change_guard(t, data):
         return blocked
+    if blocked := practice_access.reassign(
+        t, (data.get("student_name") or "").strip(), _ensure_study_plan_for_task
+    ):
+        return blocked
     # 允许的状态
     allowed_status = {"pending", "progress", "submitted", "done"}
 
@@ -5110,8 +5051,7 @@ def api_session_start():
     task_id = payload.get("task_id")
     if task_id and getattr(current_user, "role", None) == User.ROLE_STUDENT:
         task = Task.query.get(task_id)
-        profile = current_user.student_profile
-        if not task or not profile or task.student_name != profile.full_name:
+        if not practice_access.owns(task, practice_access.account_profile()):
             return jsonify({"ok": False, "error": "forbidden"}), 403
         blocked = _student_task_gate_response(task)
         if blocked:
@@ -5149,8 +5089,7 @@ def api_session_stop(sid):
     task = None
     if sess.task_id and getattr(current_user, "role", None) == User.ROLE_STUDENT:
         task = Task.query.get(sess.task_id)
-        profile = current_user.student_profile
-        if not task or not profile or task.student_name != profile.full_name:
+        if not practice_access.owns(task, practice_access.account_profile()):
             return jsonify({"ok": False, "error": "forbidden"}), 403
 
     if not sess.ended_at:
@@ -7452,7 +7391,7 @@ def _reading_practice_status_map(profile: StudentProfile | None) -> dict[str, di
         return {}
     rows = (
         Task.query.filter(
-            Task.student_name == profile.full_name,
+            practice_access.owner_filter(profile),
             Task.reading_test_id.isnot(None),
         )
         .options(joinedload(Task.reading_test_submission))
@@ -7487,7 +7426,7 @@ def _listening_practice_status_map(profile: StudentProfile | None) -> dict[str, 
         return {}
     rows = (
         Task.query.filter(
-            Task.student_name == profile.full_name,
+            practice_access.owner_filter(profile),
             Task.listening_exercise_id.isnot(None),
             Task.listening_resource_type == LISTENING_RESOURCE_CAMBRIDGE_TEST,
         )
@@ -7523,7 +7462,7 @@ def _listening_jijing_status_map(profile: StudentProfile | None) -> dict[str, di
         return {}
     rows = (
         Task.query.filter(
-            Task.student_name == profile.full_name,
+            practice_access.owner_filter(profile),
             Task.listening_exercise_id.isnot(None),
             Task.listening_resource_type == LISTENING_RESOURCE_JIJING,
         )
@@ -7578,6 +7517,10 @@ def _apply_listening_jijing_statuses(books: list[dict], statuses: dict[str, dict
 @app.route("/practice")
 def practice_library():
     """Unified entrance for practice and mock tests."""
+    if study_desk.enabled():
+        return study_desk.page()
+    if not _practice_staff_mode() and not practice_access.account_profile():
+        return render_template("practice/access.html")
     return render_template(
         "practice/index.html",
         summary=_practice_library_summary(),
@@ -7596,7 +7539,7 @@ def exams_library():
 @app.route("/practices")
 @app.route("/listening")
 def listening_index():
-    """列出所有可用的精听练习（学生通过姓名验证访问）。
+    """列出当前账号或课堂可用的精听练习。
 
     `/practices` 是主入口（url_for 默认生成）；`/listening` 保留为兼容别名，
     避免分享给学生的旧链接断掉。
@@ -7675,7 +7618,7 @@ def listening_jijing_part(part_id):
     part = normalize_practice_tables(json.loads(raw_part))
     return render_template(
         "listening/jijing_part.html",
-        part=part,
+        part=practice_materials.jijing(part),
         practice_source="listening_jijing",
         practice_source_ref=safe_id,
         **listening_intensive_context(app, part_id, raw_part, classroom=_classroom_unlocked()),
@@ -7717,7 +7660,7 @@ def api_listening_jijing_submission(part_id):
         return jsonify({"ok": True, "submission": None})
     tasks = (
         Task.query.filter(
-            Task.student_name == profile.full_name,
+            practice_access.owner_filter(profile),
             Task.listening_resource_type == LISTENING_RESOURCE_JIJING,
             Task.listening_exercise_id == safe_id,
         )
@@ -7872,10 +7815,12 @@ def api_listening_jijing_submit(part_id):
 @app.route("/listening/tests")
 def listening_test_index():
     """剑桥雅思听力整套练习列表。"""
+    if study_desk.enabled():
+        return study_desk.page("listening")
     books = _listening_test_catalog()
     _apply_test_statuses(
         books,
-        _listening_practice_status_map(_current_practice_student_profile()),
+        _listening_practice_status_map(practice_access.account_profile()),
     )
     summarize_book_progress(books)
     continue_target = pick_continue_target(books)
@@ -7905,7 +7850,7 @@ def listening_test_practice(test_id):
     test = derive_listening_payload(test, static_root=Path(app.static_folder), audio_root=_listening_root())
     return render_template(
         "listening/test_practice.html",
-        test=test,
+        test=practice_materials.paper(test, "listening"),
         practice_context=practice_context,
         practice_source="listening_test",
         practice_source_ref=_safe_id,
@@ -7918,17 +7863,19 @@ def api_listening_test_practice(test_id):
     data, _test_path, _safe_id = _load_listening_test_payload(test_id)
     if not data:
         return jsonify({"error": "听力 Test 不存在"}), 404
-    return jsonify(derive_listening_payload(data, static_root=Path(app.static_folder), audio_root=_listening_root()))
+    return jsonify(practice_materials.paper(derive_listening_payload(data, static_root=Path(app.static_folder), audio_root=_listening_root()), "listening"))
 
 
 @app.route("/reading/tests")
 def reading_test_index():
     """剑桥雅思阅读整套练习列表。"""
+    if study_desk.enabled():
+        return study_desk.page("reading")
     books = _reading_test_catalog()
     decorate_reading_books(books)
     _apply_test_statuses(
         books,
-        _reading_practice_status_map(_current_practice_student_profile()),
+        _reading_practice_status_map(practice_access.account_profile()),
     )
     summarize_book_progress(books)
     continue_target = pick_continue_target(books)
@@ -7950,7 +7897,7 @@ def reading_jijing_index():
     decorate_reading_books(books, series="jijing", label_prefix="机经")
     _apply_test_statuses(
         books,
-        _reading_practice_status_map(_current_practice_student_profile()),
+        _reading_practice_status_map(practice_access.account_profile()),
     )
     summarize_book_progress(books)
     test_count = sum(len(book.get("tests") or []) for book in books)
@@ -7981,7 +7928,7 @@ def reading_test_practice(test_id):
     )
     return render_template(
         "reading/test_practice.html",
-        test=test,
+        test=practice_materials.paper(test, "reading"),
         practice_context=practice_context,
         practice_source="reading_test",
         practice_source_ref=_safe_id,
@@ -7996,7 +7943,7 @@ def reading_jijing_practice(test_id):
         return "阅读机经不存在", 404
     return render_template(
         "reading/test_practice.html",
-        test=test,
+        test=practice_materials.paper(test, "reading"),
         practice_source="reading_jijing",
         practice_source_ref=_safe_id,
     )
@@ -8008,29 +7955,25 @@ def api_reading_test_practice(test_id):
     data, _test_path, _safe_id = _load_reading_test_payload(test_id)
     if not data:
         return jsonify({"error": "阅读 Test 不存在"}), 404
-    return jsonify(data)
+    return jsonify(practice_materials.paper(data, "reading"))
 
 
 @app.get("/api/reading/test/<test_id>/submission")
+@practice_access.with_native_identity
+@practice_rounds.lookup("reading")
 def api_reading_test_submission(test_id):
     """返回当前登录学生今天对该阅读 Test 的提交结果。"""
     data, _test_path, safe_id = _load_reading_test_payload(test_id)
     if not data:
         return jsonify({"ok": False, "error": "test_not_found"}), 404
-    task_id = request.args.get("task_id", type=int)
-    token = (request.args.get("token") or "").strip()
-    if task_id and token:
-        task = Task.query.get(task_id)
-        if not task or secure_filename(task.reading_test_id or "") != safe_id:
-            return jsonify({"ok": False, "error": "task_not_found"}), 404
-        if not task.reading_access_token or not secrets.compare_digest(task.reading_access_token, token):
-            return jsonify({"ok": False, "error": "invalid_token"}), 403
+    task, error = practice_access.assigned_task("reading", safe_id, request.args)
+    if error:
+        return error
+    if task:
         access = task_date_access(
             task,
             allow_completed_today=_task_allows_same_day_attempt_retry(task),
         )
-        if access.state == "today" and _refresh_reading_test_submission_grade(task, data, safe_id):
-            db.session.commit()
         return jsonify({
             "ok": True,
             "task": {
@@ -8043,16 +7986,14 @@ def api_reading_test_submission(test_id):
             },
             "submission": _serialize_reading_test_submission(task.reading_test_submission),
         })
-    profile = _current_practice_student_profile()
+    profile = practice_access.account_profile()
     if not profile:
         return jsonify({"ok": True, "submission": None})
-    requested_passage_number = request.args.get("passage")
-    try:
-        passage_number = int(requested_passage_number) if requested_passage_number not in (None, "") else None
-    except (TypeError, ValueError):
-        passage_number = None
+    passage_number = request.args.get("passage", type=int)
+    if "passage" in request.args and not practice_access.valid_scope(passage_number, "reading"):
+        return practice_access.deny("invalid_scope", 400)
     query = Task.query.filter(
-        Task.student_name == profile.full_name,
+        practice_access.owner_filter(profile),
         Task.reading_test_id == safe_id,
     )
     if passage_number:
@@ -8066,8 +8007,6 @@ def api_reading_test_submission(test_id):
         task,
         allow_completed_today=_task_allows_same_day_attempt_retry(task),
     )
-    if access.state == "today" and _refresh_reading_test_submission_grade(task, data, safe_id):
-        db.session.commit()
     return jsonify({
         "ok": True,
         "task": {
@@ -8083,6 +8022,7 @@ def api_reading_test_submission(test_id):
 
 
 @app.post("/api/reading/test/<test_id>/submit")
+@practice_rounds.submission("reading")
 def api_reading_test_submit(test_id):
     """提交剑雅阅读整套 Test 答案并回写任务/报告。"""
     payload, _test_path, safe_id = _load_reading_test_payload(test_id)
@@ -8096,58 +8036,21 @@ def api_reading_test_submit(test_id):
         duration_seconds = max(0, int(data.get("duration_seconds") or 0))
     except (TypeError, ValueError):
         duration_seconds = 0
-    requested_passage_number = data.get("passage_number") or request.args.get("passage")
-    try:
-        passage_number = int(requested_passage_number) if requested_passage_number not in (None, "") else None
-    except (TypeError, ValueError):
-        passage_number = None
-
-    task = None
-    task_id = data.get("task_id") or request.args.get("task_id")
-    token = (data.get("token") or request.args.get("token") or "").strip()
-    if task_id:
-        try:
-            task_id = int(task_id)
-        except (TypeError, ValueError):
-            return jsonify({"ok": False, "error": "invalid_task_id"}), 400
-        task = Task.query.get(task_id)
-        if not task:
-            return jsonify({"ok": False, "error": "task_not_found"}), 404
-        if token:
-            if secure_filename(task.reading_test_id or "") != safe_id:
-                return jsonify({"ok": False, "error": "task_not_found"}), 404
-            if not task.reading_access_token or not secrets.compare_digest(task.reading_access_token, token):
-                return jsonify({"ok": False, "error": "invalid_token"}), 403
-        else:
-            profile = _current_student_profile()
-            allowed = (
-                getattr(current_user, "is_authenticated", False)
-                and (
-                    current_user.role in (User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT)
-                    or (profile and task.student_name == profile.full_name)
-                )
-            )
-            if not allowed:
-                return jsonify({"ok": False, "error": "forbidden"}), 403
-            if task.reading_test_id and secure_filename(task.reading_test_id or "") != safe_id:
-                return jsonify({"ok": False, "error": "task_not_found"}), 404
-        blocked = _student_task_gate_response(
-            task,
-            allow_completed_today=_task_allows_same_day_attempt_retry(task),
-        )
+    passage_number = g.paper_scope
+    task = g.paper_task
+    if task:
+        blocked = _student_task_gate_response(task, allow_completed_today=_task_allows_same_day_attempt_retry(task))
         if blocked:
             return blocked
-        if task.reading_passage_number:
-            passage_number = int(task.reading_passage_number)
     else:
-        task = _upsert_reading_self_task(
-            payload,
-            duration_seconds,
-            passage_number=passage_number,
-            safe_id=safe_id,
-        )
+        task = _upsert_reading_self_task(payload, duration_seconds, passage_number=passage_number, safe_id=safe_id)
+    rejected = practice_rounds.bind_task(task, "reading", payload, passage_number)
+    if rejected:
+        return rejected
 
     grade = _grade_reading_test_answers(payload, answers, passage_number=passage_number)
+    if not grade.get("total"):
+        return practice_access.deny("invalid_scope", 400)
 
     if not task:
         return jsonify({"ok": True, "synced": False, "result": grade})
@@ -8186,12 +8089,12 @@ def api_reading_test_submit(test_id):
     submission.accuracy = grade["accuracy"]
     submission.ielts_score = grade["ielts_score"]
     submission.completion_rate = 100.0
-    submission.duration_seconds = max(int(submission.duration_seconds or 0), duration_seconds)
+    submission.duration_seconds = duration_seconds
     submission.answers_json = json.dumps(answers, ensure_ascii=False)
     submission.results_json = json.dumps(grade["results"], ensure_ascii=False)
     submission.wrong_numbers_json = json.dumps(grade["wrong_numbers"], ensure_ascii=False)
     submission.submitted_at = now
-    append_submission_attempt(
+    attempt = append_submission_attempt(
         submission,
         kind="reading",
         scope_number=task.reading_passage_number,
@@ -8214,9 +8117,10 @@ def api_reading_test_submit(test_id):
     )
     _sync_plan_item_from_task(task)
     _sync_reading_test_score_record(task, payload, grade)
-    db.session.commit()
+    practice_rounds.commit_submission(attempt)
 
     return jsonify({
+        "attempt_id": attempt.id,
         "ok": True,
         "synced": True,
         "newly_completed": newly_completed,
@@ -8237,25 +8141,26 @@ def api_reading_test_submit(test_id):
 
 
 @app.get("/api/listening/test/<test_id>/submission")
+@practice_access.with_native_identity
+@practice_rounds.lookup("listening")
 def api_listening_test_submission(test_id):
     """返回指定任务的整套 Test 已提交结果。"""
     data, _test_path, safe_id = _load_listening_test_payload(test_id)
     if not data:
         return jsonify({"ok": False, "error": "test_not_found"}), 404
-    task_id = request.args.get("task_id", type=int)
-    token = (request.args.get("token") or "").strip()
-    if not task_id or not token:
-        requested_section_number = request.args.get("section")
-        try:
-            section_number = int(requested_section_number) if requested_section_number not in (None, "") else None
-        except (TypeError, ValueError):
-            section_number = None
-        profile = _current_practice_student_profile()
+    task, error = practice_access.assigned_task("listening", safe_id, request.args)
+    if error:
+        return error
+    if not task:
+        section_number = request.args.get("section", type=int)
+        if "section" in request.args and not practice_access.valid_scope(section_number, "listening"):
+            return practice_access.deny("invalid_scope", 400)
+        profile = practice_access.account_profile()
         if not profile:
             return jsonify({"ok": True, "submission": None})
         candidates = (
             Task.query.filter(
-                Task.student_name == profile.full_name,
+                practice_access.owner_filter(profile),
                 Task.listening_exercise_id == safe_id,
                 Task.listening_resource_type == LISTENING_RESOURCE_CAMBRIDGE_TEST,
             )
@@ -8277,15 +8182,6 @@ def api_listening_test_submission(test_id):
             },
             "submission": _serialize_listening_test_submission(task.listening_test_submission),
         })
-    task = Task.query.get(task_id)
-    if (
-        not task
-        or _task_listening_resource_type(task) != LISTENING_RESOURCE_CAMBRIDGE_TEST
-        or secure_filename(task.listening_exercise_id or "") != safe_id
-    ):
-        return jsonify({"ok": False, "error": "task_not_found"}), 404
-    if not task.listening_access_token or not secrets.compare_digest(task.listening_access_token, token):
-        return jsonify({"ok": False, "error": "invalid_token"}), 403
     return jsonify({
         "ok": True,
         "task": {
@@ -8304,6 +8200,7 @@ def api_listening_test_submission(test_id):
 
 
 @app.post("/api/listening/test/<test_id>/submit")
+@practice_rounds.submission("listening")
 def api_listening_test_submit(test_id):
     """提交剑雅整套 Test 答案并回写任务/报告。"""
     payload, _test_path, safe_id = _load_listening_test_payload(test_id)
@@ -8312,66 +8209,25 @@ def api_listening_test_submit(test_id):
 
     data = request.get_json(silent=True) or {}
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
-    requested_section_number = data.get("section_number") or request.args.get("section")
-    try:
-        section_number = int(requested_section_number) if requested_section_number not in (None, "") else None
-    except (TypeError, ValueError):
-        section_number = None
-
-    task = None
-    task_id = data.get("task_id") or request.args.get("task_id")
-    token = (data.get("token") or request.args.get("token") or "").strip()
-    duration_seconds = 0
     try:
         duration_seconds = max(0, int(data.get("duration_seconds") or 0))
     except (TypeError, ValueError):
         duration_seconds = 0
-
-    if task_id:
-        try:
-            task_id = int(task_id)
-        except (TypeError, ValueError):
-            return jsonify({"ok": False, "error": "invalid_task_id"}), 400
-        if not token:
-            return jsonify({"ok": False, "error": "missing_token"}), 400
-        task = Task.query.get(task_id)
-        if (
-            not task
-            or _task_listening_resource_type(task) != LISTENING_RESOURCE_CAMBRIDGE_TEST
-            or secure_filename(task.listening_exercise_id or "") != safe_id
-        ):
-            return jsonify({"ok": False, "error": "task_not_found"}), 404
-        if not task.listening_access_token or not secrets.compare_digest(task.listening_access_token, token):
-            return jsonify({"ok": False, "error": "invalid_token"}), 403
-        try:
-            metadata = json.loads(task.question_ids or "{}") if task.question_ids else {}
-        except Exception:
-            metadata = {}
-        if not isinstance(metadata, dict):
-            metadata = {}
-        bound_section = metadata.get("listening_section_number")
-        if bound_section:
-            try:
-                section_number = int(bound_section)
-            except (TypeError, ValueError):
-                pass
-    else:
-        task = _upsert_listening_self_task(
-            payload,
-            safe_id,
-            duration_seconds,
-            section_number=section_number,
-        )
-
-    if task and task_id:
-        blocked = _student_task_gate_response(
-            task,
-            allow_completed_today=_task_allows_same_day_attempt_retry(task),
-        )
+    section_number = g.paper_scope
+    task = g.paper_task
+    if task:
+        blocked = _student_task_gate_response(task, allow_completed_today=_task_allows_same_day_attempt_retry(task))
         if blocked:
             return blocked
+    else:
+        task = _upsert_listening_self_task(payload, safe_id, duration_seconds, section_number=section_number)
+    rejected = practice_rounds.bind_task(task, "listening", payload, section_number)
+    if rejected:
+        return rejected
 
     grade = _grade_listening_test_answers(payload, answers, section_number=section_number)
+    if not grade.get("total"):
+        return practice_access.deny("invalid_scope", 400)
 
     if not task:
         return jsonify({"ok": True, "synced": False, "result": grade})
@@ -8408,12 +8264,12 @@ def api_listening_test_submit(test_id):
     submission.accuracy = grade["accuracy"]
     submission.ielts_score = grade["ielts_score"]
     submission.completion_rate = 100.0
-    submission.duration_seconds = max(int(submission.duration_seconds or 0), duration_seconds)
+    submission.duration_seconds = duration_seconds
     submission.answers_json = json.dumps(answers, ensure_ascii=False)
     submission.results_json = json.dumps(grade["results"], ensure_ascii=False)
     submission.wrong_numbers_json = json.dumps(grade["wrong_numbers"], ensure_ascii=False)
     submission.submitted_at = now
-    append_submission_attempt(
+    attempt = append_submission_attempt(
         submission,
         kind="listening",
         scope_number=section_number,
@@ -8437,9 +8293,10 @@ def api_listening_test_submit(test_id):
     _sync_plan_item_from_task(task)
 
     _sync_listening_test_score_record(task, payload, grade)
-    db.session.commit()
+    practice_rounds.commit_submission(attempt)
 
     return jsonify({
+        "attempt_id": attempt.id,
         "ok": True,
         "synced": True,
         "result": grade,
@@ -8809,7 +8666,7 @@ def mock_exam_listening(exam_id, token):
 
     return render_template(
         "listening/test_practice.html",
-        test=_build_simulation_payload(test, "listening"),
+        test=practice_materials.mock_assets(_build_simulation_payload(test, "listening"), sess),
         exam_context=_exam_section_context(exam, sess, MockExamSession.SECTION_LISTENING),
     )
 
@@ -8851,7 +8708,7 @@ def mock_exam_reading(exam_id, token):
 
     return render_template(
         "reading/test_practice.html",
-        test=_build_simulation_payload(test, "reading"),
+        test=practice_materials.mock_assets(_build_simulation_payload(test, "reading"), sess),
         exam_context=_exam_section_context(exam, sess, MockExamSession.SECTION_READING),
     )
 
@@ -8881,7 +8738,7 @@ def mock_exam_writing(exam_id, token):
 
     return render_template(
         "exam/writing.html",
-        test=test,
+        test=practice_materials.mock_assets(test, sess),
         exam=exam,
         session=sess,
         exam_context=_exam_section_context(exam, sess, MockExamSession.SECTION_WRITING),
@@ -9083,7 +8940,7 @@ def mock_exam_result(exam_id, token):
         reading_wrong=_wrong(sess.reading_wrong_numbers_json),
         overall_band=overall_band,
         has_writing=bool(exam.writing_test_id),
-        writing_test=writing_test,
+        writing_test=practice_materials.mock_assets(writing_test, sess) if writing_test else None,
     )
 
 
@@ -9093,7 +8950,9 @@ def listening_player(exercise_id):
     payload, _json_path, safe_id = _load_listening_meta(exercise_id)
     if payload is None:
         return "精听练习不存在", 404
-    return render_template("listening/player.html", exercise_id=safe_id)
+    profile = _current_practice_student_profile()
+    progress_owner = practice_access.owner_key() or (profile.full_name if profile else "")
+    return render_template("listening/player.html", exercise_id=safe_id, progress_owner=progress_owner)
 
 
 @app.post("/api/listening/<exercise_id>/delete")
@@ -9138,13 +8997,16 @@ def api_listening_verify():
     name = (data.get("name") or "").strip()
     if not name:
         return jsonify({"ok": False, "error": "missing_name"}), 400
-    profile = StudentProfile.query.filter_by(full_name=name, is_deleted=False).first()
+    if not practice_access.can_use_name():
+        return practice_access.deny("account_session")
+    profile = practice_access.unique_profile(name)
     if not profile:
+        session.pop("practice_student_name", None)
         return jsonify({"ok": False, "error": "student_not_found"}), 404
     session["practice_student_name"] = profile.full_name
     today_iso = beijing_today().isoformat()
     task_count = Task.query.filter(
-        Task.student_name == profile.full_name,
+        practice_access.visible_tasks(profile),
         Task.date == today_iso,
         or_(
             Task.listening_exercise_id.isnot(None),
@@ -9176,6 +9038,7 @@ def api_practice_identity():
     return jsonify({
         "ok": True,
         "verified": True,
+        "owner_key": practice_access.owner_key(),
         "name": profile.full_name,
     })
 
@@ -9185,10 +9048,7 @@ def api_practice_me():
     """Return whether the current web session belongs to a student account."""
     return jsonify({
         "ok": True,
-        "is_student": bool(
-            current_user.is_authenticated
-            and current_user.role == User.ROLE_STUDENT
-        ),
+        "is_student": bool(practice_access.account_profile()),
     })
 
 
@@ -9445,7 +9305,7 @@ def api_practice_tasks():
             "groups": {"assistant": [], "teacher": []},
         })
 
-    profile = _current_practice_student_profile()
+    profile = practice_access.account_profile()
     if not profile:
         return jsonify({"ok": False, "error": "not_verified"}), 401
 
@@ -9457,7 +9317,7 @@ def api_practice_tasks():
 
     rows = (
         Task.query.filter(
-            Task.student_name == profile.full_name,
+            practice_access.visible_tasks(profile),
             or_(
                 Task.listening_exercise_id.isnot(None),
                 Task.reading_test_id.isnot(None),
@@ -9533,18 +9393,13 @@ def api_practice_tasks():
 
 @app.route("/api/student/practices/today")
 def api_student_practices_today():
-    """返回当前会话学生今天的练习任务（仅读自 session 写入的姓名）。"""
-    name = (session.get("practice_student_name") or "").strip()
-    if not name:
-        return jsonify({"ok": False, "error": "not_verified"}), 401
-    profile = StudentProfile.query.filter_by(full_name=name).first()
+    profile = practice_access.account_profile()
     if not profile:
-        session.pop("practice_student_name", None)
-        return jsonify({"ok": False, "error": "student_not_found"}), 404
+        return practice_access.deny("not_verified",401)
     today_iso = beijing_today().isoformat()
     tasks = (
         Task.query.filter(
-            Task.student_name == profile.full_name,
+            practice_access.visible_tasks(profile),
             Task.date == today_iso,
             or_(
                 Task.listening_exercise_id.isnot(None),
@@ -9937,7 +9792,7 @@ def api_student_listening_task(task_id):
         return jsonify({"ok": False, "error": "missing_token"}), 400
 
     task = Task.query.get(task_id)
-    if not task or not task.listening_exercise_id:
+    if not task or not task.listening_exercise_id or practice_access.is_paper(task):
         return jsonify({"ok": False, "error": "task_not_found"}), 404
     if not task.listening_access_token or not secrets.compare_digest(task.listening_access_token, access_token):
         return jsonify({"ok": False, "error": "invalid_token"}), 403
@@ -10005,7 +9860,7 @@ def api_student_listening_task(task_id):
             "listening_training_mode": task_training_mode(task),
             "listening_training_policy": training_policy,
         },
-        "exercise": task_exercise_data,
+        "exercise": practice_materials.native_media(task_exercise_data, task),
         "progress": progress,
         "repeat_progress": repeat_progress,
         "repeat_summary": repeat_summary,
@@ -10021,7 +9876,7 @@ def api_student_listening_submit_segment(task_id, segment_index):
         return jsonify({"ok": False, "error": "missing_token"}), 400
 
     task = Task.query.get(task_id)
-    if not task or not task.listening_exercise_id:
+    if not task or not task.listening_exercise_id or practice_access.is_paper(task):
         return jsonify({"ok": False, "error": "task_not_found"}), 404
     if not task.listening_access_token or not secrets.compare_digest(task.listening_access_token, access_token):
         return jsonify({"ok": False, "error": "invalid_token"}), 403
@@ -10160,7 +10015,7 @@ def api_student_listening_repeat_segment(task_id, segment_index):
         return jsonify({"ok": False, "error": "missing_token"}), 400
 
     task = Task.query.get(task_id)
-    if not task or not task.listening_exercise_id:
+    if not task or not task.listening_exercise_id or practice_access.is_paper(task):
         return jsonify({"ok": False, "error": "task_not_found"}), 404
     if not task.listening_access_token or not secrets.compare_digest(task.listening_access_token, access_token):
         return jsonify({"ok": False, "error": "invalid_token"}), 403

@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from tests import practice_material_fixture as material
 from app import app
 from models import StudentProfile, User, db
 from tests.test_practice_center_batch1 import Elements
@@ -61,6 +62,7 @@ class PracticeNavigationBatch2Test(unittest.TestCase):
 
     def setUp(self):
         self.client = app.test_client()
+        material.classic(self)
 
     def account(self, user_id):
         with self.client.session_transaction() as session:
@@ -102,54 +104,55 @@ class PracticeNavigationBatch2Test(unittest.TestCase):
 
     def test_guest_center_has_one_brand_and_no_self_back(self):
         html = self.page("/practice")
-        header = self.shared_header(html, back=False)
-        self.assertIn("未确认身份", header)
+        self.assertIn('href="/login?next=/practice"', html)
+        self.assertEqual(html.count('sagepath-mark.png'), 1)
         self.assertIn("<title>练习中心 · Sage Path</title>", html)
         self.assertEqual(re.findall(r'<h1[^>]*>(.*?)</h1>', html), ["练习中心"])
-        self.assertIn('id="practiceIdentityForm"', html)
-        self.assertIn('id="practiceAssignedTasks"', html)
+        self.assertNotIn('id="practiceIdentityForm"', html)
+        self.assertNotIn('id="practiceAssignedTasks"', html)
         self.assertFalse(Elements(html).with_class("practice-suite-preview"))
 
-    def test_verified_name_survives_catalog_render_and_navigation_defaults(self):
+    def denied(self):
+        for path in ("/practice", "/listening/tests", "/reading/tests", "/practices"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200 if path == "/practice" else 403)
+                html = response.get_data(as_text=True)
+                self.assertIn("账号登录", html)
+                self.assertNotIn(self.parent_name, html)
+                self.assertNotIn("学生：", html)
+                self.assertNotIn(self.student_name, html)
+                self.assertNotIn("practiceAssignedTasks", html)
+
+    def test_name_alone_does_not_grant_access(self):
         self.verified()
+        self.denied()
+        self.account(self.student_id)
         html = self.page("/reading/tests")
         header = self.shared_header(html)
         self.assertIn("学生：" + self.student_name, header)
-        self.assertIn('"identity_mode": "verified_student"', html)
-        self.assertEqual(
-            Elements(header).with_attr("data-practice-module-exit")[0]["href"],
-            "/login",
-        )
+        self.assertIn('"identity_mode": "student_account"', html)
+        self.assertEqual(Elements(header).with_attr("data-practice-module-exit")[0]["href"], "/student/today")
 
     def test_parent_without_verified_student_never_appears_as_student_identity(self):
         self.account(self.parent_id)
-        for path in ("/practice", "/listening/tests", "/reading/tests", "/practices"):
-            with self.subTest(path=path):
-                html = self.page(path)
-                header = self.shared_header(html, back=path != "/practice")
-                self.assertIn("未确认身份", header)
-                self.assertNotIn(self.parent_name, header)
-                self.assertNotIn("学生：", header)
-                self.assertIn('"identity_mode": "guest"', html)
+        self.denied()
 
-    def test_parent_verified_session_displays_child_instead_of_parent_account(self):
+    def test_parent_stale_name_cannot_restore_student_identity(self):
         self.account(self.parent_id)
         self.verified()
-        for path in ("/practice", "/listening/tests", "/reading/tests", "/practices"):
-            with self.subTest(path=path):
-                html = self.page(path)
-                header = self.shared_header(html, back=path != "/practice")
-                self.assertIn("学生：" + self.student_name, header)
-                self.assertNotIn(self.parent_name, header)
-                self.assertIn('"identity_mode": "verified_student"', html)
+        self.denied()
 
     def test_classroom_keeps_browsing_and_hides_student_gate_and_management(self):
         with self.client.session_transaction() as session:
             session["classroom_unlocked"] = True
+        self.denied()
+        material.classroom(self)
         html = self.page("/practices")
         header = self.shared_header(html)
         self.assertIn("课堂模式", header)
         self.assertIn("退出课堂刷题", header)
+        self.assertEqual(Elements(header).with_attr("data-practice-module-exit")[0]["href"], "/logout")
         self.assertIn("员工登录", header)
         self.assertNotIn('id="loginGate"', html)
         self.assertFalse(Elements(html).with_class("js-delete-exercise"))
@@ -197,7 +200,7 @@ class PracticeNavigationBatch2Test(unittest.TestCase):
         self.assertTrue(elements.with_class("action-assign"))
 
     def test_all_workbench_catalogs_have_one_back_brand_and_page_h1(self):
-        self.verified()
+        self.account(self.student_id)
         for path, title in (
             ("/listening/tests", "剑雅听力"),
             ("/reading/tests", "剑雅阅读"),
@@ -215,6 +218,7 @@ class PracticeNavigationBatch2Test(unittest.TestCase):
                 self.assertRegex(html, r'<title>[^<]+ · Sage Path</title>')
 
     def test_empty_catalogs_still_have_page_titles_and_one_return(self):
+        self.account(self.student_id)
         for path, loader, title in (
             ("/listening/tests", "app._listening_test_catalog", "剑雅听力"),
             ("/reading/tests", "app._reading_test_catalog", "剑雅阅读"),
@@ -233,6 +237,7 @@ class PracticeNavigationBatch2Test(unittest.TestCase):
         self.assertFalse(Elements(html).with_attr("data-book-panel"))
 
     def test_intensive_aliases_have_one_header_identity_gate_and_no_overview(self):
+        self.account(self.student_id)
         for path in ("/practices", "/listening"):
             with self.subTest(path=path):
                 html = self.page(path)

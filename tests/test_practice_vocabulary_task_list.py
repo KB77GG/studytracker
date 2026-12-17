@@ -63,10 +63,17 @@ class PracticeTaskListHistoricalBaselineTest(unittest.TestCase):
         )
 
     def _assert_current_matches_history(self, flag):
+        # Keep the pinned fixture and its hash unmodified. Replay its original
+        # account (user 1) with a Flask-Login session in the isolated subprocess.
+        script = FIXTURES / "practice_task_list_baseline.py"
+        capture = script.read_text().replace(
+            'session["practice_student_name"] = data["student_name"]', 'session["_user_id"] = "1"'
+        )
         result = subprocess.run(
             [
                 sys.executable,
-                str(FIXTURES / "practice_task_list_baseline.py"),
+                "-c",
+                capture.replace("from __future__ import annotations", f"__file__ = {str(script)!r}"),
                 "capture",
                 "--repo",
                 str(ROOT),
@@ -139,7 +146,7 @@ class PracticeVocabularyTaskListTest(unittest.TestCase):
         self.client = self.app.test_client()
         g.pop("_login_user", None)
         with self.client.session_transaction() as session:
-            session["practice_student_name"] = self.profile.full_name
+            session["_user_id"] = str(self.student.id)
 
     def user(self, name, role):
         user = User(username=name, role=role, password_hash="synthetic", is_active=True)
@@ -286,7 +293,32 @@ class PracticeVocabularyTaskListTest(unittest.TestCase):
         self.assertEqual(titles[tasks[1].id], "合成词书 · 第2词起")
         self.assertEqual(titles[tasks[-1].id], "词汇学习 · 第1–7词")
 
+    def test_account_preserves_complete_historical_payload_with_either_feature_flag(self):
+        fixture = json.loads((FIXTURES / "practice_task_list_a02.json").read_text())
+        expected = json.loads((FIXTURES / "practice_task_list_f81a5e4.json").read_text())["response"]
+        self.profile.full_name = fixture["student_name"]
+        for row in fixture["tasks"]:
+            values = {"student_name": self.profile.full_name, **row}
+            if "question_snapshot" in values:
+                values["question_ids"] = json.dumps(values.pop("question_snapshot"), ensure_ascii=False)
+            for key in ("submitted_at", "cancelled_at"):
+                if values.get(key):
+                    values[key] = datetime.fromisoformat(values[key])
+            db.session.add(Task(**values))
+        db.session.commit()
+        with self.client.session_transaction() as session:
+            session["_user_id"] = str(self.student.id)
+        for flag in (False, True):
+            with self.subTest(enabled=flag):
+                self.app.config["PRACTICE_VOCABULARY_WEB_ENABLED"] = flag
+                response = self.client.get("/api/practice/tasks").json
+                for group, rows in expected["groups"].items():
+                    self.assertEqual([r["id"] for r in response["groups"][group]], [r["id"] for r in rows])
+                self.assertEqual(response, expected)
+
     def test_mixed_legacy_fields_keep_old_task_kind_priority(self):
+        with self.client.session_transaction() as session:
+            session["_user_id"] = str(self.student.id)
         tasks = [
             self.task(listening_exercise_id="mixed-audio", listening_access_token="fixture-token"),
             self.task(reading_test_id="mixed-reading", reading_access_token="fixture-token"),

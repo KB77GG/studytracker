@@ -1,5 +1,6 @@
 import unittest
 
+from tests import practice_material_fixture as material
 from app import app
 
 
@@ -8,6 +9,7 @@ class PracticeNavigationRouteTest(unittest.TestCase):
         self.client = app.test_client()
 
     def test_public_catalogs_return_to_practice_without_staff_login_guard(self):
+        material.linked_student(self)
         for path in (
             "/listening/tests",
             "/reading/tests",
@@ -24,13 +26,16 @@ class PracticeNavigationRouteTest(unittest.TestCase):
 
     def test_practice_root_exposes_guest_and_verified_student_identity_modes(self):
         guest_html = self.client.get("/practice").get_data(as_text=True)
-        self.assertIn('data-practice-hub="root"', guest_html)
-        self.assertIn('"identity_mode": "guest"', guest_html)
+        self.assertIn('href="/login?next=/practice"', guest_html)
+        self.assertNotIn("practiceAssignedTasks", guest_html)
 
         with self.client.session_transaction() as browser_session:
             browser_session["practice_student_name"] = "Navigation Test Student"
+        self.assertEqual(self.client.get("/reading/tests").status_code, 403)
+        material.linked_student(self)
         student_html = self.client.get("/practice").get_data(as_text=True)
-        self.assertIn('"identity_mode": "verified_student"', student_html)
+        self.assertIn('data-practice-hub="root"', student_html)
+        self.assertIn('"identity_mode": "student_account"', student_html)
 
     def test_login_keeps_only_a_local_return_target(self):
         safe_html = self.client.get("/login?next=/student/today").get_data(as_text=True)

@@ -57,6 +57,7 @@ Page({
         this.setData({
             taskId,
             token,
+            roundId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
             startedAt: Date.now()
         })
         this.fetchCambridgeTask()
@@ -159,7 +160,46 @@ Page({
         return (app.globalData.baseUrl || '').replace(/\/api\/?$/, '')
     },
 
+    // Refresh only playback. Never reload the form or overwrite answers on a media error.
+    async renewAudio() {
+        const ctx = this.audioCtx
+        if (!ctx || this.renewing === ctx) return
+        if (this.refreshed === ctx) return this.audioError()
+        this.refreshed = ctx
+        this.renewing = ctx
+        const position = ctx.currentTime || this.lastAudioTime || 0
+        try {
+            const token = await this.ensureTaskToken()
+            if (!token) throw Error()
+            const result = await request(
+                `/miniprogram/student/listening/cambridge/${this.data.taskId}?token=${encodeURIComponent(token)}&render=rich_v2`,
+                { timeout: 90000 }
+            )
+            const section = result.ok && result.test && result.test.sections[this.data.activeSectionIndex]
+            const track = section && section.audio
+            const before = this.data.activeSection.audio
+            const base = this.data.audioBaseUrl.replace(/\/?$/, '/')
+            if (ctx !== this.audioCtx) return
+            if (!track || track.split('?')[0] !== before.split('?')[0]) throw Error()
+            ctx.startTime = position
+            ctx.src = base + track
+        } catch (_) {
+            if (ctx === this.audioCtx) this.audioError()
+        } finally {
+            if (this.renewing === ctx) this.renewing = null
+        }
+    },
+
+    audioError() {
+        wx.showModal({
+            title: '音频暂时无法播放',
+            content: '已尝试更新播放链接，当前页面的答案仍保留。请检查网络，提交前请勿关闭页面。若任务失效，请联系老师。',
+            showCancel: false
+        })
+    },
+
     initAudio() {
+        this.lastAudioTime = 0
         wx.setInnerAudioOption({
             obeyMuteSwitch: false,
             speakerOn: true
@@ -184,6 +224,7 @@ Page({
             this.setData({ audioPlaying: false })
         })
         this.audioCtx.onTimeUpdate(() => {
+            this.lastAudioTime = this.audioCtx.currentTime || 0
             const current = this.audioCtx.currentTime || 0
             const duration = this.audioCtx.duration || 0
             this.setData({
@@ -191,10 +232,11 @@ Page({
                 durationText: this.formatTime(duration)
             })
         })
-        this.audioCtx.onError((err) => {
-            console.error('cambridge audio error', err)
+        const player = this.audioCtx
+        player.onError(() => {
+            if (this.audioCtx !== player) return
             this.setData({ audioReady: false, audioPlaying: false })
-            wx.showToast({ title: '音频加载失败，可先答题', icon: 'none' })
+            this.renewAudio()
         })
     },
 
@@ -754,6 +796,10 @@ Page({
             const duration = Math.max(0, Math.round((Date.now() - this.data.startedAt) / 1000))
             const body = {
                 task_id: this.data.taskId,
+                round_id: this.data.roundId,
+                redo: this.data.retryingWrong,
+                base_attempt: this.data.baseAttempt,
+                base_task_id: this.data.taskId,
                 token: this.data.token,
                 answers: this.data.answers,
                 duration_seconds: duration
@@ -886,6 +932,8 @@ Page({
             resultMap: {},
             wrongKeys: [],
             retryingWrong: true,
+            baseAttempt: this.data.submission?.attempt_count,
+            roundId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
             startedAt: Date.now()
         }, () => {
             this.selectSection(targetIndex >= 0 ? targetIndex : this.data.activeSectionIndex, false)

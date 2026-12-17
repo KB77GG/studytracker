@@ -32,6 +32,7 @@ function runtime({ identity = 'guest', serverIdentity = { ok: true, verified: fa
   }
   node('identity').dataset = { practiceStaffMode: identity === 'staff' ? '1' : '0' };
   const window = {
+    location: { assign(url) { this.target = url; } },
     PRACTICE_NAVIGATION_DEFAULTS: { identity_mode: identity, module_exit_url: '/login' },
     addEventListener(name, callback) { windowListeners[name] = callback; },
   };
@@ -66,8 +67,9 @@ test('successful name confirmation hides form, updates navigation, and switch re
   assert.equal(env.window.PRACTICE_NAVIGATION_DEFAULTS.identityMode, 'verified_student');
   assert.equal(env.node('practiceIdentityForm').hidden, true);
   assert.equal(env.node('practiceIdentitySwitch').hidden, false);
-  assert.equal(env.localStorage.getItem('listening_student'), 'Synthetic Student');
+  assert.equal(env.localStorage.getItem('listening_student'), null);
   env.node('practiceIdentitySwitch').listeners.click();
+  assert.equal(env.window.location.target, '/logout');
   assert.equal(env.window.PRACTICE_NAVIGATION_DEFAULTS.identityMode, 'guest');
   assert.equal(env.window.PRACTICE_NAVIGATION_DEFAULTS.identity_mode, 'guest');
   assert.equal(env.node('practiceIdentityForm').hidden, false);
@@ -95,6 +97,7 @@ test('cached return refreshes assigned tasks only while the student is verified'
   await flush();
   assert.equal(taskRequests(), before + 1);
   env.node('practiceIdentitySwitch').listeners.click();
+  assert.equal(env.window.location.target, '/logout');
   env.windowListeners.pageshow({ persisted: true });
   await flush();
   assert.equal(taskRequests(), before + 1);

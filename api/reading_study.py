@@ -18,9 +18,7 @@ from flask import (
     redirect,
     render_template,
     request,
-    session,
 )
-from flask_login import current_user
 from jinja2 import TemplateNotFound
 from sqlalchemy.exc import IntegrityError
 
@@ -30,7 +28,6 @@ from models import (
     ReadingPassageAnalysis,
     StudentProfile,
     StudentSavedExpression,
-    User,
     db,
 )
 from services import reading_study_tasks as task_study
@@ -102,40 +99,8 @@ def _unavailable_study_redirect(test_id: str):
 
 
 def _current_student() -> StudentProfile | None:
-    """Resolve the practice student identity for Reading Study.
-
-    Thin re-implementation of app.py:_current_practice_student_profile
-    (app.py:~1470): a logged-in student account wins; otherwise the public
-    practice pages store a verified full name in session. Kept intentionally
-    small to avoid importing app.py at request time (would risk a circular
-    import / re-loading heavy app state). Keep the staff/classroom guard as well:
-    a teacher's stale name session must not write to a student's learning record.
-    """
-    user = current_user
-    if getattr(user, "is_authenticated", False) and (
-        getattr(user, "role", None) == User.ROLE_STUDENT
-    ):
-        profile = StudentProfile.query.filter_by(user_id=user.id, is_deleted=False).first()
-        if profile:
-            return profile
-        name = (
-            getattr(user, "display_name", None) or getattr(user, "username", None) or ""
-        ).strip()
-        if name:
-            profile = StudentProfile.query.filter_by(full_name=name, is_deleted=False).first()
-            if profile:
-                return profile
-    if (
-        getattr(user, "is_authenticated", False)
-        and getattr(user, "role", None) in {User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT}
-        or session.get("classroom_unlocked")
-        or request.cookies.get("classroom_unlocked") == "1"
-    ):
-        return None
-    name = (session.get("practice_student_name") or "").strip()
-    if not name:
-        return None
-    return StudentProfile.query.filter_by(full_name=name, is_deleted=False).first()
+    from services.practice_access import account_profile
+    return account_profile()
 
 
 def _expression_body() -> dict:

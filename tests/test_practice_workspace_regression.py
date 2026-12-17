@@ -5,12 +5,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests import practice_material_fixture as material
 from app import app
 
 
 class PracticeWorkspaceRegressionTest(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+        material.linked_student(self)
 
     def test_public_catalog_routes_are_unchanged(self):
         expected = {

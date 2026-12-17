@@ -1,0 +1,89 @@
+<section class="atlas" aria-label="升学航线交互地图" data-schools="{{ url_for('static', filename='brand/atlas/schools.json') }}">
+  <header>
+    <div class="heading"><h2>升学足迹</h2><p id="mapHint">英国与美国院校</p></div>
+    <div class="tools" hidden>
+      <button class="round" id="toggle" aria-label="暂停动画">{{ icon('pause') }}{{ icon('play') }}</button>
+      <button class="catalog" id="all" aria-haspopup="dialog">{{ icon('grid-2x2') }} 全部院校</button>
+    </div>
+  </header>
+  <div class="map">
+    <img class="surface" src="{{ url_for('static', filename='brand/atlas/world.svg') }}" alt="" fetchpriority="low">
+    <svg class="world" viewBox="0 0 1000 620" aria-hidden="true">
+      <defs>
+       <linearGradient id="arc"><stop stop-color="#fff1ca"/><stop offset=".42" stop-color="#ffe0a0"/><stop offset="1" stop-color="#f7bb6e"/></linearGradient>
+       <radialGradient id="halo"><stop stop-color="#fce5a6" stop-opacity=".65"/><stop offset="1" stop-color="#ffc36d" stop-opacity="0"/></radialGradient>
+       <radialGradient id="teal"><stop stop-color="#78e5d8" stop-opacity=".4"/><stop offset="1" stop-color="#47e0e2" stop-opacity="0"/></radialGradient>
+       <filter id="soft" x="-70%" y="-120%" width="250%" height="340%"><feGaussianBlur stdDeviation="4"/></filter>
+      </defs>
+      <g id="lights"></g>
+      <g id="secondary" fill="none" stroke="#a0f0ee" stroke-width="1.5" opacity=".65" stroke-dasharray="3 6" stroke-linecap="round"></g>
+      <g id="leaders" fill="none" stroke-width="1.2" stroke="#c2ede9" opacity=".59"></g>
+      <g fill="none" stroke-linecap="round">
+      <path id="trace" stroke="#ffcd7c" stroke-width="2.0" opacity=".49"/>
+      <path id="glow" stroke="#ffbe63" opacity=".56" filter="url(#soft)" stroke-width="6"/>
+      <path id="route" stroke="url(#arc)" stroke-width="2.7"/>
+      </g>
+      <g class="origin" transform="translate(868,348)">
+      <circle fill="url(#halo)" r="48"/><circle r="10" class="rip" fill="none" stroke="#ffe8ae"/><circle r="10" class="rip two" fill="none" stroke="#ffe8ae"/><circle fill="#fffdea" r="5"/><circle r="10" stroke="#ffe5a1" stroke-width="1.2" fill="none"/>
+      <text y="39" x="0" text-anchor="middle" fill="#fff3cf" font-size="19" font-weight="600" letter-spacing="2">睿然</text>
+      </g>
+      <g id="arrival"><circle r="59" fill="url(#halo)"/><circle class="rip" r="12" fill="none" stroke="#ffdc97"/><circle class="rip two" r="12" fill="none" stroke="#ffdc97"/><circle r="6.4" fill="#fff5d5" stroke="#ffd489" stroke-width="2"/></g>
+      <g id="plane">
+        <circle r="36" fill="url(#halo)"/>
+        <use href="{{ icons }}#plane" x="-14" y="-14" width="28" height="28"
+             fill="#fff4d3" stroke="#fff9ed" stroke-width="1.3" stroke-linejoin="round"/>
+      </g>
+    </svg>
+    <div id="pins"></div>
+  </div>
+  <p id="announcement" role="status" class="sr-only"></p>
+  <div class="details" hidden>
+    <div class="detail-row">
+      <div class="medal"><img id="emblem" alt=""></div>
+      <div class="school" aria-atomic="true">
+        <div class="region">{{ icon('map-pin') }} <span id="city"></span></div>
+        <h3 id="zh"></h3>
+        <em id="en" lang="en"></em>
+      </div>
+      <div class="rank">
+        <label>QS <select id="year" aria-label="QS 世界大学排名年份"></select> {{ icon('chevron-right') }}</label>
+        <strong id="rank" aria-live="off"></strong>
+      </div>
+      <div class="browse">
+        <button id="back" class="round" title="上一所" aria-label="上一所">{{ icon('chevron-left') }}</button>
+        <button id="forward" class="round" title="下一所" aria-label="下一所">{{ icon('chevron-right') }}</button>
+      </div>
+    </div>
+    <div class="caption">
+      <span>院校与航线示意 · 不含个人信息</span>
+      <button id="replay">{{ icon('rotate-ccw') }} 重播航线</button>
+    </div>
+  </div>
+</section>
+<dialog id="catalog" aria-labelledby="catalogTitle">
+  <header><h2 id="catalogTitle">全部院校</h2><button id="close" aria-label="关闭院校列表">{{ icon('x') }}</button></header>
+  <div class="filter">
+    <div>
+      <button data-group="any" aria-pressed="true">全部</button>
+      <button data-group="uk" aria-pressed="false">英国</button>
+      <button data-group="us" aria-pressed="false">美国</button>
+    </div>
+    <label>{{ icon('search') }}<input type="search" aria-label="搜索院校" placeholder="搜索校名、简称或城市" autocomplete="off"></label>
+  </div>
+  <div class="ranking-bar">
+    <div class="editions" role="group" aria-label="QS 榜单年份"></div>
+    <span class="qs-label">QS 世界大学排名</span>
+  </div>
+  <div class="rows" role="group" aria-label="按 QS 世界排名排列的院校"></div>
+  <footer>
+    <span>示意院校，不代表具体录取记录或院校合作。</span>
+    <a id="qs-source" target="_blank" rel="noopener noreferrer">QS 榜单 ↗</a>
+  </footer>
+</dialog>
+<template id="schoolRow">
+  <button type="button">
+    <img alt="" loading="lazy">
+    <span><strong></strong><small lang="en"></small></span>
+    <i></i><span class="qs-place"><em></em></span>{{ icon('chevron-right') }}
+  </button>
+</template>

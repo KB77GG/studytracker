@@ -65,11 +65,17 @@ def retained_attempt_records(
 def _attempt_summary(number: int, row, *, latest_number: int) -> dict:
     correct_count = int(row.correct_count or 0)
     total_count = int(row.total_count or 0)
+    blank_count = sum(
+        int(result.get("marks") or 1) for result in _json_list(getattr(row, "results_json", None))
+        if isinstance(result, dict) and "value" in result and not str(result["value"] or "").strip()
+        and not result.get("correct")
+    )
     return {
         "attempt_number": number,
         "correct_count": correct_count,
         "total_count": total_count,
-        "wrong_count": max(0, total_count - correct_count),
+        "wrong_count": max(0, total_count - correct_count - blank_count),
+        "blank_count": blank_count,
         "accuracy": round(float(row.accuracy or 0.0), 1),
         "ielts_score": row.ielts_score,
         "duration_seconds": int(row.duration_seconds or 0),
@@ -196,7 +202,13 @@ def build_detailed_attempt_history(
         summary = dict(summaries.get(attempt_number) or {})
         if not summary:
             continue
-        summary["wrong_details"] = attempt_wrong_answer_details(row)
+        details = attempt_wrong_answer_details(row)
+        for index, detail in enumerate(details):
+            detail["order"] = index
+            if detail["student_answer"] == "未作答":
+                detail.update(status="blank", status_label="未作答")
+        summary["blank_details"] = [detail for detail in details if detail["status"] == "blank"]
+        summary["wrong_details"] = [detail for detail in details if detail["status"] != "blank"]
         detailed_attempts.append(summary)
     overview["attempts"] = detailed_attempts
     return overview

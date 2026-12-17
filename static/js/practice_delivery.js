@@ -1,0 +1,148 @@
+// Shared by the classic and trial papers. Keep the answer snapshot, never the task token.
+(() => {
+  function panel(title, message, actions = []) {
+    const box = document.getElementById('paperDelivery') || document.createElement('dialog');
+    box.id = 'paperDelivery';
+    box.style.cssText = 'max-width:min(30rem,88vw);padding:22px;border:1px solid #d4ded8;border-radius:16px;color:#183e34;background:#fffefb;line-height:1.65';
+    box.oncancel = e => e.preventDefault();
+    box.replaceChildren();
+    for (const [tag, text] of [['strong', title], ['p', message]]) {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      box.append(el);
+    }
+    for (const [label, click] of actions) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.style.cssText = 'cursor:pointer;padding:10px 14px;margin:4px;border:0;border-radius:8px;background:#215a49;color:white';
+      button.onclick = click;
+      box.append(button);
+    }
+    if (!box.open) {
+      document.body.append(box);
+      box.showModal();
+    }
+  }
+  function close() { document.getElementById('paperDelivery')?.remove(); }
+  const home = ['返回练习', () => location.replace('/practice')];
+  async function timed(url, options) {
+    const controller = new AbortController();
+    const cancel = setTimeout(() => controller.abort(), 18000);
+    try {
+      const response = await fetch(url, {...options, signal:controller.signal, cache:'no-store'});
+      const data = await response.json();
+      return {ok:response.ok, status:response.status, json:async () => data, data};
+    } finally { clearTimeout(cancel); }
+  }
+  function create({key, kind, material, scope, version, task, owner, round, current, persist, writable, mismatch, inaccessible}) {
+    const pendingKey = key + ':pending';
+    const path = '/api/' + kind + '/test/' + encodeURIComponent(material);
+    const unit = kind === 'reading' ? 'passage' : 'section';
+    const params = new URLSearchParams({round_id:round});
+    if (task) {
+      params.set('task_id', task);
+      params.set('token', new URLSearchParams(location.search).get('token') || '');
+    }
+    if (scope) params.set(unit, scope);
+    let pending, restore;
+    try { pending = writable && JSON.parse(localStorage.getItem(pendingKey)); } catch (_) {}
+    function clear() {
+      pending = null;
+      try { localStorage.removeItem(pendingKey); } catch (_) {}
+      close();
+    }
+    function outdated() {
+      panel('材料已更新', '旧草稿已单独保留，未提交。请重新打开新版题目，核对后再作答。', [
+        ['重新打开', () => location.reload()], home
+      ]);
+    }
+    function summary(response) {
+      if (!response.review_unavailable && (!response.material_version || response.material_version === version)) return false;
+      const sub = response.submission;
+      document.querySelectorAll('audio').forEach(a => a.pause());
+      panel('成绩已保留 · 原版材料不可用',
+        '第 ' + sub.attempt_count + ' 次作答，答对 ' + sub.correct_count + ' / ' + sub.total_count +
+        ' 题。无法核实原版题目，已停止展示题面和解析，成绩未重算。', [home]);
+      return true;
+    }
+    let warned = false;
+    function conflict() {
+      if (warned) return;
+      warned = true;
+      panel('另一页已更新本次练习', '当前编辑仍留在本页，尚未保存或交卷。请先核对另一页的答案，重新打开会放弃本页未保存的编辑。',
+        [['保留本页', close], ['放弃本页编辑并重开', () => location.reload()]]);
+    }
+    function denied() {
+      panel('需要重新核实权限', '本页未覆盖原答卷。请使用原账号重新登录并打开原作业，或向老师核实权限。', [home]);
+    }
+    function retryPanel(checked) {
+      panel(checked ? '暂未查到本轮交卷' : '交卷结果待确认',
+        checked ? '本机已保留原答案。可重试本次交卷，不会另记一次。' : '请检查网络。恢复后先核对回执，再决定是否重发。',
+        [[checked ? '重试本次交卷' : '核对回执', () => recover(checked)], home]);
+    }
+    async function recover(resend = false) {
+      panel('正在核对本次交卷', '请稍候，正在查找原轮次的回执。');
+      let response;
+      try {
+        response = await timed(path + '/submission?' + params, {credentials:'same-origin'});
+        if (!response.ok) return denied();
+        if (!response.data.received) {
+          if (pending.material_version !== version) { clear(); return outdated(); }
+          if (!resend) return retryPanel(true);
+          if (!current()) return denied();
+          const body = {...pending, round_id:round, owner_key:owner};
+          if (task) Object.assign(body, {task_id:Number(task), token:params.get('token')});
+          if (scope) body[unit + '_number'] = scope;
+          response = await timed(path + '/submit', {method:'POST', credentials:'same-origin',
+            headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+        }
+      } catch (_) { return retryPanel(false); }
+      if (response.data.error === 'material_changed') return outdated();
+      if (!response.ok || !response.data.attempt_id || !response.data.submission) return denied();
+      if (PracticeAccount.stale) return;
+      clear();
+      await restore(response);
+    }
+    async function send(url, options) {
+      if (!writable) return fetch(url, options);
+      if (pending) return null;
+      pending = true;
+      const {answers, duration_seconds, material_version, redo, base_task_id, base_attempt} = JSON.parse(options.body);
+      const snapshot = {answers, duration_seconds, material_version, redo, base_task_id, base_attempt};
+      try {
+        await persist(answers, 'submit', snapshot);
+      } catch (err) {
+        pending = null;
+        if (err.message === 'draft_conflict') { warned = false; conflict(); return null; }
+        panel('未能保存答卷', '浏览器存储不可用，本次没有发送。请保留本页，恢复存储后再交卷。', [['返回答题', close]]);
+        return null;
+      }
+      pending = snapshot;
+      panel('正在交卷', '正在等待老师端接收。');
+      let response;
+      try {
+        response = await timed(url, options);
+        if (response.status >= 500 || (response.ok && !response.data.attempt_id)) throw Error();
+      } catch (_) { await recover(); return null; }
+      if (response.data.error === 'material_changed') { clear(); outdated(); return null; }
+      if ([401,403].includes(response.status) || response.data.error === 'identity_changed') return denied();
+      clear();
+      return response;
+    }
+    return {
+      send, summary, conflict, waiting: () => Boolean(pending),
+      check(callback) {
+        restore = callback;
+        if (pending) { recover(); return true; }
+        if (inaccessible && writable) {
+          panel('浏览器存储不可用', '无法读取本机草稿。请先允许网站存储并重新打开，或留在本页核对保存状态。', [['留在本页',close],home]);
+        }
+        if (mismatch) {
+          panel('材料已更新', '旧草稿的版本与本次题目无法匹配。旧草稿已隔离，不会自动提交。', [['打开本次练习', close], home]);
+        }
+        return false;
+      }
+    };
+  }
+  window.PracticeDelivery = {create};
+})();

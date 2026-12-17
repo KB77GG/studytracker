@@ -7,7 +7,10 @@
 
   // A redo is a new local draft. Submitted attempts and notes stay untouched.
   function create(options) {
-    const storage = options.storage || window.localStorage;
+    let storage = options.storage;
+    if (!storage && !options.resume) {
+      try { storage = window.localStorage; } catch (_) { /* guarded calls surface a save error */ }
+    }
     const location = options.location || window.location;
     const context = options.practiceContext;
     const allowed = !options.examContext && !context?.read_only && context?.can_write !== false;
@@ -25,6 +28,7 @@
     function skipRestore() {
       if (restarting) return true;
       if (!allowed || options.historyAttemptId) return false;
+      if (options.resume) return options.resume.skip();
       try { return storage.getItem(markerKey) === '1'; }
       catch (_error) { return false; }
     }
@@ -38,7 +42,13 @@
       const changes = [[markerKey, '1'], [options.storageKey, '{}'], [options.flagStorageKey, '[]']];
       const previous = [];
       try {
-        for (const [key, value] of changes) {
+        if (options.resume) {
+          if (options.resume.restart() === false) {
+            restarting = false;
+            updateButton();
+            return false;
+          }
+        } else for (const [key, value] of changes) {
           previous.push([key, storage.getItem(key)]);
           storage.setItem(key, value);
         }
@@ -67,9 +77,11 @@
     return {
       restart,
       skipRestore,
-      suppressDraftWrites: () => restarting || Boolean(options.historyAttemptId),
+      suppressDraftWrites: () => restarting || Boolean(options.historyAttemptId) || Boolean(options.resume?.suppress()),
       setBusy(value) { busy = Boolean(value); updateButton(); },
-      submitted() {
+      resume: options.resume,
+      submitted(submission, attemptId) {
+        if (options.resume) return options.resume.finish(submission, attemptId);
         try { storage.removeItem(markerKey); }
         catch (_error) { /* Retain the local draft if browser storage is unavailable. */ }
       }

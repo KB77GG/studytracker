@@ -342,7 +342,8 @@ def _recording_actor(profile: StudentProfile | None) -> str | None:
             User.ROLE_ASSISTANT,
         }
     )
-    if not is_staff and not session.get("classroom_unlocked"):
+    from services.practice_access import classroom
+    if not is_staff and not classroom():
         return None
     actor = str(session.get("toefl_recording_actor") or "").strip()
     if not actor:

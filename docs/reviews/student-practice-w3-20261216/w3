@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../../.."
+W=docs/reviews/student-practice-w3-20261216
+P=${PRACTICE_PYTHON:-"$PWD/.venv/bin/python"}
+NODE_LIB=${NODE_PATH:-"$PWD/node_modules"}
+exec env -i HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" PATH="$PATH" LANG=en_US.UTF-8 TZ=Asia/Shanghai \
+    PRACTICE_AUDIO_DIR="${PRACTICE_AUDIO_DIR:-$PWD/static/listening}" \
+    NODE_PATH="$NODE_LIB" PYTHONDONTWRITEBYTECODE=1 "$P" -B "$W/run.py" "$@"

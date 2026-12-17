@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from app import app
+from tests import practice_material_fixture as material
 
 
 class AuthEntryPageTests(unittest.TestCase):
@@ -20,9 +21,16 @@ class AuthEntryPageTests(unittest.TestCase):
         self.assertIn('name="password"', page)
         self.assertIn('name="next" value="/practices"', page)
         self.assertIn('aria-label="显示密码"', page)
-        self.assertIn('href="/practices"', page)
+        self.assertIn('href="/login?next=/practice"', page)
         self.assertIn('href="/classroom"', page)
-        self.assertIn('brand/auth-staircase-hero.png', page)
+        self.assertNotIn("auth-staircase-hero.png", page)
+        self.assertIn("js/login-atlas.js", page)
+        self.assertIn("brand/atlas/schools.json", page)
+        self.assertIn('aria-label="QS 世界大学排名年份"', page)
+        self.assertIn('autocomplete="username"', page)
+        self.assertIn('autocomplete="current-password"', page)
+        self.assertIn('aria-label="网站备案信息"', page)
+        self.assertNotIn("登录预览", page)
 
     def test_login_error_remains_visible_and_accessible(self):
         with patch("app.User") as user:
@@ -38,6 +46,8 @@ class AuthEntryPageTests(unittest.TestCase):
         self.assertIn("用户名或密码不正确，或账号已被停用。", page)
 
     def test_practices_gate_keeps_name_verification_contract(self):
+        self.assertEqual(self.client.get("/practices").status_code, 403)
+        material.linked_student(self)
         with patch("app._listening_exercise_usage_map", return_value={}):
             response = self.client.get("/practices")
 
@@ -51,6 +61,7 @@ class AuthEntryPageTests(unittest.TestCase):
         self.assertIn('role="alert"', page)
         self.assertIn('href="/login?next=/practices"', page)
         self.assertIn('brand/auth-staircase-hero.png', page)
+        self.assertNotIn("js/login-atlas.js", page)
         self.assertIn('data-practice-hub="section"', page)
         self.assertIn('practice_shell.js', page)
 
@@ -61,11 +72,11 @@ class AuthEntryPageTests(unittest.TestCase):
         self.assertEqual(response.get_json()["error"], "missing_name")
 
     def test_practices_verify_keeps_success_session_contract(self):
-        profile = SimpleNamespace(full_name="测试学员")
-        with patch("app.StudentProfile") as student_profile, patch(
+        profile = SimpleNamespace(id=2, full_name="测试学员", is_deleted=False)
+        with patch("services.practice_access.StudentProfile") as student_profile, patch(
             "app.Task"
         ) as task, patch("app.or_", return_value=True):
-            student_profile.query.filter_by.return_value.first.return_value = profile
+            student_profile.query.filter_by.return_value.limit.return_value.all.return_value = [profile]
             task.query.filter.return_value.count.return_value = 3
 
             response = self.client.post(

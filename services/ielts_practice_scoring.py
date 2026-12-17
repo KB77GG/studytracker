@@ -354,7 +354,7 @@ def _grade_units(units: list[dict], answers: dict) -> dict:
         )
         total += feedback["marks"]
         correct += feedback["awarded"]
-        if feedback["status"] != "correct":
+        if feedback["status"] != "correct" and str(value or "").strip():
             wrong_numbers.extend(unit["numbers"])
         results.append(_public_result(unit, value, feedback))
     return {
@@ -637,7 +637,7 @@ def grade_reading_test_answers(
                         )
                 total += 1
                 correct += feedback["awarded"]
-                if feedback["status"] != "correct":
+                if feedback["status"] != "correct" and str(value or "").strip():
                     wrong_numbers.append(question.get("number"))
                 results.append(_reading_result(question, value, feedback, passage_index))
 

@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from urllib.parse import quote, urlencode
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user, login_required
 from sqlalchemy import func
 
@@ -17,11 +17,11 @@ from models import (
     ListeningTestSubmission,
     PracticeSubmissionAttempt,
     ReadingTestSubmission,
-    StudentProfile,
     Task,
     User,
     db,
 )
+from services import practice_access
 from services.practice_attempt_reporting import (
     build_detailed_attempt_history,
     load_attempts_by_task,
@@ -31,28 +31,6 @@ practice_history_bp = Blueprint("practice_history", __name__)
 
 _CAMBRIDGE_TEST_RE = re.compile(r"^ielts(\d+)_test(\d+)$", re.IGNORECASE)
 _JFDR_TEST_RE = re.compile(r"^jfdr(\d+)_test(\d+)$", re.IGNORECASE)
-
-
-def _current_student_profile() -> StudentProfile | None:
-    name = (session.get("practice_student_name") or "").strip()
-    if name:
-        profile = StudentProfile.query.filter_by(
-            full_name=name,
-            is_deleted=False,
-        ).first()
-        if profile:
-            return profile
-        session.pop("practice_student_name", None)
-
-    if (
-        getattr(current_user, "is_authenticated", False)
-        and getattr(current_user, "role", None) == User.ROLE_STUDENT
-    ):
-        return StudentProfile.query.filter_by(
-            user_id=current_user.id,
-            is_deleted=False,
-        ).first()
-    return None
 
 
 def _task_metadata(task: Task) -> dict:
@@ -336,7 +314,7 @@ def _serialize_submission_groups(items: list[dict], kind: str) -> list[dict]:
     return records
 
 
-def _serialize_intensive_records(student_name: str) -> list[dict]:
+def _serialize_intensive_records(profile) -> list[dict]:
     rows = (
         db.session.query(
             Task,
@@ -347,7 +325,7 @@ def _serialize_intensive_records(student_name: str) -> list[dict]:
         )
         .join(ListeningSegmentResult, ListeningSegmentResult.task_id == Task.id)
         .filter(
-            Task.student_name == student_name,
+            practice_access.owner_filter(profile),
             Task.listening_exercise_id.isnot(None),
             Task.listening_resource_type == "intensive",
             ListeningSegmentResult.is_completed.is_(True),
@@ -443,11 +421,11 @@ def _submission_items(
     return items
 
 
-def _recent_practice_records(student_name: str, limit: int) -> list[dict]:
+def _recent_practice_records(profile, limit: int) -> list[dict]:
     listening_rows = (
         db.session.query(ListeningTestSubmission, Task)
         .join(Task, Task.id == ListeningTestSubmission.task_id)
-        .filter(Task.student_name == student_name)
+        .filter(practice_access.owner_filter(profile))
         .order_by(ListeningTestSubmission.submitted_at.desc())
         .limit(120)
         .all()
@@ -455,7 +433,7 @@ def _recent_practice_records(student_name: str, limit: int) -> list[dict]:
     reading_rows = (
         db.session.query(ReadingTestSubmission, Task)
         .join(Task, Task.id == ReadingTestSubmission.task_id)
-        .filter(Task.student_name == student_name)
+        .filter(practice_access.owner_filter(profile))
         .order_by(ReadingTestSubmission.submitted_at.desc())
         .limit(120)
         .all()
@@ -463,11 +441,16 @@ def _recent_practice_records(student_name: str, limit: int) -> list[dict]:
     snapshot_rows = (
         db.session.query(PracticeSubmissionAttempt, Task)
         .join(Task, Task.id == PracticeSubmissionAttempt.task_id)
-        .filter(Task.student_name == student_name)
+        .filter(practice_access.owner_filter(profile))
         .order_by(PracticeSubmissionAttempt.submitted_at.desc())
         .limit(240)
         .all()
     )
+    from services.practice_feedback import reviewable
+    if current_app.config.get("PRACTICE_REVIEW_DAYS"):
+        listening_rows = [(row, task) for row,task in listening_rows if reviewable(row.submitted_at)]
+        reading_rows = [(row, task) for row,task in reading_rows if reviewable(row.submitted_at)]
+        snapshot_rows = [(row, task) for row,task in snapshot_rows if reviewable(row.submitted_at)]
     records = [
         *_serialize_submission_groups(
             _submission_items(listening_rows, snapshot_rows, "listening"),
@@ -477,7 +460,7 @@ def _recent_practice_records(student_name: str, limit: int) -> list[dict]:
             _submission_items(reading_rows, snapshot_rows, "reading"),
             "reading",
         ),
-        *_serialize_intensive_records(student_name),
+        *_serialize_intensive_records(profile),
     ]
     records.sort(key=lambda item: item["_sort_at"], reverse=True)
     for record in records:
@@ -508,14 +491,14 @@ def _serialize_attempt_submission(attempt: PracticeSubmissionAttempt) -> dict:
 @practice_history_bp.get("/api/practice/history")
 def practice_history():
     """Return recent server-owned web practice submissions for one student."""
-    profile = _current_student_profile()
+    profile = practice_access.account_profile()
     if not profile:
         return jsonify({"ok": False, "error": "not_verified"}), 401
     try:
         limit = min(10, max(1, int(request.args.get("limit") or 4)))
     except (TypeError, ValueError):
         limit = 4
-    records = _recent_practice_records(profile.full_name, limit)
+    records = _recent_practice_records(profile, limit)
     return jsonify(
         {
             "ok": True,
@@ -528,13 +511,10 @@ def practice_history():
 @practice_history_bp.get("/api/practice/history/attempt/<int:attempt_id>")
 def practice_history_attempt(attempt_id: int):
     """Return one immutable attempt owned by the verified student."""
-    profile = _current_student_profile()
+    profile = practice_access.account_profile()
     if not profile:
         return jsonify({"ok": False, "error": "not_verified"}), 401
-    attempt = PracticeSubmissionAttempt.query.filter_by(
-        id=attempt_id,
-        student_name=profile.full_name,
-    ).first()
+    attempt = practice_access.owned_attempt(profile, attempt_id)
     if not attempt:
         return jsonify({"ok": False, "error": "attempt_not_found"}), 404
     return jsonify(
@@ -573,6 +553,8 @@ def staff_task_attempt_history(task_id: int):
         return jsonify({"ok": False, "error": "attempt_history_not_found"}), 404
 
     snapshots = load_attempts_by_task([task.id]).get(task.id, [])
+    scope = practice_access.task_scope(task, kind)
+    source = "self" if task.homework_role == "self" else "assigned"
     return jsonify(
         {
             "ok": True,
@@ -582,6 +564,11 @@ def staff_task_attempt_history(task_id: int):
                 "title": submission.test_title or task.detail or "练习记录",
                 "kind": kind,
                 "kind_label": "听力" if kind == "listening" else "阅读",
+                "scope_number": scope,
+                "scope_label": (("S" if kind == "listening" else "P") + str(scope))
+                if scope else "整套",
+                "source": source,
+                "source_label": "自主练习" if source == "self" else "布置作业",
             },
             "attempt_overview": build_detailed_attempt_history(
                 submission,

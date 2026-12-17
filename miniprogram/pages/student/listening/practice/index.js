@@ -125,7 +125,42 @@ Page({
         return (app.globalData.baseUrl || '').replace(/\/api\/?$/, '')
     },
 
+    // Refresh only playback. Never reload the form or overwrite answers on a media error.
+    async renewAudio() {
+        const ctx = this.audioCtx
+        if (!ctx || this.renewing === ctx) return
+        if (this.refreshed === ctx) return this.audioError()
+        this.refreshed = ctx
+        this.renewing = ctx
+        const position = ctx.currentTime || this.lastAudioTime || 0
+        try {
+            const token = await this.ensureTaskToken()
+            if (!token) throw Error()
+            const result = await request(`/student/listening/task/${this.data.taskId}?token=${encodeURIComponent(token)}`)
+            const track = result.ok && result.exercise && result.exercise.audio
+            const before = this.data.exercise.audio
+            const base = this.data.rootUrl + '/static/listening/'
+            if (ctx !== this.audioCtx) return
+            if (!track || track.split('?')[0] !== before.split('?')[0]) throw Error()
+            ctx.startTime = position
+            ctx.src = base + track
+        } catch (_) {
+            if (ctx === this.audioCtx) this.audioError()
+        } finally {
+            if (this.renewing === ctx) this.renewing = null
+        }
+    },
+
+    audioError() {
+        wx.showModal({
+            title: '音频暂时无法播放',
+            content: '已尝试更新播放链接，当前页面的答案仍保留。请检查网络，提交前请勿关闭页面。若任务失效，请联系老师。',
+            showCancel: false
+        })
+    },
+
     initAudio() {
+        this.lastAudioTime = 0
         wx.setInnerAudioOption({
             obeyMuteSwitch: false,
             speakerOn: true
@@ -170,14 +205,16 @@ Page({
         })
 
         this.audioCtx.onTimeUpdate(() => {
+            this.lastAudioTime = this.audioCtx.currentTime || 0
             this.handleAudioTimeUpdate()
         })
 
-        this.audioCtx.onError((err) => {
-            console.error('listening audio error', err)
+        const player = this.audioCtx
+        player.onError(() => {
+            if (this.audioCtx !== player) return
             this.cancelPendingPlayback()
             this.setData({ audioPlaying: false, audioReady: false, audioNotice: '音频加载失败，请重试' })
-            wx.showToast({ title: '音频播放失败', icon: 'none' })
+            this.renewAudio()
         })
     },
 

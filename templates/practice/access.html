@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>练习中心 · Sage Path</title>
+<link rel="stylesheet" href="/static/css/desk.css">{% include 'practice/_account.html' %}</head>
+<body class="sp-access"><main><img src="/static/brand/sagepath-mark.png" width="64" alt="Sage Path">
+{% if denied %}<h1>暂时无法打开练习</h1>
+<p>链接可能已失效，或当前账号无法查看这份材料。请返回练习中心重新选择，或请老师重新开启课堂。</p>
+<a class="sp-btn" href="/practice">返回练习中心</a>
+{% else %}<h1>练习中心</h1><p data-practice-identity-label>请使用已绑定档案的学生账号登录。没有账号请联系老师。</p>{% endif %}
+<a class="sp-btn primary" href="/login?next=/practice">账号登录</a>
+<a class="sp-btn" href="/classroom">课堂入口</a></main></body></html>

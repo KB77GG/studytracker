@@ -4,101 +4,70 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>账号登录 · Sage Path</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='brand/sagepath-mark.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+  {% include "practice/_account.html" %}
+  <script defer src="{{ url_for('static', filename='js/login-atlas.js') }}"></script>
 </head>
 <body class="auth-entry-body">
-  {% from "auth/_entrance_shell.html" import entrance_shell %}
-  {% call entrance_shell('loginTitle') %}
-  <div class="auth-entry__heading">
-    <h1 id="loginTitle">欢迎回来</h1>
-    <p>请登录您的账号继续学习之旅</p>
-  </div>
-
-  <form method="post" class="auth-entry__form" action="{{ url_for('login') }}">
-    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
-    <div class="auth-entry__field">
-      <label for="username">用户名</label>
-      <input type="text"
-             id="username"
-             name="username"
-             placeholder="请输入用户名"
-             autocomplete="username"
-             required>
+{% set icons = url_for('static', filename='brand/atlas/icons.svg') %}
+{% macro icon(name) -%}
+  <svg class="lucide" aria-hidden="true" focusable="false"><use href="{{ icons }}#{{ name }}"/></svg>
+{%- endmacro %}
+<main class="wrap">
+  <section class="welcome" aria-labelledby="loginTitle">
+    <header class="auth-entry__brandbar">
+      <a class="brand" href="{{ url_for('login') }}" aria-label="Sage Path 睿然国际教育">
+        <img src="{{ url_for('static', filename='brand/sagepath-mark.png') }}" alt="">
+        <span><b>Sage Path</b><small>睿然国际教育</small></span>
+      </a>
+    </header>
+    <div class="login">
+      <h1 id="loginTitle">欢迎回来</h1>
+      <p>登录后，继续上次的练习。</p>
+      <form method="post" class="auth-entry__form" action="{{ url_for('login') }}">
+        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+        <label for="username">账号</label>
+        <div class="field">
+          {{ icon('user') }}
+          <input type="text" id="username" name="username" placeholder="请输入用户名" autocomplete="username" required>
+        </div>
+        <label for="password">密码</label>
+        <div class="field">
+          {{ icon('lock-keyhole') }}
+          <input type="password" id="password" name="password" placeholder="请输入密码" autocomplete="current-password" required>
+          <button id="passwordToggle" type="button" aria-label="显示密码" aria-controls="password" aria-pressed="false">
+            {{ icon('eye') }}{{ icon('eye-off') }}
+          </button>
+        </div>
+        <button type="submit" class="primary">登录 {{ icon('arrow-right') }}</button>
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <p class="auth-entry__error" role="alert" aria-live="assertive">{{ messages[0] }}</p>
+        {% endif %}
+        {% endwith %}
+      </form>
+      <nav class="links" aria-label="其他入口">
+        <a href="/login?next=/practice">学生练习入口</a><i aria-hidden="true"></i>
+        <a href="{{ url_for('classroom_gate') }}">教师课堂入口</a>
+      </nav>
     </div>
-
-    <div class="auth-entry__field">
-      <label for="password">密码</label>
-      <div class="auth-entry__password-wrap">
-        <input type="password"
-               id="password"
-               name="password"
-               placeholder="请输入密码"
-               autocomplete="current-password"
-               required>
-        <button class="auth-entry__password-toggle"
-                id="passwordToggle"
-                type="button"
-                aria-label="显示密码"
-                aria-controls="password"
-                aria-pressed="false">
-          <i class="far fa-eye" aria-hidden="true"></i>
-        </button>
-      </div>
+    <div class="legal">
+      <p>© Sage Path · 睿然国际教育</p>
+      {% include "_icp_footer.html" %}
     </div>
-
-    <button type="submit" class="auth-entry__primary">
-      <span>登录</span>
-      <i class="fas fa-arrow-right" aria-hidden="true"></i>
-    </button>
-
-    {% with messages = get_flashed_messages() %}
-    {% if messages %}
-    <div class="auth-entry__error" role="alert" aria-live="assertive">
-      <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
-      <span>{{ messages[0] }}</span>
-    </div>
-    {% endif %}
-    {% endwith %}
-  </form>
-
-  <div class="auth-entry__divider" aria-hidden="true"><span>或</span></div>
-
-  <a class="auth-entry__alternate" href="/practices">
-    <span class="auth-entry__alternate-icon" aria-hidden="true">
-      <i class="far fa-user"></i>
-    </span>
-    <span class="auth-entry__alternate-copy">
-      <strong>学生练习入口</strong>
-      <span>只需输入老师登记的姓名</span>
-    </span>
-    <i class="fas fa-arrow-right auth-entry__alternate-arrow" aria-hidden="true"></i>
-  </a>
-
-  <p class="auth-entry__quiet-link">
-    教师课堂使用？
-    <a href="{{ url_for('classroom_gate') }}">进入课堂入口</a>
-  </p>
-  {% endcall %}
-
-  <script>
-    (function () {
-      const password = document.getElementById('password');
-      const toggle = document.getElementById('passwordToggle');
-      if (!password || !toggle) return;
-
-      toggle.addEventListener('click', function () {
-        const shouldShow = password.type === 'password';
-        password.type = shouldShow ? 'text' : 'password';
-        toggle.setAttribute('aria-pressed', shouldShow ? 'true' : 'false');
-        toggle.setAttribute('aria-label', shouldShow ? '隐藏密码' : '显示密码');
-        const icon = toggle.querySelector('i');
-        if (icon) {
-          icon.classList.toggle('fa-eye', !shouldShow);
-          icon.classList.toggle('fa-eye-slash', shouldShow);
-        }
-      });
-    })();
-  </script>
+  </section>
+  {% include "auth/_login_atlas.html" %}
+</main>
+<script>
+  const togglePassword = document.getElementById('passwordToggle');
+  togglePassword.addEventListener('click', () => {
+    const input = document.getElementById('password');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    togglePassword.setAttribute('aria-pressed', String(show));
+    togglePassword.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+  });
+</script>
 </body>
 </html>

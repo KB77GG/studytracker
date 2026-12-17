@@ -12,6 +12,7 @@
 <title>听力机经 · Sage Path</title>
 <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
 {% include "practice/_workspace_styles.html" %}
+{% include "practice/_account.html" %}
 </head>
 <body class="practice-workspace-page" data-practice-hub="section">
 {% set collections = catalog.get("collections") if catalog else [] %}

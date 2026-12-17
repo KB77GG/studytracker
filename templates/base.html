@@ -22,6 +22,7 @@
   {% if current_user.is_authenticated and current_user.role in ['admin', 'teacher', 'assistant'] %}
   <link href="{{ url_for('static', filename='admin_suite_v2.css') }}" rel="stylesheet">
   {% endif %}
+{% if paper_owner is defined and (request.endpoint in ("practice_library","student_today","index") or request.blueprint == "question_type_practice") %}{% include "practice/_account.html" %}{% endif %}
 </head>
 
 <body class="{{ 'practice-workspace-page' if practice_workspace_entry else ('dashboard-body' if current_user.is_authenticated else '') }}{{ ' admin-suite-v2' if current_user.is_authenticated and current_user.role in ['admin', 'teacher', 'assistant'] else '' }}">

@@ -7,6 +7,7 @@
 <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
 {% include "practice/_workspace_styles.html" %}
 <link href="{{ url_for('static', filename='css/writing-library.css') }}" rel="stylesheet">
+{% include "practice/_account.html" %}
 </head>
 <body class="practice-workspace-page writing-library-page">
 <div class="practice-workspace" data-practice-workspace data-mother-topic-detail data-topic-id="{{ topic.id }}"{% if assigned_task %} data-assigned-task-id="{{ assigned_task.id }}" data-assigned-complete="{{ '1' if assigned_task.completed else '0' }}"{% endif %}>

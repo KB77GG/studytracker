@@ -26,13 +26,14 @@ def index(subject):
 @exam_sprint_bp.get("/practice/sprint/reading/<test_id>")
 def reading_practice(test_id):
     from services.exam_sprint_store import load_ninefen_document
+    from services.practice_materials import paper
 
     payload = load_ninefen_document(current_app.root_path, "reading", test_id)
     if payload is None:
         abort(404)
     return render_template(
         "reading/test_practice.html",
-        test=payload,
+        test=paper(payload, "reading"),
         practice_source="exam_sprint",
         practice_source_ref=test_id,
     )

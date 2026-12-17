@@ -3,12 +3,14 @@
 import unittest
 from unittest.mock import patch
 
+from tests import practice_material_fixture as material
 from app import _reading_test_catalog, app
 
 
 class ReadingTestIndexWorkspaceTest(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+        material.linked_student(self)
 
     def test_workspace_renders_catalog_and_existing_practice_links(self):
         response = self.client.get("/reading/tests")
@@ -16,7 +18,7 @@ class ReadingTestIndexWorkspaceTest(unittest.TestCase):
         html = response.get_data(as_text=True)
 
         self.assertIn("data-practice-workspace", html)
-        self.assertIn("剑雅真题", html)
+        self.assertIn("剑桥真题", html)
         self.assertIn('data-book-target="cambridge-20"', html)
         self.assertIn('href="/reading/test/ielts20_test1_reading"', html)
         self.assertIn('href="/reading/study/ielts20_test1_reading"', html)

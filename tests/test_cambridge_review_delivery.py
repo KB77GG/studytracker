@@ -105,7 +105,13 @@ class CambridgeReviewDeliveryTest(unittest.TestCase):
         )
         self.app = Flask(__name__, static_folder=str(self.static))
         self.app.config["TESTING"] = True
+        from services import practice_materials
+        from unittest.mock import patch
+        authorized = patch.object(practice_materials, "staff", return_value=True)
+        authorized.start()
+        self.addCleanup(authorized.stop)
         self.namespace = {
+            "practice_materials": practice_materials,
             "app": self.app,
             "Path": Path,
             "json": json,

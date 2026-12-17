@@ -19,6 +19,19 @@ When editing an existing page:
 
 ## Design Direction
 
+### Student web · Sage Path
+
+The approved December 16 five-screen design applies only to the student practice home, question library, ordinary reading and listening papers and their review. Keep teacher administration, classroom, login, mock exams and native layouts independent. Enforce material access and review windows on the server for every layout.
+
+- Use the original Sage Path mark, local Lucide line icons, deep teal on warm paper, pale mint selections, fine rules, system sans and Georgia for English passages. Keep campus photography and its manual switcher on the home continuation panel only.
+- Home and library share a full-height navigation rail. Use actual assignments, scoped drafts and graded attempts. Label locked, missing and empty states explicitly.
+- Focus mode uses one return action, fixed header and question strip, independent reading panes and one listening transport. Review shows both answers and verified evidence, with separate incorrect and unanswered states.
+- Verify 1585×992, 1440×900, 1280×720 and touch layouts in both orientations. Keep keyboard focus visible, protect typing shortcuts, provide accessible controls and avoid clipping at narrow widths.
+
+### Account login · Sage Path
+
+The requested December 16 flight map applies to `/login` only. Keep the working account form first in reading order, beside the map on desktop and above it on small screens. Login must work without map data or motion. Hover and keyboard focus highlight a crest. Selecting a destination draws the route and displays the same QS edition and tie status as the searchable list. Use the locally bundled school list and images, without any student or location data. The classroom and name verification screens retain their own layouts.
+
 ### Teacher Admin
 
 The teacher admin should feel like a light Linear/Airtable hybrid:

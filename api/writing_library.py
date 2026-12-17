@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from models import StudentProfile, User, WritingTypingAttempt, db, utcnow_naive
@@ -33,7 +33,6 @@ from services.writing_library import (
 
 writing_library_bp = Blueprint("writing_library", __name__, url_prefix="/writing")
 _STAFF_ROLES = {User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT}
-_CLASSROOM_COOKIE = "classroom_unlocked"
 
 
 @writing_library_bp.errorhandler(401)
@@ -49,40 +48,13 @@ def _is_staff_mode() -> bool:
         and getattr(current_user, "role", None) in _STAFF_ROLES
     ):
         return True
-    return bool(
-        session.get("classroom_unlocked")
-        or request.cookies.get(_CLASSROOM_COOKIE) == "1"
-    )
+    from services.practice_access import classroom
+    return classroom()
 
 
 def _current_student() -> StudentProfile | None:
-    if (
-        getattr(current_user, "is_authenticated", False)
-        and getattr(current_user, "role", None) == User.ROLE_STUDENT
-    ):
-        profile = StudentProfile.query.filter_by(
-            user_id=current_user.id, is_deleted=False
-        ).first()
-        if profile:
-            return profile
-        name = (
-            getattr(current_user, "display_name", None)
-            or getattr(current_user, "username", None)
-            or ""
-        ).strip()
-        if name:
-            return StudentProfile.query.filter_by(
-                full_name=name, is_deleted=False
-            ).first()
-    if _is_staff_mode():
-        return None
-    name = (session.get("practice_student_name") or "").strip()
-    if not name:
-        return None
-    profile = StudentProfile.query.filter_by(full_name=name, is_deleted=False).first()
-    if not profile:
-        session.pop("practice_student_name", None)
-    return profile
+    from services.practice_access import account_profile
+    return account_profile()
 
 
 def _access_context() -> tuple[StudentProfile | None, bool]:

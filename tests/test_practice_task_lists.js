@@ -258,7 +258,7 @@ function templatePage(templateName, response) {
       querySelectorAll: () => [],
       addEventListener() {},
     },
-    window: { addEventListener() {} },
+    window: { addEventListener() {}, location: { assign(url) { this.target = url; } } },
     localStorage: storage, sessionStorage: storage,
     fetch: async url => { requests.push(url); return { ok: true, json: async () => response }; },
     console, Date, Intl,
@@ -291,6 +291,7 @@ test('intensive catalog switching restores the identity gate without removed ove
   const { sandbox, elements, requests, headerIdentity } = templatePage('listening/index.html');
   sandbox.showMain('Synthetic Student');
   sandbox.logout();
+  assert.equal(sandbox.window.location.target, '/logout');
   assert.equal(elements.get('loginGate').style.display, 'block');
   assert.equal(elements.get('mainContent').style.display, 'none');
   assert.equal(elements.get('practiceIntensiveIdentitySwitch').hidden, true);

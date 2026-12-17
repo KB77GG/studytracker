@@ -490,6 +490,7 @@ table.practice-table {
   .player-shell-row { align-items: flex-start; flex-direction: column; }
 }
 </style>
+{% include "practice/_account.html" %}
 </head>
 <body>
 <div class="shell">
@@ -711,8 +712,8 @@ function controlForItem(item, group, inline = false) {
   const wrapperClass = inline ? 'inline-answer' : '';
 
   if (item.options?.length) {
-    const isMulti = String(item.answer || '').includes(',') || group.type === 9;
-    const maxSelections = isMulti ? splitLetters(item.answer || '').length : 0;
+    const isMulti = item.max_selections > 1 || String(item.answer || '').includes(',') || group.type === 9;
+    const maxSelections = isMulti ? item.max_selections || splitLetters(item.answer || '').length : 0;
     const hintId = `selection_hint_${item.id || item.number}`;
     return `
       <div class="answer-unit options-list" data-kind="${isMulti ? 'checkboxes' : 'radio'}" data-answer="${answer}" data-q="${escapeHtml(item.number)}" ${isMulti ? `data-max-selections="${maxSelections}" aria-describedby="${hintId}"` : ''}>
@@ -793,7 +794,7 @@ function isCombinedMulti(group) {
   const options = group.collect_options?.list || [];
   if (!options.length || !group.items?.length) return false;
   const first = group.items[0].answer || '';
-  return first.includes(',') && group.items.every(item => item.answer === first);
+  return group.response_layout === 'combined_multi' || first.includes(',') && group.items.every(item => item.answer === first);
 }
 
 function renderCombinedMulti(group) {
@@ -1011,6 +1012,7 @@ async function syncJijingSubmission(results, correct, total, baseHtml) {
     if (!response.ok || !data.ok) {
       throw new Error(data.error || 'sync_failed');
     }
+    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
     const grade = data.result || {};
     applyServerResults(grade.results || []);
     if (data.synced) {
@@ -1038,6 +1040,7 @@ async function loadExistingJijingSubmission() {
     });
     const data = await response.json();
     if (data && data.task) applyTaskDateGate(data.task);
+    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
     const submission = data?.submission;
     if (!response.ok || !data.ok || !submission?.answers) return;
     document.querySelectorAll('.answer-unit').forEach(unit => {

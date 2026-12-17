@@ -3198,7 +3198,7 @@
       const task = payload.task || {};
       const overview = payload.attempt_overview || {};
       content.replaceChildren();
-      subtitle.textContent = `${task.student_name || '学生'} · ${task.kind_label || '练习'} · ${task.title || '练习记录'}`;
+      subtitle.textContent = `${task.student_name || '学生'} · ${task.kind_label || '练习'} ${task.scope_label || ''} · ${task.source_label || ''} · ${task.title || '练习记录'}`;
 
       const summary = createAttemptHistoryElement('div', 'attempt-history-summary');
       [
@@ -3265,17 +3265,19 @@
         meta.appendChild(createAttemptHistoryElement(
           'span',
           `attempt-history-entry__wrong${wrongCount > 0 ? ' has-wrong' : ''}`,
-          wrongCount > 0 ? `错 ${wrongCount} 题` : '全部答对',
+          wrongCount > 0 ? `错 ${wrongCount} 题` : !Number(attempt.blank_count || 0) && attempt.total_count > 0 && Number(attempt.correct_count) === Number(attempt.total_count) ? '全部答对' : '没有错答',
         ));
         entry.appendChild(meta);
 
-        const wrongDetails = attempt.wrong_details || [];
+        if (attempt.blank_count) meta.appendChild(createAttemptHistoryElement('span', 'attempt-blanks', `未答 ${attempt.blank_count} 题`));
+        const wrongDetails = [...(attempt.wrong_details || []), ...(attempt.blank_details || [])]
+          .sort((a,b) => a.order - b.order);
         if (wrongDetails.length) {
           const wrongList = createAttemptHistoryElement('div', 'attempt-wrong-list');
           wrongDetails.forEach(wrong => {
             const wrongCard = createAttemptHistoryElement('div', 'attempt-wrong');
             const wrongHead = createAttemptHistoryElement('div', 'attempt-wrong__head');
-            wrongHead.appendChild(createAttemptHistoryElement('span', 'attempt-wrong__question', wrong.question_label || '错题'));
+            wrongHead.appendChild(createAttemptHistoryElement('span', 'attempt-wrong__question', (wrong.status === 'blank' ? '未答 · ' : '') + (wrong.question_label || '错题')));
             wrongHead.appendChild(createAttemptHistoryElement('span', '', `${Number(wrong.awarded || 0)} / ${Number(wrong.marks || 1)} 分`));
             wrongCard.appendChild(wrongHead);
             [
@@ -5293,6 +5295,10 @@
           })
         });
         const data = await res.json();
+        if (!data.ok && data.message) {
+          alert(data.message);
+          return;
+        }
         if (!data.ok) throw new Error(data.error || 'update_failed');
         // 更新表格
         editingRow.querySelector('.task-detail__title').textContent = data.task.detail;

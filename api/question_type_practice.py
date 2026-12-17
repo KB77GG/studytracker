@@ -17,7 +17,6 @@ from flask import (
     redirect,
     render_template,
     request,
-    session,
     url_for,
 )
 from flask_login import current_user, login_required
@@ -155,22 +154,8 @@ def _is_staff() -> bool:
 
 
 def _current_student() -> StudentProfile | None:
-    if (
-        getattr(current_user, "is_authenticated", False)
-        and getattr(current_user, "role", None) == User.ROLE_STUDENT
-    ):
-        profile = StudentProfile.query.filter_by(user_id=current_user.id, is_deleted=False).first()
-        if profile:
-            return profile
-        name = (current_user.display_name or current_user.username or "").strip()
-        if name:
-            return StudentProfile.query.filter_by(full_name=name, is_deleted=False).first()
-    if _is_staff():
-        return None
-    name = (session.get("practice_student_name") or "").strip()
-    return (
-        StudentProfile.query.filter_by(full_name=name, is_deleted=False).first() if name else None
-    )
+    from services.practice_access import account_profile
+    return account_profile()
 
 
 def _self_creator(profile: StudentProfile) -> int | None:

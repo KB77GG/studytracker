@@ -110,7 +110,7 @@
 
   function exitLabel(identityMode, exitPath, exitMode, fallbackLabel) {
     if (exitMode !== "external") return returnLabel(exitMode);
-    if (identityMode === "classroom" && exitPath === "/login") return "退出课堂刷题";
+    if (identityMode === "classroom" && ["/login", "/logout"].includes(exitPath)) return "退出课堂刷题";
     if (identityMode === "staff" && exitPath === "/") return "返回工作台";
     if ((identityMode === "guest" || identityMode === "verified_student") && exitPath === "/login") return "退出刷题";
     return fallbackLabel || "退出刷题";
@@ -160,9 +160,14 @@
     return { path: url.pathname, search: url.search, hash: url.hash };
   }
 
+  function sameStudent(win, context) {
+    return !win.PracticeAccount || (context?.studentId || "") === win.PracticeAccount.owner;
+  }
+
   function storedContext(win) {
-    return readJson(win.sessionStorage, CONTEXT_KEY, null)
+    const context = readJson(win.sessionStorage, CONTEXT_KEY, null)
       || readJson(win.sessionStorage, LEGACY_CONTEXT_KEY, null);
+    return sameStudent(win, context) ? context : null;
   }
 
   function captureListState(win, options = {}) {
@@ -207,7 +212,7 @@
       sourcePath: current.pathname,
       sourceSearchParams: current.search,
       sourceHash: current.hash,
-      studentId: options.studentId || safeStorage(win.localStorage, "get", "listening_student") || "",
+      studentId: options.studentId || win.PracticeAccount?.owner || "",
       identityMode: settings.identityMode,
       activeTab: options.activeTab || decodeURIComponent(current.hash.replace(/^#/, "")),
       filters: options.filters || collectFilters(doc),
@@ -278,7 +283,7 @@
     const current = cleanNavigationUrl(currentUrl(win), win.location.origin);
     const restoreKey = LIST_STATE_PREFIX + current.pathname + current.search;
     const saved = readJson(win.sessionStorage, restoreKey, null);
-    if (saved && saved.returning) {
+    if (saved && saved.returning && sameStudent(win, saved)) {
       if (saved.activeTab && !win.location.hash) win.history.replaceState(win.history.state, "", `#${encodeURIComponent(saved.activeTab)}`);
       restoreFilters(win.document, saved.filters);
       win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
@@ -361,7 +366,7 @@
         sourceSearchParams: source.search,
         sourceHash: source.hash,
         sourceMode: browserUrl.searchParams.get("practice_source") || fallbackMode || sourceModeForPath(source.path),
-        studentId: safeStorage(win.localStorage, "get", "listening_student") || "",
+        studentId: win.PracticeAccount?.owner || "",
         identityMode,
         activeTab: source.hash.replace(/^#/, ""),
         filters: {},
@@ -390,7 +395,7 @@
       sourcePath: fallback.path,
       sourceSearchParams: fallback.search,
       sourceHash: fallback.hash,
-      studentId: safeStorage(win.localStorage, "get", "listening_student") || "",
+      studentId: win.PracticeAccount?.owner || "",
       identityMode: settings.identityMode,
       activeTab: fallback.hash.replace(/^#/, ""),
       filters: {},
@@ -442,7 +447,7 @@
     // separately from the details' list-state record, so a second Back still
     // reaches (for example) the reading sprint rather than losing a level.
     if (!currentUrl(win).searchParams.has("practice_return") && returningToCurrent
-      && savedParent && Date.now() - Number(savedParent.capturedAt || 0) < 4 * 60 * 60 * 1000
+      && savedParent && sameStudent(win, savedParent) && Date.now() - Number(savedParent.capturedAt || 0) < 4 * 60 * 60 * 1000
       && cleanLocalPath(contextUrl(savedParent, origin), origin) !== currentPath) {
       context = savedParent;
     }
@@ -484,7 +489,7 @@
       if (returning) {
         const listKey = LIST_STATE_PREFIX + context.sourcePath + (context.sourceSearchParams || "");
         const savedList = readJson(win.sessionStorage, listKey, null);
-        const returned = { ...(savedList || context), returning: true };
+        const returned = { ...(savedList && sameStudent(win, savedList) ? savedList : context), returning: true };
         writeJson(win.sessionStorage, listKey, returned);
         writeJson(win.sessionStorage, CONTEXT_KEY, returned);
       }
@@ -651,7 +656,12 @@
         requestExit("module");
       });
     });
-    if (retryButton) retryButton.addEventListener("click", () => flush("force"));
+    if (retryButton) {
+      // Blurring a text input fires change first, which can hide the retry button
+      // before its click is dispatched. Keep focus until the explicit save starts.
+      retryButton.addEventListener("pointerdown", event => event.preventDefault());
+      retryButton.addEventListener("click", () => flush("force"));
+    }
     if (dialog) {
       dialog.querySelector("[data-practice-exit-cancel]")?.addEventListener("click", () => dialog.close());
       dialog.querySelector("[data-practice-exit-confirm]")?.addEventListener("click", () => {

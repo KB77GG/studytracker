@@ -126,8 +126,11 @@ class PracticeStudentIdentityTest(unittest.TestCase):
             self.a.role = role
             db.session.commit()
             self.assert_error("staff_mode", user=self.a, name=self.pb.full_name)
-        self.assert_error("staff_mode", name=self.pb.full_name, classroom=True)
-        self.assert_error("staff_mode", name=self.pb.full_name, cookie=True)
+        from unittest.mock import patch
+        with patch("services.practice_student_identity.classroom", return_value=True):
+            self.assert_error("staff_mode", name=self.pb.full_name)
+        self.assert_error("identity_missing", classroom=True)
+        self.assert_error("identity_missing", cookie=True)
 
     def test_no_identity_has_explicit_unauthenticated_status(self):
         self.assertEqual(self.assert_error("identity_missing").status, 401)

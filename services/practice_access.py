@@ -1,0 +1,403 @@
+"""Account and task ownership for ordinary reading/listening, including native requests."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import secrets
+from functools import wraps
+
+from flask import current_app, g, jsonify, request, session
+from flask_login import current_user
+from sqlalchemy import and_, or_
+
+from models import (
+    PlanItem,
+    PracticeSubmissionAttempt,
+    StudentProfile,
+    StudyPlan,
+    StudySession,
+    Task,
+    User,
+    db,
+)
+
+
+def account_profile():
+    """No display-name fallback. A stale login, invalid bearer or removed binding fails closed."""
+    if hasattr(request, "paper_profile"):
+        return request.paper_profile
+    user = getattr(request, "current_api_user", current_user)
+    profile = None
+    if not hasattr(request, "current_api_user") and classroom():
+        return None
+    if getattr(user, "is_active", False) and getattr(user, "role", None) == User.ROLE_STUDENT:
+        profile = StudentProfile.query.filter_by(user_id=user.id, is_deleted=False).one_or_none()
+    request.paper_profile = profile
+    return profile
+
+
+def classroom():
+    check = current_app.config.get("PRACTICE_CLASSROOM_CHECK")
+    return check() if check else False
+
+
+def can_use_name():
+    return (
+        not session.get("_user_id")
+        and getattr(current_user, "is_anonymous", True)
+        and not classroom()
+    )
+
+
+def unique_profile(name):
+    # A deleted namesake still makes an unlinked historical assignment ambiguous.
+    matches = StudentProfile.query.filter_by(full_name=name).limit(2).all()
+    return matches[0] if len(matches) == 1 and not matches[0].is_deleted else None
+
+
+def owner_key():
+    profile = account_profile()
+    if not profile:
+        return ""
+    key = current_app.secret_key
+    data = f"ordinary-paper:{profile.user_id}:{profile.id}".encode()
+    return hmac.new(
+        key.encode() if isinstance(key, str) else key, data, hashlib.sha256
+    ).hexdigest()[:32]
+
+
+def owner_filter(profile):
+    """A linked plan is authoritative. Never guess from a dangling link or a conflicting binding."""
+    if not profile or profile.is_deleted:
+        return False
+    bound = Task.practice_student_id == profile.id
+    unbound = Task.practice_student_id.is_(None)
+    no_plan = Task.plan_item_id.is_(None)
+    plan = Task.plan_item.has(
+        and_(
+            PlanItem.is_deleted.is_(False),
+            PlanItem.plan.has(
+                and_(StudyPlan.student_id == profile.id, StudyPlan.is_deleted.is_(False))
+            ),
+        )
+    )
+    legacy = unique_profile(profile.full_name)
+    return or_(
+        and_(or_(bound, unbound), plan),
+        and_(no_plan, bound),
+        and_(
+            no_plan,
+            unbound,
+            Task.student_name == profile.full_name,
+            bool(legacy and legacy.id == profile.id),
+        ),
+    )
+
+
+def owns(task, profile):
+    if not task or not profile or profile.is_deleted:
+        return False
+    if task.practice_student_id is not None and task.practice_student_id != profile.id:
+        return False
+    if task.plan_item_id is not None:
+        item = task.plan_item
+        plan = item and item.plan
+        return bool(
+            plan and not item.is_deleted and not plan.is_deleted and plan.student_id == profile.id
+        )
+    if task.practice_student_id is not None:
+        return True
+    return task.student_name == profile.full_name and unique_profile(task.student_name) == profile
+
+
+def is_paper(task):
+    return bool(task.reading_test_id or task.listening_resource_type == "cambridge_test")
+
+
+def visible_tasks(profile):
+    """Keep the lightweight name path for other modules, never for ordinary account papers."""
+    personal = owner_filter(profile)
+    if account_profile() is not None:
+        return personal
+    return and_(
+        personal,
+        Task.reading_test_id.is_(None),
+        or_(
+            Task.listening_resource_type.is_(None), Task.listening_resource_type != "cambridge_test"
+        ),
+    )
+
+
+def owned_attempt(profile, attempt_id):
+    from services.practice_feedback import reviewable
+
+    attempt = (
+        PracticeSubmissionAttempt.query.join(Task, Task.id == PracticeSubmissionAttempt.task_id)
+        .filter(PracticeSubmissionAttempt.id == attempt_id, owner_filter(profile))
+        .first()
+    )
+    return attempt if attempt and reviewable(attempt.submitted_at) else None
+
+
+def staff_can_review(task):
+    return bool(
+        not hasattr(request, "current_api_user")
+        and getattr(current_user, "is_active", False)
+        and (
+            current_user.role in (User.ROLE_ASSISTANT, User.ROLE_ADMIN)
+            or (current_user.role == User.ROLE_TEACHER and task.created_by == current_user.id)
+        )
+    )
+
+
+def deny(code="forbidden", status=403):
+    return jsonify(ok=False, error=code), status
+
+
+def assigned_task(kind, test_id, fields, *, write=False):
+    """All three entry points validate the same task, credential, student and material."""
+    if any(
+        key in fields and key in request.args and str(fields[key]) != request.args[key]
+        for key in ("task_id", "token")
+    ):
+        return None, deny("task_mismatch", 409)
+    raw = fields.get("task_id", request.args.get("task_id"))
+    token = fields.get("token", request.args.get("token"))
+    if raw is None:
+        return (None, deny("missing_task_id", 400)) if token else (None, None)
+    if isinstance(raw, (bool, float)):
+        return None, deny("invalid_task_id", 400)
+    try:
+        task = Task.query.filter_by(id=int(raw)).one_or_none()
+    except (ValueError, TypeError):
+        return None, deny("invalid_task_id", 400)
+    reading = kind == "reading"
+    if (
+        not task
+        or (task.reading_test_id if reading else task.listening_exercise_id) != test_id
+        or (not reading and task.listening_resource_type != "cambridge_test")
+    ):
+        return None, deny("task_not_found", 404)
+    if not (owns(task, account_profile()) or (not write and staff_can_review(task))):
+        return None, deny()
+    expected = task.reading_access_token if reading else task.listening_access_token
+    if (
+        not isinstance(token, str)
+        or not token
+        or not expected
+        or not hmac.compare_digest(expected.encode(), token.encode())
+    ):
+        return None, deny("invalid_token")
+    scope_key = "passage" if reading else "section"
+    if scope_key in request.args and request.args.get(scope_key, type=int) != (
+        task_scope(task, kind) or 0
+    ):
+        return None, deny("scope_mismatch", 409)
+    return task, None
+
+
+def task_scope(task, kind):
+    if kind == "reading":
+        return task.reading_passage_number
+    try:
+        return (
+            int(json.loads(task.question_ids or "{}").get("listening_section_number") or 0) or None
+        )
+    except (AttributeError, ValueError, TypeError):
+        return None
+
+
+def valid_scope(value, kind):
+    return type(value) is int and 1 <= value <= (3 if kind == "reading" else 4)
+
+
+def check_page():
+    """Hook only regular paper routes. A missing/invalid link must not become free practice."""
+    kind = {
+        "api_reading_test_practice": "reading",
+        "api_listening_test_practice": "listening",
+        "reading_test_practice": "reading",
+        "listening_test_practice": "listening",
+        "reading_jijing_practice": "reading",
+        "exam_sprint.reading_practice": "reading",
+    }.get(request.endpoint)
+    if not kind:
+        return None
+    test_id = request.view_args["test_id"]
+    task, error = assigned_task(kind, test_id, request.args)
+    if error:
+        return error
+    scope_name = "passage" if kind == "reading" else "section"
+    if scope_name in request.args and not valid_scope(request.args.get(scope_name, type=int), kind):
+        return deny("invalid_scope", 400)
+    if "history_attempt" in request.args:
+        attempt = owned_attempt(account_profile(), request.args.get("history_attempt", type=int))
+        if (
+            not attempt
+            or attempt.kind != kind
+            or attempt.test_id != test_id
+            or (task and attempt.task_id != task.id)
+        ):
+            return deny("attempt_not_found", 404)
+        g.paper_scope = attempt.scope_number or 0
+    elif task:
+        from services.task_date_gate import task_date_access
+
+        if task_date_access(task).state in ("future", "expired") and not staff_can_review(task):
+            return deny("task_unavailable")
+        g.paper_scope = task_scope(task, kind) or 0
+    else:
+        g.paper_scope = request.args.get(scope_name, 0, type=int)
+    if (
+        hasattr(g, "paper_scope")
+        and scope_name in request.args
+        and request.args.get(scope_name, type=int) != g.paper_scope
+    ):
+        return deny("scope_mismatch", 409)
+    return None
+
+
+def with_native_identity(fn):
+    """Use the same signed, active bearer accounts as existing native detail endpoints."""
+
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        if "Authorization" in request.headers:
+            from api.auth_utils import require_api_user
+
+            return require_api_user(User.ROLE_STUDENT)(fn)(*args, **kwargs)
+        return fn(*args, **kwargs)
+
+    return wrapped
+
+
+PAPER_ENDPOINTS = {
+    "practice_library",
+    "listening_index",
+    "reading_test_practice",
+    "reading_jijing_practice",
+    "listening_test_practice",
+    "reading_test_index",
+    "listening_test_index",
+    "reading_jijing_index",
+    "exam_sprint.reading_practice",
+    "login",
+    "student_today",
+}
+
+
+def score_owner(task):
+    if task.practice_student_id:
+        profile = db.session.get(StudentProfile, task.practice_student_id)
+    elif task.plan_item and task.plan_item.plan:
+        profile = task.plan_item.plan.student
+    else:
+        profile = unique_profile(task.student_name)
+    return profile if owns(task, profile) else None
+
+
+def parent_visible(name, task=None):
+    # Old links carry only a name. Preserve legacy reports without a profile, but
+    # never expose a named account's work when a parent link is ambiguous.
+    profiles = StudentProfile.query.filter_by(full_name=name).limit(2).all()
+    if not profiles:
+        return not task or (task.practice_student_id is None and task.plan_item_id is None)
+    if len(profiles) != 1 or profiles[0].is_deleted:
+        return False
+    return not task or owns(task, profiles[0])
+
+
+def owns_item(item, profile):
+    if (
+        not item
+        or item.is_deleted
+        or not item.plan
+        or item.plan.is_deleted
+        or not profile
+        or profile.is_deleted
+        or item.plan.student_id != profile.id
+    ):
+        return False
+    return all(
+        not is_paper(t) or owns(t, profile) for t in Task.query.filter_by(plan_item_id=item.id)
+    )
+
+
+def reassign(task, name, ensure_plan):
+    """Only unstarted papers can move. A submitted paper's owner is immutable."""
+    if not is_paper(task) or not name or name == task.student_name:
+        return None
+    if not staff_can_review(task):
+        return deny()
+    target = unique_profile(name)
+    if not target:
+        return (
+            jsonify(
+                ok=False,
+                error="ambiguous_student",
+                message="无法唯一确认学生档案，请核实后重新布置。",
+            ),
+            409,
+        )
+    # Acquire the same SQLite write lock as submission before checking progress.
+    Task.query.filter_by(id=task.id).update(
+        {Task.practice_student_id: Task.practice_student_id}, synchronize_session=False
+    )
+    db.session.refresh(task)
+    source = score_owner(task)
+    item = task.plan_item
+    if (
+        not owns(task, source)
+        or task.status != "pending"
+        or task.started_at
+        or task.submitted_at
+        or task.student_submitted
+        or task.actual_seconds
+        or task.completion_rate
+        or task.student_note
+        or task.evidence_photos
+        or task.feedback_text
+        or task.feedback_audio
+        or task.feedback_image
+        or task.reading_test_submission
+        or task.listening_test_submission
+        or PracticeSubmissionAttempt.query.filter_by(task_id=task.id).first()
+        or StudySession.query.filter_by(task_id=task.id).first()
+        or (
+            item
+            and (
+                item.student_status != PlanItem.STUDENT_PENDING
+                or item.sessions
+                or item.evidences
+                or item.actual_seconds
+                or item.manual_minutes
+                or item.submitted_at
+                or item.locked
+                or item.student_comment
+                or item.review_comment
+                or item.review_at
+            )
+        )
+    ):
+        db.session.rollback()
+        return (
+            jsonify(
+                ok=False,
+                error="paper_reassignment_blocked",
+                message="作业归属待核实或已有学习记录。请保留原作业，为新学生另行布置。",
+            ),
+            409,
+        )
+    if item:
+        item.plan = ensure_plan(
+            target.full_name, task.date, task.created_by or current_user.id, target
+        )
+    task.practice_student_id = target.id
+    task.student_name = target.full_name
+    if task.reading_test_id:
+        task.reading_access_token = secrets.token_urlsafe(16)
+    else:
+        task.listening_access_token = secrets.token_urlsafe(16)
+    return None

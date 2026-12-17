@@ -4,8 +4,10 @@ import hashlib
 import hmac
 from dataclasses import dataclass
 
-from flask import current_app, request, session
+from flask import current_app, session
 from flask_login import current_user
+
+from services.practice_access import classroom
 
 from models import StudentProfile, User
 
@@ -53,8 +55,7 @@ def resolve_practice_student() -> PracticeStudent:
     if (
         known_user
         and current_user.role in staff_roles
-        or session.get("classroom_unlocked")
-        or request.cookies.get("classroom_unlocked") == "1"
+        or classroom()
     ):
         raise PracticeIdentityError("staff_mode")
 

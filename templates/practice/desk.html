@@ -1,0 +1,32 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ '题库' if subject else '首页' }} · Sage Path</title>
+<link rel="stylesheet" href="/static/css/desk.css">
+{% include 'practice/_account.html' %}
+<script defer src="/static/js/desk.js"></script></head>
+{% macro icon(name) -%}<svg aria-hidden="true" class="sp-icon"><use href="/static/vendor/lucide/desk.svg#{{ name }}"/></svg>{%- endmacro %}
+<body class="sp-desk" data-subject="{{ subject }}" data-today="{{ today }}">
+<aside>
+  <a class="sp-brand" href="/practice" aria-label="Sage Path 首页"><img src="/static/brand/sagepath-mark.png" alt=""><span>Sage Path</span></a>
+  <nav aria-label="学习">
+    {% for id,href,symbol,name in [('home','/practice','House','首页'),('library','/reading/tests','BookText','题库'),('mock','/practice#mock','Monitor','模考'),('review','/practice#review','ChartNoAxesColumn','复盘'),('words','/practice#words','BookOpen','词汇')] %}
+    <a href="{{ href }}" data-route="{{ id }}" aria-label="{{ name }}">{{ icon(symbol) }}<span>{{ name }}</span></a>
+    {% endfor %}
+  </nav>
+  <footer><a href="/practice#settings" aria-label="设置">{{ icon('Settings') }}<span>设置</span></a>
+    <a href="/practice#settings" aria-label="账号"><b>{{ paper_name[0] }}</b><span data-practice-identity-label>{{ paper_name }}</span></a>
+  </footer>
+</aside>
+<main id="desk">
+{% if subject %}
+<header><h1>题库</h1><label class="sp-search">{{ icon('Search') }}<input id="search" type="search" aria-label="搜索篇名或题号" placeholder="搜索篇名或题号"></label></header>
+<nav class="sp-subjects" aria-label="科目">
+  <a href="/listening/tests" data-kind="listening">听力</a><a href="/reading/tests" data-kind="reading">阅读</a>
+  <a href="{{ url_for('writing_library.index') }}">写作</a><a href="/practice/question-types">题型专项</a>
+</nav>
+{% else %}
+<header><h1>{{ greeting }}，{{ paper_name }}</h1><time>{{ icon('Calendar') }}{{ calendar }}</time></header>
+{% endif %}
+<div id="content" aria-busy="true">加载中…</div>
+</main>
+</body></html>

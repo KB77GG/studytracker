@@ -48,6 +48,7 @@ from services.vocabulary_attempt_reporting import dictation_attempt_display
 from services.web_practice_reporting import web_practice_task_report
 from services.web_practice_tasks import web_practice_payload, web_practice_required
 from services.reading_study_task_views import belongs_to_profile as reading_study_belongs_to_profile
+from services import practice_access, practice_materials
 from services.exam_sprint_student import load_student_ninefen_reading, sprint_reading_image_url
 from .wechat import send_subscribe_message, send_subscribe_message_result
 from .ielts_eval import run_ielts_eval, run_quick_reply
@@ -970,7 +971,7 @@ def _student_task_payload_gate(data):
         return jsonify({"ok": False, "error": "invalid_task_id"}), 400
     task = Task.query.get(int(raw_task_id))
     profile = getattr(user, "student_profile", None)
-    if not task or not profile or task.student_name != profile.full_name:
+    if not task or not profile or not practice_access.owns(task, profile):
         return jsonify({"ok": False, "error": "forbidden"}), 403
     return _task_gate_response(task)
 
@@ -1699,7 +1700,7 @@ def _student_home_grace_payload(student, now: datetime) -> dict:
         }
 
     grace_tasks = Task.query.filter(
-        Task.student_name == student.full_name,
+        practice_access.owner_filter(student),
         Task.status != Task.STATUS_CANCELLED,
         Task.date == grace_date.isoformat(),
     ).all()
@@ -1750,7 +1751,7 @@ def get_student_today_tasks():
     outside = not window_start <= query_date <= window_end
     tasks = []
     if extended or not outside:
-        query = Task.query.filter_by(student_name=student.full_name, date=query_date.isoformat())
+        query = Task.query.filter(practice_access.owner_filter(student), Task.date == query_date.isoformat())
         if extended:
             query = query.filter_by(homework_role="teacher")
         tasks = [
@@ -1908,7 +1909,7 @@ def get_task_detail(task_id):
             return jsonify({"ok": False, "error": "task_not_found"}), 404
             
         # 简单权限验证
-        if task.student_name != user.student_profile.full_name:
+        if not practice_access.owns(task, user.student_profile):
              return jsonify({"ok": False, "error": "forbidden"}), 403
         if not reading_study_belongs_to_profile(task, user.student_profile):
             return jsonify({"ok": False, "error": "forbidden"}), 403
@@ -2063,7 +2064,7 @@ def get_student_cambridge_listening_task(task_id):
     task = Task.query.get(task_id)
     if (
         not task
-        or task.student_name != profile.full_name
+        or not practice_access.owns(task, profile)
         or _task_listening_resource_type(task) != LISTENING_RESOURCE_CAMBRIDGE_TEST
         or not task.listening_exercise_id
     ):
@@ -2082,7 +2083,7 @@ def get_student_cambridge_listening_task(task_id):
         "ok": True,
         "section_number": section_number,
         "audio_base_url": "https://studytracker.xin/static/listening/",
-        "test": _serialize_cambridge_test(payload, section_number, legacy_safe=legacy_safe),
+        "test": practice_materials.native_media(_serialize_cambridge_test(payload, section_number, legacy_safe=legacy_safe), task),
         "task": {
             "id": task.id,
             "status": task.status,
@@ -2115,7 +2116,7 @@ def get_student_cambridge_reading_task(task_id):
     task = Task.query.get(task_id)
     if (
         not task
-        or task.student_name != profile.full_name
+        or not practice_access.owns(task, profile)
         or not task.reading_test_id
     ):
         return jsonify({"ok": False, "error": "task_not_found"}), 404
@@ -2131,7 +2132,7 @@ def get_student_cambridge_reading_task(task_id):
     return jsonify({
         "ok": True,
         "passage_number": passage_number,
-        "test": _serialize_reading_test(payload, passage_number, legacy_safe=True),
+        "test": practice_materials.native_media(_serialize_reading_test(payload, passage_number, legacy_safe=True), task),
         "task": {
             "id": task.id,
             "status": task.status,
@@ -2169,7 +2170,7 @@ def list_reading_vocab_wrongs():
                 StudentAnswer.is_uncertain.is_(True),
             ),
             MaterialBank.type == READING_VOCAB_CHOICE_TYPE,
-            Task.student_name == student.full_name,
+            practice_access.owner_filter(student),
         )
         .order_by(StudentAnswer.submitted_at.desc(), StudentAnswer.id.desc())
         .all()
@@ -2257,7 +2258,7 @@ def list_student_task_history():
 
     task_query = (
         Task.query.filter(
-            Task.student_name == student.full_name,
+            practice_access.owner_filter(student),
             or_(
                 Task.status.in_(("done", "submitted")),
                 Task.student_submitted.is_(True),
@@ -2373,7 +2374,7 @@ def get_reading_vocab_practice(task_id):
     task = Task.query.get(task_id)
     if not task:
         return jsonify({"ok": False, "error": "task_not_found"}), 404
-    if task.student_name != user.student_profile.full_name:
+    if not practice_access.owns(task, user.student_profile):
         return jsonify({"ok": False, "error": "forbidden"}), 403
     if not task.material or task.material.type not in CHOICE_PRACTICE_TYPES:
         return jsonify({"ok": False, "error": "invalid_material_type"}), 400
@@ -2493,7 +2494,7 @@ def submit_reading_vocab_practice(task_id):
     task = Task.query.get(task_id)
     if not task:
         return jsonify({"ok": False, "error": "task_not_found"}), 404
-    if task.student_name != user.student_profile.full_name:
+    if not practice_access.owns(task, user.student_profile):
         return jsonify({"ok": False, "error": "forbidden"}), 403
     blocked = _task_gate_response(task)
     if blocked:
@@ -2631,7 +2632,7 @@ def submit_task(task_id):
     current_task = Task.query.get(task_id)
     if current_task and not reading_study_belongs_to_profile(current_task, user.student_profile):
         return jsonify({"ok": False, "error": "forbidden"}), 403
-    if current_task and current_task.student_name == user.student_profile.full_name:
+    if current_task and practice_access.owns(current_task, user.student_profile):
         web_only = web_practice_required(current_task)
         if web_only:
             return jsonify(web_only), 409
@@ -2684,7 +2685,7 @@ def submit_task(task_id):
     task = Task.query.get(task_id)
     if task:
         # 验证权限
-        if task.student_name != user.student_profile.full_name:
+        if not practice_access.owns(task, user.student_profile):
             return jsonify({"ok": False, "error": "forbidden"}), 403
         blocked = _task_gate_response(task)
         if blocked:
@@ -2775,7 +2776,7 @@ def start_timer(task_id):
         if not reading_study_belongs_to_profile(task, user.student_profile):
             return jsonify({"ok": False, "error": "forbidden"}), 403
         # Verify ownership
-        if task.student_name != user.student_profile.full_name:
+        if not practice_access.owns(task, user.student_profile):
             return jsonify({"ok": False, "error": "forbidden"}), 403
         web_only = web_practice_required(task)
         if web_only:
@@ -2819,7 +2820,7 @@ def start_timer(task_id):
         return jsonify({"ok": False, "error": "task_not_found"}), 404
         
     # Verify ownership
-    if item.plan.student_id != user.student_profile.id:
+    if not practice_access.owns_item(item, user.student_profile):
         return jsonify({"ok": False, "error": "forbidden"}), 403
     web_only = web_practice_required(item)
     if web_only:
@@ -2863,7 +2864,7 @@ def stop_timer(task_id, session_id):
         task = Task.query.get(task_id)
         if task and not reading_study_belongs_to_profile(task, user.student_profile):
             return jsonify({"ok": False, "error": "forbidden"}), 403
-        if task and not task.plan_item and task.student_name == user.student_profile.full_name:
+        if task and not task.plan_item and practice_access.owns(task, user.student_profile):
             web_only = web_practice_required(task)
             if web_only:
                 return jsonify(web_only), 409
@@ -2880,7 +2881,8 @@ def stop_timer(task_id, session_id):
     
     # Handle new PlanItem format with sessions
     session = PlanItemSession.query.get(session_id)
-    if not session or session.plan_item.plan.student_id != user.student_profile.id:
+    if (not session or session.created_by != user.id
+            or not practice_access.owns_item(session.plan_item,user.student_profile)):
         return jsonify({"ok": False, "error": "forbidden"}), 403
     requested_task = Task.query.get(task_id)
     requested_item = (
@@ -2940,21 +2942,20 @@ def get_student_stats():
     student = user.student_profile
     
     # 使用 Task 表进行统计
-    student_name = student.full_name
     today = beijing_today()
     week_dates = [(today - timedelta(days=i)) for i in range(6, -1, -1)]
     week_date_strings = [d.isoformat() for d in week_dates]
     
     # 1. 累计学习时长 (小时)
     total_seconds = db.session.query(func.sum(Task.actual_seconds)).filter(
-        Task.student_name == student_name,
+        practice_access.owner_filter(student),
         Task.status == 'done'
     ).scalar() or 0
     total_hours = round(total_seconds / 3600, 1)
     accuracy_values = [
         float(value)
         for (value,) in db.session.query(Task.accuracy).filter(
-            Task.student_name == student_name,
+            practice_access.owner_filter(student),
             Task.status == 'done',
             Task.date.in_(week_date_strings),
             Task.accuracy.isnot(None),
@@ -2965,7 +2966,7 @@ def get_student_stats():
     # 2. 连续打卡天数 (Streak)
     # 获取所有有完成任务的日期，按倒序排列
     completed_dates = db.session.query(Task.date).filter(
-        Task.student_name == student_name,
+        practice_access.owner_filter(student),
         Task.status == 'done'
     ).distinct().order_by(Task.date.desc()).all()
 
@@ -2978,7 +2979,7 @@ def get_student_stats():
     for d in week_dates:
         d_str = d.isoformat()
         day_tasks = Task.query.filter(
-            Task.student_name == student_name,
+            practice_access.owner_filter(student),
             Task.date == d_str,
             Task.status == 'done'
         ).all()
@@ -3443,7 +3444,7 @@ def get_parent_task_detail(task_id):
         student_name=task.student_name,
         is_active=True,
     ).first()
-    if not link:
+    if not link or not practice_access.parent_visible(task.student_name, task):
         return jsonify({"ok": False, "error": "student_not_bound"}), 403
 
     report = _parent_task_report(task, include_items=True)
@@ -3486,7 +3487,7 @@ def get_parent_stats():
         is_active=True
     ).first()
     
-    if not link:
+    if not link or not practice_access.parent_visible(student_name):
         return jsonify({"ok": False, "error": "student_not_bound"}), 403
         
     today = date.today()
@@ -5065,12 +5066,12 @@ def list_teacher_homework():
             is_deleted=False,
         ).first()
     if not profile and student_name:
-        profile = StudentProfile.query.filter_by(full_name=student_name, is_deleted=False).first()
+        profile = practice_access.unique_profile(student_name)
     if not profile:
         return jsonify({"ok": False, "error": "student_not_found"}), 404
 
     task_filters = [
-        Task.student_name == profile.full_name,
+        practice_access.owner_filter(profile),
         Task.created_by == user.id,
     ]
     if scope == "date":
@@ -5173,7 +5174,7 @@ def _create_teacher_homework(data: dict, *, force_quick: bool = False):
             is_deleted=False,
         ).first()
     if not profile and student_name:
-        profile = StudentProfile.query.filter_by(full_name=student_name, is_deleted=False).first()
+        profile = practice_access.unique_profile(student_name)
     if not profile:
         return _teacher_homework_error("student_not_found", 404)
 
@@ -5183,6 +5184,7 @@ def _create_teacher_homework(data: dict, *, force_quick: bool = False):
 
     task = Task(
         date=values["date"],
+        practice_student_id=profile.id,
         student_name=profile.full_name,
         category=values["category"],
         detail=values["detail"],

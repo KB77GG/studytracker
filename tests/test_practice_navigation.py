@@ -47,7 +47,7 @@ class PracticeNavigationPolicyTest(unittest.TestCase):
 
         self.assertEqual((student.identity_mode, student.module_exit_url), ("student_account", "/student/today"))
         self.assertEqual((staff.identity_mode, staff.module_exit_url), ("staff", "/"))
-        self.assertEqual((classroom.identity_mode, classroom.module_exit_url), ("classroom", "/login"))
+        self.assertEqual((classroom.identity_mode, classroom.module_exit_url), ("classroom", "/logout"))
         self.assertEqual((public_student.identity_mode, public_student.module_exit_url), ("verified_student", "/login"))
 
 

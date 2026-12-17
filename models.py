@@ -577,6 +577,8 @@ class Task(db.Model):
     feedback_audio = db.Column(db.String(200))
     feedback_image = db.Column(db.String(200))
 
+    # Nullable on legacy assignments. A name is not a profile identifier.
+    practice_student_id = db.Column(db.Integer, db.ForeignKey("student_profile.id"))
     # Listening Exercise
     plan_item_id = db.Column(db.Integer, db.ForeignKey("plan_item.id"), index=True)
     listening_resource_type = db.Column(db.String(32), default="intensive", index=True)
@@ -768,6 +770,27 @@ class PracticeSubmissionAttempt(db.Model):
             name="uq_practice_submission_attempt",
         ),
     )
+
+
+class ClassroomGrant(db.Model):
+    """Revocable classroom session. Only the digest is persisted."""
+
+    __tablename__ = "classroom_grant"
+    key = db.Column(db.String(64), primary_key=True)
+    expires = db.Column(db.Integer, nullable=False, index=True)
+
+
+class PracticeRound(db.Model):
+    """One transactional claim per student + material + task/scope + client round."""
+
+    __tablename__ = "practice_round"
+    key = db.Column(db.String(64), primary_key=True)
+    canonical_key = db.Column(db.String(64), unique=True)
+    material_version = db.Column(db.String(64))
+    student_id = db.Column(db.Integer, db.ForeignKey("student_profile.id"), nullable=False)
+    fingerprint = db.Column(db.String(64), nullable=False)
+    attempt_id = db.Column(db.Integer, db.ForeignKey("practice_submission_attempt.id"), unique=True)
+    attempt = db.relationship("PracticeSubmissionAttempt")
 
 
 class ToeflTestSubmission(db.Model):

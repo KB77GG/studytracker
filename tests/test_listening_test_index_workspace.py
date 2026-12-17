@@ -2,12 +2,14 @@
 
 import unittest
 
+from tests import practice_material_fixture as material
 from app import _listening_test_catalog, app
 
 
 class ListeningTestIndexWorkspaceTest(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+        material.linked_student(self)
 
     def test_workspace_renders_catalog_and_existing_practice_links(self):
         response = self.client.get("/listening/tests")

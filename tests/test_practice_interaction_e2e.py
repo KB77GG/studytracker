@@ -3,6 +3,7 @@
 import unittest
 from pathlib import Path
 
+from tests import practice_material_fixture as material
 from app import app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class PracticeInteractionE2ETest(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+        material.linked_student(self)
 
     def test_student_route_chain_uses_one_return_and_save_contract(self):
         pages = {

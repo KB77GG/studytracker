@@ -306,7 +306,9 @@ class RecoverySandbox:
         row, url, args = self.task_link(task_id, role)
         client = self.clients[role]
         page = client.get(url.path + "?" + url.query)
-        assert page.status_code == 200, (page.status_code, page.location)
+        assert page.status_code == (403 if expected == 403 else 200), (page.status_code, page.location)
+        if expected == 403:
+            assert page.mimetype == "text/html" and b"questionPanel" not in page.data
         api = "/api" + url.path
         state = client.get(api + "/submission?" + url.query)
         assert state.status_code == 200, state.get_json()

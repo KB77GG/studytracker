@@ -77,13 +77,14 @@ def previous_teacher_days(profile, now):
     from sqlalchemy.orm import joinedload
 
     from models import PlanItem, Task
+    from services.practice_access import owner_filter
     from services.reading_study_task_views import belongs_to_profile
 
     first = now.date() - timedelta(days=TEACHER_HOMEWORK_DAYS)
     tasks = (
         Task.query.options(joinedload(Task.plan_item).joinedload(PlanItem.plan))
         .filter(
-            Task.student_name == profile.full_name,
+            owner_filter(profile),
             Task.homework_role == "teacher",
             Task.date >= first.isoformat(),
             Task.date < now.date().isoformat(),

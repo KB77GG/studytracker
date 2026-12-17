@@ -188,9 +188,8 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
                 snapshot["group_ids"], json.loads(task.plan_item.resource_metadata)["group_ids"]
             )
 
-    def test_verified_public_student_can_see_specialty_builder(self):
-        with self.client.session_transaction() as flask_session:
-            flask_session["practice_student_name"] = "测试学生"
+    def test_linked_student_can_see_specialty_builder(self):
+        self._login_student()
         response = self.client.get("/practice/question-types")
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
         body = response.get_data(as_text=True)

@@ -75,7 +75,7 @@ def navigation_defaults(
         return PracticeNavigationDefaults(
             identity_mode="classroom",
             module_root_url="/practice",
-            module_exit_url="/login",
+            module_exit_url="/logout",
             module_exit_label="退出课堂刷题",
         )
     if verified_student:

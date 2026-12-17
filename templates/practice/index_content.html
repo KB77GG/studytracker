@@ -775,6 +775,7 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
 </style>
 
 <script src="{{ url_for('static', filename='js/practice_task_lists.js') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_resume.js') }}"></script>
 <script>
 (function () {
   const nameEl = document.getElementById('practiceIdentityName');
@@ -917,6 +918,8 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
 
   function taskMeta(task) {
     const parts = [task.source_label || task.category || '刷题'];
+    const draft = window.PracticeResume?.count(task.url);
+    if (draft) parts.push('本机已答 ' + draft);
     if (task.date) parts.push('任务日期 ' + task.date);
     if (task.status === 'done' && task.accuracy != null) {
       parts.push(`正确率 ${task.accuracy}%`);
@@ -1002,12 +1005,12 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
   function setVerified(name) {
     verified = true;
     setNavigationIdentity('verified_student');
-    localStorage.setItem('listening_student', name);
-    sessionStorage.setItem('listening_student', name);
+    const account = window.PracticeAccount?.owner;
+    switchBtn.textContent = account ? '退出账号' : '切换学生';
     nameEl.textContent = name;
     const headerIdentity = document.querySelector('[data-practice-identity-label]');
     if (headerIdentity) headerIdentity.textContent = `学生：${name}`;
-    hintEl.textContent = '当前设备已绑定，提交后会进入后台练习记录。';
+    hintEl.textContent = account ? '已登录，听读成绩将保存到当前账号。' : '登录学生账号可查看听读作业并保存成绩。';
     form.hidden = true;
     switchBtn.hidden = false;
     setError('');
@@ -1081,7 +1084,7 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
     sessionStorage.removeItem('listening_student');
     input.value = '';
     setUnverified('');
-    input.focus();
+    window.location.assign('/logout');
   });
 
   const practiceResourceLinks = Array.from(document.querySelectorAll('.js-practice-resource'));
@@ -1143,11 +1146,7 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
         return;
       }
     } catch (_error) {}
-    const saved = sessionStorage.getItem('listening_student') || localStorage.getItem('listening_student');
-    if (saved) {
-      input.value = saved;
-      await verifyName(saved, true);
-    }
+    setUnverified('');
   });
 })();
 </script>

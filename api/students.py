@@ -220,7 +220,8 @@ def _load_plan_item_for_student(item_id: int, user: User) -> PlanItem | None:
     if not item:
         return None
     profile = user.student_profile
-    if not profile or profile.id != item.plan.student_id or profile.is_deleted:
+    from services.practice_access import owns_item
+    if not owns_item(item, profile):
         return None
     return item
 

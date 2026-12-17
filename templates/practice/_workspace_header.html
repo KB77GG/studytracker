@@ -3,6 +3,7 @@
 {% set identity_mode = practice_navigation.identity_mode|default('guest') %}
 {% set identity_name = (current_user.display_name or current_user.username) if identity_mode in ['staff', 'student_account'] else (session.get('practice_student_name', '') if identity_mode == 'verified_student' else '') %}
 {% if identity_mode in ['verified_student', 'student_account'] and student is defined and student %}{% set identity_name = student.full_name %}{% endif %}
+{% if paper_name and identity_mode == 'student_account' %}{% set identity_name = paper_name %}{% endif %}
 <header class="practice-workspace__topbar" data-practice-workspace-header>
   <div class="practice-workspace__brand-nav">
     <a class="practice-workspace__brand" href="{{ url_for('practice_library') }}" data-practice-home aria-label="Sage Path 练习中心">

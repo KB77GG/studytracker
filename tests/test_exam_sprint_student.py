@@ -145,7 +145,9 @@ class SprintStudentTests(unittest.TestCase):
         self.assertEqual(test["id"], self.test_id)
         self.assertEqual(test["question_count"], 4)
         groups = test["passages"][0]["groups"]
-        self.assertEqual(groups[0]["image_url"], "https://studytracker.xin" + self.image_url)
+        url, signature = groups[0]["image_url"].split("?play=")
+        self.assertEqual(url, "https://studytracker.xin" + self.image_url)
+        self.assertTrue(signature)
         qid = self.document["passages"][0]["groups"][0]["questions"][0]["id"]
         self.assertIsInstance(groups[0]["questions"][0]["id"], str)
         self.assertEqual(groups[0]["questions"][0]["id"], qid)
