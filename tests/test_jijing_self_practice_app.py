@@ -22,6 +22,7 @@ from models import (
     db,
 )
 from services.task_date_gate import beijing_today
+from tests.practice_records_cleanup import remove_practice_records
 
 PART = "jijing_10_test_22_part_1_1663"
 SUBMIT = f"/api/listening/jijing/{PART}/submit"
@@ -145,7 +146,7 @@ class JijingSelfPracticeTest(unittest.TestCase):
 
     def _cleanup(self):
         with self.app.app_context():
-            ids = self.task_ids + [task.id for task in self.own_tasks()]
+            ids = list(remove_practice_records(self.task_ids, [self.profile]))
             items = [
                 task.plan_item
                 for task in Task.query.filter(Task.id.in_(ids)).all()

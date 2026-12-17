@@ -98,7 +98,9 @@ def _test_review_url(
 
     resource_type = (task.listening_resource_type or "intensive").strip()
     if resource_type == "jijing":
-        return f"/listening/jijing/{safe_id}"
+        # One kept attempt opens read-only on the part's page (W4.3-6).
+        path = f"/listening/jijing/{safe_id}"
+        return f"{path}?{urlencode(params)}" if params else path
     path = f"/listening/test/{safe_id}"
     if scope:
         params["section"] = int(scope)

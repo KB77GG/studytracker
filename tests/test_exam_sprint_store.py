@@ -271,6 +271,14 @@ class SprintStoreTests(unittest.TestCase):
             _listening_jijing_root=lambda: legacy,
             _grade_listening_jijing_answers=grade_listening_jijing_answers,
             _upsert_listening_jijing_self_task=lambda *_args: None,
+            # The real link check: without a task link it reads nothing.
+            _listening_jijing_link_task=self.app_function(
+                "_listening_jijing_link_task", request=request, jsonify=jsonify
+            ),
+            # A guest: no student, so no round claim and nothing written (W4.3-6).
+            practice_access=SimpleNamespace(account_profile=lambda: None),
+            jijing_attempts=SimpleNamespace(),
+            db=SimpleNamespace(session=SimpleNamespace(rollback=lambda: None)),
             request=request,
             jsonify=jsonify,
         )

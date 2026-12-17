@@ -31,6 +31,7 @@ function pageScript(values) {
     intensive_scope: JSON.stringify('anon'),
     jijing_draft_scope: JSON.stringify(values.scope ?? null),
     jijing_no_save_notice: JSON.stringify(values.notice ?? null),
+    jijing_history_attempt: JSON.stringify(values.history ?? null),
     url_for: '/static/x/',
     'part.collection': ''
   }
@@ -88,7 +89,7 @@ function element(extra = {}) {
 }
 
 // One page load. `store` is the browser's localStorage contents, kept across loads.
-async function openPage({ store, scope = null, notice = null, url = `/listening/jijing/${PART}`, submission = null, task = null, blocked = false, submit = null }) {
+async function openPage({ store, scope = null, notice = null, url = `/listening/jijing/${PART}`, submission = null, task = null, blocked = false, submit = null, history = null }) {
   const units = ['1', '2'].map(q => {
     const unit = element({ dataset: { q, kind: 'text', answer: 'x', marks: '1' } })
     return unit
@@ -156,7 +157,7 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
   context.window = context
   vm.createContext(context)
   vm.runInContext(SHELL, context)
-  vm.runInContext(pageScript({ part: { id: PART, audio: { local_path: 'a.mp3' }, groups: [], content: [] }, scope, notice }), context)
+  vm.runInContext(pageScript({ part: { id: PART, audio: { local_path: 'a.mp3' }, groups: [], content: [] }, scope, notice, history }), context)
   await settle()
   return {
     context,
@@ -327,6 +328,30 @@ test('a read-only assignment shows its record and never resumes a draft', async 
   await open.flushTimers()
   const closed = await openPage({ store, ...link, submission: HISTORY, task: { id: 7, status: 'done', read_only: true } })
   assert.deepEqual(closed.units.map(unit => unit.value), ['initial', 'kept'])
+})
+
+test('a kept attempt from the history opens read-only and keeps nothing (W4.3-6)', async () => {
+  const store = new Map(Object.entries(CONTROLS))
+  const page = await openPage({
+    store,
+    notice: '历史记录只读，不保存作答',
+    history: 5,
+    url: `/listening/jijing/${PART}?history_attempt=5`,
+    submission: { ...HISTORY, attempt_count: 2 }
+  })
+  assert.ok(page.requests.some(request => request.target === '/api/practice/history/attempt/5'))
+  assert.deepEqual(page.units.map(unit => unit.value), ['initial', 'kept'])
+  assert.ok(page.units.every(unit => unit.disabled), 'answers cannot be changed')
+  const submit = page.context.document.getElementById('submitBtn')
+  assert.equal(submit.disabled, true)
+  assert.equal(submit.textContent, '历史记录，只读')
+  assert.match(page.context.document.getElementById('resultBox').innerHTML, /第 2 次提交 · 历史记录（只读）/)
+  assert.equal(page.statusLabel, '历史记录只读，不保存作答')
+  await page.type('changed')
+  submit.fire('click')
+  await settle()
+  assert.ok(!page.requests.some(request => request.target.includes('/submit')), 'nothing is submitted')
+  assert.ok(intact(store, CONTROLS) && store.size === Object.keys(CONTROLS).length, 'nothing is kept')
 })
 
 test('a page in a browser with blocked storage still opens and answers', async () => {

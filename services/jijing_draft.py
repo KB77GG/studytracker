@@ -5,7 +5,8 @@ can only come back to the same account, the same task (or free-practice round) a
 version of the material. The key holds no name, account ID or task token: it is an HMAC of
 them under the app secret. Pages without a confirmed owner get no key and keep no draft:
 staff, a classroom room, and anonymous free practice are shared screens. Such a page shows
-a notice saying that nothing is kept, in place of a save status (W4.2-6).
+a notice saying that nothing is kept, in place of a save status (W4.2-6). A kept attempt
+opened from the practice history is only looked at, so it keeps no draft either (W4.3-6).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 
-from flask import current_app, g, request
+from flask import abort, current_app, g, request
 from sqlalchemy import func
 
 from models import ListeningTestSubmission, Task, db
@@ -27,6 +28,7 @@ NOTICES = {
     "staff": "教师查看，不保存作答进度",
     "unconfirmed": "作业未确认，不保存作答进度",
     "nobody": "未登录，不保存作答进度",
+    "history": "历史记录只读，不保存作答",
 }
 
 
@@ -92,8 +94,29 @@ def _owner(part_id: str) -> tuple[str | None, str | None]:
     return f"profile:{profile.id}|free|round:{_free_round(profile, part_id)}", None
 
 
+def _history_attempt(part_id: str) -> int:
+    """The signed-in student's own kept attempt of this part, or 404 for anyone else."""
+    attempt = access.owned_attempt(
+        access.account_profile(), request.args.get("history_attempt", type=int)
+    )
+    if (
+        not attempt
+        or attempt.kind != "listening"
+        or attempt.test_id != part_id
+        or attempt.task.listening_resource_type != JIJING
+    ):
+        abort(404)
+    return attempt.id
+
+
 def page(part_id: str, part_bytes: bytes) -> dict:
     """Template values: the draft key, or the notice of a page that keeps nothing."""
+    if "history_attempt" in request.args:
+        return {
+            "jijing_draft_scope": None,
+            "jijing_no_save_notice": NOTICES["history"],
+            "jijing_history_attempt": _history_attempt(part_id),
+        }
     identity, reason = _owner(part_id)
     if identity is None:
         return {"jijing_draft_scope": None, "jijing_no_save_notice": NOTICES[reason]}
@@ -108,8 +131,13 @@ def scope(part_id: str, part_bytes: bytes) -> str | None:
     return page(part_id, part_bytes)["jijing_draft_scope"]
 
 
+def material_version(part_bytes: bytes) -> str:
+    """The version of a part's material: its bytes as served."""
+    return hashlib.sha256(part_bytes).hexdigest()[:16]
+
+
 def _key(identity: str, part_id: str, part_bytes: bytes) -> str:
-    version = hashlib.sha256(part_bytes).hexdigest()[:16]
+    version = material_version(part_bytes)
     secret = current_app.secret_key
     key = secret if isinstance(secret, bytes) else str(secret or "").encode()
     message = f"jijing-answer-draft:v2|{identity}|part:{part_id}|material:{version}".encode()

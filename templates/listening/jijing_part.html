@@ -611,6 +611,8 @@ const jijingDraftScope = {{ jijing_draft_scope|default(none)|tojson }};
 const jijingDraftKey = jijingDraftScope ? `listening_jijing_draft_v2_${jijingDraftScope}` : '';
 // A page without a draft says so in place of a save status, and asks before leaving answers.
 const jijingNoSaveNotice = {{ jijing_no_save_notice|default(none)|tojson }};
+// One kept attempt from the practice history, shown read-only (W4.3-6).
+const jijingHistoryAttempt = {{ jijing_history_attempt|default(none)|tojson }};
 let answeredWithoutDraft = false;
 let practiceShellController = null;
 let taskReadOnly = false;
@@ -1090,7 +1092,49 @@ async function syncJijingSubmission(results, correct, total, baseHtml) {
   }
 }
 
+// A submission's answers and marking on the page; ``note`` is the line under the score.
+function showJijingRecord(submission, note, buttonLabel) {
+  document.querySelectorAll('.answer-unit').forEach(unit => {
+    const key = unit.dataset.q || '';
+    if (key && Object.prototype.hasOwnProperty.call(submission.answers || {}, key)) {
+      setUnitValue(unit, submission.answers[key]);
+    }
+  });
+  const results = Array.isArray(submission.results) && submission.results.length
+    ? submission.results
+    : Array.from(document.querySelectorAll('.answer-unit')).map(markUnit);
+  applyServerResults(results);
+  const wrong = submission.wrong_numbers || results.filter(row => row.status !== 'correct' && !row.correct).map(row => row.q);
+  document.body.classList.add('show-answers');
+  document.getElementById('submitBtn').textContent = buttonLabel;
+  document.getElementById('resultBox').innerHTML = `
+    <strong>${submission.correct_count}/${submission.total_count}</strong> · 正确率 ${Math.round(submission.accuracy || 0)}%
+    ${wrong.length ? `<br>待核对：${wrong.slice(0, 12).map(row => escapeHtml(row)).join('、')}${wrong.length > 12 ? '…' : ''}` : '<br>全部正确'}
+    <br>${escapeHtml(note)}
+  `;
+}
+
+// A kept attempt opens read-only: its own answers and marking, no draft, timer or submit.
+async function loadJijingHistoryAttempt() {
+  taskReadOnly = true;
+  setTaskAnswering(false);
+  document.getElementById('submitBtn').textContent = '历史记录，只读';
+  try {
+    const response = await fetch(`/api/practice/history/attempt/${encodeURIComponent(jijingHistoryAttempt)}`, {
+      credentials: 'same-origin'
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok || !data.submission) throw new Error(data.error || 'history_unavailable');
+    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
+    const number = Number(data.submission.attempt_count || 1);
+    showJijingRecord(data.submission, `第 ${number} 次提交 · 历史记录（只读）`, '历史记录，只读');
+  } catch (_error) {
+    document.getElementById('resultBox').textContent = '暂时无法读取这次记录，请稍后重试。';
+  }
+}
+
 async function loadExistingJijingSubmission() {
+  if (jijingHistoryAttempt) return loadJijingHistoryAttempt();
   const checking = !!listeningTaskId && !taskConfirmed;
   if (checking) {
     setTaskAnswering(false);
@@ -1134,24 +1178,7 @@ async function loadExistingJijingSubmission() {
       return;
     }
     if (!response.ok || !data.ok || !submission?.answers) return;
-    document.querySelectorAll('.answer-unit').forEach(unit => {
-      const key = unit.dataset.q || '';
-      if (key && Object.prototype.hasOwnProperty.call(submission.answers, key)) {
-        setUnitValue(unit, submission.answers[key]);
-      }
-    });
-    const results = Array.isArray(submission.results) && submission.results.length
-      ? submission.results
-      : Array.from(document.querySelectorAll('.answer-unit')).map(markUnit);
-    applyServerResults(results);
-    const wrong = submission.wrong_numbers || results.filter(row => row.status !== 'correct' && !row.correct).map(row => row.q);
-    document.body.classList.add('show-answers');
-    document.getElementById('submitBtn').textContent = '已提交，查看复盘';
-    document.getElementById('resultBox').innerHTML = `
-      <strong>${submission.correct_count}/${submission.total_count}</strong> · 正确率 ${Math.round(submission.accuracy || 0)}%
-      ${wrong.length ? `<br>待核对：${wrong.slice(0, 12).map(row => escapeHtml(row)).join('、')}${wrong.length > 12 ? '…' : ''}` : '<br>全部正确'}
-      <br>已加载后台记录
-    `;
+    showJijingRecord(submission, '已加载后台记录', '已提交，查看复盘');
     practiceShellController?.markSaved();
   } catch (_error) {
     // 自由练习不受影响；作业链接在确认前保持不可作答。

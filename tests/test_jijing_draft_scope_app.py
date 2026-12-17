@@ -19,6 +19,7 @@ from unittest.mock import patch
 
 from models import ListeningTestSubmission, StudentProfile, Task, User, db
 from services.task_date_gate import beijing_today
+from tests.practice_records_cleanup import remove_practice_records
 
 PART = "jijing_10_test_22_part_1_1663"
 SCOPE = re.compile(r"const jijingDraftScope = (null|\"[0-9a-f]{32}\");")
@@ -92,10 +93,9 @@ class JijingDraftScopeTest(unittest.TestCase):
 
     def _cleanup(self):
         with self.app.app_context():
-            ListeningTestSubmission.query.filter(
-                ListeningTestSubmission.task_id.in_(self.task_ids)
-            ).delete()
-            Task.query.filter(Task.id.in_(self.task_ids)).delete()
+            ids = remove_practice_records(self.task_ids, self.profile_ids)
+            ListeningTestSubmission.query.filter(ListeningTestSubmission.task_id.in_(ids)).delete()
+            Task.query.filter(Task.id.in_(ids)).delete()
             StudentProfile.query.filter(StudentProfile.id.in_(self.profile_ids)).delete()
             User.query.filter(User.id.in_(self.user_ids)).delete()
             db.session.commit()

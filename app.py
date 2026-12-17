@@ -58,6 +58,7 @@ from api.teacher_practice_catalog import (
 )
 from services import (
     classroom_passcode,
+    jijing_attempts,
     jijing_draft,
     practice_access,
     practice_qr_login,
@@ -7708,66 +7709,37 @@ def api_listening_jijing_submission(part_id):
     })
 
 
-@app.post("/api/listening/jijing/<part_id>/submit")
-def api_listening_jijing_submit(part_id):
-    safe_id = secure_filename(part_id)
-    part_path = resolve_listening_part_path(app.root_path, _listening_jijing_root(), part_id)
-    if part_path is None or not part_path.exists():
-        return jsonify({"ok": False, "error": "part_not_found"}), 404
-    part = json.loads(part_path.read_text(encoding="utf-8"))
-    data = request.get_json(silent=True) or {}
-    answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
-    grade = _grade_listening_jijing_answers(part, answers)
-    correct = grade["correct"]
-    total = grade["total"]
-    accuracy = grade["accuracy"]
-    results = grade["results"]
-    wrong_numbers = grade["wrong_numbers"]
-    try:
-        duration_seconds = max(0, int(data.get("duration_seconds") or 0))
-    except (TypeError, ValueError):
-        duration_seconds = 0
-
-    task = None
+def _listening_jijing_link_task(data: dict, safe_id: str):
+    """(task, None) for a valid assignment link in the body or query, (None, None) without one,
+    else (None, the refusal). The date gate is the caller's."""
     task_id = data.get("task_id") or request.args.get("task_id")
     token = (data.get("token") or request.args.get("token") or "").strip()
-    if task_id:
-        try:
-            task_id = int(task_id)
-        except (TypeError, ValueError):
-            return jsonify({"ok": False, "error": "invalid_task_id"}), 400
-        if not token:
-            return jsonify({"ok": False, "error": "missing_token"}), 400
-        task = Task.query.get(task_id)
-        if (
-            not task
-            or _task_listening_resource_type(task) != LISTENING_RESOURCE_JIJING
-            or secure_filename(task.listening_exercise_id or "") != safe_id
-        ):
-            return jsonify({"ok": False, "error": "task_not_found"}), 404
-        if not task.listening_access_token or not secrets.compare_digest(task.listening_access_token, token):
-            return jsonify({"ok": False, "error": "invalid_token"}), 403
-        blocked = _student_task_gate_response(task)
-        if blocked:
-            return blocked
-    else:
-        task = _upsert_listening_jijing_self_task(part, safe_id, duration_seconds)
-    if not task:
-        return jsonify({
-            "ok": True,
-            "synced": False,
-            "result": {
-                "correct": correct,
-                "total": total,
-                "accuracy": accuracy,
-                "wrong_numbers": wrong_numbers,
-                "results": results,
-            },
-        })
+    if not task_id:
+        return None, None
+    try:
+        task_id = int(task_id)
+    except (TypeError, ValueError):
+        return None, (jsonify({"ok": False, "error": "invalid_task_id"}), 400)
+    if not token:
+        return None, (jsonify({"ok": False, "error": "missing_token"}), 400)
+    task = Task.query.get(task_id)
+    if (
+        not task
+        or _task_listening_resource_type(task) != LISTENING_RESOURCE_JIJING
+        or secure_filename(task.listening_exercise_id or "") != safe_id
+    ):
+        return None, (jsonify({"ok": False, "error": "task_not_found"}), 404)
+    if not task.listening_access_token or not secrets.compare_digest(task.listening_access_token, token):
+        return None, (jsonify({"ok": False, "error": "invalid_token"}), 403)
+    return task, None
 
+
+def _write_listening_jijing_submission(task, part, safe_id, answers, grade, duration_seconds):
+    """Update the task's summary row and the task itself; the caller keeps the attempt."""
     now = datetime.utcnow()
     submission = ListeningTestSubmission.query.filter_by(task_id=task.id).first()
     if submission:
+        jijing_attempts.keep_legacy(submission)
         submission.attempt_count = int(submission.attempt_count or 0) + 1
         submission.updated_at = now
     else:
@@ -7789,49 +7761,93 @@ def api_listening_jijing_submit(part_id):
     submission.student_name = task.student_name
     submission.test_id = safe_id
     submission.test_title = title
-    submission.correct_count = correct
-    submission.total_count = total
-    submission.accuracy = accuracy
+    submission.correct_count = grade["correct"]
+    submission.total_count = grade["total"]
+    submission.accuracy = grade["accuracy"]
     submission.ielts_score = None
     submission.completion_rate = 100.0
+    # The summary keeps the longest time; each attempt keeps its own.
     submission.duration_seconds = max(int(submission.duration_seconds or 0), duration_seconds)
     submission.answers_json = json.dumps(answers, ensure_ascii=False)
-    submission.results_json = json.dumps(results, ensure_ascii=False)
-    submission.wrong_numbers_json = json.dumps(wrong_numbers, ensure_ascii=False)
+    submission.results_json = json.dumps(grade["results"], ensure_ascii=False)
+    submission.wrong_numbers_json = json.dumps(grade["wrong_numbers"], ensure_ascii=False)
     submission.submitted_at = now
 
+    wrong_numbers = grade["wrong_numbers"]
     task.student_submitted = True
     task.submitted_at = now
     task.status = "done"
-    task.accuracy = accuracy
+    task.accuracy = grade["accuracy"]
     task.completion_rate = 100.0
     if duration_seconds:
         task.actual_seconds = max(int(task.actual_seconds or 0), duration_seconds)
     task.student_note = (
-        f"听力机经自动判分：{correct}/{total}，正确率 {accuracy}%。"
+        f"听力机经自动判分：{grade['correct']}/{grade['total']}，正确率 {grade['accuracy']}%。"
         f"{' 错题：' + '、'.join('Q' + str(n) for n in wrong_numbers[:20]) if wrong_numbers else ''}"
         f"{'…' if len(wrong_numbers) > 20 else ''}"
     )
     _sync_plan_item_from_task(task)
-    db.session.commit()
+    return submission
 
+
+@app.post("/api/listening/jijing/<part_id>/submit")
+def api_listening_jijing_submit(part_id):
+    safe_id = secure_filename(part_id)
+    part_path = resolve_listening_part_path(app.root_path, _listening_jijing_root(), part_id)
+    if part_path is None or not part_path.exists():
+        return jsonify({"ok": False, "error": "part_not_found"}), 404
+    raw_part = part_path.read_bytes()
+    part = json.loads(raw_part)
+    data = request.get_json(silent=True) or {}
+    if "history_attempt" in request.args or data.get("history_attempt"):
+        return practice_access.deny("read_only")  # a kept attempt is only looked at
+    answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+    grade = _grade_listening_jijing_answers(part, answers)
+    result = {key: grade[key] for key in ("correct", "total", "accuracy", "wrong_numbers", "results")}
+    try:
+        duration_seconds = max(0, int(data.get("duration_seconds") or 0))
+    except (TypeError, ValueError):
+        duration_seconds = 0
+    task, refused = _listening_jijing_link_task(data, safe_id)
+    if refused:
+        return refused
+    # One real submission is one attempt; a resend of its round replays it (W4.3-6).
+    profile = jijing_attempts.owner(task) if task else practice_access.account_profile()
+    claim, committed = None, False
+    try:
+        if profile:
+            claim, reply = jijing_attempts.claim(profile, task, safe_id, answers, data.get("round_id"))
+            if reply is not None:
+                return reply
+        elif task:
+            jijing_attempts.lock(task)
+        if task:
+            blocked = _student_task_gate_response(task)
+            if blocked:
+                return blocked
+        else:
+            task = _upsert_listening_jijing_self_task(part, safe_id, duration_seconds)
+        if not task:
+            return jsonify({"ok": True, "synced": False, "result": result})
+        if claim:
+            reply = jijing_attempts.bind(claim, task, jijing_draft.material_version(raw_part))
+            if reply is not None:
+                return reply
+        submission = _write_listening_jijing_submission(
+            task, part, safe_id, answers, grade, duration_seconds
+        )
+        attempt = jijing_attempts.record(claim, submission, duration_seconds)
+        db.session.commit()
+        committed = True
+    finally:
+        if not committed:
+            db.session.rollback()  # every early exit releases its claim or lock
     return jsonify({
         "ok": True,
         "synced": True,
-        "result": {
-            "correct": correct,
-            "total": total,
-            "accuracy": accuracy,
-            "wrong_numbers": wrong_numbers,
-            "results": results,
-        },
-        "task": {
-            "id": task.id,
-            "status": task.status,
-            "accuracy": task.accuracy,
-            "completion_rate": task.completion_rate,
-            "submitted_at": task.submitted_at.isoformat() if task.submitted_at else None,
-        },
+        "attempt_id": attempt.id,
+        "result": result,
+        "task": jijing_attempts.task_payload(task),
         "submission": _serialize_listening_test_submission(submission),
     })
 

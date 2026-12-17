@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from models import ListeningTestSubmission, StudentProfile, Task, User, db
 from services.task_date_gate import beijing_today
+from tests.practice_records_cleanup import remove_practice_records
 
 PART = "jijing_10_test_22_part_1_1663"
 SIGNED_AUDIO = re.compile(rb'"local_path":\s*"(audio/[^"?]+\.mp3)\?play=([\w.-]+)"')
@@ -75,8 +76,9 @@ class TaskLinkWithoutSessionTest(unittest.TestCase):
 
     def _cleanup(self):
         with self.app.app_context():
-            ListeningTestSubmission.query.filter_by(task_id=self.task_id).delete()
-            Task.query.filter_by(id=self.task_id).delete()
+            ids = remove_practice_records([self.task_id], self.profile_ids)
+            ListeningTestSubmission.query.filter(ListeningTestSubmission.task_id.in_(ids)).delete()
+            Task.query.filter(Task.id.in_(ids)).delete()
             StudentProfile.query.filter(StudentProfile.id.in_(self.profile_ids)).delete()
             User.query.filter(User.id.in_(self.user_ids)).delete()
             db.session.commit()
@@ -203,8 +205,15 @@ class TaskLinkWithoutSessionTest(unittest.TestCase):
         payload = {"answers": {}, "duration_seconds": 30, **self.query}
         first = self.webview.post(f"/api/listening/jijing/{PART}/submit", json=payload)
         self.assertEqual(first.status_code, 200, first.json)
+        # W4.3-6: the same request again (a lost reply) replays its receipt and counts
+        # nothing; a different submission to the completed assignment is still refused.
         again = self.webview.post(f"/api/listening/jijing/{PART}/submit", json=payload)
-        self.assertNotEqual(again.status_code, 200)
+        self.assertEqual(again.status_code, 200, again.json)
+        self.assertTrue(again.json.get("replayed"))
+        self.assertEqual(again.json["attempt_id"], first.json["attempt_id"])
+        changed = dict(payload, answers={"1": "another answer"})
+        refused = self.webview.post(f"/api/listening/jijing/{PART}/submit", json=changed)
+        self.assertNotEqual(refused.status_code, 200)
         with self.app.app_context():
             rows = ListeningTestSubmission.query.filter_by(task_id=self.task_id).all()
             self.assertEqual([row.attempt_count for row in rows], [1])

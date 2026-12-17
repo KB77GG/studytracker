@@ -27,6 +27,7 @@ from models import (
     db,
 )
 from services.task_date_gate import beijing_today
+from tests.practice_records_cleanup import remove_practice_records
 
 PART = "jijing_10_test_22_part_1_1663"
 INTENSIVE = "ielts10_test1_s1"
@@ -108,7 +109,7 @@ class StaffTaskPreviewTest(unittest.TestCase):
 
     def _cleanup(self):
         with self.app.app_context():
-            ids = list(self.task_ids.values())
+            ids = list(remove_practice_records(self.task_ids.values(), [self.profile_id]))
             QuestionTypePracticeAttempt.query.filter(
                 QuestionTypePracticeAttempt.task_id.in_(ids)
             ).delete()

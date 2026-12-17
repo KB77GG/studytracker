@@ -108,7 +108,8 @@ class StudyDeskRecentTest(unittest.TestCase):
         self.assertEqual(
             [row["url"] for row in records],
             [
-                "/listening/jijing/jijing_part_1",
+                # W4.3-6: a jijing attempt opens on its own, read-only, like the papers.
+                f"/listening/jijing/jijing_part_1?history_attempt={jijing}",
                 f"/listening/test/cam_18_test_1?history_attempt={section}&section=2",
                 f"/reading/jijing/reading_jijing_10_test_78?history_attempt={reading}&passage=1",
             ],

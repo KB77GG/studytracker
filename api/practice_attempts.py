@@ -38,8 +38,13 @@ def preserve_legacy_submission(
     *,
     kind: str,
     scope_number: int | None,
+    duration_known: bool = True,
 ) -> None:
-    """Snapshot the retained legacy row before its next in-place update."""
+    """Snapshot the retained legacy row before its next in-place update.
+
+    ``duration_known=False`` when the row's time is not that submission's own (a summary
+    that kept the longest time so far): the snapshot then records no duration (0).
+    """
     if not submission or not submission.submitted_at:
         return
     exists = PracticeSubmissionAttempt.query.filter_by(
@@ -49,14 +54,15 @@ def preserve_legacy_submission(
     ).first()
     if exists:
         return
-    db.session.add(
-        _copy_submission(
-            submission,
-            kind=kind,
-            scope_number=scope_number,
-            attempt_number=max(1, int(submission.attempt_count or 1)),
-        )
+    snapshot = _copy_submission(
+        submission,
+        kind=kind,
+        scope_number=scope_number,
+        attempt_number=max(1, int(submission.attempt_count or 1)),
     )
+    if not duration_known:
+        snapshot.duration_seconds = 0
+    db.session.add(snapshot)
 
 
 def append_submission_attempt(
