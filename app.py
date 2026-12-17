@@ -1447,9 +1447,12 @@ def _upsert_listening_jijing_self_task(
         str(part.get("part_title") or "").strip(),
     ]
     detail = " ".join(item for item in detail_parts if item) or safe_id
+    # Only the student's own record: an assignment is completed through its task link,
+    # never by free practice of the same part on the same day.
     task = (
         Task.query.filter(
             practice_access.owner_filter(profile),
+            Task.homework_role == "self",
             Task.date == today,
             Task.listening_resource_type == LISTENING_RESOURCE_JIJING,
             Task.listening_exercise_id == safe_id,
@@ -1459,6 +1462,7 @@ def _upsert_listening_jijing_self_task(
     )
     if not task:
         task = Task(
+            homework_role="self",
             student_name=profile.full_name,
             date=today,
             category="雅思-听力-机经",
