@@ -48,7 +48,7 @@ from services.vocabulary_attempt_reporting import dictation_attempt_display
 from services.web_practice_reporting import web_practice_task_report
 from services.web_practice_tasks import web_practice_payload, web_practice_required
 from services.reading_study_task_views import belongs_to_profile as reading_study_belongs_to_profile
-from services import practice_access, practice_materials
+from services import practice_access, practice_materials, practice_qr_login
 from services.exam_sprint_student import load_student_ninefen_reading, sprint_reading_image_url
 from .wechat import send_subscribe_message, send_subscribe_message_result
 from .ielts_eval import run_ielts_eval, run_quick_reply
@@ -1736,6 +1736,8 @@ def get_student_today_tasks():
         "grace_period": _student_home_grace_payload(student, now),
         "teacher_days": previous_teacher_days(student, now),
         "server_date": today.isoformat(),
+        # Capability for the home page's 扫码登录 entry; older backends simply lack it.
+        "practice_qr_login": practice_qr_login.eligible(user) is not None,
     }
 
     date_str = request.args.get("date")

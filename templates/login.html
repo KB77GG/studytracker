@@ -47,6 +47,26 @@
         {% endif %}
         {% endwith %}
       </form>
+      {% set qr_entry = practice_qr_login_entry() if practice_qr_login_entry is defined else none %}
+      {% if qr_entry %}
+      {# Pilot only: hidden until its own script runs, so a missing script leaves the old login. #}
+      <link rel="stylesheet" href="{{ url_for('static', filename='css/practice_qr_login.css') }}">
+      <section class="qr-login" id="qrLogin" data-csrf="{{ qr_entry.csrf }}" data-next="{{ next_url or '/practice' }}" aria-label="小程序扫码登录" hidden>
+        <button type="button" class="qr-login__toggle" id="qrLoginToggle" aria-expanded="false" aria-controls="qrLoginPanel">小程序扫码登录</button>
+        <div class="qr-login__panel" id="qrLoginPanel" hidden>
+          <div class="qr-login__code" id="qrLoginCode" role="img" aria-label="扫码登录二维码"></div>
+          <p class="qr-login__short">核对码 <b id="qrLoginShort">----</b></p>
+          <p class="qr-login__hint">请在小程序学生首页点「扫码登录」</p>
+          <p class="qr-login__timer" id="qrLoginTimer"></p>
+          <p class="qr-login__status" id="qrLoginStatus" role="status" aria-live="polite"></p>
+          <div class="qr-login__actions">
+            <button type="button" id="qrLoginRefresh">刷新二维码</button>
+            <button type="button" id="qrLoginBack">改用账号密码登录</button>
+          </div>
+        </div>
+      </section>
+      <script defer src="{{ url_for('static', filename='js/practice_qr_login.js') }}"></script>
+      {% endif %}
       <nav class="links" aria-label="其他入口">
         <a href="/login?next=/practice">学生练习入口</a><i aria-hidden="true"></i>
         <a href="{{ url_for('classroom_gate') }}">教师课堂入口</a>

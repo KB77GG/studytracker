@@ -8,6 +8,7 @@ line-length = 100
 # 不检查的目录：迁移/一次性脚本、第三方、生成产物、虚拟环境
 extend-exclude = [
     "scripts",
+    "services/vendor",
     "miniprogram/miniprogram_npm",
     "outputs",
     ".venv",
@@ -37,6 +38,7 @@ target-version = ["py313"]
 extend-exclude = '''
 /(
     scripts
+  | services/vendor
   | outputs
   | \.venv
   | miniprogram/miniprogram_npm

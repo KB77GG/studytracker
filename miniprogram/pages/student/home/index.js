@@ -31,6 +31,7 @@ Page({
         reviewTaskCount: 0,
         reviewDueCount: 0,
         isGuest: false,
+        practiceQrLogin: false,
         weekdayText: '',
         quickDates: [],
         gracePeriod: {
@@ -443,6 +444,11 @@ Page({
         })
     },
 
+    openQrLogin() {
+        if (this.data.isGuest || !this.data.practiceQrLogin) return
+        wx.navigateTo({ url: '/pages/student/qr-login/index' })
+    },
+
     goLogin() {
         getApp().globalData.guestMode = false
         getApp().globalData.guestRole = ''
@@ -502,6 +508,8 @@ Page({
         try {
             const res = await request(`/miniprogram/student/tasks/today?date=${this.data.currentDate}`)
             console.log('Tasks response:', res)
+            // 旧后端没有这个字段时入口保持隐藏，不额外请求。
+            this.setData({ practiceQrLogin: !!(res && res.practice_qr_login === true) })
 
             if (res.ok && res.tasks) {
                 this.applyTaskData(

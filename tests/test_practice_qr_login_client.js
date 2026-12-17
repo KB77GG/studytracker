@@ -1,0 +1,222 @@
+// Mini-program QR login, client side, against a fake transport (no network, no real WeChat).
+// The real utils/request.js runs; only wx.request, wx.scanCode and navigation are stand-ins.
+const assert = require('node:assert/strict')
+const test = require('node:test')
+
+const web = require('../static/js/practice_qr_login.js')
+
+const NONCE = 'Q'.repeat(16) + 'w'.repeat(16)
+const CODE = 'sp-qr-login:1:' + NONCE
+const app = { globalData: { baseUrl: 'https://fake.invalid/api', token: 'synthetic-token', guestMode: false } }
+const calls = { request: [], scan: 0, back: 0, relaunch: [] }
+let reply = () => ({ statusCode: 200, data: { ok: true } })
+let scanResult = { result: CODE }
+const pages = {}
+let loading = ''
+
+global.getApp = () => app
+global.Page = definition => { pages[loading] = definition }
+global.wx = {
+    getStorageSync: () => '',
+    removeStorageSync: () => {},
+    showToast: () => {},
+    showModal: () => {},
+    navigateTo: () => {},
+    navigateBack: options => { calls.back += 1; if (options && options.fail) options.fail() },
+    reLaunch: options => { calls.relaunch.push(options.url) },
+    scanCode: options => {
+        calls.scan += 1
+        if (scanResult.fail) options.fail(scanResult.fail)
+        else options.success(scanResult)
+    },
+    request: options => {
+        calls.request.push(options)
+        const answer = reply(options)
+        if (answer === 'offline') options.fail({ errMsg: 'request:fail' })
+        else options.success(answer)
+    }
+}
+
+function load(name, path) {
+    loading = name
+    require(path)
+    return pages[name]
+}
+
+const confirmPage = load('confirm', '../miniprogram/pages/student/qr-login/index.js')
+
+function makePage(definition) {
+    const page = Object.assign({}, definition)
+    page.data = JSON.parse(JSON.stringify(definition.data))
+    page.setData = function setData(patch) { Object.assign(this.data, patch) }
+    return page
+}
+
+function reset() {
+    calls.request.length = 0
+    calls.relaunch.length = 0
+    calls.scan = 0
+    calls.back = 0
+    app.globalData.guestMode = false
+    scanResult = { result: CODE }
+    reply = () => ({ statusCode: 200, data: { ok: true } })
+}
+
+const settle = () => new Promise(resolve => setImmediate(resolve))
+
+test('web helpers: 2 s polling, capped backoff, local targets only', () => {
+    assert.equal(web.nextDelay(2000, false), 2000)
+    assert.equal(web.nextDelay(2000, true), 4000)
+    assert.equal(web.nextDelay(8000, true), 15000)
+    assert.equal(web.nextDelay(15000, true), 15000)
+    assert.equal(web.modulesPath(['10', '01']), 'M0 0h1v1h-1zM1 1h1v1h-1z')
+    assert.equal(web.localTarget('/practice', '/x'), '/practice')
+    assert.equal(web.localTarget('/student/today?d=1', '/x'), '/student/today?d=1')
+    for (const bad of ['//evil.example', 'https://evil.example', '/\\evil', 'javascript:alert(1)', '', null]) {
+        assert.equal(web.localTarget(bad, '/practice'), '/practice', String(bad))
+    }
+})
+
+test('scan, show the short code and confirm through the Bearer request wrapper', async () => {
+    reset()
+    reply = options => options.url.endsWith('/scan')
+        ? { statusCode: 200, data: { ok: true, state: 'scanned', short_code: 'ACEF', account: '扫***a', expires_in: 120 } }
+        : { statusCode: 200, data: { ok: true, state: 'confirmed' } }
+    const page = makePage(confirmPage)
+    page.onLoad()
+    await settle()
+    assert.equal(calls.scan, 1)
+    assert.equal(page.data.phase, 'confirm')
+    assert.equal(page.data.shortCode, 'ACEF')
+    assert.equal(page.data.account, '扫***a')
+    const [scan] = calls.request
+    assert.equal(scan.url, 'https://fake.invalid/api/practice/qr-login/scan')
+    assert.equal(scan.method, 'POST')
+    assert.deepEqual(scan.data, { code: CODE })
+    assert.equal(scan.header.Authorization, 'Bearer synthetic-token')
+    // The code never enters page data (and so never a screenshot of data, a URL or storage).
+    assert.ok(!JSON.stringify(page.data).includes(NONCE))
+    assert.ok(!scan.url.includes(NONCE))
+
+    await page.confirm()
+    assert.equal(calls.request[1].url, 'https://fake.invalid/api/practice/qr-login/confirm')
+    assert.deepEqual(calls.request[1].data, { code: CODE })
+    assert.equal(page.data.phase, 'done')
+    page.onUnload()
+    assert.equal(calls.request.length, 2, 'a confirmed request is not cancelled on leaving')
+})
+
+test('only scanning never confirms; leaving the confirm screen cancels', async () => {
+    reset()
+    reply = () => ({ statusCode: 200, data: { ok: true, short_code: 'ACEF', account: 'x', expires_in: 120 } })
+    const page = makePage(confirmPage)
+    page.onLoad()
+    await settle()
+    assert.deepEqual(calls.request.map(c => c.url.split('/').pop()), ['scan'])
+    page.onUnload()
+    assert.deepEqual(calls.request.map(c => c.url.split('/').pop()), ['scan', 'cancel'])
+})
+
+test('anything but a practice login code is refused without a request or navigation', async () => {
+    for (const result of ['https://evil.example/login', 'sp-qr-login:1:short', CODE + '\n', '', undefined]) {
+        reset()
+        scanResult = { result }
+        const page = makePage(confirmPage)
+        page.onLoad()
+        await settle()
+        assert.equal(page.data.phase, 'error', String(result))
+        assert.equal(calls.request.length, 0)
+        assert.deepEqual(calls.relaunch, [])
+    }
+})
+
+test('server refusals, cancel, offline confirm and closing the scanner have a way back', async () => {
+    reset()
+    reply = () => ({ statusCode: 403, data: { ok: false, error: 'not_allowed', message: '当前账号不能用于扫码登录网页' } })
+    let page = makePage(confirmPage)
+    page.onLoad()
+    await settle()
+    assert.equal(page.data.phase, 'error')
+    assert.equal(page.data.message, '当前账号不能用于扫码登录网页')
+
+    reset()
+    scanResult = { fail: { errMsg: 'scanCode:fail cancel' } }
+    page = makePage(confirmPage)
+    page.onLoad()
+    assert.equal(calls.back, 1)
+    assert.deepEqual(calls.relaunch, ['/pages/student/home/index'])
+
+    reset()
+    reply = () => ({ statusCode: 200, data: { ok: true, short_code: 'ACEF', account: 'x', expires_in: 120 } })
+    page = makePage(confirmPage)
+    page.onLoad()
+    await settle()
+    reply = () => 'offline'
+    await page.confirm()
+    assert.equal(page.data.phase, 'confirm', 'an unknown outcome keeps the choice open')
+    assert.match(page.data.message, /网络/)
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'cancelled' } })
+    await page.cancel()
+    assert.equal(page.data.phase, 'cancelled')
+    assert.equal(calls.request.at(-1).url.split('/').pop(), 'cancel')
+    page.onUnload()
+
+    reset()
+    reply = () => ({ statusCode: 401, data: {} })
+    page = makePage(confirmPage)
+    page.onLoad()
+    await settle()
+    assert.deepEqual(calls.relaunch, ['/pages/index/index'], 'an expired mini-program login goes back to sign in')
+})
+
+test('demo mode cannot approve a login', () => {
+    reset()
+    app.globalData.guestMode = true
+    const page = makePage(confirmPage)
+    page.onLoad()
+    assert.equal(calls.scan, 0)
+    assert.equal(page.data.phase, 'error')
+})
+
+test('the code expires on the phone with the countdown', async () => {
+    reset()
+    reply = () => ({ statusCode: 200, data: { ok: true, short_code: 'ACEF', account: 'x', expires_in: 1 } })
+    const realSet = global.setInterval
+    let tick = null
+    global.setInterval = fn => { tick = fn; return 1 }
+    try {
+        const page = makePage(confirmPage)
+        page.onLoad()
+        await settle()
+        tick()
+        assert.equal(page.data.phase, 'error')
+        assert.match(page.data.message, /过期/)
+        await page.confirm()
+        assert.deepEqual(calls.request.map(c => c.url.split('/').pop()), ['scan'])
+    } finally {
+        global.setInterval = realSet
+    }
+})
+
+test('home entry follows the existing response and hides for old backends and guests', async () => {
+    const home = load('home', '../miniprogram/pages/student/home/index.js')
+    for (const [payload, expected] of [
+        [{ ok: true, tasks: [], practice_qr_login: true }, true],
+        [{ ok: true, tasks: [] }, false],
+        [{ ok: true, tasks: [], practice_qr_login: 'yes' }, false]
+    ]) {
+        reset()
+        reply = () => ({ statusCode: 200, data: payload })
+        const page = makePage(home)
+        page.data.currentDate = '2026-12-17'
+        await page.fetchTasks()
+        assert.equal(page.data.practiceQrLogin, expected, JSON.stringify(payload))
+        assert.equal(calls.request.length, 1, 'no extra request for the entry')
+    }
+    reset()
+    const guest = makePage(home)
+    guest.data.isGuest = true
+    await guest.fetchTasks()
+    assert.equal(guest.data.practiceQrLogin, false)
+    assert.equal(calls.request.length, 0)
+})

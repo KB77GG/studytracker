@@ -35,6 +35,14 @@
       </view>
     </view>
 
+    <view class="qr-login-entry" wx:if="{{practiceQrLogin && !isGuest}}" bindtap="openQrLogin">
+      <view class="qr-login-entry-text">
+        <text class="qr-login-entry-title">扫码登录</text>
+        <text class="qr-login-entry-desc">扫电脑上的二维码，登录刷题网页</text>
+      </view>
+      <text class="qr-login-entry-arrow">›</text>
+    </view>
+
     <view class="progress-card" wx:if="{{tasks.length > 0}}">
       <view class="progress-top">
         <view>

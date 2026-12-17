@@ -21,6 +21,7 @@ def init_app(app):
     from api.mock_exam_review import mock_exam_review_bp  # 模考写作批改 / 学生复盘
     from api.mock_exam_student import mock_exam_student_bp  # 学生模考逐题复盘
     from api.practice_history import practice_history_bp
+    from api.practice_qr_login import practice_qr_login_bp  # 小程序扫码登录网页（默认关）
     from api.practice_vocabulary import practice_vocabulary_bp
     from api.practice_vocabulary_review import practice_vocabulary_review_bp
     from api.question_type_practice import question_type_practice_bp
@@ -73,6 +74,7 @@ def init_app(app):
     app.register_blueprint(reading_study_practice_bp)  # Register Reading Study 精读模式
     app.register_blueprint(teacher_practice_bp)
     app.register_blueprint(staff_task_preview_bp)
+    app.register_blueprint(practice_qr_login_bp)
     app.register_blueprint(teacher_group_homework_bp)
     app.register_blueprint(toefl_mock_bp)
     app.register_blueprint(mock_exam_admin_bp)  # Register mock exam review console

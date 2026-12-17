@@ -1,0 +1,508 @@
+"""Sign a bound student into the practice website by approving a QR code in the mini program.
+
+A cross-device approval in the style of RFC 8628, ending in this site's own web session:
+
+    browser create -> phone scan -> phone confirm -> browser status (poll) -> browser consume
+
+- The QR code carries only a fixed purpose marker and a one-time scan nonce. The browser that
+  created it also holds a separate private proof in its signed session. Both are stored only
+  as SHA-256 digests, and nothing here puts either one in a URL or a log line.
+- Scanning locks the request to one student. Only that student can confirm it, and only the
+  creating browser can consume it, once, through an atomic database update.
+- Every action rechecks the flag, the study desk pilot list, the student role, a live profile
+  and the WeChat binding seen at scan time, so disabling, unbinding, rebinding, deleting the
+  profile or leaving the pilot invalidates requests still in flight.
+- An existing account, classroom room or mock-exam scope in the browser is never replaced
+  silently: the browser is asked to sign out first.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import secrets
+import threading
+import time
+from collections import defaultdict, deque
+from datetime import timedelta
+from urllib.parse import urlsplit
+
+from flask import current_app, request, session
+from flask_login import current_user
+from sqlalchemy import update
+
+from models import PracticeQrLogin, StudentProfile, User, db, utcnow_naive
+from services import practice_access, practice_materials, web_session
+from services.classroom_passcode import client_key
+from services.mock_exam_review_workflow import EXAM_SESSION_KEY
+from services.practice_navigation import safe_local_target
+from services.vendor.qrcodegen import QrCode
+
+LIFETIME = timedelta(seconds=120)
+KEEP_AFTER_EXPIRY = timedelta(minutes=10)
+PREFIX = "sp-qr-login:1:"
+CODE = re.compile(r"sp-qr-login:1:([A-Za-z0-9_-]{32})")
+SESSION_KEY = "practice_qr_login"
+CSRF_KEY = "practice_qr_login_csrf"
+DEFAULT_TARGET = "/practice"
+# Student pages only; no dots or escapes, so the browser cannot normalise it anywhere else.
+TARGET_PATH = re.compile(r"/(?:practice|student|listening|reading)(?:/[A-Za-z0-9_\-/]*)?")
+SHORT_ALPHABET = "ACEFHJKMNPRTUVWXY3479"
+
+WAITING = PracticeQrLogin.STATUS_WAITING
+SCANNED = PracticeQrLogin.STATUS_SCANNED
+CONFIRMED = PracticeQrLogin.STATUS_CONFIRMED
+CANCELLED = PracticeQrLogin.STATUS_CANCELLED
+CONSUMED = PracticeQrLogin.STATUS_CONSUMED
+OPEN = (WAITING, SCANNED, CONFIRMED)
+
+# (allowed calls, window seconds) per key. One gunicorn worker, so counted in-process.
+LIMITS = {
+    "create": (6, 60),
+    "status": (45, 60),
+    "consume": (10, 60),
+    "cancel": (10, 60),
+    "scan": (20, 60),
+    "confirm": (20, 60),
+}
+# A school shares one address, so the per-source budget is much wider than per session/user.
+SOURCE_LIMITS = {
+    "create": 60,
+    "status": 1200,
+    "consume": 60,
+    "cancel": 60,
+    "scan": 300,
+    "confirm": 300,
+}
+_PRUNE_AT = 10_000
+_lock = threading.Lock()
+_hits: dict[tuple[str, str], deque] = defaultdict(deque)
+
+
+class QrLoginError(Exception):
+    def __init__(self, code: str, message: str, status: int = 400):
+        super().__init__(code)
+        self.code, self.message, self.status = code, message, status
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def _same(stored: str | None, value: str | None) -> bool:
+    return bool(stored and value) and hmac.compare_digest(stored, _digest(value))
+
+
+def _new_nonce() -> str:
+    return secrets.token_urlsafe(24)
+
+
+# ---- who may use it -------------------------------------------------------------------------
+
+
+def enabled() -> bool:
+    """The QR flag and a valid study desk pilot list are both required; anything else is off."""
+    return current_app.config.get("PRACTICE_QR_LOGIN_ENABLED") is True and bool(
+        practice_access.desk_user_ids()
+    )
+
+
+def eligible(user) -> StudentProfile | None:
+    """An active, WeChat-bound student on the pilot list with a live profile, else None."""
+    if not enabled() or user is None:
+        return None
+    if not user.is_active or user.role != User.ROLE_STUDENT or not user.wechat_openid:
+        return None
+    if str(user.id) not in practice_access.desk_user_ids():
+        return None
+    return StudentProfile.query.filter_by(user_id=user.id, is_deleted=False).one_or_none()
+
+
+def limited(action: str, *keys: str) -> bool:
+    """Count one call against every key; refuse once any key is over its window."""
+    count, window = LIMITS[action]
+    now = time.monotonic()
+    with _lock:
+        if len(_hits) >= _PRUNE_AT:
+            for key in [k for k, bucket in _hits.items() if not bucket or bucket[-1] <= now - 600]:
+                del _hits[key]
+        buckets = []
+        for key in keys:
+            bucket = _hits[(action, key)]
+            while bucket and bucket[0] <= now - window:
+                bucket.popleft()
+            limit = SOURCE_LIMITS.get(action, count) if key.startswith("ip:") else count
+            if len(bucket) >= limit:
+                return True
+            buckets.append(bucket)
+        for bucket in buckets:
+            bucket.append(now)
+    return False
+
+
+def reset_limits() -> None:
+    with _lock:
+        _hits.clear()
+
+
+# ---- shared pieces --------------------------------------------------------------------------
+
+
+def short_code(nonce: str) -> str:
+    """Four characters both screens show for a visual match; they cannot sign anyone in."""
+    raw = hashlib.sha256(("short:" + nonce).encode()).digest()
+    return "".join(SHORT_ALPHABET[byte % len(SHORT_ALPHABET)] for byte in raw[:4])
+
+
+def matrix(text: str) -> list[str]:
+    qr = QrCode.encode_text(text, QrCode.Ecc.MEDIUM)
+    return [
+        "".join("1" if qr.get_module(x, y) else "0" for x in range(qr.get_size()))
+        for y in range(qr.get_size())
+    ]
+
+
+def masked_name(profile: StudentProfile) -> str:
+    name = (profile.full_name or "").strip()
+    if len(name) <= 1:
+        return "*"
+    if len(name) == 2:
+        return name[0] + "*"
+    return name[0] + "*" * (len(name) - 2) + name[-1]
+
+
+def safe_target(value) -> str:
+    target = safe_local_target(value, DEFAULT_TARGET)
+    path = urlsplit(target).path
+    return target if TARGET_PATH.fullmatch(path) else DEFAULT_TARGET
+
+
+def _remaining(row: PracticeQrLogin, now) -> int:
+    return max(0, int((row.expires_at - now).total_seconds()))
+
+
+def _visible(row: PracticeQrLogin, now) -> str:
+    if row.status == CONSUMED:
+        return "used"
+    if row.status in OPEN and now >= row.expires_at:
+        return "expired"
+    return row.status
+
+
+def _refuse(state: str) -> QrLoginError:
+    return {
+        "expired": QrLoginError("expired", "二维码已过期，请在电脑上刷新二维码", 410),
+        CANCELLED: QrLoginError("cancelled", "这次扫码登录已取消，请在电脑上刷新二维码", 410),
+        "used": QrLoginError("used", "这个二维码已经用过了，请在电脑上刷新二维码", 410),
+        WAITING: QrLoginError("not_confirmed", "请先在小程序里确认登录", 409),
+        SCANNED: QrLoginError("not_confirmed", "请先在小程序里确认登录", 409),
+    }.get(state, QrLoginError("invalid_state", "二维码状态异常，请刷新后重试", 409))
+
+
+def cleanup(now=None) -> int:
+    """Delete requests that expired a while ago; nothing about them is kept."""
+    now = now or utcnow_naive()
+    removed = PracticeQrLogin.query.filter(
+        PracticeQrLogin.expires_at < now - KEEP_AFTER_EXPIRY
+    ).delete(synchronize_session=False)
+    db.session.commit()
+    return removed
+
+
+def ensure_schema(engine, logger=None) -> None:
+    """Create the request table on existing databases; repeatable."""
+    try:
+        PracticeQrLogin.__table__.create(bind=engine, checkfirst=True)
+    except Exception as exc:  # pragma: no cover - best-effort, like the other startup tables
+        if logger:
+            logger.warning("Failed to ensure practice_qr_login table: %s", exc)
+
+
+def _transition(row_id: int, *, where: dict, values: dict, live: bool = True) -> bool:
+    """Move one request between states atomically; False if another call got there first.
+
+    Without an explicit status any open request may move (used to cancel). ``live`` also
+    requires the request to be unexpired at the moment of the write.
+    """
+    statement = (
+        update(PracticeQrLogin)
+        .where(PracticeQrLogin.id == row_id)
+        .where(*(getattr(PracticeQrLogin, key) == value for key, value in where.items()))
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if "status" not in where:
+        statement = statement.where(PracticeQrLogin.status.in_(OPEN))
+    if live:
+        statement = statement.where(PracticeQrLogin.expires_at > utcnow_naive())
+    changed = db.session.execute(statement).rowcount == 1
+    db.session.commit()
+    return changed
+
+
+# ---- browser side ---------------------------------------------------------------------------
+
+
+def entry() -> dict | None:
+    """The QR option on the pilot login address (``entry=qr``) while it is enabled."""
+    if request.args.get("entry") != "qr" or not enabled():
+        return None
+    return {"csrf": session.setdefault(CSRF_KEY, secrets.token_urlsafe(32))}
+
+
+def check_browser_write() -> None:
+    expected = session.get(CSRF_KEY)
+    actual = request.headers.get("X-CSRF-Token", "")
+    if not expected or not hmac.compare_digest(str(expected), actual):
+        raise QrLoginError("csrf", "页面已过期，请刷新后重试", 403)
+    origin = request.headers.get("Origin")
+    if origin and urlsplit(origin).netloc != request.host:
+        raise QrLoginError("csrf", "请求来源无效", 403)
+    if request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+        raise QrLoginError("csrf", "请求来源无效", 403)
+    if not request.is_json:
+        raise QrLoginError("json_required", "请使用 JSON 请求", 400)
+
+
+def browser_keys() -> tuple[str, str]:
+    return "ip:" + client_key(), "session:" + _digest(str(session.get(CSRF_KEY, "")))
+
+
+def _busy() -> QrLoginError | None:
+    if getattr(current_user, "is_authenticated", False):
+        return QrLoginError("signed_in", "这台电脑已登录账号。请先退出登录，再扫码登录。", 409)
+    if practice_materials.room_active():
+        return QrLoginError("classroom", "这台电脑正在课堂模式中。请先退出课堂，再扫码登录。", 409)
+    if session.get(EXAM_SESSION_KEY):
+        return QrLoginError("exam", "这台电脑有进行中的模考。请先结束模考并退出，再扫码登录。", 409)
+    return None
+
+
+def _cancel(row_id: int) -> None:
+    _transition(
+        row_id, where={}, values={"status": CANCELLED, "finished_at": utcnow_naive()}, live=False
+    )
+
+
+def _browser_row(ticket=None) -> PracticeQrLogin | None:
+    """The request this browser session created; a page holding an older ticket gets
+    ``replaced`` instead of reading a newer tab's request."""
+    state = session.get(SESSION_KEY)
+    if not isinstance(state, dict):
+        return None
+    if ticket is not None and str(ticket) != str(state.get("id")):
+        raise QrLoginError("replaced", "这个二维码已在其他标签页刷新，请使用最新的二维码", 409)
+    row = db.session.get(PracticeQrLogin, state.get("id"))
+    if row is None or not _same(row.browser_digest, state.get("proof")):
+        return None
+    return row
+
+
+def create(next_value) -> dict:
+    if not enabled():
+        raise QrLoginError("disabled", "扫码登录暂未开放，请使用账号密码登录", 404)
+    busy = _busy()
+    if busy:
+        raise busy
+    now = utcnow_naive()
+    cleanup(now)
+    previous = _browser_row()
+    if previous is not None:  # A refreshed code voids the old one.
+        _cancel(previous.id)
+    nonce, proof = _new_nonce(), secrets.token_urlsafe(32)
+    row = PracticeQrLogin(
+        scan_digest=_digest(nonce),
+        browser_digest=_digest(proof),
+        status=WAITING,
+        expires_at=now + LIFETIME,
+        created_at=now,
+    )
+    db.session.add(row)
+    db.session.commit()
+    target = safe_target(next_value)
+    session[SESSION_KEY] = {"id": row.id, "proof": proof, "next": target}
+    return {
+        "ticket": row.id,
+        "next": target,
+        "state": WAITING,
+        "qr": matrix(PREFIX + nonce),
+        "short_code": short_code(nonce),
+        "expires_in": int(LIFETIME.total_seconds()),
+    }
+
+
+def status(ticket) -> dict:
+    """Read-only: the poll never writes to the database."""
+    signed_in = bool(
+        getattr(current_user, "is_authenticated", False) and current_user.role == User.ROLE_STUDENT
+    )
+    if not enabled():
+        return {"state": "disabled", "expires_in": 0, "signed_in": signed_in}
+    try:
+        row = _browser_row(ticket)
+    except QrLoginError:
+        return {"state": "replaced", "expires_in": 0, "signed_in": signed_in}
+    if row is None:
+        return {"state": "expired", "expires_in": 0, "signed_in": signed_in}
+    now = utcnow_naive()
+    return {"state": _visible(row, now), "expires_in": _remaining(row, now), "signed_in": signed_in}
+
+
+def cancel_browser(ticket) -> dict:
+    row = _browser_row(ticket)
+    session.pop(SESSION_KEY, None)
+    if row is not None:
+        _cancel(row.id)
+    return {"state": CANCELLED}
+
+
+def _disabled(row: PracticeQrLogin | None, message: str) -> QrLoginError:
+    """Switching the feature off also ends any request it meets, so switching it back on
+    within the two minutes cannot revive one."""
+    if row is not None:
+        _cancel(row.id)
+    return QrLoginError("disabled", message, 404)
+
+
+def consume(ticket) -> str:
+    """Sign the browser in once; returns the validated landing page."""
+    row = _browser_row(ticket)
+    if not enabled():
+        raise _disabled(row, "扫码登录暂未开放，请使用账号密码登录")
+    if row is None:
+        raise QrLoginError("missing", "二维码已失效，请刷新后重新扫码", 410)
+    busy = _busy()
+    if busy:
+        raise busy
+    now = utcnow_naive()
+    state = _visible(row, now)
+    if state != CONFIRMED:
+        raise _refuse(state)
+    user = db.session.get(User, row.user_id)
+    if eligible(user) is None or not _same(row.binding_digest, user.wechat_openid):
+        _cancel(row.id)
+        raise QrLoginError("not_allowed", "这个账号暂时不能扫码登录，请使用账号密码登录", 403)
+    if not _transition(
+        row.id,
+        where={
+            "status": CONFIRMED,
+            "user_id": user.id,
+            "browser_digest": row.browser_digest,
+        },
+        values={"status": CONSUMED, "finished_at": now},
+    ):
+        raise _refuse("used")
+    target = session.pop(SESSION_KEY, {}).get("next") or DEFAULT_TARGET
+    web_session.start(user)
+    return safe_target(target)
+
+
+# ---- mini program side ----------------------------------------------------------------------
+
+
+def phone_user():
+    """The Bearer student and profile, strictly: require_api_user also lets admins through."""
+    user = getattr(request, "current_api_user", None)
+    profile = eligible(user)
+    if profile is None:
+        raise QrLoginError("not_allowed", "当前账号不能用于扫码登录网页", 403)
+    return user, profile
+
+
+def _phone_row(code) -> tuple[PracticeQrLogin, str]:
+    match = CODE.fullmatch(code) if isinstance(code, str) and len(code) <= 64 else None
+    if match is None:
+        raise QrLoginError("invalid_code", "这不是刷题网页的登录二维码", 400)
+    nonce = match.group(1)
+    row = PracticeQrLogin.query.filter_by(scan_digest=_digest(nonce)).one_or_none()
+    if row is None:
+        raise QrLoginError("not_found", "二维码已失效，请在电脑上刷新二维码", 404)
+    return row, nonce
+
+
+def _off(code) -> QrLoginError:
+    """Feature off: end the request this code names, if any, and refuse."""
+    try:
+        row, _ = _phone_row(code)
+    except QrLoginError:
+        row = None
+    return _disabled(row, "扫码登录暂未开放")
+
+
+def _owned(row: PracticeQrLogin, user) -> None:
+    if row.user_id != user.id:
+        raise QrLoginError("taken", "这个二维码已被其他手机扫描，请在电脑上刷新二维码", 409)
+
+
+def scan(code) -> dict:
+    if not enabled():
+        raise _off(code)
+    user, profile = phone_user()
+    row, nonce = _phone_row(code)
+    now = utcnow_naive()
+    state = _visible(row, now)
+    if state == WAITING:
+        _transition(
+            row.id,
+            where={"status": WAITING},
+            values={
+                "status": SCANNED,
+                "user_id": user.id,
+                "binding_digest": _digest(user.wechat_openid),
+                "scanned_at": now,
+            },
+        )
+        db.session.refresh(row)
+        state = _visible(row, now)
+    if state not in (SCANNED, CONFIRMED):
+        raise _refuse(state)
+    _owned(row, user)
+    return {
+        "state": state,
+        "short_code": short_code(nonce),
+        "account": masked_name(profile),
+        "expires_in": _remaining(row, now),
+    }
+
+
+def confirm(code) -> dict:
+    if not enabled():
+        raise _off(code)
+    user, _ = phone_user()
+    row, _ = _phone_row(code)
+    now = utcnow_naive()
+    state = _visible(row, now)
+    if state not in (SCANNED, CONFIRMED):
+        raise _refuse(state)
+    _owned(row, user)
+    if not _same(row.binding_digest, user.wechat_openid):
+        _cancel(row.id)
+        raise QrLoginError("not_allowed", "微信绑定已变化，请重新扫码", 403)
+    if state == SCANNED and not _transition(
+        row.id,
+        where={"status": SCANNED, "user_id": user.id},
+        values={"status": CONFIRMED, "confirmed_at": now},
+    ):
+        db.session.refresh(row)
+        state = _visible(row, now)
+        if state != CONFIRMED:
+            raise _refuse(state)
+    return {"state": CONFIRMED}
+
+
+def cancel_phone(code) -> dict:
+    """Any student may end a request they scanned, even after leaving the pilot."""
+    user = getattr(request, "current_api_user", None)
+    if user is None or user.role != User.ROLE_STUDENT:
+        raise QrLoginError("not_allowed", "当前账号不能用于扫码登录网页", 403)
+    row, _ = _phone_row(code)
+    _owned(row, user)
+    _transition(
+        row.id,
+        where={"user_id": user.id},
+        values={"status": CANCELLED, "finished_at": utcnow_naive()},
+        live=False,
+    )
+    db.session.refresh(row)
+    return {"state": _visible(row, utcnow_naive())}

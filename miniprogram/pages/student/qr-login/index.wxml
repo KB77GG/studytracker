@@ -1,0 +1,31 @@
+<view class="qr-page">
+  <view class="qr-card" wx:if="{{phase === 'confirm'}}">
+    <text class="qr-title">确认在这台电脑登录刷题网页</text>
+    <text class="qr-label">请核对电脑上显示的核对码</text>
+    <text class="qr-short">{{shortCode}}</text>
+    <text class="qr-account">登录账号：学生 {{account}}</text>
+    <text class="qr-remaining" wx:if="{{remaining > 0}}">{{remaining}} 秒内有效</text>
+    <text class="qr-message" wx:if="{{message}}">{{message}}</text>
+    <button class="qr-primary" bindtap="confirm">确认登录</button>
+    <button class="qr-secondary" bindtap="cancel">取消</button>
+    <text class="qr-note">只扫码不会登录。核对码不一致，或不是你本人在电脑前，请点取消。</text>
+  </view>
+
+  <view class="qr-card" wx:elif="{{phase === 'done'}}">
+    <text class="qr-title">已确认</text>
+    <text class="qr-message">{{message}}</text>
+    <button class="qr-secondary" bindtap="goBack">返回首页</button>
+  </view>
+
+  <view class="qr-card" wx:elif="{{phase === 'cancelled' || phase === 'error'}}">
+    <text class="qr-title">{{phase === 'cancelled' ? '已取消' : '没有登录'}}</text>
+    <text class="qr-message">{{message}}</text>
+    <button class="qr-primary" bindtap="scan">重新扫码</button>
+    <button class="qr-secondary" bindtap="goBack">返回首页</button>
+  </view>
+
+  <view class="qr-card" wx:else>
+    <text class="qr-title">{{phase === 'busy' ? '正在核对…' : '请扫描电脑上的二维码'}}</text>
+    <button class="qr-secondary" bindtap="goBack">返回首页</button>
+  </view>
+</view>

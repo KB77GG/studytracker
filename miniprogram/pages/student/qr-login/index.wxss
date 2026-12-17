@@ -1,0 +1,71 @@
+.qr-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 48rpx 32rpx;
+  background: #f6f8f7;
+}
+
+.qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48rpx 36rpx 40rpx;
+  border-radius: 28rpx;
+  background: #fff;
+  box-shadow: 0 8rpx 28rpx rgba(13, 101, 84, 0.08);
+}
+
+.qr-title {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: #142d39;
+  text-align: center;
+}
+
+.qr-label {
+  margin-top: 28rpx;
+  font-size: 26rpx;
+  color: #5d7173;
+}
+
+.qr-short {
+  margin-top: 12rpx;
+  font-size: 64rpx;
+  font-weight: 700;
+  letter-spacing: 16rpx;
+  color: #125e57;
+}
+
+.qr-account,
+.qr-remaining,
+.qr-message,
+.qr-note {
+  margin-top: 16rpx;
+  font-size: 26rpx;
+  color: #466368;
+  text-align: center;
+}
+
+.qr-note {
+  margin-top: 28rpx;
+  font-size: 24rpx;
+  color: #8a9a9c;
+}
+
+.qr-primary,
+.qr-secondary {
+  width: 100%;
+  margin-top: 28rpx;
+  border-radius: 18rpx;
+  font-size: 30rpx;
+}
+
+.qr-primary {
+  background: #126f66;
+  color: #fff;
+}
+
+.qr-secondary {
+  background: #eef4f2;
+  color: #125e57;
+}

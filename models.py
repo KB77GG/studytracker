@@ -3086,3 +3086,34 @@ class WritingTypingAttempt(db.Model, TimestampMixin):
             f"<WritingTypingAttempt student={self.student_profile_id} "
             f"exercise={self.exercise_id} band={self.band}>"
         )
+
+
+# ---- Practice QR login (小程序扫码登录刷题网页；默认关闭，无外键) ----
+
+
+class PracticeQrLogin(db.Model):
+    """One short-lived browser login request approved from the student mini program.
+
+    Only digests are stored: the scan nonce lives in the QR code and the phone's request
+    bodies, the browser proof lives in the browser's signed session.
+    """
+
+    __tablename__ = "practice_qr_login"
+
+    STATUS_WAITING = "waiting"
+    STATUS_SCANNED = "scanned"
+    STATUS_CONFIRMED = "confirmed"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CONSUMED = "consumed"
+
+    id = db.Column(db.Integer, primary_key=True)
+    scan_digest = db.Column(db.String(64), nullable=False, unique=True)
+    browser_digest = db.Column(db.String(64), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default=STATUS_WAITING)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    user_id = db.Column(db.Integer, index=True)
+    binding_digest = db.Column(db.String(64))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow_naive)
+    scanned_at = db.Column(db.DateTime)
+    confirmed_at = db.Column(db.DateTime)
+    finished_at = db.Column(db.DateTime)

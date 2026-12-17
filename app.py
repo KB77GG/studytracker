@@ -57,7 +57,7 @@ from api.teacher_practice_catalog import (
     build_listening_jijing_assignment,
     build_listening_jijing_options,
 )
-from services import classroom_passcode, practice_access, practice_rounds
+from services import classroom_passcode, practice_access, practice_qr_login, practice_rounds
 from services.dictation_review import ensure_incremental_schema as _ensure_dictation_review_schema
 from services.task_assignment_history import load_previous_day_assignments
 from services.question_type_review import derive_listening_payload
@@ -2387,6 +2387,7 @@ def ensure_legacy_schema() -> None:
     _ensure_dictation_review_schema(db.engine, current_app.logger)
     ensure_homework_schema(db.engine)
     practice_access.ensure_owner_index(db.engine, current_app.logger)
+    practice_qr_login.ensure_schema(db.engine, current_app.logger)
 
 
 with app.app_context():

@@ -36,6 +36,9 @@ class Config:
     # UI rollout only. Existing accounts, materials and records keep their own guards.
     PRACTICE_DESK_ENABLED = os.environ.get("PRACTICE_DESK_ENABLED") == "1"
     PRACTICE_DESK_USER_IDS = os.environ.get("PRACTICE_DESK_USER_IDS", "")
+    # Mini-program QR login for the practice website. Off unless set to "1"; it also needs
+    # the study desk on and the account listed in PRACTICE_DESK_USER_IDS.
+    PRACTICE_QR_LOGIN_ENABLED = os.environ.get("PRACTICE_QR_LOGIN_ENABLED") == "1"
     # Production must provide a random value in .env/environment; keep the
     # development fallback so local tests and a fresh checkout still boot.
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-key-change-later")

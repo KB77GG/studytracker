@@ -782,3 +782,38 @@ page {
     flex-direction: column;
   }
 }
+
+/* 扫码登录刷题网页：仅当后端返回 practice_qr_login=true 时显示 */
+.qr-login-entry {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22rpx;
+  padding: 24rpx 26rpx;
+  border: 1rpx solid #cfe3df;
+  border-radius: 28rpx;
+  background: #f3f9f7;
+}
+
+.qr-login-entry-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.qr-login-entry-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #125e57;
+}
+
+.qr-login-entry-desc {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: #5d7173;
+}
+
+.qr-login-entry-arrow {
+  font-size: 40rpx;
+  color: #8aa7a3;
+}
