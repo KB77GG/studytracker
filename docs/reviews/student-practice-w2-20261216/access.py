@@ -200,10 +200,13 @@ def grading(site, a, teacher, links, answers):
         if n:
             body.update(redo=True, base_task_id=1, base_attempt=1 if n == 1 else 2)
         data = expect(a.post(roles.R + "/submit", json=body)).json
+        result = data["result"]
+        # Unanswered questions stay in wrong_numbers for released clients, marked as blank.
         assert (
             data["synced"]
-            and data["result"]["correct"] == n
-            and not data["result"]["wrong_numbers"]
+            and result["correct"] == n
+            and result["wrong_numbers"] == result["blank_numbers"]
+            and bool(result["blank_numbers"]) == bool(blank)
         )
         assert len(data["review"]["passages"]) == 1
         report = expect(teacher.get("/api/staff/tasks/1/attempt-history")).json["attempt_overview"][

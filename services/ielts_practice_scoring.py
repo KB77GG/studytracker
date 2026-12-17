@@ -339,10 +339,14 @@ def _public_result(unit: dict, value: str, feedback: dict) -> dict:
 
 
 def _grade_units(units: list[dict], answers: dict) -> dict:
+    # wrong_numbers keeps every question that did not score, blanks included: released
+    # mini programs, score notes and mock exams read it as "not correct". blank_numbers
+    # names the unanswered subset for clients that show blanks separately.
     results = []
     total = 0
     correct = 0
     wrong_numbers = []
+    blank_numbers = []
     for unit in units:
         value = _answer_for_unit(unit, answers)
         feedback = grade_answer(
@@ -354,8 +358,10 @@ def _grade_units(units: list[dict], answers: dict) -> dict:
         )
         total += feedback["marks"]
         correct += feedback["awarded"]
-        if feedback["status"] != "correct" and str(value or "").strip():
+        if feedback["status"] != "correct":
             wrong_numbers.extend(unit["numbers"])
+            if not str(value or "").strip():
+                blank_numbers.extend(unit["numbers"])
         results.append(_public_result(unit, value, feedback))
     return {
         "correct": correct,
@@ -363,6 +369,7 @@ def _grade_units(units: list[dict], answers: dict) -> dict:
         "accuracy": round(correct * 100.0 / total, 1) if total else 0.0,
         "results": results,
         "wrong_numbers": wrong_numbers,
+        "blank_numbers": blank_numbers,
     }
 
 
@@ -563,7 +570,8 @@ def grade_reading_test_answers(
     results = []
     total = 0
     correct = 0
-    wrong_numbers = []
+    wrong_numbers = []  # Every unscored question, blanks included (see _grade_units).
+    blank_numbers = []
     passage_index_filter = max(0, int(passage_number) - 1) if passage_number else None
 
     for passage_index, passage in enumerate(payload.get("passages") or []):
@@ -637,8 +645,10 @@ def grade_reading_test_answers(
                         )
                 total += 1
                 correct += feedback["awarded"]
-                if feedback["status"] != "correct" and str(value or "").strip():
+                if feedback["status"] != "correct":
                     wrong_numbers.append(question.get("number"))
+                    if not str(value or "").strip():
+                        blank_numbers.append(question.get("number"))
                 results.append(_reading_result(question, value, feedback, passage_index))
 
     return {
@@ -647,5 +657,6 @@ def grade_reading_test_answers(
         "accuracy": round(correct * 100.0 / total, 1) if total else 0.0,
         "ielts_score": ielts_reading_band(correct) if total >= 40 else None,
         "wrong_numbers": wrong_numbers,
+        "blank_numbers": blank_numbers,
         "results": results,
     }
