@@ -25,10 +25,12 @@ jobs:
         with:
           node-version: "20"
       - name: Install minimal deps
+        id: deps
         # 多数轻量测试纯标准库；test_reading_vocab_grading 会 import api.* ，
         # 触发 api/__init__.py 的 `from flask import Blueprint`，故需 Flask（轻量、秒级）。
         run: pip install Flask
       - name: Run dependency-light unit tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
           python -m unittest \
             tests.test_miniprogram_guest_access \
@@ -42,34 +44,50 @@ jobs:
             tests.test_stats_utils \
             -v
       - name: Guard legacy spelling correction queue
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node tests/test_dictation_spell_queue.js
       - name: Test weekly exam sprint source and public pages
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
           python -m unittest tests.test_exam_sprint tests.test_ninefen_source tests.test_exam_sprint_routes tests.test_exam_sprint_matching tests.test_ninefen_content tests.test_ninefen_assets tests.test_ninefen_session tests.test_ninefen_auth tests.test_exam_sprint_store tests.test_exam_sprint_import tests.test_exam_sprint_publish tests.test_exam_sprint_weekly -v
       - name: Test sentence-level intensive listening (build, publish, activation, page)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
-          python -m unittest tests.test_exam_sprint_intensive tests.test_exam_sprint_intensive_pipeline -v
-          node --test tests/test_listening_intensive.js
+          status=0
+          python -m unittest tests.test_exam_sprint_intensive tests.test_exam_sprint_intensive_pipeline -v || status=1
+          node --test tests/test_listening_intensive.js || status=1
+          exit $status
 
       - name: Sprint assignment and mock composition
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
-          python -m unittest tests.test_exam_sprint_catalog tests.test_exam_sprint_papers -v
-          node --test tests/test_exam_sprint_assignment_picker.js tests/test_mock_sprint_picker.js
+          status=0
+          python -m unittest tests.test_exam_sprint_catalog tests.test_exam_sprint_papers -v || status=1
+          node --test tests/test_exam_sprint_assignment_picker.js tests/test_mock_sprint_picker.js || status=1
+          exit $status
 
       - name: Test current and historical student task lists
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --test tests/test_practice_task_lists.js
       - name: Test web vocabulary input, recovery and keyboard behavior
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --test tests/test_practice_vocabulary_core.js tests/test_practice_vocabulary_timing.js tests/test_practice_vocabulary_answer_contracts.js tests/test_practice_vocabulary_review_client.js
       - name: Test classroom vocabulary import client and assignment preset
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --test tests/test_classroom_vocabulary.js tests/test_task_dictation_preset.js tests/test_classroom_synonym_client.js
       - name: Test teacher vocabulary load warning races
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --test tests/test_vocabulary_assignment_load.js
       - name: Test small-class homework client
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --test tests/test_teacher_group_homework.js
       - name: Test optional exam guard fail-open behavior
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --test tests/test_exam_guard.js
       - name: Test Cambridge content and review delivery
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
+          status=0
           python -m unittest \
             tests.test_cambridge_content_corrections \
             tests.test_cambridge_answer_corrections \
@@ -86,7 +104,7 @@ jobs:
             tests.test_mock_exam_template_isolation \
             tests.test_selection_highlight_contract \
             tests.test_practice_highlight_coordinates \
-            tests.test_question_type_practice_contract -v
+            tests.test_question_type_practice_contract -v || status=1
           node --test \
             tests/test_practice_renderers.js \
             tests/test_cambridge_reading_introduction.js \
@@ -105,7 +123,8 @@ jobs:
             tests/test_listening_clip_player.js \
             tests/test_practice_scoring.js \
             tests/test_listening_practice_navigation.js \
-            tests/test_reading_practice_navigation.js
+            tests/test_reading_practice_navigation.js || status=1
+          exit $status
 
   # 真实账号路由回归：测试在导入 app 前强制内存数据库和禁止联网。
   # 仅安装启动路由需要的轻量依赖，不加载语音/ML模型。
@@ -123,16 +142,20 @@ jobs:
         with:
           node-version: "20"
       - name: Install account regression dependencies
+        id: deps
         run: |
           python -m pip install \
             'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
             'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
             'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1' 'pytest>=7'
       - name: Test sprint assignment and mock HTTP journeys
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_exam_sprint_assignments tests.test_exam_sprint_student tests.test_mock_sprint_creation -v
       - name: Test automatic student and parent accounts
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_auto_student_accounts -v
       - name: Test practice center and reading study entry with isolated data
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
           python docs/reviews/practice-web-batch1-20261126/run_tests.py \
             tests.test_practice_center_batch1 \
@@ -146,39 +169,57 @@ jobs:
             tests.test_practice_catalog \
             tests.test_reading_practice_layout
       - name: Test Reading Study marking, persistence and teacher access
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
-          python -m unittest tests.test_reading_study tests.test_reading_study_scoring tests.test_reading_study_practice -v
-          python -m unittest tests.test_reading_study_tasks tests.test_reading_study_task_resources tests.test_reading_study_assignment tests.test_reading_study_task_views tests.test_reading_study_legacy_guards -v
-          node --test tests/test_reading_study_marking.js tests/test_reading_study_client.js tests/test_reading_study_review.js tests/test_reading_study_entry.js tests/test_practice_modes.js
-          node --test tests/test_reading_study_assignment_client.js tests/test_reading_study_miniprogram_client.js tests/test_reading_study_parent_client.js
-          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_reading_study_app tests.test_reading_study_tasks_app tests.test_reading_study_task_ownership tests.test_practice_task_links_app
+          status=0
+          python -m unittest tests.test_reading_study tests.test_reading_study_scoring tests.test_reading_study_practice -v || status=1
+          python -m unittest tests.test_reading_study_tasks tests.test_reading_study_task_resources tests.test_reading_study_assignment tests.test_reading_study_task_views tests.test_reading_study_legacy_guards -v || status=1
+          node --test tests/test_reading_study_marking.js tests/test_reading_study_client.js tests/test_reading_study_review.js tests/test_reading_study_entry.js tests/test_practice_modes.js || status=1
+          node --test tests/test_reading_study_assignment_client.js tests/test_reading_study_miniprogram_client.js tests/test_reading_study_parent_client.js || status=1
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_reading_study_app tests.test_reading_study_tasks_app tests.test_reading_study_task_ownership tests.test_practice_task_links_app || status=1
+          exit $status
       - name: Test classroom vocabulary import and student learning
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_classroom_vocabulary tests.test_classroom_vocabulary_learning tests.test_dictation_answers -v
       - name: Test vocabulary entry performance and review eligibility
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
+          status=0
           python -m pip install 'pyphen>=0.17'
-          python -m unittest tests.test_vocabulary_context_availability tests.test_vocabulary_review_performance tests.test_vocabulary_autonomous_review tests.test_vocabulary_group_learning tests.test_vocabulary_group_learning_api tests.test_vocabulary_numeric_learning tests.test_vocabulary_numeric_review tests.test_vocabulary_flow_backlog_gate tests.test_vocabulary_due_cache tests.test_vocabulary_review_selection tests.test_vocabulary_stage2_adversarial tests.test_vocabulary_cache_lifecycle -v
-          python -m unittest tests.test_vocabulary_error_calendar -v
+          python -m unittest tests.test_vocabulary_context_availability tests.test_vocabulary_review_performance tests.test_vocabulary_autonomous_review tests.test_vocabulary_group_learning tests.test_vocabulary_group_learning_api tests.test_vocabulary_numeric_learning tests.test_vocabulary_numeric_review tests.test_vocabulary_flow_backlog_gate tests.test_vocabulary_due_cache tests.test_vocabulary_review_selection tests.test_vocabulary_stage2_adversarial tests.test_vocabulary_cache_lifecycle -v || status=1
+          python -m unittest tests.test_vocabulary_error_calendar -v || status=1
+          exit $status
       - name: Test default-off vocabulary error policy and enrollment boundaries
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_vocabulary_error_queue tests.test_vocabulary_error_review_integration tests.test_vocabulary_error_reports tests.test_vocabulary_policy_management -v
       - name: Test web vocabulary identity, shared settlement and task integration
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
-          python -m unittest tests.test_task_plan_item_sync tests.test_vocabulary_task_submission tests.test_practice_student_identity tests.test_practice_vocabulary_tasks tests.test_practice_vocabulary_web tests.test_practice_vocabulary_routes tests.test_practice_vocabulary_feedback tests.test_vocabulary_collocation_glosses tests.test_practice_vocabulary_recovery tests.test_vocabulary_answer_contracts tests.test_practice_vocabulary_task_list tests.test_practice_vocabulary_adversarial tests.test_miniprogram_grading tests.test_task_date_gate_display_contract -v
-          python -m unittest tests.test_practice_vocabulary_review_routes tests.test_vocabulary_review_web_e2e -v
-          python -m pytest tests/test_task_date_gate.py -q
+          status=0
+          python -m unittest tests.test_task_plan_item_sync tests.test_vocabulary_task_submission tests.test_practice_student_identity tests.test_practice_vocabulary_tasks tests.test_practice_vocabulary_web tests.test_practice_vocabulary_routes tests.test_practice_vocabulary_feedback tests.test_vocabulary_collocation_glosses tests.test_practice_vocabulary_recovery tests.test_vocabulary_answer_contracts tests.test_practice_vocabulary_task_list tests.test_practice_vocabulary_adversarial tests.test_miniprogram_grading tests.test_task_date_gate_display_contract -v || status=1
+          python -m unittest tests.test_practice_vocabulary_review_routes tests.test_vocabulary_review_web_e2e -v || status=1
+          python -m pytest tests/test_task_date_gate.py -q || status=1
+          exit $status
       - name: Test pilot graduation checkpoints, migration, metrics and bounded request work
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
-          python -m unittest tests.test_vocabulary_graduation_checkpoints tests.test_vocabulary_checkpoint_migration tests.test_vocabulary_pilot_metrics tests.test_vocabulary_pilot_selection tests.test_vocabulary_policy_performance tests.test_vocabulary_pilot_activation -v
-          python docs/reviews/vocabulary-pilot-launch-20261117/test_verify_live.py -q
-          python docs/reviews/vocabulary-pilot-launch-20261117/test_audit_http.py -q
-          python docs/reviews/vocabulary-pilot-launch-20261117/test_activate_and_restart.py -q
+          status=0
+          python -m unittest tests.test_vocabulary_graduation_checkpoints tests.test_vocabulary_checkpoint_migration tests.test_vocabulary_pilot_metrics tests.test_vocabulary_pilot_selection tests.test_vocabulary_policy_performance tests.test_vocabulary_pilot_activation -v || status=1
+          python docs/reviews/vocabulary-pilot-launch-20261117/test_verify_live.py -q || status=1
+          python docs/reviews/vocabulary-pilot-launch-20261117/test_audit_http.py -q || status=1
+          python docs/reviews/vocabulary-pilot-launch-20261117/test_activate_and_restart.py -q || status=1
+          exit $status
       - name: Test verified small-class homework recipients and assignments
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_teacher_homework_recipients tests.test_teacher_group_homework tests.test_teacher_practice_access -v
       - name: Test submitted mock paper review access and saved results
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow -v
       - name: Test optional exam integrity and unchanged exam journeys
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes -v
       - name: Test recovery assistant and student journeys with isolated data
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_task_planner_recovery_e2e tests.test_task_planner_recovery_student_contract_e2e tests.test_task_daily_e2e tests.test_followup_retrain_e2e -v
 
   task-planner:
@@ -195,13 +236,16 @@ jobs:
         with:
           node-version: "20"
       - name: Install planner regression dependencies
+        id: deps
         run: |
           python -m pip install \
             'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
             'requests>=2.31' 'PyJWT>=2.9' 'pypinyin>=0.55' 'openpyxl>=3.1'
       - name: Test scheduled assignment transactions and resources
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_task_planner tests.test_task_planner_resources tests.test_task_planner_series tests.test_task_planner_sequence tests.test_task_planner_vocabulary tests.test_task_planner_weekly tests.test_task_planner_reading_test tests.test_task_planner_auto_skip tests.test_task_planner_bundles tests.test_task_planner_recovery tests.test_task_planner_recovery_cutoff tests.test_task_progress tests.test_task_daily_desk tests.test_task_daily_conflicts tests.test_task_daily_history tests.test_task_daily_catalog tests.test_followup_catalog_extra tests.test_followup tests.test_followup_assign tests.test_followup_catalog tests.test_task_planner_retire tests.test_task_planner_retired_routes -v
       - name: Test planner client behavior
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --test tests/test_task_planner_client.js tests/test_task_planner_series_client.js tests/test_task_planner_weekly_client.js tests/test_task_planner_recovery_client.js tests/test_task_daily_client.js tests/test_followup_client.js tests/test_followup_assign_client.js
 
   # 代码风格/静态检查：现阶段只报告，不阻断（continue-on-error）。
