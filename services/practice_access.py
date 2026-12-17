@@ -143,6 +143,22 @@ def owner_filter(profile):
     return Task.id.in_(union_all(*(branch.correlate(None) for branch in branches)))
 
 
+def own_practice(profile):
+    """The student's own free practice among the tasks they own: never an assignment.
+
+    A row is marked "self" when free practice creates it. Rows from before that mark carry
+    no source: those the student's own account created are their free practice (that is how
+    free practice was recorded); a teacher's, or one with no creator, is not. Names, dates,
+    notes and titles are never evidence of the source.
+    """
+    if not profile or profile.is_deleted:
+        return False
+    sources = [Task.homework_role == "self"]
+    if profile.user_id:
+        sources.append(and_(Task.homework_role.is_(None), Task.created_by == profile.user_id))
+    return and_(owner_filter(profile), or_(*sources))
+
+
 def ensure_owner_index(engine, logger=None):
     """Existing databases gain the partial index that owner_filter's bound branch uses."""
     try:

@@ -1458,8 +1458,7 @@ def _upsert_listening_jijing_self_task(
     # never by free practice of the same part on the same day.
     task = (
         Task.query.filter(
-            practice_access.owner_filter(profile),
-            Task.homework_role == "self",
+            practice_access.own_practice(profile),
             Task.date == today,
             Task.listening_resource_type == LISTENING_RESOURCE_JIJING,
             Task.listening_exercise_id == safe_id,
@@ -7677,9 +7676,11 @@ def api_listening_jijing_submission(part_id):
     profile = _current_practice_student_profile()
     if not profile:
         return jsonify({"ok": True, "submission": None})
+    # Free practice reads only the student's own free practice; an assignment is read through
+    # its task link and never shows up (or pre-fills) here (W4.3-3).
     tasks = (
         Task.query.filter(
-            practice_access.owner_filter(profile),
+            practice_access.own_practice(profile),
             Task.listening_resource_type == LISTENING_RESOURCE_JIJING,
             Task.listening_exercise_id == safe_id,
         )

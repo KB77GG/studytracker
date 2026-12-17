@@ -59,12 +59,13 @@ def _requested_task(part_id: str, profile) -> Task | None:
 
 
 def _free_round(profile, part_id: str) -> int:
-    """Submissions so far for this part; each one starts a new round, so a redo starts empty."""
+    """Free-practice submissions so far for this part; each one starts a new round, so a redo
+    starts empty. Assignments keep their own rounds and never move this one (W4.3-3)."""
     total = (
         db.session.query(func.coalesce(func.sum(ListeningTestSubmission.attempt_count), 0))
         .join(Task, Task.id == ListeningTestSubmission.task_id)
         .filter(
-            access.owner_filter(profile),
+            access.own_practice(profile),
             Task.listening_resource_type == JIJING,
             Task.listening_exercise_id == part_id,
         )

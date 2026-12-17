@@ -13,6 +13,7 @@ import secrets
 import sys
 import unittest
 import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -146,11 +147,13 @@ class JijingDraftScopeTest(unittest.TestCase):
         self.assertEqual(len({first, second_task, other_student, free}), 4)
         self.assertEqual(self.scope(self.client(self.a), self.link(self.a1)), first)
 
-        # Submitting starts a new round: a redo of the task, or free practice, starts empty.
+        # Submitting starts a new round of that task only. W4.3-3: free practice and each
+        # assignment keep their own rounds (tests below check both directions).
         self.submit(self.a1, 1)
         redo = self.scope(a, self.link(self.a1))
         self.assertNotIn(redo, {first, None})
-        self.assertNotEqual(self.scope(a, f"/listening/jijing/{PART}"), free)
+        self.assertEqual(self.scope(a, f"/listening/jijing/{PART}"), free)
+        self.assertEqual(self.scope(a, self.link(self.a2)), second_task)
         self.submit(self.a1, 2)
         self.assertNotIn(self.scope(a, self.link(self.a1)), {first, redo})
 
@@ -162,6 +165,109 @@ class JijingDraftScopeTest(unittest.TestCase):
             self.assertRegex(value, r"^[0-9a-f]{32}$")
             for secret in secrets_seen:
                 self.assertNotIn(secret, value)
+
+    def _record(self, task_id, attempts, answer, *, day=None):
+        """A submitted task, as the summary row and the task show it."""
+        self.submit(task_id, attempts)
+        with self.app.app_context():
+            task = db.session.get(Task, task_id)
+            row = ListeningTestSubmission.query.filter_by(task_id=task_id).one()
+            row.answers_json = json.dumps({"1": answer})
+            row.submitted_at = task.submitted_at = datetime.utcnow()
+            task.status = "done"
+            if day:
+                task.date = day
+            db.session.commit()
+
+    def _practice(self, profile_id, *, role="self", creator=None, day=None):
+        """A student's own free-practice row: marked self, or a legacy row with no source."""
+        with self.app.app_context():
+            profile = db.session.get(StudentProfile, profile_id)
+            task = Task(
+                student_name=profile.full_name,
+                category="雅思-听力-机经",
+                detail="synthetic free practice",
+                date=day or beijing_today().isoformat(),
+                status="progress",
+                listening_resource_type="jijing",
+                listening_exercise_id=PART,
+                listening_access_token=secrets.token_urlsafe(16),
+                practice_student_id=profile_id,
+                homework_role=role,
+                created_by=creator if creator is not None else profile.user_id,
+            )
+            db.session.add(task)
+            db.session.commit()
+            self.task_ids.append(task.id)
+            return task.id
+
+    def free_read(self, client):
+        response = client.get(f"/api/listening/jijing/{PART}/submission")
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        answers = (data.get("submission") or {}).get("answers") or {}
+        return (data.get("task") or {}).get("id"), answers.get("1")
+
+    def test_assignments_and_free_practice_keep_their_own_rounds_and_records(self):
+        """W4.3-3: one source never moves the other's round, draft or read-back."""
+        a, b = self.client(self.a), self.client(self.b)
+        free_url = f"/listening/jijing/{PART}"
+        free, k1 = self.scope(a, free_url), self.scope(a, self.link(self.a1))
+        k2 = self.scope(a, self.link(self.a2))
+        self.assertEqual(self.free_read(a), (None, None))
+
+        # An assignment submitted: its own round moves; free practice keeps its draft key and
+        # never reads (so never pre-fills) the homework answers. Other assignments stay.
+        self._record(self.a1, 1, "HOMEWORK")
+        self.assertNotEqual(self.scope(a, self.link(self.a1)), k1)
+        self.assertEqual(self.scope(a, free_url), free)
+        self.assertEqual(self.scope(a, self.link(self.a2)), k2)
+        self.assertEqual(self.free_read(a), (None, None))
+        k1 = self.scope(a, self.link(self.a1))
+
+        # Free practice submitted: only the free round moves, and only it is read back.
+        own = self._practice(self.a_profile)
+        self._record(own, 1, "FREE")
+        moved = self.scope(a, free_url)
+        self.assertNotEqual(moved, free)
+        self.assertEqual(self.scope(a, self.link(self.a1)), k1)
+        self.assertEqual(self.scope(a, self.link(self.a2)), k2)
+        self.assertEqual(self.free_read(a), (own, "FREE"))
+
+        # A later assignment of the same part changes nothing on the free side.
+        self._record(self.a2, 1, "SECOND HOMEWORK")
+        self.assertEqual(self.scope(a, free_url), moved)
+        self.assertEqual(self.free_read(a), (own, "FREE"))
+
+        # Another account on the same browser has its own free rounds and reads nothing of A.
+        self.assertNotEqual(self.scope(b, free_url), moved)
+        self.assertEqual(self.free_read(b), (None, None))
+
+    def test_old_records_count_by_their_source_not_by_name_or_day(self):
+        """Legacy rows carry no source. A row the student's own account created is their free
+        practice (as production made them); a row a teacher created is an assignment, even
+        with the same name, part and day. Earlier days count for free rounds as well."""
+        a = self.client(self.a)
+        free_url = f"/listening/jijing/{PART}"
+        start = self.scope(a, free_url)
+        yesterday = (beijing_today() - timedelta(days=1)).isoformat()
+        legacy_assignment = self._practice(self.a_profile, role=None, creator=self.teacher)
+        self._record(legacy_assignment, 1, "LEGACY HOMEWORK", day=yesterday)
+        self.assertEqual(self.scope(a, free_url), start)
+        self.assertEqual(self.free_read(a), (None, None))
+        legacy_free = self._practice(self.a_profile, role=None)
+        self._record(legacy_free, 2, "LEGACY FREE", day=yesterday)
+        after = self.scope(a, free_url)
+        self.assertNotEqual(after, start)
+        self.assertEqual(self.free_read(a), (legacy_free, "LEGACY FREE"))
+        # A row with no source and no creator is unknown: neither counted nor read.
+        unknown = self._practice(self.a_profile, role=None, creator=0)
+        with self.app.app_context():
+            db.session.get(Task, unknown).created_by = None
+            db.session.commit()
+        self._record(unknown, 5, "UNKNOWN")
+        self.assertEqual(self.scope(a, free_url), after)
+        self.assertEqual(self.free_read(a), (legacy_free, "LEGACY FREE"))
 
     def test_shared_or_unconfirmed_pages_keep_no_draft(self):
         # A web-view without cookies holds a checked task link: the draft is the task's.
