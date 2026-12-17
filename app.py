@@ -3227,7 +3227,12 @@ def api_student_upload_evidence(item_id):
     )
 
 
-def _build_parent_report(student: StudentProfile, start_date: date, end_date: date):
+def _build_parent_report(
+    student: StudentProfile, start_date: date, end_date: date, *, staff_view: bool = False
+):
+    """The weekly report. It is for reading: it holds no answering entry and no student
+    credential (W4.3-1). In a staff member's copy, tasks they may review get a read-only
+    entry; the guardian's copy has none."""
     def _collect_stats(range_start: date, range_end: date):
         items = (
             PlanItem.query.join(StudyPlan)
@@ -3315,11 +3320,8 @@ def _build_parent_report(student: StudentProfile, start_date: date, end_date: da
                     "accuracy": round(float(task.accuracy), 1) if task.accuracy is not None else None,
                     "completion_rate": round(float(task.completion_rate), 1) if task.completion_rate is not None else None,
                     "student_note": task.student_note or "",
-                    "listening_url": _task_listening_url(task, absolute=False) if task.listening_exercise_id else None,
+                    "review_url": staff_task_preview.review_url(task) if staff_view else None,
                     "listening_test": _serialize_listening_test_submission(submission),
-                    "reading_url": _reading_test_url(reading_submission.test_id, absolute=False)
-                    if reading_submission
-                    else None,
                     "reading_test": _serialize_reading_test_submission(reading_submission),
                 }
             )
@@ -3475,7 +3477,7 @@ def teacher_parent_report(student_id):
     student = StudentProfile.query.get_or_404(student_id)
     end_date = date.today()
     start_date = end_date - timedelta(days=6)
-    context = _build_parent_report(student, start_date, end_date)
+    context = _build_parent_report(student, start_date, end_date, staff_view=True)
     context.update(
         {
             "readonly": False,

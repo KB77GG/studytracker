@@ -159,7 +159,7 @@
               <th>实际</th>
               <th>正确率</th>
               <th>整套分数</th>
-              <th>查看</th>
+              {% if not readonly %}<th>查看</th>{% endif %}
             </tr>
           </thead>
           <tbody>
@@ -186,15 +186,17 @@
                     <span class="muted">—</span>
                   {% endif %}
                 </td>
+                {# The guardian's copy is for reading only: no answering entry, no student
+                   credential. Staff get their own read-only entry where they may review. #}
+                {% if not readonly %}
                 <td>
-                  {% if task.listening_url %}
-                    <a href="{{ task.listening_url }}" target="_blank">打开</a>
-                  {% elif task.reading_url %}
-                    <a href="{{ task.reading_url }}" target="_blank">打开</a>
+                  {% if task.review_url %}
+                    <a href="{{ task.review_url }}" target="_blank">只读查看</a>
                   {% else %}
                     <span class="muted">—</span>
                   {% endif %}
                 </td>
+                {% endif %}
               </tr>
             {% endfor %}
           </tbody>

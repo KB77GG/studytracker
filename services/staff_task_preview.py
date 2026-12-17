@@ -67,6 +67,18 @@ def reading_paper_url(task) -> str | None:
     return f"/reading/test/{quote(test_id, safe='')}?task_id={task.id}"
 
 
+def review_url(task) -> str | None:
+    """A reviewing staff member's read-only entry to a task, for their copy of a report.
+
+    None unless the current staff session may review the task; never a student credential.
+    """
+    if not staff_can_review(task):
+        return None
+    if kind(task):
+        return preview_url(task)
+    return listening_paper_url(task) or reading_paper_url(task)
+
+
 def allowed(task: Task) -> bool:
     return staff_can_review(task)
 
