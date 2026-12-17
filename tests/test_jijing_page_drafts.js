@@ -289,6 +289,46 @@ test('a student page still reports real saving, failure and a working retry', as
   assert.match(blocked.statusLabel, /^已保存 \d{2}:\d{2}$/)
 })
 
+const HISTORY = {
+  answers: { 1: 'initial', 2: 'kept' },
+  results: [],
+  wrong_numbers: [],
+  correct_count: 0,
+  total_count: 2,
+  accuracy: 0
+}
+
+for (const [label, setup] of [
+  ['free practice', { scope: STUDENT }],
+  ['an assignment', { scope: 'f'.repeat(32), url: `/listening/jijing/${PART}?task_id=7&token=t`, task: { id: 7, status: 'done' } }]
+]) {
+  test(`after a submission, a new round survives a refresh and the record is only shown: ${label}`, async () => {
+    const store = new Map()
+    // The server's newest submission is shown as the record of the last round.
+    const reopened = await openPage({ store, ...setup, submission: HISTORY })
+    assert.deepEqual(reopened.units.map(unit => unit.value), ['initial', 'kept'])
+    assert.ok(reopened.body.classList.contains('show-answers'))
+    // Typing starts the new round (its own key); a refresh resumes it, not the record.
+    await reopened.type('again')
+    await reopened.flushTimers()
+    const refreshed = await openPage({ store, ...setup, submission: HISTORY })
+    assert.deepEqual(refreshed.units.map(unit => unit.value), ['again', 'kept'])
+    assert.ok(!refreshed.body.classList.contains('show-answers'), 'a round in progress hides the answers')
+    assert.ok(![...reopened.requests, ...refreshed.requests].some(r => r.target.endsWith('/submit')),
+      'the record on the server is untouched until the new round is submitted')
+  })
+}
+
+test('a read-only assignment shows its record and never resumes a draft', async () => {
+  const store = new Map()
+  const link = { scope: 'f'.repeat(32), url: `/listening/jijing/${PART}?task_id=7&token=t` }
+  const open = await openPage({ store, ...link, submission: HISTORY, task: { id: 7, status: 'done' } })
+  await open.type('again')
+  await open.flushTimers()
+  const closed = await openPage({ store, ...link, submission: HISTORY, task: { id: 7, status: 'done', read_only: true } })
+  assert.deepEqual(closed.units.map(unit => unit.value), ['initial', 'kept'])
+})
+
 test('a page in a browser with blocked storage still opens and answers', async () => {
   const page = await openPage({ store: new Map(Object.entries(LEGACY)), scope: STUDENT, blocked: true })
   await page.type('works')

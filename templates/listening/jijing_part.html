@@ -976,16 +976,22 @@ function dropJijingDraft() {
   try { localStorage.removeItem(jijingDraftKey); } catch (_error) { /* storage unavailable */ }
 }
 
+// True when this round has a draft, now back on the page.
 function restoreJijingDraft() {
-  if (!jijingDraftKey) return;
+  if (!jijingDraftKey) return false;
   try {
-    const saved = JSON.parse(localStorage.getItem(jijingDraftKey) || '{}');
+    const raw = localStorage.getItem(jijingDraftKey);
+    if (raw === null) return false;
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('invalid draft');
     document.querySelectorAll('.answer-unit').forEach(unit => {
       const key = unit.dataset.q || '';
       if (key && Object.prototype.hasOwnProperty.call(saved, key)) setUnitValue(unit, saved[key]);
     });
+    return true;
   } catch (_error) {
     try { localStorage.removeItem(jijingDraftKey); } catch (_ignored) { /* storage unavailable */ }
+    return false;
   }
 }
 
@@ -1120,8 +1126,13 @@ async function loadExistingJijingSubmission() {
     if (data && data.task) applyTaskDateGate(data.task);
     if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
     const submission = data?.submission;
-    // Only a confirmed, writable page with nothing submitted resumes its own draft.
-    if (response.ok && data.ok && !taskReadOnly && !submission?.answers) restoreJijingDraft();
+    // Only a confirmed, writable page resumes its own draft. The key names the current round,
+    // so a draft is newer than the last submission: a redo in progress comes back on refresh,
+    // and that submission stays a record to look at, shown only while no new round is started.
+    if (response.ok && data.ok && !taskReadOnly && restoreJijingDraft()) {
+      practiceShellController?.markRestored();
+      return;
+    }
     if (!response.ok || !data.ok || !submission?.answers) return;
     document.querySelectorAll('.answer-unit').forEach(unit => {
       const key = unit.dataset.q || '';
