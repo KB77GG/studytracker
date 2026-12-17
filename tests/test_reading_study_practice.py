@@ -147,6 +147,11 @@ class _Base(unittest.TestCase):
         with self.client.session_transaction() as sess:
             sess["practice_student_name"] = name
 
+    def _as_linked_student(self):
+        self.student.user_id = self.student_user.id
+        db.session.commit()
+        self._login(self.student_user)
+
     def _login(self, user):
         with self.client.session_transaction() as sess:
             sess["_user_id"] = str(user.id)
@@ -162,6 +167,12 @@ class _Base(unittest.TestCase):
 
 
 class StudentAttemptTest(_Base):
+    def test_name_alone_does_not_record_attempts(self):
+        with self.client.session_transaction() as sess:
+            sess["practice_student_name"] = self.student.full_name
+        self.assertFalse(self._submit().get_json()["saved"])
+        self.assertEqual(ReadingStudySentenceAttempt.query.count(), 0)
+
     def test_anonymous_submit_scores_without_saving(self):
         resp = self._submit()
         self.assertEqual(resp.status_code, 200)
@@ -171,7 +182,7 @@ class StudentAttemptTest(_Base):
         self.assertEqual(ReadingStudySentenceAttempt.query.count(), 0)
 
     def test_student_submit_keeps_first_attempt_and_tracks_latest(self):
-        self._as_student()
+        self._as_linked_student()
         first = self._submit(marks=[{"label": "subject", "start": 0, "end": 1}]).get_json()
         self.assertTrue(first["saved"])
         self.assertEqual(first["attempt"]["first_score"], 33)
@@ -192,7 +203,7 @@ class StudentAttemptTest(_Base):
         self.assertEqual(listed["attempts"][0]["first_result"], first["result"])
 
     def test_skip_after_submit_preserves_result_and_independence(self):
-        self._as_student()
+        self._as_linked_student()
         first = self._submit().get_json()["attempt"]
         skipped = self._submit(action="skip").get_json()["attempt"]
         for field in ("first_result", "result", "score", "first_score", "attempt_count", "status"):
@@ -200,7 +211,7 @@ class StudentAttemptTest(_Base):
         self.assertFalse(skipped["skipped_before_submit"])
 
     def test_skip_then_submit_is_flagged(self):
-        self._as_student()
+        self._as_linked_student()
         skipped = self._submit(action="skip").get_json()
         self.assertIsNone(skipped["result"])
         self.assertEqual(skipped["attempt"]["status"], "skipped")
@@ -209,6 +220,9 @@ class StudentAttemptTest(_Base):
         self.assertTrue(submitted["attempt"]["skipped_before_submit"])
 
     def _concurrent_requests(self, actions):
+        self.student.user_id = self.student_user.id
+        db.session.commit()
+        student_user_id = self.student_user.id
         barrier = Barrier(len(actions), timeout=10)
 
         def synchronized_record(*args, **kwargs):
@@ -221,7 +235,8 @@ class StudentAttemptTest(_Base):
             )
             with self.app.test_client() as client:
                 with client.session_transaction() as sess:
-                    sess["practice_student_name"] = "Mini Student"
+                    sess["_user_id"] = str(student_user_id)
+                    sess["_fresh"] = True
                 response = client.post(
                     "/api/reading-study/attempts",
                     json={
@@ -288,7 +303,7 @@ class StudentAttemptTest(_Base):
         self.assertEqual(resp.status_code, 403)
 
     def test_private_responses_are_never_cached(self):
-        self._as_student()
+        self._as_linked_student()
         for response in (
             self._submit(),
             self.client.get(f"/api/reading-study/attempts?passage_id={PASSAGE_ID}"),
@@ -298,7 +313,7 @@ class StudentAttemptTest(_Base):
             self.assertIn("Cookie", response.headers["Vary"])
 
     def test_nonfinite_mark_indices_return_400_without_saving(self):
-        self._as_student()
+        self._as_linked_student()
         for field in ("start", "end"):
             for number in ("1e400", "-1e400", "NaN"):
                 with self.subTest(field=field, number=number):
@@ -350,7 +365,7 @@ class StudentAttemptTest(_Base):
 class TeacherReviewTest(_Base):
     def setUp(self):
         super().setUp()
-        self._as_student()
+        self._as_linked_student()
         self._submit(marks=[{"label": "subject", "start": 0, "end": 1}])
         db.session.add(
             StudentSavedExpression(
@@ -363,8 +378,8 @@ class TeacherReviewTest(_Base):
             )
         )
         db.session.commit()
-        with self.client.session_transaction() as sess:
-            sess.pop("practice_student_name", None)
+        self.client = self.app.test_client()
+        g.pop("_login_user", None)
 
     def test_anonymous_and_students_are_refused(self):
         self.assertEqual(self.client.get("/api/reading-study/review/students").status_code, 401)

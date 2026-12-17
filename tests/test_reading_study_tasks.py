@@ -262,11 +262,19 @@ class ReadingStudyTaskTest(TaskFixture):
         self.assertEqual(self.task_submit().status_code, 200)
 
     def test_staff_and_classroom_cannot_submit_with_student_token(self):
+        from flask import session
+        from services.practice_materials import open_room, room_active
+
         self._login(self.teacher)
         self.assertEqual(self.task_submit().status_code, 403)
+        self.app.config["PRACTICE_CLASSROOM_CHECK"] = room_active
+        with self.app.test_request_context():
+            open_room()
+            self.assertTrue(room_active())
+            room = session["practice_room"]
         with self.client.session_transaction() as sess:
             sess.clear()
-            sess["classroom_unlocked"] = True
+            sess["practice_room"] = room
         g.pop("_login_user", None)
         self.assertEqual(self.task_submit().status_code, 403)
 
