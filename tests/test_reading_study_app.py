@@ -73,12 +73,19 @@ class ReadingStudyApplicationTest(unittest.TestCase):
         db.session.commit()
 
     def test_registered_student_routes_score_and_save_with_real_app(self):
+        learner = User(username="reading-app-learner", password_hash="x", role="student", is_active=True)
+        db.session.add(learner)
+        db.session.flush()
+        self.student.user_id = learner.id
+        db.session.commit()
+        self.addCleanup(self._remove_learner, learner.id)
+        with self.client.session_transaction() as session:
+            session["_user_id"] = str(learner.id)
+            session["_fresh"] = True
         page = self.client.get("/reading/study/reading_app_test")
         self.assertEqual(page.status_code, 200)
         for expected in ("主语", "谓语", "reading_study_marking.js", "逐句标注"):
             self.assertIn(expected, page.get_data(as_text=True))
-        with self.client.session_transaction() as session:
-            session["practice_student_name"] = self.student.full_name
         result = self.client.post(
             "/api/reading-study/attempts",
             json={
@@ -95,6 +102,10 @@ class ReadingStudyApplicationTest(unittest.TestCase):
         self.assertTrue(result.json["saved"])
         self.assertEqual(result.json["attempt"]["first_result"]["summary"]["score"], 100)
         self.assertEqual(ReadingStudySentenceAttempt.query.count(), 1)
+
+    def _remove_learner(self, user_id):
+        User.query.filter_by(id=user_id).delete()
+        db.session.commit()
 
     def test_review_page_is_registered_and_protected(self):
         self.assertEqual(self.client.get("/reading/study/review").status_code, 302)

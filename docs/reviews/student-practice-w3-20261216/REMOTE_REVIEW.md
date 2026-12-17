@@ -17,6 +17,20 @@ git diff "$base" HEAD -- api services templates static/js miniprogram app.py con
 - 检查 `services/practice_{rounds,versions,feedback}.py`、`api/practice_history.py` 及 `static/js/practice_{resume,delivery,redo,account}.js`。重点复核双页冲突、换人、回执丢失、重复点击、主动重做、错版处理，以及教师看到的篇节、来源与成绩。
 - 反馈时请注明严重程度、文件与行号、复现步骤、受影响的旧入口和建议的最小改动。无需连接生产服务或使用真实账号。
 
+## 请优先复核的兼容性问题
+
+本分支用于审阅，暂不合入主线。关闭新版桌面不能恢复过去的姓名登录权限。请先检查以下两个原有回归用例，保持其原始的返回值要求。
+
+1. `tests/test_reading_study_tasks_app.py` 的 `test_miniprogram_home_detail_and_webview_keep_capability_and_read_only_dates`。小程序用已登录身份拿到精读作业链接后，新打开的内嵌网页没有浏览器登录会话。原版允许按任务凭据进入，当前分支返回 403。请比较 `services/practice_materials.py` 的全局材料检查与 `services/reading_study_tasks.py` 的单任务校验。解决方案需保留任务归属、篇节、有效期、只读限制和跨账号拒绝。
+2. `tests/test_reading_study_app.py` 的 `test_review_page_is_registered_and_protected`。未登录访问精读记录页，原版重定向至登录页（302），当前分支直接拒绝（403）。核对全局检查和原有登录流程的顺序。
+
+在安装好依赖的独立检出目录复现。下述 12 项测试在基线全部通过，本分支有上述两项失败。不使用真实身份、数据库和外网服务。
+
+```sh
+"${PRACTICE_PYTHON:-.venv/bin/python}" -B docs/reviews/practice-web-batch1-20261126/run_tests.py \
+  tests.test_reading_study_app tests.test_reading_study_tasks_app tests.test_reading_study_task_ownership
+```
+
 ## 本地复测
 
 使用单独的检出目录，安装项目的 Python 依赖。浏览器测试还需 Node.js、Playwright、Google Chrome、Playwright WebKit 和 FFmpeg。默认使用仓库内的 `.venv/bin/python` 和 `node_modules`，也可用绝对路径设置 `PRACTICE_PYTHON` 和 `NODE_PATH`。以下命令在临时目录生成低音量的合成音轨，测试播放、定位与交卷状态，无法验证原音与文本是否相符。

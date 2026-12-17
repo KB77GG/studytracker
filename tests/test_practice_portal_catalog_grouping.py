@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from app import app
+from tests import practice_material_fixture as material
 
 
 class PracticePortalCatalogGroupingTest(unittest.TestCase):
@@ -11,6 +12,7 @@ class PracticePortalCatalogGroupingTest(unittest.TestCase):
         self.client = app.test_client()
 
     def test_ielts_catalogs_keep_all_six_direct_entries(self):
+        material.linked_student(self)
         response = self.client.get("/practice")
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
@@ -33,6 +35,7 @@ class PracticePortalCatalogGroupingTest(unittest.TestCase):
             self.assertEqual(catalog.count(f'href="{path}"'), 1)
 
     def test_toefl_tasks_and_identity_sections_remain_available(self):
+        material.linked_student(self)
         response = self.client.get("/practice")
         html = response.get_data(as_text=True)
 
@@ -48,13 +51,21 @@ class PracticePortalCatalogGroupingTest(unittest.TestCase):
         self.assertEqual(response.headers["Location"], "/toefl/mock")
         self.assertEqual(self.client.get("/toefl/tests/legacy").status_code, 200)
 
-    def test_guest_identity_gate_remains_enabled(self):
-        response = self.client.get("/practice")
-        html = response.get_data(as_text=True)
-
-        self.assertIn('data-practice-staff-mode="0"', html)
-        self.assertIn('id="practiceIdentityForm"', html)
-        self.assertIn("请先输入学生姓名，再进入刷题。", html)
+    def test_guest_and_name_only_sessions_require_account_or_classroom_even_on_classic(self):
+        material.classic(self)
+        for name in (None, "Guest"):
+            with self.subTest(name=name):
+                if name:
+                    with self.client.session_transaction() as session:
+                        session["practice_student_name"] = name
+                response = self.client.get("/practice")
+                self.assertEqual(response.status_code, 200)
+                html = response.get_data(as_text=True)
+                self.assertIn('href="/login?next=/practice"', html)
+                self.assertIn('href="/classroom"', html)
+                self.assertNotIn('id="practiceIdentityForm"', html)
+                self.assertNotIn('id="practiceAssignedTasks"', html)
+                self.assertNotIn('class="practice-subject"', html)
 
     def test_classroom_mode_still_bypasses_student_binding(self):
         with (

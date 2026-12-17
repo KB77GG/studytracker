@@ -38,9 +38,14 @@ function runLockFunction({ templatePath, nextFunctionName, rootSelector, readOnl
     }
   };
   const clearButton = makeControl();
+  const flagButton = makeControl();
   const capabilityButtons = [makeControl(), makeControl()];
   const selectorCalls = [];
   const document = {
+    getElementById(id) {
+      assert.equal(id, 'toggleQuestionFlag');
+      return flagButton;
+    },
     querySelectorAll(selector) {
       selectorCalls.push(selector);
       if (selector === rootSelector) return [directControl, wrapper];
@@ -61,7 +66,7 @@ function runLockFunction({ templatePath, nextFunctionName, rootSelector, readOnl
     }
   );
 
-  return { directControl, nestedControls, clearButton, capabilityButtons, selectorCalls };
+  return { directControl, nestedControls, clearButton, flagButton, capabilityButtons, selectorCalls };
 }
 
 for (const scenario of [
@@ -85,6 +90,7 @@ for (const scenario of [
     assert.equal(result.directControl.readOnly, true);
     result.nestedControls.forEach((control) => assert.equal(control.disabled, true));
     assert.equal(result.clearButton.disabled, true);
+    assert.equal(result.flagButton.disabled, true);
     result.capabilityButtons.forEach((control) => assert.equal(control.disabled, true));
     assert.deepEqual(result.selectorCalls, [
       scenario.rootSelector,
@@ -100,6 +106,7 @@ for (const scenario of [
     assert.equal(result.directControl.readOnly, false);
     result.nestedControls.forEach((control) => assert.equal(control.disabled, false));
     assert.equal(result.clearButton.disabled, false);
+    assert.equal(result.flagButton.disabled, false);
     result.capabilityButtons.forEach((control) => assert.equal(control.disabled, false));
     assert.deepEqual(result.selectorCalls, []);
   });

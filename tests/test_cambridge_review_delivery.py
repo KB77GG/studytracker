@@ -6,8 +6,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
-from flask import Flask, jsonify, request
+from flask import Flask, abort, g, jsonify, request
 from werkzeug.utils import secure_filename
 
 from practice_tables import normalize_practice_tables
@@ -105,13 +106,17 @@ class CambridgeReviewDeliveryTest(unittest.TestCase):
         )
         self.app = Flask(__name__, static_folder=str(self.static))
         self.app.config["TESTING"] = True
-        from services import practice_materials
-        from unittest.mock import patch
-        authorized = patch.object(practice_materials, "staff", return_value=True)
-        authorized.start()
-        self.addCleanup(authorized.stop)
+        # Keep this Flask-only test independent of the login and ORM stack.
+        # Use the actual projection for an authorized reviewer, as for the routes below.
+        source = ROOT / "services/practice_materials.py"
+        projection = next(
+            node for node in ast.parse(source.read_text()).body
+            if isinstance(node, ast.FunctionDef) and node.name == "paper"
+        )
+        scope = {"g": g, "abort": abort, "staff": lambda: True}
+        exec(compile(ast.Module(body=[projection], type_ignores=[]), str(source), "exec"), scope)
         self.namespace = {
-            "practice_materials": practice_materials,
+            "practice_materials": SimpleNamespace(paper=scope["paper"]),
             "app": self.app,
             "Path": Path,
             "json": json,

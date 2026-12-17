@@ -434,7 +434,7 @@ class ExpressionApiTest(_ApiTestBase):
         self.assertEqual(data["items"], [])
 
     def test_list_items_include_meaning_and_respect_student_and_passage(self):
-        self._login_student()
+        self._login_linked_student()
         other_student = StudentProfile(full_name="Other Mini Student")
         db.session.add(other_student)
         db.session.flush()
@@ -505,7 +505,15 @@ class ExpressionApiTest(_ApiTestBase):
         )
         self.assertEqual(StudentSavedExpression.query.count(), 0)
 
-    def test_linked_student_account_still_wins_in_classroom_mode(self):
+    def test_name_only_cannot_access_saved_expressions(self):
+        self._login_student()
+        path = "/api/reading-study/expressions"
+        self.assertIsNone(self.client.get(path).get_json()["student"])
+        for method in (self.client.post, self.client.delete):
+            self.assertEqual(method(path, json={"text": "test"}).status_code, 401)
+        self.assertEqual(StudentSavedExpression.query.count(), 0)
+
+    def _login_linked_student(self):
         user = User(username="study-student", password_hash="synthetic", role=User.ROLE_STUDENT)
         db.session.add(user)
         db.session.flush()
@@ -513,16 +521,20 @@ class ExpressionApiTest(_ApiTestBase):
         db.session.commit()
         with self.client.session_transaction() as sess:
             sess["_user_id"] = str(user.id)
+        g.pop("_login_user", None)
+
+    def test_linked_student_account_still_wins_in_classroom_mode(self):
+        self._login_linked_student()
+        with self.client.session_transaction() as sess:
             sess["practice_student_name"] = "Unrelated name"
             sess["classroom_unlocked"] = True
-        g.pop("_login_user", None)
         self.assertEqual(
             self.client.get("/api/reading-study/expressions").get_json()["student"]["id"],
             self.student.id,
         )
 
     def test_save_dedupe_list_delete_roundtrip(self):
-        self._login_student()
+        self._login_linked_student()
         payload = {
             "text": "Take Place",
             "meaning_zh": "发生",
