@@ -541,6 +541,9 @@
     let saving = null;
     let bypassPopState = false;
     let pendingTarget = "back";
+    // A page that keeps no answers (a classroom room, staff) shows this instead of a
+    // save status in every state, and never offers a save, a retry or a wait for one.
+    const noSaveNotice = String(options.noSaveNotice || "").trim();
 
     doc.addEventListener("click", (event) => {
       const link = event.target.closest("a[data-practice-entry], [data-href][data-practice-entry]");
@@ -559,6 +562,10 @@
 
     function setStatus(label, tone = "") {
       if (!saveStatus) return;
+      if (noSaveNotice) {
+        label = noSaveNotice;
+        tone = "unsaved";
+      }
       saveStatus.textContent = label;
       saveStatus.dataset.tone = tone;
       saveStatus.setAttribute("aria-label", `自动保存状态：${label}`);
@@ -573,6 +580,7 @@
 
     async function flush(reason = "manual") {
       win.clearTimeout(saveTimer);
+      if (noSaveNotice) return true;
       if (!dirty && reason !== "force") return true;
       if (saving) return saving;
       setStatus("保存中", "saving");
@@ -593,6 +601,7 @@
     }
 
     function markDirty() {
+      if (noSaveNotice) return;
       dirty = true;
       setStatus("保存中", "saving");
       win.clearTimeout(saveTimer);

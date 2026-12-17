@@ -43,7 +43,7 @@ function pageScript(values) {
 }
 
 function storage(values, options = {}) {
-  const fail = () => { if (options.blocked) throw new Error('SecurityError') }
+  const fail = () => { if (options.blocked) throw new Error('SecurityError') }  // read at call time
   return {
     values,
     get length() { fail(); return values.size },
@@ -97,6 +97,10 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
   const byId = id => (ids[id] ||= element({ id }))
   const status = element()
   const retry = element()
+  const back = element()
+  const dialog = element({ opened: 0, showModal() { this.opened += 1 } })
+  ids.practiceExitDialog = dialog
+  const access = { blocked }
   const timers = new Map()
   let timer = 0
   const requests = []
@@ -107,7 +111,7 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
     visibilityState: 'visible',
     getElementById: byId,
     querySelector: selector => selector.includes('save-status') ? status : selector.includes('save-retry') ? retry : null,
-    querySelectorAll: selector => selector === '.answer-unit' ? units : [],
+    querySelectorAll: selector => selector === '.answer-unit' ? units : selector === '[data-practice-back]' ? [back] : [],
     addEventListener() {},
     createElement: () => element()
   }
@@ -129,7 +133,7 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
     document,
     location: { pathname: location.pathname, search: location.search, hash: '', origin: location.origin, href: location.href, assign() {} },
     history: { state: {}, replaceState() {}, pushState() {} },
-    localStorage: storage(store, { blocked }),
+    localStorage: storage(store, access),
     sessionStorage: storage(new Map()),
     addEventListener() {},
     setTimeout: callback => { timers.set(++timer, callback); return timer },
@@ -161,6 +165,10 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
     retry,
     requests,
     body: document.body,
+    back,
+    dialog,
+    unblock() { access.blocked = false },
+    get statusLabel() { return status.textContent },
     async type(value, index = 0) {
       units[index].value = value
       units[index].fire('input')
@@ -230,6 +238,55 @@ test('submitting clears only this round and leaves every other entry', async () 
   assert.ok(page.requests.some(request => request.target.endsWith('/submit')))
   assert.ok(!Array.from(store.values()).some(value => value.includes('answer')), 'this round is cleared')
   assert.ok(intact(store, LEGACY) && intact(store, CONTROLS))
+})
+
+const CLAIMS = /保存中|已保存|已同步|保存成功|已恢复/
+
+test('a classroom page says it keeps nothing, before and after answering and after a reload', async () => {
+  const store = new Map()
+  const room = { scope: null, notice: '课堂模式不保存进度' }
+  const page = await openPage({ store, ...room })
+  const seen = [page.statusLabel]
+  await page.type('classroom answer')
+  seen.push(page.statusLabel)
+  await page.flushTimers()
+  seen.push(page.statusLabel)
+  page.context.document.getElementById('submitBtn').fire('click')  // graded locally only
+  await settle()
+  await settle()
+  seen.push(page.statusLabel)
+  for (const label of seen) {
+    assert.equal(label, '课堂模式不保存进度')
+    assert.doesNotMatch(label, CLAIMS)
+  }
+  assert.equal(page.retry.hidden, true, 'no retry for a save that never happens')
+  assert.equal(store.size, 0, 'nothing is written to a shared device')
+  // Leaving after answering asks first and says the answers are not kept.
+  page.back.fire('click')
+  assert.equal(page.dialog.opened, 1)
+  const again = await openPage({ store, ...room })
+  assert.equal(again.statusLabel, '课堂模式不保存进度')
+  assert.equal(again.units[0].value, '')
+})
+
+test('a student page still reports real saving, failure and a working retry', async () => {
+  const store = new Map()
+  const page = await openPage({ store, scope: STUDENT })
+  await page.type('mine')
+  assert.equal(page.statusLabel, '保存中')
+  await page.flushTimers()
+  assert.match(page.statusLabel, /^已保存 \d{2}:\d{2}$/)
+  page.back.fire('click')
+  assert.equal(page.dialog.opened, 0, 'a saved draft needs no warning')
+
+  const blocked = await openPage({ store: new Map(), scope: STUDENT, blocked: true })
+  await blocked.type('lost?')
+  assert.equal(blocked.statusLabel, '保存失败，点击重试')
+  assert.equal(blocked.retry.hidden, false)
+  blocked.unblock()
+  blocked.retry.fire('click')
+  await settle()
+  assert.match(blocked.statusLabel, /^已保存 \d{2}:\d{2}$/)
 })
 
 test('a page in a browser with blocked storage still opens and answers', async () => {

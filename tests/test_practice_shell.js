@@ -276,6 +276,37 @@ test('only an actual save receives a saved time, while restored state starts as 
   assert.equal(ui.status.dataset.tone, 'saved')
 })
 
+test('a page that keeps no answers shows its notice in every state and never pretends to save', async () => {
+  const ui = interactiveWindow()
+  let saves = 0
+  const controller = shell.init({
+    initialSaved: true,
+    noSaveNotice: '课堂模式不保存进度',
+    save: () => { saves++; return true }
+  }, ui.win)
+  const labels = [ui.status.textContent]
+  controller.markDirty()
+  labels.push(ui.status.textContent)
+  for (const callback of ui.timers.values()) callback()
+  await settled()
+  labels.push(ui.status.textContent)
+  assert.equal(await controller.flush('force'), true)
+  controller.markSaved()
+  controller.markRestored()
+  controller.setStatus('保存失败，点击重试', 'error')
+  labels.push(ui.status.textContent)
+  ui.retry.fire('click')
+  await settled()
+  labels.push(ui.status.textContent)
+  assert.deepEqual(new Set(labels), new Set(['课堂模式不保存进度']))
+  assert.equal(ui.status.dataset.tone, 'unsaved')
+  assert.equal(ui.retry.hidden, true)
+  assert.equal(saves, 0)
+  ui.back.fire('click')
+  await settled()
+  assert.ok(ui.win.assigned, 'leaving does not wait for a save that never happens')
+})
+
 test('unsaved answers prompt, failed saving keeps the page, and a successful retry permits return', async () => {
   const ui = interactiveWindow()
   let saveWorks = false

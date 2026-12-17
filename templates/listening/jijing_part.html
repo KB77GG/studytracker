@@ -510,7 +510,7 @@ table.practice-table {
           <div class="meta" id="assignmentNote" hidden></div>
         </div>
         <div class="player-shell-actions">
-          <span class="practice-shell__save" data-practice-save-status aria-live="polite">已保存</span>
+          <span class="practice-shell__save" data-practice-save-status aria-live="polite"{% if jijing_no_save_notice %} data-tone="unsaved"{% endif %}>{{ jijing_no_save_notice or '已同步' }}</span>
           <button class="practice-shell__retry" type="button" data-practice-save-retry hidden>重试</button>
           <button class="practice-shell__back" type="button" data-practice-back>← 返回听力机经</button>
           <button class="practice-shell__back" type="button" data-practice-module-exit>退出刷题</button>
@@ -562,6 +562,16 @@ table.practice-table {
 </div>
 
 <dialog class="practice-exit-dialog" id="practiceExitDialog">
+  {% if jijing_no_save_notice %}
+  <div class="practice-exit-dialog__body">
+    <h2>退出练习？</h2>
+    <p>{{ jijing_no_save_notice }}，退出后本页答案不会保留。</p>
+  </div>
+  <div class="practice-exit-dialog__actions">
+    <button type="button" data-practice-exit-cancel>继续答题</button>
+    <button type="button" data-practice-exit-confirm>直接退出</button>
+  </div>
+  {% else %}
   <div class="practice-exit-dialog__body">
     <h2>退出并保存进度？</h2>
     <p>当前答案会先保存，再返回进入本页前的位置。</p>
@@ -570,6 +580,7 @@ table.practice-table {
     <button type="button" data-practice-exit-cancel>继续答题</button>
     <button type="button" data-practice-exit-confirm>退出并保存</button>
   </div>
+  {% endif %}
 </dialog>
 
 <script src="{{ url_for('static', filename='js/practice_table.js') }}"></script>
@@ -598,6 +609,9 @@ let practiceStartedAt = Date.now();
 // are neither read nor removed here: they stay as they are in this browser.
 const jijingDraftScope = {{ jijing_draft_scope|default(none)|tojson }};
 const jijingDraftKey = jijingDraftScope ? `listening_jijing_draft_v2_${jijingDraftScope}` : '';
+// A page without a draft says so in place of a save status, and asks before leaving answers.
+const jijingNoSaveNotice = {{ jijing_no_save_notice|default(none)|tojson }};
+let answeredWithoutDraft = false;
 let practiceShellController = null;
 let taskReadOnly = false;
 // A task link must be confirmed by the server before any answer or timing counts.
@@ -1141,6 +1155,10 @@ function renderPractice() {
     .reduce((sum, unit) => sum + Number(unit.dataset.marks || 1), 0);
   document.querySelectorAll('.answer-unit').forEach(unit => {
     const saveDraft = () => {
+      if (!jijingDraftKey) {
+        answeredWithoutDraft = true;
+        return;
+      }
       if (persistJijingDraft()) practiceShellController?.markDirty();
       else practiceShellController?.setStatus('保存失败，点击重试', 'error');
     };
@@ -1246,6 +1264,8 @@ practiceShellController = PracticeShell.init({
   fallbackUrl: "{{ url_for('listening_jijing_index') }}{% if part.collection %}#collection-{{ part.collection }}{% endif %}",
   fallbackMode: listeningTaskId ? 'task_detail' : 'listening_jijing',
   initialSaved: true,
+  noSaveNotice: jijingNoSaveNotice || '',
+  confirmExit: () => answeredWithoutDraft,
   save: persistJijingDraft
 });
 renderPractice();

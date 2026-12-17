@@ -4,7 +4,8 @@ The page stores the draft in localStorage under an opaque key made here, so that
 can only come back to the same account, the same task (or free-practice round) and the same
 version of the material. The key holds no name, account ID or task token: it is an HMAC of
 them under the app secret. Pages without a confirmed owner get no key and keep no draft:
-staff, a classroom room, and anonymous free practice are shared screens.
+staff, a classroom room, and anonymous free practice are shared screens. Such a page shows
+a notice saying that nothing is kept, in place of a save status (W4.2-6).
 """
 
 from __future__ import annotations
@@ -20,6 +21,13 @@ from services import practice_access as access
 from services import practice_materials
 
 JIJING = "jijing"
+# What a page that keeps no draft shows instead of a save status.
+NOTICES = {
+    "room": "课堂模式不保存进度",
+    "staff": "教师查看，不保存作答进度",
+    "unconfirmed": "作业未确认，不保存作答进度",
+    "nobody": "未登录，不保存作答进度",
+}
 
 
 def _attempts(task: Task | None) -> int:
@@ -65,19 +73,41 @@ def _free_round(profile, part_id: str) -> int:
     return int(total or 0)
 
 
-def scope(part_id: str, part_bytes: bytes) -> str | None:
-    """The page's draft key, or None when it must neither keep nor restore a draft."""
-    if practice_materials.staff() or practice_materials.room_active():
-        return None
+def _owner(part_id: str) -> tuple[str | None, str | None]:
+    """(identity, None) where the page may keep a draft, else (None, a key of NOTICES)."""
+    if practice_materials.room_active():
+        return None, "room"
+    if practice_materials.staff():
+        return None, "staff"
     profile = access.account_profile()
     task = _requested_task(part_id, profile)
     if task is not None:
         owner = f"profile:{profile.id}" if profile else "link"
-        identity = f"{owner}|task:{task.id}|attempt:{_attempts(task)}"
-    elif request.args.get("task_id") is not None or profile is None:
-        return None  # An unconfirmed task, or nobody to keep it for.
-    else:
-        identity = f"profile:{profile.id}|free|round:{_free_round(profile, part_id)}"
+        return f"{owner}|task:{task.id}|attempt:{_attempts(task)}", None
+    if request.args.get("task_id") is not None:
+        return None, "unconfirmed"
+    if profile is None:
+        return None, "nobody"
+    return f"profile:{profile.id}|free|round:{_free_round(profile, part_id)}", None
+
+
+def page(part_id: str, part_bytes: bytes) -> dict:
+    """Template values: the draft key, or the notice of a page that keeps nothing."""
+    identity, reason = _owner(part_id)
+    if identity is None:
+        return {"jijing_draft_scope": None, "jijing_no_save_notice": NOTICES[reason]}
+    return {
+        "jijing_draft_scope": _key(identity, part_id, part_bytes),
+        "jijing_no_save_notice": None,
+    }
+
+
+def scope(part_id: str, part_bytes: bytes) -> str | None:
+    """The page's draft key, or None when it must neither keep nor restore a draft."""
+    return page(part_id, part_bytes)["jijing_draft_scope"]
+
+
+def _key(identity: str, part_id: str, part_bytes: bytes) -> str:
     version = hashlib.sha256(part_bytes).hexdigest()[:16]
     secret = current_app.secret_key
     key = secret if isinstance(secret, bytes) else str(secret or "").encode()

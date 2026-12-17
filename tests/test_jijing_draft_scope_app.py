@@ -7,6 +7,7 @@ confirmed owner, task (or free-practice round) and material version, or none at 
 W4.2-5: drafts under the old keys stay in the browser untouched and are never restored.
 """
 
+import json
 import re
 import secrets
 import sys
@@ -20,6 +21,8 @@ from services.task_date_gate import beijing_today
 
 PART = "jijing_10_test_22_part_1_1663"
 SCOPE = re.compile(r"const jijingDraftScope = (null|\"[0-9a-f]{32}\");")
+NOTICE = re.compile(r"const jijingNoSaveNotice = (null|\"[^\"]+\");")
+STATUS = re.compile(r"<span class=\"practice-shell__save\"[^>]*>([^<]*)</span>")
 TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "listening" / "jijing_part.html"
 
 
@@ -180,6 +183,37 @@ class JijingDraftScopeTest(unittest.TestCase):
             if page.status_code == 200:
                 self.assertEqual(SCOPE.search(page.get_data(as_text=True)).group(1), "null")
         self.assertNotEqual(a.get(self.link(self.b1)).status_code, 200)
+
+    def notice(self, client, url):
+        page = client.get(url)
+        self.assertEqual(page.status_code, 200, url)
+        text = page.get_data(as_text=True)
+        notice = json.loads(NOTICE.search(text).group(1))
+        status = STATUS.search(text).group(1)
+        if notice:
+            # W4.2-6: the status chip shows the notice from the first paint, never a save.
+            self.assertEqual(status, notice)
+            self.assertIn("退出后本页答案不会保留", text)
+            self.assertNotIn("退出并保存", text)
+        else:
+            self.assertNotRegex(status, "已保存")
+        return notice, SCOPE.search(text).group(1) != "null"
+
+    def test_pages_without_a_draft_say_so_and_pages_with_one_do_not(self):
+        free = f"/listening/jijing/{PART}"
+        with patch("services.practice_materials.room_active", return_value=True):
+            self.assertEqual(self.notice(self.client(), free), ("课堂模式不保存进度", False))
+        staff_notice, staff_draft = self.notice(self.client(self.teacher), free)
+        self.assertRegex(staff_notice, "不保存")
+        self.assertFalse(staff_draft)
+        self.assertEqual(self.notice(self.client(self.a), free), (None, True))
+        # A checked task link keeps its draft even without a login cookie.
+        self.assertEqual(self.notice(self.client(), self.link(self.a1)), (None, True))
+        page = self.client(self.a).get(f"/listening/jijing/{PART}?task_id=999999999")
+        if page.status_code == 200:
+            self.assertRegex(
+                json.loads(NOTICE.search(page.get_data(as_text=True)).group(1)), "不保存"
+            )
 
     def test_a_changed_material_does_not_restore_an_old_draft(self):
         from flask_login import login_user

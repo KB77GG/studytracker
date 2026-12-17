@@ -88,6 +88,7 @@ body.practice-shell-page .practice-library-nav__libraries { min-width: 0; }
 .practice-shell__save[data-tone="saved"] { background: #ecf8f5; color: #25756f; }
 .practice-shell__save[data-tone="saving"] { background: #fff7e8; color: #9a5b14; }
 .practice-shell__save[data-tone="error"] { background: #fff1f2; color: #b4232f; }
+.practice-shell__save[data-tone="unsaved"] { background: #f3f4f6; color: #4b5563; }
 .practice-shell__retry {
   border: 0;
   background: transparent;

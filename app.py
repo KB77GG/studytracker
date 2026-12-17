@@ -7633,7 +7633,7 @@ def listening_jijing_part(part_id):
         part=practice_materials.jijing(part),
         practice_source="listening_jijing",
         practice_source_ref=safe_id,
-        jijing_draft_scope=jijing_draft.scope(safe_id, raw_part),
+        **jijing_draft.page(safe_id, raw_part),
         **listening_intensive_context(app, part_id, raw_part, classroom=_classroom_unlocked()),
     )
 
