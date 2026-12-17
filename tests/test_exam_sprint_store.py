@@ -46,9 +46,9 @@ class SprintStoreTests(unittest.TestCase):
         path = content_directory(self.root) / row["relative_path"]
         return converted, row, path
 
-    def app_function(self, name, **context):
+    def app_function(self, name, *, source="app.py", **context):
         """Execute only the changed real function; no app init, DB or TTS imports."""
-        path = Path(__file__).resolve().parents[1] / "app.py"
+        path = Path(__file__).resolve().parents[1] / source
         tree = ast.parse(path.read_text())
         function = next(
             node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name
@@ -237,8 +237,16 @@ class SprintStoreTests(unittest.TestCase):
     def test_actual_listening_get_and_guest_submit_share_verified_runtime(self):
         converted, row, path = self.install("listening")
         legacy = self.root / "legacy"
+        # Run the real student projection without importing Flask-Login or the DB.
+        projection = self.app_function(
+            "jijing",
+            source="services/practice_materials.py",
+            staff=lambda: False,
+            room_active=lambda: False,
+        )
         get = self.app_function(
             "listening_jijing_part",
+            practice_materials=SimpleNamespace(jijing=projection),
             _listening_jijing_root=lambda: legacy,
             render_template=lambda _name, **context: context,
             _classroom_unlocked=lambda: False,
@@ -248,6 +256,10 @@ class SprintStoreTests(unittest.TestCase):
         )
         rendered = get(row["target_id"])
         self.assertEqual(rendered["part"]["source"], "ninefen")
+        self.assertTrue(rendered["part"]["groups"][0]["items"])
+        for group in rendered["part"]["groups"]:
+            for question in group["items"]:
+                self.assertNotIn("answer", question)
         # No verified sentence data yet: an explicit unavailable state, never segments.
         self.assertEqual(rendered["intensive"]["status"], "unavailable")
         self.assertNotIn("sentences", rendered["intensive"])

@@ -203,6 +203,9 @@ class SprintAssignmentRouteTests(unittest.TestCase):
 
     def assert_bound_submissions(self, bindings):
         client = self.app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"] = str(self.harness.student_user_id)
+            session["_fresh"] = True
         for subject, task_id, target, token in bindings:
             payload = load_ninefen_document(self.fixture.root, subject, target)
             groups = payload["passages"][0]["groups"] if subject == "reading" else payload["groups"]
@@ -217,10 +220,16 @@ class SprintAssignmentRouteTests(unittest.TestCase):
                 if subject == "reading"
                 else f"/api/listening/jijing/{target}/submit"
             )
+            if subject == "reading":
+                anonymous = self.app.test_client().post(
+                    route, json={"task_id": task_id, "token": token, "answers": answers}
+                )
+                self.assertEqual(anonymous.status_code, 403)
             wrong = client.post(
                 route, json={"task_id": task_id, "token": "wrong-token", "answers": answers}
             )
             self.assertEqual(wrong.status_code, 403)
+            self.assertEqual(wrong.get_json()["error"], "invalid_token")
             response = client.post(
                 route, json={"task_id": task_id, "token": token, "answers": answers}
             )
