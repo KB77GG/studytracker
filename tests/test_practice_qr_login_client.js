@@ -340,6 +340,68 @@ test('expiry after a lost confirm does not claim the computer stayed signed out'
     }
 })
 
+// W4.2-4: the countdown can end while the confirm request is still on its way. The page
+// waits for that answer instead of declaring the code expired, so nothing is left dead.
+async function expiresWhileConfirming(answer) {
+    const realSet = global.setInterval, realRequest = global.wx.request
+    let tick = null, held = null
+    global.setInterval = fn => { tick = fn; return 1 }
+    try {
+        const page = await confirmScreen({ expires_in: 1 })
+        global.wx.request = options => { calls.request.push(options); held = options }
+        const pending = page.confirm()
+        tick()
+        assert.equal(page.data.phase, 'busy', 'still waiting for the confirm answer')
+        global.wx.request = realRequest
+        if (answer === 'offline') held.fail({ errMsg: 'request:fail' })
+        else held.success(answer)
+        await pending
+        return page
+    } finally {
+        global.wx.request = realRequest
+        global.setInterval = realSet
+    }
+}
+
+test('expiry while confirming, then a lost answer: the result is unknown and retry asks', async () => {
+    for (const [server, phase] of [['used', 'used'], ['cancelled', 'cancelled'], ['expired', 'error']]) {
+        const page = await expiresWhileConfirming('offline')
+        assert.equal(page.data.phase, 'unknown')
+        assert.match(page.data.message, /暂时无法确认登录结果/)
+        assert.doesNotMatch(page.data.message, /不会登录/)
+        reply = () => ({ statusCode: 200, data: { ok: true, state: server } })
+        const before = calls.request.length
+        await page.retryCancel()
+        assert.equal(calls.request.length, before + 1, 'retry sends a request')
+        assert.equal(lastAction(), 'cancel')
+        assert.equal(page.data.phase, phase, server)
+        page.onUnload()
+    }
+    // Leaving instead of retrying still sends one cancel.
+    const page = await expiresWhileConfirming('offline')
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'cancelled' } })
+    const before = calls.request.length
+    page.onUnload()
+    assert.equal(calls.request.length, before + 1)
+    assert.equal(lastAction(), 'cancel')
+})
+
+test('expiry while confirming, then an answer: the answer decides', async () => {
+    let page = await expiresWhileConfirming({ statusCode: 200, data: { ok: true, state: 'confirmed' } })
+    assert.equal(page.data.phase, 'done')
+    page.onUnload()
+    assert.notEqual(lastAction(), 'cancel', 'a confirmed login is not cancelled on leaving')
+
+    page = await expiresWhileConfirming({ statusCode: 410, data: { ok: false, error: 'expired', message: '二维码已过期，请在电脑上刷新二维码' } })
+    assert.equal(page.data.phase, 'error')
+    assert.match(page.data.message, /过期/)
+    const before = calls.request.length
+    await page.confirm()
+    await page.retryCancel()
+    page.onUnload()
+    assert.equal(calls.request.length, before, 'nothing left to send for a refused code')
+})
+
 test('the warning about forwarded codes sits above the confirm button', () => {
     const fs = require('node:fs')
     const path = require('node:path')
