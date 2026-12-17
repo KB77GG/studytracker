@@ -410,3 +410,184 @@ test('the warning about forwarded codes sits above the confirm button', () => {
     assert.ok(warning > 0)
     assert.ok(warning < wxml.indexOf('bindtap="confirm"'))
 })
+
+// W4.3-4: only the server's own answer is definite. A lost or gateway-cut confirm, a 5xx
+// or an answer without a state keeps the code and a way to check; "used" names no account.
+const USED_TEXT = '此二维码已用于登录，请核对电脑'
+const unsure = [
+    { statusCode: 504, data: {} },
+    { statusCode: 502, data: '<html>Bad Gateway</html>' },
+    { statusCode: 500, data: { ok: false, error: 'server_error', message: '服务器错误' } },
+    { statusCode: 200, data: { ok: true } },
+    { statusCode: 200, data: { ok: true, state: 'pending' } },
+    { statusCode: 200, data: 'not json' }
+]
+
+test('a second confirm after a lost answer is told the code was already used', async () => {
+    const page = await confirmScreen()
+    reply = () => 'offline'
+    await page.confirm()
+    assert.equal(page.data.phase, 'confirm')
+    reply = () => ({ statusCode: 410, data: { ok: false, error: 'used', message: '二维码已经用过' } })
+    const before = calls.request.length
+    await page.confirm()
+    assert.equal(calls.request.length, before + 1)
+    assert.equal(page.data.phase, 'used')
+    assert.ok(page.data.message.includes(USED_TEXT), page.data.message)
+    assert.match(page.data.message, /退出登录/)
+    assert.doesNotMatch(page.data.message, /不会登录|没有登录|你的账号|学生 x/)
+    // The code is spent: leaving sends nothing more.
+    const sent = calls.request.length
+    page.onUnload()
+    assert.equal(calls.request.length, sent)
+})
+
+test('a used answer to cancel says the same, without naming an account', async () => {
+    const page = await confirmScreen()
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'used' } })
+    await page.cancel()
+    assert.equal(page.data.phase, 'used')
+    assert.ok(page.data.message.includes(USED_TEXT), page.data.message)
+    assert.match(page.data.message, /退出登录/)
+    assert.doesNotMatch(page.data.message, /不会登录|你的账号/)
+    page.onUnload()
+})
+
+test('a gateway timeout, 5xx or incomplete confirm answer stays uncertain and checkable', async () => {
+    for (const answer of unsure) {
+        for (const server of ['used', 'cancelled']) {
+            const page = await confirmScreen()
+            reply = () => answer
+            await page.confirm()
+            const label = JSON.stringify(answer) + ' then ' + server
+            assert.equal(page.data.phase, 'unknown', label)
+            assert.equal(page.code, CODE, 'the code is kept: ' + label)
+            assert.match(page.data.message, /没能确认登录结果/, label)
+            assert.doesNotMatch(page.data.message, /不会登录|已确认|已取消/, label)
+            assert.equal(page.data.canReconfirm, true, label)
+            reply = () => ({ statusCode: 200, data: { ok: true, state: server } })
+            const before = calls.request.length
+            await page.retryCancel()
+            assert.equal(calls.request.length, before + 1, label)
+            assert.equal(lastAction(), 'cancel')
+            assert.equal(page.data.phase, server, label)
+            page.onUnload()
+        }
+    }
+})
+
+test('after an uncertain confirm, confirming again asks the server and its answer decides', async () => {
+    for (const [answer, phase] of [
+        [{ statusCode: 200, data: { ok: true, state: 'confirmed' } }, 'done'],
+        [{ statusCode: 410, data: { ok: false, error: 'used', message: 'x' } }, 'used'],
+        [{ statusCode: 410, data: { ok: false, error: 'cancelled', message: '电脑已取消这次登录' } }, 'error'],
+        [{ statusCode: 504, data: {} }, 'unknown']
+    ]) {
+        const page = await confirmScreen()
+        reply = () => ({ statusCode: 504, data: {} })
+        await page.confirm()
+        reply = () => answer
+        const before = calls.request.length
+        await page.confirm()
+        assert.equal(calls.request.length, before + 1, phase)
+        assert.equal(lastAction(), 'confirm')
+        assert.equal(page.data.phase, phase, JSON.stringify(answer))
+        if (phase === 'done') {
+            page.onUnload()
+            assert.equal(lastAction(), 'confirm', 'a confirmed login is not cancelled on leaving')
+        } else {
+            page.onUnload()
+        }
+    }
+})
+
+test('leaving an uncertain confirm sends one cancel', async () => {
+    const page = await confirmScreen()
+    reply = () => ({ statusCode: 504, data: {} })
+    await page.confirm()
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'cancelled' } })
+    const before = calls.request.length
+    page.onUnload()
+    assert.equal(calls.request.length, before + 1)
+    assert.equal(lastAction(), 'cancel')
+})
+
+test('an uncertain confirm that then expires only asks, and never confirms again', async () => {
+    const realSet = global.setInterval
+    let tick = null
+    global.setInterval = fn => { tick = fn; return 1 }
+    try {
+        const page = await confirmScreen({ expires_in: 2 })
+        reply = () => ({ statusCode: 504, data: {} })
+        await page.confirm()
+        assert.equal(page.data.phase, 'unknown')
+        tick()
+        assert.equal(page.data.phase, 'unknown', 'one second left: still uncertain')
+        tick()
+        assert.equal(page.data.phase, 'unknown')
+        assert.match(page.data.message, /暂时无法确认登录结果/)
+        assert.equal(page.data.canReconfirm, false)
+        assert.equal(page.code, CODE)
+        const before = calls.request.length
+        await page.confirm()
+        assert.equal(calls.request.length, before, 'no confirm after expiry')
+        reply = () => ({ statusCode: 200, data: { ok: true, state: 'used' } })
+        await page.retryCancel()
+        assert.equal(page.data.phase, 'used')
+        page.onUnload()
+    } finally {
+        global.setInterval = realSet
+    }
+})
+
+test('expiry while confirming, then a gateway timeout: still uncertain, retry asks', async () => {
+    const page = await expiresWhileConfirming({ statusCode: 504, data: {} })
+    assert.equal(page.data.phase, 'unknown')
+    assert.match(page.data.message, /暂时无法确认登录结果/)
+    assert.equal(page.data.canReconfirm, false)
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'cancelled' } })
+    await page.retryCancel()
+    assert.equal(page.data.phase, 'cancelled')
+    page.onUnload()
+})
+
+test('a rate-limited confirm was not processed: the confirm screen stays with its code', async () => {
+    const page = await confirmScreen()
+    reply = () => ({ statusCode: 429, data: { ok: false, error: 'rate_limited', message: '操作太频繁，请稍后再试' } })
+    await page.confirm()
+    assert.equal(page.data.phase, 'confirm')
+    assert.match(page.data.message, /频繁/)
+    assert.equal(page.code, CODE)
+    reply = () => ({ statusCode: 200, data: { ok: true, state: 'confirmed' } })
+    await page.confirm()
+    assert.equal(page.data.phase, 'done')
+    page.onUnload()
+})
+
+test('definite refusals end the request without a retry', async () => {
+    for (const [status, error] of [[410, 'expired'], [410, 'cancelled'], [403, 'not_allowed'], [404, 'disabled'], [409, 'invalid_state'], [401, 'unauthorized']]) {
+        const page = await confirmScreen()
+        reply = () => ({ statusCode: status, data: { ok: false, error, message: '没有登录：' + error } })
+        await page.confirm()
+        assert.equal(page.data.phase, 'error', error)
+        assert.equal(page.code, '', error)
+        const before = calls.request.length
+        await page.retryCancel()
+        page.onUnload()
+        assert.equal(calls.request.length, before, 'nothing left to send: ' + error)
+    }
+})
+
+test('the re-confirm button shows the short code and the forwarded-code warning', () => {
+    const fs = require('node:fs')
+    const path = require('node:path')
+    const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/student/qr-login/index.wxml'), 'utf8')
+    const card = wxml.slice(wxml.indexOf("phase === 'used' || phase === 'unknown'"))
+    const again = card.indexOf('重新确认')
+    assert.ok(again > 0, 'a way to confirm again while uncertain')
+    const head = card.slice(0, again)
+    assert.match(head, /canReconfirm/)
+    assert.ok(head.includes('{{shortCode}}'))
+    assert.ok(head.includes('只确认你正在操作的电脑。不要扫描别人发来的登录码。'))
+    assert.ok(card.indexOf('重试取消') > 0)
+})

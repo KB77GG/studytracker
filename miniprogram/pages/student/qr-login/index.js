@@ -3,9 +3,25 @@ const { request } = require('../../../utils/request.js')
 // 只接受刷题网页登录二维码：固定用途标记 + 一次性随机值，不会打开任何网址。
 const CODE = /^sp-qr-login:1:[A-Za-z0-9_-]{32}$/
 const HOME = '/pages/student/home/index'
-const USED = '这台电脑已经用你的账号登录，取消没有生效。请到电脑上核对：如果不是你在操作，请立即点「退出登录」，并告诉老师。'
+// “已使用”只说明这个码已经被电脑用来登录，不说明是哪个账号，所以提示里不猜账号。
+const USED = '此二维码已用于登录，请核对电脑。取消没有生效：如果电脑上不是你在操作，请立即在电脑上点「退出登录」，并告诉老师。'
+const USED_ON_CONFIRM = '此二维码已用于登录，请核对电脑：如果电脑上不是你在操作，请立即在电脑上点「退出登录」，并告诉老师。'
 const UNKNOWN = '没能确认是否已取消。请点「重试取消」，并看一眼电脑：如果电脑已经进入练习而不是你在操作，请在电脑上退出登录。'
+const CONFIRM_UNKNOWN = '没能确认登录结果：确认可能已经送达。请看一眼电脑：已经进入练习就不用再操作；没有进入可点「重新确认」。不想登录请点「取消登录」。'
 const EXPIRED_UNKNOWN = '二维码已过期，暂时无法确认登录结果：之前的确认可能已经送达。请点「重试取消」问清结果，并看一眼电脑：如果电脑已经进入练习而不是你在操作，请在电脑上退出登录。'
+const BUSY = '操作太频繁，请稍等几秒再点。'
+
+// 确认请求的回答能证明什么。只有服务器自己的回答是确定的：断网、网关超时或 5xx、
+// 缺少状态的回答，都可能掩盖一次已经送达的确认，只能当作“不确定”（W4.3-4）。
+function confirmOutcome(res) {
+    if (!res || typeof res !== 'object') return 'unknown'
+    if (res.ok === true) return res.state === 'confirmed' ? 'confirmed' : 'unknown'
+    const status = Number(res.statusCode || 0)
+    if (status === 429) return 'busy'  // 服务器没有处理这次请求
+    if (res.error === 'used') return 'used'
+    if (status >= 400 && status < 500 && typeof res.error === 'string' && res.error) return 'refused'
+    return 'unknown'
+}
 
 Page({
     data: {
@@ -13,7 +29,8 @@ Page({
         shortCode: '',
         account: '',
         remaining: 0,
-        message: ''
+        message: '',
+        canReconfirm: false // 确认结果不确定、码还有效时，可以再确认一次
     },
 
     onLoad() {
@@ -43,7 +60,7 @@ Page({
         this.confirmUnknown = false
         this.confirming = false
         this.expiredWhileConfirming = false
-        this.setData({ phase: 'scanning', message: '' })
+        this.setData({ phase: 'scanning', message: '', canReconfirm: false })
         wx.scanCode({
             onlyFromCamera: true,
             scanType: ['qrCode'],
@@ -84,9 +101,11 @@ Page({
     },
 
     async confirm() {
-        if (this.data.phase !== 'confirm' || !this.code) return
+        const again = this.data.phase === 'unknown' && this.data.canReconfirm
+        if ((this.data.phase !== 'confirm' && !again) || !this.code || this.confirming) return
+        const before = { phase: this.data.phase, message: this.data.message }
         this.confirming = true
-        this.setData({ phase: 'busy' })
+        this.setData({ phase: 'busy', canReconfirm: false })
         let res = null
         let lost = false
         try {
@@ -102,13 +121,29 @@ Page({
             else this.setData({ phase: 'confirm', message: '网络连接失败，请重试确认，或点取消。' })
             return
         }
-        this.stopClock()
-        this.code = ''
-        if (!res || !res.ok) {
-            this.fail((res && res.message) || '确认没有成功，请在电脑上刷新二维码后重新扫码。')
+        const outcome = confirmOutcome(res)
+        if (outcome === 'unknown') {
+            // 网关超时、5xx 或回答不完整：保留扫码内容和核实办法，不说成功也不说失败。
+            this.confirmUnknown = true
+            if (this.expiredWhileConfirming) this.setData({ phase: 'unknown', message: EXPIRED_UNKNOWN })
+            else this.setData({ phase: 'unknown', message: CONFIRM_UNKNOWN, canReconfirm: true })
             return
         }
-        this.setData({ phase: 'done', message: '已确认。请回到电脑，网页会自动进入你的练习。' })
+        if (outcome === 'busy') {
+            // 这次没有被处理：回到点之前的样子；码已到期就按到期处理。
+            if (this.expiredWhileConfirming) this.expire()
+            else this.setData({ phase: before.phase, message: BUSY, canReconfirm: again })
+            return
+        }
+        this.stopClock()
+        this.code = ''
+        if (outcome === 'confirmed') {
+            this.setData({ phase: 'done', message: '已确认。请回到电脑，网页会自动进入你的练习。' })
+        } else if (outcome === 'used') {
+            this.setData({ phase: 'used', message: USED_ON_CONFIRM })
+        } else {
+            this.fail(res.message || '确认没有成功，请在电脑上刷新二维码后重新扫码。')
+        }
     },
 
     // 只有服务器回答 cancelled 才说“已取消”；电脑可能已经登录时如实提示。
@@ -117,7 +152,7 @@ Page({
         const code = this.code
         this.cancelling = true
         this.stopClock()
-        this.setData({ phase: 'busy', message: '' })
+        this.setData({ phase: 'busy', message: '', canReconfirm: false })
         let res = null
         try {
             res = await request('/practice/qr-login/cancel', { method: 'POST', data: { code } })
@@ -158,15 +193,19 @@ Page({
                     this.expiredWhileConfirming = true
                     return
                 }
-                if (this.confirmUnknown) {
-                    // 之前的确认可能已经送达，不能说电脑没有登录；保留扫码内容，重试取消可问清结果。
-                    this.setData({ phase: 'unknown', message: EXPIRED_UNKNOWN })
-                    return
-                }
-                this.code = ''
-                this.fail('二维码已过期，请在电脑上刷新二维码后重新扫码。')
+                this.expire()
             }
         }, 1000)
+    },
+
+    expire() {
+        if (this.confirmUnknown) {
+            // 之前的确认可能已经送达，不能说电脑没有登录；保留扫码内容，重试取消可问清结果。
+            this.setData({ phase: 'unknown', message: EXPIRED_UNKNOWN, canReconfirm: false })
+            return
+        }
+        this.code = ''
+        this.fail('二维码已过期，请在电脑上刷新二维码后重新扫码。')
     },
 
     stopClock() {
@@ -175,7 +214,7 @@ Page({
     },
 
     fail(message) {
-        this.setData({ phase: 'error', message })
+        this.setData({ phase: 'error', message, canReconfirm: false })
     },
 
     goBack() {

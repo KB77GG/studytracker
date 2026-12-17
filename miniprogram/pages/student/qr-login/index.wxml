@@ -19,9 +19,17 @@
   </view>
 
   <view class="qr-card" wx:elif="{{phase === 'used' || phase === 'unknown'}}">
-    <text class="qr-title">{{phase === 'used' ? '电脑已经登录' : '请核对电脑'}}</text>
+    <text class="qr-title">{{phase === 'used' ? '此二维码已用于登录' : '请核对电脑'}}</text>
     <text class="qr-message qr-alert">{{message}}</text>
-    <button class="qr-primary" wx:if="{{phase === 'unknown'}}" bindtap="retryCancel">重试取消</button>
+    <block wx:if="{{phase === 'unknown' && canReconfirm}}">
+      <text class="qr-label">电脑上的核对码</text>
+      <text class="qr-short">{{shortCode}}</text>
+      <text class="qr-remaining" wx:if="{{remaining > 0}}">{{remaining}} 秒内有效</text>
+      <text class="qr-warning">只确认你正在操作的电脑。不要扫描别人发来的登录码。</text>
+    </block>
+    <button class="qr-primary" wx:if="{{phase === 'unknown' && canReconfirm}}" bindtap="confirm">重新确认</button>
+    <button class="qr-secondary" wx:if="{{phase === 'unknown' && canReconfirm}}" bindtap="retryCancel">取消登录</button>
+    <button class="qr-primary" wx:if="{{phase === 'unknown' && !canReconfirm}}" bindtap="retryCancel">重试取消</button>
     <button class="qr-secondary" bindtap="goBack">返回首页</button>
   </view>
 
