@@ -26,6 +26,13 @@
   .options { margin: 4px 0 0 2.4em; color: #334155; }
   a.action { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 8px; background: #1d6b66; color: #fff; text-decoration: none; }
   details summary { cursor: pointer; color: #1d6b66; }
+  .figure { display: block; max-width: 100%; margin: 8px 0; border-radius: 8px; }
+  .bank { margin: 6px 0; padding: 8px 12px; border-radius: 8px; background: #f8fafc; }
+  .table-wrap { overflow-x: auto; margin: 8px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  caption { text-align: left; font-weight: 700; padding: 4px 0; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; text-align: left; }
+  th { background: #f1f5f9; }
 </style>
 </head>
 <body>
@@ -67,9 +74,18 @@
     {% endif %}
     {% for group in unit.groups %}
     <div class="group">
+      {% if group.kind %}<div class="muted">{{ group.kind }}</div>{% endif %}
       {% if group.title %}<h3>{{ group.title }}</h3>{% endif %}
+      {% if group.question_title %}<div class="pre">{{ group.question_title }}</div>{% endif %}
       {% if group.desc %}<div class="pre muted">{{ group.desc }}</div>{% endif %}
+      {% if group.image %}<img class="figure" src="{{ group.image }}" alt="题图" loading="lazy">{% endif %}
       {% if group.collect %}<div class="pre">{{ group.collect }}</div>{% endif %}
+      {% if group.bank %}<div class="bank">{% if group.bank_title %}<div class="pre">{{ group.bank_title }}</div>{% endif %}
+        {% for key, label in group.bank %}<div>{{ key }}. {{ label }}</div>{% endfor %}</div>{% endif %}
+      {% if group.table %}<div class="table-wrap"><table>
+        {% if group.table.title %}<caption>{{ group.table.title }}</caption>{% endif %}
+        <tbody>{% for row in group.table.rows %}<tr>{% for cell in row %}<{{ cell.tag }}{% if cell.scope %} scope="{{ cell.scope }}"{% endif %}{% if cell.rowspan > 1 %} rowspan="{{ cell.rowspan }}"{% endif %}{% if cell.colspan > 1 %} colspan="{{ cell.colspan }}"{% endif %} class="pre">{{ cell.text }}</{{ cell.tag }}>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div>{% endif %}
       <ol class="questions">{% for q in group.questions %}
         <li><span class="num">{{ q.number }}</span>{{ q.title }}
           {% if q.options %}<div class="options">{% for key, label in q.options %}<div>{{ key }}. {{ label }}</div>{% endfor %}</div>{% endif %}

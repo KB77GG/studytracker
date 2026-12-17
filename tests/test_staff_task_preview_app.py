@@ -5,12 +5,16 @@ student's token. Teachers may look at the material, its audio and the student's 
 but nothing they open can start, save or submit the student's work.
 """
 
+import json
 import re
 import secrets
 import sys
+import tempfile
 import unittest
 import uuid
 from html import unescape
+from pathlib import Path
+from unittest.mock import patch
 
 from models import (
     ListeningTestSubmission,
@@ -25,6 +29,7 @@ from services.task_date_gate import beijing_today
 
 PART = "jijing_10_test_22_part_1_1663"
 INTENSIVE = "ielts10_test1_s1"
+TABLE_PART = "jijing_10_test_22_part_3_1665"
 LABELS = ("打开听力题目", "精听明细", "打开专项", "专项记录")
 BUTTON = re.compile(r'<a [^>]*href="([^"]+)"[^>]*>(' + "|".join(LABELS) + r")</a>")
 ANSWER_CONTROLS = re.compile(r"<(input|textarea|select|form)\b|submitBtn|交卷", re.I)
@@ -360,6 +365,90 @@ class StaffTaskPreviewTest(unittest.TestCase):
         self.assertTrue(response.headers["Location"].endswith("/listening/test/ielts10_test1"))
         self.assertIsNone(self.tokens_now()[task.id][0])
         self.assertEqual(self.client("other").get(f"/tasks/{task.id}/listening").status_code, 403)
+
+    def synthetic_part(self, edit):
+        """A private copy of a real part with synthetic markers; the checkout is untouched."""
+        source = Path(self.app.static_folder, "listening_jijing", "parts", TABLE_PART + ".json")
+        part = json.loads(source.read_text(encoding="utf-8"))
+        edit(part)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name, TABLE_PART + ".json")
+        path.write_text(json.dumps(part), encoding="utf-8")
+        with self.app.app_context():
+            db.session.get(Task, self.task_ids["jijing"]).listening_exercise_id = TABLE_PART
+            db.session.commit()
+        return part, path
+
+    def test_preview_shows_tables_shared_options_and_images_like_the_student_page(self):
+        """W4.1-6: everything the student page shows for a part is in the teacher preview."""
+        asset = "/practice/sprint/assets/" + "a" * 64 + ".png"
+
+        def edit(part):
+            table, bank, single = part["groups"]
+            table["table"]["title"] = "SYNTHETIC_TABLE"
+            for index, option in enumerate(bank["collect_options"]["list"]):
+                option["content"] = f"SYNTHETIC_OPTION_{index}"
+            bank["collect_options"]["list"][0]["content"] += " <script>alert(1)</script>"
+            single["img_url"] = asset
+            bank["img_url"] = "javascript:alert(1)"
+            table["img_url"] = "https://synthetic-bucket.oss-cn-example.aliyuncs.com/"
+
+        part, path = self.synthetic_part(edit)
+        before = self.state()
+        with patch("services.staff_task_preview.resolve_listening_part_path", return_value=path):
+            page = self.teacher.get(f"/tasks/{self.task_ids['jijing']}/preview")
+        self.assertEqual(page.status_code, 200)
+        html = page.get_data(as_text=True)
+        self.assertIsNone(ANSWER_CONTROLS.search(html))
+        self.assertNotIn("<script", html)
+        self.assertNotIn("javascript:", html)
+        self.assertNotIn('aliyuncs.com/"', html)
+        self.assertEqual(self.state(), before)
+
+        # Q21-23 table: title, every row, merged cells and the numbered blanks.
+        table = re.search(r"<table\b.*?</table>", html, re.S).group(0)
+        self.assertIn("SYNTHETIC_TABLE", table)
+        self.assertIn("Kites in Germany", table)
+        self.assertIn("Vehicles in America", table)
+        for number in ("[21]", "[22]", "[23]"):
+            self.assertIn(number, table)
+        # Q24-25 share one list of five options: shown once each, not per question.
+        self.assertEqual(html.count("SYNTHETIC_OPTION_"), 5)
+        self.assertIn("C. SYNTHETIC_OPTION_2", html)
+        self.assertIn("C,E", html)
+        # Q26-30 single choice: the options in the source format ({title, content}).
+        self.assertIn("A. Most people know very little about renewable energy.", html)
+        self.assertIn(f'<img class="figure" src="{asset}"', html)
+        # Every question the student answers is listed once with its key.
+        numbers = [item["number"] for group in part["groups"] for item in group["items"]]
+        for number in numbers:
+            self.assertEqual(len(re.findall(rf'<span class="num">{number}</span>', html)), 1)
+
+    def test_preview_covers_every_jijing_part_in_the_bank(self):
+        """Every table cell and every option of every jijing part reaches the preview."""
+        from practice_tables import normalize_practice_tables
+        from services import staff_task_preview as preview
+
+        root = Path(self.app.static_folder, "listening_jijing", "parts")
+        checked = 0
+        with self.app.test_request_context():
+            for path in sorted(root.glob("*.json")):
+                part = normalize_practice_tables(json.loads(path.read_text(encoding="utf-8")))
+                groups = preview.groups(part, {})
+                for source, shown in zip(part.get("groups") or [], groups, strict=True):
+                    bank = (source.get("collect_options") or {}).get("list") or []
+                    self.assertEqual(len(shown["bank"]), len(bank), path.name)
+                    render = (source.get("table") or {}).get("render") or {}
+                    cells = sum(len(row) for row in render.get("rows") or [])
+                    rendered = sum(len(row) for row in (shown["table"] or {}).get("rows") or [])
+                    self.assertEqual(rendered, cells, path.name)
+                    for item, question in zip(
+                        source.get("items") or [], shown["questions"], strict=True
+                    ):
+                        self.assertEqual(len(question["options"]), len(item.get("options") or []))
+                checked += 1
+        self.assertGreater(checked, 300)
 
 
 if __name__ == "__main__":

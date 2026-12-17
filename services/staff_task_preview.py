@@ -15,6 +15,7 @@ from pathlib import Path
 from flask import current_app
 
 from models import ListeningSegmentResult, Task
+from practice_tables import normalize_practice_table, normalize_practice_tables
 from services.exam_sprint_store import resolve_listening_part_path
 from services.practice_access import staff_can_review
 from services.question_type_assignments import TASK_TYPE as QUESTION_TYPE
@@ -23,7 +24,10 @@ JIJING = "jijing"
 INTENSIVE = "intensive"
 QUESTION = "question_type"
 _SPRINT_ASSET = re.compile(r"^/practice/sprint/assets/[a-f0-9]{64}\.mp3$")
-_PLACEHOLDER = re.compile(r"\$(\d+)\$")
+_SPRINT_IMAGE = re.compile(
+    r"^/practice/sprint/assets/[a-f0-9]{64}\.(png|jpg|jpeg|webp|gif)(\?play=[\w.-]+)?$"
+)
+_PLACEHOLDER = re.compile(r"\$([^$\s]+)\$")  # Same token as static/js/practice_table.js.
 _BREAK = re.compile(r"<\s*(br|divider|/p|/div|/li|/tr)\s*/?\s*>", re.I)
 _TAG = re.compile(r"<[^>]+>")
 
@@ -68,29 +72,86 @@ def _answer(item: dict) -> str:
     return str(item.get("answer") or "")
 
 
-def _groups(unit: dict, submitted: dict) -> list[dict]:
+def _fill(value, numbers: dict) -> str:
+    """Plain text with each ``$id$`` blank shown as its question number, e.g. ``[21]``."""
+    return _PLACEHOLDER.sub(lambda match: f"[{numbers.get(match.group(1), '?')}]", text(value))
+
+
+def _option(option) -> tuple[str, str] | None:
+    """Both stored shapes: question-type ``{key, text}`` and jijing ``{title, content}``."""
+    if not isinstance(option, dict):
+        return None
+    key = str(option.get("key") or option.get("title") or "").strip()
+    label = text(option.get("text") if "text" in option else option.get("content"))
+    if key:  # Same as the student page: "A. A. text" is shown once.
+        label = re.sub(rf"^\s*{re.escape(key)}\s*[.．、)]\s*", "", label, flags=re.I)
+    return (key, label) if key or label else None
+
+
+def _options(options) -> list[tuple[str, str]]:
+    return [row for row in map(_option, options or []) if row]
+
+
+def _image(url) -> str:
+    """The student page's rule: a sprint asset, or a web image other than a bare bucket."""
+    url = str(url or "").strip()
+    if _SPRINT_IMAGE.match(url):
+        return url
+    if re.match(r"^https?://", url) and not re.search(r"aliyuncs\.com/?$", url):
+        return url
+    return ""
+
+
+def _table(table, numbers: dict) -> dict | None:
+    if not isinstance(table, dict):
+        return None
+    render = table.get("render") or normalize_practice_table(table).get("render") or {}
+    rows = [
+        [
+            dict(
+                tag="th" if cell.get("is_header") else "td",
+                scope=cell.get("scope") or "",
+                rowspan=int(cell.get("rowspan") or 1),
+                colspan=int(cell.get("colspan") or 1),
+                text=_fill(cell.get("text"), numbers),
+            )
+            for cell in row
+        ]
+        for row in render.get("rows") or []
+    ]
+    if not any(rows):
+        return None
+    return dict(title=text(table.get("title")), rows=rows)
+
+
+def groups(unit: dict, submitted: dict) -> list[dict]:
+    """Every part of each question group the student page shows, as escaped-later text."""
     rows = []
     for group in unit.get("groups") or []:
         items = _items(group)
         numbers = {str(item.get("id")): item.get("number") for item in items}
-        collect = _PLACEHOLDER.sub(
-            lambda match, numbers=numbers: f"[{numbers.get(match.group(1), '?')}]",
-            text(group.get("collect")),
+        title = text(group.get("title"))
+        question_title = text(group.get("question_title"))
+        bank = (
+            group.get("collect_options") if isinstance(group.get("collect_options"), dict) else {}
         )
+        bank_title = text(bank.get("title"))
         rows.append(
             dict(
-                title=text(group.get("title")),
+                kind=text(group.get("type_name")),
+                title=title,
+                question_title="" if question_title == title else question_title,
                 desc=text(group.get("desc")),
-                collect=collect,
+                image=_image(group.get("img_url")),
+                collect=_fill(group.get("collect"), numbers),
+                bank_title="" if bank_title == title else bank_title,
+                bank=_options(bank.get("list")),
+                table=_table(group.get("table"), numbers),
                 questions=[
                     dict(
                         number=item.get("number"),
                         title=text(item.get("title")),
-                        options=[
-                            (str(option.get("key") or ""), text(option.get("text")))
-                            for option in item.get("options") or []
-                            if isinstance(option, dict)
-                        ],
+                        options=_options(item.get("options")),
                         answer=_answer(item),
                         given=submitted.get(
                             str(item.get("id")), submitted.get(str(item.get("number")))
@@ -118,7 +179,7 @@ def _jijing(task: Task) -> dict | None:
     )
     if path is None or not path.exists():
         return None
-    part = json.loads(path.read_text(encoding="utf-8"))
+    part = normalize_practice_tables(json.loads(path.read_text(encoding="utf-8")))
     submission = task.listening_test_submission
     answers = {
         str(k): v for k, v in _json_object(submission.answers_json if submission else None).items()
@@ -140,7 +201,7 @@ def _jijing(task: Task) -> dict | None:
     title = " · ".join(
         str(part.get(key) or "") for key in ("test_name", "part_title") if part.get(key)
     )
-    units = [dict(title=title, audio=audio, passage="", groups=_groups(part, answers))]
+    units = [dict(title=title, audio=audio, passage="", groups=groups(part, answers))]
     return dict(units=units, record=record)
 
 
@@ -194,7 +255,7 @@ def _question_type(task: Task) -> dict | None:
                 title=text(unit.get("title")),
                 audio=audio,
                 passage=text(unit.get("content")) if isinstance(unit.get("content"), str) else "",
-                groups=_groups(unit, {}),
+                groups=groups(unit, {}),
             )
         )
     return dict(units=units, record=None, result_url=f"/tasks/question-types/{task.id}/result")
