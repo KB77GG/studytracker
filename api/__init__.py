@@ -28,6 +28,7 @@ def init_app(app):
     from api.reading_study_assignment import reading_study_assignment_bp
     from api.reading_study_practice import reading_study_practice_bp  # Reading Study 精读模式
     from api.speaking_practice import speaking_bp  # Speaking listen & repeat API
+    from api.staff_task_preview import staff_task_preview_bp  # 教师只读预览
     from api.students import api_bp
     from api.task_assignments import task_assignments_bp
     from api.task_daily_desk import task_daily_desk_bp
@@ -71,6 +72,7 @@ def init_app(app):
     app.register_blueprint(reading_study_assignment_bp)
     app.register_blueprint(reading_study_practice_bp)  # Register Reading Study 精读模式
     app.register_blueprint(teacher_practice_bp)
+    app.register_blueprint(staff_task_preview_bp)
     app.register_blueprint(teacher_group_homework_bp)
     app.register_blueprint(toefl_mock_bp)
     app.register_blueprint(mock_exam_admin_bp)  # Register mock exam review console

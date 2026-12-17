@@ -1,0 +1,290 @@
+"""Staff open task buttons as read-only previews; run only with the private-config runner.
+
+The /tasks buttons used to send teachers into the student's answering page with the
+student's token. Teachers may look at the material, its audio and the student's record,
+but nothing they open can start, save or submit the student's work.
+"""
+
+import re
+import secrets
+import sys
+import unittest
+import uuid
+from html import unescape
+
+from models import (
+    ListeningTestSubmission,
+    PracticeSubmissionAttempt,
+    QuestionTypePracticeAttempt,
+    StudentProfile,
+    Task,
+    User,
+    db,
+)
+from services.task_date_gate import beijing_today
+
+PART = "jijing_10_test_22_part_1_1663"
+INTENSIVE = "ielts10_test1_s1"
+LABELS = ("打开听力题目", "精听明细", "打开专项", "专项记录")
+BUTTON = re.compile(r'<a [^>]*href="([^"]+)"[^>]*>(' + "|".join(LABELS) + r")</a>")
+ANSWER_CONTROLS = re.compile(r"<(input|textarea|select|form)\b|submitBtn|交卷", re.I)
+
+
+class StaffTaskPreviewTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        module = sys.modules.get("app")
+        config = sys.modules.get("config")
+        uri = str(getattr(getattr(config, "Config", None), "SQLALCHEMY_DATABASE_URI", ""))
+        if not module or "practice-batch1-tests-" not in uri:
+            raise unittest.SkipTest("Use docs/reviews/practice-web-batch1-20261126/run_tests.py")
+        cls.app = module.app
+
+    def setUp(self):
+        suffix = uuid.uuid4().hex[:10]
+        self.password = secrets.token_urlsafe(16)
+        with self.app.app_context():
+            users = {
+                role: User(
+                    username=f"preview_{role}_{suffix}",
+                    role=kind,
+                    password_hash="synthetic-unused",
+                    is_active=True,
+                )
+                for role, kind in (
+                    ("teacher", User.ROLE_TEACHER),
+                    ("other", User.ROLE_TEACHER),
+                    ("assistant", User.ROLE_ASSISTANT),
+                    ("admin", User.ROLE_ADMIN),
+                    ("student", User.ROLE_STUDENT),
+                )
+            }
+            users["student"].set_password(self.password)
+            db.session.add_all(users.values())
+            db.session.flush()
+            self.student_name = "预览合成学生" + suffix
+            profile = StudentProfile(full_name=self.student_name, user_id=users["student"].id)
+            db.session.add(profile)
+            db.session.flush()
+            tasks = {}
+            for kind, details in (
+                ("jijing", dict(listening_resource_type="jijing", listening_exercise_id=PART)),
+                (
+                    "intensive",
+                    dict(listening_resource_type="intensive", listening_exercise_id=INTENSIVE),
+                ),
+            ):
+                task = Task(
+                    date=beijing_today().isoformat(),
+                    category="听力",
+                    detail="synthetic preview",
+                    student_name=self.student_name,
+                    created_by=users["teacher"].id,
+                    status="pending",
+                    listening_access_token=secrets.token_urlsafe(16),
+                    practice_student_id=profile.id,
+                    **details,
+                )
+                db.session.add(task)
+                tasks[kind] = task
+            db.session.commit()
+            self.ids = {role: user.id for role, user in users.items()}
+            self.usernames = {role: user.username for role, user in users.items()}
+            self.profile_id = profile.id
+            self.task_ids = {kind: task.id for kind, task in tasks.items()}
+            self.tokens = {kind: task.listening_access_token for kind, task in tasks.items()}
+        self.addCleanup(self._cleanup)
+        self.teacher = self.client("teacher")
+        self.task_ids["question_type"] = self._assign_question_type()
+
+    def _cleanup(self):
+        with self.app.app_context():
+            ids = list(self.task_ids.values())
+            QuestionTypePracticeAttempt.query.filter(
+                QuestionTypePracticeAttempt.task_id.in_(ids)
+            ).delete()
+            ListeningTestSubmission.query.filter(ListeningTestSubmission.task_id.in_(ids)).delete()
+            PracticeSubmissionAttempt.query.filter(
+                PracticeSubmissionAttempt.task_id.in_(ids)
+            ).delete()
+            Task.query.filter(Task.id.in_(ids)).delete()
+            StudentProfile.query.filter_by(id=self.profile_id).delete()
+            User.query.filter(User.id.in_(list(self.ids.values()))).delete()
+            db.session.commit()
+
+    def client(self, role=None):
+        client = self.app.test_client()
+        if role:
+            with client.session_transaction() as session:
+                session["_user_id"] = str(self.ids[role])
+                session["_fresh"] = True
+        return client
+
+    def _assign_question_type(self):
+        selection = dict(
+            student_names=[self.student_name],
+            subject="reading",
+            standard_type="judgment",
+            scope="all",
+            count=1,
+            pace="training",
+            planned_minutes=12,
+            due_date=beijing_today().isoformat(),
+        )
+        api = "/api/question-type-practice/"
+        preview = self.teacher.post(api + "preview", json=selection)
+        self.assertEqual(preview.status_code, 200, preview.get_json())
+        selection["group_ids"] = [row["question_group_id"] for row in preview.get_json()["groups"]]
+        assigned = self.teacher.post(api + "assign", json=selection)
+        self.assertEqual(assigned.status_code, 200, assigned.get_json())
+        with self.app.app_context():
+            task = Task.query.filter_by(
+                student_name=self.student_name, grading_mode="question_type_practice"
+            ).one()
+            self.tokens["question_type"] = task.listening_access_token or task.reading_access_token
+            return task.id
+
+    def buttons(self, client):
+        page = client.get("/tasks?student=" + self.student_name)
+        self.assertEqual(page.status_code, 200)
+        return {label: unescape(url) for url, label in BUTTON.findall(page.get_data(as_text=True))}
+
+    def state(self):
+        with self.app.app_context():
+            ids = list(self.task_ids.values())
+            tasks = Task.query.filter(Task.id.in_(ids)).order_by(Task.id).all()
+            return dict(
+                tasks=[
+                    (
+                        t.status,
+                        t.accuracy,
+                        t.completion_rate,
+                        t.actual_seconds,
+                        t.started_at,
+                        t.submitted_at,
+                    )
+                    for t in tasks
+                ],
+                listening=ListeningTestSubmission.query.filter(
+                    ListeningTestSubmission.task_id.in_(ids)
+                ).count(),
+                question=QuestionTypePracticeAttempt.query.filter(
+                    QuestionTypePracticeAttempt.task_id.in_(ids)
+                ).count(),
+                attempts=PracticeSubmissionAttempt.query.filter(
+                    PracticeSubmissionAttempt.task_id.in_(ids)
+                ).count(),
+            )
+
+    def test_task_buttons_open_read_only_previews_without_side_effects(self):
+        before = self.state()
+        links = self.buttons(self.teacher)
+        self.assertEqual(set(links), set(LABELS))
+        for label in ("打开听力题目", "精听明细", "打开专项"):
+            with self.subTest(label=label):
+                self.assertNotIn(
+                    "token=", links[label], "staff must not be sent a student credential"
+                )
+                page = self.teacher.get(links[label])
+                self.assertEqual(page.status_code, 200)
+                html = page.get_data(as_text=True)
+                self.assertIn("只读预览", html)
+                self.assertIsNone(ANSWER_CONTROLS.search(html), ANSWER_CONTROLS.search(html))
+        jijing = self.teacher.get(links["打开听力题目"]).get_data(as_text=True)
+        self.assertIn("Hotel Reservation", jijing)
+        self.assertIn(
+            "August", jijing
+        )  # staff see the key, students never get it before submitting
+        self.assertRegex(jijing, r'<audio [^>]*src="/static/listening_jijing/audio/')
+        intensive = self.teacher.get(links["精听明细"]).get_data(as_text=True)
+        self.assertIn("Good morning. World Tours.", intensive)
+        self.assertRegex(intensive, r'<audio [^>]*src="/static/listening/')
+        self.assertIn(f'href="/tasks/{self.task_ids["intensive"]}/listening"', intensive)
+        question = self.teacher.get(links["打开专项"]).get_data(as_text=True)
+        self.assertIn("TRUE", question)
+        self.assertIn(f"/tasks/question-types/{self.task_ids['question_type']}/result", question)
+        record = self.teacher.get(links["专项记录"])
+        self.assertEqual(record.status_code, 200)
+        self.assertEqual(self.state(), before)
+
+    def test_only_staff_who_may_review_the_task_see_it(self):
+        target = f"/tasks/{self.task_ids['jijing']}/preview"
+        for role, expected in (
+            ("teacher", 200),
+            ("assistant", 200),
+            ("admin", 200),
+            ("other", 403),
+        ):
+            with self.subTest(role=role):
+                self.assertEqual(self.client(role).get(target).status_code, expected)
+        self.assertEqual(
+            self.client("other")
+            .get(f"/tasks/{self.task_ids['question_type']}/preview")
+            .status_code,
+            403,
+        )
+        student = self.client("student").get(target)
+        self.assertIn(student.status_code, (302, 403))
+        self.assertNotIn(b"Hotel Reservation", student.data)
+        anonymous = self.client().get(target)
+        self.assertEqual(anonymous.status_code, 302)
+        self.assertIn("/login", anonymous.headers["Location"])
+        self.assertEqual(self.teacher.get("/tasks/999999999/preview").status_code, 404)
+
+    def test_preview_audio_is_for_staff_only(self):
+        html = self.teacher.get(f"/tasks/{self.task_ids['jijing']}/preview").get_data(as_text=True)
+        audio = re.search(r'<audio [^>]*src="([^"]+)"', html).group(1)
+        # The synthetic checkout may not ship the mp3; passing the gate is what matters.
+        self.assertIn(self.teacher.get(audio).status_code, (200, 206, 404))
+        self.assertEqual(self.client().get(audio).status_code, 403)
+        self.assertEqual(
+            self.client("other").get(f"/tasks/{self.task_ids['jijing']}/preview").status_code, 403
+        )
+
+    def test_preview_shows_the_students_submitted_answers(self):
+        with self.app.app_context():
+            db.session.add(
+                ListeningTestSubmission(
+                    task_id=self.task_ids["jijing"],
+                    student_name=self.student_name,
+                    test_id=PART,
+                    correct_count=1,
+                    total_count=10,
+                    accuracy=10.0,
+                    answers_json='{"16450": "August", "16451": "nineteen"}',
+                    results_json="[]",
+                )
+            )
+            db.session.commit()
+        before = self.state()
+        html = self.teacher.get(f"/tasks/{self.task_ids['jijing']}/preview").get_data(as_text=True)
+        self.assertIn("nineteen", html)
+        self.assertIn("1/10", html)
+        self.assertEqual(self.state(), before)
+
+    def test_staff_still_cannot_answer_through_student_endpoints(self):
+        before = self.state()
+        jijing = f"/api/listening/jijing/{PART}/submit"
+        body = {
+            "answers": {},
+            "duration_seconds": 30,
+            "task_id": self.task_ids["jijing"],
+            "token": self.tokens["jijing"],
+        }
+        self.assertNotEqual(self.teacher.post(jijing, json=body).status_code, 200)
+        task = self.task_ids["question_type"]
+        token = self.tokens["question_type"]
+        for method, path in (
+            ("get", f"/practice/question-types/task/{task}?token={token}"),
+            ("post", f"/api/question-type-practice/task/{task}/start?token={token}"),
+            ("put", f"/api/question-type-practice/task/{task}/draft?token={token}"),
+            ("post", f"/api/question-type-practice/task/{task}/submit?token={token}"),
+        ):
+            with self.subTest(path=path.split("?")[0], method=method):
+                response = getattr(self.teacher, method)(path, json={"answers": {}})
+                self.assertIn(response.status_code, (401, 403))
+        self.assertEqual(self.state(), before)
+
+
+if __name__ == "__main__":
+    unittest.main()
