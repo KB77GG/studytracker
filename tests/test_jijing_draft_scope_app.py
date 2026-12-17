@@ -1,0 +1,213 @@
+"""Unsubmitted jijing answers stay with one account, task and material; private runner only.
+
+W4.1-1: the page used to keep drafts under the part and an old name field (``guest`` by
+default) and restored them before the task was checked, so a draft followed the browser to
+another task and to another student. The server now hands the page an opaque key for the
+confirmed owner, task (or free-practice round) and material version, or none at all.
+"""
+
+import re
+import secrets
+import sys
+import unittest
+import uuid
+from pathlib import Path
+from unittest.mock import patch
+
+from models import ListeningTestSubmission, StudentProfile, Task, User, db
+from services.task_date_gate import beijing_today
+
+PART = "jijing_10_test_22_part_1_1663"
+SCOPE = re.compile(r"const jijingDraftScope = (null|\"[0-9a-f]{32}\");")
+TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "listening" / "jijing_part.html"
+
+
+class JijingDraftScopeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        module = sys.modules.get("app")
+        config = sys.modules.get("config")
+        uri = str(getattr(getattr(config, "Config", None), "SQLALCHEMY_DATABASE_URI", ""))
+        if not module or "practice-batch1-tests-" not in uri:
+            raise unittest.SkipTest("Use docs/reviews/practice-web-batch1-20261126/run_tests.py")
+        cls.app = module.app
+
+    def setUp(self):
+        suffix = uuid.uuid4().hex[:10]
+        self.user_ids, self.profile_ids, self.task_ids = [], [], []
+        with self.app.app_context():
+            teacher = self._user("teacher", User.ROLE_TEACHER, suffix)
+            self.teacher = teacher.id
+            self.a, self.a_profile = self._student("a", suffix)
+            self.b, self.b_profile = self._student("b", suffix)
+            self.a1 = self._task(self.a_profile, teacher.id)
+            self.a2 = self._task(self.a_profile, teacher.id)
+            self.b1 = self._task(self.b_profile, teacher.id)
+            db.session.commit()
+        self.addCleanup(self._cleanup)
+
+    def _user(self, name, role, suffix):
+        user = User(
+            username=f"draft_{name}_{suffix}",
+            password_hash="synthetic-unused",
+            role=role,
+            is_active=True,
+        )
+        db.session.add(user)
+        db.session.flush()
+        self.user_ids.append(user.id)
+        return user
+
+    def _student(self, name, suffix):
+        user = self._user(name, User.ROLE_STUDENT, suffix)
+        profile = StudentProfile(full_name=f"草稿合成学生{name}{suffix}", user_id=user.id)
+        db.session.add(profile)
+        db.session.flush()
+        self.profile_ids.append(profile.id)
+        return user.id, profile.id
+
+    def _task(self, profile_id, teacher_id):
+        profile = db.session.get(StudentProfile, profile_id)
+        task = Task(
+            student_name=profile.full_name,
+            category="听力",
+            detail="synthetic draft",
+            date=beijing_today().isoformat(),
+            status="pending",
+            listening_resource_type="jijing",
+            listening_exercise_id=PART,
+            listening_access_token=secrets.token_urlsafe(16),
+            practice_student_id=profile_id,
+            created_by=teacher_id,
+        )
+        db.session.add(task)
+        db.session.flush()
+        self.task_ids.append(task.id)
+        return task.id
+
+    def _cleanup(self):
+        with self.app.app_context():
+            ListeningTestSubmission.query.filter(
+                ListeningTestSubmission.task_id.in_(self.task_ids)
+            ).delete()
+            Task.query.filter(Task.id.in_(self.task_ids)).delete()
+            StudentProfile.query.filter(StudentProfile.id.in_(self.profile_ids)).delete()
+            User.query.filter(User.id.in_(self.user_ids)).delete()
+            db.session.commit()
+
+    def client(self, user_id=None):
+        client = self.app.test_client()
+        if user_id:
+            with client.session_transaction() as session:
+                session["_user_id"] = str(user_id)
+                session["_fresh"] = True
+        return client
+
+    def link(self, task_id):
+        with self.app.app_context():
+            token = db.session.get(Task, task_id).listening_access_token
+        return f"/listening/jijing/{PART}?task_id={task_id}&token={token}"
+
+    def scope(self, client, url):
+        page = client.get(url)
+        self.assertEqual(page.status_code, 200, url)
+        match = SCOPE.search(page.get_data(as_text=True))
+        self.assertIsNotNone(match, "the page must say which draft it may keep")
+        return None if match.group(1) == "null" else match.group(1).strip('"')
+
+    def submit(self, task_id, attempts):
+        with self.app.app_context():
+            row = ListeningTestSubmission.query.filter_by(task_id=task_id).one_or_none()
+            if row is None:
+                task = db.session.get(Task, task_id)
+                row = ListeningTestSubmission(
+                    task_id=task_id,
+                    student_name=task.student_name,
+                    test_id=PART,
+                    answers_json="{}",
+                    results_json="[]",
+                )
+                db.session.add(row)
+            row.attempt_count = attempts
+            db.session.commit()
+
+    def test_a_draft_belongs_to_one_account_task_and_round(self):
+        a, b = self.client(self.a), self.client(self.b)
+        first = self.scope(a, self.link(self.a1))
+        self.assertIsNotNone(first)
+        self.assertEqual(self.scope(a, self.link(self.a1)), first, "a reload keeps the draft")
+        second_task = self.scope(a, self.link(self.a2))
+        other_student = self.scope(b, self.link(self.b1))
+        free = self.scope(a, f"/listening/jijing/{PART}")
+        self.assertEqual(len({first, second_task, other_student, free}), 4)
+        self.assertEqual(self.scope(self.client(self.a), self.link(self.a1)), first)
+
+        # Submitting starts a new round: a redo of the task, or free practice, starts empty.
+        self.submit(self.a1, 1)
+        redo = self.scope(a, self.link(self.a1))
+        self.assertNotIn(redo, {first, None})
+        self.assertNotEqual(self.scope(a, f"/listening/jijing/{PART}"), free)
+        self.submit(self.a1, 2)
+        self.assertNotIn(self.scope(a, self.link(self.a1)), {first, redo})
+
+        # The key names nobody: an HMAC, with no name or token in it.
+        with self.app.app_context():
+            task = db.session.get(Task, self.a1)
+            secrets_seen = {task.listening_access_token, task.student_name}
+        for value in (first, second_task, other_student, free, redo):
+            self.assertRegex(value, r"^[0-9a-f]{32}$")
+            for secret in secrets_seen:
+                self.assertNotIn(secret, value)
+
+    def test_shared_or_unconfirmed_pages_keep_no_draft(self):
+        # A web-view without cookies holds a checked task link: the draft is the task's.
+        link = self.scope(self.client(), self.link(self.a1))
+        self.assertIsNotNone(link)
+        self.assertNotEqual(link, self.scope(self.client(), self.link(self.b1)))
+        # Staff looking at material, and a classroom room, are shared screens.
+        self.assertIsNone(self.scope(self.client(self.teacher), f"/listening/jijing/{PART}"))
+        self.assertNotEqual(self.client(self.teacher).get(self.link(self.a1)).status_code, 200)
+        with patch("services.practice_materials.room_active", return_value=True):
+            self.assertIsNone(self.scope(self.client(), f"/listening/jijing/{PART}"))
+        # A task number without a confirmed task (not B's, wrong part, unknown) keeps nothing.
+        a = self.client(self.a)
+        for url in (
+            f"/listening/jijing/{PART}?task_id=999999999",
+            f"/listening/jijing/{PART}?task_id=not-a-number",
+        ):
+            page = a.get(url)
+            if page.status_code == 200:
+                self.assertEqual(SCOPE.search(page.get_data(as_text=True)).group(1), "null")
+        self.assertNotEqual(a.get(self.link(self.b1)).status_code, 200)
+
+    def test_a_changed_material_does_not_restore_an_old_draft(self):
+        from flask_login import login_user
+
+        from services import jijing_draft
+
+        with self.app.test_request_context(f"/listening/jijing/{PART}"):
+            login_user(db.session.get(User, self.a))
+            before = jijing_draft.scope(PART, b'{"version": 1}')
+            self.assertEqual(before, jijing_draft.scope(PART, b'{"version": 1}'))
+            self.assertNotEqual(before, jijing_draft.scope(PART, b'{"version": 2}'))
+
+    def test_page_restores_only_after_the_task_check_and_drops_old_drafts(self):
+        script = TEMPLATE.read_text(encoding="utf-8")
+        self.assertFalse("listening_student" in script, "no draft key from a name field")
+        self.assertFalse("listening_jijing_answers_${part.id}_${" in script)
+        self.assertIn("listening_jijing_answers_", script)  # old drafts are removed on load
+        init = script[script.index("practiceShellController = PracticeShell.init(") :]
+        self.assertNotIn("restoreJijingDraft()", init.split("loadExistingJijingSubmission();")[0])
+        loader = script[script.index("async function loadExistingJijingSubmission()") :]
+        loader = loader[: loader.index("\nfunction ")]
+        restore = loader.index("restoreJijingDraft()")
+        self.assertLess(loader.index("taskConfirmed = true"), restore)
+        self.assertLess(loader.index("applyTaskDateGate(data.task)"), restore)
+        persist = script[script.index("function persistJijingDraft()") :]
+        persist = persist[: persist.index("\n}\n")]
+        for guard in ("jijingDraftKey", "taskConfirmed", "taskReadOnly"):
+            self.assertIn(guard, persist)
+
+
+if __name__ == "__main__":
+    unittest.main()

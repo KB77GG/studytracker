@@ -56,7 +56,13 @@ from api.teacher_practice_catalog import (
     build_listening_jijing_assignment,
     build_listening_jijing_options,
 )
-from services import classroom_passcode, practice_access, practice_qr_login, practice_rounds
+from services import (
+    classroom_passcode,
+    jijing_draft,
+    practice_access,
+    practice_qr_login,
+    practice_rounds,
+)
 from services.dictation_review import ensure_incremental_schema as _ensure_dictation_review_schema
 from services.task_assignment_history import load_previous_day_assignments
 from services.question_type_review import derive_listening_payload
@@ -7623,6 +7629,7 @@ def listening_jijing_part(part_id):
         part=practice_materials.jijing(part),
         practice_source="listening_jijing",
         practice_source_ref=safe_id,
+        jijing_draft_scope=jijing_draft.scope(safe_id, raw_part),
         **listening_intensive_context(app, part_id, raw_part, classroom=_classroom_unlocked()),
     )
 

@@ -592,11 +592,19 @@ const isSprintAsset = value => /^\/practice\/sprint\/assets\/[a-f0-9]{64}\.(mp3|
 audio.src = isSprintAsset(part.audio.local_path) ? part.audio.local_path : staticBase + part.audio.local_path;
 // A task link counts time only after the server has confirmed the task.
 let practiceStartedAt = Date.now();
-const jijingDraftOwner = (() => {
-  // Blocked storage (private mode, strict webviews) must not stop practice.
-  try { return localStorage.getItem('listening_student') || 'guest'; } catch (_error) { return 'guest'; }
+// The server names the draft: one confirmed account, task or practice round, and material
+// version, as an opaque key. Without one (staff, classroom, anonymous) nothing is kept.
+const jijingDraftScope = {{ jijing_draft_scope|default(none)|tojson }};
+const jijingDraftKey = jijingDraftScope ? `listening_jijing_draft_v2_${jijingDraftScope}` : '';
+(() => {
+  // Old drafts were kept under a name field and cannot be tied to an account: drop them.
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      if (key && key.startsWith('listening_jijing_answers_')) localStorage.removeItem(key);
+    }
+  } catch (_error) { /* Blocked storage (private mode, strict webviews) must not stop practice. */ }
 })();
-const jijingDraftKey = `listening_jijing_answers_${part.id}_${jijingDraftOwner}`;
 let practiceShellController = null;
 let taskReadOnly = false;
 // A task link must be confirmed by the server before any answer or timing counts.
@@ -946,6 +954,8 @@ function answerSnapshot() {
 }
 
 function persistJijingDraft() {
+  // Nothing to keep before the task is confirmed, on a read-only task or a shared screen.
+  if (!jijingDraftKey || !taskConfirmed || taskReadOnly) return true;
   try {
     localStorage.setItem(jijingDraftKey, JSON.stringify(answerSnapshot()));
     return true;
@@ -954,7 +964,13 @@ function persistJijingDraft() {
   }
 }
 
+function dropJijingDraft() {
+  if (!jijingDraftKey) return;
+  try { localStorage.removeItem(jijingDraftKey); } catch (_error) { /* storage unavailable */ }
+}
+
 function restoreJijingDraft() {
+  if (!jijingDraftKey) return;
   try {
     const saved = JSON.parse(localStorage.getItem(jijingDraftKey) || '{}');
     document.querySelectorAll('.answer-unit').forEach(unit => {
@@ -1049,6 +1065,7 @@ async function syncJijingSubmission(results, correct, total, baseHtml) {
     const grade = data.result || {};
     applyServerResults(grade.results || []);
     if (data.synced) {
+      dropJijingDraft();  // Submitted: the next attempt starts a new round with its own key.
       resultBox.innerHTML = `${grade.correct}/${grade.total} · 正确率 ${Math.round((grade.accuracy || 0))}%<br>已同步后台记录`;
     } else {
       resultBox.innerHTML = `${grade.correct}/${grade.total} · 正确率 ${Math.round((grade.accuracy || 0))}%<br><span class="muted">未绑定学生姓名，仅完成本地判分。</span>`;
@@ -1096,6 +1113,8 @@ async function loadExistingJijingSubmission() {
     if (data && data.task) applyTaskDateGate(data.task);
     if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
     const submission = data?.submission;
+    // Only a confirmed, writable page with nothing submitted resumes its own draft.
+    if (response.ok && data.ok && !taskReadOnly && !submission?.answers) restoreJijingDraft();
     if (!response.ok || !data.ok || !submission?.answers) return;
     document.querySelectorAll('.answer-unit').forEach(unit => {
       const key = unit.dataset.q || '';
@@ -1237,7 +1256,6 @@ practiceShellController = PracticeShell.init({
   save: persistJijingDraft
 });
 renderPractice();
-restoreJijingDraft();
 renderTranscript();
 renderDictation();
 renderAnalysis();

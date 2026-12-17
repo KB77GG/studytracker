@@ -255,6 +255,7 @@ class SprintStoreTests(unittest.TestCase):
             listening_intensive_context=lambda app, part_id, raw, classroom: {
                 "intensive": page_payload(app.root_path, part_id, raw, sprint_target=True)
             },
+            jijing_draft=SimpleNamespace(scope=lambda _part_id, _raw: None),
         )
         rendered = get(row["target_id"])
         self.assertEqual(rendered["part"]["source"], "ninefen")

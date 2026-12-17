@@ -178,7 +178,7 @@ jobs:
           python -m unittest tests.test_reading_study_tasks tests.test_reading_study_task_resources tests.test_reading_study_assignment tests.test_reading_study_task_views tests.test_reading_study_legacy_guards -v || status=1
           node --test tests/test_reading_study_marking.js tests/test_reading_study_client.js tests/test_reading_study_review.js tests/test_reading_study_entry.js tests/test_practice_modes.js || status=1
           node --test tests/test_reading_study_assignment_client.js tests/test_reading_study_miniprogram_client.js tests/test_reading_study_parent_client.js || status=1
-          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_reading_study_app tests.test_reading_study_tasks_app tests.test_reading_study_task_ownership tests.test_practice_task_links_app tests.test_staff_task_preview_app || status=1
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_reading_study_app tests.test_reading_study_tasks_app tests.test_reading_study_task_ownership tests.test_practice_task_links_app tests.test_staff_task_preview_app tests.test_jijing_draft_scope_app || status=1
           exit $status
       - name: Test mini-program QR login for the practice website (synthetic accounts, fake transport)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
