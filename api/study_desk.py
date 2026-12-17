@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, jsonify, render_template, request
+from sqlalchemy.orm import contains_eager
 
 from models import PracticeSubmissionAttempt, Task
 from services import practice_access
@@ -98,6 +99,8 @@ def recent():
         abort(403)
     attempts = (
         PracticeSubmissionAttempt.query.join(Task, Task.id == PracticeSubmissionAttempt.task_id)
+        # The review URL reads the task; fill it from this join, not one query per row.
+        .options(contains_eager(PracticeSubmissionAttempt.task))
         .filter(practice_access.owner_filter(profile))
         .order_by(
             PracticeSubmissionAttempt.submitted_at.desc(), PracticeSubmissionAttempt.id.desc()
