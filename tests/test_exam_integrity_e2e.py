@@ -12,8 +12,8 @@ from tests.exam_integrity_e2e_support import ROOT, IntegritySandbox
 
 BASELINE_SHA = {
     "exam/process.html": "d403c724ce8fd41d0b094aaae344865a00acc657e9465b7584c57bf52687e0d5",
-    "listening/test_practice.html": "adb2382bcad0be14e5c4e1d1ec991017c516ed71f5d86d1ab840e264459f89cc",
-    "reading/test_practice.html": "5d998b3c9ff56cd6f28f738eb4205d97c1cfe7135c198a483f13e24a8b7c1e81",
+    "listening/test_practice.html": "a5a98e6fc83951ef3021875673d4c79f411e02f09f2e6df475bb0a277d9e9dbc",
+    "reading/test_practice.html": "f3a054331e6099d39bea6f3153b0c3dcda82146de9aedf9c62d9c977d2c9dcef",
     "exam/writing.html": "2da9eedc76cd1d4cfa024480ff888fbbe45ffe78d113bd4148c344b564edd91d",
 }
 
@@ -197,9 +197,12 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                     self.assertEqual(source.count(snippet), count)
                     source = source.replace(snippet, "")
             # Reviewed upstream sources keep this test usable in shallow CI clones.
-            # Listening/reading track the reviewed 2026-11-27 batch1 integration
-            # (exit/save state and analysis readiness); integrity includes are
-            # unchanged. Process/writing remain ecc06f23. See joint merge review.
+            # Listening/reading track the reviewed 2026-12-17 student-practice W0-W3
+            # integration. Its new paths need PracticeResume, PracticeAccount and
+            # SagePaper, which load only outside exam context; a browser mock exam
+            # on 675e9426 and on this revision made the same requests and stored the
+            # same answers. Integrity includes are unchanged. Process/writing remain
+            # ecc06f23. See docs/reviews/student-practice-w3-20261216.
             self.assertEqual(
                 hashlib.sha256(source.encode()).hexdigest(), BASELINE_SHA[template_name]
             )
