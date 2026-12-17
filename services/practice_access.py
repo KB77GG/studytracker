@@ -38,6 +38,19 @@ def account_profile():
     return profile
 
 
+def desk_user_ids() -> frozenset[str]:
+    """User IDs the server selected for the study desk pilot; empty when off or malformed."""
+    if current_app.config.get("PRACTICE_DESK_ENABLED") is not True:
+        return frozenset()
+    raw = current_app.config.get("PRACTICE_DESK_USER_IDS")
+    if not isinstance(raw, str) or not raw:
+        return frozenset()
+    ids = frozenset(value.strip() for value in raw.split(","))
+    if any(not v.isascii() or not v.isdecimal() or v.startswith("0") for v in ids):
+        return frozenset()
+    return ids
+
+
 def classroom():
     check = current_app.config.get("PRACTICE_CLASSROOM_CHECK")
     return check() if check else False

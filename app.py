@@ -33,7 +33,6 @@ from flask_login import (
     LoginManager,
     current_user,
     login_required,
-    login_user,
     logout_user,
 )
 from werkzeug.utils import secure_filename
@@ -1953,7 +1952,7 @@ db.init_app(app)
 init_api(app)
 app.register_blueprint(toefl_bp)
 app.context_processor(inject_practice_navigation_defaults)
-from services import practice_feedback, practice_materials, practice_versions
+from services import practice_feedback, practice_materials, practice_versions, web_session
 
 app.extensions["practice_loaders"] = {
     "reading": _load_reading_test_payload,
@@ -2444,13 +2443,8 @@ def login():
         password = request.form.get("password", "")
         user = User.query.filter_by(username=username).first()
         if user and user.is_active and user.check_password(password):
-            session.pop("practice_student_name", None)
-            practice_materials.close_room()
-            practice_materials.clear_exam_scope()
-            login_user(user)
-            response = redirect(next_url or url_for("index"))
-            response.delete_cookie(CLASSROOM_COOKIE_NAME)
-            return response
+            web_session.start(user)
+            return web_session.finish(redirect(next_url or url_for("index")))
         flash("用户名或密码不正确，或账号已被停用。")
     return render_template("login.html", next_url=next_url)
 
@@ -2468,7 +2462,7 @@ def logout():
 
 
 # ---- 课堂模式门禁 ----
-CLASSROOM_COOKIE_NAME = "classroom_unlocked"
+CLASSROOM_COOKIE_NAME = web_session.CLASSROOM_COOKIE_NAME
 
 
 def _classroom_unlocked() -> bool:

@@ -28,13 +28,8 @@ def page(subject=""):
 
 def participant():
     """Only a server-selected account can enter. Empty or malformed lists fail closed."""
-    if current_app.config.get("PRACTICE_DESK_ENABLED") is not True:
-        return False
-    raw = current_app.config.get("PRACTICE_DESK_USER_IDS")
-    if not isinstance(raw, str) or not raw:
-        return False
-    ids = {value.strip() for value in raw.split(",")}
-    if any(not v.isascii() or not v.isdecimal() or v.startswith("0") for v in ids):
+    ids = practice_access.desk_user_ids()
+    if not ids:
         return False
     profile = practice_access.account_profile()
     return bool(profile and str(profile.user_id) in ids)
