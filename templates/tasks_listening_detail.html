@@ -14,7 +14,7 @@
       <div class="meta-line">材料：{{ exercise.title }} · 训练：{{ training_policy.label }} · 任务日期：{{ task.date }} · 状态：{{ task.status }}</div>
     </div>
     <div class="hero-actions">
-      <a class="btn btn-primary" href="{{ url_for('listening_player', exercise_id=exercise_id) }}?task_id={{ task.id }}&token={{ task.listening_access_token }}" target="_blank">打开练习页</a>
+      <a class="btn btn-primary" href="/tasks/{{ task.id }}/preview">查看题目和音频（只读）</a>
     </div>
   </div>
 

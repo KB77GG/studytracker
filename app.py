@@ -4868,15 +4868,18 @@ def review_task_page(tid):
 @login_required
 @role_required(User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT)
 def task_listening_detail_page(tid):
+    # Read-only for staff: same task-level rule as the preview, and no student credential is
+    # created or shown here (staff never answer in the student's name).
     task = Task.query.get_or_404(tid)
+    if not practice_access.staff_can_review(task):
+        return "只能查看你布置的任务", 403
     if not task.listening_exercise_id:
         flash("该任务不是精听任务", "error")
         return redirect(url_for("tasks_page"))
-    if not task.listening_access_token:
-        task.listening_access_token = secrets.token_urlsafe(16)
-        db.session.commit()
     if _task_listening_resource_type(task) == LISTENING_RESOURCE_CAMBRIDGE_TEST:
-        return redirect(_task_listening_url(task, absolute=False) or url_for("listening_test_index"))
+        section = _task_listening_section_number(task)
+        target = url_for("listening_test_practice", test_id=task.listening_exercise_id)
+        return redirect(f"{target}?section={int(section)}" if section else target)
 
     payload, json_path, safe_id = _load_listening_meta(task.listening_exercise_id)
     if payload is None or not json_path:

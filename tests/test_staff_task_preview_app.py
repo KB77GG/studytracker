@@ -285,6 +285,82 @@ class StaffTaskPreviewTest(unittest.TestCase):
                 self.assertIn(response.status_code, (401, 403))
         self.assertEqual(self.state(), before)
 
+    def tokens_now(self):
+        with self.app.app_context():
+            ids = list(self.task_ids.values())
+            return {
+                t.id: (t.listening_access_token, t.reading_access_token)
+                for t in Task.query.filter(Task.id.in_(ids)).all()
+            }
+
+    def test_second_level_pages_are_read_only_under_the_same_rule(self):
+        """W4.1-3: from the preview, the sentence detail and the question-type record follow
+        the preview's task-level rule and never create or show a student credential."""
+        intensive = self.task_ids["intensive"]
+        detail = f"/tasks/{intensive}/listening"
+        record = f"/tasks/question-types/{self.task_ids['question_type']}/result"
+        for has_token in (False, True):
+            with self.subTest(has_token=has_token):
+                with self.app.app_context():
+                    task = db.session.get(Task, intensive)
+                    task.listening_access_token = secrets.token_urlsafe(16) if has_token else None
+                    db.session.commit()
+                before, tokens = self.state(), self.tokens_now()
+                start = self.teacher.get(f"/tasks/{intensive}/preview")
+                self.assertEqual(start.status_code, 200)
+                self.assertIn(f'href="{detail}"', start.get_data(as_text=True))
+                for role in ("teacher", "assistant", "admin"):
+                    for url in (detail, record):
+                        page = self.client(role).get(url)
+                        self.assertEqual(page.status_code, 200, (role, url))
+                        html = page.get_data(as_text=True)
+                        self.assertIsNone(re.search(r"[?&;]token=", html), (role, url))
+                        for value in tokens.values():
+                            for token in filter(None, value):
+                                self.assertFalse(token in html, (role, url))
+                self.assertIn(
+                    f'href="/tasks/{intensive}/preview"', self.teacher.get(detail).get_data(True)
+                )
+                self.assertEqual(self.tokens_now(), tokens, "nothing may issue a credential")
+                self.assertEqual(self.state(), before)
+
+        other = self.client("other")
+        for url in (f"/tasks/{intensive}/preview", detail, record):
+            with self.subTest(url=url):
+                self.assertEqual(other.get(url).status_code, 403)
+                anonymous = self.client().get(url)
+                self.assertEqual(anonymous.status_code, 302)
+                self.assertIn("/login", anonymous.headers["Location"])
+                self.assertNotEqual(self.client("student").get(url).status_code, 200)
+        repush = other.post(
+            f"/api/question-type-practice/task/{self.task_ids['question_type']}/repush",
+            json={"mode": "same"},
+        )
+        self.assertEqual(repush.status_code, 403)
+
+    def test_whole_test_detail_issues_no_credential(self):
+        with self.app.app_context():
+            task = Task(
+                date=beijing_today().isoformat(),
+                category="听力",
+                detail="synthetic whole test",
+                student_name=self.student_name,
+                created_by=self.ids["teacher"],
+                status="pending",
+                listening_resource_type="cambridge_test",
+                listening_exercise_id="ielts10_test1",
+                practice_student_id=self.profile_id,
+            )
+            db.session.add(task)
+            db.session.commit()
+            self.task_ids["cambridge"] = task.id
+        response = self.teacher.get(f"/tasks/{task.id}/listening")
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("token", response.headers["Location"])
+        self.assertTrue(response.headers["Location"].endswith("/listening/test/ielts10_test1"))
+        self.assertIsNone(self.tokens_now()[task.id][0])
+        self.assertEqual(self.client("other").get(f"/tasks/{task.id}/listening").status_code, 403)
+
 
 if __name__ == "__main__":
     unittest.main()
