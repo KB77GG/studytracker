@@ -263,8 +263,11 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install ruff
+        id: ruff
         run: pip install ruff
       - name: Ruff check (advisory)
         run: ruff check --output-format=github .
       - name: Ruff format check (advisory)
+        # Report formatting even when the lint step above already failed.
+        if: ${{ !cancelled() && steps.ruff.outcome == 'success' }}
         run: ruff format --check .
