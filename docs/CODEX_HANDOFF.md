@@ -20,6 +20,7 @@
   - `w3 devices` 没跑：容器里没有 WebKit，需要在 Mac 上复跑。
   - 新增测试：教师预览 5 项、任务链接 6 项、扫码登录 18 项、小程序与网页脚本 8 项、浏览器验收 15 项检查，二维码可以解码。
   - 本地按 `ci.yml` 跑全部步骤：29/29 通过。
+  - GitHub CI（run `50036550478`，`daa77d2`）：test、account-provisioning（含扫码登录步骤）、task-planner 通过。lint 是 advisory，仍失败，属于既有问题：全库 ruff 报错基线和 HEAD 都是 166 条，本轮新增文件 check 与 format 都干净。
   - Codex 的 `compare_task_links.py HEAD`：STAFF 四项都是 200；学生旧链接显示恢复页，读回和交卷仍是 403。
 - **开关**：
   - `PRACTICE_QR_LOGIN_ENABLED=1` 时开启，默认关闭。
