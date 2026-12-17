@@ -1,4 +1,4 @@
-"""Extra product checks for the trusted be92800 checkout. Run from repo root.
+"""W4.2 checks 1-7 for a trusted Git revision. Run from repo root.
 
 Uses the private test runner, disposable git archive and loopback browser harness.
 Only synthetic users and a mocked phone are used. Never print tokens or raw logs.
@@ -170,13 +170,115 @@ BROWSER = r"""async function freeCheck(student) {
   await ctx.close();
   return result;
 }
+
+// The old site keyed answers by part and a name (or "guest"). A class and a
+// signed-in student must both leave those entries untouched and never load them.
+async function draftChecks(room) {
+  const ctx = await context();
+  const page = await ctx.newPage();
+  if (room) {
+    const res = await ctx.request.post('/classroom', {form: {passcode: boot.room}, maxRedirects: 0});
+    assert.equal(res.status(), 302);
+  } else {
+    await login(ctx, 'w4_b');
+  }
+  await page.goto('/practice');
+  const free = new URL(boot.stale, boot.origin).pathname;
+  const part = free.split('/').pop();
+  const old = {
+    ['listening_jijing_answers_' + part + '_guest']: JSON.stringify({1: 'legacyguest'}),
+    ['listening_jijing_answers_' + part + '_other']: JSON.stringify({1: 'legacyother'}),
+    listening_jijing_answers_jijing_10_test_22_part_3_1665_other: JSON.stringify({21: 'legacythird'})
+  };
+  const controls = {['listening_jijing_draft_v2_' + 'a'.repeat(32)]: '{"1":"control"}', qa_other: 'unchanged'};
+  const intact = items => page.evaluate(entries =>
+    Object.entries(entries).every(([k, v]) => localStorage.getItem(k) === v), items);
+  await page.evaluate(entries => {
+    for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+  }, {...old, ...controls});
+  // The shared device may still have a different user's previous name field.
+  if (!room) await page.evaluate(() => localStorage.setItem('listening_student', 'other'));
+  assert.ok(await intact(old) && await intact(controls));
+  const input = page.locator('input.answer-unit[data-kind=text]').first();
+  const status = page.locator('[data-practice-save-status]').first();
+  const legacy = {preserved: true, controls: true, isolated: true};
+  const classroom = {notice: true, false_success: false, stored: false, restored: false};
+  const marker = room ? 'classroomprobe' : 'studentprobe';
+  async function observe() {
+    legacy.preserved &&= await intact(old);
+    legacy.controls &&= await intact(controls);
+    legacy.isolated &&= await page.evaluate(() => {
+      const exposed = Array.from(document.querySelectorAll('.answer-unit'), el => el.value);
+      return !/legacyguest|legacyother|legacythird/.test(exposed.join(' ') + document.body.innerText);
+    });
+    if (!room) return;
+    const label = await status.isVisible() ? await status.innerText() : '';
+    classroom.notice &&= /(?:不|不会|无法|不支持)(?:自动|在本机|为你|在此设备上)?保存.{0,8}(?:进度|草稿|答案)/.test(
+      await page.locator('body').innerText());
+    classroom.false_success ||= /已保存|已同步|保存成功|已恢复/.test(label);
+    classroom.stored ||= await page.evaluate(value =>
+      [localStorage, sessionStorage].some(store => Object.values(store).some(v => v.includes(value))), marker);
+  }
+  assert.equal((await page.goto(free)).status(), 200);
+  await input.waitFor();
+  await sleep(600);
+  await observe();
+  await input.fill(marker);
+  await input.blur();
+  await sleep(950); // Wait past the practice shell's 450 ms save debounce.
+  assert.equal(await input.inputValue(), marker);
+  await observe();
+  assert.equal((await page.reload()).status(), 200);
+  await input.waitFor();
+  await sleep(600);
+  await observe();
+  if (room) classroom.restored = await input.inputValue() === marker;
+  else legacy.own_restored = await input.inputValue() === marker;
+  await ctx.close();
+  return {legacy, classroom};
+}
+
+async function restartCheck() {
+  const ctx = await context();
+  const page = await ctx.newPage();
+  const phone = action => call({cmd: 'phone', user: 'a', action});
+  const waitForEnd = () => page.locator('#qrLoginCode.is-stale').waitFor({state: 'attached'});
+  await openQr(page);
+  assert.equal((await phone('scan')).status, 200);
+  assert.ok((await call({cmd: 'startup'})).ok);
+  await waitForEnd();
+  const notice = await statusText(page);
+  const refused = (await phone('confirm')).status === 410;
+  await page.locator('#qrLoginRefresh').click();
+  await page.waitForFunction(() => document.getElementById('qrLoginStatus').textContent === '等待扫码…');
+  const refreshed = (await phone('scan')).status === 200;
+  assert.equal((await phone('cancel')).status, 200);
+  await waitForEnd();
+  const actualCancel = await statusText(page);
+  await ctx.close();
+  return {
+    neutral: /失效|过期|已撤销|已结束/.test(notice) && /刷新|重新扫码/.test(notice),
+    blamed_phone: /手机(?:上|端)?(?:已|主动)?取消|主动取消/.test(notice),
+    refused, refreshed, phone_cancel: /已在手机上取消/.test(actualCancel)
+  };
+}
 """
 
 
 def browser_fixture(h):
     """Reuse the W4 fixture. A has a teacher assignment. B has no assignment."""
     driver = (h / "qr_e2e.py").read_text()
-    (h / "free_local.py").write_text(driver.replace('"qr_e2e.cjs"', '"free_local.cjs"'))
+    # Only the disposable harness receives a random classroom passcode, via stdin.
+    driver = driver.replace('"qr_e2e.cjs"', '"free_local.cjs"').replace(
+        '"scratch": temporary,', '"scratch": temporary, "room": app.config["CLASSROOM_PASSCODE"],'
+    )
+    startup = """        if cmd == "startup":
+            with self.app.app_context():
+                qr.ensure_schema(db.engine)
+            return {"ok": True}
+"""
+    pos = driver.index('        if cmd == "expire":')
+    (h / "free_local.py").write_text(driver[:pos] + startup + driver[pos:])
     source = (h / "qr_e2e.cjs").read_text()
     pos = source.index("(async () => {\n  boot =")
     source = source[:pos] + BROWSER + source[pos:]
@@ -189,6 +291,13 @@ def browser_fixture(h):
     source = (
         source[: source.index("    await teacherPreview();")]
         + """
+    result.restart = await restartCheck();
+    await call({cmd: 'flag', on: false});
+    const room = await draftChecks(true);
+    result.room = room.legacy;
+    result.student = (await draftChecks(false)).legacy;
+    result.classroom = room.classroom;
+    await call({cmd: 'flag', on: true});
     result.assigned=await freeCheck('w4_a');
     result.unassigned=await freeCheck('w4_b');
 """
@@ -247,7 +356,18 @@ def check(root, scratch):
     if run_web.returncode or "W4_BROWSER_OK:" not in run_web.stdout:
         raise RuntimeError("Browser check incomplete. Verify Playwright, Chromium and fixtures")
     data = json.JSONDecoder().raw_decode(run_web.stdout[run_web.stdout.index("{") :])[0]
-    failed = bool(api.returncode or client.returncode)
+    failed = browser_failures(data) or bool(api.returncode or client.returncode)
+    return int(failed)
+
+
+def browser_failures(data):
+    """Check each scenario even when the API or a previous browser check failed."""
+
+    def report(label, values, **expected):
+        print(label, " ".join(f"{key} {values[key]}" for key in expected))
+        return any(values[key] is not wanted for key, wanted in expected.items())
+
+    failed = False
     for key in ("assigned", "unassigned"):
         result = data[key]
         print(key, {k: v for k, v in result.items() if type(v) is bool})
@@ -258,7 +378,29 @@ def check(root, scratch):
             or not result.get("restored_new")
             or result.get("restored_old", False)
         )
-    return int(failed)
+    for key in ("room", "student"):
+        expected = {"preserved": True, "controls": True, "isolated": True}
+        if key == "student":
+            expected["own_restored"] = True
+        failed |= report(f"LEGACY {key}", data[key], **expected)
+    failed |= report(
+        "CLASSROOM",
+        data["classroom"],
+        notice=True,
+        false_success=False,
+        stored=False,
+        restored=False,
+    )
+    failed |= report(
+        "RESTART",
+        data["restart"],
+        neutral=True,
+        blamed_phone=False,
+        refused=True,
+        refreshed=True,
+        phone_cancel=True,
+    )
+    return failed
 
 
 def main(ref):
@@ -279,4 +421,9 @@ def main(ref):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1] if len(sys.argv) > 1 else "be92800"))
+    try:
+        raise SystemExit(main(sys.argv[1] if len(sys.argv) > 1 else "be92800"))
+    except (RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
+        detail = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
+        print("INCOMPLETE:", detail, file=sys.stderr)
+        raise SystemExit(2) from None
