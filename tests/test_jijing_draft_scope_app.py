@@ -4,6 +4,7 @@ W4.1-1: the page used to keep drafts under the part and an old name field (``gue
 default) and restored them before the task was checked, so a draft followed the browser to
 another task and to another student. The server now hands the page an opaque key for the
 confirmed owner, task (or free-practice round) and material version, or none at all.
+W4.2-5: drafts under the old keys stay in the browser untouched and are never restored.
 """
 
 import re
@@ -191,11 +192,14 @@ class JijingDraftScopeTest(unittest.TestCase):
             self.assertEqual(before, jijing_draft.scope(PART, b'{"version": 1}'))
             self.assertNotEqual(before, jijing_draft.scope(PART, b'{"version": 2}'))
 
-    def test_page_restores_only_after_the_task_check_and_drops_old_drafts(self):
+    def test_page_restores_only_after_the_task_check_and_leaves_old_drafts_alone(self):
         script = TEMPLATE.read_text(encoding="utf-8")
         self.assertFalse("listening_student" in script, "no draft key from a name field")
-        self.assertFalse("listening_jijing_answers_${part.id}_${" in script)
-        self.assertIn("listening_jijing_answers_", script)  # old drafts are removed on load
+        # W4.2-5: drafts saved under the old name-field keys prove no owner. The page must
+        # neither restore nor remove them (tests/test_jijing_page_drafts.js runs the page).
+        self.assertNotIn("listening_jijing_answers_", script)
+        self.assertNotIn("localStorage.key(", script)
+        self.assertNotIn("localStorage.clear(", script)
         init = script[script.index("practiceShellController = PracticeShell.init(") :]
         self.assertNotIn("restoreJijingDraft()", init.split("loadExistingJijingSubmission();")[0])
         loader = script[script.index("async function loadExistingJijingSubmission()") :]

@@ -594,17 +594,10 @@ audio.src = isSprintAsset(part.audio.local_path) ? part.audio.local_path : stati
 let practiceStartedAt = Date.now();
 // The server names the draft: one confirmed account, task or practice round, and material
 // version, as an opaque key. Without one (staff, classroom, anonymous) nothing is kept.
+// Drafts from before this key were stored under a name field that proves no owner. They
+// are neither read nor removed here: they stay as they are in this browser.
 const jijingDraftScope = {{ jijing_draft_scope|default(none)|tojson }};
 const jijingDraftKey = jijingDraftScope ? `listening_jijing_draft_v2_${jijingDraftScope}` : '';
-(() => {
-  // Old drafts were kept under a name field and cannot be tied to an account: drop them.
-  try {
-    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
-      const key = localStorage.key(index);
-      if (key && key.startsWith('listening_jijing_answers_')) localStorage.removeItem(key);
-    }
-  } catch (_error) { /* Blocked storage (private mode, strict webviews) must not stop practice. */ }
-})();
 let practiceShellController = null;
 let taskReadOnly = false;
 // A task link must be confirmed by the server before any answer or timing counts.

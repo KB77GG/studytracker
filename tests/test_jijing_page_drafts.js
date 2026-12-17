@@ -1,0 +1,241 @@
+// The jijing practice page script, run in a small simulated browser (node:vm).
+//
+// The page keeps unsubmitted answers in localStorage. These tests run the real inline
+// script of templates/listening/jijing_part.html with the real practice shell, a fake DOM
+// with text answer units, a fake fetch and a localStorage that survives a "reload".
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+
+const ROOT = path.resolve(__dirname, '..')
+const TEMPLATE = fs.readFileSync(path.join(ROOT, 'templates/listening/jijing_part.html'), 'utf8')
+const SHELL = fs.readFileSync(path.join(ROOT, 'static/js/practice_shell.js'), 'utf8')
+const PART = 'jijing_10_test_22_part_1_1663'
+const LEGACY = {
+  [`listening_jijing_answers_${PART}_guest`]: JSON.stringify({ 1: 'legacyguest' }),
+  [`listening_jijing_answers_${PART}_other`]: JSON.stringify({ 1: 'legacyother' }),
+  listening_jijing_answers_jijing_10_test_22_part_3_1665_other: JSON.stringify({ 21: 'legacythird' })
+}
+const CONTROLS = { [`listening_jijing_draft_v2_${'a'.repeat(32)}`]: '{"1":"control"}', qa_other: 'unchanged' }
+
+// The page's main inline script, with the server's values in place of the Jinja tags.
+function pageScript(values) {
+  const start = TEMPLATE.indexOf('<script>\nconst pageParams')
+  assert.ok(start > 0, 'main page script')
+  const body = TEMPLATE.slice(start + '<script>\n'.length, TEMPLATE.indexOf('</script>', start))
+  const known = {
+    part: JSON.stringify(values.part),
+    intensive: JSON.stringify({ status: 'page_content' }),
+    intensive_scope: JSON.stringify('anon'),
+    jijing_draft_scope: JSON.stringify(values.scope ?? null),
+    jijing_no_save_notice: JSON.stringify(values.notice ?? null),
+    url_for: '/static/x/',
+    'part.collection': ''
+  }
+  return body
+    .replace(/\{%[^%]*%\}/g, '')
+    .replace(/\{\{\s*([a-z_.]+)(?:(?!\}\}).)*\}\}/g, (tag, name) => {
+      assert.ok(name in known, `unhandled template value ${tag}`)
+      return known[name]
+    })
+}
+
+function storage(values, options = {}) {
+  const fail = () => { if (options.blocked) throw new Error('SecurityError') }
+  return {
+    values,
+    get length() { fail(); return values.size },
+    key: index => { fail(); return Array.from(values.keys())[index] ?? null },
+    getItem: key => { fail(); return values.has(key) ? values.get(key) : null },
+    setItem: (key, value) => { fail(); values.set(key, String(value)) },
+    removeItem: key => { fail(); values.delete(key) }
+  }
+}
+
+function element(extra = {}) {
+  const listeners = {}
+  const classes = new Set()
+  return {
+    dataset: {},
+    hidden: false,
+    disabled: false,
+    textContent: '',
+    innerHTML: '',
+    value: '',
+    style: {},
+    classList: {
+      add: name => classes.add(name),
+      remove: name => classes.delete(name),
+      toggle: (name, on) => ((on ?? !classes.has(name)) ? classes.add(name) : classes.delete(name)),
+      contains: name => classes.has(name)
+    },
+    attributes: {},
+    setAttribute(name, value) { this.attributes[name] = String(value) },
+    addEventListener: (name, callback) => { (listeners[name] ||= []).push(callback) },
+    fire(name, event = {}) { (listeners[name] || []).forEach(callback => callback({ target: this, preventDefault() {}, ...event })) },
+    append() {},
+    replaceChildren() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    matches: selector => selector.includes('input'),
+    closest: () => null,
+    showModal() {},
+    close() {},
+    ...extra
+  }
+}
+
+// One page load. `store` is the browser's localStorage contents, kept across loads.
+async function openPage({ store, scope = null, notice = null, url = `/listening/jijing/${PART}`, submission = null, task = null, blocked = false, submit = null }) {
+  const units = ['1', '2'].map(q => {
+    const unit = element({ dataset: { q, kind: 'text', answer: 'x', marks: '1' } })
+    return unit
+  })
+  const ids = {}
+  const byId = id => (ids[id] ||= element({ id }))
+  const status = element()
+  const retry = element()
+  const timers = new Map()
+  let timer = 0
+  const requests = []
+  const location = new URL(url, 'https://practice.test')
+  const document = {
+    body: element(),
+    documentElement: element(),
+    visibilityState: 'visible',
+    getElementById: byId,
+    querySelector: selector => selector.includes('save-status') ? status : selector.includes('save-retry') ? retry : null,
+    querySelectorAll: selector => selector === '.answer-unit' ? units : [],
+    addEventListener() {},
+    createElement: () => element()
+  }
+  const context = {
+    console,
+    URL,
+    URLSearchParams,
+    JSON,
+    Date,
+    Math,
+    Promise,
+    Object,
+    Array,
+    Number,
+    String,
+    Set,
+    Map,
+    Error,
+    document,
+    location: { pathname: location.pathname, search: location.search, hash: '', origin: location.origin, href: location.href, assign() {} },
+    history: { state: {}, replaceState() {}, pushState() {} },
+    localStorage: storage(store, { blocked }),
+    sessionStorage: storage(new Map()),
+    addEventListener() {},
+    setTimeout: callback => { timers.set(++timer, callback); return timer },
+    clearTimeout: id => timers.delete(id),
+    PracticeTable: { richText: value => String(value || ''), plainText: value => String(value || '') },
+    PracticeScoring: {
+      gradeAnswer: () => ({ status: 'incorrect', correct: false, awarded: 0, status_label: '错误' }),
+      limitSelection: () => true
+    },
+    ListeningIntensive: { mount: () => ({ activate() {}, deactivate() {}, flush() {} }) },
+    CSS: { escape: value => value },
+    fetch: async (target, options = {}) => {
+      requests.push({ target: String(target), options })
+      const reply = String(target).includes('/submit')
+        ? (submit || { ok: true, synced: true, result: { correct: 0, total: 2, accuracy: 0, results: [] } })
+        : { ok: true, submission, task }
+      return { ok: true, status: 200, json: async () => reply }
+    }
+  }
+  context.window = context
+  vm.createContext(context)
+  vm.runInContext(SHELL, context)
+  vm.runInContext(pageScript({ part: { id: PART, audio: { local_path: 'a.mp3' }, groups: [], content: [] }, scope, notice }), context)
+  await settle()
+  return {
+    context,
+    units,
+    status,
+    retry,
+    requests,
+    body: document.body,
+    async type(value, index = 0) {
+      units[index].value = value
+      units[index].fire('input')
+      await settle()
+    },
+    async flushTimers() {
+      for (const [id, callback] of Array.from(timers)) {
+        timers.delete(id)
+        callback()
+      }
+      await settle()
+    }
+  }
+}
+
+const settle = () => new Promise(resolve => setImmediate(resolve))
+const STUDENT = 'b'.repeat(32)
+const intact = (store, entries) => Object.entries(entries).every(([key, value]) => store.get(key) === value)
+const shown = page => page.units.map(unit => unit.value).join(' ')
+
+for (const [label, setup] of [
+  ['a classroom room (no draft)', { scope: null, notice: '课堂模式不保存进度' }],
+  ['a signed-in student', { scope: STUDENT }]
+]) {
+  test(`legacy drafts are left untouched and never shown: ${label}`, async () => {
+    const store = new Map(Object.entries({ ...LEGACY, ...CONTROLS }))
+    const first = await openPage({ store, ...setup })
+    assert.ok(intact(store, LEGACY) && intact(store, CONTROLS), 'opening the page keeps old entries')
+    assert.doesNotMatch(shown(first), /legacy/)
+    await first.type('probe')
+    await first.flushTimers()
+    assert.ok(intact(store, LEGACY) && intact(store, CONTROLS), 'typing keeps old entries')
+    const again = await openPage({ store, ...setup })
+    assert.ok(intact(store, LEGACY) && intact(store, CONTROLS), 'a reload keeps old entries')
+    assert.doesNotMatch(shown(again), /legacy/)
+    // The student's own new draft still comes back; the room keeps nothing.
+    assert.equal(again.units[0].value, setup.scope ? 'probe' : '')
+  })
+}
+
+test('a draft follows neither another account nor another part, and a task link keeps its own', async () => {
+  const store = new Map(Object.entries(LEGACY))
+  const a = await openPage({ store, scope: STUDENT })
+  await a.type('from a')
+  for (const other of ['c'.repeat(32), 'd'.repeat(32)]) {  // student B; or A on another part
+    const page = await openPage({ store, scope: other })
+    assert.equal(shown(page).trim(), '')
+  }
+  // A checked task link (also without a login cookie) resumes its own draft after the check.
+  const link = { scope: 'e'.repeat(32), url: `/listening/jijing/${PART}?task_id=7&token=t`, task: { id: 7, status: 'pending' } }
+  const first = await openPage({ store, ...link })
+  assert.equal(shown(first).trim(), '')
+  await first.type('task answer')
+  assert.equal((await openPage({ store, ...link })).units[0].value, 'task answer')
+  assert.equal((await openPage({ store, scope: STUDENT })).units[0].value, 'from a')
+  assert.ok(intact(store, LEGACY))
+})
+
+test('submitting clears only this round and leaves every other entry', async () => {
+  const store = new Map(Object.entries({ ...LEGACY, ...CONTROLS }))
+  const page = await openPage({ store, scope: STUDENT })
+  await page.type('answer')
+  assert.ok(Array.from(store.values()).some(value => value.includes('answer')))
+  page.context.document.getElementById('submitBtn').fire('click')
+  await settle()
+  await settle()
+  assert.ok(page.requests.some(request => request.target.endsWith('/submit')))
+  assert.ok(!Array.from(store.values()).some(value => value.includes('answer')), 'this round is cleared')
+  assert.ok(intact(store, LEGACY) && intact(store, CONTROLS))
+})
+
+test('a page in a browser with blocked storage still opens and answers', async () => {
+  const page = await openPage({ store: new Map(Object.entries(LEGACY)), scope: STUDENT, blocked: true })
+  await page.type('works')
+  assert.equal(page.units[0].value, 'works')
+})
+
+module.exports = { openPage, STUDENT, PART }
