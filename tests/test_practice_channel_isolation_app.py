@@ -12,8 +12,10 @@ sees on the ordinary website or in the published mini program. These tests pin t
   outside a list, requests without the desktop marker, and every mini program response
   keep their production-default shape whatever W5 flags, future desktop keys or spoofed
   desktop headers are present.
-* ``DesktopChannelSpecTest`` holds the D1 acceptance rules for the desktop channel. It is
-  skipped, with that reason, until ``services/practice_channel.py`` exists.
+* ``DesktopChannelSpecTest`` holds the D1 acceptance rules for the desktop channel, one
+  group per capability (entry, eligibility, pause, min_version, qr, dual_list). Each group is
+  skipped until ``services/practice_channel.CAPABILITIES`` declares it, so D1 enables them
+  one by one; ``DesktopCapabilityGateTest`` runs now and checks the declarations.
 
 Synthetic users only; run through docs/reviews/practice-web-batch1-20261126/run_tests.py.
 """
@@ -21,6 +23,7 @@ Synthetic users only; run through docs/reviews/practice-web-batch1-20261126/run_
 from __future__ import annotations
 
 import hashlib
+import importlib
 import importlib.util
 import json
 import re
@@ -185,6 +188,7 @@ class _AppCase(unittest.TestCase):
             db.session.add(teacher)
             db.session.flush()
             self.user_ids.append(teacher.id)
+            self.ids["teacher"] = teacher.id
             for key in ("plain", "w5", "desktop", "both"):
                 user = User(
                     username=f"chan_{key}_{suffix}",
@@ -342,13 +346,91 @@ class ChannelInvarianceTest(_AppCase):
         self.assertEqual(self.web("w5", "desktop_keys"), after, "desktop keys altered the W5 PWA")
 
 
-@unittest.skipUnless(
-    importlib.util.find_spec("services.practice_channel"),
-    "D1 acceptance: services/practice_channel.py not built yet (D0 writes the rules only)",
-)
-class DesktopChannelSpecTest(_AppCase):
-    """D1 must make these pass without touching ChannelInvarianceTest."""
+# ---------------------------------------------------------------------------- D1 spec
+#
+# D1 enables the desktop channel one capability at a time. services/practice_channel.py
+# declares what it implements in CAPABILITIES; each declared capability un-skips exactly its
+# own spec tests below, and DesktopCapabilityGateTest (always running) refuses a declaration
+# whose prerequisites are missing, an unknown name, or desktop keys read anywhere in the
+# product before the module exists. Order and rules: d0/CHANNEL_ISOLATION.md sections 2-6.
+CAPABILITY_ORDER = ("entry", "eligibility", "pause", "min_version", "qr", "dual_list")
+CAPABILITY_NEEDS = {
+    "entry": (),
+    "eligibility": ("entry",),
+    "pause": ("eligibility",),
+    "min_version": ("entry",),
+    "qr": ("eligibility", "pause"),
+    "dual_list": ("eligibility",),
+}
+DESKTOP_ENTRY = "/practice/desktop/"
+OLD_CLIENT = {**DESKTOP_MARKERS, "X-StudyTracker-Client": "desktop/0.0.9"}
 
+
+def declared_capabilities() -> frozenset:
+    if importlib.util.find_spec("services.practice_channel") is None:
+        return frozenset()
+    module = importlib.import_module("services.practice_channel")
+    return frozenset(getattr(module, "CAPABILITIES", ()))
+
+
+def requires(name):
+    return unittest.skipUnless(
+        name in declared_capabilities(),
+        f"D1 capability {name!r} not declared in services.practice_channel.CAPABILITIES",
+    )
+
+
+class DesktopCapabilityGateTest(unittest.TestCase):
+    """Runs now and in every D1 step: capabilities are declared in order, never implicitly."""
+
+    def test_declared_capabilities_are_known_and_have_their_prerequisites(self):
+        declared = declared_capabilities()
+        self.assertLessEqual(declared, set(CAPABILITY_ORDER), "unknown capability")
+        for name in declared:
+            for need in CAPABILITY_NEEDS[name]:
+                self.assertIn(need, declared, f"{name} needs {need}")
+
+    def test_desktop_keys_are_read_only_by_the_channel_module(self):
+        readers = []
+        for path in [ROOT / "app.py", *sorted((ROOT / "api").glob("*.py")), *sorted((ROOT / "services").glob("*.py"))]:
+            if path.name == "practice_channel.py":
+                continue
+            if "PRACTICE_DESKTOP_" in path.read_text(encoding="utf-8"):
+                readers.append(str(path.relative_to(ROOT)))
+        self.assertEqual(readers, [], "desktop keys must be read through services.practice_channel")
+
+
+class DesktopChannelSpecTest(_AppCase):
+    """D1 acceptance rules, enabled per capability. ChannelInvarianceTest must keep passing."""
+
+    def signed_in(self, key):
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"] = str(self.ids[key])
+            session["_fresh"] = True
+        return client
+
+    # -- entry: recognising the desktop client before sign-in ----------------------------
+    @requires("entry")
+    def test_entry_is_recognised_before_sign_in_without_granting_anything(self):
+        with patch.dict(self.app.config, self.config("desktop_only")):
+            anonymous = self.app.test_client()
+            page = anonymous.get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS)
+            self.assertEqual(page.status_code, 200)
+            self.assertIn("no-store", page.headers.get("Cache-Control", ""))
+            html = page.get_data(as_text=True)
+            self.assertIn('action="/login"', html)  # account sign-in kept
+            self.assertIn("qr", html.lower())  # QR sign-in kept
+            self.assertNotIn("/parent", html)  # client is for students only
+            # The marker alone opens no data and no desk API.
+            self.assertIn(anonymous.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, (401, 403))
+            # A browser without the marker is sent to the ordinary site, not to a desktop page.
+            self.assertIn(anonymous.get(DESKTOP_ENTRY).status_code, (302, 404))
+        with patch.dict(self.app.config, self.config("off")):
+            self.assertEqual(self.app.test_client().get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS).status_code, 404)
+
+    # -- eligibility: the account decides, after sign-in --------------------------------
+    @requires("eligibility")
     def test_desk_api_needs_both_desktop_marker_and_desktop_list(self):
         with patch.dict(self.app.config, self.config("desktop_only")):
             for key, markers, expected in (
@@ -356,24 +438,157 @@ class DesktopChannelSpecTest(_AppCase):
                 ("desktop", None, 403),
                 ("plain", DESKTOP_MARKERS, 403),
             ):
-                client = self.app.test_client()
-                with client.session_transaction() as session:
-                    session["_user_id"] = str(self.ids[key])
                 with self.subTest(student=key, markers=bool(markers)):
+                    client = self.signed_in(key)
                     self.assertEqual(client.get("/api/practice/library", headers=markers or {}).status_code, expected)
 
+    @requires("eligibility")
+    def test_unlisted_student_gets_a_closed_page_with_sign_out_and_no_data(self):
+        with patch.dict(self.app.config, self.config("desktop_only")):
+            response = self.signed_in("plain").get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS)
+            self.assertEqual(response.status_code, 403)
+            html = response.get_data(as_text=True)
+            self.assertIn("/logout", html)
+            self.assertNotIn("/api/practice/library", html)
+
+    @requires("eligibility")
+    def test_only_listed_students_pass_and_the_list_is_read_on_every_request(self):
+        """CHANNEL_ISOLATION.md section 4: staff never pass (even when listed), a malformed list
+        is empty, and removal from the list applies on the next request, not at session expiry."""
+        listed = self.config("desktop_only")
+        teacher_listed = {**listed, "PRACTICE_DESKTOP_USER_IDS": f"{listed['PRACTICE_DESKTOP_USER_IDS']},{self.ids['teacher']}"}
+        with patch.dict(self.app.config, teacher_listed):
+            teacher = self.signed_in("teacher")
+            self.assertEqual(teacher.get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS).status_code, 403)
+            api = teacher.get("/api/practice/library", headers=DESKTOP_MARKERS)
+            self.assertEqual(api.status_code, 403)
+            self.assertEqual((api.get_json(silent=True) or {}).get("error"), "desktop_students_only")
+        client = self.signed_in("desktop")
+        with patch.dict(self.app.config, listed):
+            self.assertEqual(client.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, 200)
+        for user_ids in ("", f"{self.ids['desktop']};x", "not-a-number"):
+            with self.subTest(user_ids=user_ids), patch.dict(
+                self.app.config, {**listed, "PRACTICE_DESKTOP_USER_IDS": user_ids}
+            ):
+                api = client.get("/api/practice/library", headers=DESKTOP_MARKERS)
+                self.assertEqual(api.status_code, 403)  # same session, next request: closed
+                self.assertEqual((api.get_json(silent=True) or {}).get("error"), "desktop_not_enabled")
+
+    # -- pause: admissions stop, the website and mini program do not --------------------
+    @requires("pause")
     def test_admission_pause_closes_desktop_channel_only(self):
         config = {**self.config("desktop_only"), "PRACTICE_DESKTOP_ADMISSION_PAUSED": True}
         with patch.dict(self.app.config, config):
-            client = self.app.test_client()
-            with client.session_transaction() as session:
-                session["_user_id"] = str(self.ids["desktop"])
+            client = self.signed_in("desktop")
             self.assertEqual(client.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, 403)
+            entry = self.app.test_client().get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS)
+            self.assertEqual(entry.status_code, 503)  # paused notice before sign-in, no QR start
         self.assertEqual(self.web("desktop", "off"), self.web("desktop", "desktop_only"))
+        self.assertEqual(self.mini("desktop", "off")[0], self.mini("desktop", "desktop_only")[0])
 
+    # -- min_version: an old client is told to update, nothing else changes -------------
+    @requires("min_version")
+    def test_client_below_minimum_version_gets_upgrade_answer_only(self):
+        config = {**self.config("desktop_only"), "PRACTICE_DESKTOP_MIN_VERSION": "0.1.0"}
+        with patch.dict(self.app.config, config):
+            self.assertEqual(self.app.test_client().get(DESKTOP_ENTRY, headers=OLD_CLIENT).status_code, 426)
+            client = self.signed_in("desktop")
+            api = client.get("/api/practice/library", headers=OLD_CLIENT)
+            self.assertEqual(api.status_code, 426)
+            self.assertEqual((api.get_json(silent=True) or {}).get("error"), "client_upgrade_required")
+            self.assertEqual(client.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, 200)
+            garbled = {**DESKTOP_MARKERS, "X-StudyTracker-Client": "desktop/not-a-version"}
+            self.assertEqual(client.get("/api/practice/library", headers=garbled).status_code, 426)
+            # Submissions never depend on the channel: an in-flight answer from an old client
+            # is not refused by the version gate (the ordinary submit rules apply).
+            self.assertNotEqual(
+                client.post(f"/api/reading/test/{'ielts10_test1_reading'}/submit", headers=OLD_CLIENT, json={}).status_code,
+                426,
+            )
+
+    # -- qr: the QR sign-in is tied to the channel that started it ----------------------
+    @requires("qr")
     def test_mini_program_capability_is_any_channel(self):
         _, capability = self.mini("desktop", "desktop_only")
         self.assertIs(capability, True)
+
+    @requires("qr")
+    def test_qr_started_on_desktop_needs_a_desktop_listed_phone_and_the_same_channel(self):
+        """W4 QR flow (create -> phone scan/confirm -> consume) with a channel recorded on the
+        request row: the phone must be on the desktop list, and only the desktop client that
+        started it (same cookie jar AND desktop marker) may consume it."""
+        import secrets
+
+        import services.practice_qr_login as qr
+
+        origin = {"Origin": "http://localhost"}
+
+        def browser(markers):
+            # The desktop entry page offers the QR option itself (section 3) and issues its token.
+            client = self.app.test_client()
+            self.assertEqual(client.get(DESKTOP_ENTRY, headers=markers).status_code, 200)
+            with client.session_transaction() as session:
+                client.csrf = session.get(qr.CSRF_KEY)
+            return client
+
+        def browser_post(client, path, body, markers):
+            return client.post(
+                "/api/practice/qr-login" + path,
+                json=body,
+                headers={"X-CSRF-Token": client.csrf or "", **origin, **markers},
+            )
+
+        def phone_post(key, action, code):
+            return self.app.test_client().post(
+                f"/api/practice/qr-login/{action}", json={"code": code}, headers=self.bearer(key)
+            )
+
+        with patch.dict(self.app.config, self.config("desktop_only")):
+            desktop = browser(DESKTOP_MARKERS)
+            nonce = secrets.token_urlsafe(24)
+            with patch("services.practice_qr_login._new_nonce", return_value=nonce):
+                created = browser_post(desktop, "/create", {"next": "https://outside.invalid/x"}, DESKTOP_MARKERS)
+            self.assertEqual(created.status_code, 200, created.get_data(as_text=True)[:200])
+            code, ticket = qr.PREFIX + nonce, created.get_json()["ticket"]
+            refused = phone_post("plain", "scan", code)
+            self.assertEqual((refused.get_json(silent=True) or {}).get("error"), "desktop_not_enabled")
+            self.assertEqual(phone_post("desktop", "scan", code).status_code, 200)
+            self.assertEqual(phone_post("desktop", "confirm", code).status_code, 200)
+            # Same cookie jar without the desktop marker: refused, nothing signed in.
+            mismatch = browser_post(desktop, "/consume", {"ticket": ticket}, {})
+            self.assertEqual(mismatch.status_code, 409)
+            self.assertEqual((mismatch.get_json(silent=True) or {}).get("error"), "channel_mismatch")
+            done = browser_post(desktop, "/consume", {"ticket": ticket}, DESKTOP_MARKERS)
+            self.assertEqual(done.status_code, 200)
+            # The landing page is fixed: an outside "next" is never followed (section 3).
+            self.assertEqual(done.get_json().get("redirect"), DESKTOP_ENTRY)
+
+        # Pausing voids a desktop QR request that is not confirmed yet (section 5).
+        with patch.dict(self.app.config, self.config("desktop_only")):
+            desktop = browser(DESKTOP_MARKERS)
+            nonce = secrets.token_urlsafe(24)
+            with patch("services.practice_qr_login._new_nonce", return_value=nonce):
+                self.assertEqual(browser_post(desktop, "/create", {"next": "/"}, DESKTOP_MARKERS).status_code, 200)
+        paused = {**self.config("desktop_only"), "PRACTICE_DESKTOP_ADMISSION_PAUSED": True}
+        with patch.dict(self.app.config, paused):
+            scan = phone_post("desktop", "scan", qr.PREFIX + nonce)
+            self.assertNotEqual(scan.status_code, 200)
+            self.assertEqual((scan.get_json(silent=True) or {}).get("error"), "desktop_paused")
+
+    # -- dual_list: each list keeps its own surface ------------------------------------
+    @requires("dual_list")
+    def test_each_list_keeps_its_own_surface(self):
+        with patch.dict(self.app.config, self.config("desktop_keys")):
+            both = self.signed_in("both")
+            self.assertEqual(both.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, 200)
+            self.assertEqual(both.get("/practice/app/manifest.webmanifest", headers=DESKTOP_MARKERS).status_code, 404)
+            only_desktop = self.signed_in("desktop")
+            self.assertEqual(only_desktop.get("/practice/app/manifest.webmanifest").status_code, 404)
+            self.assertEqual(only_desktop.get("/api/practice/library").status_code, 403)
+            only_w5 = self.signed_in("w5")
+            self.assertEqual(only_w5.get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS).status_code, 403)
+            self.assertEqual(only_w5.get("/api/practice/library").status_code, 200)
+        self.assertEqual(self.web("both", "w5_on"), self.web("both", "desktop_keys"))
 
 
 if __name__ == "__main__":

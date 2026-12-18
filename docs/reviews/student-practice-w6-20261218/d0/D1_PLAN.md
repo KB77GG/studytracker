@@ -97,15 +97,15 @@ studytracker-desktop/
 ## 7. 首批代码改动清单（D1；每项单独提交、可单独回退）
 
 服务端（本仓库，全部默认关闭；关闭时 `run_d0.sh` 必须全绿）：
-0. **先修 C1**（D0 发现的兼容问题）：
-   - `practice_attempt_reporting` 中 `wrong_count` 恢复主线语义，另外新增 `answered_wrong_count` 和 `blank_count`；
+0. **先修 C1**（D0 发现的兼容问题）：方案、预演证据和验收清单见 `C1_FIX_PROPOSAL.md`（D0.1）。**单独提交，经 Codex 验收后才能进行后面各项。**
+   - `practice_attempt_reporting` 中 `wrong_count` 和 `wrong_details` 恢复主线语义（含未答），另外新增 `answered_wrong_count`、`blank_count`、`blank_details`；
    - `tasks.html` 改读新字段；
-   - 改完后 compat 退出码变为 0，同步修改 `run_d0.sh` 的期望值。
-1. `services/practice_channel.py` 与 `PRACTICE_DESKTOP_*` 配置；`DesktopChannelSpecTest` 开始运行。
+   - 改完后 compat 退出码变为 0，`tests/test_practice_c1_legacy_contract_app.py` 去掉 4 个 `expectedFailure`，同步修改 `run_d0.sh` 的期望值。
+1. `services/practice_channel.py` 与 `PRACTICE_DESKTOP_*` 配置。`DesktopChannelSpecTest` **按能力逐项启用**（`CAPABILITIES`，顺序 entry → eligibility → pause → min_version → qr → dual_list，见 `CHANNEL_ISOLATION.md` 第 10 节），每声明一项能力单独提交。
 2. `api/study_desk.participant` 和 `api/practice_install.eligible` 接入渠道；更新普查清单。
 3. `api/practice_desktop.py`：`/practice/desktop/`、`/practice/desktop/version`、健康检查；模板注入 `home`，替换写死的 `/practice/app/` 和 `/practice`（desk.js、desk.html、login.html、practice_account.js、practice_install.js）。
 4. 桌面渠道下隐藏托福入口和安装入口。
-5. 扫码请求行加 `channel` 列（只增），资格按渠道判定，小程序能力字段改为“任一渠道”。
+5. 扫码请求行加 `channel` 列（只增），资格按渠道判定，小程序能力字段改为“任一渠道”（对应能力 `qr`，`CHANNEL_ISOLATION.md` 第 7 节）。
 
 桌面仓库：
 1. Forge + TypeScript 脚手架，加 `identity.ts` 与 `identity.spec.ts`（§2）。

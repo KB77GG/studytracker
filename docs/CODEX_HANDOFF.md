@@ -1,8 +1,30 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-18 — W6 D0.1（Claude 云端会话，已提交推送，待 Codex 验收）
+
+- **基线**：`claude/w6-d0-preparation@70ee921`（D0 已推送，Codex 已复验）。D0.1 经负责人授权，作为 `70ee921` 之后的一个提交推送到同一分支（用 `git log -1 origin/claude/w6-d0-preparation` 核对）。先读 [D0.1 报告](reviews/student-practice-w6-20261218/d0/D0_1_REPORT.md)。
+- **范围**：只改了测试、隔离环境、CI 和设计文档。没有改产品业务逻辑，没有启动 Electron 工程，没有合并 main，没有部署，没有上传小程序，没有接触生产环境、真实数据或密钥。
+- **一键复跑**：`PRACTICE_PYTHON=<py3.13> bash docs/reviews/student-practice-w6-20261218/d0/run_d0.sh <仓库外目录>`，期望最后一行为 `W6_D0_ALL_PASS`。在干净克隆（`70ee921` 加上全部 20 个改动文件）中的结果：
+  - 41 项 PASS、0 项 FAIL，用时 4 分 21 秒；
+  - 运行前后：0 个新增空目录，0 个被忽略文件，仓库全量快照一致；
+  - 主线对比：249 个场景，92 个相同，157 个经精确规则解释，0 个意外；数据库 157 个键；
+  - 已知问题恰好是 5 项 C1，compat 退出码为 2。
+- **反例**：网页交卷 500、小程序今日任务删除 `tasks`、教师总题数 +1、阅读提交数 +1，四项均返回 1；在同一次运行里，4 个 C1 用例都有 `C1_PRESENT`。
+- **C1**：
+  - 新增 `tests/test_practice_c1_legacy_contract_app.py`（13 项，4 项为 expectedFailure）；
+  - 修复方案见 `d0/C1_FIX_PROPOSAL.md`；预演后 4 项变为意外通过，compat 退出码为 0；
+  - 业务修复须**单独授权并经 Codex 验收**。
+- **渠道隔离**：`CHANNEL_ISOLATION.md` 第 2–10 节已修订。D1 测试按 `services.practice_channel.CAPABILITIES` 逐项启用（entry → eligibility → pause → min_version → qr → dual_list），目前 9 项跳过。
+- **剩余风险**：
+  - 没有在真机 Mac 上运行过；
+  - `api/tts.py`、`api/azure_tts.py` 在 import 时创建 `static/*tts_cache`；
+  - `api/tts.py` 中有硬编码的讯飞凭据，`config.py` 中有微信密钥后备值，建议负责人轮换；
+  - 已发布小程序版本和家长端真机表现未核实。
+- **下一步**：Codex 拉取本分支，在 Mac 上复跑并验收 → 再决定 C1 业务修复和 D1。
+
 ## 2026-12-18 — W6 D0 准备（Claude 云端会话，待 Codex 独立验收）
 
-- **分支**：本地 `claude/w6-d0-preparation`，从 `codex/student-practice-w6-plan-20261218@99a999bc` 开出。**尚未提交、未推送**：容器是临时的，推送前其他电脑看不到。先读 [D0 验收报告](reviews/student-practice-w6-20261218/d0/D0_REPORT.md)。
+- **分支**：`claude/w6-d0-preparation`，从 `codex/student-practice-w6-plan-20261218@99a999bc` 开出。已作为 `70ee921` 提交并推送（D0.1 见上一条）。先读 [D0 验收报告](reviews/student-practice-w6-20261218/d0/D0_REPORT.md)。
 - **范围**：
   - 只做 D0，没有修改业务逻辑；
   - 只新增 3 个测试模块、给 CI 加 1 个步骤，以及 `docs/reviews/student-practice-w6-20261218/d0/` 下的脚本和文档：盘点、渠道隔离设计、D1 施工方案、隔离环境、主线对照、变异测试、证据。

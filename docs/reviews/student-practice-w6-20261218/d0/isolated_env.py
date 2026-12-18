@@ -24,9 +24,10 @@ What it does, every run:
   Both are counted.
 * Serves on 127.0.0.1 only (``serve``/``selfcheck``) or runs an in-process probe (``probe``).
 * After the child exits it checks and prints a residue report: temporary directory removed,
-  port closed, child gone, no non-loopback attempt, and the repository's HEAD, ``git status``
-  (ignored files included) and the ignored ``app.db`` / ``.env`` byte-for-byte unchanged.
-  Any residue makes the run exit non-zero.
+  port closed, no child left (``ps``, portable to macOS, plus the run's own child handles),
+  no non-loopback attempt, and the checkout unchanged path by path (``checkout_guard``: every
+  file and directory, empty ones included, with size and mtime; HEAD, status, stash; the
+  ignored ``app.db`` / ``.env`` content-hashed). Any residue makes the run exit non-zero.
 
 Synthetic passwords are random per run and printed only to the terminal of ``serve``; never
 copy them into a report. Nothing here reads a real account, key, database or domain.
@@ -46,7 +47,6 @@ import signal
 import socket
 import subprocess
 import sys
-import tarfile
 import tempfile
 import threading
 import types
@@ -58,92 +58,29 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(HERE))
+import checkout_guard  # noqa: E402
+
 LOOPBACK = {"127.0.0.1", "::1", "localhost", "0.0.0.0"}
 PAPERS = {"listening": "ielts10_test1", "reading": "ielts10_test1_reading"}
 JIJING_PART = "jijing_10_test_22_part_1_1663"
 STUDENTS = ("plain", "w5", "desktop", "both")
+C1_READING_CASES = ("blank", "mixed", "correct", "wrong", "redo")
+C1_LISTENING_CASES = ("mixed",)
 
 
 # --------------------------------------------------------------------------- supervisor
 
 
 def repo_state() -> dict:
-    """What must be identical before and after a run."""
-
-    def git(*args):
-        return subprocess.run(
-            ["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True
-        ).stdout
-
-    state = {
-        "head": git("rev-parse", "HEAD").strip(),
-        "status": git("status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching"),
-        "stash": git("stash", "list"),
-    }
-    for name in ("app.db", ".env", "instance"):
-        path = ROOT / name
-        if path.is_file():
-            data = path.read_bytes()
-            stat = path.stat()
-            state[name] = {
-                "sha256": hashlib.sha256(data).hexdigest(),
-                "size": stat.st_size,
-                "mtime_ns": stat.st_mtime_ns,
-            }
-        elif path.is_dir():
-            state[name] = sorted(
-                (str(p.relative_to(ROOT)), p.stat().st_size, p.stat().st_mtime_ns)
-                for p in path.rglob("*")
-                if p.is_file()
-            )
-        else:
-            state[name] = None
-    return state
+    """What must be identical before and after a run: every path of the checkout (empty
+    directories, ignored files and mtimes included, ``.git`` excluded), plus HEAD, status,
+    stash and worktrees. ``app.db`` / ``.env`` / ``instance`` are content-hashed."""
+    return checkout_guard.checkout_state(ROOT, hash_files=False)
 
 
 def export_tree(dest: Path, ref: str | None, worktree: bool) -> str:
-    dest.mkdir(parents=True)
-    if worktree:
-        listed = subprocess.run(
-            ["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-            capture_output=True,
-            check=True,
-        ).stdout.split(b"\0")
-        for raw in filter(None, listed):
-            rel = raw.decode()
-            source = ROOT / rel
-            if not source.is_file():
-                continue  # deleted in the working tree
-            target = dest / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
-        label = "worktree@" + subprocess.run(
-            ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    else:
-        archive = dest.parent / "snapshot.tar"
-        with archive.open("wb") as handle:
-            subprocess.run(
-                ["git", "-C", str(ROOT), "archive", "--format=tar", ref], stdout=handle, check=True
-            )
-        with tarfile.open(archive) as bundle:
-            bundle.extractall(dest, filter="data")
-        archive.unlink()
-        label = subprocess.run(
-            ["git", "-C", str(ROOT), "rev-parse", "--short", ref],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    forbidden = [str(p.relative_to(dest)) for p in dest.rglob("*") if p.name == ".env"]
-    forbidden += [str(p.relative_to(dest)) for p in dest.rglob("*.db")]
-    forbidden += [str(p.relative_to(dest)) for p in dest.rglob("*.sqlite*")]
-    if forbidden:
-        raise SystemExit(f"refusing snapshot with private files: {forbidden}")
-    return label
+    return checkout_guard.export_tree(ROOT, dest, ref, worktree)
 
 
 def free_port() -> int:
@@ -158,18 +95,10 @@ def port_open(port: int) -> bool:
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
-def leftover_processes(marker: str) -> list[int]:
-    found = []
-    for entry in Path("/proc").iterdir():
-        if not entry.name.isdigit() or int(entry.name) == os.getpid():
-            continue
-        try:
-            cmdline = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="ignore")
-        except OSError:
-            continue
-        if marker in cmdline:
-            found.append(int(entry.name))
-    return found
+def leftover_processes(marker: str, children=()) -> list[int]:
+    """Portable (Linux/macOS): ``ps`` lookup by marker plus the children this run started."""
+    alive = [child.pid for child in children if child.poll() is None]
+    return sorted(set(alive) | set(checkout_guard.processes_matching(marker)))
 
 
 class Environment:
@@ -187,13 +116,15 @@ class Environment:
         self.secret = secret or secrets.token_urlsafe(32)
         self.reports: list[dict] = []
         self.ports: list[int] = []
+        self.children: list[subprocess.Popen] = []
+        self.mutation: str | None = None
 
     def child_env(self) -> dict:
         return {
             "PATH": "/usr/bin:/bin",
             "HOME": str(self.root / "home"),
             "TMPDIR": str(self.root / "tmp"),
-            "LANG": "C.UTF-8",
+            "PYTHONUTF8": "1",
             "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONHASHSEED": "0",
             "EXAM_SPRINT_STATE_DIR": str(self.data / "exam_sprint"),
@@ -216,10 +147,12 @@ class Environment:
         ]
         for flag in self.flags:
             args += ["--flag", flag]
+        if self.mutation and mode == "probe":
+            args += ["--mutation", self.mutation]
         if port:
             args += ["--port", str(port)]
             self.ports.append(port)
-        return subprocess.Popen(
+        child = subprocess.Popen(
             [*args, *extra],
             cwd=str(self.tree),
             env=self.child_env(),
@@ -227,6 +160,8 @@ class Environment:
             stderr=subprocess.PIPE,
             text=True,
         )
+        self.children.append(child)
+        return child
 
     def run(self, mode: str, *extra: str, db: Path | None = None, timeout=600) -> dict:
         child = self.spawn(mode, *extra, db=db)
@@ -252,13 +187,13 @@ class Environment:
         if not self.keep:
             shutil.rmtree(self.root, ignore_errors=False)
         after = repo_state()
-        changed = sorted(k for k in self.before if self.before[k] != after.get(k))
+        changed = checkout_guard.compare_states(self.before, after)
         outbound = sum(len(r.get("blocked", [])) for r in self.reports)
         residue = {
             "snapshot": self.label,
             "temp_root_removed": self.keep or not self.root.exists(),
             "ports_closed": all(not port_open(p) for p in self.ports),
-            "leftover_processes": leftover_processes(marker),
+            "leftover_processes": leftover_processes(marker, self.children),
             "repo_state_changed": changed,
             "non_loopback_attempts": outbound,
             "wechat_mock_calls": sum(r.get("wechat_mock_calls", 0) for r in self.reports),
@@ -404,6 +339,7 @@ def seed(app, values) -> dict:
         DictationBook,
         DictationWord,
         MockExam,
+        ParentStudentLink,
         ScoreRecord,
         StudentProfile,
         Task,
@@ -531,6 +467,59 @@ def seed(app, values) -> dict:
                     recorded_by=teacher.id,
                 )
             )
+        # C1 matrix: one student, a linked parent and one legacy-shaped task per case, used by
+        # compat_probe.Probe.c1_matrix (published teacher / parent mini program contract).
+        c1 = user("c1", User.ROLE_STUDENT, "synthetic-openid-c1")
+        c1_profile = StudentProfile(full_name="W6合成学生c1", user_id=c1.id, primary_teacher_id=teacher.id)
+        db.session.add(c1_profile)
+        parent = user("parent", User.ROLE_PARENT, "synthetic-openid-parent")
+        db.session.add(
+            ParentStudentLink(parent_id=parent.id, student_name=c1_profile.full_name, relation="母亲", is_active=True)
+        )
+        db.session.flush()
+        manifest["users"]["c1"] = {
+            "id": c1.id,
+            "username": c1.username,
+            "profile": c1_profile.id,
+            "name": c1_profile.full_name,
+        }
+        manifest["users"]["parent"] = {"id": parent.id, "username": parent.username}
+        c1_tasks = {}
+        for case in C1_READING_CASES:
+            row = Task(
+                student_name=c1_profile.full_name,
+                date=today,
+                status="pending",
+                created_by=teacher.id,
+                planned_minutes=30,
+                category="雅思-阅读-整套",
+                detail=f"W6合成C1阅读{case}",
+                reading_test_id=PAPERS["reading"],
+                reading_passage_number=2,
+                reading_access_token=secrets.token_urlsafe(16),
+                grading_mode="reading_test",
+            )
+            db.session.add(row)
+            db.session.flush()
+            c1_tasks[case] = {"id": row.id, "reading_access_token": row.reading_access_token}
+        for case in C1_LISTENING_CASES:
+            row = Task(
+                student_name=c1_profile.full_name,
+                date=today,
+                status="pending",
+                created_by=teacher.id,
+                planned_minutes=30,
+                category="雅思-听力-整套",
+                detail=f"W6合成C1听力{case}",
+                listening_resource_type="cambridge_test",
+                listening_exercise_id=PAPERS["listening"],
+                listening_access_token=secrets.token_urlsafe(16),
+                question_ids=json.dumps({"listening_section_number": 2}),
+            )
+            db.session.add(row)
+            db.session.flush()
+            c1_tasks[f"listening_{case}"] = {"id": row.id, "listening_access_token": row.listening_access_token}
+        manifest["tasks"]["c1"] = c1_tasks
         exam = MockExam(
             name="W6合成模考",
             listening_test_id=PAPERS["listening"],
@@ -545,6 +534,7 @@ def seed(app, values) -> dict:
         db.session.add(exam)
         db.session.flush()
         manifest["mock_exam"] = {"id": exam.id, "pincode": exam.pincode}
+        manifest["date"] = today
         manifest["classroom_passcode"] = values["CLASSROOM_PASSCODE"]
         manifest["vocabulary_book"] = book.id
         db.session.commit()
@@ -588,12 +578,20 @@ def child_main(argv):
     parser.add_argument("--out", type=Path)
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--show-credentials", action="store_true")
+    parser.add_argument("--mutation", help="compat counterexample (mutations/compat_mutations.py)")
     args = parser.parse_args(argv)
     outbound = Outbound()
     outbound.guard()
     try:
         app, values = load_app(args.tree, args.data, args.db, args.flag)
         outbound.mock_wechat()
+        if args.mutation:
+            spec = importlib.util.spec_from_file_location(
+                "w6_d0_compat_mutations", HERE / "mutations" / "compat_mutations.py"
+            )
+            mutations = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mutations)
+            mutations.apply(app, args.mutation)
         manifest_path = args.manifest or args.data / "seed.json"
         if args.mode == "seed" or not manifest_path.exists():
             manifest = seed(app, values)

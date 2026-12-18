@@ -13,6 +13,7 @@ credential. After the writes, a DB digest records what the submissions changed.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import secrets
 from html.parser import HTMLParser
@@ -36,6 +37,42 @@ LITERAL = {
 }
 R, L = "ielts10_test1_reading", "ielts10_test1"
 PART = "jijing_10_test_22_part_1_1663"
+
+# C1 matrix input, keyed like the published pages key it: by question id (the grader reads
+# answers[str(question id)], services/ielts_practice_scoring._answer_for_unit). Ids and keys
+# copied from main's static papers (reading passage 2 = Q14-26 = ids 1276-1288, listening
+# section 2 = Q11-20 = ids 1081-1090) and hard-coded, so every tree grades the same input.
+READING_IDS = {n: str(1262 + n) for n in range(14, 27)}
+LISTENING_IDS = {n: str(1070 + n) for n in range(11, 21)}
+_KEY = {14: "viii", 15: "iii", 16: "xi", 17: "i", 18: "v", 19: "x", 20: "ii", 21: "iv",
+        22: "T", 23: "F", 24: "NG", 25: "NG", 26: "F"}  # fmt: skip
+_WRONG = {14: "i", 15: "i", 16: "i", 17: "ii", 18: "i", 19: "i", 20: "i", 21: "i",
+          22: "F", 23: "T", 24: "T", 25: "F", 26: "T"}  # fmt: skip
+READING_KEY = {READING_IDS[n]: v for n, v in _KEY.items()}
+READING_WRONG = {READING_IDS[n]: v for n, v in _WRONG.items()}
+# Q14-18 right, Q19-22 answered wrong, Q23 sent as "" (blank), Q24-26 not sent (blank).
+READING_MIXED = {
+    **{READING_IDS[n]: _KEY[n] for n in (14, 15, 16, 17, 18)},
+    **{READING_IDS[n]: _WRONG[n] for n in (19, 20, 21, 22)},
+    READING_IDS[23]: "",
+}
+# Q13-15 right, Q16-17 answered wrong, Q11-12 (choose two) and Q18-20 blank.
+LISTENING_MIXED = {
+    LISTENING_IDS[13]: "health problems",
+    LISTENING_IDS[14]: "safety rules",
+    LISTENING_IDS[15]: "plan",
+    LISTENING_IDS[16]: "x",
+    LISTENING_IDS[17]: "y",
+}
+C1_CASES = {
+    "blank": ("reading", [{}]),
+    "mixed": ("reading", [READING_MIXED]),
+    "correct": ("reading", [READING_KEY]),
+    "wrong": ("reading", [READING_WRONG]),
+    "redo": ("reading", [{}, READING_MIXED]),
+    "listening_mixed": ("listening", [LISTENING_MIXED]),
+}
+VOLATILE_URL = re.compile(r"token=|sig=|signature=|expires=")
 
 
 class _Tags(HTMLParser):
@@ -92,6 +129,34 @@ def shape(response) -> dict:
         out["forms"] = parser.forms
         out["tags"] = hashlib.sha256(" ".join(parser.tags).encode()).hexdigest()[:12]
     return out
+
+
+def values(value):
+    """Exact JSON values minus what differs between two runs by construction: timestamps
+    (``*_at``) and signed/credential URLs. Ids are kept: both trees open copies of one DB."""
+    if isinstance(value, dict):
+        return {str(k): values(v) for k, v in value.items() if not str(k).endswith("_at")}
+    if isinstance(value, list):
+        return [values(v) for v in value]
+    if isinstance(value, str) and VOLATILE_URL.search(value):
+        return "<signed-or-credential-url>"
+    return value
+
+
+def _json_cell(raw):
+    try:
+        return json.loads(raw) if raw else None
+    except ValueError:
+        return {"unparseable": True}
+
+
+def per_question(raw):
+    """Per-question result rows reduced to what grading decides."""
+    rows = _json_cell(raw)
+    if not isinstance(rows, list):
+        return rows
+    keep = ("numbers", "q", "value", "answer", "correct", "status", "awarded", "marks")
+    return [{k: row.get(k) for k in keep if k in row} if isinstance(row, dict) else row for row in rows]
 
 
 class Probe:
@@ -445,7 +510,14 @@ class Probe:
         values["teacher.mp.homework_result.wrong_details_len"] = len(
             (data.get("practice_result") or {}).get("wrong_details") or []
         )
-        listing = mp.get("/api/miniprogram/teacher/homework", headers=auth).get_json(silent=True) or {}
+        listing = (
+            mp.get(
+                "/api/miniprogram/teacher/homework",
+                headers=auth,
+                query_string={"student_name": self.m["users"]["plain"]["name"], "date": self.m["date"]},
+            ).get_json(silent=True)
+            or {}
+        )
         rows = listing.get("tasks") or listing.get("items") or listing.get("homework") or []
         for row in rows if isinstance(rows, list) else []:
             if isinstance(row, dict) and row.get("id") == reading:
@@ -468,23 +540,128 @@ class Probe:
             values[f"{key}.mp.reading_task_detail"] = pick(task, "status", "accuracy", "student_submitted")
         return values
 
-    def db_digest(self):
-        from models import ReadingTestSubmission, ScoreRecord, Task, db
+    def c1_matrix(self):
+        """Published teacher / parent mini program contract for blank answers (C1).
 
+        Each case submits through the published mini program's own path (Bearer, task_id +
+        token, no round id) as student c1, then records exact values from the three endpoints
+        the published pages render: teacher homework result, teacher homework list, parent
+        task detail."""
+        out = {}
+        tasks, users = self.m["tasks"]["c1"], self.m["users"]
+        student, s_auth = self.bearer("c1")
+        teacher, t_auth = self.bearer("teacher")
+        parent, p_auth = self.bearer("parent")
+        for case, (kind, rounds) in C1_CASES.items():
+            task = tasks[case if kind == "reading" else f"listening_{case.split('_', 1)[1]}"]
+            paper, scope = (R, {"passage_number": 2}) if kind == "reading" else (L, {"section_number": 2})
+            submits = []
+            for answers in rounds:
+                response = student.post(
+                    f"/api/{kind}/test/{paper}/submit",
+                    headers=s_auth,
+                    json={
+                        "task_id": task["id"],
+                        "token": task[f"{kind}_access_token"],
+                        "answers": answers,
+                        "duration_seconds": 60,
+                        **scope,
+                    },
+                )
+                body = response.get_json(silent=True) or {}
+                submits.append(
+                    {
+                        "status": response.status_code,
+                        **{
+                            k: values(body.get(k))
+                            for k in (
+                                "ok", "error", "correct_count", "total_count", "accuracy",
+                                "ielts_score", "wrong_numbers", "attempt_count",
+                            )
+                            if k in body
+                        },
+                    }
+                )  # fmt: skip
+            result = teacher.get(f"/api/miniprogram/teacher/homework/{task['id']}/result", headers=t_auth)
+            listing = teacher.get(
+                "/api/miniprogram/teacher/homework",
+                headers=t_auth,
+                query_string={"student_name": users["c1"]["name"], "date": self.m["date"], "scope": "date"},
+            )
+            rows = (listing.get_json(silent=True) or {}).get("tasks") or []
+            row = next((r for r in rows if isinstance(r, dict) and r.get("id") == task["id"]), None)
+            detail = parent.get(f"/api/miniprogram/parent/tasks/{task['id']}", headers=p_auth)
+            out[case] = {
+                "submits": submits,
+                "teacher_result": [result.status_code, values(result.get_json(silent=True))],
+                "teacher_list": [listing.status_code, values(row)],
+                "parent_detail": [detail.status_code, values(detail.get_json(silent=True))],
+            }
+        return out
+
+    def db_digest(self):
+        """Exact database state after the run, read with main's columns only (raw SQL), so
+        main and candidate are compared on the same terms. Ids of seeded tasks are mapped
+        to their manifest names; rows created during the run are named by content."""
+        from sqlalchemy import inspect, text
+
+        from models import db
+
+        names = {info["id"]: f"{key}.{name}" for key, tasks in self.m["tasks"].items() for name, info in tasks.items()}
         digest = {}
         with self.app.app_context():
-            for key, tasks in self.m["tasks"].items():
-                for name, info in tasks.items():
-                    task = db.session.get(Task, info["id"])
-                    digest[f"{key}.{name}"] = {
-                        "status": task.status,
-                        "submitted": bool(task.student_submitted),
-                        "has_accuracy": task.accuracy is not None,
-                    }
-            digest["reading_submissions"] = ReadingTestSubmission.query.count()
-            digest["score_records"] = ScoreRecord.query.count()
-            digest["tasks_total"] = Task.query.count()
+            run = db.session.execute
+            labels, seen = {}, {}
+            for row in run(
+                text(
+                    "SELECT id, student_name, category, detail, status, student_submitted, accuracy, "
+                    "completion_rate, actual_seconds FROM task ORDER BY id"
+                )
+            ).mappings():
+                label = names.get(row["id"])
+                if label is None:
+                    base = f"created:{row['student_name']}:{row['category']}:{row['detail']}"
+                    seen[base] = seen.get(base, 0) + 1
+                    label = f"{base}#{seen[base]}"
+                labels[row["id"]] = label
+                digest[f"task:{label}"] = {
+                    "status": row["status"],
+                    "student_submitted": bool(row["student_submitted"]),
+                    "accuracy": row["accuracy"],
+                    "completion_rate": row["completion_rate"],
+                    "actual_seconds": row["actual_seconds"],
+                }
+            graded = (
+                "test_id, correct_count, total_count, accuracy, ielts_score, completion_rate, "
+                "duration_seconds, answers_json, results_json, wrong_numbers_json"
+            )
+            for table, prefix in (("reading_test_submission", "reading"), ("listening_test_submission", "listening")):
+                for row in run(text(f"SELECT task_id, attempt_count, {graded} FROM {table} ORDER BY id")).mappings():
+                    digest[f"{prefix}:{labels.get(row['task_id'], row['task_id'])}"] = self._graded(row)
+            for row in run(
+                text(f"SELECT task_id, kind, attempt_number, scope_number, {graded} FROM practice_submission_attempt ORDER BY id")
+            ).mappings():
+                key = f"attempt:{labels.get(row['task_id'], row['task_id'])}:{row['kind']}:{row['attempt_number']}"
+                digest[key] = {"scope_number": row["scope_number"], **self._graded(row)}
+            for table in sorted(inspect(db.engine).get_table_names()):
+                digest[f"count:{table}"] = run(text(f'SELECT COUNT(*) FROM "{table}"')).scalar()
         return digest
+
+    @staticmethod
+    def _graded(row):
+        out = {
+            k: row[k]
+            for k in (
+                "test_id", "correct_count", "total_count", "accuracy", "ielts_score",
+                "completion_rate", "duration_seconds",
+            )
+        }  # fmt: skip
+        if "attempt_count" in row:
+            out["attempt_count"] = row["attempt_count"]
+        out["answers"] = _json_cell(row["answers_json"])
+        out["wrong_numbers"] = _json_cell(row["wrong_numbers_json"])
+        out["per_question"] = per_question(row["results_json"])
+        return out
 
     def run(self):
         self.anonymous()
@@ -496,7 +673,8 @@ class Probe:
             self.student_mp(key)
         self.teacher()
         self.mock_exam("plain")
-        return {"responses": self.results, "db": self.db_digest(), "semantic": self.semantic()}
+        c1 = self.c1_matrix()
+        return {"responses": self.results, "db": self.db_digest(), "semantic": self.semantic(), "c1": c1}
 
 
 def run(app, manifest):

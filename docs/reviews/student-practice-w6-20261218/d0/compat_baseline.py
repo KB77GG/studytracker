@@ -1,7 +1,7 @@
-"""W6 D0 compatibility baseline: confirmed main vs the W0-W5 candidate, synthetic data only.
+"""W6 D0.1 compatibility baseline: confirmed main vs the W0-W5 candidate, synthetic data only.
 
     TMPDIR=<scratch> .venv/bin/python -B docs/reviews/student-practice-w6-20261218/d0/compat_baseline.py \
-        [--main 675e942] [--candidate HEAD | --worktree] [--out DIR]
+        [--main 675e942] [--candidate HEAD | --worktree] [--out DIR] [--mutation NAME]
 
 1. ``main`` (default 675e942 = origin/main = merge-base, the newest commit that can be
    confirmed from Git; the commit actually running in production and the mini program
@@ -13,10 +13,22 @@
    * ``main``            - the baseline,
    * ``candidate``       - W0-W5 with every W5 flag at its production default (off),
    * ``candidate_w5_on`` - desk, install and QR login on, desk list = students w5 and both.
-4. Differences main -> candidate are matched against EXPECTED (each with the W0-W5 change
-   that causes it). candidate -> candidate_w5_on may differ only for the listed student.
-   Anything else is UNEXPECTED. Exit 0: clean; 2: only KNOWN_ISSUE rows (listed, e.g. C1);
-   1: anything unexpected, a W5-flag leak or residue.
+4. Every difference is cut into atomic changes and each change must be listed, exactly, by a
+   rule in ``compat_rules.py`` (D0.1; D0 matched scenario names only):
+   * responses: ``status 200 -> 403``, ``location ...``, ``no_store ...``, ``title``, ``forms``,
+     ``json+ / json- / json~ <path>`` with the exact type or literal on both sides, a whole
+     replaced JSON body by its exact content (or hash), ``html markup changed`` only where a
+     rule names it. A change no rule lists is UNEXPECTED, whatever the scenario is called.
+   * semantic values and the C1 matrix: exact values; C1 is KNOWN_ISSUE only where the
+     candidate equals main transformed by the documented C1 rule and nothing else.
+   * database (exact rows read with main's columns: tasks, reading / listening submissions
+     with scores, answers and per-question results, attempt snapshots, every table count):
+     any main -> candidate difference without an exact DB rule is UNEXPECTED.
+   * candidate -> candidate_w5_on: only the listed students' rows, by exact rule.
+   Exit 0: clean; 2: only KNOWN_ISSUE rows (C1); 1: anything unexpected, a W5-flag leak,
+   residue - also when C1 is present in the same run.
+5. ``--mutation NAME`` injects one counterexample (mutations/compat_mutations.py) into the
+   candidate's child process only, to prove that the run then exits 1.
 
 Each run goes through isolated_env.Environment: temporary roots, empty environment, injected
 config, loopback-only network, mocked WeChat, and a residue check (exit 1 on residue).
@@ -25,7 +37,9 @@ config, loopback-only network, mocked WeChat, and a residue check (exit 1 on res
 from __future__ import annotations
 
 import argparse
+import copy
 import fnmatch
+import hashlib
 import json
 import secrets
 import shutil
@@ -35,6 +49,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import compat_rules as rules  # noqa: E402
 import isolated_env  # noqa: E402
 
 PROBE = HERE / "compat_probe.py"
@@ -43,139 +58,275 @@ W5_FLAGS = (
     "PRACTICE_INSTALL_ENABLED=1",
     "PRACTICE_QR_LOGIN_ENABLED=1",
 )
-
-# Scenario pattern -> (why it differs from main, W-stage). Every entry was checked against
-# the code; see D0_REPORT.md section 2 for the evidence per line.
-EXPECTED = {
-    "anon.login_page": ("W3 login page redesign (templates/login.html, login-atlas)", "W3"),
-    "anon.static_*_json": ("W0 material gate: raw JSON under static material dirs denied", "W0"),
-    "*.web.static_reading_json": ("W0 material gate: raw JSON denied to signed-in students too", "W0"),
-    "*.mp.bearer_static_reading_json": ("W0 material gate: raw JSON denied with Bearer too", "W0"),
-    "anon.reading_paper": ("W0 material gate: anonymous paper page needs sign-in/classroom", "W0"),
-    "anon.reading_paper_api": ("W0 material gate: anonymous paper API denied", "W0"),
-    "anon.listening_paper_api": ("W0 material gate: anonymous paper API denied", "W0"),
-    "anon.reading_tests": ("W0 material gate: anonymous library needs sign-in/classroom", "W0"),
-    "anon.listening_tests": ("W0 material gate: anonymous library needs sign-in/classroom", "W0"),
-    "anon.practice": ("W0 material gate / practice shell for anonymous visitors", "W0"),
-    "anon.root": ("W3 sign-in redirect keeps next / login page shell", "W3"),
-    "anon.bad_token_link": ("W0 material gate: invalid task link denied before page renders", "W0"),
-    "anon.legacy_*_link": ("W0-W2 token links: page shell + account bar (practice/_account.html)", "W0-W2"),
-    "anon.legacy_reading_link_api": ("W1 task-link API answers through the material gate", "W1"),
-    "anon.practice_install_manifest": ("W5 install route exists (404 while flag off)", "W5"),
-    "classroom.*": ("W0 classroom room: DB-backed grant, rate limit, 180-day cookie retired", "W0"),
-    "*.web.login_post": ("W4 web_session.start: redirect target / cookie handling", "W4"),
-    "*.web.root": ("W3/W4 practice shell and account include on student pages", "W3"),
-    "*.web.today": ("W3 account include on student pages (templates/base.html)", "W3"),
-    "*.web.after.today": ("W3 account include on student pages (templates/base.html)", "W3"),
-    "*.web.practice": ("W2/W3 practice library shell + account bar", "W2"),
-    "*.web.practices": ("W2/W3 practice library shell + account bar", "W2"),
-    "*.web.*_tests": ("W2/W3 library pages: account bar, status maps", "W2"),
-    "*.web.*_jijing": ("W2/W3 library pages: account bar, status maps", "W2"),
-    "*.web.reading_paper": ("W1 paper shell (paper.js / practice_resume.js)", "W1"),
-    "*.web.listening_paper": ("W1 paper shell (paper.js / practice_resume.js)", "W1"),
-    "*.web.jijing_part": ("W1/W4.1 jijing page: drafts per account/task, paper shell", "W1"),
-    "*.web.legacy_*_link": ("W1/W4.2 assignment page shell, rounds, account bar", "W1"),
-    "*.web.*_paper_api": ("W0 private()/no-store + W1 round/version fields", "W0-W1"),
-    "*.web.*submission": ("W1 rounds: receipts carry round/attempt fields", "W1"),
-    "*.web.after.reading_submission": ("W1 rounds: receipts carry round/attempt fields", "W1"),
-    "*.web.submit_*": ("W1 rounds/receipts + W4.3 free practice never completes assignments", "W1-W4.3"),
-    "*.web.practice_identity": ("W2 practice identity: owner key / no-store", "W2"),
-    "*.web.practice_me": ("W2 practice identity: owner key / no-store", "W2"),
-    "*.web.practice_tasks": ("W2 practice task list fields / no-store", "W2"),
-    "*.web.after.practice_tasks": ("W2 practice task list fields / no-store", "W2"),
-    "*.web.practices_today": ("W2 owner filter (practice_student_id)", "W2"),
-    "*.web.history": ("W4.3 per-attempt history fields", "W4.3"),
-    "*.web.after.history": ("W4.3 per-attempt history fields", "W4.3"),
-    "*.web.mock_exams": ("W2 mock review list fields", "W2"),
-    "*.web.vocab_*": ("W3 account include on practice pages", "W3"),
-    "*.web.desk_library": ("W5 desk API (404 on main, 403/404 for non-participants)", "W5"),
-    "*.web.desk_recent": ("W5 desk API (404 on main, 403/404 for non-participants)", "W5"),
-    "*.web.install_*": ("W5 install routes (404 while flag off)", "W5"),
-    "*.web.logout": ("W4 web_session.end: logout no longer requires login, clears room cookie", "W4"),
-    "*.web.after_logout_today": ("W4 web_session.end", "W4"),
-    "*.mp.bearer_reading_paper_api": ("W0 material gate: Bearer goes through require_api_user", "W0"),
-    "*.mp.reading_cambridge": ("W0/W4.2 mini program Cambridge payload: signed media / no creds", "W0-W4.2"),
-    "*.mp.listening_cambridge": ("W0/W4.2 mini program Cambridge payload: signed media / no creds", "W0-W4.2"),
-    "*.mp.tasks_today": ("W4 tasks/today adds practice_qr_login capability field", "W4"),
-    "*.mp.after.tasks_today": ("W4 tasks/today adds practice_qr_login capability field", "W4"),
-    "*.mp.task_*": ("W1/W4.2 task detail: web links relative/no student credentials", "W1-W4.2"),
-    "teacher.web.task_*": ("W3.1/W4.1 staff detail pages read-only + preview", "W3.1-W4.1"),
-    "teacher.web.opens_student_*_link": ("W4.2-3 staff opening a student link gets read-only preview", "W4.2"),
-    "teacher.web.tasks": ("W3.1 teacher preview buttons on task list", "W3.1"),
-    "teacher.web.reading_*": ("W2/W3 library shell for staff", "W2"),
-    "teacher.web.attempt_history": ("W4.3 per-attempt history fields", "W4.3"),
-    "plain.exam.*": ("W2 mock exam pages: signed mock assets / no-store", "W2"),
-    "anon.login_wrong_password": ("W3 login page redesign (same template as anon.login_page)", "W3"),
-    "*.mp.practice_catalog": ("W0 material gate lists the catalog: private, no-store header", "W0"),
-    "*.mp.submit_listening_first": ("W1 receipts: additive attempt_id; round-less submit kept", "W1"),
-    "*.mp.resubmit_reading_after_web": ("W1 receipts: additive attempt_id; round-less submit kept", "W1"),
-    "teacher.mp.homework_result": ("P0-2 additive blank_count keys (values: see semantic C1)", "W3"),
-}
-# Value-level checks (compat_probe.Probe.semantic). The web teacher page was changed in the
-# same branch to show blanks separately; the published mini program was not.
-SEMANTIC_EXPECTED = {
-    "teacher.web.attempt_history.first_attempt": (
-        "web tasks.html renders wrong + blank separately since 3ee26af",
-        "W0-W3",
-    ),
-}
-SEMANTIC_KNOWN_ISSUES = {
-    "teacher.mp.*": (
-        "C1: wrong_count now excludes unanswered questions; the published mini program "
-        "(teacher homework, parent task detail) only renders wrong_count/wrong_details",
-        "W0-W3",
-    ),
-}
-# candidate -> candidate_w5_on may differ only here (the listed student's own desk/install).
-W5_ON_ALLOWED = ("w5.*", "anon.practice_install_manifest")
+SCALAR_FIELDS = ("status", "type", "location", "no_store", "title", "forms", "exception", "found", "missing")
 
 
-def expectation(name):
-    for pattern, info in EXPECTED.items():
-        if fnmatch.fnmatchcase(name, pattern):
-            return pattern, info
-    return None, None
+# --------------------------------------------------------------------------- atomic changes
 
 
-def diff(left, right):
-    fields = sorted(set(left) | set(right))
-    return [f for f in fields if left.get(f) != right.get(f)]
+def fmt(value) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 
-def compare(base, other, allowed=None):
+def flatten(value, path="$", indexed=False):
+    """Leaves of a JSON tree. Shapes keep one list element (``[]``); values keep every index."""
+    if isinstance(value, dict):
+        if not value:
+            yield path, {}
+        for key in sorted(value):
+            yield from flatten(value[key], f"{path}.{key}", indexed)
+    elif isinstance(value, list):
+        if not value:
+            yield path, []
+            return
+        items = enumerate(value) if indexed else [(None, value[0])]
+        for index, item in items:
+            yield from flatten(item, f"{path}[{'' if index is None else index}]", indexed)
+    else:
+        yield path, value
+
+
+def body_sig(value) -> str:
+    leaves = list(flatten(value))
+    if len(leaves) <= 8:
+        return "{" + ", ".join(f"{p}={fmt(v)}" for p, v in leaves) + "}"
+    return "sha:" + hashlib.sha256(fmt(value).encode()).hexdigest()[:12]
+
+
+def path_changes(a, b, *, indexed: bool, prefix="json") -> list[str]:
+    fa, fb = dict(flatten(a, indexed=indexed)), dict(flatten(b, indexed=indexed))
+    out = []
+    for path in sorted(set(fa) | set(fb)):
+        if path not in fa:
+            out.append(f"{prefix}+ {path}: {fmt(fb[path])}")
+        elif path not in fb:
+            out.append(f"{prefix}- {path}: {fmt(fa[path])}")
+        elif fa[path] != fb[path] or type(fa[path]) is not type(fb[path]):
+            out.append(f"{prefix}~ {path}: {fmt(fa[path])} -> {fmt(fb[path])}")
+    return out
+
+
+def atomic(a: dict, b: dict) -> list[str]:
+    changes = []
+    for field in SCALAR_FIELDS:
+        if a.get(field) != b.get(field):
+            changes.append(f"{field} {fmt(a.get(field))} -> {fmt(b.get(field))}")
+    if a.get("tags") != b.get("tags"):
+        changes.append("html markup changed")
+    if "json" in a or "json" in b:
+        ja, jb = a.get("json", "<absent>"), b.get("json", "<absent>")
+        if ja != jb:
+            replaced = a.get("status") != b.get("status") or not (isinstance(ja, dict) and isinstance(jb, dict))
+            if replaced:
+                changes.append(f"json body {body_sig(ja)} -> {body_sig(jb)}")
+            else:
+                changes.extend(path_changes(ja, jb, indexed=False))
+    return changes
+
+
+STUDENT_KEYS = ("plain", "w5", "desktop")
+
+
+def generic(name: str) -> str:
+    """``plain.web.today`` -> ``student.web.today``: rules are written once for the three
+    probed students (identical seeds); every other part of the name is matched exactly."""
+    head, _, rest = name.partition(".")
+    return f"student.{rest}" if head in STUDENT_KEYS else name
+
+
+def find_rule(table, name):
+    for rule in table:
+        if rule["scenario"] in (name, generic(name)) or fnmatch.fnmatchcase(name, rule["scenario"]):
+            return rule
+    return None
+
+
+def classify(base: dict, other: dict, table: list[dict], used: dict) -> list[dict]:
+    """One row per differing scenario. EXPECTED only if a rule matches the scenario and lists
+    every one of its atomic changes."""
     rows = []
     for name in sorted(set(base) | set(other)):
         a, b = base.get(name, {"missing": True}), other.get(name, {"missing": True})
         if a == b:
             continue
-        fields = diff(a, b)
-        row = {
-            "scenario": name,
-            "fields": fields,
-            "base": {f: a.get(f) for f in fields if f not in ("json",)},
-            "other": {f: b.get(f) for f in fields if f not in ("json",)},
-        }
-        if "json" in fields:
-            ja, jb = a.get("json"), b.get("json")
-            if isinstance(ja, dict) and isinstance(jb, dict):
-                row["json_keys_removed"] = sorted(set(ja) - set(jb))
-                row["json_keys_added"] = sorted(set(jb) - set(ja))
-                row["json_literals_changed"] = {
-                    k: [ja[k], jb[k]]
-                    for k in set(ja) & set(jb)
-                    if ja[k] != jb[k] and not isinstance(ja[k], (dict, list))
-                }
-        if allowed is None:
-            pattern, info = expectation(name)
-            row["class"] = "EXPECTED" if pattern else "UNEXPECTED"
-            row["reason"] = info[0] if info else ""
-            row["stage"] = info[1] if info else ""
-        else:
-            ok = any(fnmatch.fnmatchcase(name, p) for p in allowed)
-            row["class"] = "EXPECTED" if ok else "UNEXPECTED"
-            row["reason"] = "listed W5 student only" if ok else "non-listed user changed by W5 flags"
-        rows.append(row)
+        changes = atomic(a, b)
+        rule = find_rule(table, name)
+        allowed = set(rule["changes"]) if rule else set()
+        unexplained = [c for c in changes if c not in allowed]
+        if rule:
+            used.setdefault(rule["scenario"], set()).update(c for c in changes if c in allowed)
+        rows.append(
+            {
+                "scenario": name,
+                "changes": changes,
+                "rule": rule["scenario"] if rule else None,
+                "reason": rule["reason"] if rule else "",
+                "stage": rule["stage"] if rule else "",
+                "class": "EXPECTED" if rule and not unexplained else "UNEXPECTED",
+                "unexplained": unexplained,
+            }
+        )
     return rows
+
+
+def stale_rule_items(table, used) -> dict:
+    stale = {}
+    for rule in table:
+        unused = sorted(set(rule["changes"]) - used.get(rule["scenario"], set()))
+        if unused:
+            stale[rule["scenario"]] = unused
+    return stale
+
+
+# --------------------------------------------------------------------------- semantic + C1
+
+
+def classify_values(main: dict, cand: dict, table: dict) -> list[dict]:
+    """Exact-value rule per name: {name: {"class", "reason", "stage", "changes": [...]}}."""
+    rows = []
+    for name in sorted(set(main) | set(cand)):
+        if main.get(name) == cand.get(name):
+            continue
+        changes = path_changes(main.get(name), cand.get(name), indexed=True, prefix="value")
+        rule = table.get(name)
+        unexplained = [c for c in changes if not rule or c not in rule["changes"]]
+        rows.append(
+            {
+                "scenario": name,
+                "changes": changes,
+                "class": rule["class"] if rule and not unexplained else "UNEXPECTED",
+                "reason": rule["reason"] if rule else "",
+                "stage": rule["stage"] if rule else "",
+                "unexplained": unexplained,
+            }
+        )
+    return rows
+
+
+def _blank_marks(details) -> int:
+    return sum(int(d.get("marks") or 1) for d in details or [] if d.get("student_answer") == "未作答")
+
+
+def c1_transform(case: dict) -> dict:
+    """What C1 does to main's output, exactly (services/practice_attempt_reporting.py):
+
+    * every attempt summary (``_attempt_summary``: has ``is_first`` and no ``kind``) gets
+      ``blank_count`` = marks of its unanswered questions and ``wrong_count`` minus that;
+    * every detailed attempt (``build_detailed_attempt_history``) numbers its details
+      (``order``), turns unanswered ones into ``status: blank`` / ``未作答`` and moves them from
+      ``wrong_details`` to ``blank_details``.
+
+    Unanswered = main's own wrong detail with ``student_answer == "未作答"``. Everything else
+    must stay exactly as main returns it."""
+    out = copy.deepcopy(case)
+    teacher = (out.get("teacher_result") or [None, {}])[1] or {}
+    blanks = {}
+    for attempt in ((teacher.get("attempt_history") or {}).get("attempts")) or []:
+        blanks[attempt.get("attempt_number")] = _blank_marks(attempt.get("wrong_details"))
+
+    def visit(node):
+        if isinstance(node, dict):
+            if "is_first" in node and "kind" not in node and "wrong_count" in node:
+                blank = blanks.get(node.get("attempt_number"), 0)
+                if "wrong_details" in node:
+                    details = node["wrong_details"]
+                    blank = _blank_marks(details)
+                    for index, detail in enumerate(details):
+                        detail["order"] = index
+                        if detail.get("student_answer") == "未作答":
+                            detail.update(status="blank", status_label="未作答")
+                    node["blank_details"] = [d for d in details if d.get("status") == "blank"]
+                    node["wrong_details"] = [d for d in details if d.get("status") != "blank"]
+                node["blank_count"] = blank
+                node["wrong_count"] = max(0, node["wrong_count"] - blank)
+            for value in node.values():
+                visit(value)
+        elif isinstance(node, list):
+            for value in node:
+                visit(value)
+
+    for key in ("teacher_result", "teacher_list", "parent_detail"):
+        if out.get(key):
+            visit(out[key][1])
+    return out
+
+
+def classify_c1(main: dict, cand: dict) -> list[dict]:
+    rows = []
+    for case in sorted(set(main) | set(cand)):
+        a, b = main.get(case), cand.get(case)
+        if a == b:
+            rows.append({"case": case, "class": "IDENTICAL", "changes": []})
+            continue
+        model = c1_transform(a) if a else None
+        delta = path_changes(a, b, indexed=True, prefix="value")
+        if a and all(c.startswith("value+ ") for c in delta):
+            # Additive keys only (e.g. after the proposed fix): main's values all unchanged.
+            rows.append({"case": case, "class": "EXPECTED", "reason": "additive keys only", "changes": delta})
+        elif model is not None and model == b:
+            # Only additive keys (blank_count 0, empty blank_details, order) -> EXPECTED; a value
+            # the published pages read (wrong_count, wrong_details) changed -> KNOWN_ISSUE.
+            additive = all(c.startswith("value+ ") for c in delta)
+            rows.append(
+                {
+                    "case": case,
+                    "class": "EXPECTED" if additive else "KNOWN_ISSUE",
+                    "reason": "C1 additive keys only" if additive else rules.C1_REASON,
+                    "changes": delta,
+                }
+            )
+        else:
+            rows.append(
+                {
+                    "case": case,
+                    "class": "UNEXPECTED",
+                    "changes": delta,
+                    "unexplained": path_changes(model, b, indexed=True, prefix="value"),
+                }
+            )
+        rows[-1]["c1_present"] = c1_present(a, b, model)
+    return rows
+
+
+def c1_present(main_case, cand_case, model) -> bool:
+    """True when every value the C1 change makes (main -> c1_transform(main)) is in the candidate.
+
+    Lets a counterexample run prove that C1 was still there next to the injected fault, even
+    when the fault touches the same response and the case is therefore UNEXPECTED, not KNOWN.
+    """
+    if not main_case or not cand_case or model is None:
+        return False
+    c1_delta = {c for c in path_changes(main_case, model, indexed=True, prefix="value") if not c.startswith("value+ ")}
+    return bool(c1_delta) and c1_delta <= set(path_changes(main_case, cand_case, indexed=True, prefix="value"))
+
+
+# --------------------------------------------------------------------------- database
+
+
+def classify_db(main: dict, cand: dict, table: dict, new_tables: set) -> list[dict]:
+    rows = []
+    for key in sorted(set(main) | set(cand)):
+        a, b = main.get(key, "<absent>"), cand.get(key, "<absent>")
+        if a == b:
+            continue
+        if key not in main and key.startswith("count:") and key[6:] in new_tables:
+            continue  # a table the candidate adds (listed exactly in compat_rules.NEW_TABLES)
+        changes = path_changes(a, b, indexed=True, prefix="db")
+        rule = table.get(key)
+        unexplained = [c for c in changes if not rule or c not in rule["changes"]]
+        rows.append(
+            {
+                "key": key,
+                "changes": changes,
+                "class": "EXPECTED" if rule and not unexplained else "UNEXPECTED",
+                "reason": rule["reason"] if rule else "",
+                "unexplained": unexplained,
+            }
+        )
+    return rows
+
+
+# --------------------------------------------------------------------------- driver
 
 
 def run_probe(env, flags, label, manifest, out_dir):
@@ -187,18 +338,10 @@ def run_probe(env, flags, label, manifest, out_dir):
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--main", default="675e942")
-    parser.add_argument("--candidate", default="HEAD")
-    parser.add_argument("--worktree", action="store_true")
-    parser.add_argument("--out", type=Path)
-    args = parser.parse_args()
-    out_dir = args.out or Path(tempfile.mkdtemp(prefix="w6-d0-compat-out-"))
-    out_dir.mkdir(parents=True, exist_ok=True)
+def collect(args, out_dir):
     secret = secrets.token_urlsafe(32)
     base = cand = None
-    residues = {}
+    residues, results = {}, {}
     try:
         base = isolated_env.Environment(ref=args.main, secret=secret)
         base.run("seed")
@@ -207,9 +350,9 @@ def main():
         pristine = base.data / "pristine.sqlite"
         shutil.copy(base.data / "app.sqlite", pristine)
         cand = isolated_env.Environment(ref=args.candidate, worktree=args.worktree, secret=secret)
+        cand.mutation = args.mutation
         shutil.copy(manifest_path, cand.data / "seed.json")
         listed = ",".join(str(manifest["users"][k]["id"]) for k in ("w5", "both"))
-        results = {}
         for label, env, flags in (
             ("main", base, ()),
             ("candidate", cand, ()),
@@ -217,101 +360,132 @@ def main():
         ):
             shutil.copy(pristine, env.data / "app.sqlite")
             results[label] = run_probe(env, flags, label, env.data / "seed.json", out_dir)
-        labels = {"main": base.label, "candidate": cand.label}
+        labels = {"main": base.label, "candidate": cand.label, "mutation": args.mutation}
     finally:
         for name, env in (("main", base), ("candidate", cand)):
             if env is not None:
                 residues[name] = env.close()
-    main_vs_candidate = compare(results["main"]["responses"], results["candidate"]["responses"])
-    flags_rows = compare(
-        results["candidate"]["responses"], results["candidate_w5_on"]["responses"], W5_ON_ALLOWED
-    )
-    db_rows = {
-        k: [results["main"]["db"].get(k), results["candidate"]["db"].get(k)]
-        for k in sorted(set(results["main"]["db"]) | set(results["candidate"]["db"]))
-        if results["main"]["db"].get(k) != results["candidate"]["db"].get(k)
-    }
-    db_flags = {
-        k: [results["candidate"]["db"].get(k), results["candidate_w5_on"]["db"].get(k)]
-        for k in results["candidate"]["db"]
-        if results["candidate"]["db"].get(k) != results["candidate_w5_on"]["db"].get(k)
-    }
-    semantic_rows = []
-    sa, sb = results["main"].get("semantic", {}), results["candidate"].get("semantic", {})
-    for name in sorted(set(sa) | set(sb)):
-        if sa.get(name) == sb.get(name):
-            continue
-        row = {"scenario": name, "main": sa.get(name), "candidate": sb.get(name)}
-        for table, label in ((SEMANTIC_EXPECTED, "EXPECTED"), (SEMANTIC_KNOWN_ISSUES, "KNOWN_ISSUE")):
-            hit = next((v for p, v in table.items() if fnmatch.fnmatchcase(name, p)), None)
-            if hit:
-                row.update({"class": label, "reason": hit[0], "stage": hit[1]})
-                break
-        else:
-            row.update({"class": "UNEXPECTED", "reason": "", "stage": ""})
-        semantic_rows.append(row)
-    sw = results["candidate_w5_on"].get("semantic", {})
-    semantic_flags = sorted(
-        k for k in set(sb) | set(sw) if sb.get(k) != sw.get(k) and not k.startswith("w5.")
-    )
+    return results, labels, residues
+
+
+def evaluate(results, labels, residues):
+    main, cand, w5on = results["main"], results["candidate"], results["candidate_w5_on"]
+    used, used_w5 = {}, {}
+    table = rules.RESPONSES
+    if labels.get("mutation") == "c1_fix_preview":
+        table = [dict(r, changes=[*r["changes"], *rules.C1_FIX_RESPONSES.get(r["scenario"], [])]) for r in table]
+    responses = classify(main["responses"], cand["responses"], table, used)
+    flags = classify(cand["responses"], w5on["responses"], rules.W5_ON_RESPONSES, used_w5)
+    semantic = classify_values(main.get("semantic", {}), cand.get("semantic", {}), rules.SEMANTIC)
+    semantic_flags = [
+        r for r in classify_values(cand.get("semantic", {}), w5on.get("semantic", {}), rules.W5_ON_SEMANTIC)
+        if r["class"] == "UNEXPECTED"
+    ]
+    c1 = classify_c1(main.get("c1", {}), cand.get("c1", {}))
+    db = classify_db(main["db"], cand["db"], rules.DB, rules.NEW_TABLES)
+    db_flags = classify_db(cand["db"], w5on["db"], rules.W5_ON_DB, set())
+    unexpected = []
+    for section, rows, key in (
+        ("response", responses, "scenario"),
+        ("w5_flags", flags, "scenario"),
+        ("semantic", semantic, "scenario"),
+        ("w5_flags_semantic", semantic_flags, "scenario"),
+        ("c1", c1, "case"),
+        ("db", db, "key"),
+        ("w5_flags_db", db_flags, "key"),
+    ):
+        for row in rows:
+            if row["class"] == "UNEXPECTED":
+                for change in row.get("unexplained") or row.get("changes") or ["(no detail)"]:
+                    unexpected.append(f"UNEXPECTED {section} {row[key]}: {change}")
+    known = [f"KNOWN_ISSUE semantic {r['scenario']}" for r in semantic if r["class"] == "KNOWN_ISSUE"]
+    known += [f"KNOWN_ISSUE c1 {r['case']}" for r in c1 if r["class"] == "KNOWN_ISSUE"]
+    c1_present_cases = sorted(r["case"] for r in c1 if r.get("c1_present"))
+    residue_ok = all(r["ok"] for r in residues.values()) and set(residues) == {"main", "candidate"}
+    if not residue_ok:
+        unexpected.append("UNEXPECTED residue: see summary.residue")
     summary = {
         "snapshots": labels,
-        "scenarios": len(results["main"]["responses"]),
-        "identical_main_vs_candidate": len(results["main"]["responses"]) - len(main_vs_candidate),
-        "main_vs_candidate_expected": sum(r["class"] == "EXPECTED" for r in main_vs_candidate),
-        "main_vs_candidate_unexpected": [r["scenario"] for r in main_vs_candidate if r["class"] != "EXPECTED"],
-        "w5_flags_rows": len(flags_rows),
-        "w5_flags_unexpected": [r["scenario"] for r in flags_rows if r["class"] != "EXPECTED"],
-        "semantic_checked": len(sa),
-        "semantic_main_vs_candidate": [
-            f"{r['class']}: {r['scenario']}" for r in semantic_rows
-        ],
-        "semantic_w5_flags_non_listed_changed": semantic_flags,
-        "db_main_vs_candidate": db_rows,
-        "db_candidate_vs_w5_on": db_flags,
+        "scenarios": len(main["responses"]),
+        "identical_main_vs_candidate": len(main["responses"]) - len(responses),
+        "main_vs_candidate_expected": sum(r["class"] == "EXPECTED" for r in responses),
+        "main_vs_candidate_unexpected": sorted({r["scenario"] for r in responses if r["class"] != "EXPECTED"}),
+        "atomic_changes_checked": sum(len(r["changes"]) for r in responses),
+        "w5_flags_rows": len(flags),
+        "w5_flags_unexpected": sorted({r["scenario"] for r in flags if r["class"] != "EXPECTED"}),
+        "semantic_checked": len(main.get("semantic", {})),
+        "semantic_rows": [f"{r['class']}: {r['scenario']}" for r in semantic],
+        "c1_cases": {r["case"]: r["class"] for r in c1},
+        "c1_present": c1_present_cases,
+        "db_keys_checked": len(main["db"]),
+        "db_main_vs_candidate": [f"{r['class']}: {r['key']}" for r in db],
+        "db_candidate_vs_w5_on": [f"{r['class']}: {r['key']}" for r in db_flags],
+        "stale_rule_items": stale_rule_items(table, used),
+        "stale_w5_rule_items": stale_rule_items(rules.W5_ON_RESPONSES, used_w5),
         "residue": residues,
     }
-    (out_dir / "compat_diff.json").write_text(
-        json.dumps(
-            {
-                "summary": summary,
-                "main_vs_candidate": main_vs_candidate,
-                "semantic": semantic_rows,
-                "w5_flags": flags_rows,
-            },
-            ensure_ascii=False,
-            indent=1,
-            sort_keys=True,
-        )
-    )
-    print(json.dumps(summary, ensure_ascii=False, indent=1, sort_keys=True))
+    detail = {
+        "summary": summary,
+        "main_vs_candidate": responses,
+        "semantic": semantic,
+        "c1": c1,
+        "db": db,
+        "w5_flags": flags,
+        "w5_flags_db": db_flags,
+        "unexpected": unexpected,
+        "known": known,
+    }
+    return detail, unexpected, known
+
+
+def draft_rules(detail):
+    """Group the observed changes by scenario, for a human to audit into compat_rules.py."""
+    drafts = {}
+    for row in detail["main_vs_candidate"]:
+        drafts.setdefault(generic(row["scenario"]), set()).update(row["changes"])
+    return {k: sorted(v) for k, v in sorted(drafts.items())}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--main", default="675e942")
+    parser.add_argument("--candidate", default="HEAD")
+    parser.add_argument("--worktree", action="store_true")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--mutation", help="counterexample from mutations/compat_mutations.py")
+    parser.add_argument("--draft-rules", action="store_true", help="also write rules_draft.json")
+    parser.add_argument("--reevaluate", type=Path, help="rule authoring only: re-judge saved results")
+    args = parser.parse_args(argv)
+    out_dir = args.out or Path(tempfile.mkdtemp(prefix="w6-d0-compat-out-"))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if args.reevaluate:  # never a verdict: residue is unknown, so the exit code is at least 1
+        results = {k: json.loads((args.reevaluate / f"compat_{k}.json").read_text()) for k in ("main", "candidate", "candidate_w5_on")}
+        labels = {"reevaluated": str(args.reevaluate), "mutation": args.mutation}
+        residues = {"main": {"ok": False}, "candidate": {"ok": False}}
+    else:
+        results, labels, residues = collect(args, out_dir)
+    detail, unexpected, known = evaluate(results, labels, residues)
+    (out_dir / "compat_diff.json").write_text(json.dumps(detail, ensure_ascii=False, indent=1, sort_keys=True))
+    if args.draft_rules:
+        (out_dir / "rules_draft.json").write_text(json.dumps(draft_rules(detail), ensure_ascii=False, indent=1))
+    print(json.dumps(detail["summary"], ensure_ascii=False, indent=1, sort_keys=True))
     print(f"evidence: {out_dir}")
-    known = [r["scenario"] for r in semantic_rows if r["class"] == "KNOWN_ISSUE"]
+    for line in known:
+        print(line)
+    for case in detail["summary"]["c1_present"]:
+        print(f"C1_PRESENT {case}")
+    for line in unexpected:  # all of them: run_d0.sh greps this log for the line that must be there
+        print(line)
     if known:
-        print("KNOWN_COMPAT_ISSUES (must be fixed before main): " + ", ".join(known))
-    ok = (
-        not known
-        and not any(r["class"] == "UNEXPECTED" for r in semantic_rows)
-        and not semantic_flags
-        and not summary["main_vs_candidate_unexpected"]
-        and not summary["w5_flags_unexpected"]
-        and not db_flags
-        and all(r["ok"] for r in residues.values())
-    )
-    only_known = bool(known) and not any(
-        r["class"] == "UNEXPECTED" for r in semantic_rows
-    ) and not (
-        semantic_flags
-        or summary["main_vs_candidate_unexpected"]
-        or summary["w5_flags_unexpected"]
-        or db_flags
-        or not all(r["ok"] for r in residues.values())
-    )
-    if ok:
-        print("W6_D0_COMPAT_OK")
-        return 0
-    print("W6_D0_COMPAT_KNOWN_ISSUES_ONLY" if only_known else "W6_D0_COMPAT_UNEXPECTED")
-    return 2 if only_known else 1
+        print("KNOWN_COMPAT_ISSUES (must be fixed before main): " + ", ".join(k.split(" ", 1)[1] for k in known))
+    if unexpected:
+        print(f"W6_D0_COMPAT_UNEXPECTED ({len(unexpected)} unexplained changes)")
+        return 1
+    if known:
+        print("W6_D0_COMPAT_KNOWN_ISSUES_ONLY")
+        return 2
+    print("W6_D0_COMPAT_OK")
+    return 0
 
 
 if __name__ == "__main__":
