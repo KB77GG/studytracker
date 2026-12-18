@@ -188,6 +188,13 @@ jobs:
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_qr_login_app || status=1
           node --test tests/test_practice_qr_login_client.js || status=1
           exit $status
+      - name: Test W5 install, channel isolation and cross-device rounds (W6 D0, synthetic accounts)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          status=0
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_install_app tests.test_practice_install_gaps_app tests.test_miniprogram_web_practice || status=1
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_channel_isolation_app tests.test_practice_cross_device_rounds_app || status=1
+          exit $status
       - name: Test classroom vocabulary import and student learning
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_classroom_vocabulary tests.test_classroom_vocabulary_learning tests.test_dictation_answers -v

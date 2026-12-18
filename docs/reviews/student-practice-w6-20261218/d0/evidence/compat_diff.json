@@ -1,0 +1,3210 @@
+{
+ "main_vs_candidate": [
+  {
+   "base": {
+    "forms": [],
+    "status": 200,
+    "tags": "8f014f7840c8",
+    "title": "Cambridge IELTS 10 Test 1 Reading - 阅读整套练习"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "status",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": null,
+    "status": 403,
+    "tags": null,
+    "title": null
+   },
+   "reason": "W0 material gate: invalid task link denied before page renders",
+   "scenario": "anon.bad_token_link",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "tags": "61d3f46924db"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "21458df140a8"
+   },
+   "reason": "W0-W2 token links: page shell + account bar (practice/_account.html)",
+   "scenario": "anon.legacy_jijing_link",
+   "stage": "W0-W2"
+  },
+  {
+   "base": {
+    "forms": [],
+    "status": 200,
+    "tags": "d7c4c8bec68e",
+    "title": "Cambridge IELTS 10 Test 1 Listening - 听力整套练习"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "status",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": null,
+    "status": 403,
+    "tags": null,
+    "title": null
+   },
+   "reason": "W0-W2 token links: page shell + account bar (practice/_account.html)",
+   "scenario": "anon.legacy_listening_link",
+   "stage": "W0-W2"
+  },
+  {
+   "base": {
+    "forms": [],
+    "status": 200,
+    "tags": "d3ed9835a3ea",
+    "title": "Cambridge IELTS 10 Test 1 Reading - 阅读整套练习"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "status",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": null,
+    "status": 403,
+    "tags": null,
+    "title": null
+   },
+   "reason": "W0-W2 token links: page shell + account bar (practice/_account.html)",
+   "scenario": "anon.legacy_reading_link",
+   "stage": "W0-W2"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W1 task-link API answers through the material gate",
+   "scenario": "anon.legacy_reading_link_api",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "generated_at",
+    "id",
+    "sections",
+    "source",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: anonymous paper API denied",
+   "scenario": "anon.listening_paper_api",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "forms": [],
+    "status": 200,
+    "tags": "28de850f7db5",
+    "title": "剑雅听力 · Sage Path"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "status",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": null,
+    "status": 403,
+    "tags": null,
+    "title": null
+   },
+   "reason": "W0 material gate: anonymous library needs sign-in/classroom",
+   "scenario": "anon.listening_tests",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "tags": "c3fa980e10ee"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "95bd908ffc15"
+   },
+   "reason": "W3 login page redesign (templates/login.html, login-atlas)",
+   "scenario": "anon.login_page",
+   "stage": "W3"
+  },
+  {
+   "base": {
+    "tags": "f021db157f00"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "1c6963fb1497"
+   },
+   "reason": "W3 login page redesign (same template as anon.login_page)",
+   "scenario": "anon.login_wrong_password",
+   "stage": "W3"
+  },
+  {
+   "base": {
+    "forms": [
+     "get "
+    ],
+    "tags": "bf5993422e52"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "tags"
+   ],
+   "other": {
+    "forms": [],
+    "tags": "2145d2db31fb"
+   },
+   "reason": "W0 material gate / practice shell for anonymous visitors",
+   "scenario": "anon.practice",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "forms": [],
+    "status": 200,
+    "tags": "8f014f7840c8",
+    "title": "Cambridge IELTS 10 Test 1 Reading - 阅读整套练习"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "status",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": null,
+    "status": 403,
+    "tags": null,
+    "title": null
+   },
+   "reason": "W0 material gate: anonymous paper page needs sign-in/classroom",
+   "scenario": "anon.reading_paper",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: anonymous paper API denied",
+   "scenario": "anon.reading_paper_api",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "forms": [],
+    "status": 200,
+    "tags": "2c358c996ce8",
+    "title": "剑雅阅读 · Sage Path"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "status",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": null,
+    "status": 403,
+    "tags": null,
+    "title": null
+   },
+   "reason": "W0 material gate: anonymous library needs sign-in/classroom",
+   "scenario": "anon.reading_tests",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "generated_at",
+    "id",
+    "sections",
+    "source",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: raw JSON under static material dirs denied",
+   "scenario": "anon.static_listening_json",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: raw JSON under static material dirs denied",
+   "scenario": "anon.static_reading_json",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 classroom room: DB-backed grant, rate limit, 180-day cookie retired",
+   "scenario": "classroom.in.listening_paper_api",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "tags": "cf0f53cf5214"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "a5ee4eb00907"
+   },
+   "reason": "W0 classroom room: DB-backed grant, rate limit, 180-day cookie retired",
+   "scenario": "classroom.in.practice",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "tags": "8f014f7840c8"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "209003e69ae0"
+   },
+   "reason": "W0 classroom room: DB-backed grant, rate limit, 180-day cookie retired",
+   "scenario": "classroom.in.reading_paper",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 classroom room: DB-backed grant, rate limit, 180-day cookie retired",
+   "scenario": "classroom.in.reading_paper_api",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "tags": "ca66a605e0b7"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "4b57228b0f77"
+   },
+   "reason": "W0 classroom room: DB-backed grant, rate limit, 180-day cookie retired",
+   "scenario": "classroom.in.reading_tests",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "forms": [],
+    "status": 200,
+    "tags": "8f014f7840c8",
+    "title": "Cambridge IELTS 10 Test 1 Reading - 阅读整套练习"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "status",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": null,
+    "status": 403,
+    "tags": null,
+    "title": null
+   },
+   "reason": "W0 classroom room: DB-backed grant, rate limit, 180-day cookie retired",
+   "scenario": "classroom.legacy_cookie.reading_paper",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 classroom room: DB-backed grant, rate limit, 180-day cookie retired",
+   "scenario": "classroom.legacy_cookie.reading_paper_api",
+   "stage": "W0"
+  },
+  {
+   "base": {},
+   "class": "EXPECTED",
+   "fields": [
+    "json"
+   ],
+   "json_keys_added": [
+    "practice_qr_login"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {},
+   "reason": "W4 tasks/today adds practice_qr_login capability field",
+   "scenario": "desktop.mp.after.tasks_today",
+   "stage": "W4"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "material_version"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 material gate: Bearer goes through require_api_user",
+   "scenario": "desktop.mp.bearer_reading_paper_api",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: raw JSON denied with Bearer too",
+   "scenario": "desktop.mp.bearer_static_reading_json",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0/W4.2 mini program Cambridge payload: signed media / no creds",
+   "scenario": "desktop.mp.listening_cambridge",
+   "stage": "W0-W4.2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 material gate lists the catalog: private, no-store header",
+   "scenario": "desktop.mp.practice_catalog",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0/W4.2 mini program Cambridge payload: signed media / no creds",
+   "scenario": "desktop.mp.reading_cambridge",
+   "stage": "W0-W4.2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 receipts: additive attempt_id; round-less submit kept",
+   "scenario": "desktop.mp.resubmit_reading_after_web",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 receipts: additive attempt_id; round-less submit kept",
+   "scenario": "desktop.mp.submit_listening_first",
+   "stage": "W1"
+  },
+  {
+   "base": {},
+   "class": "EXPECTED",
+   "fields": [
+    "json"
+   ],
+   "json_keys_added": [
+    "practice_qr_login"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {},
+   "reason": "W4 tasks/today adds practice_qr_login capability field",
+   "scenario": "desktop.mp.tasks_today",
+   "stage": "W4"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W4.3 per-attempt history fields",
+   "scenario": "desktop.web.after.history",
+   "stage": "W4.3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice task list fields / no-store",
+   "scenario": "desktop.web.after.practice_tasks",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "desktop.web.after.reading_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "32a6ba2d7023"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "7500094fc9af"
+   },
+   "reason": "W3 account include on student pages (templates/base.html)",
+   "scenario": "desktop.web.after.today",
+   "stage": "W3"
+  },
+  {
+   "base": {
+    "status": 404,
+    "type": "text/html"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "status",
+    "type"
+   ],
+   "other": {
+    "status": 403,
+    "type": "application/json"
+   },
+   "reason": "W5 desk API (404 on main, 403/404 for non-participants)",
+   "scenario": "desktop.web.desk_recent",
+   "stage": "W5"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W4.3 per-attempt history fields",
+   "scenario": "desktop.web.history",
+   "stage": "W4.3"
+  },
+  {
+   "base": {
+    "location": null,
+    "status": 404
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "location",
+    "status"
+   ],
+   "other": {
+    "location": "/practice",
+    "status": 302
+   },
+   "reason": "W5 install routes (404 while flag off)",
+   "scenario": "desktop.web.install_launch",
+   "stage": "W5"
+  },
+  {
+   "base": {
+    "tags": "61d3f46924db"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "21458df140a8"
+   },
+   "reason": "W1/W4.1 jijing page: drafts per account/task, paper shell",
+   "scenario": "desktop.web.jijing_part",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "desktop.web.jijing_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "61d3f46924db"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "21458df140a8"
+   },
+   "reason": "W1/W4.2 assignment page shell, rounds, account bar",
+   "scenario": "desktop.web.legacy_jijing_link",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "d7c4c8bec68e"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "1db1b5237282"
+   },
+   "reason": "W1/W4.2 assignment page shell, rounds, account bar",
+   "scenario": "desktop.web.legacy_listening_link",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "d3ed9835a3ea"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "c9efbba79d0d"
+   },
+   "reason": "W1/W4.2 assignment page shell, rounds, account bar",
+   "scenario": "desktop.web.legacy_reading_link",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "fea71dbefba6"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "e51fe140b4b8"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "desktop.web.listening_jijing",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "e33f9adc807a"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "23427d59be76"
+   },
+   "reason": "W1 paper shell (paper.js / practice_resume.js)",
+   "scenario": "desktop.web.listening_paper",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "material_version"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 private()/no-store + W1 round/version fields",
+   "scenario": "desktop.web.listening_paper_api",
+   "stage": "W0-W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "desktop.web.listening_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "28de850f7db5"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "9c523141623c"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "desktop.web.listening_tests",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "bf5993422e52"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "4386ea4354c9"
+   },
+   "reason": "W2/W3 practice library shell + account bar",
+   "scenario": "desktop.web.practice",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "owner_key"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice identity: owner key / no-store",
+   "scenario": "desktop.web.practice_identity",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice identity: owner key / no-store",
+   "scenario": "desktop.web.practice_me",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice task list fields / no-store",
+   "scenario": "desktop.web.practice_tasks",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "2ed7fe5a0020"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "a8ce387fd77e"
+   },
+   "reason": "W2/W3 practice library shell + account bar",
+   "scenario": "desktop.web.practices",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 401
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "date",
+    "name",
+    "tasks"
+   ],
+   "json_keys_removed": [
+    "error"
+   ],
+   "json_literals_changed": {
+    "ok": [
+     false,
+     true
+    ]
+   },
+   "other": {
+    "no_store": true,
+    "status": 200
+   },
+   "reason": "W2 owner filter (practice_student_id)",
+   "scenario": "desktop.web.practices_today",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "af6f0af09775"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "fa2750855733"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "desktop.web.reading_jijing",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "8f014f7840c8"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "209003e69ae0"
+   },
+   "reason": "W1 paper shell (paper.js / practice_resume.js)",
+   "scenario": "desktop.web.reading_paper",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "material_version"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 private()/no-store + W1 round/version fields",
+   "scenario": "desktop.web.reading_paper_api",
+   "stage": "W0-W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "desktop.web.reading_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "2c358c996ce8"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "b54489fc987d"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "desktop.web.reading_tests",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: raw JSON denied to signed-in students too",
+   "scenario": "desktop.web.static_reading_json",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "next_draft_scope",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds/receipts + W4.3 free practice never completes assignments",
+   "scenario": "desktop.web.submit_jijing_assignment",
+   "stage": "W1-W4.3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds/receipts + W4.3 free practice never completes assignments",
+   "scenario": "desktop.web.submit_listening_free",
+   "stage": "W1-W4.3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds/receipts + W4.3 free practice never completes assignments",
+   "scenario": "desktop.web.submit_reading_assignment_legacy_page",
+   "stage": "W1-W4.3"
+  },
+  {
+   "base": {
+    "tags": "0e08f205b46c"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "2d378da2d179"
+   },
+   "reason": "W3 account include on student pages (templates/base.html)",
+   "scenario": "desktop.web.today",
+   "stage": "W3"
+  },
+  {
+   "base": {},
+   "class": "EXPECTED",
+   "fields": [
+    "json"
+   ],
+   "json_keys_added": [
+    "practice_qr_login"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {},
+   "reason": "W4 tasks/today adds practice_qr_login capability field",
+   "scenario": "plain.mp.after.tasks_today",
+   "stage": "W4"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "material_version"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 material gate: Bearer goes through require_api_user",
+   "scenario": "plain.mp.bearer_reading_paper_api",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: raw JSON denied with Bearer too",
+   "scenario": "plain.mp.bearer_static_reading_json",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0/W4.2 mini program Cambridge payload: signed media / no creds",
+   "scenario": "plain.mp.listening_cambridge",
+   "stage": "W0-W4.2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 material gate lists the catalog: private, no-store header",
+   "scenario": "plain.mp.practice_catalog",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0/W4.2 mini program Cambridge payload: signed media / no creds",
+   "scenario": "plain.mp.reading_cambridge",
+   "stage": "W0-W4.2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 receipts: additive attempt_id; round-less submit kept",
+   "scenario": "plain.mp.resubmit_reading_after_web",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 receipts: additive attempt_id; round-less submit kept",
+   "scenario": "plain.mp.submit_listening_first",
+   "stage": "W1"
+  },
+  {
+   "base": {},
+   "class": "EXPECTED",
+   "fields": [
+    "json"
+   ],
+   "json_keys_added": [
+    "practice_qr_login"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {},
+   "reason": "W4 tasks/today adds practice_qr_login capability field",
+   "scenario": "plain.mp.tasks_today",
+   "stage": "W4"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W4.3 per-attempt history fields",
+   "scenario": "plain.web.after.history",
+   "stage": "W4.3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice task list fields / no-store",
+   "scenario": "plain.web.after.practice_tasks",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "plain.web.after.reading_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "32a6ba2d7023"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "7500094fc9af"
+   },
+   "reason": "W3 account include on student pages (templates/base.html)",
+   "scenario": "plain.web.after.today",
+   "stage": "W3"
+  },
+  {
+   "base": {
+    "status": 404,
+    "type": "text/html"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "status",
+    "type"
+   ],
+   "other": {
+    "status": 403,
+    "type": "application/json"
+   },
+   "reason": "W5 desk API (404 on main, 403/404 for non-participants)",
+   "scenario": "plain.web.desk_recent",
+   "stage": "W5"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W4.3 per-attempt history fields",
+   "scenario": "plain.web.history",
+   "stage": "W4.3"
+  },
+  {
+   "base": {
+    "location": null,
+    "status": 404
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "location",
+    "status"
+   ],
+   "other": {
+    "location": "/practice",
+    "status": 302
+   },
+   "reason": "W5 install routes (404 while flag off)",
+   "scenario": "plain.web.install_launch",
+   "stage": "W5"
+  },
+  {
+   "base": {
+    "tags": "61d3f46924db"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "21458df140a8"
+   },
+   "reason": "W1/W4.1 jijing page: drafts per account/task, paper shell",
+   "scenario": "plain.web.jijing_part",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "plain.web.jijing_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "61d3f46924db"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "21458df140a8"
+   },
+   "reason": "W1/W4.2 assignment page shell, rounds, account bar",
+   "scenario": "plain.web.legacy_jijing_link",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "d7c4c8bec68e"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "1db1b5237282"
+   },
+   "reason": "W1/W4.2 assignment page shell, rounds, account bar",
+   "scenario": "plain.web.legacy_listening_link",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "d3ed9835a3ea"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "c9efbba79d0d"
+   },
+   "reason": "W1/W4.2 assignment page shell, rounds, account bar",
+   "scenario": "plain.web.legacy_reading_link",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "fea71dbefba6"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "e51fe140b4b8"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "plain.web.listening_jijing",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "e33f9adc807a"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "23427d59be76"
+   },
+   "reason": "W1 paper shell (paper.js / practice_resume.js)",
+   "scenario": "plain.web.listening_paper",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "material_version"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 private()/no-store + W1 round/version fields",
+   "scenario": "plain.web.listening_paper_api",
+   "stage": "W0-W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "plain.web.listening_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "28de850f7db5"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "9c523141623c"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "plain.web.listening_tests",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "bf5993422e52"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "4386ea4354c9"
+   },
+   "reason": "W2/W3 practice library shell + account bar",
+   "scenario": "plain.web.practice",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "owner_key"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice identity: owner key / no-store",
+   "scenario": "plain.web.practice_identity",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice identity: owner key / no-store",
+   "scenario": "plain.web.practice_me",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice task list fields / no-store",
+   "scenario": "plain.web.practice_tasks",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "2ed7fe5a0020"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "a8ce387fd77e"
+   },
+   "reason": "W2/W3 practice library shell + account bar",
+   "scenario": "plain.web.practices",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 401
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "date",
+    "name",
+    "tasks"
+   ],
+   "json_keys_removed": [
+    "error"
+   ],
+   "json_literals_changed": {
+    "ok": [
+     false,
+     true
+    ]
+   },
+   "other": {
+    "no_store": true,
+    "status": 200
+   },
+   "reason": "W2 owner filter (practice_student_id)",
+   "scenario": "plain.web.practices_today",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "af6f0af09775"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "fa2750855733"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "plain.web.reading_jijing",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "8f014f7840c8"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "209003e69ae0"
+   },
+   "reason": "W1 paper shell (paper.js / practice_resume.js)",
+   "scenario": "plain.web.reading_paper",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "material_version"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 private()/no-store + W1 round/version fields",
+   "scenario": "plain.web.reading_paper_api",
+   "stage": "W0-W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "plain.web.reading_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "2c358c996ce8"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "b54489fc987d"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "plain.web.reading_tests",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: raw JSON denied to signed-in students too",
+   "scenario": "plain.web.static_reading_json",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "next_draft_scope",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds/receipts + W4.3 free practice never completes assignments",
+   "scenario": "plain.web.submit_jijing_assignment",
+   "stage": "W1-W4.3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds/receipts + W4.3 free practice never completes assignments",
+   "scenario": "plain.web.submit_listening_free",
+   "stage": "W1-W4.3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds/receipts + W4.3 free practice never completes assignments",
+   "scenario": "plain.web.submit_reading_assignment_legacy_page",
+   "stage": "W1-W4.3"
+  },
+  {
+   "base": {
+    "tags": "0e08f205b46c"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "2d378da2d179"
+   },
+   "reason": "W3 account include on student pages (templates/base.html)",
+   "scenario": "plain.web.today",
+   "stage": "W3"
+  },
+  {
+   "base": {},
+   "class": "EXPECTED",
+   "fields": [
+    "json"
+   ],
+   "json_keys_added": [],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {},
+   "reason": "P0-2 additive blank_count keys (values: see semantic C1)",
+   "scenario": "teacher.mp.homework_result",
+   "stage": "W3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 material gate lists the catalog: private, no-store header",
+   "scenario": "teacher.mp.practice_catalog",
+   "stage": "W0"
+  },
+  {
+   "base": {},
+   "class": "EXPECTED",
+   "fields": [
+    "json"
+   ],
+   "json_keys_added": [],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {},
+   "reason": "W4.3 per-attempt history fields",
+   "scenario": "teacher.web.attempt_history",
+   "stage": "W4.3"
+  },
+  {
+   "base": {
+    "forms": [],
+    "status": 200,
+    "tags": "61d3f46924db",
+    "title": "10 Test 22 Part 1 - 听力机经"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "status",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": null,
+    "status": 403,
+    "tags": null,
+    "title": null
+   },
+   "reason": "W4.2-3 staff opening a student link gets read-only preview",
+   "scenario": "teacher.web.opens_student_jijing_link",
+   "stage": "W4.2"
+  },
+  {
+   "base": {
+    "tags": "d3ed9835a3ea"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "57b820573302"
+   },
+   "reason": "W4.2-3 staff opening a student link gets read-only preview",
+   "scenario": "teacher.web.opens_student_reading_link",
+   "stage": "W4.2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 private()/no-store + W1 round/version fields",
+   "scenario": "teacher.web.reading_paper_api",
+   "stage": "W0-W1"
+  },
+  {
+   "base": {
+    "tags": "ca66a605e0b7"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "4b57228b0f77"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "teacher.web.reading_tests",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "location": "/listening/test/ielts10_test1?section,task_id,token"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "location"
+   ],
+   "other": {
+    "location": "/listening/test/ielts10_test1?task_id"
+   },
+   "reason": "W3.1/W4.1 staff detail pages read-only + preview",
+   "scenario": "teacher.web.task_listening_detail",
+   "stage": "W3.1-W4.1"
+  },
+  {
+   "base": {
+    "tags": "8ab2d047b8be"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "2b2483841f5d"
+   },
+   "reason": "W3.1 teacher preview buttons on task list",
+   "scenario": "teacher.web.tasks",
+   "stage": "W3.1"
+  },
+  {
+   "base": {},
+   "class": "EXPECTED",
+   "fields": [
+    "json"
+   ],
+   "json_keys_added": [
+    "practice_qr_login"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {},
+   "reason": "W4 tasks/today adds practice_qr_login capability field",
+   "scenario": "w5.mp.after.tasks_today",
+   "stage": "W4"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "material_version"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 material gate: Bearer goes through require_api_user",
+   "scenario": "w5.mp.bearer_reading_paper_api",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: raw JSON denied with Bearer too",
+   "scenario": "w5.mp.bearer_static_reading_json",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0/W4.2 mini program Cambridge payload: signed media / no creds",
+   "scenario": "w5.mp.listening_cambridge",
+   "stage": "W0-W4.2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 material gate lists the catalog: private, no-store header",
+   "scenario": "w5.mp.practice_catalog",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0/W4.2 mini program Cambridge payload: signed media / no creds",
+   "scenario": "w5.mp.reading_cambridge",
+   "stage": "W0-W4.2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 receipts: additive attempt_id; round-less submit kept",
+   "scenario": "w5.mp.resubmit_reading_after_web",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 receipts: additive attempt_id; round-less submit kept",
+   "scenario": "w5.mp.submit_listening_first",
+   "stage": "W1"
+  },
+  {
+   "base": {},
+   "class": "EXPECTED",
+   "fields": [
+    "json"
+   ],
+   "json_keys_added": [
+    "practice_qr_login"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {},
+   "reason": "W4 tasks/today adds practice_qr_login capability field",
+   "scenario": "w5.mp.tasks_today",
+   "stage": "W4"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W4.3 per-attempt history fields",
+   "scenario": "w5.web.after.history",
+   "stage": "W4.3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice task list fields / no-store",
+   "scenario": "w5.web.after.practice_tasks",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "w5.web.after.reading_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "32a6ba2d7023"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "7500094fc9af"
+   },
+   "reason": "W3 account include on student pages (templates/base.html)",
+   "scenario": "w5.web.after.today",
+   "stage": "W3"
+  },
+  {
+   "base": {
+    "status": 404,
+    "type": "text/html"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "status",
+    "type"
+   ],
+   "other": {
+    "status": 403,
+    "type": "application/json"
+   },
+   "reason": "W5 desk API (404 on main, 403/404 for non-participants)",
+   "scenario": "w5.web.desk_recent",
+   "stage": "W5"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W4.3 per-attempt history fields",
+   "scenario": "w5.web.history",
+   "stage": "W4.3"
+  },
+  {
+   "base": {
+    "location": null,
+    "status": 404
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "location",
+    "status"
+   ],
+   "other": {
+    "location": "/practice",
+    "status": 302
+   },
+   "reason": "W5 install routes (404 while flag off)",
+   "scenario": "w5.web.install_launch",
+   "stage": "W5"
+  },
+  {
+   "base": {
+    "tags": "61d3f46924db"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "21458df140a8"
+   },
+   "reason": "W1/W4.1 jijing page: drafts per account/task, paper shell",
+   "scenario": "w5.web.jijing_part",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "w5.web.jijing_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "61d3f46924db"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "21458df140a8"
+   },
+   "reason": "W1/W4.2 assignment page shell, rounds, account bar",
+   "scenario": "w5.web.legacy_jijing_link",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "d7c4c8bec68e"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "1db1b5237282"
+   },
+   "reason": "W1/W4.2 assignment page shell, rounds, account bar",
+   "scenario": "w5.web.legacy_listening_link",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "d3ed9835a3ea"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "c9efbba79d0d"
+   },
+   "reason": "W1/W4.2 assignment page shell, rounds, account bar",
+   "scenario": "w5.web.legacy_reading_link",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "fea71dbefba6"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "e51fe140b4b8"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "w5.web.listening_jijing",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "e33f9adc807a"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "23427d59be76"
+   },
+   "reason": "W1 paper shell (paper.js / practice_resume.js)",
+   "scenario": "w5.web.listening_paper",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "material_version"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 private()/no-store + W1 round/version fields",
+   "scenario": "w5.web.listening_paper_api",
+   "stage": "W0-W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "w5.web.listening_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "28de850f7db5"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "9c523141623c"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "w5.web.listening_tests",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "bf5993422e52"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "4386ea4354c9"
+   },
+   "reason": "W2/W3 practice library shell + account bar",
+   "scenario": "w5.web.practice",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "owner_key"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice identity: owner key / no-store",
+   "scenario": "w5.web.practice_identity",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice identity: owner key / no-store",
+   "scenario": "w5.web.practice_me",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W2 practice task list fields / no-store",
+   "scenario": "w5.web.practice_tasks",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "2ed7fe5a0020"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "a8ce387fd77e"
+   },
+   "reason": "W2/W3 practice library shell + account bar",
+   "scenario": "w5.web.practices",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 401
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "date",
+    "name",
+    "tasks"
+   ],
+   "json_keys_removed": [
+    "error"
+   ],
+   "json_literals_changed": {
+    "ok": [
+     false,
+     true
+    ]
+   },
+   "other": {
+    "no_store": true,
+    "status": 200
+   },
+   "reason": "W2 owner filter (practice_student_id)",
+   "scenario": "w5.web.practices_today",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "af6f0af09775"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "fa2750855733"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "w5.web.reading_jijing",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "tags": "8f014f7840c8"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "209003e69ae0"
+   },
+   "reason": "W1 paper shell (paper.js / practice_resume.js)",
+   "scenario": "w5.web.reading_paper",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "material_version"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W0 private()/no-store + W1 round/version fields",
+   "scenario": "w5.web.reading_paper_api",
+   "stage": "W0-W1"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "no_store"
+   ],
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds: receipts carry round/attempt fields",
+   "scenario": "w5.web.reading_submission",
+   "stage": "W1"
+  },
+  {
+   "base": {
+    "tags": "2c358c996ce8"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "b54489fc987d"
+   },
+   "reason": "W2/W3 library pages: account bar, status maps",
+   "scenario": "w5.web.reading_tests",
+   "stage": "W2"
+  },
+  {
+   "base": {
+    "no_store": false,
+    "status": 200
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store",
+    "status"
+   ],
+   "json_keys_added": [
+    "error",
+    "ok"
+   ],
+   "json_keys_removed": [
+    "book",
+    "generated_at",
+    "id",
+    "passages",
+    "source",
+    "test",
+    "title"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true,
+    "status": 403
+   },
+   "reason": "W0 material gate: raw JSON denied to signed-in students too",
+   "scenario": "w5.web.static_reading_json",
+   "stage": "W0"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "next_draft_scope",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds/receipts + W4.3 free practice never completes assignments",
+   "scenario": "w5.web.submit_jijing_assignment",
+   "stage": "W1-W4.3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds/receipts + W4.3 free practice never completes assignments",
+   "scenario": "w5.web.submit_listening_free",
+   "stage": "W1-W4.3"
+  },
+  {
+   "base": {
+    "no_store": false
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "no_store"
+   ],
+   "json_keys_added": [
+    "attempt_id",
+    "material_version",
+    "review"
+   ],
+   "json_keys_removed": [],
+   "json_literals_changed": {},
+   "other": {
+    "no_store": true
+   },
+   "reason": "W1 rounds/receipts + W4.3 free practice never completes assignments",
+   "scenario": "w5.web.submit_reading_assignment_legacy_page",
+   "stage": "W1-W4.3"
+  },
+  {
+   "base": {
+    "tags": "0e08f205b46c"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "2d378da2d179"
+   },
+   "reason": "W3 account include on student pages (templates/base.html)",
+   "scenario": "w5.web.today",
+   "stage": "W3"
+  }
+ ],
+ "semantic": [
+  {
+   "candidate": {
+    "correct_count": 0,
+    "total_count": 13,
+    "wrong_count": 0
+   },
+   "class": "KNOWN_ISSUE",
+   "main": {
+    "correct_count": 0,
+    "total_count": 13,
+    "wrong_count": 13
+   },
+   "reason": "C1: wrong_count now excludes unanswered questions; the published mini program (teacher homework, parent task detail) only renders wrong_count/wrong_details",
+   "scenario": "teacher.mp.homework_result.attempt_history.first_attempt",
+   "stage": "W0-W3"
+  },
+  {
+   "candidate": {
+    "accuracy": 0.0,
+    "correct_count": 0,
+    "total_count": 13,
+    "wrong_count": 0
+   },
+   "class": "EXPECTED",
+   "main": {
+    "accuracy": 0.0,
+    "correct_count": 0,
+    "total_count": 13,
+    "wrong_count": 13
+   },
+   "reason": "web tasks.html renders wrong + blank separately since 3ee26af",
+   "scenario": "teacher.web.attempt_history.first_attempt",
+   "stage": "W0-W3"
+  }
+ ],
+ "summary": {
+  "db_candidate_vs_w5_on": {},
+  "db_main_vs_candidate": {},
+  "identical_main_vs_candidate": 90,
+  "main_vs_candidate_expected": 157,
+  "main_vs_candidate_unexpected": [],
+  "residue": {
+   "candidate": {
+    "children": 2,
+    "children_with_missing_report": 0,
+    "leftover_processes": [],
+    "non_loopback_attempts": 0,
+    "ok": true,
+    "ports_closed": true,
+    "repo_state_changed": [],
+    "snapshot": "worktree@99a999b",
+    "temp_root_removed": true,
+    "wechat_mock_calls": 16,
+    "wechat_token_requests": 0
+   },
+   "main": {
+    "children": 2,
+    "children_with_missing_report": 0,
+    "leftover_processes": [],
+    "non_loopback_attempts": 0,
+    "ok": true,
+    "ports_closed": true,
+    "repo_state_changed": [],
+    "snapshot": "675e942",
+    "temp_root_removed": true,
+    "wechat_mock_calls": 8,
+    "wechat_token_requests": 0
+   }
+  },
+  "scenarios": 247,
+  "semantic_checked": 10,
+  "semantic_main_vs_candidate": [
+   "KNOWN_ISSUE: teacher.mp.homework_result.attempt_history.first_attempt",
+   "EXPECTED: teacher.web.attempt_history.first_attempt"
+  ],
+  "semantic_w5_flags_non_listed_changed": [],
+  "snapshots": {
+   "candidate": "worktree@99a999b",
+   "main": "675e942"
+  },
+  "w5_flags_rows": 10,
+  "w5_flags_unexpected": []
+ },
+ "w5_flags": [
+  {
+   "base": {
+    "status": 403
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "json",
+    "status"
+   ],
+   "json_keys_added": [
+    "records"
+   ],
+   "json_keys_removed": [
+    "error",
+    "ok"
+   ],
+   "json_literals_changed": {},
+   "other": {
+    "status": 200
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.desk_recent"
+  },
+  {
+   "base": {
+    "forms": null,
+    "location": "/practice",
+    "status": 302,
+    "tags": null,
+    "title": null
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "location",
+    "status",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": [],
+    "location": null,
+    "status": 200,
+    "tags": "adb3a8c5c253",
+    "title": "首页 · Sage Path"
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.install_launch"
+  },
+  {
+   "base": {
+    "status": 404,
+    "type": "text/html"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "status",
+    "type"
+   ],
+   "other": {
+    "status": 200,
+    "type": "application/manifest+json"
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.install_manifest"
+  },
+  {
+   "base": {
+    "tags": "1db1b5237282"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "bd3208a48a16"
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.legacy_listening_link"
+  },
+  {
+   "base": {
+    "tags": "c9efbba79d0d"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "57dfb6a7af13"
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.legacy_reading_link"
+  },
+  {
+   "base": {
+    "tags": "23427d59be76"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "a2c3a0ecbfe9"
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.listening_paper"
+  },
+  {
+   "base": {
+    "tags": "9c523141623c",
+    "title": "剑雅听力 · Sage Path"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags",
+    "title"
+   ],
+   "other": {
+    "tags": "896498172afb",
+    "title": "题库 · Sage Path"
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.listening_tests"
+  },
+  {
+   "base": {
+    "forms": [
+     "get "
+    ],
+    "tags": "4386ea4354c9",
+    "title": "练习中心 · Sage Path"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "forms",
+    "tags",
+    "title"
+   ],
+   "other": {
+    "forms": [],
+    "tags": "6ac530b6a89a",
+    "title": "首页 · Sage Path"
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.practice"
+  },
+  {
+   "base": {
+    "tags": "209003e69ae0"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags"
+   ],
+   "other": {
+    "tags": "514899c4e124"
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.reading_paper"
+  },
+  {
+   "base": {
+    "tags": "b54489fc987d",
+    "title": "剑雅阅读 · Sage Path"
+   },
+   "class": "EXPECTED",
+   "fields": [
+    "tags",
+    "title"
+   ],
+   "other": {
+    "tags": "896498172afb",
+    "title": "题库 · Sage Path"
+   },
+   "reason": "listed W5 student only",
+   "scenario": "w5.web.reading_tests"
+  }
+ ]
+}
