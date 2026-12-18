@@ -6,12 +6,15 @@
   const key = 'practice-owner-v2';
   let stale = false;
   window.PracticeAccount = {owner, scope: document.currentScript.dataset.scope, get stale() { return stale; }};
-  function leave() {
+  const appEntry = location.pathname === '/practice/app/';
+  // The pilot check and identity refresh can finish in either order. Leave once.
+  if (appEntry) window.PracticeAccount.leaveDesk = leave;
+  function leave(useOriginal = false) {
     if (stale) return;
     stale = true;
     document.documentElement.style.visibility = 'hidden';
     document.querySelectorAll('audio,video').forEach(media => media.pause());
-    location.replace('/practice');
+    location.replace(appEntry && !useOriginal ? '/practice/app/' : '/practice');
   }
   try {
     localStorage.removeItem('listening_student');
@@ -31,7 +34,7 @@
       request = fetch('/api/practice/identity', {cache: 'no-store', credentials: 'same-origin'});
       const data = await (await request).json();
       if (!data.ok || (data.owner_key || data.mode || '') !== marker) return leave();
-      document.documentElement.style.visibility = '';
+      if (!stale) document.documentElement.style.visibility = '';
     } catch (_) {
       if (document.documentElement.style.visibility === 'hidden') leave();
     } finally { request = null; }

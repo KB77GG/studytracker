@@ -1,1 +1,6 @@
-<script src="{{ url_for('static', filename='js/practice_account.js') }}" data-mode="{{ paper_mode|default('') }}" data-owner="{{ paper_owner|default('') }}" data-scope="{{ paper_scope if paper_scope is defined and paper_scope is not none else '' }}"></script>
+<script src="{{ url_for('static', filename='js/practice_account.js') }}{% if app_window %}?v=w5-2{% endif %}" data-mode="{{ paper_mode|default('') }}" data-owner="{{ paper_owner|default('') }}" data-scope="{{ paper_scope if paper_scope is defined and paper_scope is not none else '' }}"></script>
+{% if student_desk and not exam_context and request.endpoint in ('reading_test_practice', 'listening_test_practice')
+      and (not practice_context or (practice_context.task_type == 'assigned_task' and not practice_context.embed_review))
+      and practice_install_eligible is defined and practice_install_eligible() %}
+<script async src="/static/js/paper_connection.js?v=w5-2"></script>
+{% endif %}

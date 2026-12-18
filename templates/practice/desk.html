@@ -3,18 +3,44 @@
 <title>{{ '题库' if subject else '首页' }} · Sage Path</title>
 <link rel="stylesheet" href="/static/css/desk.css">
 {% include 'practice/_account.html' %}
-<script defer src="/static/js/desk.js"></script></head>
+{% set install_offer = not subject and practice_install_eligible() %}
+{% if install_offer %}
+<style data-install-style>{% include "practice/_install.css" %}</style>
+{% if app_window %}
+{# Capture a one-shot browser offer even when the optional controls arrive late. #}
+<script>
+  window.earlyPracticeInstall = function (event) {
+    if (event.type === 'appinstalled') window.earlyPracticeInstall.installed = true;
+    else if (typeof event.prompt === 'function') {
+      event.preventDefault();
+      window.earlyPracticeInstall.offer = event;
+    }
+  };
+  addEventListener('beforeinstallprompt', window.earlyPracticeInstall);
+  addEventListener('appinstalled', window.earlyPracticeInstall);
+</script>
+<link rel="manifest" href="/practice/app/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/static/brand/practice-180.png">
+<link rel="icon" href="/static/brand/practice-192.png">
+<meta name="theme-color" content="#006e67">
+<meta name="apple-mobile-web-app-title" content="Sage Path">
+<meta name="mobile-web-app-capable" content="yes">
+{% endif %}
+<script async src="/static/js/practice_install.js?v=w5-2"></script>
+{% endif %}
+<script defer src="/static/js/desk.js{% if install_offer %}?v=w5-2{% endif %}"></script></head>
 {% macro icon(name) -%}<svg aria-hidden="true" class="sp-icon"><use href="/static/vendor/lucide/desk.svg#{{ name }}"/></svg>{%- endmacro %}
-<body class="sp-desk" data-subject="{{ subject }}" data-today="{{ today }}">
+{% set home = '/practice/app/' if app_window else '/practice' %}
+<body class="sp-desk"{% if app_window %} data-app-window{% endif %} data-subject="{{ subject }}" data-today="{{ today }}">
 <aside>
-  <a class="sp-brand" href="/practice" aria-label="Sage Path 首页"><img src="/static/brand/sagepath-mark.png" alt=""><span>Sage Path</span></a>
+  <a class="sp-brand" href="{{ home }}" aria-label="Sage Path 首页"><img src="/static/brand/sagepath-mark.png" alt=""><span>Sage Path</span></a>
   <nav aria-label="学习">
-    {% for id,href,symbol,name in [('home','/practice','House','首页'),('library','/reading/tests','BookText','题库'),('mock','/practice#mock','Monitor','模考'),('review','/practice#review','ChartNoAxesColumn','复盘'),('words','/practice#words','BookOpen','词汇')] %}
+    {% for id,href,symbol,name in [('home',home,'House','首页'),('library','/reading/tests','BookText','题库'),('mock',home ~ '#mock','Monitor','模考'),('review',home ~ '#review','ChartNoAxesColumn','复盘'),('words',home ~ '#words','BookOpen','词汇')] %}
     <a href="{{ href }}" data-route="{{ id }}" aria-label="{{ name }}">{{ icon(symbol) }}<span>{{ name }}</span></a>
     {% endfor %}
   </nav>
-  <footer><a href="/practice#settings" aria-label="设置">{{ icon('Settings') }}<span>设置</span></a>
-    <a href="/practice#settings" aria-label="账号"><b>{{ paper_name[0] }}</b><span data-practice-identity-label>{{ paper_name }}</span></a>
+  <footer><a href="{{ home }}#settings" aria-label="设置">{{ icon('Settings') }}<span>设置</span></a>
+    <a href="{{ home }}#settings" aria-label="账号"><b>{{ paper_name[0] }}</b><span data-practice-identity-label>{{ paper_name }}</span></a>
   </footer>
 </aside>
 <main id="desk">
@@ -25,7 +51,19 @@
   <a href="{{ url_for('writing_library.index') }}">写作</a><a href="/practice/question-types">题型专项</a>
 </nav>
 {% else %}
-<header><h1>{{ greeting }}，{{ paper_name }}</h1><time>{{ icon('Calendar') }}{{ calendar }}</time></header>
+<header{% if install_offer %} class="sp-app-header"{% endif %}>
+  <h1>{{ greeting }}，{{ paper_name }}</h1>
+  <time>{{ icon('Calendar') }}{{ calendar }}</time>
+  {% if install_offer %}
+  <a id="installLink" href="/practice/app/#install" hidden>
+    <svg class="sp-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>安装说明
+  </a>
+  {% endif %}
+</header>
+{% if install_offer %}
+<p id="connectionNote" role="status" aria-live="polite"></p>
+{% if app_window %}{% include 'practice/_install.html' %}{% endif %}
+{% endif %}
 {% endif %}
 <div id="content" aria-busy="true">加载中…</div>
 </main>

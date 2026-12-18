@@ -1,0 +1,86 @@
+.sp-app-header {
+  height: auto;
+  min-height: clamp(96px, 10vw, 155px);
+  padding-block: 20px;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.sp-app-header h1 { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+.sp-app-header time { white-space: nowrap; }
+#installLink[hidden], #installNow[hidden] { display: none; }
+#installLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 13px;
+  min-height: 42px;
+  color: var(--teal);
+  font-size: clamp(14px, .82em, 17px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+#installLink:hover, #installClose:hover { background: var(--mint); }
+#installLink .sp-icon { width: 18px; height: 18px; }
+#connectionNote:empty { display: none; }
+#connectionNote, #installHint {
+  margin-bottom: 16px;
+  padding: .75em 1em;
+  border-radius: 10px;
+  background: var(--mint);
+  color: #075851;
+  font-size: 16px;
+}
+#connectionNote[data-weak] { background: #fff0d6; color: #78420b; }
+.sp-app-mark {
+  position: absolute;
+  right: 10%;
+  width: 27%;
+  opacity: .19;
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+[data-app-window] .sp-hero > div { width: 62%; z-index: 1; }
+#installPanel {
+  color: var(--ink);
+  background: var(--paper);
+  padding: clamp(18px, 4vw, 32px);
+  width: min(460px, 94vw);
+  max-height: 90vh;
+  max-height: 90dvh;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 18px 70px #15213726;
+  font-size: 16px;
+  line-height: 1.65;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#installPanel::backdrop { background: #14243357; }
+.sp-install-title, .sp-install-actions { display: flex; align-items: center; gap: 12px; }
+.sp-install-title img { border-radius: 14px; border: 1px solid var(--line); }
+#installTitle { font-size: 1.26em; line-height: 1.4; }
+#installTitle span { white-space: nowrap; }
+#installPanel p { margin: 16px 0; }
+#installPanel details { color: var(--muted); font-size: 15px; }
+#installPanel summary { cursor: pointer; padding: 8px 0; color: var(--teal); }
+.sp-install-actions { justify-content: flex-end; margin-top: 16px; }
+.sp-install-actions button {
+  min-width: 5em;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+#installNow { background: var(--teal); color: white; }
+#installPanel :focus-visible, #installLink:focus-visible { outline: 3px solid #07867b; outline-offset: 3px; }
+@media (max-width: 680px) {
+  .sp-app-header { min-height: 76px; padding-block: 12px; gap: 4px 8px; }
+  .sp-app-header time { display: none; }
+  #installLink { padding-inline: 9px; }
+  [data-app-window] .sp-hero { padding: 22px 20px; min-height: 215px; }
+  [data-app-window] .sp-hero > div { width: 100%; }
+  .sp-app-mark { right: -2%; bottom: 6%; width: 38%; opacity: .1; }
+}

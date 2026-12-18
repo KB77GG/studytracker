@@ -4,6 +4,7 @@
   const root = $('#content'), subject = document.body.dataset.subject;
   const today = document.body.dataset.today;
   const owner = PracticeAccount.owner;
+  const appWindow = document.body.hasAttribute('data-app-window');
   const params = new URLSearchParams(location.search);
   const html = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const icon = name => `<svg class="sp-icon" aria-hidden="true"><use href="/static/vendor/lucide/desk.svg#${name}"/></svg>`;
@@ -77,14 +78,14 @@
     const title = current?.title || (next && (next.scope ? labels[next.kind]+" "+part(next.kind,next.scope) : heading(next))) || '今天没有待办作业';
     const label = current ? '继续第 '+(current.number || current.count+1)+' 题' : next ? '开始练习' : '进入题库';
     return `<section class="sp-hero">
-      <figure class="sp-campus">
+      ${appWindow ? '<img class="sp-app-mark" width="0" src="/static/brand/sagepath-mark.png" alt="">' : `<figure class="sp-campus">
         <img alt="">
         <figcaption>
           <span aria-live="polite" aria-atomic="true"></span>
           <button type="button" data-step="-1" aria-label="上一张校园照片">${icon('ChevronLeft')}</button>
           <button type="button" data-step="1" aria-label="下一张校园照片">${icon('ChevronRight')}</button>
         </figcaption>
-      </figure>
+      </figure>`}
       <div><strong>${current?'继续练习':next?'今日练习':'自主练习'}</strong>
       <h2>${html(title)}</h2>
       ${!current&&next?.scope?'<p>'+html(heading(next))+'</p>':''}
@@ -119,6 +120,7 @@
     root.innerHTML=hero(next)+`<div class="sp-grid"><section id="practiceAssignedTasks"><h2>今日任务<a href="#tasks">查看全部</a></h2>${rows(shown)}</section>
       <section><h2>待复盘</h2>${wrong}<a class="go-review" href="#review">去复盘 ${icon('ArrowRight')}</a></section></div>
       <details id="practiceHistory"><summary>已完成任务</summary><div id="practiceHistoryTasks">${rows(tasks.filter(t=>t.status==='done'))}</div></details>`;
+    if (appWindow) return;
     showCampus();
     $('.sp-campus').onclick = event => {
       const button = event.target.closest('button[data-step]');
@@ -130,13 +132,13 @@
     };
   }
   function panel(title,body) {
-    root.innerHTML=`<section class="sp-panel"><h2>${title}<a href="/practice">返回首页</a></h2>${body}</section>`;
+    root.innerHTML=`<section class="sp-panel"><h2>${title}<a href="${appWindow ? '/practice/app/' : '/practice'}">返回首页</a></h2>${body}</section>`;
   }
   function route() {
     const name = subject?'library':location.hash.slice(1).split('-')[0] || 'home';
     document.querySelectorAll('[data-route]').forEach(a=>a.classList.toggle('on',a.dataset.route===name || (a.dataset.route==='home' && ['tasks','practiceAssignedTasks'].includes(name))));
     if (subject) return catalog();
-    if (name==='settings') return panel('设置',`<a href="/student/today">今日计划</a><a href="/practice?layout=classic">原练习中心</a><a href="/logout">退出账号</a>`);
+    if (name==='settings') return panel('设置',`<a href="/student/today">今日计划</a><a href="/practice?layout=classic">原练习中心</a><a href="${appWindow ? '/practice/app/logout' : '/logout'}">退出账号</a>`);
     if (name==='words') {
       const page=Math.max(1,parseInt(location.hash.split('-')[1],10)||1);
       panel('词汇','<p>正在加载生词…</p>');
@@ -250,7 +252,12 @@
     });
     books=catalogData?.books.map(b=>({...b,id:(b.series||'cambridge')+'-'+b.book,label:b.label || '剑雅 '+b.book})).sort((a,b)=>a.series===b.series?b.book-a.book:0);
     route();root.setAttribute('aria-busy','false');
+    root.dispatchEvent(new Event('desk-ready'));
     addEventListener('hashchange',route);
   }
-  init().catch(()=>{root.innerHTML='<p>未能加载练习记录</p><button class="sp-btn">重试</button>';root.querySelector('button').onclick=()=>location.reload();});
+  init().catch(()=>{
+    root.innerHTML='<p>未能加载练习记录</p><button class="sp-btn">重试</button>';
+    root.querySelector('button').onclick=()=>location.reload();
+    root.dispatchEvent(new Event('desk-unavailable'));
+  });
 })();

@@ -15,11 +15,12 @@ from services.task_date_gate import beijing_now
 desk = Blueprint("study_desk", __name__)
 
 
-def page(subject=""):
+def page(subject="", *, app_window=False):
     now = beijing_now()
     return render_template(
         "practice/desk.html",
         subject=subject,
+        app_window=app_window,
         today=now.date().isoformat(),
         greeting="早上好" if now.hour < 12 else "下午好" if now.hour < 18 else "晚上好",
         calendar=f"{now.month}月{now.day}日　星期{'一二三四五六日'[now.weekday()]}",

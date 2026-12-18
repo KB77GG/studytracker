@@ -36,6 +36,8 @@ class Config:
     # UI rollout only. Existing accounts, materials and records keep their own guards.
     PRACTICE_DESK_ENABLED = os.environ.get("PRACTICE_DESK_ENABLED") == "1"
     PRACTICE_DESK_USER_IDS = os.environ.get("PRACTICE_DESK_USER_IDS", "")
+    # Optional standalone entry, also gated by the existing web study desk pilot.
+    PRACTICE_INSTALL_ENABLED = os.environ.get("PRACTICE_INSTALL_ENABLED") == "1"
     # Mini-program QR login for the practice website. Off unless set to "1"; it also needs
     # the study desk on and the account listed in PRACTICE_DESK_USER_IDS.
     PRACTICE_QR_LOGIN_ENABLED = os.environ.get("PRACTICE_QR_LOGIN_ENABLED") == "1"
