@@ -591,3 +591,88 @@ test('the re-confirm button shows the short code and the forwarded-code warning'
     assert.ok(head.includes('只确认你正在操作的电脑。不要扫描别人发来的登录码。'))
     assert.ok(card.indexOf('重试取消') > 0)
 })
+
+test('rescan reports used and incomplete or contradictory scans cannot confirm', async () => {
+    for (const [statusCode, data, phase] of [
+        [410, { ok: false, error: 'used', message: '没有登录' }, 'used'],
+        [200, { ok: true, account: 'x', expires_in: 90 }, 'error'],
+        [200, { ok: true, account: 'x', short_code: 'ACEF' }, 'error'],
+        [200, { ok: true, short_code: 'ACEF', expires_in: 90 }, 'error'],
+        [504, { ok: true, account: 'x', short_code: 'ACEF', expires_in: 90 }, 'error']
+    ]) {
+        reset()
+        reply = () => ({ statusCode, data })
+        const page = makePage(confirmPage)
+        page.onLoad()
+        await settle()
+        try {
+            assert.equal(page.data.phase, phase)
+            assert.doesNotMatch(page.data.message, /没有登录/)
+            assert.equal(page.code, '')
+        } finally { page.onUnload() }
+    }
+})
+
+test('denial after ambiguous confirmation cannot prove the desktop stayed logged out', async () => {
+    for (const [statusCode, error] of [[403, 'not_allowed'], [404, 'disabled'], [410, 'expired']]) {
+        const page = await confirmScreen()
+        try {
+            reply = () => ({ statusCode: 504, data: {} })
+            await page.confirm()
+            reply = () => ({ statusCode, data: { ok: false, error, message: '没有登录' } })
+            await page.confirm()
+            assert.equal(page.data.phase, 'unknown')
+            assert.doesNotMatch(page.data.message, /没有登录|不会登录/)
+            assert.equal(page.code, CODE)
+            reply = () => ({ statusCode: 200, data: { ok: true, state: 'used' } })
+            await page.retryCancel()
+            assert.equal(page.data.phase, 'used')
+        } finally { page.onUnload() }
+    }
+})
+
+test('gateway error with a success body cannot establish confirm or cancel', async () => {
+    for (const action of ['confirm', 'cancel']) {
+        const page = await confirmScreen()
+        try {
+            reply = () => ({ statusCode: 504, data: { ok: true, state: action === 'confirm' ? 'confirmed' : 'cancelled' } })
+            await page[action]()
+            assert.equal(page.data.phase, 'unknown')
+            assert.equal(page.code, CODE)
+        } finally { page.onUnload() }
+    }
+})
+
+test('a late scan response after unload cannot revive a code or timer', async () => {
+    reset()
+    const transport = wx.request
+    const page = makePage(confirmPage)
+    let pending
+    wx.request = options => { pending = options }
+    try {
+        page.onLoad()
+        page.onUnload()
+        pending.success({ statusCode: 200, data: { ok: true, short_code: 'ACEF', account: 'x', expires_in: 90 } })
+        await settle()
+        assert.equal(page.code, '')
+        assert.ok(!page.clock)
+        assert.notEqual(page.data.phase, 'confirm')
+    } finally { wx.request = transport; page.stopClock() }
+})
+
+test('a late confirm cannot replace a completed cancellation', async () => {
+    const page = await confirmScreen()
+    const transport = wx.request
+    const pending = []
+    wx.request = options => pending.push(options)
+    try {
+        const first = page.confirm()
+        const second = page.cancel()
+        pending[1].success({ statusCode: 200, data: { ok: true, state: 'cancelled' } })
+        await second
+        assert.equal(page.data.phase, 'cancelled')
+        pending[0].success({ statusCode: 200, data: { ok: true, state: 'confirmed' } })
+        await first
+        assert.equal(page.data.phase, 'cancelled')
+    } finally { wx.request = transport; page.onUnload() }
+})

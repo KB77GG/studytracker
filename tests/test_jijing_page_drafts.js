@@ -30,6 +30,7 @@ function pageScript(values) {
     intensive: JSON.stringify({ status: 'page_content' }),
     intensive_scope: JSON.stringify('anon'),
     jijing_draft_scope: JSON.stringify(values.scope ?? null),
+    jijing_shared_context: JSON.stringify(values.shared ?? null),
     jijing_no_save_notice: JSON.stringify(values.notice ?? null),
     jijing_history_attempt: JSON.stringify(values.history ?? null),
     url_for: '/static/x/',
@@ -89,7 +90,7 @@ function element(extra = {}) {
 }
 
 // One page load. `store` is the browser's localStorage contents, kept across loads.
-async function openPage({ store, scope = null, notice = null, url = `/listening/jijing/${PART}`, submission = null, task = null, blocked = false, submit = null, history = null }) {
+async function openPage({ store, scope = null, notice = null, url = `/listening/jijing/${PART}`, submission = null, task = null, blocked = false, submit = null, history = null, readError = null, shared = null }) {
   const units = ['1', '2'].map(q => {
     const unit = element({ dataset: { q, kind: 'text', answer: 'x', marks: '1' } })
     return unit
@@ -149,6 +150,7 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
     fetch: async (target, options = {}) => {
       requests.push({ target: String(target), options })
       if (!String(target).includes('/submit')) {
+        if (readError) return { ok: false, status: 409, json: async () => ({ok: false, error: readError}) }
         return { ok: true, status: 200, json: async () => ({ ok: true, submission, task }) }
       }
       // ``submit`` is a reply, or a function of the request body giving one (or a promise of
@@ -164,7 +166,7 @@ async function openPage({ store, scope = null, notice = null, url = `/listening/
   context.window = context
   vm.createContext(context)
   vm.runInContext(SHELL, context)
-  vm.runInContext(pageScript({ part: { id: PART, audio: { local_path: 'a.mp3' }, groups: [], content: [] }, scope, notice, history }), context)
+  vm.runInContext(pageScript({ part: { id: PART, audio: { local_path: 'a.mp3' }, groups: [], content: [] }, scope, notice, history, shared }), context)
   await settle()
   return {
     context,
@@ -516,3 +518,89 @@ test('an assignment that is complete after its submission turns read-only and ke
 })
 
 module.exports = { openPage, STUDENT, PART }
+
+test('review does not submit again, explicit same-answer redo does', async () => {
+  const store = new Map()
+  const page = await openPage({ store, scope: STUDENT, submit: synced() })
+  assert.ok(page.requests.some(r => r.target.includes('round_id=' + STUDENT)))
+  await page.type('first')
+  await page.submit()
+  await page.submit()
+  await page.flushTimers()
+  assert.equal(sent(page).length, 1)
+  assert.ok(!store.has(keyOf(NEXT)))
+  page.byId('redoBtn').fire('click')
+  await page.type('first')
+  await page.submit()
+  assert.deepEqual(sent(page).map(b => b.round_id), [STUDENT, NEXT])
+  const reopened = await openPage({ store: new Map(), scope: NEXT, submission: HISTORY })
+  await reopened.submit()
+  assert.equal(sent(reopened).length, 0)
+})
+
+for (const assignment of [false, true]) {
+  test(assignment ? 'a completed assignment conflict is terminal' : 'a stale free tab never switches owner', async () => {
+    const store = new Map()
+    const link = assignment ? { url: `/listening/jijing/${PART}?task_id=7&token=t`, task: { id: 7, status: 'pending' } } : {}
+    const submit = { status: 409, ok: false, error: assignment ? 'round_conflict' : 'draft_changed', next_draft_scope: null }
+    const page = await openPage({ store, scope: STUDENT, ...link, submit })
+    await page.type('unsent')
+    await page.flushTimers()
+    await page.submit()
+    await page.flushTimers()
+    assert.ok(page.units.every(unit => unit.disabled))
+    assert.equal(page.byId('submitBtn').disabled, true)
+    assert.equal(page.byId('redoBtn').hidden, true)
+    assert.doesNotMatch(page.statusLabel, /已保存|已保留|重试/)
+    assert.match(page.statusLabel, /重新打开|只读/)
+    assert.equal(page.units[0].value, 'unsent')
+    await page.submit()
+    assert.equal(sent(page).length, 1)
+  })
+}
+
+test('reverting a direct edit to the reviewed answer cannot restore the discarded edit', async () => {
+  const store = new Map()
+  const page = await openPage({ store, scope: STUDENT, submit: synced() })
+  await page.type('first')
+  await page.submit()
+  await page.type('discard')
+  await page.type('first')
+  await page.flushTimers()
+  await page.submit()
+  assert.equal(sent(page).length, 1)
+  const again = await openPage({ store, scope: NEXT, submission: { ...HISTORY, answers: { 1: 'first' } } })
+  assert.equal(again.units[0].value, 'first')
+  await again.submit()
+  assert.equal(sent(again).length, 0)
+})
+
+test('account or edition mismatch on initial read cannot resume or discard a draft', async () => {
+  const store = new Map([[keyOf(STUDENT), JSON.stringify({ 1: 'prior' })]])
+  const page = await openPage({ store, scope: STUDENT, readError: 'draft_changed' })
+  assert.equal(page.units[0].value, '')
+  assert.ok(page.units.every(u => u.disabled))
+  assert.match(page.statusLabel, /重新打开/)
+  assert.ok(store.get(keyOf(STUDENT)).includes('prior'))
+  await page.submit()
+  assert.equal(sent(page).length, 0)
+})
+
+test('a shared practice page sends its own context on both requests and never adopts a student draft', async () => {
+  const shared = 'e'.repeat(32)
+  const store = new Map()
+  const page = await openPage({
+    store, shared, notice: '教师查看，不保存作答进度',
+    submit: { status: 409, ok: false, error: 'draft_changed' }
+  })
+  assert.ok(page.requests.some(r => r.target.includes('shared_context=' + shared)))
+  await page.type('shared')
+  await page.submit()
+  assert.equal(sent(page)[0].shared_context, shared)
+  assert.equal(sent(page)[0].round_id, undefined)
+  assert.equal(store.size, 0)
+  assert.ok(page.units.every(unit => unit.disabled))
+  assert.match(page.byId('resultBox').textContent, /重新打开/)
+  await page.submit()
+  assert.equal(sent(page).length, 1)
+})

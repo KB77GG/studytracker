@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 
-from flask import abort, current_app, g, request
+from flask import abort, current_app, g, request, session
+from flask_login import current_user
 from sqlalchemy import func
 
-from models import ListeningTestSubmission, Task, db
+from models import ListeningTestSubmission, PracticeRound, PracticeSubmissionAttempt, Task, db
 from services import practice_access as access
 from services import practice_materials
 from services.task_date_gate import task_date_access
@@ -95,32 +97,101 @@ def _owner(part_id: str) -> tuple[str | None, str | None]:
     return f"profile:{profile.id}|free|round:{_free_round(profile, part_id)}", None
 
 
-def _history_attempt(part_id: str) -> int:
-    """The signed-in student's own kept attempt of this part, or 404 for anyone else."""
-    attempt = access.owned_attempt(
-        access.account_profile(), request.args.get("history_attempt", type=int)
-    )
+def _history(part_id: str, part_bytes: bytes | None) -> dict:
+    """Bind a history link to one owned submission, even after a summary was archived."""
+    from api.practice_history import _json_object, _json_rows
+    from services.practice_feedback import reviewable
+
+    profile = access.account_profile()
+    if not profile or "task_id" in request.args:
+        abort(404)
+    if "history_attempt" in request.args:
+        attempt = access.owned_attempt(profile, request.args.get("history_attempt", type=int))
+        if not attempt or attempt.kind != "listening" or "history_summary" in request.args:
+            abort(404)
+        task, number = attempt.task, attempt.attempt_number
+    else:
+        task_id = request.args.get("history_summary", type=int)
+        number = request.args.get("history_number", type=int)
+        if not task_id or not number or number < 1:
+            abort(404)
+        task = db.session.get(Task, task_id)
+        if not access.owns(task, profile):
+            abort(404)
+        attempt = PracticeSubmissionAttempt.query.filter_by(
+            task_id=task_id, kind="listening", test_id=part_id, attempt_number=number
+        ).one_or_none()
+    if task.listening_resource_type != JIJING or task.listening_exercise_id != part_id:
+        abort(404)
+    record = attempt or task.listening_test_submission
     if (
-        not attempt
-        or attempt.kind != "listening"
-        or attempt.test_id != part_id
-        or attempt.task.listening_resource_type != JIJING
+        not record
+        or record.test_id != part_id
+        or (not attempt and max(1, record.attempt_count or 1) != number)
+        or not reviewable(record.submitted_at or task.submitted_at)
     ):
         abort(404)
-    return attempt.id
-
-
-def page(part_id: str, part_bytes: bytes) -> dict:
-    """Template values: the draft key, or the notice of a page that keeps nothing."""
-    if "history_attempt" in request.args:
+    claim = PracticeRound.query.filter_by(attempt_id=attempt.id).one_or_none() if attempt else None
+    if claim and claim.student_id != profile.id:
+        abort(404)
+    if claim and part_bytes and claim.material_version == material_version(part_bytes):
         return {
             "jijing_draft_scope": None,
             "jijing_no_save_notice": NOTICES["history"],
-            "jijing_history_attempt": _history_attempt(part_id),
+            "jijing_history_attempt": attempt.id,
         }
+    # A summary has no trusted edition. Never render it on today's question sheet.
+    return {
+        "jijing_record": record,
+        "number": number,
+        "answers": _json_object(record.answers_json),
+        "results": _json_rows(record.results_json),
+    }
+
+
+def _shared_context(part_id: str, part_bytes: bytes) -> str | None:
+    """A mode/identity check, never a draft key or a grant to open material."""
+    if practice_materials.room_active():
+        identity = f"room:{session.get('practice_room')}"
+    elif practice_materials.staff():
+        user = getattr(request, "current_api_user", current_user)
+        identity = f"staff:{user.id}:{user.role}"
+    else:
+        return None
+    return _key(f"shared:{identity}", part_id, part_bytes)
+
+
+def matches_shared(part_id: str, part_bytes: bytes, fields) -> bool:
+    """A shared page can only grade locally, in the original room or staff account."""
+    if any(
+        key in source
+        for source in (request.args, fields)
+        for key in ("task_id", "token", "round_id")
+    ):
+        return False
+    given = fields.get("shared_context")
+    expected = _shared_context(part_id, part_bytes)
+    return bool(
+        expected
+        and isinstance(given, str)
+        and re.fullmatch(r"[a-f0-9]{32}", given)
+        and hmac.compare_digest(expected, given)
+    )
+
+
+def page(part_id: str, part_bytes: bytes | None) -> dict:
+    """Template values: the draft key, or the notice of a page that keeps nothing."""
+    if "history_attempt" in request.args or "history_summary" in request.args:
+        return _history(part_id, part_bytes)
+    if part_bytes is None:
+        return {}
     identity, reason = _owner(part_id)
     if identity is None:
-        return {"jijing_draft_scope": None, "jijing_no_save_notice": NOTICES[reason]}
+        return {
+            "jijing_draft_scope": None,
+            "jijing_no_save_notice": NOTICES[reason],
+            "jijing_shared_context": _shared_context(part_id, part_bytes) or "unconfirmed",
+        }
     return {
         "jijing_draft_scope": _key(identity, part_id, part_bytes),
         "jijing_no_save_notice": None,
@@ -151,6 +222,27 @@ def next_scope(part_id: str, part_bytes: bytes, task: Task | None) -> str | None
 def scope(part_id: str, part_bytes: bytes) -> str | None:
     """The page's draft key, or None when it must neither keep nor restore a draft."""
     return page(part_id, part_bytes)["jijing_draft_scope"]
+
+
+def matches_page(part_id: str, part_bytes: bytes) -> bool:
+    """Check the page's opaque account/task, edition and round before returning answers."""
+    if "shared_context" in request.args:
+        return matches_shared(part_id, part_bytes, request.args)
+    identity, _ = _owner(part_id)
+    supplied = request.args.get("round_id", "")
+    return bool(
+        identity
+        and re.fullmatch(r"[a-f0-9]{32}", supplied)
+        and hmac.compare_digest(_key(identity, part_id, part_bytes), supplied)
+    )
+
+
+def matches_write(identifier, next_round) -> bool:
+    """After replay lookup and lock. Older clients did not use server-issued draft keys."""
+    if not isinstance(identifier, str) or not re.fullmatch(r"[a-f0-9]{32}", identifier):
+        return True
+    expected = next_round()
+    return bool(expected and hmac.compare_digest(identifier, expected))
 
 
 def material_version(part_bytes: bytes) -> str:

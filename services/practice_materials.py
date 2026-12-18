@@ -234,6 +234,7 @@ def _link_token(task, fields):
         and token
         and expected
         and secrets.compare_digest(expected.encode(), token.encode())
+        and access.consistent_jijing_link(task)
     )
 
 

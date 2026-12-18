@@ -26,13 +26,8 @@ def _review(kind, task, submission, data):
         task.reading_test_id if kind == "reading" else task.listening_exercise_id
     ):
         return None
-    if kind == "listening" and task.listening_resource_type == "jijing":
-        from services.exam_sprint_store import resolve_listening_part_path
-
-        root = Path(current_app.static_folder) / "listening_jijing"
-        path = resolve_listening_part_path(current_app.root_path, root, test_id)
-        return json.loads(path.read_bytes()) if path and path.exists() else None
-    scope = access.task_scope(task, kind)
+    jijing = kind == "listening" and task.listening_resource_type == "jijing"
+    scope = None if jijing else access.task_scope(task, kind)
     query = PracticeSubmissionAttempt.query.filter_by(
         kind=kind, task_id=task.id, test_id=test_id, attempt_number=submission["attempt_count"]
     )
@@ -48,6 +43,19 @@ def _review(kind, task, submission, data):
     if not row or not row.material_version:
         return None
     data["material_version"] = row.material_version
+    if jijing:
+        from services.exam_sprint_store import resolve_listening_part_path
+        from services.jijing_draft import material_version
+
+        root = Path(current_app.static_folder) / "listening_jijing"
+        path = resolve_listening_part_path(current_app.root_path, root, test_id)
+        if row.student_id != access.account_profile().id or not path or not path.exists():
+            return None
+        raw = path.read_bytes()
+        if material_version(raw) != row.material_version:
+            data["review_unavailable"] = "material_changed"
+            return None
+        return json.loads(raw)
     payload = current_app.extensions["practice_loaders"][kind](test_id)[0]
     if not payload:
         return None

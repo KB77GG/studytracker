@@ -62,7 +62,7 @@ def _recorded(key: str) -> PracticeRound | None:
     return db.session.get(PracticeRound, key)
 
 
-def claim(profile, task, part_id: str, answers: dict, identifier, next_round=None):
+def claim(profile, task, part_id: str, answers: dict, identifier, next_round=None, version=None):
     """(Claim, None) for a new round, else (None, the response: its receipt or a refusal).
 
     ``next_round()`` names the page's next draft round in a receipt or a conflict."""
@@ -78,7 +78,7 @@ def claim(profile, task, part_id: str, answers: dict, identifier, next_round=Non
     fingerprint = digest(answers)
     existing = _recorded(key)
     if existing:
-        return None, receipt(existing, fingerprint, profile, next_round)
+        return None, receipt(existing, fingerprint, profile, next_round, version)
     row = PracticeRound(key=key, fingerprint=fingerprint, student_id=profile.id)
     db.session.add(row)
     try:
@@ -87,12 +87,14 @@ def claim(profile, task, part_id: str, answers: dict, identifier, next_round=Non
         db.session.flush()
     except IntegrityError:
         db.session.rollback()
-        return None, receipt(db.session.get(PracticeRound, key), fingerprint, profile, next_round)
+        return None, receipt(
+            db.session.get(PracticeRound, key), fingerprint, profile, next_round, version
+        )
     return Claim(row, signature, profile), None
 
 
 def lock(task: Task) -> None:
-    """Without a student to hold a claim, take the write lock on the task, then read it."""
+    """Recheck the assignment under the write lock, including when a round was claimed."""
     db.session.execute(update(Task).where(Task.id == task.id).values(status=Task.status))
     db.session.refresh(task)
 
@@ -102,7 +104,9 @@ def bind(claim_: Claim, task: Task, material_version: str, next_round=None):
     canonical = digest([task.id, claim_.signature])
     previous = PracticeRound.query.filter_by(canonical_key=canonical).one_or_none()
     if previous:
-        return receipt(previous, claim_.row.fingerprint, claim_.profile, next_round)
+        return receipt(
+            previous, claim_.row.fingerprint, claim_.profile, next_round, material_version
+        )
     claim_.row.canonical_key = canonical
     claim_.row.material_version = material_version
     return None
@@ -143,14 +147,18 @@ def task_payload(task: Task) -> dict:
     }
 
 
-def receipt(row, fingerprint: str, profile, next_round=None):
+def receipt(row, fingerprint: str, profile, next_round=None, version=None):
     """The recorded result of a round, for a resend with the same answers; nothing changes.
 
     A different submission under a recorded round is refused; the page keeps its answers
     as a draft of the next round, which it learns here."""
     from api.practice_history import _serialize_attempt_submission
 
-    following = {"next_draft_scope": next_round()} if next_round else {}
+    # A replay may return the original result, but must not move edits to a new edition.
+    changed = row is not None and version and row.material_version != version
+    if changed and row.fingerprint != fingerprint:
+        return access.deny("draft_changed", 409)
+    following = {"next_draft_scope": next_round()} if next_round and not changed else {}
     if not row or row.fingerprint != fingerprint:
         return jsonify(ok=False, error="round_conflict", **following), 409
     attempt = access.owned_attempt(profile, row.attempt_id) if row.attempt_id else None

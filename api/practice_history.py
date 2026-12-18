@@ -79,6 +79,7 @@ def _test_review_url(
     kind: str,
     scope: int | None,
     attempt_id: int | None = None,
+    attempt_number: int = 1,
 ) -> str:
     safe_id = quote(test_id, safe="")
     params = {}
@@ -99,6 +100,8 @@ def _test_review_url(
     resource_type = (task.listening_resource_type or "intensive").strip()
     if resource_type == "jijing":
         # One kept attempt opens read-only on the part's page (W4.3-6).
+        if not attempt_id and task.id:
+            params.update(history_summary=task.id, history_number=attempt_number)
         path = f"/listening/jijing/{safe_id}"
         return f"{path}?{urlencode(params)}" if params else path
     path = f"/listening/test/{safe_id}"
@@ -162,6 +165,7 @@ def _score_attempt(
             kind,
             scope,
             item.get("attempt_id"),
+            int(item.get("attempt_number") or 1),
         ),
         "attempt_number": int(item.get("attempt_number") or 1),
         "submitted_at": submitted_at.isoformat() if submitted_at else None,

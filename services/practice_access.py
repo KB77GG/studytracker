@@ -13,7 +13,9 @@ from flask_login import current_user
 from sqlalchemy import Integer, and_, inspect, or_, select, text, type_coerce, union_all
 
 from models import (
+    ListeningTestSubmission,
     PlanItem,
+    PracticeRound,
     PracticeSubmissionAttempt,
     StudentProfile,
     StudyPlan,
@@ -108,6 +110,44 @@ def _not_indexed(column):
     return type_coerce(column, Integer) + 0
 
 
+def _jijing_conflicts(candidate_ids, profile_id):
+    """Restrict the check to the indexed candidate tasks, never all students' attempts."""
+    task = _OWNED.c
+    attempt = PracticeSubmissionAttempt.__table__.alias("jijing_attempt")
+    claim = PracticeRound.__table__.alias("jijing_claim")
+    summary = ListeningTestSubmission.__table__.alias("jijing_summary")
+    return (
+        select(task.id)
+        .outerjoin(attempt, attempt.c.task_id == task.id)
+        .outerjoin(claim, claim.c.attempt_id == attempt.c.id)
+        .outerjoin(summary, summary.c.task_id == task.id)
+        .where(
+            task.id.in_(candidate_ids),
+            task.listening_resource_type == "jijing",
+            or_(
+                claim.c.student_id != profile_id,
+                # Legacy summary without a verified round or direct binding: a changed
+                # name is conflicting evidence, never authority to transfer the answers.
+                and_(
+                    task.practice_student_id.is_(None),
+                    claim.c.student_id.is_(None),
+                    summary.c.student_name != "",
+                    summary.c.student_name != task.student_name,
+                ),
+            ),
+        )
+        .correlate(None)
+    )
+
+
+def consistent_jijing_link(task):
+    """A valid no-cookie link still cannot reveal a different student's submission."""
+    if score_owner(task):
+        return True
+    # Unbound legacy links remain usable only when there is no conflicting evidence.
+    return db.session.scalar(_jijing_conflicts([task.id], None)) is None
+
+
 def owner_filter(profile):
     """A linked plan is authoritative. Never guess from a dangling link or a conflicting binding.
 
@@ -140,7 +180,15 @@ def owner_filter(profile):
                 task.student_name == profile.full_name,
             )
         )
-    return Task.id.in_(union_all(*(branch.correlate(None) for branch in branches)))
+    candidates = union_all(*(branch.correlate(None) for branch in branches))
+    return and_(
+        Task.id.in_(candidates),
+        or_(
+            Task.listening_resource_type.is_(None),
+            Task.listening_resource_type != "jijing",
+            Task.id.not_in(_jijing_conflicts(candidates, profile.id)),
+        ),
+    )
 
 
 def own_practice(profile):
@@ -183,6 +231,12 @@ def owns(task, profile):
     if not task or not profile or profile.is_deleted:
         return False
     if task.practice_student_id is not None and task.practice_student_id != profile.id:
+        return False
+    if (
+        task.listening_resource_type == "jijing"
+        and task.id
+        and db.session.scalar(_jijing_conflicts([task.id], profile.id)) is not None
+    ):
         return False
     if task.plan_item_id is not None:
         item = task.plan_item
@@ -414,7 +468,10 @@ def owns_item(item, profile):
 
 def reassign(task, name, ensure_plan):
     """Only unstarted papers can move. A submitted paper's owner is immutable."""
-    if not is_paper(task) or not name or name == task.student_name:
+    # Jijing shares the edit guard, not Cambridge routing, timers or scoring.
+    if not (is_paper(task) or task.listening_resource_type == "jijing"):
+        return None
+    if not name or name == task.student_name:
         return None
     if not staff_can_review(task):
         return deny()

@@ -34,7 +34,7 @@
   </view>
 
   <view class="qr-card" wx:elif="{{phase === 'cancelled' || phase === 'error'}}">
-    <text class="qr-title">{{phase === 'cancelled' ? '已取消' : '没有登录'}}</text>
+    <text class="qr-title">{{phase === 'cancelled' ? '已取消' : '请核对电脑'}}</text>
     <text class="qr-message">{{message}}</text>
     <button class="qr-primary" bindtap="scan">重新扫码</button>
     <button class="qr-secondary" bindtap="goBack">返回首页</button>

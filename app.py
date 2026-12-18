@@ -7413,7 +7413,7 @@ def _reading_practice_status_map(profile: StudentProfile | None) -> dict[str, di
         return {}
     rows = (
         Task.query.filter(
-            practice_access.owner_filter(profile),
+            practice_access.own_practice(profile),
             Task.reading_test_id.isnot(None),
         )
         .options(joinedload(Task.reading_test_submission))
@@ -7423,7 +7423,7 @@ def _reading_practice_status_map(profile: StudentProfile | None) -> dict[str, di
     by_test: dict[str, Task] = {}
     for task in rows:
         test_id = (task.reading_test_id or "").strip()
-        if not test_id:
+        if not test_id or practice_access.task_scope(task, "reading"):
             continue
         status = _practice_status_payload(task)
         if not status:
@@ -7448,7 +7448,7 @@ def _listening_practice_status_map(profile: StudentProfile | None) -> dict[str, 
         return {}
     rows = (
         Task.query.filter(
-            practice_access.owner_filter(profile),
+            practice_access.own_practice(profile),
             Task.listening_exercise_id.isnot(None),
             Task.listening_resource_type == LISTENING_RESOURCE_CAMBRIDGE_TEST,
         )
@@ -7459,7 +7459,7 @@ def _listening_practice_status_map(profile: StudentProfile | None) -> dict[str, 
     by_test: dict[str, Task] = {}
     for task in rows:
         test_id = (task.listening_exercise_id or "").strip()
-        if not test_id:
+        if not test_id or practice_access.task_scope(task, "listening"):
             continue
         status = _practice_status_payload(task)
         if not status:
@@ -7484,7 +7484,7 @@ def _listening_jijing_status_map(profile: StudentProfile | None) -> dict[str, di
         return {}
     rows = (
         Task.query.filter(
-            practice_access.owner_filter(profile),
+            practice_access.own_practice(profile),
             Task.listening_exercise_id.isnot(None),
             Task.listening_resource_type == LISTENING_RESOURCE_JIJING,
         )
@@ -7634,16 +7634,19 @@ def listening_jijing_part(part_id):
     """听力机经 Part 做题页。"""
     safe_id = secure_filename(part_id)
     part_path = resolve_listening_part_path(app.root_path, _listening_jijing_root(), part_id)
-    if part_path is None or not part_path.exists():
+    raw_part = part_path.read_bytes() if part_path and part_path.exists() else None
+    context = jijing_draft.page(safe_id, raw_part)
+    if "jijing_record" in context:
+        return render_template("listening/jijing_record.html", **context)
+    if raw_part is None:
         return "机经练习不存在", 404
-    raw_part = part_path.read_bytes()
     part = normalize_practice_tables(json.loads(raw_part))
     return render_template(
         "listening/jijing_part.html",
         part=practice_materials.jijing(part),
         practice_source="listening_jijing",
         practice_source_ref=safe_id,
-        **jijing_draft.page(safe_id, raw_part),
+        **context,
         **listening_intensive_context(app, part_id, raw_part, classroom=_classroom_unlocked()),
     )
 
@@ -7651,6 +7654,12 @@ def listening_jijing_part(part_id):
 @app.get("/api/listening/jijing/<part_id>/submission")
 def api_listening_jijing_submission(part_id):
     safe_id = secure_filename(part_id)
+    if "round_id" in request.args or "shared_context" in request.args:
+        path = resolve_listening_part_path(app.root_path, _listening_jijing_root(), part_id)
+        if not path or not path.exists() or not jijing_draft.matches_page(safe_id, path.read_bytes()):
+            return practice_access.deny("draft_changed", 409)
+        if "shared_context" in request.args:
+            return jsonify(ok=True, submission=None)
     task_id = request.args.get("task_id", type=int)
     token = (request.args.get("token") or "").strip()
     if task_id and token:
@@ -7799,7 +7808,7 @@ def api_listening_jijing_submit(part_id):
     raw_part = part_path.read_bytes()
     part = json.loads(raw_part)
     data = request.get_json(silent=True) or {}
-    if "history_attempt" in request.args or data.get("history_attempt"):
+    if any(key in request.args or key in data for key in ("history_attempt", "history_summary")):
         return practice_access.deny("read_only")  # a kept attempt is only looked at
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
     grade = _grade_listening_jijing_answers(part, answers)
@@ -7808,6 +7817,10 @@ def api_listening_jijing_submit(part_id):
         duration_seconds = max(0, int(data.get("duration_seconds") or 0))
     except (TypeError, ValueError):
         duration_seconds = 0
+    if "shared_context" in data or "shared_context" in request.args:
+        if not jijing_draft.matches_shared(safe_id, raw_part, data):
+            return practice_access.deny("draft_changed", 409)
+        return jsonify(ok=True, synced=False, result=result)
     task, refused = _listening_jijing_link_task(data, safe_id)
     if refused:
         return refused
@@ -7823,17 +7836,25 @@ def api_listening_jijing_submit(part_id):
     try:
         if profile:
             claim, reply = jijing_attempts.claim(
-                profile, task, safe_id, answers, data.get("round_id"), next_round
+                profile, task, safe_id, answers, data.get("round_id"), next_round,
+                jijing_draft.material_version(raw_part),
             )
             if reply is not None:
                 return reply
-        elif task:
-            jijing_attempts.lock(task)
         if task:
+            # A cookie and a web-view link can name different rounds of one assignment.
+            jijing_attempts.lock(task)
+            _, refused = _listening_jijing_link_task(data, safe_id)
+            if refused:
+                return refused
+            if jijing_attempts.owner(task) != profile:
+                return practice_access.deny()
             blocked = _student_task_gate_response(task)
             if blocked:
                 return blocked
-        else:
+        if data.get("round_id") and not jijing_draft.matches_write(data["round_id"], next_round):
+            return practice_access.deny("draft_changed", 409)
+        if not task:
             task = _upsert_listening_jijing_self_task(part, safe_id, duration_seconds)
         if not task:
             return jsonify({"ok": True, "synced": False, "result": result})

@@ -387,6 +387,33 @@ class CambridgeSelfPracticeTest(unittest.TestCase):
         self.assertEqual(self.own_tasks(self.peer), [(theirs, "self", self.other)])
         self.assertEqual(self.free_read(self.client(), kind, scope), (own, {"1": "MINE"}))
 
+    def test_assignment_and_partial_practice_do_not_mark_whole_free_paper(self):
+        client = self.client()
+
+        def marked(kind):
+            with self.app.app_context():
+                profile = db.session.get(StudentProfile, self.profile)
+                statuses = getattr(self.module, f"_{kind}_practice_status_map")(profile)
+                done = PAPERS[kind] in statuses
+            with patch.dict(self.app.config, PRACTICE_DESK_ENABLED=False):
+                html = client.get(f"/{kind}/tests")
+            self.assertEqual(html.status_code, 200)
+            head, card, _ = html.text.partition(f'data-test-id="{PAPERS[kind]}"')
+            self.assertTrue(card)
+            self.assertEqual("is-done" in head.rsplit("<", 1)[-1], done)
+            return done
+
+        for kind in PAPERS:
+            assigned = self.assignment(kind, 2)
+            self.submit(client, kind, 2, "homework", task_id=assigned)
+            with self.subTest(kind=kind, source="assigned"):
+                self.assertFalse(marked(kind))
+            self.submit(client, kind, 2, "part")
+            with self.subTest(kind=kind, source="part"):
+                self.assertFalse(marked(kind))
+            self.submit(client, kind, None, "whole")
+            self.assertTrue(marked(kind))
+
 
 if __name__ == "__main__":
     unittest.main()

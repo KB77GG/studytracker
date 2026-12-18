@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>听力机经 · 历史记录</title>
+  {% include "practice/_account.html" %}
+  <style>
+    body{background:#f5f6f0;color:#22372e;font:16px/1.65 system-ui,sans-serif;margin:0;padding:5vw}
+    main{max-width:44rem;margin:auto;overflow-wrap:anywhere}
+    a{color:#216049} h1{font-size:1.45rem} section{background:white;padding:1.25rem;border-radius:1rem}
+    table{width:100%;border-collapse:collapse} th,td{padding:.6rem;text-align:left;border-bottom:1px solid #dde4dc}
+  </style>
+</head>
+<body>
+<main>
+  <a href="/practice">返回练习首页</a>
+  <p>听力机经 · 第 {{ number }} 次提交 · 历史记录（只读）</p>
+  <h1>{{ jijing_record.test_title or jijing_record.test_id }}</h1>
+  <section>
+    <strong>{{ jijing_record.correct_count }}/{{ jijing_record.total_count }} · 正确率 {{ jijing_record.accuracy or 0 }}%</strong>
+    <p>原题已更新或旧记录未保存题目版本。这里只显示当时留存的作答和判分，无法核对的解析不展示。</p>
+    <table>
+      <thead><tr><th>题号</th><th>当时的作答</th></tr></thead>
+      <tbody>
+      {% for key, value in answers.items() %}
+        <tr><td>{{ key }}</td><td>{{ value or '未答' }}</td></tr>
+      {% else %}
+        <tr><td colspan="2">未留存逐题作答</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if results %}
+    <h2>原始判分</h2>
+    {% for row in results %}
+      <div>第 {{ row.q }} 题 · {{ row.status_label or row.status }}{% if row.marks %} · {{ row.awarded }}/{{ row.marks }}{% endif %}</div>
+    {% endfor %}
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

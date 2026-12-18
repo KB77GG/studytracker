@@ -9,11 +9,15 @@ duration, and a resend of the same round replays its receipt instead of counting
 """
 
 import json
+import re
 import secrets
 import sys
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from pathlib import Path
+from threading import Barrier
 from unittest.mock import patch
 
 from models import (
@@ -27,10 +31,13 @@ from models import (
     User,
     db,
 )
+from services import jijing_attempts
 from services.task_date_gate import beijing_today
 
 PART = "jijing_10_test_22_part_1_1663"
 SUBMIT = f"/api/listening/jijing/{PART}/submit"
+READ = f"/api/listening/jijing/{PART}/submission"
+FORM_PART = "xiahuar_009_p3"
 
 
 class JijingAttemptHistoryTest(unittest.TestCase):
@@ -125,11 +132,11 @@ class JijingAttemptHistoryTest(unittest.TestCase):
                 session["_fresh"] = True
         return client
 
-    def post(self, client, answer, round_id=None, seconds=30, **extra):
+    def post(self, client, answer, round_id=None, seconds=30, part_id=PART, **extra):
         body = {"answers": {"1": answer}, "duration_seconds": seconds, **extra}
         if round_id is not None:
             body["round_id"] = round_id
-        reply = client.post(SUBMIT, json=body)
+        reply = client.post(f"/api/listening/jijing/{part_id}/submit", json=body)
         return reply.status_code, reply.get_json(silent=True) or {}
 
     def submit(self, client, answer, round_id=None, seconds=30, **extra):
@@ -355,7 +362,14 @@ class JijingAttemptHistoryTest(unittest.TestCase):
             )
             db.session.commit()
             task_id = task.id
-        self.submit(self.client(), "FOURTH", "round-4", 20)
+        client = self.client()
+        old = client.get("/api/practice/history?limit=10").json["records"][0]["url"]
+        self.assertIn("LAST OF THREE", client.get(old).text)
+        self.submit(client, "FOURTH", "round-4", 20)
+        snapshot = client.get(old)
+        self.assertIn("LAST OF THREE", snapshot.text)
+        self.assertNotIn("FOURTH", snapshot.text)
+        self.assertNotIn('id="submitBtn"', snapshot.text)
         rows = self.attempts(task_id)
         self.assertEqual([row["number"] for row in rows], [3, 4])
         self.assertEqual([row["answer"] for row in rows], ["LAST OF THREE", "FOURTH"])
@@ -365,6 +379,385 @@ class JijingAttemptHistoryTest(unittest.TestCase):
         history = self.client().get("/api/practice/history?limit=10").json["records"]
         record = next(r for r in history if r["source_label"] == "听力机经")
         self.assertEqual(record["legacy_missing_attempts"], 2)
+
+    def _page_round(self, client, **params):
+        page = client.get(f"/listening/jijing/{PART}", query_string=params)
+        self.assertEqual(page.status_code, 200)
+        return re.search(r'const jijingDraftScope = "([0-9a-f]{32})";', page.text)[1]
+
+    def test_assignment_web_and_anonymous_link_race(self):
+        tid, token = self.assignment()
+        link = dict(task_id=tid, token=token)
+        clients = [self.client(), self.client(anonymous=True)]
+        rounds = [self._page_round(c, **link) for c in clients]
+        self.assertNotEqual(*rounds)
+        barrier = Barrier(2, timeout=8)
+        recorded = jijing_attempts._recorded
+
+        def simultaneous(key):
+            value = recorded(key)
+            barrier.wait()
+            return value
+
+        with (
+            ThreadPoolExecutor(2) as pool,
+            patch.object(jijing_attempts, "_recorded", simultaneous),
+        ):
+            jobs = [
+                pool.submit(self.post, c, str(i), rounds[i], **link) for i, c in enumerate(clients)
+            ]
+            results = [job.result() for job in jobs]
+        self.assertEqual(sum(status == 200 for status, _ in results), 1)
+        winner = next(i for i, (status, _) in enumerate(results) if status == 200)
+        code, denied = results[1 - winner]
+        self.assertEqual((code, denied.get("error")), (403, "task_completed_read_only"))
+        with self.app.app_context():
+            self.assertEqual(PracticeRound.query.filter_by(student_id=self.profile).count(), 1)
+        again = self.submit(clients[winner], str(winner), rounds[winner], **link)
+        self.assertTrue(again["replayed"])
+        self.assertEqual(again["attempt_id"], results[winner][1]["attempt_id"])
+        self.assertEqual(self.summary(tid)[:2], (1, str(winner)))
+        self.assertEqual(len(self.attempts(tid)), 1)
+
+    def test_free_page_cannot_read_or_submit_after_switch(self):
+        a, b = self.client(), self.client(self.other)
+        old = self._page_round(a)
+        self.submit(b, "B", self._page_round(b))
+        new = self._page_round(b)
+        api = f"/api/listening/jijing/{PART}/submission"
+        with self.subTest("read"):
+            read = b.get(api, query_string={"round_id": old})
+            self.assertEqual(read.status_code, 409)
+            self.assertNotIn("submission", read.json)
+        status, refused = self.post(b, "A", old)
+        self.assertEqual(status, 409)
+        self.assertNotIn("next_draft_scope", refused)
+        self.assertEqual(self._page_round(b), new)
+        self.assertEqual(b.get(api).json["submission"]["answers"], {"1": "B"})
+
+    def test_part_drift_never_grades_an_old_draft_or_enriches_an_old_receipt(self):
+        client = self.client()
+        first = self._page_round(client)
+        stored = self.submit(client, "first", first)
+        current = self._page_round(client)
+        detail = f"/api/practice/history/attempt/{stored['attempt_id']}"
+        self.assertTrue(client.get(detail).json["review"])
+        original = Path.read_bytes
+
+        def changed(path):
+            data = original(path)
+            if path.name != PART + ".json":
+                return data
+            payload = json.loads(data)
+            payload["groups"][0]["items"][0]["answer"] = "DIFFERENT-EDITION"
+            return json.dumps(payload).encode()
+
+        tid, token = self.assignment()
+        link = dict(task_id=tid, token=token)
+        assigned = self._page_round(client, **link)
+        with patch.object(Path, "read_bytes", changed):
+            view = client.get(f"/listening/jijing/{PART}?history_attempt={stored['attempt_id']}")
+            self.assertIn("只读", view.text)
+            self.assertIn("first", view.text)
+            self.assertNotIn("DIFFERENT-EDITION", view.text)
+            self.assertNotIn('id="submitBtn"', view.text)
+            self.assertEqual(self.post(client, "assigned", assigned, **link)[0], 409)
+            self.assertFalse(self.attempts(tid))
+            for route in ("detail", "latest", "replay"):
+                with self.subTest(route=route):
+                    if route == "replay":
+                        data = self.submit(client, "first", first)
+                        self.assertTrue(data["replayed"])
+                        self.assertFalse(data.get("next_draft_scope"))
+                    else:
+                        data = client.get(detail if route == "detail" else READ).json
+                    self.assertTrue(data.get("review") is None)
+                    self.assertEqual(data.get("review_unavailable"), "material_changed")
+                    self.assertEqual(data["submission"]["results"], stored["submission"]["results"])
+            self.assertEqual(client.get(READ, query_string={"round_id": current}).status_code, 409)
+            self.assertEqual(self.post(client, "second", current)[0], 409)
+        self.assertEqual(self.summary(stored["task"]["id"])[0], 1)
+        self.submit(client, "second", current)
+
+    def test_old_assignment_summary_has_its_own_authenticated_read_only_view(self):
+        a = self.client()
+        tid, token = self.assignment()
+        with self.app.app_context():
+            task = db.session.get(Task, tid)
+            task.status = "done"
+            task.submitted_at = datetime.utcnow()
+            db.session.add(
+                ListeningTestSubmission(
+                    task_id=tid,
+                    student_name=self.name,
+                    test_id=PART,
+                    attempt_count=3,
+                    answers_json='{"1":"OLD-HOMEWORK"}',
+                    results_json="[]",
+                    correct_count=1,
+                    total_count=2,
+                    accuracy=50,
+                    submitted_at=task.submitted_at,
+                )
+            )
+            db.session.commit()
+        record = next(
+            r
+            for r in a.get("/api/practice/history?limit=10").json["records"]
+            if r["source_label"] == "听力机经"
+        )
+        url = record["attempts"][0]["url"]
+        self.assertNotEqual(url, f"/listening/jijing/{PART}")
+        self.assertFalse(self.attempts(tid))
+        self.assertEqual(
+            a.get(url.replace("history_number=3", "history_number=1")).status_code, 404
+        )
+        self.assertEqual(self.post(a, "blocked", history_summary=tid)[0], 403)
+        self.assertEqual(
+            a.get(READ, query_string={"task_id": tid, "token": token}).json["review_unavailable"],
+            "version_unverified",
+        )
+        self.submit(a, "FREE-OTHER", self._page_round(a))
+        for enabled in (False, True):
+            with patch.dict(self.app.config, PRACTICE_DESK_ENABLED=enabled):
+                view = a.get(url)
+                self.assertEqual(view.status_code, 200)
+                self.assertIn("OLD-HOMEWORK", view.text)
+                self.assertIn("只读", view.text)
+                self.assertNotIn("FREE-OTHER", view.text)
+                self.assertNotIn('id="submitBtn"', view.text)
+                self.assertIn("no-store", view.cache_control)
+                self.assertIn(self.client(self.other).get(url).status_code, (403, 404))
+                self.assertIn(self.client(anonymous=True).get(url).status_code, (403, 404))
+        self.assertFalse(self.attempts(tid))
+        self.assertEqual(self.summary(tid)[:2], (3, "OLD-HOMEWORK"))
+        with patch.object(self.module, "resolve_listening_part_path", return_value=None):
+            self.assertIn("OLD-HOMEWORK", a.get(url).text)
+            self.assertEqual(a.get(f"/listening/jijing/{PART}").status_code, 404)
+            self.assertEqual(self.client(self.other).get(url).status_code, 404)
+
+    def test_legacy_payload_is_still_graded_only_for_authorized_clients(self):
+        payload = dict(answers={}, correct=999, total=999, results=[{"q": "forged"}])
+        url = "/api/listening/jijing/xiahuar_009_p3/submit"
+        self.assertEqual(self.client(anonymous=True).post(url, json=payload).status_code, 403)
+        client = self.client()
+        reply = client.post(url, json=payload)
+        self.assertEqual(reply.status_code, 200)
+        self.assertEqual(reply.json["result"]["correct"], 0)
+        self.assertEqual(reply.json["result"]["total"], 10)
+        self.assertEqual(reply.json["result"]["results"][0]["value"], "")
+        again = client.post(url, json=payload)
+        self.assertTrue(again.json["replayed"])
+        self.assertEqual(again.json["attempt_id"], reply.json["attempt_id"])
+
+    def test_only_free_jijing_sets_free_catalog_status(self):
+        a = self.client()
+        tid, token = self.assignment()
+        self.submit(a, "assignment", "homework", task_id=tid, token=token)
+
+        def marked():
+            with self.app.app_context():
+                profile = db.session.get(StudentProfile, self.profile)
+                done = PART in self.module._listening_jijing_status_map(profile)
+            html = a.get("/listening/jijing")
+            self.assertEqual(html.status_code, 200)
+            _, link, tail = html.text.partition(f'href="/listening/jijing/{PART}"')
+            self.assertTrue(link)
+            self.assertEqual("已刷 · " in tail.split("</a>", 1)[0], done)
+            return done
+
+        self.assertFalse(marked())
+        self.submit(a, "free", self._page_round(a))
+        self.assertTrue(marked())
+
+    def test_shared_context_rechecks_mode_identity_edition_and_never_writes(self):
+        teacher = self.client(self.teacher)
+        room = self.client(anonymous=True)
+        with patch.dict(self.app.config, CLASSROOM_PASSCODE="isolated-room"):
+            self.assertEqual(
+                room.post("/classroom", data={"passcode": "isolated-room"}).status_code, 302
+            )
+        self.addCleanup(room.get, "/logout")
+        student = self.client()
+        self.submit(student, "PRIVATE", self._page_round(student))
+
+        def shared(client):
+            page = client.get(f"/listening/jijing/{PART}")
+            self.assertEqual(page.status_code, 200)
+            self.assertIn("const jijingDraftScope = null;", page.text)
+            match = re.search(r'const jijingSharedContext = "([a-f0-9]{32})";', page.text)
+            self.assertIsNotNone(match)
+            return {"shared_context": match[1]}
+
+        original = Path.read_bytes
+
+        def changed(path):
+            return original(path) + (b" " if path.name == PART + ".json" else b"")
+
+        for client, different in ((teacher, room), (room, teacher)):
+            fields = shared(client)
+            self.assertIsNone(client.get(READ, query_string=fields).json["submission"])
+            status, scored = self.post(client, "LOCAL", **fields)
+            self.assertEqual(status, 200)
+            self.assertFalse(scored["synced"])
+            self.assertGreater(scored["result"]["total"], 0)
+            for wrong in (different, student):
+                read = wrong.get(READ, query_string=fields)
+                self.assertEqual(read.status_code, 409)
+                self.assertNotIn("submission", read.json)
+                code, refused = self.post(wrong, "LOCAL", **fields)
+                self.assertEqual(code, 409)
+                self.assertNotIn("next_draft_scope", refused)
+            with patch.object(Path, "read_bytes", changed):
+                self.assertEqual(client.get(READ, query_string=fields).status_code, 409)
+                self.assertEqual(self.post(client, "LOCAL", **fields)[0], 409)
+        # A different teacher and another grant in the same classroom mode are distinct.
+        with self.app.app_context():
+            other = self._user("other_teacher", User.ROLE_TEACHER, uuid.uuid4().hex[:10])
+            other_id = other.id
+            db.session.commit()
+        staff_fields = shared(teacher)
+        self.assertEqual(self.post(self.client(other_id), "OTHER", **staff_fields)[0], 409)
+        room_fields = shared(room)
+        room.get("/logout")
+        with patch.dict(self.app.config, CLASSROOM_PASSCODE="isolated-room"):
+            self.assertEqual(
+                room.post("/classroom", data={"passcode": "isolated-room"}).status_code, 302
+            )
+        self.assertNotEqual(shared(room), room_fields)
+        self.assertEqual(room.get(READ, query_string=room_fields).status_code, 409)
+        self.assertEqual(student.get(READ).json["submission"]["answers"], {"1": "PRIVATE"})
+        self.assertEqual(student.get(READ).json["submission"]["attempt_count"], 1)
+        self.assertFalse(self.post(teacher, "OLD-LOCAL")[1]["synced"])
+
+    def _teacher_form(self):
+        teacher = self.client(self.teacher)
+        reply = teacher.post(
+            "/tasks",
+            data=dict(
+                date=beijing_today().isoformat(),
+                student_name=self.name,
+                task_source="listening",
+                listening_resource_type="jijing",
+                listening_exercise_id=FORM_PART,
+                status="pending",
+            ),
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(reply.status_code, 200)
+        with self.app.app_context():
+            task = Task.query.filter_by(created_by=self.teacher, student_name=self.name).one()
+            self.task_ids.append(task.id)
+            self.assertIsNone(task.practice_student_id)
+            self.assertEqual(task.plan_item.plan.student_id, self.profile)
+            return task.id, task.listening_access_token
+
+    def _change_student(self, tid):
+        with self.app.app_context():
+            name = db.session.get(StudentProfile, self.peer).full_name
+        return self.client(self.teacher).post(
+            f"/api/tasks/{tid}/edit",
+            json={"student_name": name, "status": "pending", "note": "new assignment"},
+        )
+
+    def test_real_form_completed_assignment_cannot_move(self):
+        self._completed_jijing_cannot_move(self._teacher_form(), FORM_PART)
+
+    def test_legacy_unbound_assignment_cannot_move_after_submission(self):
+        self._completed_jijing_cannot_move(self.assignment(owner=False))
+
+    def _completed_jijing_cannot_move(self, link, part_id=PART):
+        tid, token = link
+        client = self.client()
+        saved = self.submit(client, "ORIGINAL", "owned", task_id=tid, token=token, part_id=part_id)
+        reply = self._change_student(tid)
+        self.assertEqual(
+            (reply.status_code, reply.json.get("error")), (409, "paper_reassignment_blocked")
+        )
+        with self.app.app_context():
+            task = db.session.get(Task, tid)
+            self.assertEqual(
+                (task.student_name, task.status, task.plan_item.plan.student_id),
+                (self.name, "done", self.profile),
+            )
+            self.assertEqual(task.listening_access_token, token)
+        detail = f"/api/practice/history/attempt/{saved['attempt_id']}"
+        self.assertEqual(client.get(detail).json["submission"]["answers"], {"1": "ORIGINAL"})
+        self.assertEqual(self.client(self.other).get(detail).status_code, 404)
+        self.assertEqual(self.summary(tid)[:2], (1, "ORIGINAL"))
+
+    def test_real_form_unstarted_can_move_with_plan_and_new_link(self):
+        tid, token = self._teacher_form()
+        self.assertEqual(self._change_student(tid).status_code, 200)
+        with self.app.app_context():
+            task = db.session.get(Task, tid)
+            self.assertEqual(task.plan_item.plan.student_id, self.peer)
+            self.assertEqual(task.practice_student_id, self.peer)
+            self.assertEqual(task.student_name, task.plan_item.plan.student.full_name)
+            self.assertEqual(task.note, "new assignment")
+            new = task.listening_access_token
+            self.assertNotEqual(token, new)
+        guest = self.client(anonymous=True)
+        self.assertEqual(
+            guest.get(
+                READ.replace(PART, FORM_PART), query_string=dict(task_id=tid, token=token)
+            ).status_code,
+            403,
+        )
+        self.submit(guest, "NEW", task_id=tid, token=new, part_id=FORM_PART)
+        self.assertEqual(self.summary(tid)[:2], (1, "NEW"))
+
+    def test_summary_only_blocks_transfer_even_if_task_flags_are_stale(self):
+        tid, token = self.assignment(owner=False)
+        with self.app.app_context():
+            db.session.add(
+                ListeningTestSubmission(
+                    task_id=tid,
+                    student_name=self.name,
+                    test_id=PART,
+                    answers_json='{"1":"OLD-ROW"}',
+                    attempt_count=1,
+                    submitted_at=datetime.utcnow(),
+                )
+            )
+            db.session.commit()
+        self.assertEqual(self._change_student(tid).status_code, 409)
+        self.assertEqual(self.summary(tid)[:2], (1, "OLD-ROW"))
+        link = dict(task_id=tid, token=token)
+        self.assertEqual(
+            self.client().get(READ, query_string=link).json["submission"]["answers"],
+            {"1": "OLD-ROW"},
+        )
+        with self.app.app_context():
+            db.session.get(Task, tid).student_name = db.session.get(
+                StudentProfile, self.peer
+            ).full_name
+            db.session.commit()
+        for client in (self.client(self.other), self.client(anonymous=True)):
+            self.assertEqual(client.get(READ, query_string=link).status_code, 403)
+
+    def test_inconsistent_round_blocks_detail_summary_history_and_anonymous_link(self):
+        tid, token = self._teacher_form()
+        link = dict(task_id=tid, token=token)
+        saved = self.submit(self.client(), "KEEP-PRIVATE", "only", part_id=FORM_PART, **link)
+        with self.app.app_context():
+            task = db.session.get(Task, tid)
+            task.student_name = db.session.get(StudentProfile, self.peer).full_name
+            task.plan_item.plan.student_id = self.peer
+            db.session.commit()
+        peer = self.client(self.other)
+        for client in (peer, self.client(anonymous=True)):
+            read = client.get(READ.replace(PART, FORM_PART), query_string=link)
+            self.assertIn(read.status_code, (403, 404))
+            self.assertNotIn("KEEP-PRIVATE", read.text)
+        detail = f"/api/practice/history/attempt/{saved['attempt_id']}"
+        self.assertEqual(peer.get(detail).status_code, 404)
+        self.assertEqual(peer.get("/api/practice/history?limit=10").json["records"], [])
+        with patch.dict(
+            self.app.config, PRACTICE_DESK_ENABLED=True, PRACTICE_DESK_USER_IDS=str(self.other)
+        ):
+            self.assertEqual(peer.get("/api/practice/recent").json["records"], [])
+        self.assertEqual(self.summary(tid)[:2], (1, "KEEP-PRIVATE"))
 
 
 if __name__ == "__main__":

@@ -11,14 +11,27 @@ const CONFIRM_UNKNOWN = '没能确认登录结果：确认可能已经送达。�
 const EXPIRED_UNKNOWN = '二维码已过期，暂时无法确认登录结果：之前的确认可能已经送达。请点「重试取消」问清结果，并看一眼电脑：如果电脑已经进入练习而不是你在操作，请在电脑上退出登录。'
 const BUSY = '操作太频繁，请稍等几秒再点。'
 
+// request 对非 2xx 也会返回响应体。网关错误优先于响应体中的成功字段。
+function successful(res) {
+    return res && res.ok === true && !res.error &&
+        (res.statusCode == null || (res.statusCode >= 200 && res.statusCode < 300))
+}
+
+function validScan(res) {
+    return successful(res) && (res.state == null || ['scanned', 'confirmed'].includes(res.state)) &&
+        typeof res.short_code === 'string' && /^[A-Z0-9]{4}$/.test(res.short_code) &&
+        typeof res.account === 'string' && res.account.trim() &&
+        Number.isInteger(res.expires_in) && res.expires_in > 0 && res.expires_in <= 120
+}
+
 // 确认请求的回答能证明什么。只有服务器自己的回答是确定的：断网、网关超时或 5xx、
 // 缺少状态的回答，都可能掩盖一次已经送达的确认，只能当作“不确定”（W4.3-4）。
 function confirmOutcome(res) {
     if (!res || typeof res !== 'object') return 'unknown'
-    if (res.ok === true) return res.state === 'confirmed' ? 'confirmed' : 'unknown'
+    if (res.ok === true) return successful(res) && res.state === 'confirmed' ? 'confirmed' : 'unknown'
     const status = Number(res.statusCode || 0)
     if (status === 429) return 'busy'  // 服务器没有处理这次请求
-    if (res.error === 'used') return 'used'
+    if (status === 410 && res.error === 'used') return 'used'
     if (status >= 400 && status < 500 && typeof res.error === 'string' && res.error) return 'refused'
     return 'unknown'
 }
@@ -44,6 +57,7 @@ Page({
     },
 
     onUnload() {
+        this.left = true
         this.stopClock()
         // 扫了但没有确认、或取消结果不明就离开：再发一次取消，电脑端会显示已取消。
         const open = this.data.phase === 'confirm' || this.data.phase === 'unknown'
@@ -51,10 +65,11 @@ Page({
             request('/practice/qr-login/cancel', { method: 'POST', data: { code: this.code } }).catch(() => {})
         }
         this.code = ''
-        this.left = true
     },
 
     scan() {
+        if (this.left) return
+        const scan = this.scanId = (this.scanId || 0) + 1
         this.stopClock()
         this.code = ''
         this.confirmUnknown = false
@@ -64,8 +79,9 @@ Page({
         wx.scanCode({
             onlyFromCamera: true,
             scanType: ['qrCode'],
-            success: (res) => this.check(res && res.result),
+            success: (res) => this.check(res && res.result, scan),
             fail: (err) => {
+                if (this.left || scan !== this.scanId) return
                 if (err && /cancel/.test(err.errMsg || '')) {
                     this.goBack()
                     return
@@ -75,7 +91,8 @@ Page({
         })
     },
 
-    async check(text) {
+    async check(text, scan = this.scanId) {
+        if (this.left || scan !== this.scanId) return
         if (!CODE.test(String(text || ''))) {
             this.fail('这不是刷题网页的登录二维码。请在电脑登录页选择「小程序扫码登录」后再扫。')
             return
@@ -83,26 +100,36 @@ Page({
         this.setData({ phase: 'busy', message: '' })
         try {
             const res = await request('/practice/qr-login/scan', { method: 'POST', data: { code: text } })
-            if (!res || !res.ok) {
-                this.fail((res && res.message) || '暂时无法扫码登录，请稍后重试。')
+            if (this.left || scan !== this.scanId) return
+            if (confirmOutcome(res) === 'used') {
+                this.setData({ phase: 'used', message: USED_ON_CONFIRM })
+                return
+            }
+            if (!validScan(res)) {
+                this.fail((res && res.ok === false && res.statusCode < 500 && res.message) || '无法核对二维码，请查看电脑并重新扫码。')
                 return
             }
             this.code = text
+            this.confirmUnknown = res.state === 'confirmed'
             this.setData({
-                phase: 'confirm',
+                phase: this.confirmUnknown ? 'unknown' : 'confirm',
+                message: this.confirmUnknown ? CONFIRM_UNKNOWN : '',
+                canReconfirm: this.confirmUnknown,
                 shortCode: res.short_code || '',
                 account: res.account || '',
                 remaining: res.expires_in || 0
             })
             this.startClock()
         } catch (err) {
+            if (this.left || scan !== this.scanId) return
             this.fail('网络连接失败，请检查网络后重新扫码。')
         }
     },
 
     async confirm() {
         const again = this.data.phase === 'unknown' && this.data.canReconfirm
-        if ((this.data.phase !== 'confirm' && !again) || !this.code || this.confirming) return
+        if ((this.data.phase !== 'confirm' && !again) || !this.code || this.confirming || this.cancelling || this.left) return
+        const scan = this.scanId
         const before = { phase: this.data.phase, message: this.data.message }
         this.confirming = true
         this.setData({ phase: 'busy', canReconfirm: false })
@@ -113,6 +140,7 @@ Page({
         } catch (err) {
             lost = true
         }
+        if (this.left || !this.confirming || scan !== this.scanId) return
         this.confirming = false
         if (lost) {
             // 不确定服务器是否收到：保留扫码内容。倒计时已到就只能问清结果（重试取消），否则可重试确认或取消。
@@ -122,6 +150,14 @@ Page({
             return
         }
         const outcome = confirmOutcome(res)
+        // 新的名单、开关或身份拒绝只能说明这一次请求，不能否定先前的确认。
+        if (outcome === 'refused' && this.confirmUnknown &&
+                !(res.statusCode === 410 && res.error === 'cancelled')) {
+            this.stopClock()
+            this.setData({ phase: 'unknown', canReconfirm: false,
+                message: '无法核实先前的确认。请核对电脑，必要时在电脑上退出登录，或点「重试取消」。' })
+            return
+        }
         if (outcome === 'unknown') {
             // 网关超时、5xx 或回答不完整：保留扫码内容和核实办法，不说成功也不说失败。
             this.confirmUnknown = true
@@ -148,7 +184,9 @@ Page({
 
     // 只有服务器回答 cancelled 才说“已取消”；电脑可能已经登录时如实提示。
     async cancel() {
-        if (this.cancelling || !this.code) return
+        if (this.left || this.cancelling || !this.code) return
+        this.confirming = false // 取消之后只看取消结果，忽略在途确认。
+        const scan = this.scanId
         const code = this.code
         this.cancelling = true
         this.stopClock()
@@ -160,8 +198,8 @@ Page({
             res = null
         }
         this.cancelling = false
-        if (this.left) return
-        const state = res && res.ok ? res.state : ''
+        if (this.left || scan !== this.scanId) return
+        const state = successful(res) ? res.state : ''
         if (state === 'cancelled') {
             this.code = ''
             this.setData({ phase: 'cancelled', message: '已取消，这台电脑不会登录。' })
@@ -184,6 +222,7 @@ Page({
     startClock() {
         this.stopClock()
         this.clock = setInterval(() => {
+            if (this.left || !this.clock) return
             const left = Math.max(0, (this.data.remaining || 0) - 1)
             this.setData({ remaining: left })
             if (left <= 0) {
