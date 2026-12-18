@@ -1,5 +1,11 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-18 — W5 M2 桌面启动复查
+
+- 先读 [M2 验收报告与复跑步骤](reviews/student-practice-w5-20261218/CODEX_W5_M2_MAC.md)。本次只增补报告、测试和交接，沿用独立分支 `codex/student-practice-w43-w5-review-20261218`。待测产品版本固定为 `5359d306`，可在完整克隆中用 `git rev-parse HEAD` 确认资料提交。公开记录不包含个人路径、业务数据或日常浏览器信息。
+- 在仓库根目录按报告设置依赖后，先跑 `"$P" -B "$J/w5_m2_shortcut.py"`。本机退出 1，学习桌和极简对照均报快捷方式写入失败、独立窗口关闭。极简应用的浏览器模式仍可用。两者共用图标、测试来源和写入限制。请分别评估 Chrome 启动方式、应用包生成和产品实现。未在系统图标上完成真实重开。
+- 本次整理后另跑 `w5_m2_mac.py`、`w5_m2_restart.py`、`w5_m2_exam.py`、`w5_m2_words.sh`、`w5_cold_start.sh` 均通过，详见报告。仅合成身份、回环服务及临时归档。未发布、部署或接入真实微信，止于 W5。下一步先给出独立诊断和最小验证建议。
+
 ## 2026-12-18 — 学生客户端 W4.3 补修与 W5 独立审阅
 
 - 分支 `codex/student-practice-w43-w5-review-20261218` 从 Claude 的 `c43d5daa` 开出。先读 [Claude 审阅说明](reviews/student-practice-w5-20261218/CLAUDE_REVIEW.md)和[单账号真机验收单](reviews/student-practice-w5-20261218/DEVICE_CHECK.md)。工作目录由 `git rev-parse --show-toplevel` 确定，交接提交用 `git rev-parse HEAD` 核对。独立克隆需保留历史。公开记录省略本机路径和私有环境明细。
