@@ -1,5 +1,12 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-18 — 学生客户端 W4.3 补修与 W5 独立审阅
+
+- 分支 `codex/student-practice-w43-w5-review-20261218` 从 Claude 的 `c43d5daa` 开出。先读 [Claude 审阅说明](reviews/student-practice-w5-20261218/CLAUDE_REVIEW.md)和[单账号真机验收单](reviews/student-practice-w5-20261218/DEVICE_CHECK.md)。工作目录由 `git rev-parse --show-toplevel` 确定，交接提交用 `git rev-parse HEAD` 核对。独立克隆需保留历史。公开记录省略本机路径和私有环境明细。
+- `4b572167` 为 W4.3 补修与回归，`34f95693` 为 W5 试点安装及测试。相对基线的 32 个非文档文件与本机验收清单完全一致。交接提交仅增加文档及复核脚本。无需合并主干即可复跑。在干净工作树按审阅说明设置 Python 和 Node 路径，禁止使用业务环境文件。
+- W4.3 补修版原六项 Chrome 6/6。W5 的 `codex_w5_verify.py --mode compat --mode mock --mode chrome --mode webkit --mode window` 退出 0。原网页与小程序请求结构对照关停 34 组、开启 31 组，无新增差异。模考前后各 115/115，浏览器各 12/12。独立窗口试过作业、换号、模拟扫码和草稿恢复。执行命令见审阅说明，完整的 W4 旧库测试需要 `c070463f`。
+- 安装能力默认关。基于临时配置的安装、浏览器模式重开、移除和单独的独立窗口检查已过。系统图标直接重开独立窗口未验通。移动真机、微信真机、生产代理未验。仅分支审阅，未合并、部署、操作生产库或密钥，未上传、提审、发布小程序。请先交叉审阅并给出结论，不做下一阶段。
+
 ## 2026-12-17 23:56 — W4.3 六项修复（Claude 云端会话，待 Codex 独立验收）
 
 - **分支**：`claude/w4-3-fixes`，从 `codex/w4-3-handoff-20261217@57ef3c18` 开出，业务基线 `c070463`。推送后以远端分支为准。
