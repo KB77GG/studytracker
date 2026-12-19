@@ -1,0 +1,117 @@
+{
+ "verdict": "PWA1_LOCAL_PASS",
+ "exit": 0,
+ "mode": "worktree",
+ "seconds": 943.5,
+ "head": "2ff0d313947b1e5d42148fb9157dd0da439802bd",
+ "changed_files": {
+  "docs/reviews/student-practice-pwa1-20261219/pwa1.py": "f6ad24316888109c3e019c62d1f2af4f8eb87116bb644353bc90cd748b77db3a",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_browser.cjs": "26520b8ab47e1105b9ac918b3aa620ab0260b8d5ade3ea4e686285f30a40846d",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_browser.py": "dd4b0dac063d35df93aa9beed88472ea6b013be89a07d3d169da523c3e9794b6",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_check.py": "2b0cc0eb8a2a4921d55855d9739fffec9ff3dd8dad0b1d953b154237be6209d1",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_child.py": "86b2fa1fa5d9c84ba4e969ba14999bd4db7b0cc3a1cd963ecb34bf374c2bb559",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_compare.py": "f6b436a7ec7f6db52a7f93a191eb9fecae5bfb7624c5c01a6b6622cf958089be",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_env.py": "5c2fb975d9f46dac67d5eed9b21e00eb86dcc30d5c4c4415a0bf3e9e16459d28",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_https.py": "f42ca694e6920f1129cad1fa4b7f80af803c05c60265f1f54d1042a484574b99",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_mutations.py": "51c3d3759d369f9a0d2b899343f5dccd0990ca9b9ded0c90cfe92f6e51386680",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_probe.py": "04c52e038e6b5a937444f59bda8a1cfab5c0a69420a713be7da8af0e1b9e997e",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_qr.py": "a2721b113ef999ba55d7c68d71947774c7fc100f22fccece6431fc732fb599c4",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_selfcheck.py": "8c98b24296917fa6999f2b94df3cd71a74d45cb30a54fdf5366587a83e0512fe",
+  "docs/reviews/student-practice-pwa1-20261219/pwa1_serve.py": "dfc352b35d295a472f6e45c4dc02335e8f956883f08fbc0b0171e213f68c37b5",
+  "tests/test_practice_pwa1_app.py": "a7ac77fc68fca44a1710cd4e7978386332144a3b4135110081c2b4c43b823e77"
+ },
+ "steps": [
+  {
+   "name": "pwa1_selfcheck",
+   "status": "pass",
+   "seconds": 37.1,
+   "detail": "PWA1_SELFCHECK_OK, 24/24 checks true"
+  },
+  {
+   "name": "d0_acceptance",
+   "status": "pass",
+   "seconds": 304.8,
+   "detail": "63 PASS, W6_D0_ALL_PASS, 24(9 skipped)/49/119/JS 60, compat rc 0, 4 D0 counterexamples rc 1"
+  },
+  {
+   "name": "pwa1_server_tests",
+   "status": "pass",
+   "seconds": 6.5,
+   "detail": "Ran 5 tests, OK, PRIVATE_CONFIG_OK"
+  },
+  {
+   "name": "browser_chromium",
+   "status": "pass",
+   "seconds": 271.0,
+   "detail": "PWA1_BROWSER_OK, 53/53 declared cases passed, 260.9s"
+  },
+  {
+   "name": "browser_webkit",
+   "status": "pending",
+   "seconds": null,
+   "detail": "待验: WebKit cannot launch here (Error: browserType.launch: Executable doesn't exist at <browsers>/webkit-2359/pw_run.sh). WebKit is not installed for this Playwright. To prepare it outside the checkout: `npx playwright@<the installed version> install webkit` (Linux also needs `npx playwright install-deps webkit`, root), then point PLAYWRIGHT_BROWSERS_PATH at that browser directory and rerun. A Playwright WebKit pass is still not an iPad Safari pass: that row stays 待验 until DEVICE_CHECK.md is done on a real iPad."
+  },
+  {
+   "name": "compare_clean",
+   "status": "pass",
+   "seconds": 66.8,
+   "detail": "PWA1_COMPARE_CLEAN: F0 vs F0 and F5 vs F5, 0 differences over {'responses': 249, 'db': 184, 'c1_cases': 6, 'pwa1_values': 89}"
+  },
+  {
+   "name": "counterexample_install_flag_leaks",
+   "status": "pass",
+   "seconds": 58.8,
+   "detail": "PWA1_COUNTEREXAMPLE_CAUGHT install_flag_leaks in F5: pwa1_probe.c.practice.html_sha256"
+  },
+  {
+   "name": "counterexample_old_link_wrong_passage",
+   "status": "pass",
+   "seconds": 58.5,
+   "detail": "PWA1_COUNTEREXAMPLE_CAUGHT old_link_wrong_passage in F0: pwa1_probe.old_link.reading.after_login"
+  },
+  {
+   "name": "counterexample_today_value_changed",
+   "status": "pass",
+   "seconds": 62.1,
+   "detail": "PWA1_COUNTEREXAMPLE_CAUGHT today_value_changed in F0: pwa1_probe.a.mp.today"
+  },
+  {
+   "name": "counterexample_c1_error_only_when_on",
+   "status": "pass",
+   "seconds": 69.1,
+   "detail": "PWA1_COUNTEREXAMPLE_CAUGHT c1_error_only_when_on in F5: compat_probe.c1.blank"
+  },
+  {
+   "name": "legacy_cdn_hosts",
+   "status": "pass",
+   "seconds": null,
+   "detail": "5 hosts all referenced on 2f3b106e (templates/static); aborted in this run: ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'images.unsplash.com']"
+  },
+  {
+   "name": "https_contract",
+   "status": "pass",
+   "seconds": null,
+   "detail": "READY for a correct test config, REFUSED for 9 wrong configs, devices still 待验"
+  },
+  {
+   "name": "https_site",
+   "status": "pending",
+   "seconds": null,
+   "detail": "待验: no independent HTTPS test site configured (PRACTICE_PWA1_HTTPS_CONFIG unset); the HTTPS device run does not start"
+  },
+  {
+   "name": "devices",
+   "status": "pending",
+   "seconds": null,
+   "detail": "待验: mac_chrome, windows_chrome_or_edge, ipad_safari, wechat_test_build"
+  }
+ ],
+ "cleanup": {
+  "temporary_root_removed": true,
+  "no_leftover_processes": true,
+  "no_leftover_browser_homes": true,
+  "checkout_unchanged": true,
+  "evidence_clean": true,
+  "problems": []
+ }
+}

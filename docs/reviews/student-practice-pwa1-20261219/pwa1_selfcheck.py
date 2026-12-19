@@ -1,0 +1,270 @@
+"""``pwa1.py selfcheck``: prove isolation before any PWA-1 test relies on it."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.cookiejar import CookieJar
+from pathlib import Path
+
+import pwa1_env as E
+import pwa1_https
+
+HERE = Path(__file__).resolve().parent
+
+
+class Http:
+    """A browser-like loopback client (cookies, no automatic redirects)."""
+
+    def __init__(self, origin: str):
+        self.origin = origin
+        self.jar = CookieJar()
+
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs):
+                return None
+
+        self.opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPCookieProcessor(self.jar))
+
+    def call(self, method, path, data=None, headers=None, json_body=None):
+        headers = dict(headers or {})
+        body = None
+        if json_body is not None:
+            body = json.dumps(json_body).encode()
+            headers["Content-Type"] = "application/json"
+        elif data is not None:
+            body = urllib.parse.urlencode(data).encode()
+        request = urllib.request.Request(self.origin + path, data=body, method=method, headers=headers)
+        try:
+            with self.opener.open(request, timeout=20) as response:
+                return response.status, dict(response.headers), response.read()
+        except urllib.error.HTTPError as error:
+            return error.code, dict(error.headers), error.read()
+
+
+def _identity(run: E.Run) -> str:
+    password = (run.seed_manifest or {}).get("password", "")
+    return hashlib.sha256((run.secret + password + str(run.root)).encode()).hexdigest()[:16]
+
+
+def http_checks(server: E.Server, manifest: dict) -> dict:
+    web, phone = Http(server.origin), Http(server.origin)
+    users = manifest["pwa1"]["users"]
+    out = {}
+    out["login_page"] = web.call("GET", "/login")[0]
+    status, headers, _ = web.call(
+        "POST", "/login", {"username": users["a"]["username"], "password": manifest["password"], "next": "/practice/app/"}
+    )
+    out["password_login"] = (status, urllib.parse.urlsplit(headers.get("Location", "")).path)
+    status, headers, body = web.call("GET", "/practice/app/")
+    out["app_entry"] = (status, b"data-app-window" in body, "no-store" in headers.get("Cache-Control", ""))
+    status, headers, body = web.call("GET", "/practice/app/manifest.webmanifest")
+    data = json.loads(body or b"{}") if status == 200 else {}
+    out["manifest"] = (status, headers.get("Content-Type", ""), data.get("id"), data.get("scope"))
+    status, _, body = phone.call("POST", "/api/wechat/login", json_body={"code": "synthetic-pwa1_a"})
+    token = (json.loads(body or b"{}").get("data") or {}).get("token") or json.loads(body or b"{}").get("token")
+    out["wechat_mock_login"] = (status, bool(token))
+    status, _, body = phone.call(
+        "GET", "/api/miniprogram/student/tasks/today", headers={"Authorization": f"Bearer {token}"}
+    )
+    payload = json.loads(body or b"{}")
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    out["mp_today"] = (status, len(data.get("tasks") or []), data.get("practice_qr_login"))
+    out["wechat_real_code_refused"] = phone.call("POST", "/api/wechat/login", json_body={"code": "0a1b2c3d"})[0]
+    return out
+
+
+def drills(out: Path) -> dict:
+    """Stops in every way a session can end, in a separate run."""
+    result = {}
+    run = E.Run(worktree=True)
+    try:
+        run.seed()
+        server = E.Server(run)
+        server.start("F0")
+        result["sigterm_exit"] = server.stop(signal.SIGTERM)
+        result["sigterm_port_closed"] = E.wait_port_closed(server.port)
+        server.start("F0")
+        pid = server.child.pid
+        server.child.kill()  # abnormal exit: no clean shutdown, no outbound report
+        server.child.wait(timeout=10)
+        result["kill_port_closed"] = E.wait_port_closed(server.port)
+        result["kill_process_gone"] = pid not in E.leftover(str(run.root))
+        server.stop()
+        timed = E.Server(run)
+        timed.start("F0", duration=3)
+        started = time.monotonic()
+        timed.child.wait(timeout=30)
+        result["timed_exit_code"] = timed.child.returncode
+        result["timed_exit_seconds_ok"] = 2 <= time.monotonic() - started + 0.5 <= 20
+        timed.stop()
+        half = E.Server(run)
+        run.flags = []
+        child = run.spawn("serve", "--abort-after-load", port=half.port)
+        lines = child.stdout.read()
+        child.wait(timeout=60)
+        run.collect(child.returncode, child.stderr.read())
+        result["half_start_exit"] = child.returncode
+        result["half_start_no_ready"] = "READY" not in lines
+        result["half_start_port_closed"] = E.wait_port_closed(half.port)
+    finally:
+        residue = run.close()
+    # The killed child cannot write its outbound report; everything else must be clean.
+    result["drill_residue"] = {
+        k: residue[k] for k in ("temp_root_removed", "ports_closed", "leftover_processes", "repo_state_changed", "non_loopback_attempts")
+    }
+    result["drill_missing_reports"] = residue["children_with_missing_report"]
+    return result
+
+
+def serve_ctrl_c(out: Path) -> dict:
+    """``pwa1.py serve`` in a real subprocess, stopped with SIGINT as Ctrl-C would."""
+    target = out / "serve-drill"
+    cmd = [sys.executable, "-B", str(HERE / "pwa1.py"), "serve", "--profile", "install", "--duration", "120", "--out", str(target)]
+    child = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    status = {}
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        path = target / "status.json"
+        if path.exists():
+            try:
+                status = json.loads(path.read_text())
+            except ValueError:
+                status = {}
+            if status.get("state") == "ready":
+                break
+        if child.poll() is not None:
+            break
+        time.sleep(0.3)
+    ready = status.get("state") == "ready"
+    child.send_signal(signal.SIGINT)
+    try:
+        output = child.communicate(timeout=60)[0]
+    except subprocess.TimeoutExpired:
+        child.kill()
+        output = child.communicate()[0]
+    final = json.loads((target / "status.json").read_text()) if (target / "status.json").exists() else {}
+    sheet = (target / "OPERATOR.md").read_text() if (target / "OPERATOR.md").exists() else ""
+    return {
+        "ready_before_signal": ready,
+        "exit_code": child.returncode,
+        "final_state": final.get("state"),
+        "residue_ok": (final.get("residue") or {}).get("ok"),
+        "operator_sheet_written": "停止" in sheet,
+        "credentials_not_in_stdout": "password:" not in output,
+        "identity_digest": status.get("identity_digest"),
+    }
+
+
+def https_refusals(out: Path) -> dict:
+    scratch = Path(tempfile.mkdtemp(prefix="pwa1-https-"))
+    try:
+        missing = pwa1_https.preflight(None)
+        prod = scratch / "prod.json"
+        prod.write_text(json.dumps({
+            "purpose": "pwa1-isolated-test", "origin": "https://studytracker.xin", "test_hosts": ["studytracker.xin"],
+            "certificate": "/nonexistent.pem", "private_key": "/nonexistent.key", "trust_anchor": "/nonexistent-ca.pem",
+            "isolated_backend": True,
+        }))
+        production = pwa1_https.preflight(prod)
+        other = scratch / "other.json"
+        other.write_text(json.dumps({
+            "purpose": "production", "origin": "http://pwa1.test.invalid/app", "test_hosts": [],
+            "certificate": "/nonexistent.pem", "private_key": "/nonexistent.key", "trust_anchor": "/nonexistent-ca.pem",
+            "isolated_backend": False,
+        }))
+        non_test = pwa1_https.preflight(other)
+    finally:
+        E.remove_tree(scratch)
+    return {
+        "missing_config_refused": missing["verdict"] == "REFUSED" and not missing["checks"]["config_present"],
+        "production_origin_refused": production["verdict"] == "REFUSED" and not production["checks"]["not_production"],
+        "non_test_origin_refused": non_test["verdict"] == "REFUSED"
+        and not non_test["checks"]["purpose"]
+        and not non_test["checks"]["https_origin"]
+        and not non_test["checks"]["listed_test_host"],
+        "local_service_never_marks_devices": set(pwa1_https.device_status().values()) == {"待验（未测）"},
+    }
+
+
+def run(out_arg: Path, ref: str | None = None) -> int:
+    out = E.fresh_output(out_arg)
+    before = E.snapshot()
+    result = {"temp_outside_checkout": str(E.temp_outside()) != ""}
+    run_ = E.Run(ref=ref or "HEAD", worktree=ref is None)
+    result["snapshot"] = run_.label
+    server = None
+    try:
+        manifest = run_.seed()
+        result["seed_users"] = sorted(manifest["pwa1"]["users"])
+        result["seed_ids_resolved"] = all(isinstance(v, int) for v in run_.ids().values())
+        server = E.Server(run_)
+        ready = server.start("F5")
+        result["ready_database_is_temporary"] = E.inside(ready["database"], run_.data)
+        result["ready_line_has_no_credentials"] = set(ready) == {"port", "database", "users"}
+        result["http"] = http_checks(server, manifest)
+        result["sigterm_exit"] = server.stop()
+        result["port_closed_after_stop"] = E.wait_port_closed(server.port)
+        server = None
+        identity = _identity(run_)
+    finally:
+        if server is not None:
+            server.stop()
+        residue = run_.close()
+    result["residue"] = residue
+    result["drills"] = drills(out)
+    result["serve_ctrl_c"] = serve_ctrl_c(out)
+    result["fresh_identity_per_run"] = bool(identity) and identity != result["serve_ctrl_c"]["identity_digest"]
+    result["https"] = https_refusals(out)
+    after = E.snapshot()
+    result["checkout_unchanged"] = E.compare(before, after)
+    http = result["http"]
+    d, s = result["drills"], result["serve_ctrl_c"]
+    checks = {
+        "seed_ids_resolved": result["seed_ids_resolved"],
+        "ready_database_is_temporary": result["ready_database_is_temporary"],
+        "ready_line_has_no_credentials": result["ready_line_has_no_credentials"],
+        "login_page_200": http["login_page"] == 200,
+        "password_login_returns_to_app": http["password_login"] == (302, "/practice/app/"),
+        "app_entry_private_desk": http["app_entry"] == (200, True, True),
+        "manifest_scope": http["manifest"][0] == 200 and "manifest+json" in http["manifest"][1]
+        and http["manifest"][2:] == ("/practice/app/", "/practice/app/"),
+        "wechat_mock_login": http["wechat_mock_login"] == (200, True),
+        "mp_today_sees_tasks_and_capability": http["mp_today"][0] == 200 and http["mp_today"][1] >= 5
+        and http["mp_today"][2] is True,
+        "wechat_real_code_refused": http["wechat_real_code_refused"] == 400,
+        "normal_stop": result["sigterm_exit"] == 0 and result["port_closed_after_stop"],
+        "residue_ok": residue["ok"],
+        "drill_sigterm": d["sigterm_exit"] == 0 and d["sigterm_port_closed"],
+        "drill_kill": d["kill_port_closed"] and d["kill_process_gone"],
+        "drill_timed_exit": d["timed_exit_code"] == 0 and d["timed_exit_seconds_ok"],
+        "drill_half_start": d["half_start_exit"] == 70 and d["half_start_no_ready"] and d["half_start_port_closed"],
+        "drill_residue": d["drill_residue"]["temp_root_removed"] and d["drill_residue"]["ports_closed"]
+        and not d["drill_residue"]["leftover_processes"] and not d["drill_residue"]["repo_state_changed"]
+        and d["drill_residue"]["non_loopback_attempts"] == 0 and d["drill_missing_reports"] == 1,
+        "serve_ctrl_c": s["ready_before_signal"] and s["exit_code"] == 0 and s["final_state"] == "stopped"
+        and s["residue_ok"] is True and s["operator_sheet_written"] and s["credentials_not_in_stdout"],
+        "fresh_identity_per_run": result["fresh_identity_per_run"],
+        **{f"https_{k}": v for k, v in result["https"].items()},
+        "checkout_unchanged": not result["checkout_unchanged"],
+    }
+    result["checks"] = checks
+    (out / "selfcheck.json").write_text(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))
+    findings = E.scan_evidence(out, run_.secrets())
+    checks["evidence_has_no_login_material"] = not findings
+    for name, ok in checks.items():
+        print(("PASS " if ok else "FAIL ") + name)
+    if findings:
+        print("evidence findings: " + "; ".join(findings))
+    ok = all(checks.values())
+    print(f"selfcheck: {sum(checks.values())}/{len(checks)} checks, evidence {out}")
+    print("PWA1_SELFCHECK_OK" if ok else "PWA1_SELFCHECK_FAILED")
+    return 0 if ok else 1

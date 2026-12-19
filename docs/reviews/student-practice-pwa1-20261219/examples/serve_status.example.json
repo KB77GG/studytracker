@@ -1,0 +1,25 @@
+{
+ "exit": 0,
+ "expires": "2026-12-19T05:49:01+00:00",
+ "pid": "<pid>",
+ "port": "<port>",
+ "preset": "F3",
+ "profile": "install",
+ "residue": {
+  "children": 2,
+  "children_with_missing_report": 0,
+  "leftover_processes": [],
+  "non_loopback_attempts": 0,
+  "ok": true,
+  "ports_closed": true,
+  "repo_state_changed": [],
+  "snapshot": "worktree@2ff0d313",
+  "temp_root_removed": true,
+  "wechat_mock_calls": 0,
+  "wechat_token_requests": 0
+ },
+ "snapshot": "worktree@2ff0d313",
+ "state": "stopped",
+ "updated": "2026-12-19T05:49:01+00:00",
+ "url": "http://127.0.0.1:<port>/practice/app/"
+}

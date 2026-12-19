@@ -1,0 +1,21 @@
+{
+ "devices": {
+  "mac_chrome": "待验（未测）",
+  "windows_chrome_or_edge": "待验（未测）",
+  "ipad_safari": "待验（未测）",
+  "wechat_test_build": "待验（未测）"
+ },
+ "https_contract_cases": {
+  "ready": true,
+  "wrong_host_certificate": true,
+  "other_trust_anchor": true,
+  "mismatched_key": true,
+  "production_origin": true,
+  "unlisted_host": true,
+  "plain_http": true,
+  "not_isolated": true,
+  "missing_config": true,
+  "world_readable_key": true,
+  "devices_still_pending_after_ready": true
+ }
+}

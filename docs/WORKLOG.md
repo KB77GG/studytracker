@@ -1,5 +1,17 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-19 — PWA-1 隔离试点（Claude，已授权提交推送）
+
+基于 `2ff0d313`（PWA-1 方案与任务书），在 `claude/pwa-1-isolated-pilot` 上完成任务书的六项工作：
+- 隔离运行器 `pwa1.py`（`selfcheck`、`serve`、`switch`、`check`）和 HTTPS 契约；
+- 安装体验 F0–F6 与 I1–I13；
+- 登录恢复与旧作业回跳 L1–L6；
+- 学习流程 S1–S9；
+- `2f3b106` → 候选的增量对照和四个新反例；
+- 设备复验单与报告。
+
+`pwa1.py check --worktree` 输出 `PWA1_LOCAL_PASS`（包含原 `run_d0.sh` 63/63）。WebKit、HTTPS 测试站和四类真机仍是待验。没有改产品代码和小程序。经授权推送到 `claude/pwa-1-isolated-pilot`，没有合并 main，没有部署或发布。[报告](reviews/student-practice-pwa1-20261219/PWA_1_REPORT.md)
+
 ## 2026-12-19 — W6 D1-0 C1 业务修复（Claude，已授权提交推送）
 
 基于 `29674c2`（D0.1，Codex 已验收），在 `claude/w6-d1-0-c1-fix` 上完成：

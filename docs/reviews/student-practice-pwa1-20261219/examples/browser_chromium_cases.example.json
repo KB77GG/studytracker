@@ -1,0 +1,387 @@
+{
+ "engine": "chromium",
+ "passed": 53,
+ "failed": [],
+ "blocked": [],
+ "complete": true,
+ "seconds": 260.9,
+ "legacy_cdn_aborted": [
+  "cdn.jsdelivr.net script",
+  "cdn.jsdelivr.net stylesheet",
+  "cdnjs.cloudflare.com stylesheet",
+  "images.unsplash.com image"
+ ],
+ "cases": [
+  {
+   "id": "F0",
+   "group": "F",
+   "title": "all off: original web, no install, no QR, classroom works",
+   "status": "pass",
+   "ms": 7271
+  },
+  {
+   "id": "F1-desk-off",
+   "group": "F",
+   "title": "invalid or incomplete enabling stays fully off",
+   "status": "pass",
+   "ms": 6155
+  },
+  {
+   "id": "F1-empty-list",
+   "group": "F",
+   "title": "invalid or incomplete enabling stays fully off",
+   "status": "pass",
+   "ms": 6402
+  },
+  {
+   "id": "F1-malformed-list",
+   "group": "F",
+   "title": "invalid or incomplete enabling stays fully off",
+   "status": "pass",
+   "ms": 6403
+  },
+  {
+   "id": "F2",
+   "group": "F",
+   "title": "desk only: W5 desk for A, classic link works, no install or QR",
+   "status": "pass",
+   "ms": 5147
+  },
+  {
+   "id": "F3",
+   "group": "F",
+   "title": "desk + install: A can open the guide; wrong password keeps the app target; no QR",
+   "status": "pass",
+   "ms": 4946
+  },
+  {
+   "id": "F4",
+   "group": "F",
+   "title": "desk + QR without install: designated QR entry works, app entry falls back",
+   "status": "pass",
+   "ms": 7232
+  },
+  {
+   "id": "F5",
+   "group": "F",
+   "title": "all on for A: install and QR for A only; C and staff see the original web",
+   "status": "pass",
+   "ms": 7197
+  },
+  {
+   "id": "F6",
+   "group": "F",
+   "title": "A and B listed, then revoke A, revoke the list, all off; restore",
+   "status": "pass",
+   "ms": 23658
+  },
+  {
+   "id": "I1",
+   "group": "I",
+   "title": "manifest, icons, private no-store responses, no service worker or cache",
+   "status": "pass",
+   "ms": 380
+  },
+  {
+   "id": "I2",
+   "group": "I",
+   "title": "from /practice through the visible link; keyboard, Escape and focus return",
+   "status": "pass",
+   "ms": 634
+  },
+  {
+   "id": "I3",
+   "group": "I",
+   "title": "no install event: manual guide, no install button, learning continues",
+   "status": "pass",
+   "ms": 782
+  },
+  {
+   "id": "I4",
+   "group": "I",
+   "title": "offer arriving before the optional script is kept; one prompt per click",
+   "status": "pass",
+   "ms": 501
+  },
+  {
+   "id": "I5",
+   "group": "I",
+   "title": "dismissed, then accepted-but-not-installed, then installed event",
+   "status": "pass",
+   "ms": 604
+  },
+  {
+   "id": "I6",
+   "group": "I",
+   "title": "already installed (standalone window or related app): no guide, tasks usable",
+   "status": "pass",
+   "ms": 591
+  },
+  {
+   "id": "I7",
+   "group": "I",
+   "title": "install script fails: tasks still load and open",
+   "status": "pass",
+   "ms": 474
+  },
+  {
+   "id": "I8",
+   "group": "I",
+   "title": "install script delayed 3 s: tasks still load and open",
+   "status": "pass",
+   "ms": 3278
+  },
+  {
+   "id": "I9",
+   "group": "I",
+   "title": "WeChat, iPhone and Android browsers get the matching manual guide",
+   "status": "pass",
+   "ms": 1207
+  },
+  {
+   "id": "I10",
+   "group": "I",
+   "title": "offline and back: note only, no reload, no navigation, no identity change",
+   "status": "pass",
+   "ms": 438
+  },
+  {
+   "id": "I11",
+   "group": "I",
+   "title": "manifest reachable but the task list fails: retry button, no false recovery",
+   "status": "pass",
+   "ms": 885
+  },
+  {
+   "id": "I12",
+   "group": "I",
+   "title": "task list slower than 4 s: waiting note, then tasks, one request, no reload",
+   "status": "pass",
+   "ms": 5998
+  },
+  {
+   "id": "I13",
+   "group": "I",
+   "title": "native install offer on this browser (observation)",
+   "status": "pass",
+   "ms": 5554
+  },
+  {
+   "id": "L1a",
+   "group": "L",
+   "title": "installed first open: anonymous app entry -> sign-in -> app desk",
+   "status": "pass",
+   "ms": 754
+  },
+  {
+   "id": "L1b",
+   "group": "L",
+   "title": "valid session: app entry opens the desk directly, identity matches",
+   "status": "pass",
+   "ms": 458
+  },
+  {
+   "id": "L1c",
+   "group": "L",
+   "title": "session gone while the window is open: return -> sign-in with the app target -> back",
+   "status": "pass",
+   "ms": 1059
+  },
+  {
+   "id": "L1d",
+   "group": "L",
+   "title": "sign out from the app: back to the app sign-in; Back does not show the desk",
+   "status": "pass",
+   "ms": 753
+  },
+  {
+   "id": "L1e",
+   "group": "L",
+   "title": "ordinary web sign-out (/logout) from the original pages is unchanged",
+   "status": "pass",
+   "ms": 804
+  },
+  {
+   "id": "L2",
+   "group": "L",
+   "title": "one profile, two windows: sign-out in one drops the other to sign-in; B never sees A; profile C stays A",
+   "status": "pass",
+   "ms": 7573
+  },
+  {
+   "id": "L2b",
+   "group": "L",
+   "title": "old window comes back after another account signed in: 409 -> re-entry as the new account",
+   "status": "pass",
+   "ms": 778
+  },
+  {
+   "id": "L2c",
+   "group": "L",
+   "title": "old window playing listening audio: sign-out in another window pauses it and leaves; no trace of A, only B's own desk if it follows",
+   "status": "pass",
+   "ms": 10467
+  },
+  {
+   "id": "L3",
+   "group": "L",
+   "title": "manifest GET/HEAD: 200 own, 409 other owner, 401 signed out, 404 not eligible",
+   "status": "pass",
+   "ms": 5311
+  },
+  {
+   "id": "L3b",
+   "group": "L",
+   "title": "revoke the list / revoke install / classroom: open app window leaves to the original web",
+   "status": "pass",
+   "ms": 16859
+  },
+  {
+   "id": "L4a",
+   "group": "L",
+   "title": "QR: scan shows the same check code and a masked name, confirm signs in to the app",
+   "status": "pass",
+   "ms": 4714
+  },
+  {
+   "id": "L4b",
+   "group": "L",
+   "title": "QR: phone cancels after scanning -> page says cancelled on the phone; confirm refused",
+   "status": "pass",
+   "ms": 2404
+  },
+  {
+   "id": "L4c",
+   "group": "L",
+   "title": "QR: cancel after confirm but before the browser finishes -> no sign-in",
+   "status": "pass",
+   "ms": 2369
+  },
+  {
+   "id": "L4d",
+   "group": "L",
+   "title": "QR: expiry -> page says expired, phone refused; refresh -> rescan works",
+   "status": "pass",
+   "ms": 4689
+  },
+  {
+   "id": "L4e",
+   "group": "L",
+   "title": "QR: refresh voids the old code (neutral message on the phone); tab replaced",
+   "status": "pass",
+   "ms": 2401
+  },
+  {
+   "id": "L4f",
+   "group": "L",
+   "title": "QR: second phone account cannot take or confirm a scanned code",
+   "status": "pass",
+   "ms": 5770
+  },
+  {
+   "id": "L4g",
+   "group": "L",
+   "title": "QR: server restart ends open requests; page shows a neutral notice; phone refused",
+   "status": "pass",
+   "ms": 9593
+  },
+  {
+   "id": "L4h",
+   "group": "L",
+   "title": "QR: back to password sign-in ends the request; account switch on the phone",
+   "status": "pass",
+   "ms": 6451
+  },
+  {
+   "id": "L5a",
+   "group": "L",
+   "title": "anonymous old Cambridge link -> 403 -> 账号登录 -> same passage; submit once; refresh reads back; teacher sees it",
+   "status": "pass",
+   "ms": 5901
+  },
+  {
+   "id": "L5b",
+   "group": "L",
+   "title": "another student cannot open, read back or submit A's old link",
+   "status": "pass",
+   "ms": 3445
+  },
+  {
+   "id": "L5c",
+   "group": "L",
+   "title": "stale jijing link: signed in -> recovery page -> current task; anonymous -> sign-in -> recovery",
+   "status": "pass",
+   "ms": 4196
+  },
+  {
+   "id": "L6",
+   "group": "L",
+   "title": "unbound, disabled, no profile, deleted profile, off-list, teacher, admin, parent",
+   "status": "pass",
+   "ms": 9082
+  },
+  {
+   "id": "S1",
+   "group": "S",
+   "title": "desk: home, tasks, review, words, mock, settings, library; every link opens; only own tasks",
+   "status": "pass",
+   "ms": 6349
+  },
+  {
+   "id": "S2",
+   "group": "S",
+   "title": "library -> passage -> answer -> submit -> review -> back, from the app and from the ordinary desk",
+   "status": "pass",
+   "ms": 2869
+  },
+  {
+   "id": "S3",
+   "group": "S",
+   "title": "assignment: draft restored after reload, desk shows progress, submit completes, free practice separate, explicit redo",
+   "status": "pass",
+   "ms": 5286
+  },
+  {
+   "id": "S4",
+   "group": "S",
+   "title": "two windows on one assignment: the second submit does not overwrite; one attempt",
+   "status": "pass",
+   "ms": 16987
+  },
+  {
+   "id": "S5",
+   "group": "S",
+   "title": "submit lost on the way: the page checks the receipt by round; never reached: one-click resend; no duplicates",
+   "status": "pass",
+   "ms": 3515
+  },
+  {
+   "id": "S6",
+   "group": "S",
+   "title": "listening assignment: synthetic audio plays; section 2 only; desk link from the app",
+   "status": "pass",
+   "ms": 6338
+  },
+  {
+   "id": "S7",
+   "group": "S",
+   "title": "vocabulary task: owner opens it from the desk, learns a word, reload resumes; closed to others",
+   "status": "pass",
+   "ms": 4475
+  },
+  {
+   "id": "S8",
+   "group": "S",
+   "title": "IELTS mock: entry, session, timer survives reload, QR refused during the exam, submit once, result, integrity state; no install UI",
+   "status": "pass",
+   "ms": 7567
+  },
+  {
+   "id": "S9",
+   "group": "S",
+   "title": "published mini program and teacher read the same records the web wrote",
+   "status": "pass",
+   "ms": 4563
+  }
+ ]
+}

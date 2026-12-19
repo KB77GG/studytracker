@@ -1,5 +1,37 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-19 — PWA-1 隔离试点（Claude 云端会话，已授权提交推送，待 Codex 验收）
+
+- **基线**：`codex/student-practice-pwa1-plan-20261219@2ff0d313`（父提交 `2f3b106e`）。新建 `claude/pwa-1-isolated-pilot`，经负责人授权作为 `2ff0d313` 之后的一个提交推送到该分支（用 `git log -1 origin/claude/pwa-1-isolated-pilot` 核对）。未合并 main，未部署。先读 [PWA-1 报告](reviews/student-practice-pwa1-20261219/PWA_1_REPORT.md) 和 [设备复验单](reviews/student-practice-pwa1-20261219/DEVICE_CHECK.md)。
+- **范围**：
+  - 只新增 `docs/reviews/student-practice-pwa1-20261219/` 下的工具与文档，以及 `tests/test_practice_pwa1_app.py`；
+  - 产品代码、`miniprogram/`、模型与迁移、依赖、部署工作流、配置都没有改。本轮没有复现出需要修复的 PWA 缺陷；
+  - 没有接触生产环境、真实数据、线上密钥、正式域名或真实微信。
+- **一键本机验收**：`"$P" -B docs/reviews/student-practice-pwa1-20261219/pwa1.py check --worktree --out <仓库外新目录>`。
+  - 需要 Python 3.13，以及 `NODE_PATH` 指向仓库外的 playwright、`PLAYWRIGHT_BROWSERS_PATH` 指向 Chromium；
+  - 结果为 `PWA1_LOCAL_PASS`，rc 0，用时约 16 分钟；
+  - 包含：隔离自检 24/24；原 `run_d0.sh` 63 PASS、`W6_D0_ALL_PASS`（24 项跳过 9 / C1 49 / 119 / JS 60 / compat 0 / 原四反例各 1）；新服务端测试 5 项；Chromium 浏览器 53/53（F 9、I 13、L 22、S 9）；`2f3b106` → 候选在 F0、F5 均 0 差异；四个新反例各 rc 1 并命中预定场景；外部 CDN 白名单核对；HTTPS 契约（1 个 READY、9 个 REFUSED）；
+  - 清理：无残留，检出目录逐字节不变；
+  - 退出码：1 测试失败，2 环境阻塞、被中断或 `--skip`，3 清理或证据失败。
+- **`--ref` 演练**：推送前，在仓库外的临时克隆里，把同一份工作区做成一次性提交（未进入本仓库、未推送），跑 `check --ref`。结果为 `PWA1_LOCAL_PASS`，外层 rc 0，清理问题为空，克隆状态不变。
+- **关闭演练**：
+  - 自检阶段 SIGTERM 暴露了“子进程收尾未完成就判残留”的问题，已修复（等整个进程组退出，再留 20 秒收尾）；
+  - D0 阶段 SIGTERM 得到 rc 2 `PWA1_ENV_BLOCKED interrupted`，清理全部通过。
+- **待验（未测，不计通过）**：
+  - WebKit：本机未安装，准备方法见报告 §7；
+  - 独立 HTTPS 测试站；
+  - Mac Chrome、Windows Chrome/Edge（两者都能用本机 `serve` 在回环上做）；
+  - iPad Safari（需要 HTTPS 测试站）；
+  - 测试版微信（需要另行批准的同环境构建）。
+- **需负责人决定**：
+  - 本机通过是否必须包含 WebKit（可加 `--require-webkit`）；
+  - HTTPS 测试站和微信测试构建是否立项；
+  - 原网页外部 CDN 是否改自托管；
+  - 撤销后最多约 60 秒的生效延迟是否接受；
+  - 新测试文件是否进 CI；
+  - 硬编码秘密的轮换（`config.py` 微信回退值、`api/tts.py`）。
+- **下一步**：Codex 拉取本分支，在 Mac 上运行 `pwa1.py check --worktree`，或直接 `check --ref <本提交>`，独立验收 → 按 DEVICE_CHECK.md 做设备复验。PWA-2、防作弊调整、开放试点和 Electron 都没有启动。
+
 ## 2026-12-19 — W6 D1-0 C1 业务修复（Claude 云端会话，已授权提交推送，待 Codex 验收）
 
 - **基线**：D0.1 `29674c2` 已由 Codex 在 Mac 上验收（原版一键脚本 41/41）。本轮在 `claude/w6-d1-0-c1-fix`（从 `29674c2` 开出）上修改，经负责人授权作为 `29674c2` 之后的一个提交推送到该分支（用 `git log -1 origin/claude/w6-d1-0-c1-fix` 核对）。先读 [D1-0 报告](reviews/student-practice-w6-20261218/d1-0/D1_0_REPORT.md)。
