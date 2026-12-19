@@ -4,7 +4,7 @@
 
 ## 0. 结论
 
-- **六项中本机可执行的部分都已修完，修复前后的对照证据见 §2、§3。全部改动尚未提交。**
+- **六项中本机可执行的部分都已修完，修复前后的对照证据见 §2、§3。写报告时全部改动尚未提交；经负责人授权后已提交为 `17f419af` 并推送，推送后的正式复跑见 §13。**
   - 分支 `claude/pwa-1-1-fixes`，HEAD 为 Codex 交接提交 `3a6ed9e5c494e1db351a7e9bf4f7eca65599d39a`，父提交 `201afbdd`。
   - 共改动 11 个文件：修改 10 个，新增 1 个（`pwa1_unit.py`）。另外新增本报告，并更新 `DEVICE_CHECK.md`、`docs/CODEX_HANDOFF.md`、`docs/WORKLOG.md`。
 - **产品改动只有一处：第 2 项，`static/js/desk.js`，+35 −10。** 它同时满足以下三个条件时才生效：
@@ -37,7 +37,7 @@
 | 项 | 值 |
 |---|---|
 | 交接提交 | `3a6ed9e5c494e1db351a7e9bf4f7eca65599d39a`（`origin/codex/student-practice-pwa1-1-20261219`），父提交 `201afbddf70830db723d3e692eb73e0c5bab7ff7`；与父提交相比，只多出 `codex-review/` 下的 7 个文件 |
-| 执行分支 | `claude/pwa-1-1-fixes`，用 `git switch --no-track -c` 从交接提交新建。**未提交，未推送** |
+| 执行分支 | `claude/pwa-1-1-fixes`，用 `git switch --no-track -c` 从交接提交新建。经授权提交为 `17f419af`（父提交 `3a6ed9e5`）并已推送 |
 | 对照参照 | `675e9426c49f2f2b516bb318fe3e71e6387eb61a`（主线参照）、`2f3b106eafc90452ce3c8c8827a75ff6a99d3e11`（D1-0）、`201afbdd`（PWA-1 交付） |
 | 运行环境 | Linux 容器；Python 3.13（仓库 `.venv`）；Node v22.23.5；Playwright 1.63.0（仓库外 `NODE_PATH`）；配套 Chromium 158（`PLAYWRIGHT_BROWSERS_PATH`）。**没有 WebKit，没有 Mac** |
 | 运行方式 | 每条命令都在仓库外新建的 `T` 下，用任务书的 `pwa11_run` 执行：`env -i`，HOME/TMPDIR 指向 `T`，不设 `PRACTICE_BROWSER_CHANNEL`（即使用配套 Chromium） |
@@ -318,7 +318,7 @@
     - 内部的 `https_site` 与本仓库 `--worktree` 那轮措辞完全相同（“no independent HTTPS test site configured (PRACTICE_PWA1_HTTPS_CONFIG unset)”），只是 `judged_by` 分别为 `outer --ref process` 和 `this run`；
     - 交给内部检查的结果文件放在临时工作目录里，随临时目录一并删除。
 
-**仍须授权后执行**：`--ref` 跑的是被测提交里自带的代码，所以只有对实际修复提交运行才算数。任务书要求在获得提交授权、工作树干净之后，正式运行 `config_modes.py` 和 `check --ref "$FIX" --require-webkit`。
+**授权后的正式运行**：`--ref` 跑的是被测提交里自带的代码，所以只有对实际修复提交运行才算数。推送后已在干净工作树上对 `17f419af` 正式运行 `config_modes.py` 和 `check --ref`，结果见 §13。
 
 ## 4. 浏览器用例清单
 
@@ -403,7 +403,7 @@
 | 项 | 状态 | 说明 |
 |---|---|---|
 | Playwright WebKit（含 I3、I14 的 Mac Safari 路径） | 环境阻塞 | 本机没有；交 Codex 在 Mac 上用 `--require-webkit` 补验 |
-| 实际修复提交的 `check --ref … --require-webkit`、`config_modes.py` | 待授权 | 先提交，再在干净工作树上正式运行；仓库外的演练见 §3.6 |
+| 实际修复提交的 `check --ref … --require-webkit`、`config_modes.py` | 已运行 | 见 §13：`config_modes.py` rc 0；`check --ref` rc 2，只有 WebKit 阻塞 |
 | 独立 HTTPS 测试站 | 待验（未测） | 没有获批的测试站；`https_site` 为 pending |
 | 真实微信（测试版） | 待验（未测） | 需要另行批准、连接同一环境的构建 |
 | 系统安装与图标冷启动（Mac、Windows） | 待验（未测） | 只能人工操作 |
@@ -423,7 +423,7 @@
 6. 本容器里还有两个早前会话留下的仓库外 git worktree：`scratchpad/base`@`675e9426`、`scratchpad/w3`@`0e16007e`。它们是只读参照，本轮开工前就已存在，验收前后状态相同。
 7. 公开仓库里的硬编码秘密风险仍然存在：`config.py` 的微信回退值、`api/tts.py` 的讯飞凭据。本轮没有读取或改动，只记录风险。
 
-## 11. 文件清单（全部未提交）
+## 11. 文件清单（写报告时未提交，现已包含在 `17f419af` 中）
 
 修改（产品，1 个）：
 
@@ -456,3 +456,19 @@
 1. 作为 `3a6ed9e5` 之后的一个提交，推送到 `claude/pwa-1-1-fixes`。
 2. 在干净工作树上运行 `check --ref "$FIX" --require-webkit` 和 `config_modes.py`。
 3. 交 Codex 独立验收，并在 Mac 上补验 WebKit。设备复验按 DEVICE_CHECK.md 进行。
+
+## 13. 推送后的正式复跑（补记）
+
+经负责人授权，本轮改动提交为 `17f419aff5fbd1484ead42f5dd9397d44a0e333c`（父提交 `3a6ed9e5`），推送到 `claude/pwa-1-1-fixes`。之后在干净工作树上运行任务书要求的两项正式检查：
+
+- `config_modes.py`（仓库根目录，`pwa11_run "$P" -B "$R/config_modes.py"`）：
+  - worktree 和 ref 两种模式都为 `invalid config: ['blocked']`（内部调试运行各自退出 2）；
+  - 外层 rc 0；HEAD 为 `17f419af`；前后 `git status --short --ignored` 相同。
+- `check --ref 17f419aff5fbd1484ead42f5dd9397d44a0e333c --require-webkit`：外层 rc 2，`PWA1_ENV_BLOCKED browser_webkit`。
+  - 内部检查结果：自检 26/26、单测 41/41、D0 63 PASS、服务端 5、Chromium 64/64（467.5 秒）、`compare_clean` 0 差异（249/184/6/89）、四个反例全部命中，CDN 与 `https_contract` 通过；
+  - `https_site`、`devices` 待验，措辞与 `--worktree` 相同；
+  - WebKit blocked（本机没有）；
+  - `ref_summary.json` 中 `cleanup_problems` 为空，内部清理五项通过，仓库前后 `git status --short --ignored` 相同。
+- 本节和交接文档的对应更新是推送后补写的，写作时仓库里没有正在运行的检查。
+
+仍待：Codex 独立验收，并在 Mac 上用 `--require-webkit` 补验 WebKit；设备复验按 DEVICE_CHECK.md 进行。

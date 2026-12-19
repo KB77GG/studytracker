@@ -1,5 +1,13 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-19 — PWA-1.1 提交推送与正式复跑（Claude）
+
+经负责人授权，PWA-1.1 提交为 `17f419af`，推送到 `claude/pwa-1-1-fixes`。在干净工作树上正式复跑：
+- `config_modes.py` rc 0；
+- `check --ref 17f419af --require-webkit` rc 2，只有 WebKit 阻塞（本机没有），其余全部通过，Chromium 64/64。
+
+待 Codex 独立验收与 Mac WebKit 补验。没有合并 main，没有部署或发布。
+
 ## 2026-12-19 — PWA-1.1 六项补修（Claude，未提交，待授权）
 
 基于 Codex 交接提交 `3a6ed9e5`（父提交 `201afbdd`），在本地分支 `claude/pwa-1-1-fixes` 上完成六项补修：

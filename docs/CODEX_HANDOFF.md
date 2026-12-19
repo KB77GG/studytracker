@@ -1,8 +1,8 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-19 — PWA-1.1 六项补修（Claude 云端会话，未提交，等待负责人授权）
+## 2026-12-19 — PWA-1.1 六项补修（Claude 云端会话，已授权提交推送 `17f419af`，待 Codex 验收）
 
-- **基线**：Codex 交接分支 `codex/student-practice-pwa1-1-20261219@3a6ed9e5`（父提交 `201afbdd`）。新建本地分支 `claude/pwa-1-1-fixes`，**全部改动仍未提交、未推送**，只在本云端会话的工作区可见。先读 [PWA-1.1 补修报告](reviews/student-practice-pwa1-20261219/PWA_1_1_REPORT.md)，再读 Codex 的 [验收报告](reviews/student-practice-pwa1-20261219/codex-review/ACCEPTANCE.md) 和 [任务书](reviews/student-practice-pwa1-20261219/codex-review/CLAUDE_PWA_1_1_TASK.md)。
+- **基线**：Codex 交接分支 `codex/student-practice-pwa1-1-20261219@3a6ed9e5`（父提交 `201afbdd`）。新建分支 `claude/pwa-1-1-fixes`，经负责人授权作为 `3a6ed9e5` 之后的一个提交 `17f419af` 推送（用 `git log -1 origin/claude/pwa-1-1-fixes` 核对）。未合并 main，未部署。先读 [PWA-1.1 补修报告](reviews/student-practice-pwa1-20261219/PWA_1_1_REPORT.md)，再读 Codex 的 [验收报告](reviews/student-practice-pwa1-20261219/codex-review/ACCEPTANCE.md) 和 [任务书](reviews/student-practice-pwa1-20261219/codex-review/CLAUDE_PWA_1_1_TASK.md)。
 - **范围**：
   - 产品只改了 `static/js/desk.js`（第 2 项），只在 `body[data-app-window]`、路径恰为 `/practice/app/`、且不是题库页时生效：首屏只读请求等 15 秒，没结果就显示“重试”，点重试就地重新加载；
   - 其余改动都在 `docs/reviews/student-practice-pwa1-20261219/` 的工具与测试里（含新增 `pwa1_unit.py`、`PWA_1_1_REPORT.md`）；
@@ -33,13 +33,16 @@
   - 前后 `git status --short --ignored` 相同。
 - **待验（未测，不计通过）**：
   - WebKit（本机没有；I3/I14 的 Mac Safari 路径交 Codex 在 Mac 上用 `--require-webkit` 补验）；
-  - 授权提交后在干净工作树上执行 `check --ref <修复提交> --require-webkit` 和 `config_modes.py`；
   - 独立 HTTPS 测试站、真实微信、系统安装与图标冷启动、iPad；
   - 真实切换窗口时的监考记录、真实弱网（已写入 DEVICE_CHECK.md 的 PWA-1.1 补充）。
 - **本机遗留**：
   - 容器根目录有一个 59 字节的 `/old.log`，是我写错 shell 命令留下的，内容只是“找不到命令”，删除被拦截；
   - 仓库外还有两个早前会话留下的只读 worktree（`scratchpad/base`、`scratchpad/w3`）。
-- **下一步**：负责人授权后，作为 `3a6ed9e5` 之后的一个提交推送到 `claude/pwa-1-1-fixes`，跑 `check --ref` 和 `config_modes.py`，交 Codex 在 Mac 上独立验收。PWA-2 没有启动。
+- **推送后正式复跑（干净工作树，`17f419af`）**：
+  - `config_modes.py` rc 0，两种模式都为 blocked；
+  - `check --ref 17f419af… --require-webkit` rc 2，`PWA1_ENV_BLOCKED browser_webkit`：自检 26/26、单测 41、D0 63 PASS、服务端 5、Chromium 64/64、对照 0 差异、四个反例命中，`cleanup_problems` 为空；
+  - 详见报告 §13。
+- **下一步**：交 Codex 独立验收，并在 Mac 上用 `--require-webkit` 补验 WebKit。PWA-2 没有启动。
 
 ## 2026-12-19 — PWA-1 隔离试点（Claude 云端会话，已授权提交推送，待 Codex 验收）
 
