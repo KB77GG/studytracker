@@ -1,0 +1,248 @@
+{
+  "candidate": "17f419aff5fbd1484ead42f5dd9397d44a0e333c",
+  "docs_only_tip": "eb746972b5ec7f23b44697f13b073f6e8e61b794",
+  "local_approval": false,
+  "real_devices_verified": false,
+  "production_actions": false,
+  "ref/ref-run": {
+    "started": "2026-12-19T11:24:09+00:00",
+    "seconds": 968.4,
+    "verdict": "PWA1_LOCAL_PASS",
+    "exit": 0,
+    "steps": {
+      "pwa1_selfcheck": "pass",
+      "pwa1_unit": "pass",
+      "d0_acceptance": "pass",
+      "pwa1_server_tests": "pass",
+      "browser_chromium": "pass",
+      "browser_webkit": "pass",
+      "compare_clean": "pass",
+      "counterexample_install_flag_leaks": "pass",
+      "counterexample_old_link_wrong_passage": "pass",
+      "counterexample_today_value_changed": "pass",
+      "counterexample_c1_error_only_when_on": "pass",
+      "legacy_cdn_hosts": "pass",
+      "https_contract": "pass",
+      "https_site": "pending",
+      "devices": "pending"
+    },
+    "cleanup": {
+      "temporary_root_removed": true,
+      "no_leftover_processes": true,
+      "no_leftover_browser_homes": true,
+      "checkout_unchanged": true,
+      "evidence_clean": true
+    },
+    "chromium": {
+      "passed": 64,
+      "complete": true,
+      "failed": [],
+      "blocked": [],
+      "seconds": 326.7,
+      "browser_home_removed": true,
+      "count": 64,
+      "install_guide": {
+        "I3": "pass",
+        "I14": "pass"
+      },
+      "weak_network": {
+        "retry_offered_ms": 15243,
+        "recovered_ms": 15341,
+        "task_requests": 2
+      }
+    },
+    "webkit": {
+      "passed": 64,
+      "complete": true,
+      "failed": [],
+      "blocked": [],
+      "seconds": 333.0,
+      "browser_home_removed": true,
+      "count": 64,
+      "install_guide": {
+        "I3": "pass",
+        "I14": "pass"
+      },
+      "weak_network": {
+        "retry_offered_ms": 15269,
+        "recovered_ms": 15329,
+        "task_requests": 2
+      }
+    }
+  },
+  "work": {
+    "started": "2026-12-19T11:24:43+00:00",
+    "seconds": 57.8,
+    "verdict": "PWA1_TEST_FAILED pwa1_selfcheck",
+    "exit": 1,
+    "steps": {
+      "pwa1_selfcheck": "fail",
+      "pwa1_unit": "blocked",
+      "d0_acceptance": "blocked",
+      "pwa1_server_tests": "blocked",
+      "browser_chromium": "blocked",
+      "browser_webkit": "blocked",
+      "compare_clean": "blocked",
+      "counterexample_install_flag_leaks": "blocked",
+      "counterexample_old_link_wrong_passage": "blocked",
+      "counterexample_today_value_changed": "blocked",
+      "counterexample_c1_error_only_when_on": "blocked",
+      "legacy_cdn_hosts": "blocked",
+      "https_contract": "pass",
+      "https_site": "pending",
+      "devices": "pending"
+    },
+    "cleanup": {
+      "temporary_root_removed": true,
+      "no_leftover_processes": true,
+      "no_leftover_browser_homes": false,
+      "checkout_unchanged": true,
+      "evidence_clean": true
+    }
+  },
+  "rerun": {
+    "started": "2026-12-19T11:38:32+00:00",
+    "seconds": 953.4,
+    "verdict": "PWA1_LOCAL_PASS",
+    "exit": 0,
+    "steps": {
+      "pwa1_selfcheck": "pass",
+      "pwa1_unit": "pass",
+      "d0_acceptance": "pass",
+      "pwa1_server_tests": "pass",
+      "browser_chromium": "pass",
+      "browser_webkit": "pass",
+      "compare_clean": "pass",
+      "counterexample_install_flag_leaks": "pass",
+      "counterexample_old_link_wrong_passage": "pass",
+      "counterexample_today_value_changed": "pass",
+      "counterexample_c1_error_only_when_on": "pass",
+      "legacy_cdn_hosts": "pass",
+      "https_contract": "pass",
+      "https_site": "pending",
+      "devices": "pending"
+    },
+    "cleanup": {
+      "temporary_root_removed": true,
+      "no_leftover_processes": true,
+      "no_leftover_browser_homes": true,
+      "checkout_unchanged": true,
+      "evidence_clean": true
+    },
+    "chromium": {
+      "passed": 64,
+      "complete": true,
+      "failed": [],
+      "blocked": [],
+      "seconds": 324.8,
+      "browser_home_removed": true,
+      "count": 64,
+      "install_guide": {
+        "I3": "pass",
+        "I14": "pass"
+      },
+      "weak_network": {
+        "retry_offered_ms": 15259,
+        "recovered_ms": 15357,
+        "task_requests": 2
+      }
+    },
+    "webkit": {
+      "passed": 64,
+      "complete": true,
+      "failed": [],
+      "blocked": [],
+      "seconds": 332.5,
+      "browser_home_removed": true,
+      "count": 64,
+      "install_guide": {
+        "I3": "pass",
+        "I14": "pass"
+      },
+      "weak_network": {
+        "retry_offered_ms": 15271,
+        "recovered_ms": 15337,
+        "task_requests": 2
+      }
+    }
+  },
+  "main_675e9426": {
+    "scenarios": 249,
+    "identical_main_vs_candidate": 92,
+    "main_vs_candidate_expected": 157,
+    "semantic_checked": 11,
+    "unexpected": 0
+  },
+  "diff_201afbdd": {
+    "F0": 0,
+    "F5": 0
+  },
+  "diff_2f3b106e": {
+    "F0": 0,
+    "F5": 0
+  },
+  "extra_checks": {
+    "extra": {
+      "CX1": "pass",
+      "CX2": "pass",
+      "CX3": "pass",
+      "CX4": "pass"
+    },
+    "more-chromium": {
+      "S3": "pass",
+      "S8": "pass",
+      "S9": "pass",
+      "S10": "pass",
+      "S11": "pass",
+      "S12": "pass"
+    },
+    "more-webkit": {
+      "S3": "pass",
+      "S8": "pass",
+      "S9": "pass",
+      "S10": "pass",
+      "S11": "pass",
+      "S12": "pass"
+    },
+    "after-exam": {
+      "S8": "pass",
+      "X1": "pass",
+      "X2": "pass"
+    }
+  },
+  "normal_stop_trials": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "initial_interrupt": {
+    "children_with_missing_report": 1,
+    "non_loopback_attempts": 0,
+    "ports_closed": true,
+    "temp_root_removed": true,
+    "ok": false
+  },
+  "start1": [
+    "sent while starting True process exit 1 recorded exit 0 state stopped",
+    "{'children_with_missing_report': 1, 'ports_closed': True, 'non_loopback_attempts': 0, 'temp_root_removed': True, 'ok': False}",
+    "leftover count 0"
+  ],
+  "start2": [
+    "sent while starting True process exit 1 recorded exit 0 state stopped",
+    "{'children_with_missing_report': 1, 'ports_closed': True, 'non_loopback_attempts': 0, 'temp_root_removed': True, 'ok': False}",
+    "leftover count 0"
+  ],
+  "stop_timing": [
+    "control exit 0 entered wait True normal stop True",
+    "interrupt timed out, worker reaped entered wait True callback in Event.set True blocked acquiring lock True"
+  ],
+  "shape": [
+    "Path passed to ordinary test steps: False to dependency helper: True",
+    "worktree exit 1 step [] summary False unhandled type error True",
+    "ref exit 1 step [] summary False unhandled type error True",
+    "Non-object internal result: AttributeError"
+  ]
+}
