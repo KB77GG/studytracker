@@ -729,13 +729,18 @@ RESPONSES = [
     },
     {
         "scenario": "teacher.mp.homework_result",
-        "reason": "P0-2 additive blank_count keys in attempt summaries (values: see C1 matrix)",
-        "stage": "W0-W3",
+        "reason": "P0-2 / D1-0 C1 fix: additive blank_count and answered_wrong_count in attempt summaries; wrong_count / wrong_details keep main's values (exact values: C1 matrix)",
+        "stage": "W0-W3, D1-0",
         "changes": [
+            "json+ $.attempt_history.first_attempt.answered_wrong_count: \"int\"",
             "json+ $.attempt_history.first_attempt.blank_count: \"int\"",
+            "json+ $.attempt_history.latest_attempt.answered_wrong_count: \"int\"",
             "json+ $.attempt_history.latest_attempt.blank_count: \"int\"",
+            "json+ $.practice_result.attempt_overview.attempts[].answered_wrong_count: \"…\"",
             "json+ $.practice_result.attempt_overview.attempts[].blank_count: \"…\"",
+            "json+ $.practice_result.attempt_overview.first_attempt.answered_wrong_count: \"int\"",
             "json+ $.practice_result.attempt_overview.first_attempt.blank_count: \"int\"",
+            "json+ $.practice_result.attempt_overview.latest_attempt.answered_wrong_count: \"int\"",
             "json+ $.practice_result.attempt_overview.latest_attempt.blank_count: \"int\"",
         ],
     },
@@ -749,19 +754,20 @@ RESPONSES = [
     },
     {
         "scenario": "teacher.web.attempt_history",
-        "reason": "W0-W3 staff web history shows blanks separately (blank_count / blank_details, the template renders both); W3.1 task scope/source labels",
-        "stage": "W0-W3.1",
+        "reason": "D1-0 C1 fix: staff web history keeps main's wrong_count / wrong_details and adds blank_count, answered_wrong_count and blank_details (tasks.html shows 错 / 未答 from them, each detail once); W3.1 task scope/source labels",
+        "stage": "W0-W3.1, D1-0",
         "changes": [
+            "json+ $.attempt_overview.attempts[].answered_wrong_count: \"int\"",
             "json+ $.attempt_overview.attempts[].blank_count: \"int\"",
             "json+ $.attempt_overview.attempts[].blank_details[]: \"…\"",
-            "json+ $.attempt_overview.attempts[].wrong_details: []",
+            "json+ $.attempt_overview.first_attempt.answered_wrong_count: \"int\"",
             "json+ $.attempt_overview.first_attempt.blank_count: \"int\"",
+            "json+ $.attempt_overview.latest_attempt.answered_wrong_count: \"int\"",
             "json+ $.attempt_overview.latest_attempt.blank_count: \"int\"",
             "json+ $.task.scope_label: \"str\"",
             "json+ $.task.scope_number: \"int\"",
             "json+ $.task.source: \"str\"",
             "json+ $.task.source_label: \"str\"",
-            "json- $.attempt_overview.attempts[].wrong_details[]: \"…\"",
         ],
     },
     {
@@ -913,27 +919,15 @@ W5_ON_RESPONSES = [
 
 # Exact value checks (compat_probe.Probe.semantic) on the plain student's reading task: web
 # submit {"14": "A"} (one invalid heading -> stored blank) then mini program resubmit.
-SEMANTIC = {
-    "teacher.web.attempt_history.first_attempt": {
-        "class": "EXPECTED",
-        "reason": "staff web history counts blanks separately and tasks.html renders blank_count / blank_details since 3ee26af",
-        "stage": "W0-W3",
-        "changes": ["value~ $.wrong_count: 13 -> 0"],
-    },
-    "teacher.mp.homework_result.attempt_history.first_attempt": {
-        "class": "KNOWN_ISSUE",
-        "reason": "C1: attempt summary wrong_count excludes blanks; same change as the C1 matrix",
-        "stage": "W0-W3",
-        "changes": ["value~ $.wrong_count: 13 -> 0"],
-    },
-}
+# Empty since the D1-0 C1 fix: wrong_count equals main's again in both the staff web history
+# and the teacher mini program (D0.1 listed "value~ $.wrong_count: 13 -> 0" for both).
+SEMANTIC = {}
 W5_ON_SEMANTIC = {}
 
-C1_REASON = (
-    "C1: services/practice_attempt_reporting.py counts unanswered questions as blank_count and "
-    "moves them out of wrong_count / wrong_details; the published parent mini program "
-    "(pages/parent/task-detail) renders only wrong_count / wrong_details and shows 全部答对 for "
-    "an all-blank attempt"
+C1_FIX_REASON = (
+    "D1-0 C1 fix: main's wrong_count / wrong_details unchanged (unanswered questions included, "
+    "question order); additive blank_count, answered_wrong_count, blank_details and per-detail "
+    "order / is_blank, from the raw answers"
 )
 
 # Tables the candidate adds (their row counts are not compared with main, which lacks them).
@@ -1265,21 +1259,4 @@ DB = {
 }
 W5_ON_DB = {}
 
-# The C1 fix (C1_FIX_PROPOSAL.md) adds one key, answered_wrong_count, to every attempt
-# summary. The fix commit moves these lines into RESPONSES; until then they are used only
-# for the ``--mutation c1_fix_preview`` run, which must then exit 0.
-C1_FIX_RESPONSES = {
-    "teacher.mp.homework_result": [
-        'json+ $.attempt_history.first_attempt.answered_wrong_count: "int"',
-        'json+ $.attempt_history.latest_attempt.answered_wrong_count: "int"',
-        'json+ $.practice_result.attempt_overview.attempts[].answered_wrong_count: "…"',
-        'json+ $.practice_result.attempt_overview.first_attempt.answered_wrong_count: "int"',
-        'json+ $.practice_result.attempt_overview.latest_attempt.answered_wrong_count: "int"',
-    ],
-    "teacher.web.attempt_history": [
-        'json+ $.attempt_overview.attempts[].answered_wrong_count: "int"',
-        'json+ $.attempt_overview.first_attempt.answered_wrong_count: "int"',
-        'json+ $.attempt_overview.latest_attempt.answered_wrong_count: "int"',
-    ],
-}
 # fmt: on

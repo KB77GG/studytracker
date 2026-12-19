@@ -19,14 +19,16 @@
      ``json+ / json- / json~ <path>`` with the exact type or literal on both sides, a whole
      replaced JSON body by its exact content (or hash), ``html markup changed`` only where a
      rule names it. A change no rule lists is UNEXPECTED, whatever the scenario is called.
-   * semantic values and the C1 matrix: exact values; C1 is KNOWN_ISSUE only where the
-     candidate equals main transformed by the documented C1 rule and nothing else.
+   * semantic values and the C1 matrix: exact values. Since the D1-0 fix a C1 case is
+     EXPECTED only where the candidate equals ``c1_fix_model(main)``: main's values unchanged
+     plus exactly the documented additive keys, computed from the raw answers the probe sent.
    * database (exact rows read with main's columns: tasks, reading / listening submissions
      with scores, answers and per-question results, attempt snapshots, every table count):
      any main -> candidate difference without an exact DB rule is UNEXPECTED.
    * candidate -> candidate_w5_on: only the listed students' rows, by exact rule.
-   Exit 0: clean; 2: only KNOWN_ISSUE rows (C1); 1: anything unexpected, a W5-flag leak,
-   residue - also when C1 is present in the same run.
+   Exit 0: clean; 2: only KNOWN_ISSUE rows (a SEMANTIC rule of that class; none is left
+   since C1 was fixed in D1-0); 1: anything unexpected, a W5-flag leak, residue, or the C1
+   defect back (``C1_PRESENT``).
 5. ``--mutation NAME`` injects one counterexample (mutations/compat_mutations.py) into the
    candidate's child process only, to prove that the run then exits 1.
 
@@ -41,6 +43,7 @@ import copy
 import fnmatch
 import hashlib
 import json
+import re
 import secrets
 import shutil
 import sys
@@ -49,6 +52,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import compat_probe as probe  # noqa: E402  (stdlib only at import: the C1 inputs)
 import compat_rules as rules  # noqa: E402
 import isolated_env  # noqa: E402
 
@@ -207,17 +211,18 @@ def _blank_marks(details) -> int:
     return sum(int(d.get("marks") or 1) for d in details or [] if d.get("student_answer") == "未作答")
 
 
-def c1_transform(case: dict) -> dict:
-    """What C1 does to main's output, exactly (services/practice_attempt_reporting.py):
+def c1_defect_model(case: dict) -> dict:
+    """What the C1 defect (D0.1, fixed in D1-0) did to main's output, kept to detect it coming
+    back (``C1_PRESENT``; the case is then UNEXPECTED):
 
-    * every attempt summary (``_attempt_summary``: has ``is_first`` and no ``kind``) gets
+    * every attempt summary (``_attempt_summary``: has ``is_first`` and no ``kind``) got
       ``blank_count`` = marks of its unanswered questions and ``wrong_count`` minus that;
-    * every detailed attempt (``build_detailed_attempt_history``) numbers its details
-      (``order``), turns unanswered ones into ``status: blank`` / ``未作答`` and moves them from
+    * every detailed attempt (``build_detailed_attempt_history``) numbered its details
+      (``order``), turned unanswered ones into ``status: blank`` / ``未作答`` and moved them from
       ``wrong_details`` to ``blank_details``.
 
-    Unanswered = main's own wrong detail with ``student_answer == "未作答"``. Everything else
-    must stay exactly as main returns it."""
+    Unanswered = main's own wrong detail with ``student_answer == "未作答"``: the defect keyed
+    on that, so its model does too. Everything else stays exactly as main returns it."""
     out = copy.deepcopy(case)
     teacher = (out.get("teacher_result") or [None, {}])[1] or {}
     blanks = {}
@@ -251,53 +256,116 @@ def c1_transform(case: dict) -> dict:
     return out
 
 
+def _raw_blank(value) -> bool:
+    """The oracle's own definition of unanswered: nothing sent, or only whitespace. Written
+    here, not imported from the code under test, and never read from display text."""
+    return not str(value if value is not None else "").strip()
+
+
+def c1_blank_units(case_name: str) -> dict:
+    """{attempt_number: {question numbers of an unanswered unit: its marks}} from the raw
+    answers compat_probe.C1_CASES sends. Reading passage 2 = Q14-26, one mark each; listening
+    section 2 = Q11-20, where Q11-12 is one choose-two unit worth 2 (answered when either id
+    holds a non-blank value, as the grader reads it)."""
+    kind, rounds = probe.C1_CASES[case_name]
+    if kind == "reading":
+        ids, units = probe.READING_IDS, [((n,), 1) for n in range(14, 27)]
+    else:
+        ids, units = probe.LISTENING_IDS, [((11, 12), 2), *(((n,), 1) for n in range(13, 21))]
+    return {
+        number: {nums: marks for nums, marks in units if all(_raw_blank(answers.get(ids[n])) for n in nums)}
+        for number, answers in enumerate(rounds, start=1)
+    }
+
+
+def _detail_numbers(detail) -> tuple:
+    return tuple(int(n) for n in re.findall(r"\d+", str(detail.get("question_label") or "")))
+
+
+def c1_fix_model(case_name: str, case: dict) -> dict:
+    """Main's output after the D1-0 fix, exactly (C1_FIX_PROPOSAL.md):
+
+    * main's values unchanged: wrong_count (unanswered included), wrong_details (unanswered
+      included, question order), every detail field, the legacy teacher attempt rows;
+    * every attempt summary gains ``blank_count`` (marks of its unanswered units) and
+      ``answered_wrong_count`` = wrong_count - blank_count;
+    * every detailed attempt gains, per wrong detail, ``order`` (0-based, as listed) and
+      ``is_blank``, plus ``blank_details`` = the unanswered details again, each a copy with
+      ``status: blank`` / ``status_label: 未作答``.
+
+    Unanswered comes from the raw answers sent (``c1_blank_units``), never from
+    ``student_answer``: a typed 未作答 is an answer."""
+    out = copy.deepcopy(case)
+    blank_units = c1_blank_units(case_name)
+
+    def visit(node):
+        if isinstance(node, dict):
+            if "is_first" in node and "kind" not in node and "wrong_count" in node:
+                units = blank_units.get(node.get("attempt_number"), {})
+                blank = sum(units.values())
+                node["blank_count"] = blank
+                node["answered_wrong_count"] = max(0, node["wrong_count"] - blank)
+                if "wrong_details" in node:
+                    for index, detail in enumerate(node["wrong_details"]):
+                        detail["order"] = index
+                        detail["is_blank"] = _detail_numbers(detail) in units and not detail.get("awarded")
+                    node["blank_details"] = [
+                        {**d, "status": "blank", "status_label": "未作答"} for d in node["wrong_details"] if d["is_blank"]
+                    ]
+                return
+            for value in node.values():
+                visit(value)
+        elif isinstance(node, list):
+            for value in node:
+                visit(value)
+
+    for key in ("teacher_result", "teacher_list", "parent_detail"):
+        if out.get(key):
+            visit(out[key][1])
+    return out
+
+
 def classify_c1(main: dict, cand: dict) -> list[dict]:
+    """EXPECTED only where the candidate is exactly ``c1_fix_model(main)``; anything else,
+    the C1 defect included, is UNEXPECTED."""
     rows = []
     for case in sorted(set(main) | set(cand)):
         a, b = main.get(case), cand.get(case)
-        if a == b:
-            rows.append({"case": case, "class": "IDENTICAL", "changes": []})
-            continue
-        model = c1_transform(a) if a else None
+        fixed = c1_fix_model(case, a) if a and case in probe.C1_CASES else None
         delta = path_changes(a, b, indexed=True, prefix="value")
-        if a and all(c.startswith("value+ ") for c in delta):
-            # Additive keys only (e.g. after the proposed fix): main's values all unchanged.
-            rows.append({"case": case, "class": "EXPECTED", "reason": "additive keys only", "changes": delta})
-        elif model is not None and model == b:
-            # Only additive keys (blank_count 0, empty blank_details, order) -> EXPECTED; a value
-            # the published pages read (wrong_count, wrong_details) changed -> KNOWN_ISSUE.
-            additive = all(c.startswith("value+ ") for c in delta)
-            rows.append(
-                {
-                    "case": case,
-                    "class": "EXPECTED" if additive else "KNOWN_ISSUE",
-                    "reason": "C1 additive keys only" if additive else rules.C1_REASON,
-                    "changes": delta,
-                }
-            )
+        if fixed is not None and b == fixed:
+            row = {"case": case, "class": "EXPECTED", "reason": rules.C1_FIX_REASON, "changes": delta}
         else:
-            rows.append(
-                {
-                    "case": case,
-                    "class": "UNEXPECTED",
-                    "changes": delta,
-                    "unexplained": path_changes(model, b, indexed=True, prefix="value"),
-                }
-            )
-        rows[-1]["c1_present"] = c1_present(a, b, model)
+            row = {
+                "case": case,
+                "class": "UNEXPECTED",
+                "changes": delta,
+                "unexplained": path_changes(fixed, b, indexed=True, prefix="value") or ["(no C1 model)"],
+            }
+        row["c1_present"] = c1_present(a, b, c1_defect_model(a) if a else None)
+        row["c1_fix_present"] = c1_fix_present(a, b, fixed)
+        rows.append(row)
     return rows
 
 
 def c1_present(main_case, cand_case, model) -> bool:
-    """True when every value the C1 change makes (main -> c1_transform(main)) is in the candidate.
-
-    Lets a counterexample run prove that C1 was still there next to the injected fault, even
-    when the fault touches the same response and the case is therefore UNEXPECTED, not KNOWN.
-    """
+    """True when every value the C1 defect changes (main -> c1_defect_model(main)) is in the
+    candidate, i.e. the defect is back (even next to an injected fault in the same response)."""
     if not main_case or not cand_case or model is None:
         return False
     c1_delta = {c for c in path_changes(main_case, model, indexed=True, prefix="value") if not c.startswith("value+ ")}
     return bool(c1_delta) and c1_delta <= set(path_changes(main_case, cand_case, indexed=True, prefix="value"))
+
+
+def c1_fix_present(main_case, cand_case, fixed) -> bool:
+    """True when every value the fix adds (main -> c1_fix_model(main)) is in the candidate.
+
+    Lets a counterexample run prove that the fixed C1 values were there next to the injected
+    fault, even when the fault touches the same response and the case is UNEXPECTED."""
+    if not main_case or not cand_case or fixed is None:
+        return False
+    fix_delta = set(path_changes(main_case, fixed, indexed=True, prefix="value"))
+    return bool(fix_delta) and fix_delta <= set(path_changes(main_case, cand_case, indexed=True, prefix="value"))
 
 
 # --------------------------------------------------------------------------- database
@@ -372,8 +440,6 @@ def evaluate(results, labels, residues):
     main, cand, w5on = results["main"], results["candidate"], results["candidate_w5_on"]
     used, used_w5 = {}, {}
     table = rules.RESPONSES
-    if labels.get("mutation") == "c1_fix_preview":
-        table = [dict(r, changes=[*r["changes"], *rules.C1_FIX_RESPONSES.get(r["scenario"], [])]) for r in table]
     responses = classify(main["responses"], cand["responses"], table, used)
     flags = classify(cand["responses"], w5on["responses"], rules.W5_ON_RESPONSES, used_w5)
     semantic = classify_values(main.get("semantic", {}), cand.get("semantic", {}), rules.SEMANTIC)
@@ -401,6 +467,7 @@ def evaluate(results, labels, residues):
     known = [f"KNOWN_ISSUE semantic {r['scenario']}" for r in semantic if r["class"] == "KNOWN_ISSUE"]
     known += [f"KNOWN_ISSUE c1 {r['case']}" for r in c1 if r["class"] == "KNOWN_ISSUE"]
     c1_present_cases = sorted(r["case"] for r in c1 if r.get("c1_present"))
+    c1_fix_present_cases = sorted(r["case"] for r in c1 if r.get("c1_fix_present"))
     residue_ok = all(r["ok"] for r in residues.values()) and set(residues) == {"main", "candidate"}
     if not residue_ok:
         unexpected.append("UNEXPECTED residue: see summary.residue")
@@ -417,6 +484,7 @@ def evaluate(results, labels, residues):
         "semantic_rows": [f"{r['class']}: {r['scenario']}" for r in semantic],
         "c1_cases": {r["case"]: r["class"] for r in c1},
         "c1_present": c1_present_cases,
+        "c1_fix_present": c1_fix_present_cases,
         "db_keys_checked": len(main["db"]),
         "db_main_vs_candidate": [f"{r['class']}: {r['key']}" for r in db],
         "db_candidate_vs_w5_on": [f"{r['class']}: {r['key']}" for r in db_flags],
@@ -474,6 +542,8 @@ def main(argv=None):
         print(line)
     for case in detail["summary"]["c1_present"]:
         print(f"C1_PRESENT {case}")
+    for case in detail["summary"]["c1_fix_present"]:
+        print(f"C1_FIX_PRESENT {case}")
     for line in unexpected:  # all of them: run_d0.sh greps this log for the line that must be there
         print(line)
     if known:

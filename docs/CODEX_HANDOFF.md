@@ -1,6 +1,27 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-18 — W6 D0.1（Claude 云端会话，已提交推送，待 Codex 验收）
+## 2026-12-19 — W6 D1-0 C1 业务修复（Claude 云端会话，已授权提交推送，待 Codex 验收）
+
+- **基线**：D0.1 `29674c2` 已由 Codex 在 Mac 上验收（原版一键脚本 41/41）。本轮在 `claude/w6-d1-0-c1-fix`（从 `29674c2` 开出）上修改，经负责人授权作为 `29674c2` 之后的一个提交推送到该分支（用 `git log -1 origin/claude/w6-d1-0-c1-fix` 核对）。先读 [D1-0 报告](reviews/student-practice-w6-20261218/d1-0/D1_0_REPORT.md)。
+- **修复**：
+  - `services/practice_attempt_reporting.py`：旧字段 `wrong_count`、`wrong_details` 恢复 main 的含义（含未答，题号和顺序不变）；新增 `answered_wrong_count`、明细的 `order` / `is_blank`，`blank_details` 改为附加副本；
+  - `services/ielts_practice_scoring.is_blank_answer` 是“未作答”的唯一判定，只看原始答案：纯空格算未答，手打“未作答”算已作答，双选题部分得分算已作答；
+  - `templates/tasks.html` 分开显示“错 N 题 / 未答 M 题”，每题只出现一次。
+  - 没有改 `miniprogram/`、`models.py`、数据库和历史数据。
+- **测试**：
+  - `tests/test_practice_c1_legacy_contract_app.py`：11 个场景 × W5 开/关，共 46 项，无预期失败；
+  - 新增 `tests/test_practice_c1_teacher_web_render_app.py` 和 `tests/practice_c1_teacher_render.cjs`：Chromium 打开真实教师页，W5 开、关各一遍；
+  - 同一份测试：main 上旧契约 22/22 通过；修复前 18 项失败，渲染失败；修复后全部通过。
+- **验收工具**：
+  - compat 期望退出码改为 0，C1 矩阵按精确的修复模型逐值比对；
+  - 四个反例各返回 1，正则不变，每个反例日志都要有 6 个 `C1_FIX_PRESENT`，不得有 `C1_PRESENT`；
+  - 删除 C1 预演；CI 新增 `teacher-web-render` 任务。
+- **复跑**：干净克隆 `run_d0.sh` 输出 `W6_D0_ALL_PASS`，63 项 PASS、0 项 FAIL；本地 CI 等价步骤全部通过。真实 GitHub CI 要推送后才会跑。
+- **Mac 复跑注意**：`run_d0.sh` 现在必须有 node + playwright + 可启动的 Chromium，否则失败。沙箱会换掉 HOME，所以设置 `PLAYWRIGHT_BROWSERS_PATH`，或者用 `PRACTICE_BROWSER_CHANNEL=chrome`，再用 `NODE_PATH` 指向仓库外安装的 playwright。
+- **未核实**：已发布小程序真机打开合成数据（全空交卷应显示“错 13 题”）。
+- **下一步**：Codex 拉取本分支，在 Mac 上复跑并验收 → PWA 试点和防作弊专项验收 → Electron 正式客户端。
+
+## 2026-12-18 — W6 D0.1（Claude 云端会话，已推送为 `29674c2`，Codex 已验收）
 
 - **基线**：`claude/w6-d0-preparation@70ee921`（D0 已推送，Codex 已复验）。D0.1 经负责人授权，作为 `70ee921` 之后的一个提交推送到同一分支（用 `git log -1 origin/claude/w6-d0-preparation` 核对）。先读 [D0.1 报告](reviews/student-practice-w6-20261218/d0/D0_1_REPORT.md)。
 - **范围**：只改了测试、隔离环境、CI 和设计文档。没有改产品业务逻辑，没有启动 Electron 工程，没有合并 main，没有部署，没有上传小程序，没有接触生产环境、真实数据或密钥。

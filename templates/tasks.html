@@ -3259,29 +3259,35 @@
         head.appendChild(createAttemptHistoryElement('span', 'attempt-history-entry__score', formatAttemptHistoryScore(attempt)));
         entry.appendChild(head);
 
-        const wrongCount = Number(attempt.wrong_count || 0);
+        // wrong_count keeps the published mini programs' meaning (unanswered included); the
+        // web page shows answered-wrong and unanswered apart from the additive fields.
+        const blankCount = Number(attempt.blank_count || 0);
+        const answeredWrongCount = attempt.answered_wrong_count !== undefined && attempt.answered_wrong_count !== null
+          ? Number(attempt.answered_wrong_count)
+          : Math.max(0, Number(attempt.wrong_count || 0) - blankCount);
         const meta = createAttemptHistoryElement('div', 'attempt-history-entry__meta');
         meta.appendChild(createAttemptHistoryElement('span', '', formatAttemptHistoryTime(attempt.submitted_at) || '提交时间未留存'));
         meta.appendChild(createAttemptHistoryElement(
           'span',
-          `attempt-history-entry__wrong${wrongCount > 0 ? ' has-wrong' : ''}`,
-          wrongCount > 0 ? `错 ${wrongCount} 题` : !Number(attempt.blank_count || 0) && attempt.total_count > 0 && Number(attempt.correct_count) === Number(attempt.total_count) ? '全部答对' : '没有错答',
+          `attempt-history-entry__wrong${answeredWrongCount > 0 ? ' has-wrong' : ''}`,
+          answeredWrongCount > 0 ? `错 ${answeredWrongCount} 题` : !blankCount && attempt.total_count > 0 && Number(attempt.correct_count) === Number(attempt.total_count) ? '全部答对' : '没有错答',
         ));
+        if (blankCount) meta.appendChild(createAttemptHistoryElement('span', 'attempt-blanks', `未答 ${blankCount} 题`));
         entry.appendChild(meta);
 
-        if (attempt.blank_count) meta.appendChild(createAttemptHistoryElement('span', 'attempt-blanks', `未答 ${attempt.blank_count} 题`));
-        const wrongDetails = [...(attempt.wrong_details || []), ...(attempt.blank_details || [])]
-          .sort((a,b) => a.order - b.order);
+        // One card per question that did not score in full, in question order. blank_details
+        // repeats the unanswered rows of wrong_details, so it is never added to this list.
+        const wrongDetails = attempt.wrong_details || [];
         if (wrongDetails.length) {
           const wrongList = createAttemptHistoryElement('div', 'attempt-wrong-list');
           wrongDetails.forEach(wrong => {
-            const wrongCard = createAttemptHistoryElement('div', 'attempt-wrong');
+            const wrongCard = createAttemptHistoryElement('div', `attempt-wrong${wrong.is_blank ? ' is-blank' : ''}`);
             const wrongHead = createAttemptHistoryElement('div', 'attempt-wrong__head');
-            wrongHead.appendChild(createAttemptHistoryElement('span', 'attempt-wrong__question', (wrong.status === 'blank' ? '未答 · ' : '') + (wrong.question_label || '错题')));
+            wrongHead.appendChild(createAttemptHistoryElement('span', 'attempt-wrong__question', (wrong.is_blank ? '未答 · ' : '') + (wrong.question_label || '错题')));
             wrongHead.appendChild(createAttemptHistoryElement('span', '', `${Number(wrong.awarded || 0)} / ${Number(wrong.marks || 1)} 分`));
             wrongCard.appendChild(wrongHead);
             [
-              ['学生答案', formatAttemptHistoryAnswer(wrong.student_answer), 'is-student'],
+              ['学生答案', wrong.is_blank ? '未作答' : formatAttemptHistoryAnswer(wrong.student_answer), 'is-student'],
               ['正确答案', formatAttemptHistoryAnswer(wrong.correct_answer, '暂无参考答案'), 'is-correct'],
             ].forEach(([label, value, valueClass]) => {
               const answer = createAttemptHistoryElement('div', 'attempt-wrong__answer');

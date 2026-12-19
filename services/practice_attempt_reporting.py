@@ -7,6 +7,9 @@ from collections import defaultdict
 from collections.abc import Iterable
 
 from models import PracticeSubmissionAttempt
+from services.ielts_practice_scoring import is_blank_answer
+
+BLANK_LABEL = "未作答"
 
 
 def _json_list(value: str | None) -> list:
@@ -62,20 +65,50 @@ def retained_attempt_records(
     return sorted(by_number.items())
 
 
+def _is_correct_result(result: dict) -> bool:
+    status = result.get("status")
+    return status == "correct" or (status is None and result.get("correct") is True)
+
+
+def _int(value, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def is_blank_result(result) -> bool:
+    """An unanswered result row: nothing awarded and the raw submitted answer empty.
+
+    Decided from the raw ``value`` only (``is_blank_answer``), never from display text: an
+    answer of spaces is blank, a typed 未作答 is an answer. A partly scored row was answered.
+    A legacy row that recorded no ``value`` had no answer and is blank.
+    """
+    if not isinstance(result, dict) or _is_correct_result(result):
+        return False
+    if _int(result.get("awarded")) > 0:
+        return False
+    return is_blank_answer(result.get("value"))
+
+
 def _attempt_summary(number: int, row, *, latest_number: int) -> dict:
     correct_count = int(row.correct_count or 0)
     total_count = int(row.total_count or 0)
+    # wrong_count keeps main's meaning for the published mini programs: every mark not
+    # awarded, unanswered ones included. The split is additive.
+    wrong_count = max(0, total_count - correct_count)
     blank_count = sum(
-        int(result.get("marks") or 1) for result in _json_list(getattr(row, "results_json", None))
-        if isinstance(result, dict) and "value" in result and not str(result["value"] or "").strip()
-        and not result.get("correct")
+        _int(result.get("marks"), 1) or 1
+        for result in _json_list(getattr(row, "results_json", None))
+        if is_blank_result(result)
     )
     return {
         "attempt_number": number,
         "correct_count": correct_count,
         "total_count": total_count,
-        "wrong_count": max(0, total_count - correct_count - blank_count),
+        "wrong_count": wrong_count,
         "blank_count": blank_count,
+        "answered_wrong_count": max(0, wrong_count - blank_count),
         "accuracy": round(float(row.accuracy or 0.0), 1),
         "ielts_score": row.ielts_score,
         "duration_seconds": int(row.duration_seconds or 0),
@@ -133,6 +166,12 @@ def build_attempt_overview(
 
 def attempt_wrong_answer_details(row) -> list[dict]:
     """Serialize retained wrong-answer rows without exposing unrelated data."""
+    return [detail for _result, detail in _wrong_answer_rows(row)]
+
+
+def _wrong_answer_rows(row) -> list[tuple[dict, dict]]:
+    """Every result that did not score in full, unanswered included, in question order,
+    with main's detail shape (the published mini programs read it)."""
     details = []
     for index, result in enumerate(_json_list(row.results_json)):
         if not isinstance(result, dict):
@@ -160,24 +199,27 @@ def attempt_wrong_answer_details(row) -> list[dict]:
             "correct" if result.get("correct") is True else "incorrect"
         )
         details.append(
-            {
-                "question_label": question_label,
-                "student_answer": (
-                    result.get("value")
-                    if result.get("value") not in (None, "")
-                    else "未作答"
-                ),
-                "correct_answer": result.get("answer") or "",
-                "awarded": awarded,
-                "marks": marks,
-                "status": normalized_status,
-                "status_label": result.get("status_label")
-                or (
-                    f"部分正确 {awarded}/{marks}"
-                    if normalized_status == "partial" or awarded
-                    else "错误"
-                ),
-            }
+            (
+                result,
+                {
+                    "question_label": question_label,
+                    "student_answer": (
+                        result.get("value")
+                        if result.get("value") not in (None, "")
+                        else BLANK_LABEL
+                    ),
+                    "correct_answer": result.get("answer") or "",
+                    "awarded": awarded,
+                    "marks": marks,
+                    "status": normalized_status,
+                    "status_label": result.get("status_label")
+                    or (
+                        f"部分正确 {awarded}/{marks}"
+                        if normalized_status == "partial" or awarded
+                        else "错误"
+                    ),
+                },
+            )
         )
     return details
 
@@ -202,13 +244,20 @@ def build_detailed_attempt_history(
         summary = dict(summaries.get(attempt_number) or {})
         if not summary:
             continue
-        details = attempt_wrong_answer_details(row)
-        for index, detail in enumerate(details):
-            detail["order"] = index
-            if detail["student_answer"] == "未作答":
-                detail.update(status="blank", status_label="未作答")
-        summary["blank_details"] = [detail for detail in details if detail["status"] == "blank"]
-        summary["wrong_details"] = [detail for detail in details if detail["status"] != "blank"]
+        # wrong_details keeps main's rows (unanswered included, main's status values); each
+        # row only gains ``order`` and ``is_blank``. blank_details is an additive copy of the
+        # unanswered rows. Readers that show blanks apart use is_blank, never both lists.
+        wrong_details = []
+        for order, (result, detail) in enumerate(_wrong_answer_rows(row)):
+            detail["order"] = order
+            detail["is_blank"] = is_blank_result(result)
+            wrong_details.append(detail)
+        summary["wrong_details"] = wrong_details
+        summary["blank_details"] = [
+            {**detail, "status": "blank", "status_label": BLANK_LABEL}
+            for detail in wrong_details
+            if detail["is_blank"]
+        ]
         detailed_attempts.append(summary)
     overview["attempts"] = detailed_attempts
     return overview

@@ -4,8 +4,9 @@
 
 Each mutation is a deliberate regression injected into the candidate's app object inside the
 isolated child (hooks registered after the app is built; no file of the product is changed).
-compat_baseline must report it as UNEXPECTED and exit 1, even though C1 (a KNOWN_ISSUE that
-alone exits 2) is present in the same run.
+compat_baseline must report it as UNEXPECTED and exit 1 in a run that is otherwise clean
+(exit 0 since the D1-0 C1 fix), with the fixed C1 values still present (C1_FIX_PRESENT).
+D0.1 required the same next to the then-unfixed C1 (exit 2 alone).
 """
 
 from __future__ import annotations
@@ -114,24 +115,11 @@ def reading_submission_plus_one(app):
         return response
 
 
-def c1_fix_preview(app):
-    """Not a counterexample: the proposed C1 fix (mutations/c1_fix_preview.py). With it the
-    baseline must exit 0 (no KNOWN_ISSUE, nothing unexpected)."""
-    import importlib.util
-    from pathlib import Path
-
-    spec = importlib.util.spec_from_file_location("w6_d0_c1_fix_preview", Path(__file__).with_name("c1_fix_preview.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    module.apply()
-
-
 MUTATIONS = {
     "web_submit_500": web_submit_500,
     "mp_today_drops_tasks": mp_today_drops_tasks,
     "teacher_total_plus_one": teacher_total_plus_one,
     "reading_submission_plus_one": reading_submission_plus_one,
-    "c1_fix_preview": c1_fix_preview,
 }
 
 

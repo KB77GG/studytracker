@@ -243,6 +243,39 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_task_planner_recovery_e2e tests.test_task_planner_recovery_student_contract_e2e tests.test_task_daily_e2e tests.test_followup_retrain_e2e -v
 
+  # 教师网页学习轨迹真实渲染（W6 D1-0 C1）：合成账号、临时 SQLite、本机回环服务，
+  # Chromium 只访问 127.0.0.1，外部请求一律拦截。Playwright 装在 RUNNER_TEMP，不进仓库。
+  teacher-web-render:
+    runs-on: ubuntu-latest
+    env:
+      TZ: UTC
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install app and browser test dependencies
+        id: deps
+        run: |
+          python -m pip install \
+            'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
+            'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
+            'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1'
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test the C1 contract and the teacher web page in Chromium (W5 off and on)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          PRACTICE_REQUIRE_BROWSER: "1"
+        run: |
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py \
+            tests.test_practice_c1_legacy_contract_app tests.test_practice_c1_teacher_web_render_app
+
   task-planner:
     runs-on: ubuntu-latest
     env:

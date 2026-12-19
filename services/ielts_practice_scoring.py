@@ -53,6 +53,17 @@ def clean_answer(value) -> str:
     return text_value.strip()
 
 
+def is_blank_answer(value) -> bool:
+    """True when the raw submitted answer is empty: None, "" or only whitespace.
+
+    The one definition of "unanswered" for grading and reports. It looks at the raw answer
+    only, never at display text, so a student who types 未作答 has answered.
+    """
+    if isinstance(value, (list, tuple)):
+        return all(is_blank_answer(item) for item in value)
+    return not str(value if value is not None else "").strip()
+
+
 def split_alternatives(answer) -> list[str]:
     return [
         clean_answer(part) for part in re.split(r"\s*/\s*", str(answer or "")) if clean_answer(part)
@@ -360,7 +371,7 @@ def _grade_units(units: list[dict], answers: dict) -> dict:
         correct += feedback["awarded"]
         if feedback["status"] != "correct":
             wrong_numbers.extend(unit["numbers"])
-            if not str(value or "").strip():
+            if is_blank_answer(value):
                 blank_numbers.extend(unit["numbers"])
         results.append(_public_result(unit, value, feedback))
     return {
@@ -647,7 +658,7 @@ def grade_reading_test_answers(
                 correct += feedback["awarded"]
                 if feedback["status"] != "correct":
                     wrong_numbers.append(question.get("number"))
-                    if not str(value or "").strip():
+                    if is_blank_answer(value):
                         blank_numbers.append(question.get("number"))
                 results.append(_reading_result(question, value, feedback, passage_index))
 
