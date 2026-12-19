@@ -22,11 +22,14 @@ import hashlib
 import hmac
 import json
 import os
+import queue
+import re
 import shutil
 import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -280,6 +283,43 @@ class Run(isolated_env.Environment):
         return [s for s in found if isinstance(s, str) and len(s) >= 6]
 
 
+def _ready_line(child, deadline: float, cancel=None) -> tuple[str | None, str]:
+    """Wait for the child's ``READY`` line until ``deadline`` (time.monotonic()).
+
+    Returns (line, "") or (None, reason). A daemon thread does the blocking reads, so the
+    deadline, ``cancel`` and signals all take effect while the child is silent. The deadline is
+    checked again after a line arrives, so a late READY never counts."""
+    lines: queue.Queue = queue.Queue()
+
+    def pump():
+        try:
+            for raw in iter(child.stdout.readline, ""):
+                lines.put(raw)
+                if raw.startswith("READY "):
+                    return
+        except (OSError, ValueError):
+            pass
+        lines.put(None)
+
+    threading.Thread(target=pump, daemon=True, name="ready-reader").start()
+    while True:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return None, "no READY before the deadline"
+        if cancel is not None and cancel():
+            return None, "start cancelled"
+        try:
+            raw = lines.get(timeout=min(left, 0.1))
+        except queue.Empty:
+            continue
+        if raw is None:
+            return None, "the child exited before READY"
+        if raw.startswith("READY "):
+            if time.monotonic() > deadline:
+                return None, "READY arrived after the deadline"
+            return raw, ""
+
+
 class Server:
     """A serving child on a fixed loopback port. Restarting keeps the database, the secret
     and the port, as a real restart of the one production worker would."""
@@ -294,30 +334,48 @@ class Server:
     def origin(self) -> str:
         return f"http://127.0.0.1:{self.port}"
 
-    def start(self, preset: str, *, duration: float = 0, timeout: float = 90) -> dict:
+    def start(self, preset: str, *, duration: float = 0, timeout: float = 90, cancel=None) -> dict:
+        """Start one serving child and wait for its READY line, at most ``timeout`` seconds.
+
+        The wait is a real deadline: a reader thread hands lines over and a READY that arrives
+        after the deadline is refused, even if the child prints it a moment later. ``cancel``
+        (a callable) ends the wait early. Whatever ends the wait other than a valid READY, only
+        this child is stopped; a port that is already taken is never touched."""
         if isolated_env.port_open(self.port):
             raise IsolationError(f"port {self.port} is already in use; nothing was stopped")
         self.run.use_preset(preset)
         self.preset = preset
         self.child = self.run.spawn("serve", "--duration", str(duration), port=self.port)
         deadline = time.monotonic() + timeout
-        line = ""
-        while time.monotonic() < deadline:
-            line = self.child.stdout.readline()
-            if line.startswith("READY ") or not line:
-                break
-        if not line.startswith("READY "):
-            self.child.kill()
-            err = self.child.stderr.read()[-3000:]
-            self.child.wait(timeout=10)
-            self.run.collect(self.child.returncode, err)
-            raise IsolationError(f"server did not become ready ({preset}):\n{err}")
+        try:
+            line, why = _ready_line(self.child, deadline, cancel)
+        except BaseException:
+            self._discard()
+            raise
+        if line is None:
+            err = self._discard()
+            raise IsolationError(f"server did not become ready ({preset}): {why}\n{err}")
         self.ready = json.loads(line[6:])
         db = Path(self.ready["database"]).resolve()
         if not inside(db, self.run.data) or self.ready.get("port") != self.port:
             self.stop()
             raise IsolationError("server is not using this run's temporary database and port")
         return self.ready
+
+    def _discard(self) -> str:
+        """Kill this run's own child after a failed start and keep its last error lines."""
+        child, self.child = self.child, None
+        if child is None:
+            return ""
+        if child.poll() is None:
+            child.kill()
+        try:
+            _, err = child.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            err = ""
+        err = (err or "")[-3000:]
+        self.run.collect(child.returncode, err)
+        return err
 
     def stop(self, sig=signal.SIGTERM, timeout: float = 30) -> int:
         if self.child is None:
@@ -330,6 +388,9 @@ class Server:
                 self.child.kill()
                 self.child.wait(timeout=10)
         err = self.child.stderr.read() if self.child.stderr else ""
+        for stream in (self.child.stdout, self.child.stderr):
+            if stream:
+                stream.close()
         self.run.collect(self.child.returncode, err)
         code, self.child = self.child.returncode, None
         deadline = time.monotonic() + 10
@@ -380,6 +441,9 @@ def scan_evidence(folder: Path, secrets_: list[str]) -> list[str]:
     # The index says which entry of the list matched (Run.secrets() order); never the value.
     patterns = [(f"secret#{i}", s.encode()) for i, s in enumerate(secrets_)]
     patterns += [("qr-content", b"sp-qr-login:1:"), ("bearer", b"Bearer ey")]
+    # Mock exam session tokens are made during the run, so they are matched by shape, plain
+    # or percent-encoded (inside practice_return).
+    session = re.compile(rb"(?:/|%2F)session(?:/|%2F)[A-Za-z0-9_-]{16,}", re.IGNORECASE)
     findings = []
     for path in sorted(Path(folder).rglob("*")):
         if not path.is_file():
@@ -388,6 +452,8 @@ def scan_evidence(folder: Path, secrets_: list[str]) -> list[str]:
         for kind, needle in patterns:
             if needle and needle in data:
                 findings.append(f"{path.relative_to(folder)}: {kind}")
+        if session.search(data):
+            findings.append(f"{path.relative_to(folder)}: mock-session-token")
     return findings
 
 

@@ -30,6 +30,10 @@ START = "/practice/app/"
 MANIFEST = START + "manifest.webmanifest"
 R, L = "ielts10_test1_reading", "ielts10_test1"
 TODAY = "/api/miniprogram/student/tasks/today"
+# The Flask test client's own origin: an absolute Location on it is the same address as the
+# relative one. Every other origin, a different port included, is kept as part of the address.
+TEST_ORIGIN = "http://localhost"
+HOPS = 5  # redirects followed after a sign-in before the chain counts as a loop
 CSRF = re.compile(r'((?:data-csrf|value|content)=")([A-Za-z0-9_\-.]{24,})(")')
 
 
@@ -69,12 +73,37 @@ class Probe:
         return json.loads(self.norm(json.dumps(value, ensure_ascii=False, sort_keys=True)))
 
     def canon(self, value: str) -> str:
-        """Path plus sorted query, normalised: the same address however its query is ordered."""
+        """Origin (unless it is the test client's own), path, sorted query and fragment. Only the
+        order of query parameters and the known test origin are normalised: a different host,
+        scheme or port, a lost ``#install`` or a changed business parameter stays visible."""
         if not value:
             return ""
         parts = urlsplit(value)
+        origin = f"{parts.scheme}://{parts.netloc}" if (parts.scheme or parts.netloc) else ""
+        if origin.lower() == TEST_ORIGIN:
+            origin = ""
         query = urlencode(sorted(parse_qsl(parts.query, keep_blank_values=True)))
-        return self.norm(parts.path + ("?" + query if query else ""))
+        return self.norm(origin + parts.path + ("?" + query if query else "")
+                         + ("#" + parts.fragment if parts.fragment else ""))
+
+    def follow(self, client, response) -> dict:
+        """Follow a redirect chain one Location at a time on this client. A Location that leaves
+        the test origin is recorded and never requested."""
+        chain, left = [], False
+        for _ in range(HOPS):
+            target = response.headers.get("Location", "")
+            chain.append({"status": response.status_code, "location": self.canon(target)})
+            if not (300 <= response.status_code < 400 and target):
+                break
+            parts = urlsplit(target)
+            if (parts.scheme or parts.netloc) and f"{parts.scheme}://{parts.netloc}".lower() != TEST_ORIGIN:
+                left = True
+                break
+            response = client.get(parts.path + ("?" + parts.query if parts.query else ""))
+        else:
+            chain.append({"status": response.status_code, "location": "<more redirects>"})
+        return {"chain": chain, "left_test_origin": left, "final_status": response.status_code,
+                "final": self.page(response) if not left else {}}
 
     def location(self, response) -> str:
         return self.canon(response.headers.get("Location", ""))
@@ -180,11 +209,16 @@ class Probe:
             client = self.app.test_client()
             back = client.post("/login", data={"username": self.pwa["users"]["a"]["username"],
                                                "password": self.m["password"], "next": next_value})
-            self.out[f"old_link.{name}.after_login"] = {"status": back.status_code, "location": self.location(back),
-                                                        "returns_to_link": self.location(back) == self.canon(link)}
-            landed = client.get(link)
-            self.out[f"old_link.{name}.signed_in"] = {"status": landed.status_code,
-                                                      "html_sha256": self.page(landed).get("html_sha256")}
+            walked = self.follow(client, back)
+            self.out[f"old_link.{name}.after_login"] = {
+                "status": back.status_code, "location": self.location(back),
+                "returns_to_link": self.location(back) == self.canon(link),
+                "chain": walked["chain"], "left_test_origin": walked["left_test_origin"]}
+            # Where the student actually lands by following those Locations, not a direct request.
+            landed = walked["final"]
+            self.out[f"old_link.{name}.signed_in"] = {"status": walked["final_status"],
+                                                      "html_sha256": landed.get("html_sha256"),
+                                                      "markers": landed.get("markers")}
 
     def run(self):
         actors = self.pilot_surfaces()

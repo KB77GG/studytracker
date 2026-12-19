@@ -20,8 +20,11 @@
     u.searchParams.set('practice_source',subject ? subject+'_tests' : 'practice_library');
     return html(u.pathname + u.search + u.hash);
   };
-  const get = async url => {
-    const response = await fetch(url, {cache:'no-store'});
+  // Only the installed app entry bounds its first load; every other page keeps waiting as before.
+  const firstLoadLimit = appWindow && location.pathname === '/practice/app/' && !subject ? 15000 : 0;
+  let attempt = 0;
+  const get = async (url, signal) => {
+    const response = await fetch(url, signal ? {cache:'no-store', signal} : {cache:'no-store'});
     if (!response.ok) throw Error('load');
     return response.json();
   };
@@ -234,12 +237,15 @@
     document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();input.focus();input.select();}});
     render();
   }
-  async function init() {
-    const [queue,archive,exam,catalogData,older]=await Promise.all([
-      get('/api/practice/tasks'),get('/api/practice/recent'),get('/api/practice/mock-exams'),
-      subject?get('/api/practice/library/'+subject):null,get('/api/practice/history?limit=10')
+  async function init(id, signal) {
+    const [queue,archive,exam,catalogData,older,me]=await Promise.all([
+      get('/api/practice/tasks',signal),get('/api/practice/recent',signal),get('/api/practice/mock-exams',signal),
+      subject?get('/api/practice/library/'+subject):null,get('/api/practice/history?limit=10',signal),
+      id>1?get('/api/practice/identity',signal):null
     ]);
-    if (PracticeAccount.stale) return;
+    if (PracticeAccount.stale || id!==attempt) return;
+    // A retry happens later than the page: if the session now belongs to someone else, re-enter.
+    if (me && me.owner_key!==owner) return PracticeAccount.leaveDesk?.();
     records=archive.records;
     const seen=new Set();
     recent=records.filter(r=>{const k=r.kind+':'+r.material+':'+r.scope;if(seen.has(k))return false;seen.add(k);return true;});
@@ -255,9 +261,28 @@
     root.dispatchEvent(new Event('desk-ready'));
     addEventListener('hashchange',route);
   }
-  init().catch(()=>{
+  function unavailable(retry) {
     root.innerHTML='<p>未能加载练习记录</p><button class="sp-btn">重试</button>';
-    root.querySelector('button').onclick=()=>location.reload();
+    root.querySelector('button').onclick=retry;
     root.dispatchEvent(new Event('desk-unavailable'));
-  });
+  }
+  // App entry: a first load that never answers is given up after a bounded wait, then retried in
+  // place on request. Read-only; nothing is resent or queued, and a late reply is ignored.
+  function load() {
+    const id=++attempt, controller=new AbortController();
+    let timer;
+    const limit=new Promise((_,fail)=>{timer=setTimeout(()=>{controller.abort();fail(Error('load'));},firstLoadLimit);});
+    Promise.race([init(id,controller.signal),limit]).catch(()=>{
+      controller.abort();
+      if (id!==attempt || PracticeAccount.stale) return;
+      unavailable(function(){
+        if (this.disabled) return;
+        this.disabled=true;
+        root.setAttribute('aria-busy','true');root.textContent='加载中…';
+        load();
+      });
+    }).finally(()=>clearTimeout(timer));
+  }
+  if (firstLoadLimit) load();
+  else init(++attempt).catch(()=>unavailable(()=>location.reload()));
 })();

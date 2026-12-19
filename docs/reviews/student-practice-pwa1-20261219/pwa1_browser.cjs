@@ -24,7 +24,8 @@ function redact(text) {
   let out = String(text ?? '');
   for (const secret of boot.secrets || []) out = out.split(secret).join('<redacted>');
   return out.replace(/token=[^&\s"']+/g, 'token=<redacted>').replace(/sp-qr-login:1:[\w-]+/g, '<qr>')
-    .replace(/Bearer [\w.-]+/g, 'Bearer <redacted>').replace(/\/session\/[^/?#\s"']+/g, '/session/<redacted>');
+    .replace(/Bearer [\w.-]+/g, 'Bearer <redacted>').replace(/\/session\/[^/?#\s"']+/g, '/session/<redacted>')
+    .replace(/%2Fsession%2F[^%&?#\s"']+/gi, '%2Fsession%2F<redacted>');
 }
 function test(id, group, title, fn, {presetName} = {}) { cases.push({id, group, title, fn, presetName}); }
 async function use(name) { if (preset !== name) { await call({cmd: 'preset', name}); preset = name; } }
@@ -331,6 +332,41 @@ async function appPage(ctx, init) {
   if (init) await page.addInitScript(init);
   return page;
 }
+// The manual install guide each platform must show (practice_install.js instructions()). The
+// platform is worked out from the page's own state, so Mac Safari's correct "文件 → 添加到程序坞"
+// passes, and a guide written for any other platform fails (guideProblem checks both ways).
+const INSTALL_GUIDES = {
+  wechat: /请用系统浏览器打开学习桌/,
+  insecure: /此连接不支持安装/,
+  ios: /Safari.*分享.*添加到主屏幕/,
+  android: /浏览器菜单.*安装应用.*添加到主屏幕/,
+  mac_safari: /Safari.*文件.*添加到程序坞/,
+  desktop: /地址栏的安装图标.*浏览器菜单.*安装应用/,
+};
+function installPlatform({ua, touch, secure}) {
+  if (/MicroMessenger|\bwv\b/i.test(ua)) return 'wechat';
+  if (!secure) return 'insecure';
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  if (/Macintosh.*Version\/.*Safari\//.test(ua)) return 'mac_safari';
+  return 'desktop';
+}
+function guideProblem(text, platform) {
+  if (!INSTALL_GUIDES[platform].test(text)) return `${platform}: expected its own guide, got "${text}"`;
+  const others = Object.keys(INSTALL_GUIDES).filter(k => k !== platform && INSTALL_GUIDES[k].test(text));
+  return others.length ? `${platform}: guide also matches ${others}` : '';
+}
+async function installGuide(page) {
+  const state = await page.evaluate(() => ({ua: navigator.userAgent, touch: navigator.maxTouchPoints, secure: window.isSecureContext}));
+  const text = (await page.locator('#installHint').textContent()).trim();
+  return {platform: installPlatform(state), text};
+}
+async function assertInstallGuide(page) {
+  const {platform, text} = await installGuide(page);
+  const problem = guideProblem(text, platform);
+  assert.equal(problem, '', problem);
+  return platform;
+}
 // Stops only the browser's own (trusted) offer, so the cases decide when an offer arrives.
 const NO_NATIVE = () => addEventListener('beforeinstallprompt', event => { if (event.isTrusted) event.stopImmediatePropagation(); }, true);
 async function inject(page, outcome) {
@@ -419,7 +455,7 @@ test('I3', 'I', 'no install event: manual guide, no install button, learning con
     await page.locator('#installPanel[open]').waitFor();
     await desk(page, 'a');
     assert.ok(await page.locator('#installNow').isHidden(), 'no button without an offer');
-    assert.match(await page.locator('#installHint').textContent(), /浏览器菜单|地址栏|安装/);
+    const platform = await assertInstallGuide(page);
     await page.locator('#installClose').click();
     const first = page.locator('#practiceAssignedTasks a.practice-task[href]').first();
     const href = await first.getAttribute('href');
@@ -427,6 +463,7 @@ test('I3', 'I', 'no install event: manual guide, no install button, learning con
     await Promise.all([page.waitForURL(url => url.pathname !== START), first.click()]);
     assert.ok(/^\/(reading|listening)\//.test(path(page)) || path(page).startsWith('/practice/vocabulary'), 'opened the task');
     guard(ctx);
+    return {platform};
   } finally { await ctx.close(); }
 });
 test('I4', 'I', 'offer arriving before the optional script is kept; one prompt per click', async () => {
@@ -632,6 +669,326 @@ test('I13', 'I', 'native install offer on this browser (observation)', async () 
     guard(ctx);
     return {native_offer: offered, note: offered ? 'browser fired beforeinstallprompt on loopback' : 'no native offer: manual guide only'};
   } finally { await ctx.close(); }
+});
+
+const SAFARI_MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15';
+test('I14', 'I', 'install guide per platform, Mac Safari included; another platform\'s guide fails', async () => {
+  await use('F5');
+  const platforms = [
+    ['mac_safari', {userAgent: SAFARI_MAC}],
+    ['ios', {userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1', hasTouch: true}],
+    ['android', {userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36', hasTouch: true}],
+    ['desktop', {userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0'}],
+    ['wechat', {userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126 Mobile MicroMessenger/8.0', hasTouch: true}],
+  ];
+  const texts = {};
+  for (const [expected, options] of platforms) {
+    const ctx = await context(options);
+    try {
+      const page = await appPage(ctx, NO_NATIVE);
+      await login(ctx, 'a');
+      await page.goto(START + '#install');
+      await page.locator('#installPanel[open]').waitFor();
+      const {platform, text} = await installGuide(page);
+      assert.equal(platform, expected, 'platform worked out from the page');
+      assert.equal(guideProblem(text, platform), '', 'its own guide');
+      assert.ok(await page.locator('#installNow').isHidden(), 'no install button without an offer');
+      texts[platform] = text;
+      guard(ctx);
+    } finally { await ctx.close(); }
+  }
+  // Every real guide is refused for every other platform: a wrong guide cannot pass.
+  for (const [shown, text] of Object.entries(texts))
+    for (const platform of Object.keys(texts))
+      if (platform !== shown) assert.notEqual(guideProblem(text, platform), '', `${shown} guide accepted for ${platform}`);
+  // The product giving Mac Safari the desktop guide must fail the same check I3 uses.
+  const ctx = await context({userAgent: SAFARI_MAC});
+  try {
+    const page = await appPage(ctx, NO_NATIVE);
+    await page.route('**/static/js/practice_install.js*', async route => {
+      const original = await route.fetch();
+      const body = (await original.text()).replace(/return '在 Safari 的“文件”菜单中选择“添加到程序坞”。[^']*';/, "return '查看地址栏的安装图标，或在浏览器菜单中找“安装应用”或“将网页安装为应用”。';");
+      return route.fulfill({response: original, body});
+    });
+    await login(ctx, 'a');
+    await page.goto(START + '#install');
+    await page.locator('#installPanel[open]').waitFor();
+    await assert.rejects(assertInstallGuide(page), /mac_safari/, 'a desktop guide on Mac Safari is caught');
+    guard(ctx);
+  } finally { await ctx.close(); }
+  return {platforms: Object.keys(texts), wrong_guide_caught: true};
+});
+
+// I15-I19: the first task-list request of the installed app entry hangs (no error, no reply).
+// The product gives up after a bounded wait on /practice/app/ only and offers a retry that runs
+// in place; every other page keeps its original behaviour. 30 s is the observation window
+// from the task book; the cases record the actual times.
+const WINDOW_MS = 30000;
+async function holdFirstTasks(page) {
+  const state = {requests: 0, held: null};
+  await page.route('**/api/practice/tasks', route => {
+    if (++state.requests === 1) { state.held = route; return undefined; }
+    return route.continue();
+  });
+  return state;
+}
+async function release(state, how = 'abort') {
+  const held = state.held;
+  state.held = null;
+  if (!held) return 'none';
+  try { await (how === 'abort' ? held.abort() : held.continue()); return 'delivered'; } catch { return 'refused: request already ended'; }
+}
+const shownTasks = page => page.locator('#content [data-task-id]').evaluateAll(nodes => nodes.map(n => n.dataset.taskId));
+function writesOf(page) {
+  const writes = [];
+  page.on('request', r => { if (!['GET', 'HEAD'].includes(r.method())) writes.push(r.method() + ' ' + new URL(r.url()).pathname); });
+  return writes;
+}
+const LATE_REPLY = {groups: {late: [{id: 999999, title: 'late reply', url: '/reading/test/late?passage=1', can_start: true, status: 'pending'}]}};
+async function deliverLate(state) {
+  const held = state.held;
+  state.held = null;
+  try { await held.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(LATE_REPLY)}); return 'delivered'; } catch { return 'refused: request already ended'; }
+}
+async function rewriteDesk(page, from, to) {
+  // Counterexample only: serves desk.js with one guard removed, to show the case catches it.
+  let applied = false;
+  await page.route('**/static/js/desk.js*', async route => {
+    const original = await route.fetch();
+    const text = await original.text();
+    const body = text.replace(from, to);
+    applied = body !== text;
+    return route.fulfill({response: original, body});
+  });
+  return () => applied;
+}
+
+test('I15', 'I', 'app entry: first task request hangs, back online with manifest 200: retry offered in the window, one retry recovers, two clicks one request, no reload', async () => {
+  await use('F5');
+  const ctx = await context();
+  let state;
+  try {
+    const page = await appPage(ctx, NO_NATIVE);
+    await login(ctx, 'a');
+    const writes = writesOf(page);
+    state = await holdFirstTasks(page);
+    const started = Date.now();
+    await page.goto(START);
+    await page.evaluate(() => { window.sentinel = 15; });
+    const starts = countStarts(page);
+    await page.getByText(/仍在加载/).waitFor({timeout: 8000});
+    const head = page.waitForResponse(r => r.request().method() === 'HEAD' && r.url().endsWith('manifest.webmanifest'));
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    assert.equal((await head).status(), 200, 'manifest reachable');
+    const retry = page.locator('#content button', {hasText: '重试'});
+    await retry.waitFor({timeout: Math.max(1000, WINDOW_MS - (Date.now() - started))});
+    const offered = Date.now() - started;
+    assert.ok(offered < WINDOW_MS, 'retry offered inside the window: ' + offered);
+    assert.equal(state.requests, 1, 'no silent retry before the click');
+    assert.match(await page.locator('#connectionNote').textContent(), /未能加载练习记录/);
+    // Two clicks in one task: a single new attempt.
+    await retry.evaluate(button => { button.click(); button.click(); });
+    await desk(page, 'a');
+    const recovered = Date.now() - started;
+    const ids = await shownTasks(page);
+    assert.ok(ids.length > 0, 'real tasks after one retry');
+    await pause(500);
+    assert.equal(state.requests, 2, 'two clicks, one retry request');
+    // The hung first reply ends last: the retry's result stays.
+    const late = await deliverLate(state);
+    await pause(800);
+    assert.deepEqual(await shownTasks(page), ids, 'late first reply does not replace the list');
+    assert.equal(await page.locator('[data-task-id="999999"]').count(), 0);
+    assert.equal(await page.evaluate(() => window.sentinel), 15, 'no reload');
+    assert.deepEqual(starts, [], 'no navigation');
+    assert.deepEqual(writes, [], 'read-only: no write request');
+    await page.waitForFunction(() => !document.getElementById('connectionNote').hasAttribute('data-weak'));
+    await page.locator('#content a[href="#tasks"]').first().click();
+    await page.getByText('查看今日计划', {exact: true}).waitFor();
+    guard(ctx);
+    return {retry_offered_ms: offered, recovered_ms: recovered, task_requests: state.requests, late_first_reply: late};
+  } finally { if (state) await release(state); await ctx.close(); }
+});
+
+test('I16', 'I', 'app entry: the hung first reply still arrives after the retry (request not cancelled): ignored; removing the guard is caught', async () => {
+  await use('F5');
+  // The browser here keeps the first request open (signal dropped), so its reply really reaches
+  // the page after the retry has rendered. The attempt guard must ignore it.
+  const keepOpen = () => {
+    const real = window.fetch.bind(window);
+    window.fetch = (url, init = {}) => { const {signal, ...rest} = init; return real(url, rest); };
+  };
+  const run = async mutate => {
+    const ctx = await context();
+    let state;
+    try {
+      const page = await appPage(ctx, keepOpen);
+      const applied = mutate ? await rewriteDesk(page, 'PracticeAccount.stale || id!==attempt', 'PracticeAccount.stale') : () => false;
+      await login(ctx, 'a');
+      state = await holdFirstTasks(page);
+      await page.goto(START);
+      const retry = page.locator('#content button', {hasText: '重试'});
+      await retry.waitFor({timeout: WINDOW_MS});
+      await retry.click();
+      await desk(page, 'a');
+      const ids = await shownTasks(page);
+      const late = await deliverLate(state);
+      await pause(1000);
+      const after = await shownTasks(page);
+      guard(ctx);
+      return {mutated: applied(), late, ids, after};
+    } finally { if (state) await release(state); await ctx.close(); }
+  };
+  const guarded = await run(false);
+  assert.equal(guarded.late, 'delivered', 'the late reply reached the page');
+  assert.deepEqual(guarded.after, guarded.ids, 'late reply ignored');
+  assert.ok(!guarded.after.includes('999999'));
+  const broken = await run(true);
+  assert.ok(broken.mutated, 'counterexample applied');
+  assert.ok(broken.after.includes('999999'), 'without the attempt guard the late reply would replace the list');
+  return {late_reply: guarded.late, guard_removed_caught: true};
+});
+
+test('I17', 'I', 'non-app pages unchanged: /practice (also in a standalone window) and /reading/tests keep waiting past the app limit, then render; /practice retry still reloads', async () => {
+  await use('F5');
+  const ctx = await context();
+  const states = [];
+  try {
+    await login(ctx, 'a');
+    const standalone = () => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = query => /display-mode: standalone/.test(query) ? {matches: true, media: query, addEventListener() {}, removeEventListener() {}} : real(query);
+    };
+    const pages = [];
+    for (const [url, init] of [['/practice', standalone], ['/reading/tests', null]]) {
+      const page = await appPage(ctx, init);
+      const state = await holdFirstTasks(page);
+      await page.goto(url);
+      await page.evaluate(() => { window.sentinel = 17; });
+      states.push(state);
+      pages.push([url, page, state]);
+    }
+    await pause(18000); // past the app entry's limit
+    for (const [url, page, state] of pages) {
+      assert.equal(await page.locator('body[data-app-window]').count(), 0, url + ' is not the app entry');
+      assert.equal(await page.locator('#content[aria-busy=true]').count(), 1, url + ' still waiting');
+      assert.equal(await page.locator('#content button').count(), 0, url + ' no early retry');
+      assert.equal(state.requests, 1, url + ' one request');
+    }
+    for (const [url, page, state] of pages) {
+      assert.equal(await release(state, 'continue'), 'delivered', url + ' original request still open');
+      if (url === '/practice') await desk(page, 'a');
+      else { await page.locator('body.sp-desk #content[aria-busy=false] [data-book]').first().waitFor(); assert.equal(await page.locator('main h1').first().textContent(), '题库'); }
+      assert.equal(await page.evaluate(() => window.sentinel), 17, url + ' same page');
+    }
+    // The original retry on /practice is a reload.
+    const page = await ctx.newPage();
+    await page.route('**/api/practice/tasks', route => route.fulfill({status: 503, body: '{}'}));
+    await page.goto('/practice');
+    await page.locator('#content button', {hasText: '重试'}).waitFor();
+    await page.unroute('**/api/practice/tasks');
+    const starts = countStarts(page);
+    await Promise.all([page.waitForEvent('framenavigated', {predicate: f => f === page.mainFrame()}), page.locator('#content button').click()]);
+    await desk(page, 'a');
+    assert.deepEqual(starts, ['/practice'], 'original retry reloads the page');
+    guard(ctx);
+    return {waited_ms: 18000, reload_retry: true};
+  } finally { for (const state of states) await release(state); await ctx.close(); }
+});
+
+test('I18', 'I', 'app entry: account changes while the retry is shown: the retry leaves for the new account, never shows its tasks under the old name; removing the check is caught', async () => {
+  await use('F6');
+  const run = async mutate => {
+    const ctx = await context();
+    let state;
+    try {
+      const page = await appPage(ctx, NO_NATIVE);
+      const applied = mutate ? await rewriteDesk(page, /if \(me && me\.owner_key!==owner\)[^;]*;/, '') : () => false;
+      await login(ctx, 'a');
+      state = await holdFirstTasks(page);
+      const mixed = [];
+      await page.exposeFunction('reportMixed', heading => mixed.push(heading));
+      await page.goto(START);
+      await page.evaluate(() => new MutationObserver(() => {
+        if (document.querySelector('#content [data-task-id]')) window.reportMixed(document.querySelector('main h1')?.textContent || '');
+      }).observe(document.getElementById('content'), {childList: true, subtree: true}));
+      const retry = page.locator('#content button', {hasText: '重试'});
+      await retry.waitFor({timeout: WINDOW_MS});
+      await login(ctx, 'b'); // the browser now carries B's session; no storage event reaches this window
+      if (mutate) {
+        await retry.click();
+        await page.locator('#content [data-task-id]').first().waitFor().catch(() => {});
+        return {mutated: applied(), mixed};
+      }
+      await Promise.all([page.waitForEvent('framenavigated', {predicate: f => f === page.mainFrame()}), retry.click()]);
+      await desk(page, 'b');
+      await noDeskShown(page, 'a');
+      guard(ctx);
+      return {mutated: false, mixed};
+    } finally { if (state) await release(state); await ctx.close(); }
+  };
+  const guarded = await run(false);
+  assert.deepEqual(guarded.mixed, [], 'no task rendered under the old name');
+  const broken = await run(true);
+  assert.ok(broken.mutated, 'counterexample applied');
+  assert.ok(broken.mixed.length > 0 && broken.mixed.every(h => h.includes(user('a').name)), 'without the check B\'s tasks would show under A');
+  return {left_for: 'b', check_removed_caught: true};
+});
+
+test('I19', 'I', 'app entry: after a hung first load and one retry, drafts, the task list, the mock list and listening audio are the same as a normal load', async () => {
+  await use('F5');
+  const ctx = await context();
+  let state;
+  try {
+    await login(ctx, 'a');
+    const task = boot.tasks.a.reading_p1;
+    const normal = await ctx.newPage();
+    await normal.goto(START); await desk(normal, 'a');
+    await openTask(normal, task.id);
+    await normal.locator('[data-qid]').first().waitFor();
+    const answered = await answerSome(normal, 2);
+    await normal.locator('select[data-qid]').first().blur().catch(() => {});
+    await pause(2500);
+    const views = async page => {
+      const out = {};
+      for (const hash of ['', '#tasks', '#mock']) {
+        await page.evaluate(h => { location.hash = h; }, hash);
+        await page.waitForFunction(h => location.hash === h, hash);
+        await pause(200);
+        out[hash || 'home'] = (await page.locator('#content').innerText()).trim();
+      }
+      return out;
+    };
+    const stored = page => page.evaluate(() => Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)]));
+    await normal.goto(START); await desk(normal, 'a');
+    const expected = await views(normal);
+    const draftsBefore = await stored(normal);
+    await normal.close();
+    const page = await appPage(ctx, NO_NATIVE);
+    state = await holdFirstTasks(page);
+    await page.goto(START);
+    const retry = page.locator('#content button', {hasText: '重试'});
+    await retry.waitFor({timeout: WINDOW_MS});
+    await retry.click();
+    await desk(page, 'a');
+    const row = await taskRow(page, task.id);
+    assert.match(await row.innerText(), new RegExp('进行中\\s*' + answered + '\\s*/'), 'draft progress kept');
+    assert.deepEqual(await views(page), expected, 'home, tasks and mock views equal a normal load');
+    assert.deepEqual(await stored(page), draftsBefore, 'local drafts untouched');
+    await page.evaluate(() => { location.hash = ''; });
+    await desk(page, 'a');
+    await openTask(page, boot.tasks.a.listening.id);
+    const audio = page.locator('audio').first();
+    await audio.waitFor({state: 'attached'});
+    const played = await audio.evaluate(async a => {
+      a.muted = true; await a.play();
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const t = a.currentTime; a.pause(); return t;
+    });
+    assert.ok(played > 0.5, 'audio advanced: ' + played);
+    guard(ctx);
+    return {draft_answers: answered, played_seconds: Math.round(played * 10) / 10};
+  } finally { if (state) await release(state); await ctx.close(); }
 });
 
 // ---------------------------------------------------------------- L: sign-in, recovery and old links
@@ -1218,6 +1575,26 @@ test('L6', 'L', 'unbound, disabled, no profile, deleted profile, off-list, teach
       if (key === 'disabled') assert.equal(landed, '/login', 'disabled account cannot sign in');
       if (scan !== null) assert.ok([403, 404].includes(scan), key + ' phone cannot use QR sign-in: ' + scan);
       if (today && ['c', 'unbound'].includes(key)) assert.notEqual(today.body.practice_qr_login, true, key + ' capability not offered');
+      // Desk and materials per role: A's assignment links open read-only for staff who may
+      // review them (admin, the task's teacher) and for nobody else; nobody but A hands in.
+      await page.goto('/practice');
+      const deskShown = path(page) === '/practice' && (await page.locator('body.sp-desk').count()) > 0;
+      assert.equal(deskShown, key === 'unbound', key + (key === 'unbound' ? ' (listed) gets the desk' : ' gets no desk'));
+      const staff = ['teacher', 'admin'].includes(key);
+      const material = {};
+      for (const [kind, paper, task, scope] of [['reading', R, boot.tasks.a.reading, 'passage'], ['listening', L, boot.tasks.a.listening, 'section']]) {
+        const token = task[kind + '_access_token'];
+        const query = `task_id=${task.id}&token=${encodeURIComponent(token)}&${scope}=2`;
+        const opened = (await ctx.request.get(`/${kind}/test/${paper}?${query}`, {maxRedirects: 0})).status();
+        const before = await db('counts');
+        const sent = (await ctx.request.post(`/api/${kind}/test/${paper}/submit`, {data: {answers: {}, task_id: task.id, token, [scope + '_number']: 2}, maxRedirects: 0})).status();
+        assert.deepEqual(await db('counts'), before, key + ' wrote nothing to ' + kind);
+        material[kind] = {opened, sent};
+        assert.equal(opened, staff ? 200 : 403, `${key} ${kind} page`);
+        assert.ok(sent >= 400, `${key} cannot hand in ${kind}: ${sent}`);
+      }
+      observed[key].desk = deskShown;
+      observed[key].material = material;
       guard(ctx);
     } finally { await ctx.close(); }
   }
@@ -1269,13 +1646,26 @@ test('S1', 'S', 'desk: home, tasks, review, words, mock, settings, library; ever
     assert.ok(ids.some(id => mine.includes(id)), 'own tasks listed');
     assert.ok(!ids.some(id => theirs.includes(id)), 'no task of B');
     let links = await checkLinks(ctx, await sameOriginLinks(page));
-    for (const route of ['tasks', 'review', 'words', 'mock', 'settings']) {
-      await page.goto(START + '#' + route);
-      await page.locator('#content[aria-busy=false]').waitFor();
+    // Every view through the page's own controls (nav, 查看全部, footer), and 返回首页 back.
+    const views = [
+      ['tasks', page.locator('#content a[href="#tasks"]').first(), '全部任务', 'home'],
+      ['review', page.locator('aside a[data-route=review]'), '练习复盘', 'review'],
+      ['words', page.locator('aside a[data-route=words]'), '词汇', 'words'],
+      ['mock', page.locator('aside a[data-route=mock]'), '模考', 'mock'],
+      ['settings', page.locator('aside footer a[aria-label="设置"]'), '设置', null],
+    ];
+    for (const [route, control, title, current] of views) {
+      await control.click();
+      await page.locator('#content h2').filter({hasText: title}).waitFor();
+      assert.equal(new URL(page.url()).hash, '#' + route, route + ' opened by its control');
+      assert.equal(path(page), START, route + ' stays in the app desk');
+      if (current) assert.equal(await page.locator(`aside a[data-route=${current}].on`).count(), 1, route + ' marks ' + current);
       assert.ok((await page.locator('#content').innerText()).trim().length > 0, route + ' renders');
       links += await checkLinks(ctx, await sameOriginLinks(page));
+      await page.locator('#content h2 a', {hasText: '返回首页'}).click();
+      await page.locator('#practiceAssignedTasks').waitFor();
+      assert.equal(path(page) + new URL(page.url()).hash, START, 'back to the app home');
     }
-    await page.goto(START);
     await page.locator('[data-route=library]').click();
     await page.waitForURL(url => url.pathname === '/reading/tests');
     await page.locator('body.sp-desk[data-subject=reading] .sp-unit').first().waitFor();
@@ -1304,11 +1694,19 @@ async function freePractice(page, number, {from, test = 2}) {
   assert.deepEqual(await shownIds(page), await passageIds('reading', material, number));
   await answerSome(page, 2);
   await submitPaper(page);
-  await Promise.all([page.waitForURL(url => url.pathname === from), page.locator('[data-practice-back]').first().click()]);
-  await page.locator('.sp-unit').first().waitFor();
-  await page.locator(`[data-test="${test}"]`).click();
-  await page.locator('.sp-unit').nth(number - 1).filter({hasText: /答对/}).waitFor();
+  // Back by the paper's own button: the same library, the same test tab, with the new score,
+  // without clicking the tab again. Landing on the desk home or another tab fails.
+  await Promise.all([page.waitForURL(url => !/^\/reading\/test\//.test(url.pathname)), page.locator('[data-practice-back]').first().click()]);
+  await libraryReturn(page, from, test, number);
   return material;
+}
+async function libraryReturn(page, from, test, number) {
+  const back = new URL(page.url());
+  assert.equal(back.pathname, from, 'back to the library, not ' + back.pathname);
+  assert.equal(back.searchParams.get('test'), String(test), 'back on the same test tab');
+  await page.locator('.sp-unit').first().waitFor({timeout: 5000});
+  assert.equal(await page.locator(`[data-test="${test}"].on`).count(), 1, 'the tab is selected on return');
+  await page.locator('.sp-unit').nth(number - 1).filter({hasText: /答对/}).waitFor({timeout: 5000});
 }
 test('S2', 'S', 'library -> passage -> answer -> submit -> review -> back, from the app and from the ordinary desk', async () => {
   await use('F6');
@@ -1501,13 +1899,10 @@ test('S7', 'S', 'vocabulary task: owner opens it from the desk, learns a word, r
     const task = boot.tasks.a.vocabulary;
     const page = await a.newPage();
     await page.goto(START); await desk(page, 'a');
-    const row = page.locator(`#content [data-task-id="${task.id}"]`).first();
-    const href = (await row.count()) ? await row.getAttribute('href') : null;
-    if (href) {
-      await Promise.all([page.waitForURL(url => url.pathname.startsWith('/practice/vocabulary')), row.click()]);
-    } else {
-      await page.goto(`/practice/vocabulary/tasks/${task.id}`);
-    }
+    // Reached by clicking only: on the home list, else under 查看全部. A missing entry fails.
+    const row = await taskRow(page, task.id);
+    const href = await row.getAttribute('href');
+    await Promise.all([page.waitForURL(url => url.pathname.startsWith('/practice/vocabulary')), row.click()]);
     assert.ok(path(page).startsWith('/practice/vocabulary/tasks/' + task.id));
     await noDeskShown(page, 'b');
     // Learn: start, mark the first word seen; reload resumes at the first unseen word.
@@ -1545,11 +1940,51 @@ test('S7', 'S', 'vocabulary task: owner opens it from the desk, learns a word, r
   } finally { await a.close(); await b.close(); }
 });
 
-test('S8', 'S', 'IELTS mock: entry, session, timer survives reload, QR refused during the exam, submit once, result, integrity state; no install UI', async () => {
+// The mock's own pages enable a section link by script but leave aria-disabled="true" on it
+// (original markup, unchanged), which Playwright reads as disabled. The case checks what the
+// page itself uses (data-disabled, pointer-events) and then clicks the link with the mouse.
+async function startSection(page, selector, section) {
+  await page.waitForFunction(s => { const a = document.querySelector(s); return a && !a.hasAttribute('data-disabled') && getComputedStyle(a).pointerEvents !== 'none'; }, selector);
+  await Promise.all([page.waitForURL(url => url.pathname.endsWith('/' + section), {waitUntil: 'commit'}), page.locator(selector).click({force: true})]);
+  await page.locator('#examCountdown').waitFor();
+}
+async function handIn(page, label) {
+  // Through the parts with the page's own button, then its final hand-in (one confirm).
+  const finish = page.locator('#examFinishBtn');
+  for (let i = 0; i < 5 && !/提交并结束/.test(await finish.textContent()); i += 1) { await finish.click(); await pause(300); }
+  assert.match(await finish.textContent(), new RegExp('提交并结束 ' + label));
+  await Promise.all([page.waitForURL(url => !url.pathname.endsWith('/' + label.toLowerCase())), finish.click()]);
+}
+const answerOf = (key, n) => String(key.find(k => k.number === n).answer).split('/')[0].trim();
+const allBut = (key, right) => key.map(k => k.number).filter(n => !right.includes(n)).sort((a, b) => a - b);
+async function awayFor(page, ms) {
+  const set = hidden => page.evaluate(h => {
+    Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => (h ? 'hidden' : 'visible')});
+    Object.defineProperty(document, 'hidden', {configurable: true, get: () => h});
+    if (h) window.dispatchEvent(new Event('blur'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    if (!h) window.dispatchEvent(new Event('focus'));
+  }, hidden);
+  await set(true);
+  await pause(ms);
+  await set(false);
+}
+async function clockSeconds(page) {
+  await page.waitForFunction(() => /\d+:\d{2}/.test(document.getElementById('examCountdown')?.textContent || ''), null, {timeout: 15000});
+  return mmss(await page.locator('#examCountdown').textContent());
+}
+test('S8', 'S', 'IELTS mock through its pages: proctor notice, listening answered and handed in, reading answered, leave and return, timer, hand-in, known scores, proctor record; QR refused; no install UI', async () => {
   await use('F5');
-  const ctx = await context();
+  const admin = await context(), ctx = await context();
+  const dialogs = [];
   try {
+    // Proctor monitoring on for the synthetic exam, through the admin page's own endpoint.
+    await login(admin, 'admin');
+    const policy = await admin.request.post(`/admin/mock-exams/${boot.exam.id}/integrity/policy`, {data: {mode: 'monitor'}});
+    assert.equal(policy.status(), 200);
+    assert.equal((await policy.json()).policy.mode, 'monitor');
     const page = await ctx.newPage();
+    page.on('dialog', d => { dialogs.push(d.type() + ':' + d.message().slice(0, 40)); d.accept().catch(() => {}); });
     await page.goto(`/exam/${boot.exam.id}`);
     await noInstallSurface(page);
     await page.locator('#examName').fill(user('a').name);
@@ -1560,82 +1995,321 @@ test('S8', 'S', 'IELTS mock: entry, session, timer survives reload, QR refused d
     const session = new URL(page.url()).pathname;
     await page.reload();
     assert.equal(new URL(page.url()).pathname, session, 'same session after reload');
-    assert.equal((await db('mock_sessions', {exam: boot.exam.id})).length >= 1, true);
     const before = (await db('mock_sessions', {exam: boot.exam.id})).length;
-    const listening = await page.locator('#btnStartListening').getAttribute('href');
-    const submit = await fetchIn(page, `/api/exam/${boot.exam.id}${session.replace(/^\/exam\/\d+/, '')}/submit-listening`,
-      {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({answers: {}})});
-    const reading = await page.locator('#btnStartReading').getAttribute('href');
-    await page.goto(reading);
+    assert.ok(before >= 1);
+    const base = `/api/exam/${boot.exam.id}${session.replace(/^\/exam\/\d+/, '')}`;
+    // Proctor notice, pre-test, listening instructions, then the listening section.
+    await page.getByText('我已阅读并承诺遵守', {exact: true}).click();
+    await page.locator('#btnConfirmPretest').click();
+    await page.locator('#cardListening details.exam-collapse > summary').click();
+    await page.locator('#btnConfirmListening').click();
+    await startSection(page, '#btnStartListening', 'listening');
     await noInstallSurface(page);
-    const clock = page.locator('#examCountdown');
-    await page.waitForFunction(() => /\d+:\d{2}/.test(document.getElementById('examCountdown')?.textContent || ''), null, {timeout: 15000});
-    const first = mmss(await clock.textContent());
+    const lkey = (await call({cmd: 'paper_key', kind: 'listening', test: L})).key;
+    await page.locator('#simulationAudioStart').click();
+    await page.waitForFunction(() => window.__simulationAudioComplete === true, null, {timeout: 90000});
+    await page.locator('button', {hasText: 'Section 1 · '}).click();
+    await page.locator('input[data-q="1"]').fill(answerOf(lkey, 1));
+    await page.locator('input[data-q="2"]').fill('synthetic');
+    await page.locator('button', {hasText: 'Section 2 · '}).click();
+    for (const value of answerOf(lkey, 11).split(',')) await page.locator(`[data-q="11,12"] input[value="${value}"]`).check();
+    await page.locator('button', {hasText: 'Section 3 · '}).click();
+    await page.locator(`[data-q="21"] input[value="${answerOf(lkey, 21)}"]`).check();
+    await handIn(page, 'Listening');
+    const lright = [1, 11, 12, 21];
+    await page.locator('#listeningSummary').waitFor();
+    assert.match(await page.locator('#listeningSummary').textContent(), new RegExp(`^已完成：${lright.length}/40(，|$)`));
+    let score = (await db('mock_scores', {exam: boot.exam.id})).at(-1);
+    assert.equal(score.listening_correct, lright.length, 'known listening score');
+    assert.equal(score.listening_total, 40);
+    assert.deepEqual(JSON.parse(score.listening_wrong_numbers_json), allBut(lkey, lright), 'listening wrong numbers in order');
+    assert.equal(score.listening_auto_submitted, 0);
+    // A browser in an exam cannot be signed in by QR (F5 offers the QR entry).
+    const qr = await ctx.newPage();
+    await qr.goto('/login?next=' + encodeURIComponent(START) + '&entry=qr');
+    assert.equal(await qr.locator('#qrLoginToggle').count(), 1, 'QR entry offered in F5');
+    await qr.locator('#qrLoginToggle').click();
+    await waitStatus(qr, /模考/);
+    await qr.close();
+    // Reading: answer, leave the window, leave the section and come back, hand in.
+    await page.bringToFront();
+    await startSection(page, '#btnStartReading', 'reading');
+    await noInstallSurface(page);
+    const rkey = (await call({cmd: 'paper_key', kind: 'reading', test: R})).key;
+    const field = n => page.locator(`input[data-qid="${rkey.find(k => k.number === n).id}"]`);
+    const typed = {6: answerOf(rkey, 6), 7: answerOf(rkey, 7), 9: 'synthetic'};
+    for (const [n, value] of Object.entries(typed)) await field(+n).fill(value);
+    await field(9).blur();
+    const first = await clockSeconds(page);
     await pause(2500);
-    const second = mmss(await clock.textContent());
-    await page.reload();
-    await page.waitForFunction(() => /\d+:\d{2}/.test(document.getElementById('examCountdown')?.textContent || ''), null, {timeout: 15000});
-    const third = mmss(await clock.textContent());
+    const second = await clockSeconds(page);
+    // Away from the window for 3 s. Headless engines do not change visibility when another tab
+    // comes forward, so the case plays the browser's part (visibility state, event, blur/focus);
+    // the page's own proctor script and the server's rules do the rest. A real window switch is
+    // listed in DEVICE_CHECK.md.
+    await awayFor(page, 3000);
+    await pause(1500);
+    // Leave the section by the page's own exit (Back is caught by the exam page on purpose).
+    await page.locator('[data-practice-exam-exit]').click();
+    await page.locator('#practiceExitDialog[open]').waitFor();
+    await Promise.all([page.waitForURL(url => url.pathname === session, {waitUntil: 'commit'}), page.locator('[data-practice-exit-confirm]').click()]);
+    await startSection(page, '#btnStartReading', 'reading');
+    for (const [n, value] of Object.entries(typed)) assert.equal(await field(+n).inputValue(), value, 'answer ' + n + ' kept after leaving');
+    const third = await clockSeconds(page);
     const timer = {first, second, third};
     assert.ok(first > second, 'countdown runs');
-    assert.ok(third <= second, 'countdown resumes after reload, not reset');
-    assert.equal((await db('mock_sessions', {exam: boot.exam.id})).length, before, 'no new session from reload');
-    const base = `/api/exam/${boot.exam.id}${session.replace(/^\/exam\/\d+/, '')}`;
-    const integrityBefore = JSON.parse((await fetchIn(page, base + '/integrity/state?section=reading')).body || '{}');
-    assert.equal(integrityBefore.ok, true, 'integrity state answers');
-    assert.notEqual(integrityBefore.is_locked, true, 'the exam is not locked by normal use');
-    // A browser in an exam cannot be signed in by QR (F5: the QR entry is offered).
-    await page.goto('/login?next=' + encodeURIComponent(START) + '&entry=qr');
-    assert.equal(await page.locator('#qrLoginToggle').count(), 1, 'QR entry offered in F5');
-    await page.locator('#qrLoginToggle').click();
-    await waitStatus(page, /模考/);
-    // Submit reading, read the result, and a second submit does not count twice.
-    await page.goto(reading);
-    const sent = await fetchIn(page, base + '/submit-reading', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({answers: {}, duration_seconds: 5})});
-    assert.equal(sent.status, 200);
-    const graded = JSON.parse(sent.body);
-    assert.equal(graded.ok, true);
-    assert.ok(graded.result && typeof graded.result === 'object', 'reading graded');
+    assert.ok(third <= second && third > 0, 'countdown resumes, not reset');
+    assert.equal((await db('mock_sessions', {exam: boot.exam.id})).length, before, 'no new session from leaving');
+    const during = JSON.parse((await fetchIn(page, base + '/integrity/state?section=reading')).body || '{}');
+    assert.equal(during.ok, true, 'integrity state answers');
+    assert.notEqual(during.is_locked, true, 'monitoring never locks the exam');
+    await handIn(page, 'Reading');
+    const rright = [6, 7];
+    score = (await db('mock_scores', {exam: boot.exam.id})).at(-1);
+    assert.equal(score.status, 'submitted');
+    assert.equal(score.reading_correct, rright.length, 'known reading score');
+    assert.equal(score.reading_total, 40);
+    assert.deepEqual(JSON.parse(score.reading_wrong_numbers_json), allBut(rkey, rright), 'reading wrong numbers in order');
+    assert.equal(score.reading_auto_submitted, 0);
+    assert.equal((await db('mock_sessions', {exam: boot.exam.id})).length, before, 'still one session');
+    // A replayed hand-in is not counted again (duplicate protection, after the real one).
     const again = JSON.parse((await fetchIn(page, base + '/submit-reading', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({answers: {}, duration_seconds: 5})})).body);
-    assert.equal(again.already_submitted, true, 'second submit is not counted');
-    const rows = await db('mock_sessions', {exam: boot.exam.id});
-    assert.equal(rows.length, before, 'still one session');
-    assert.equal(rows[rows.length - 1].status, 'submitted');
-    await page.goto(session + '/result');
+    assert.equal(again.already_submitted, true, 'second hand-in is not counted');
+    assert.equal((await db('mock_scores', {exam: boot.exam.id})).at(-1).reading_correct, rright.length, 'score unchanged by the replay');
+    // No writing part: the finished session goes on from the overview to its result page.
+    await page.waitForURL(url => url.pathname === session + '/result');
     await page.locator('.exam-result-band strong').waitFor();
     const band = ((await page.locator('.exam-result-band strong').textContent()) || '').trim();
+    assert.notEqual(band, '');
     await noInstallSurface(page);
-    const integrityAfter = JSON.parse((await fetchIn(page, base + '/integrity/state?section=reading')).body || '{}');
-    assert.equal(integrityAfter.mode, 'off', 'a submitted session reports integrity off (existing rule)');
-    guard(ctx, {errors: false});
-    return {listening_page: !!listening, submit_listening: submit.status, timer, integrity_mode: integrityBefore.mode,
-      submitted: rows[rows.length - 1].status, band_shown: band !== ''};
-  } finally { await ctx.close(); }
+    const after = JSON.parse((await fetchIn(page, base + '/integrity/state?section=reading')).body || '{}');
+    assert.equal(after.mode, 'off', 'a submitted session reports integrity off (existing rule)');
+    // Proctor record: each section seen, the window leave in reading recorded, never locked;
+    // the only dialogs were the two hand-in confirmations.
+    const events = await db('integrity_events', {exam: String(boot.exam.id)});
+    const state = (await db('integrity_state', {exam: String(boot.exam.id)})).at(-1);
+    const seen = new Set(events.map(e => e.type + ':' + e.section));
+    for (const mark of ['ack:process', 'hello:listening', 'hello:reading', 'hidden:reading', 'visible:reading', 'blur:reading']) assert.ok(seen.has(mark), 'proctor record has ' + mark);
+    assert.equal(state.leave_count, 1, 'the 3 s window leave counted once; leaving by the exit button is not a leave');
+    assert.ok(state.blur_count >= 1, 'blur recorded');
+    assert.equal(state.is_locked, 0);
+    assert.equal(dialogs.length, 2, 'only the two hand-in confirmations: ' + dialogs.join(' | '));
+    assert.ok(dialogs[0].startsWith('confirm:确定提交并结束 Listening') && dialogs[1].startsWith('confirm:确定提交并结束 Reading'), dialogs.join(' | '));
+    guard(ctx, {errors: false}); guard(admin);
+    return {timer, listening: `${lright.length}/40`, reading: `${rright.length}/40`, band_shown: true, leaves: state.leave_count,
+      events: [...seen].sort(), dialogs: dialogs.length};
+  } finally { await admin.close(); await ctx.close(); }
 });
 
-test('S9', 'S', 'published mini program and teacher read the same records the web wrote', async () => {
+// Numbers in a result label, as numbers ("Q1" never matches 10; "11-12" gives both).
+const labelNumbers = label => (String(label ?? '').match(/\d+/g) || []).map(Number);
+async function crossCheck(task, kind, pb, pt) {
+  // Structured fields only: the student's and the teacher's mini program views of one task,
+  // against what the web stored for it.
+  const stored = (await db(kind + '_detail', {task: task.id}))[0];
+  const attempts = await db('attempts', {task: task.id});
+  assert.ok(stored, 'the web stored a submission');
+  const detail = await pb.get(`/api/miniprogram/student/tasks/${task.id}`);
+  const result = await pt.get(`/api/miniprogram/teacher/homework/${task.id}/result`);
+  assert.equal(detail.status, 200);
+  assert.equal(result.status, 200);
+  assert.strictEqual(detail.body.task.id, task.id, 'student view is this task');
+  assert.strictEqual(result.body.task_id, task.id, 'teacher view is this task');
+  assert.equal(detail.body.task.status, 'completed', 'student sees it completed');
+  assert.equal((await db('task', {task: task.id}))[0].status, 'done');
+  const score = result.body.practice_result;
+  assert.strictEqual(score.correct_count, stored.correct_count, 'correct count');
+  assert.strictEqual(score.total_count, stored.total_count, 'total count');
+  assert.strictEqual(score.wrong_count, stored.total_count - stored.correct_count, 'wrong count');
+  assert.strictEqual(score.attempt_overview.attempt_count, attempts.length, 'attempt count');
+  const wrong = score.wrong_details.flatMap(d => labelNumbers(d.question_label));
+  assert.deepEqual(wrong, JSON.parse(stored.wrong_numbers_json || '[]'), 'wrong question numbers, in order');
+  return {task: task.id, status: detail.body.task.status, correct: score.correct_count, total: score.total_count, wrong, attempts: attempts.length};
+}
+test('S9', 'S', 'published mini program and teacher read the same records the web wrote: per task id, status, score, numbers and order', async () => {
   await use('F6');
-  const task = boot.tasks.b.reading;
   const pb = await phone('b'), pt = await phone('teacher');
   try {
     const today = await pb.today();
     assert.equal(today.status, 200);
-    const list = JSON.stringify(today.body);
-    assert.ok(!list.includes(user('a').name), 'B sees none of A');
-    const detail = await pb.get(`/api/miniprogram/student/tasks/${task.id}`);
-    assert.equal(detail.status, 200);
-    const submission = (await db('reading_submission', {task: task.id}))[0];
-    const result = await pt.get(`/api/miniprogram/teacher/homework/${task.id}/result`);
-    assert.equal(result.status, 200);
-    const flat = JSON.stringify(result.body);
-    assert.ok(flat.includes('"correct_count":' + submission.correct_count) || flat.includes('"correct":' + submission.correct_count),
-      'teacher result agrees with the stored score');
+    assert.ok(!JSON.stringify(today.body).includes(user('a').name), 'B sees none of A');
+    const reading = await crossCheck(boot.tasks.b.reading, 'reading', pb, pt);
+    assert.equal(reading.attempts, 2, 'S3 handed in twice (explicit redo)');
     const other = await pb.get(`/api/miniprogram/student/tasks/${boot.tasks.a.reading.id}`);
     assert.ok(other.status >= 400, 'B cannot read A\'s task in the mini program: ' + other.status);
-    return {student_detail_keys: Object.keys(detail.body.data || detail.body).slice(0, 12), teacher_result_keys: Object.keys(result.body.data || result.body).slice(0, 12)};
+    return {reading};
   } finally { await pb.close(); await pt.close(); }
+});
+
+// S10-S13 run after S6 (which plays A's listening assignment before it is handed in).
+test('S10', 'S', 'old Cambridge listening link: 403 -> 账号登录 -> same link; section 2 has all 10 questions incl. grouped; blank hand-in once across refresh; B refused; teacher reads it', async () => {
+  await use('F5');
+  const ctx = await context(), other = await context(), teacher = await context();
+  try {
+    const page = await ctx.newPage(), task = boot.tasks.a.listening;
+    const query = `task_id=${task.id}&token=${encodeURIComponent(task.listening_access_token)}&section=2`;
+    const link = `/listening/test/${L}?${query}`;
+    assert.equal((await page.goto(link)).status(), 403);
+    await Promise.all([page.waitForURL(url => url.pathname === '/login'), page.getByRole('link', {name: '账号登录'}).click()]);
+    assert.equal(await nextOf(page), link, 'sign-in carries the original link');
+    await loginForm(page, 'a');
+    const back = new URL(page.url());
+    assert.equal(back.pathname + back.search, link, 'returned to the original link');
+    const audio = page.locator('audio').first();
+    await audio.waitFor({state: 'attached'});
+    assert.match(await audio.evaluate(a => a.currentSrc || a.src || ''), /ielts10_test1_s2\.mp3/, 'section 2 audio');
+    const expected = await passageIds('listening', L, 2);
+    assert.equal(expected.length, 10);
+    const shown = await page.locator('[data-id][data-q]:visible').evaluateAll(nodes => [...new Set(nodes.flatMap(n => n.dataset.id.split(',')))].sort());
+    assert.deepEqual(shown, expected.slice().sort(), 'the whole section, grouped questions included');
+    assert.equal((await db('attempts', {task: task.id})).length, 0);
+    const sent = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/submit') && r.request().method() === 'POST');
+    await page.locator('#submitBtn').click();
+    await page.locator('#spConfirm').click();
+    assert.equal((await sent).status(), 200);
+    await page.locator('body.result-mode').waitFor();
+    await page.reload();
+    await page.locator('body.result-mode').waitFor();
+    await pause(1000);
+    const attempts = await db('attempts', {task: task.id});
+    assert.deepEqual(attempts, [{kind: 'listening', scope_number: 2, attempt_number: 1, correct_count: 0, total_count: 10}], 'one blank hand-in across the refresh');
+    assert.equal((await db('listening_submission', {task: task.id}))[0].attempt_count, 1);
+    // Another student cannot open, read back or hand in A's link.
+    await login(other, 'b');
+    const before = await db('counts');
+    const op = await other.newPage();
+    const refused = await op.goto(link);
+    assert.ok([403, 404].includes(refused.status()), 'page refused: ' + refused.status());
+    await noDeskShown(op, 'a');
+    const read = await other.request.get(`/api/listening/test/${L}/submission?${query}`);
+    assert.ok(read.status() >= 400, 'read-back refused: ' + read.status());
+    const write = await other.request.post(`/api/listening/test/${L}/submit`, {data: {answers: {}, task_id: task.id, token: task.listening_access_token, section_number: 2}});
+    assert.ok(write.status() >= 400, 'hand-in refused: ' + write.status());
+    assert.deepEqual(await db('counts'), before, 'nothing written');
+    await login(teacher, 'teacher');
+    const history = await teacher.request.get(`/api/staff/tasks/${task.id}/attempt-history`);
+    assert.equal(history.status(), 200, 'the task teacher reads the attempt');
+    const body = await history.json();
+    assert.strictEqual(body.task.id, task.id);
+    assert.equal(body.task.kind, 'listening');
+    assert.strictEqual(body.task.scope_number, 2);
+    assert.strictEqual(body.attempt_overview.attempt_count, 1);
+    guard(ctx); guard(other); guard(teacher);
+    return {shown: shown.length, attempts: attempts.length, refused: refused.status()};
+  } finally { await ctx.close(); await other.close(); await teacher.close(); }
+});
+test('S11', 'S', 'mini program student and teacher read exact values after the blank web listening hand-in (completed, 0/10, wrong 11-20 in order)', async () => {
+  const task = boot.tasks.a.listening;
+  const pa = await phone('a'), pt = await phone('teacher');
+  try {
+    const seen = await crossCheck(task, 'listening', pa, pt);
+    assert.equal(seen.correct, 0);
+    assert.equal(seen.total, 10);
+    assert.deepEqual(seen.wrong, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    assert.equal(seen.attempts, 1);
+    return seen;
+  } finally { await pa.close(); await pt.close(); }
+});
+test('S12', 'S', 'listening with real answers from the desk: grouped pair and one blank right, one wrong; known score read back by web, student and teacher', async () => {
+  await use('F6');
+  const ctx = await context();
+  const pb = await phone('b'), pt = await phone('teacher');
+  try {
+    await login(ctx, 'b');
+    const task = boot.tasks.b.listening;
+    const page = await ctx.newPage();
+    await page.goto('/practice'); await desk(page, 'b');
+    await openTask(page, task.id);
+    assert.equal(new URL(page.url()).searchParams.get('task_id'), String(task.id));
+    const key = (await call({cmd: 'paper_key', kind: 'listening', test: L, number: 2})).key;
+    const answer = n => String(key.find(k => k.number === n).answer).split('/')[0].trim();
+    await page.locator('[data-q="11,12"]').first().waitFor();
+    for (const value of answer(11).split(',')) await page.locator(`[data-q="11,12"] input[value="${value}"]`).check();
+    await page.locator('input[data-q="13"]').fill(answer(13));
+    await page.locator('input[data-q="14"]').fill('synthetic');
+    const sent = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/submit') && r.request().method() === 'POST');
+    await page.locator('#submitBtn').click();
+    await page.locator('#spConfirm').click(); // seven questions are still blank
+    assert.equal((await sent).status(), 200);
+    await page.locator('body.result-mode').waitFor();
+    const right = [11, 12, 13];
+    const numbers = key.map(k => k.number).sort((a, b) => a - b);
+    const wrongExpected = numbers.filter(n => !right.includes(n));
+    const attempts = await db('attempts', {task: task.id});
+    assert.deepEqual(attempts, [{kind: 'listening', scope_number: 2, attempt_number: 1, correct_count: right.length, total_count: numbers.length}]);
+    await page.reload();
+    await page.locator('body.result-mode').waitFor();
+    await pause(800);
+    assert.equal((await db('attempts', {task: task.id})).length, 1, 'refresh does not hand in again');
+    const seen = await crossCheck(task, 'listening', pb, pt);
+    assert.deepEqual(seen.wrong, wrongExpected, 'wrong numbers 14-20 in order, 1 never confused with 10');
+    guard(ctx);
+    return {correct: seen.correct, total: seen.total, wrong: seen.wrong};
+  } finally { await ctx.close(); await pb.close(); await pt.close(); }
+});
+test('S13', 'S', 'desk navigation by its own links: words, mock, review; open a review, its back button returns to the review tab, then home', async () => {
+  await use('F5');
+  const ctx = await context();
+  try {
+    await login(ctx, 'a');
+    const page = await ctx.newPage();
+    await page.goto(START); await desk(page, 'a');
+    for (const [route, label] of [['words', '词汇'], ['mock', '模考'], ['review', '练习复盘']]) {
+      await page.locator('aside a[data-route=' + route + ']').click();
+      await page.locator('#content h2').filter({hasText: label}).waitFor();
+      assert.equal(new URL(page.url()).hash, '#' + route);
+      if (route !== 'review') {
+        await page.getByRole('link', {name: '返回首页'}).click();
+        await desk(page, 'a'); await page.locator('#practiceAssignedTasks').waitFor();
+      }
+    }
+    const review = page.locator('#content a[href*="/listening/test/"]').first();
+    await Promise.all([page.waitForURL(url => /^\/listening\/test\//.test(url.pathname)), review.click()]);
+    await page.locator('body.result-mode').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('practice_return'), START + '#review', 'review return target');
+    await Promise.all([page.waitForURL(url => url.pathname === START), page.locator('[data-practice-back]').first().click()]);
+    await page.locator('#content h2').filter({hasText: '练习复盘'}).waitFor();
+    assert.equal(new URL(page.url()).hash, '#review', 'back on the review tab, not home');
+    await page.getByRole('link', {name: '返回首页'}).click();
+    await page.locator('#practiceAssignedTasks').waitFor();
+    assert.equal(path(page), START);
+    guard(ctx);
+    return {roundtrip: true};
+  } finally { await ctx.close(); }
+});
+
+test('S14', 'S', 'counterexamples for the study-flow checks: missing desk entry, return to the desk home or another tab, 1 read as 10', async () => {
+  await use('F6');
+  const ctx = await context();
+  try {
+    await login(ctx, 'a');
+    const vocabulary = boot.tasks.a.vocabulary;
+    // Entry missing: the task list without the vocabulary task. The click path must fail, not
+    // fall back to a typed address.
+    const page = await ctx.newPage();
+    await page.route('**/api/practice/tasks', async route => {
+      const original = await route.fetch();
+      const body = await original.json();
+      for (const key of Object.keys(body.groups || {})) body.groups[key] = body.groups[key].filter(t => t.id !== vocabulary.id);
+      return route.fulfill({response: original, body: JSON.stringify(body)});
+    });
+    await page.goto(START); await desk(page, 'a');
+    await assert.rejects(taskRow(page, vocabulary.id), /Timeout|waiting/, 'a missing entry fails');
+    // Wrong return: landing on the desk home, or on another test tab, fails the S2 check.
+    const home = await ctx.newPage();
+    await home.goto(START); await desk(home, 'a');
+    await assert.rejects(libraryReturn(home, '/reading/tests', 2, 1), /back to the library/);
+    const tab = await ctx.newPage();
+    await tab.goto('/reading/tests?test=1'); await tab.locator('.sp-unit').first().waitFor();
+    await assert.rejects(libraryReturn(tab, '/reading/tests', 2, 1), /same test tab/);
+    // Numbers are compared as numbers: question 1 never stands for 10 (a prefix match would).
+    assert.ok('Q10'.startsWith('Q1'), 'the prefix trap exists');
+    assert.throws(() => assert.deepEqual(['Q10'].flatMap(labelNumbers), [1]));
+    assert.deepEqual(['Q11-12', 'Question 13'].flatMap(labelNumbers), [11, 12, 13]);
+    guard(ctx);
+    return {missing_entry: 'caught', wrong_return: 'caught', one_vs_ten: 'caught'};
+  } finally { await ctx.close(); }
 });
 
 // ---------------------------------------------------------------- runner

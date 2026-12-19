@@ -20,6 +20,9 @@ import pwa1_env as E
 
 STATUS = "status.json"
 CONTROL = "switch.request"
+MAX_SECONDS = 4 * 3600  # one manual session; longer runs start a fresh serve
+GRACE = 60  # the backend child outlives a planned stop by at most this much
+SWITCH_WAIT = 150  # seconds `switch` waits for the serve loop to confirm
 
 
 def _write_status(out: Path, **fields) -> None:
@@ -60,6 +63,9 @@ def _operator_sheet(out: Path, server: E.Server, profile: str, until: datetime, 
 
 
 def serve(args) -> int:
+    if not 0 < args.duration <= MAX_SECONDS:
+        print(f"--duration must be between 1 and {MAX_SECONDS} seconds", file=sys.stderr)
+        return 2
     out = E.fresh_output(args.out)
     if args.port and E.port_taken(args.port):
         print(f"port {args.port} is in use: nothing was stopped; choose another --port", file=sys.stderr)
@@ -75,57 +81,86 @@ def serve(args) -> int:
 
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
+    deadline = time.monotonic() + args.duration
+
+    def lifetime() -> float:
+        # The child stops by itself shortly after this supervisor should have, and also as
+        # soon as this supervisor disappears (pwa1_child watches its parent).
+        return max(1.0, deadline - time.monotonic()) + GRACE
+
+    def cancelled() -> bool:
+        return stopping["flag"] or time.monotonic() >= deadline
+
     try:
         manifest = run.seed()
         server = E.Server(run, port=args.port)
         _write_status(out, state="starting", profile=args.profile, preset=preset, port=server.port)
-        server.start(preset)
-        until = datetime.now(UTC) + timedelta(seconds=args.duration)
-        identity = hashlib.sha256((run.secret + manifest["password"] + str(run.root)).encode()).hexdigest()[:16]
-        _write_status(
-            out,
-            state="ready",
-            url=server.origin + "/practice/app/",
-            pid=os.getpid(),
-            snapshot=run.label,
-            expires=until.isoformat(timespec="seconds"),
-            identity_digest=identity,
-        )
-        _operator_sheet(out, server, args.profile, until, os.getpid())
-        users = manifest["pwa1"]["users"]
-        lines = [
-            "synthetic accounts (this run only):",
-            *(f"  {key}: {users[key]['username']}" for key in ("a", "b", "c", "unbound", "disabled")),
-            f"  password: {manifest['password']}",
-            f"  classroom passcode: {manifest['classroom_passcode']}",
-        ]
-        print(f"PWA1 serve ready: {server.origin}/practice/app/ ({E.describe(preset)})", flush=True)
-        if sys.stdout.isatty():
-            print("\n".join(lines), flush=True)
-        else:
-            private = run.root / "operator" / "credentials.txt"
-            E.write_private(private, "\n".join(lines) + "\n")
-            print(f"credentials (not shown without a terminal): {private}", flush=True)
-        print("Ctrl-C stops the backend and runs the residue check.", flush=True)
-        deadline = time.monotonic() + args.duration
-        while not stopping["flag"] and time.monotonic() < deadline:
-            request = out / CONTROL
-            if request.exists():
-                wanted = request.read_text().strip()
-                request.unlink()
-                target = E.PROFILES.get(wanted, wanted)
-                if target in E.PRESETS:
-                    server.restart(target)
-                    _write_status(out, state="ready", preset=target, profile=wanted, restarts_at=time.time())
+        started = True
+        try:
+            server.start(preset, duration=lifetime(), cancel=cancelled)
+        except E.IsolationError as error:
+            # Ctrl-C while starting is a normal stop; a backend that never became ready is not.
+            print(f"backend not started: {str(error).splitlines()[0]}", file=sys.stderr)
+            started, code = False, (0 if stopping["flag"] else 1)
+        if started:
+            until = datetime.now(UTC) + timedelta(seconds=max(0.0, deadline - time.monotonic()))
+            identity = hashlib.sha256((run.secret + manifest["password"] + str(run.root)).encode()).hexdigest()[:16]
+            _write_status(
+                out,
+                state="ready",
+                url=server.origin + "/practice/app/",
+                pid=os.getpid(),
+                snapshot=run.label,
+                expires=until.isoformat(timespec="seconds"),
+                identity_digest=identity,
+            )
+            _operator_sheet(out, server, args.profile, until, os.getpid())
+            users = manifest["pwa1"]["users"]
+            lines = [
+                "synthetic accounts (this run only):",
+                *(f"  {key}: {users[key]['username']}" for key in ("a", "b", "c", "unbound", "disabled")),
+                f"  password: {manifest['password']}",
+                f"  classroom passcode: {manifest['classroom_passcode']}",
+            ]
+            print(f"PWA1 serve ready: {server.origin}/practice/app/ ({E.describe(preset)})", flush=True)
+            if sys.stdout.isatty():
+                print("\n".join(lines), flush=True)
+            else:
+                private = run.root / "operator" / "credentials.txt"
+                E.write_private(private, "\n".join(lines) + "\n")
+                print(f"credentials (not shown without a terminal): {private}", flush=True)
+            print("Ctrl-C stops the backend and runs the residue check.", flush=True)
+            failed = False
+            while not stopping["flag"] and time.monotonic() < deadline:
+                request = out / CONTROL
+                if request.exists():
+                    wanted, _, nonce = request.read_text().strip().partition(" ")
+                    request.unlink()
+                    target = E.PROFILES.get(wanted, wanted)
+                    if target not in E.PRESETS:
+                        _write_status(out, switch={"nonce": nonce, "ok": False, "reason": "unknown preset"})
+                        print(f"ignored unknown preset {wanted!r}", flush=True)
+                        continue
+                    _write_status(out, state="switching", switch={"nonce": nonce, "ok": None})
+                    server.stop()
+                    try:
+                        server.start(target, duration=lifetime(), cancel=cancelled)
+                    except E.IsolationError as error:
+                        _write_status(out, switch={"nonce": nonce, "ok": False, "reason": "backend not ready"})
+                        print(f"switch failed: {str(error).splitlines()[0]}", file=sys.stderr)
+                        failed = True
+                        break
+                    _write_status(out, state="ready", preset=target, profile=wanted, restarts_at=time.time(),
+                                  switch={"nonce": nonce, "ok": True})
                     print(f"switched: {E.describe(target)}", flush=True)
-                else:
-                    print(f"ignored unknown preset {wanted!r}", flush=True)
-            if server.child is not None and server.child.poll() is not None:
-                print("backend exited unexpectedly", file=sys.stderr)
-                break
-            time.sleep(0.5)
-        code = server.stop()
-        server = None
+                if server.child is not None and server.child.poll() is not None:
+                    print("backend exited unexpectedly", file=sys.stderr)
+                    failed = True
+                    break
+                time.sleep(0.5)
+            code = server.stop()
+            code = code or (1 if failed else 0)
+            server = None
     finally:
         if server is not None:
             server.stop()
@@ -145,6 +180,26 @@ def switch(args) -> int:
     if wanted not in E.PRESETS:
         print(f"unknown preset {args.profile!r}", file=sys.stderr)
         return 1
-    (out / CONTROL).write_text(args.profile)
-    print(f"requested {E.describe(wanted)}; watch the serve terminal or status.json")
-    return 0
+    nonce = os.urandom(6).hex()
+    (out / CONTROL).write_text(f"{args.profile} {nonce}")
+    print(f"requested {E.describe(wanted)}; waiting for the serve loop", flush=True)
+    end = time.monotonic() + SWITCH_WAIT
+    while time.monotonic() < end:
+        time.sleep(0.5)
+        try:
+            status = json.loads((out / STATUS).read_text())
+        except (OSError, ValueError):
+            continue
+        answer = status.get("switch") or {}
+        if status.get("state") == "stopped":
+            print("serve stopped before the switch was confirmed", file=sys.stderr)
+            return 1
+        if answer.get("nonce") == nonce and answer.get("ok") is not None:
+            if answer["ok"]:
+                print(f"switched: {E.describe(wanted)}")
+                return 0
+            print(f"switch refused: {answer.get('reason')}", file=sys.stderr)
+            return 1
+    (out / CONTROL).unlink(missing_ok=True)
+    print(f"no confirmation within {SWITCH_WAIT} s; the request was withdrawn", file=sys.stderr)
+    return 2

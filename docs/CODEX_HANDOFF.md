@@ -1,5 +1,46 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-19 — PWA-1.1 六项补修（Claude 云端会话，未提交，等待负责人授权）
+
+- **基线**：Codex 交接分支 `codex/student-practice-pwa1-1-20261219@3a6ed9e5`（父提交 `201afbdd`）。新建本地分支 `claude/pwa-1-1-fixes`，**全部改动仍未提交、未推送**，只在本云端会话的工作区可见。先读 [PWA-1.1 补修报告](reviews/student-practice-pwa1-20261219/PWA_1_1_REPORT.md)，再读 Codex 的 [验收报告](reviews/student-practice-pwa1-20261219/codex-review/ACCEPTANCE.md) 和 [任务书](reviews/student-practice-pwa1-20261219/codex-review/CLAUDE_PWA_1_1_TASK.md)。
+- **范围**：
+  - 产品只改了 `static/js/desk.js`（第 2 项），只在 `body[data-app-window]`、路径恰为 `/practice/app/`、且不是题库页时生效：首屏只读请求等 15 秒，没结果就显示“重试”，点重试就地重新加载；
+  - 其余改动都在 `docs/reviews/student-practice-pwa1-20261219/` 的工具与测试里（含新增 `pwa1_unit.py`、`PWA_1_1_REPORT.md`）；
+  - 没有改 `app.py`、`api/`、`miniprogram/`、模型、依赖、部署和配置；
+  - 没有接触生产环境、真实数据、线上密钥、正式域名或真实微信。
+- **六项结果**（修复前后的证据见报告 §2、§3）：
+  - 1：自检失败即停，READY 真正限时，serve 和切换有存活期；
+  - 2：安装入口首屏挂起时约 15.3 秒出现重试，约 15.4 秒恢复；
+  - 3：Node 22 和 25 两种摘要都认，I3/I14 按平台核对；
+  - 4：`verify.py contract` 5 项全部检出；
+  - 5：新增 S10–S14，并加强 L6、S1、S2、S7、S8、S9；
+  - 6：`--worktree` 和 `--ref` 共用同一处 HTTPS 判定。
+  - 浏览器用例 53 → 64 个（新增 I14–I19、S10–S14），原 53 个写死在 `ORIGINAL_CASES` 里。
+- **自查回归（已修）**：第一轮修后完整验收里有一个后端缺报告。原因是 SIGTERM 落到非主线程后，主线程在无时限等待中收不到；PWA-1 原版也有这个隐患，本轮加的监视线程让它常见了。`pwa1_child.serve` 改为主线程 0.5 秒轮询，新增单测 `BackendStops`。
+- **一键验收（修后最终一轮）**：`check --worktree --require-webkit` 结果为 rc 2、`PWA1_ENV_BLOCKED browser_webkit`。
+  - 唯一非通过项是本机没有 WebKit；
+  - 其余全部通过：自检 26/26、单测 41/41、D0 63 PASS、服务端 5、Chromium 64/64、`2f3b106` 增量对照 0 差异、四个反例全部命中、CDN 与 HTTPS 契约；
+  - `https_site`、`devices` 为待验；
+  - 清理五项通过，`git status` 前后相同。
+- **其他复跑**：
+  - `runner_checks.py` rc 0；
+  - `verify.py contract` rc 0；
+  - `verify.py extra` rc 0，CX4 在 30 秒时 `retry: true`；
+  - `node --test --test-reporter=tap` 60/60；
+  - `201afbdd → 修复版` 对照：F0、F5 均 0 差异（249/184/6/89）；
+  - `675e9426 → 修复版`：249 个场景，0 个未解释；
+  - 仓库外临时克隆的一次性提交演练（不算正式验收）：`config_modes.py` 两种模式都为 blocked，rc 0；`check --ref` rc 2，唯一阻塞是 WebKit，Chromium 64/64，`cleanup_problems` 为空，`https_site` 措辞与 `--worktree` 相同；
+  - 前后 `git status --short --ignored` 相同。
+- **待验（未测，不计通过）**：
+  - WebKit（本机没有；I3/I14 的 Mac Safari 路径交 Codex 在 Mac 上用 `--require-webkit` 补验）；
+  - 授权提交后在干净工作树上执行 `check --ref <修复提交> --require-webkit` 和 `config_modes.py`；
+  - 独立 HTTPS 测试站、真实微信、系统安装与图标冷启动、iPad；
+  - 真实切换窗口时的监考记录、真实弱网（已写入 DEVICE_CHECK.md 的 PWA-1.1 补充）。
+- **本机遗留**：
+  - 容器根目录有一个 59 字节的 `/old.log`，是我写错 shell 命令留下的，内容只是“找不到命令”，删除被拦截；
+  - 仓库外还有两个早前会话留下的只读 worktree（`scratchpad/base`、`scratchpad/w3`）。
+- **下一步**：负责人授权后，作为 `3a6ed9e5` 之后的一个提交推送到 `claude/pwa-1-1-fixes`，跑 `check --ref` 和 `config_modes.py`，交 Codex 在 Mac 上独立验收。PWA-2 没有启动。
+
 ## 2026-12-19 — PWA-1 隔离试点（Claude 云端会话，已授权提交推送，待 Codex 验收）
 
 - **基线**：`codex/student-practice-pwa1-plan-20261219@2ff0d313`（父提交 `2f3b106e`）。新建 `claude/pwa-1-isolated-pilot`，经负责人授权作为 `2ff0d313` 之后的一个提交推送到该分支（用 `git log -1 origin/claude/pwa-1-isolated-pilot` 核对）。未合并 main，未部署。先读 [PWA-1 报告](reviews/student-practice-pwa1-20261219/PWA_1_REPORT.md) 和 [设备复验单](reviews/student-practice-pwa1-20261219/DEVICE_CHECK.md)。

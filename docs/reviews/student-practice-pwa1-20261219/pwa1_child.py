@@ -23,10 +23,14 @@ import signal
 import socketserver
 import sys
 import threading
+import time
 from pathlib import Path
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer
 
 HERE = Path(__file__).resolve().parent
+# The supervisor, read once and as early as possible: a supervisor that dies while the app is still
+# loading is noticed too (after that the process belongs to another parent).
+PARENT = os.getppid()
 D0 = HERE.parent / "student-practice-w6-20261218" / "d0"
 sys.path.insert(0, str(D0))
 import isolated_env  # noqa: E402
@@ -207,8 +211,15 @@ def serve(app, port: int, duration: float, note: dict) -> None:
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
     thread.start()
+    end = time.monotonic() + duration if duration > 0 else None
     print("READY " + json.dumps({"port": port, **note}), flush=True)
-    stop.wait(duration if duration > 0 else None)
+    # The main thread never waits without a timeout. Python runs signal handlers only on the main
+    # thread, and a SIGTERM the kernel hands to another thread would otherwise sit unhandled until
+    # something else woke it (the supervisor then gives up and kills, losing the report). Waking
+    # every half second also notices a supervisor killed without cleanup: the backend stops too.
+    while not stop.wait(0.5):
+        if os.getppid() != PARENT or (end is not None and time.monotonic() >= end):
+            break
     server.shutdown()
     server.server_close()
     thread.join(timeout=5)

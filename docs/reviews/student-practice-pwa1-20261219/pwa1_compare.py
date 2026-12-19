@@ -49,11 +49,24 @@ class EnvironmentBlocked(Exception):
     pass
 
 
+class _Absent:
+    def __repr__(self):
+        return "<absent>"
+
+
+ABSENT = _Absent()  # a path one side does not have; never equal to null, "" or "<absent>"
+
+
 def flatten(value, path):
+    """Every node with its path. Containers are nodes too: an object records its sorted keys and
+    a list its length, so an empty list, an object that replaced a list, a key that disappeared
+    or a list that got shorter are differences even where no leaf below them differs."""
     if isinstance(value, dict):
+        yield path, ("<object>", tuple(sorted(value)))
         for key in sorted(value):
             yield from flatten(value[key], f"{path}.{key}")
     elif isinstance(value, list):
+        yield path, ("<array>", len(value))
         for index, item in enumerate(value):
             yield from flatten(item, f"{path}[{index}]")
     else:
@@ -61,17 +74,25 @@ def flatten(value, path):
 
 
 def short(value) -> str:
-    text = json.dumps(value, ensure_ascii=False)
+    if value is ABSENT:
+        return "<absent>"
+    if isinstance(value, tuple) and value and value[0] == "<object>":
+        text = "{" + ", ".join(value[1]) + "}"
+    elif isinstance(value, tuple) and value and value[0] == "<array>":
+        text = f"[{value[1]} items]"
+    else:
+        text = json.dumps(value, ensure_ascii=False)
     return text if len(text) <= 120 else text[:117] + "..."
 
 
 def differences(base: dict, cand: dict, prefix: str) -> list[dict]:
-    """Every leaf that differs, grouped by scenario (the first two path components)."""
+    """Every node that differs (value, type, container kind, keys or length), with its path."""
     fa, fb = dict(flatten(base, prefix)), dict(flatten(cand, prefix))
     out = []
     for path in sorted(set(fa) | set(fb)):
-        if fa.get(path, "<absent>") != fb.get(path, "<absent>") or type(fa.get(path)) is not type(fb.get(path)):
-            out.append({"path": path, "base": short(fa.get(path, "<absent>")), "candidate": short(fb.get(path, "<absent>"))})
+        a, b = fa.get(path, ABSENT), fb.get(path, ABSENT)
+        if a is ABSENT or b is ABSENT or a != b or type(a) is not type(b):
+            out.append({"path": path, "base": short(a), "candidate": short(b)})
     return out
 
 

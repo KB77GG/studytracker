@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
 import signal
 import subprocess
 import sys
@@ -164,6 +166,46 @@ def serve_ctrl_c(out: Path) -> dict:
     }
 
 
+def serve_supervisor_killed(out: Path) -> dict:
+    """``pwa1.py serve`` killed with SIGKILL (no cleanup runs): its backend must stop by itself."""
+    target = out / "serve-kill-drill"
+    scratch = Path(tempfile.mkdtemp(prefix="pwa1-kill-drill-")).resolve()
+    cmd = [sys.executable, "-B", str(HERE / "pwa1.py"), "serve", "--profile", "off", "--duration", "120",
+           "--out", str(target)]
+    child = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             env=dict(os.environ, TMPDIR=str(scratch)))
+    status, port = {}, None
+    try:
+        deadline = time.monotonic() + 120
+        while time.monotonic() < deadline and child.poll() is None:
+            try:
+                status = json.loads((target / "status.json").read_text())
+            except (OSError, ValueError):
+                status = {}
+            if status.get("state") == "ready":
+                port = status.get("port")
+                break
+            time.sleep(0.3)
+        ready = status.get("state") == "ready" and bool(port)
+        child.kill()  # the supervisor dies without running any finally block
+        child.wait(timeout=30)
+        closed = E.wait_port_closed(port, 15) if port else False
+        gone = time.monotonic() + 15
+        while E.leftover(str(scratch)) and time.monotonic() < gone:
+            time.sleep(0.3)
+        left = E.leftover(str(scratch))
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=30)
+        for pid in E.leftover(str(scratch)):
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGKILL)
+        removed = E.remove_tree(scratch)
+    return {"ready_before_kill": ready, "backend_port_closed": closed, "no_backend_left": not left,
+            "scratch_removed": removed}
+
+
 def https_refusals(out: Path) -> dict:
     scratch = Path(tempfile.mkdtemp(prefix="pwa1-https-"))
     try:
@@ -222,6 +264,7 @@ def run(out_arg: Path, ref: str | None = None) -> int:
     result["residue"] = residue
     result["drills"] = drills(out)
     result["serve_ctrl_c"] = serve_ctrl_c(out)
+    result["serve_supervisor_killed"] = serve_supervisor_killed(out)
     result["fresh_identity_per_run"] = bool(identity) and identity != result["serve_ctrl_c"]["identity_digest"]
     result["https"] = https_refusals(out)
     after = E.snapshot()
@@ -252,14 +295,24 @@ def run(out_arg: Path, ref: str | None = None) -> int:
         and d["drill_residue"]["non_loopback_attempts"] == 0 and d["drill_missing_reports"] == 1,
         "serve_ctrl_c": s["ready_before_signal"] and s["exit_code"] == 0 and s["final_state"] == "stopped"
         and s["residue_ok"] is True and s["operator_sheet_written"] and s["credentials_not_in_stdout"],
+        "serve_supervisor_killed": all(result["serve_supervisor_killed"].values()),
         "fresh_identity_per_run": result["fresh_identity_per_run"],
         **{f"https_{k}": v for k, v in result["https"].items()},
         "checkout_unchanged": not result["checkout_unchanged"],
     }
     result["checks"] = checks
-    (out / "selfcheck.json").write_text(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))
+    report = out / "selfcheck.json"
+    report.write_text(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))
     findings = E.scan_evidence(out, run_.secrets())
     checks["evidence_has_no_login_material"] = not findings
+    result["evidence_findings"] = len(findings)
+    # The final file holds every check the terminal prints, the evidence scan included.
+    report.write_text(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))
+    findings += E.scan_evidence(out, run_.secrets())
+    if findings and checks["evidence_has_no_login_material"]:
+        checks["evidence_has_no_login_material"] = False
+        result["evidence_findings"] = len(findings)
+        report.write_text(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))
     for name, ok in checks.items():
         print(("PASS " if ok else "FAIL ") + name)
     if findings:

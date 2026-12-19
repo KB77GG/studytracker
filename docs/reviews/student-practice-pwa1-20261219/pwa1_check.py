@@ -72,7 +72,7 @@ REQUIRED = [
     *(f"{PWA}/{name}" for name in (
         "pwa1.py", "pwa1_env.py", "pwa1_child.py", "pwa1_browser.py", "pwa1_browser.cjs",
         "pwa1_compare.py", "pwa1_probe.py", "pwa1_mutations.py", "pwa1_qr.py", "pwa1_https.py",
-        "pwa1_serve.py", "pwa1_selfcheck.py", "pwa1_check.py",
+        "pwa1_serve.py", "pwa1_selfcheck.py", "pwa1_check.py", "pwa1_unit.py",
     )),
     "tests/test_practice_pwa1_app.py",
     *(f"{D0_REL}/{name}" for name in (
@@ -102,12 +102,17 @@ WEBKIT_HOWTO = (
     "that row stays 待验 until DEVICE_CHECK.md is done on a real iPad."
 )
 LIMITS = {  # seconds per step; a step that runs longer is killed and fails
-    "pwa1_selfcheck": 900, "d0_acceptance": 3600, "pwa1_server_tests": 900,
+    "pwa1_unit": 600, "pwa1_selfcheck": 900, "d0_acceptance": 3600, "pwa1_server_tests": 900,
     "browser_chromium": 2400, "browser_webkit": 2400, "compare_clean": 1500, "counterexample": 1500,
 }
 
 
-SELFCHECK_MIN = 24  # checks recorded by pwa1_selfcheck at the time of PWA-1
+SELFCHECK_MIN = 26  # checks pwa1_selfcheck records: evidence scan and supervisor-kill drill included (PWA-1.1)
+# Every step that starts a process through the runner (the app, a backend, a browser or a test
+# stand-in) runs only after pwa1_selfcheck passed in this same run: a failed, timed-out or
+# skipped isolation check stops them all (fail closed). Only these three never start anything.
+UNIT_MIN = 20  # tests in pwa1_unit.py; fewer means the file was cut down
+STATIC_STEPS = ("https_contract", "https_site", "devices")
 MIN_VOLUME = {"responses": 200, "db": 150, "c1_cases": 6, "pwa1_values": 80}  # a probe that saw less is broken
 
 
@@ -205,19 +210,68 @@ def timeout_detail(seconds: float) -> str:
 # --------------------------------------------------------------------------- steps
 
 
+def step_unit(r: Runner, root: Path, py: str) -> None:
+    """Runner, comparator, parser and preflight tests with synthetic stand-ins only (no app)."""
+    rc, log, secs = r.run("pwa1_unit", [py, "-B", str(root / PWA / "pwa1_unit.py")], cwd=root,
+                          limit=LIMITS["pwa1_unit"])
+    ran = re.findall(r"^Ran (\d+) tests? in ", log, re.M)
+    summary = re.findall(r"^pwa1_unit: (\d+)/(\d+) passed, skipped (\d+)$", log, re.M)
+    good = (rc == 0 and len(ran) == 1 and has(log, r"^OK$") and has(log, r"^PWA1_UNIT_OK$") and len(summary) == 1
+            and summary[0][0] == summary[0][1] == ran[0] and summary[0][2] == "0" and int(ran[0]) >= UNIT_MIN)
+    if rc is None:
+        r.record("pwa1_unit", "fail", timeout_detail(secs), seconds=secs)
+    elif good:
+        r.record("pwa1_unit", "pass", f"{ran[0]} tests OK, none skipped", seconds=secs)
+    else:
+        r.record("pwa1_unit", "fail", f"rc={rc} ran={ran} summary={summary} {last_line(log)}", seconds=secs)
+
+
 def step_selfcheck(r: Runner, root: Path, py: str) -> None:
     rc, log, secs = r.run("pwa1_selfcheck", [py, "-B", str(root / PWA / "pwa1.py"), "selfcheck", "--out",
                                             str(r.out / "selfcheck")], cwd=root, limit=LIMITS["pwa1_selfcheck"])
     report = r.out / "selfcheck" / "selfcheck.json"
     checks = json.loads(report.read_text()).get("checks", {}) if report.is_file() else {}
     wrong = sorted(k for k, v in checks.items() if v is not True)
+    # The terminal summary and the JSON must describe the same checks.
+    printed = re.findall(r"^selfcheck: (\d+)/(\d+) checks", log, re.M)
+    lines = re.findall(r"^(?:PASS|FAIL) (\S+)$", log, re.M)
+    same = (len(printed) == 1 and int(printed[0][0]) == int(printed[0][1]) == len(checks)
+            and sorted(lines) == sorted(checks))
     if rc is None:
         r.record("pwa1_selfcheck", "fail", timeout_detail(secs), seconds=secs)
-    elif rc == 0 and has(log, r"^PWA1_SELFCHECK_OK$") and len(checks) >= SELFCHECK_MIN and not wrong:
-        r.record("pwa1_selfcheck", "pass", f"PWA1_SELFCHECK_OK, {len(checks)}/{len(checks)} checks true", seconds=secs)
+    elif rc == 0 and has(log, r"^PWA1_SELFCHECK_OK$") and len(checks) >= SELFCHECK_MIN and not wrong and same:
+        r.record("pwa1_selfcheck", "pass", f"PWA1_SELFCHECK_OK, {len(checks)}/{len(checks)} checks true "
+                 "(terminal and selfcheck.json agree)", seconds=secs)
     else:
-        r.record("pwa1_selfcheck", "fail", f"rc={rc} {len(checks)} checks, not true: {wrong[:6]} {last_line(log)}",
-                 seconds=secs)
+        r.record("pwa1_selfcheck", "fail", f"rc={rc} {len(checks)} checks in JSON, printed {printed}, "
+                 f"terminal and JSON agree: {same}, not true: {wrong[:6]} {last_line(log)}", seconds=secs)
+
+
+NODE_SUMMARY_KEYS = ("tests", "pass", "fail", "cancelled", "skipped", "todo")
+
+
+def node_test_problems(text: str, expected: int) -> list[str]:
+    """Judge a ``node --test`` log by its summary block, in TAP (``# pass 60``, Node 22's default
+    without a terminal) or spec form (``ℹ pass 60``, the default from Node 23 on). Every counter
+    must appear exactly once: ``expected`` tests, all passed, none failed, cancelled, skipped or todo."""
+    if not text.strip():
+        return ["no node test log"]
+    problems = []
+    found = {}
+    for key in NODE_SUMMARY_KEYS:
+        values = re.findall(rf"^(?:#|\u2139)\s+{key}\s+(\d+)\s*$", text, re.M)
+        if len(values) != 1:
+            problems.append(f"'{key}' summary line found {len(values)} times")
+        else:
+            found[key] = int(values[0])
+    if problems:
+        return problems
+    if found["tests"] != expected or found["pass"] != expected:
+        problems.append(f"{found['pass']}/{found['tests']} passed, expected {expected}/{expected}")
+    for key in ("fail", "cancelled", "skipped", "todo"):
+        if found[key]:
+            problems.append(f"{key} {found[key]}")
+    return problems
 
 
 def d0_problems(log: str, evidence: Path) -> list[str]:
@@ -245,12 +299,12 @@ def d0_problems(log: str, evidence: Path) -> list[str]:
         ("d0_new_tests", r"^Ran 24 tests in ", r"^OK \(skipped=9\)$", "channel/cross-device/install 24 (9 skipped)"),
         ("c1_contract_and_render_tests", r"^Ran 49 tests in ", r"^OK$", "C1 49"),
         ("w0_w5_related_tests", r"^Ran 119 tests in ", r"^OK$", "W0-W5 119"),
-        ("client_js_tests", r"^# pass 60$", r"^# fail 0$", "client JS 60"),
     )
     for name, ran, ok, label in counts:
         text = read(name)
         if not (has(text, ran) and has(text, ok)):
             problems.append(f"{label} not as in D0 ({name}.log)")
+    problems += [f"client JS: {p} (client_js_tests.log)" for p in node_test_problems(read("client_js_tests"), 60)]
     return problems
 
 
@@ -306,6 +360,7 @@ def step_browser(r: Runner, root: Path, py: str, engine: str, *, require: bool) 
         r.record(name, "fail", "could not list the cases pwa1_browser.cjs declares", seconds=secs)
         return summary
     counts, problems = "", ["no browser summary"]
+    dropped = sorted(set(ORIGINAL_CASES) - set(declared))
     if summary:
         ran = [c["id"] for c in summary["cases"]]
         counts = f"{summary['passed']}/{len(declared)} declared cases passed, {summary['seconds']}s"
@@ -317,6 +372,8 @@ def step_browser(r: Runner, root: Path, py: str, engine: str, *, require: bool) 
             problems.append("not every case passed")
         if not summary.get("complete") or not summary.get("browser_home_removed"):
             problems.append("driver incomplete or browser home left")
+    if dropped:
+        problems.append(f"original PWA-1 cases no longer declared: {dropped[:8]}")
     if rc is None:
         r.record(name, "fail", timeout_detail(secs), seconds=secs)
     elif rc == 0 and has(log, r"^PWA1_BROWSER_OK$") and not problems:
@@ -362,6 +419,15 @@ def step_compare(r: Runner, root: Path, py: str, mutation: str | None) -> None:
         r.record(name, "pass" if ok else "fail", verdict if ok else f"rc={rc} {verdict} thin={thin}",
                  seconds=secs, differing_scenarios={p: sorted(d["scenarios"]) for p, d in
                                                     report.get("presets", {}).items()})
+
+
+# The 53 cases PWA-1 delivered (201afbdd). Later rounds add cases; none of these may go.
+ORIGINAL_CASES = (
+    "F0 F1-desk-off F1-empty-list F1-malformed-list F2 F3 F4 F5 F6 "
+    "I1 I2 I3 I4 I5 I6 I7 I8 I9 I10 I11 I12 I13 "
+    "L1a L1b L1c L1d L1e L2 L2b L2c L3 L3b L4a L4b L4c L4d L4e L4f L4g L4h L5a L5b L5c L6 "
+    "S1 S2 S3 S4 S5 S6 S7 S8 S9"
+).split()
 
 
 def declared_cases(cjs: Path, env: dict | None = None) -> list[str]:
@@ -502,19 +568,42 @@ def step_https_contract(r: Runner) -> None:
              "configs, devices still 待验", cases=results)
 
 
-def step_https_site(r: Runner) -> None:
-    path = pwa1_https.env_config_path()
+HTTPS_RESULT_ENV = "PRACTICE_PWA1_HTTPS_RESULT"  # set only by run_ref for its own inner check
+HTTPS_STATUSES = ("pending", "pass", "blocked")
+
+
+def https_site_outcome(path: Path | None, checkout: Path = ROOT) -> dict:
+    """The one judgement of an HTTPS test-site config, used by --worktree directly and by --ref in
+    the outer process. No config: 待验. Any refusal (an empty object included): blocked, so the
+    device run cannot start. READY only says the pre-start check passed: nothing is contacted."""
     if path is None:
-        r.record("https_site", "pending", "待验: no independent HTTPS test site configured (PRACTICE_PWA1_HTTPS_CONFIG "
-                 "unset); the HTTPS device run does not start")
-        return
-    result = pwa1_https.preflight(path, checkout=ROOT)
+        return {"status": "pending", "detail": "待验: no independent HTTPS test site configured "
+                "(PRACTICE_PWA1_HTTPS_CONFIG unset); the HTTPS device run does not start"}
+    result = pwa1_https.preflight(path, checkout=checkout)
     if result["verdict"] == "READY":
-        r.record("https_site", "pass", "pre-start check READY; device rows still need DEVICE_CHECK.md",
-                 checks=result["checks"])
-    else:
-        r.record("https_site", "blocked", "HTTPS test site refused: " + "; ".join(result["reasons"]),
-                 checks=result["checks"])
+        return {"status": "pass", "detail": "pre-start check READY only: no site was contacted and no device row "
+                "changes; DEVICE_CHECK.md still decides", "checks": result["checks"]}
+    return {"status": "blocked", "detail": "HTTPS test site refused, the device run does not start: "
+            + "; ".join(result["reasons"]), "checks": result["checks"]}
+
+
+def handed_https_outcome(file: str) -> dict:
+    """What the outer --ref process decided. Only the status, reasons and booleans are handed over."""
+    try:
+        outcome = json.loads(Path(file).read_text())
+        if outcome.get("status") not in HTTPS_STATUSES or not isinstance(outcome.get("detail"), str):
+            raise ValueError("malformed")
+    except (OSError, ValueError) as error:
+        return {"status": "blocked", "detail": f"the outer HTTPS pre-start result is unreadable ({type(error).__name__})"}
+    return {k: outcome[k] for k in ("status", "detail", "checks") if k in outcome}
+
+
+def step_https_site(r: Runner) -> None:
+    handed = os.environ.get(HTTPS_RESULT_ENV)
+    outcome = handed_https_outcome(handed) if handed else https_site_outcome(pwa1_https.env_config_path())
+    extra = {"checks": outcome["checks"]} if "checks" in outcome else {}
+    r.record("https_site", outcome["status"], outcome["detail"], judged_by="outer --ref process" if handed else "this run",
+             **extra)
 
 
 def step_devices(r: Runner) -> None:
@@ -550,6 +639,7 @@ def step_env(work: Path, py: str) -> dict:
     if browsers:
         env["PLAYWRIGHT_BROWSERS_PATH"] = browsers
     env.pop("PRACTICE_PWA1_HTTPS_CONFIG", None)  # only this process reads it
+    env.pop(HTTPS_RESULT_ENV, None)  # nor does any child of this process read the handed result
     return env
 
 
@@ -681,6 +771,7 @@ def run_worktree(args, out: Path, *, root: Path = ROOT) -> int:
     summaries: list[dict | None] = []
     plan = [
         ("pwa1_selfcheck", lambda: step_selfcheck(runner, root, py)),
+        ("pwa1_unit", lambda: step_unit(runner, root, py)),
         ("d0_acceptance", lambda: step_d0(runner, root, py)),
         ("pwa1_server_tests", lambda: step_server_tests(runner, root, py)),
         ("browser_chromium", lambda: summaries.append(step_browser(runner, root, py, "chromium", require=True))),
@@ -697,6 +788,12 @@ def run_worktree(args, out: Path, *, root: Path = ROOT) -> int:
         for name, action in plan:
             if name in skip:
                 runner.record(name, "skipped", "--skip (debug only)")
+                continue
+            isolation = next((s for s in runner.steps if s["name"] == "pwa1_selfcheck"), None)
+            if name not in ("pwa1_selfcheck", *STATIC_STEPS) and (isolation or {}).get("status") != "pass":
+                why = "skipped" if isolation is None or isolation["status"] == "skipped" else isolation["status"]
+                runner.record(name, "blocked", f"not run: isolation self-check {why}, nothing was started",
+                              not_run=True)
                 continue
             action()
     except (Interrupted, KeyboardInterrupt) as error:
@@ -775,6 +872,12 @@ def run_ref(args, out: Path) -> int:
             inner.append("--require-webkit")
         env = step_env(work, py)
         env.update(HOME=str(work / "home"), TMPDIR=str(work / "tmp"))
+        # The HTTPS config stays in this process: the inner check gets only the judgement, the same
+        # one --worktree makes, so the two modes cannot disagree about a missing or wrong config.
+        handed = work / "https-preflight.json"
+        handed.write_text(json.dumps(https_site_outcome(pwa1_https.env_config_path())))
+        os.chmod(handed, 0o600)
+        env[HTTPS_RESULT_ENV] = str(handed)
         print(f"commit {commit[:9]} cloned (shared, outside the checkout); running its own check", flush=True)
         proc = subprocess.Popen(inner, cwd=str(clone), env=env, start_new_session=True)
         try:

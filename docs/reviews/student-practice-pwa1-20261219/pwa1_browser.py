@@ -7,6 +7,7 @@ its command line or in a file. It asks this supervisor, line by line on stdout, 
                  secret: what a production restart does; open QR requests end, sessions stay);
 * ``decode``     read the QR code drawn on the login page (the simulated phone's camera);
 * ``db``         run one of the named read-only queries on the temporary SQLite;
+* ``paper_ids`` / ``paper_key``  question ids, or numbers with keyed answers, of a synthetic paper;
 * ``expire_qr``  move the open QR requests past their expiry (time passing; no login state);
 * ``result``     record one case (status, duration, redacted observations).
 
@@ -46,10 +47,27 @@ QUERIES = {
     "task": "SELECT id, status FROM task WHERE id = :task",
     "reading_submission": "SELECT correct_count, total_count, attempt_count FROM reading_test_submission WHERE task_id = :task",
     "listening_submission": "SELECT correct_count, total_count, attempt_count FROM listening_test_submission WHERE task_id = :task",
+    "reading_detail": (
+        "SELECT correct_count, total_count, attempt_count, wrong_numbers_json FROM reading_test_submission WHERE task_id = :task"
+    ),
+    "listening_detail": (
+        "SELECT correct_count, total_count, attempt_count, wrong_numbers_json FROM listening_test_submission WHERE task_id = :task"
+    ),
     "mock_sessions": "SELECT status, current_section FROM mock_exam_session WHERE exam_id = :exam ORDER BY id",
+    "mock_scores": (
+        "SELECT status, listening_correct, listening_total, listening_wrong_numbers_json, listening_auto_submitted,"
+        " reading_correct, reading_total, reading_wrong_numbers_json, reading_auto_submitted, reading_answers_json"
+        " FROM mock_exam_session WHERE exam_id = :exam ORDER BY id"
+    ),
     "self_attempts": (
         "SELECT a.scope_number, a.attempt_number FROM practice_submission_attempt a JOIN task t ON t.id = a.task_id"
         " WHERE t.student_name = :name AND a.test_id = :material AND t.homework_role = 'self' ORDER BY a.id"
+    ),
+    "integrity_events": (
+        "SELECT e.type, e.section FROM exam_integrity_event e WHERE e.exam_ref = :exam ORDER BY e.id"
+    ),
+    "integrity_state": (
+        "SELECT leave_count, blur_count, is_locked, current_section FROM exam_integrity_state WHERE exam_ref = :exam ORDER BY id"
     ),
     "qr_states": "SELECT status, ended_by IS NOT NULL AS ended FROM practice_qr_login ORDER BY id",
     "counts": (
@@ -142,8 +160,10 @@ def _kill_group(child: subprocess.Popen) -> None:
 
 
 class Redactor:
-    # Mock exam session links carry a bearer-like token that is created during the run.
+    # Mock exam session links carry a bearer-like token that is created during the run; it
+    # also travels percent-encoded inside practice_return.
     PATTERNS = (re.compile(r"/session/[^/?#\s\"']+"), "/session/<redacted>")
+    ENCODED = (re.compile(r"%2Fsession%2F[^%&?#\s\"']+", re.IGNORECASE), "%2Fsession%2F<redacted>")
 
     def __init__(self, secrets_: list[str]):
         self.secrets = sorted(set(secrets_), key=len, reverse=True)
@@ -151,7 +171,8 @@ class Redactor:
     def __call__(self, text: str) -> str:
         for secret in self.secrets:
             text = text.replace(secret, "<redacted>")
-        return self.PATTERNS[0].sub(self.PATTERNS[1], text)
+        text = self.PATTERNS[0].sub(self.PATTERNS[1], text)
+        return self.ENCODED[0].sub(self.ENCODED[1], text)
 
 
 def _query(db: Path, name: str, args: dict) -> list[dict]:
@@ -185,6 +206,25 @@ def paper_ids(tree: Path, kind: str, test: str, number: int) -> list[str]:
         for group in unit.get("groups", [])
         for question in group.get("questions", [])
     )
+
+
+def paper_key(tree: Path, kind: str, test: str, number: int = 0) -> list[dict]:
+    """Number, id and keyed answer of each question of one passage/section (0: all), from the
+    exported synthetic material file. Lets a case answer a paper with a known result."""
+    folder, units, key = {
+        "reading": ("reading_tests", "passages", "passage"),
+        "listening": ("listening_tests", "sections", "section"),
+    }[kind]
+    if not test.replace("_", "").isalnum():
+        raise ValueError("bad material id")
+    data = json.loads((tree / "static" / folder / f"{test}.json").read_text(encoding="utf-8"))
+    return [
+        {"unit": int(unit.get(key) or 0), "id": str(q["id"]), "number": int(q.get("number") or 0), "answer": q.get("answer")}
+        for unit in data.get(units, [])
+        if not number or int(unit.get(key) or 0) == number
+        for group in unit.get("groups", [])
+        for q in group.get("questions", [])
+    ]
 
 
 def boot_message(run: E.Run, server: E.Server, engine: str) -> dict:
@@ -252,6 +292,8 @@ def run_suite(run: E.Run, out: Path, engine: str = "chromium", only: str = "") -
                     reply["rows"] = _query(db, message["q"], message.get("args") or {})
                 elif cmd == "paper_ids":
                     reply["ids"] = paper_ids(run.tree, message["kind"], message["test"], int(message["number"]))
+                elif cmd == "paper_key":
+                    reply["key"] = paper_key(run.tree, message["kind"], message["test"], int(message.get("number") or 0))
                 elif cmd == "expire_qr":
                     reply["changed"] = _expire_qr(db)
                 elif cmd == "result":
