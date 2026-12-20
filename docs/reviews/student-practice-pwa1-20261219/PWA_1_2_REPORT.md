@@ -12,6 +12,7 @@
 | B HTTPS 异常配置与配置隔离 | `check_preflight.py` 退出 1：`null` 配置两模式无摘要（TypeError），内层非对象抛 AttributeError，依赖探针继承配置路径 | 单测 `HttpsMalformed` 3 项、`ConfigOwnership` 4 项全过（修前全部失败）；`check_preflight.py`、`config_modes.py` 在一次性本地提交上演练均退出 0（**演练，不算正式验收**） |
 | C 学生成绩与模考刷新 | 原驱动对学生接口只查任务 ID 和状态；四个新反例在原驱动上 3 个漏检、1 个只在别处检出 | 四个反例在修后驱动上全部 CAUGHT（退出 1）；干净运行 6/6；完整 Chromium 64/64 |
 | 完整检查 `check --worktree --require-webkit` | — | **退出 1，`PWA1_TEST_FAILED d0_acceptance`**。唯一失败是 D0 兼容比对，在交接 HEAD 的干净副本上同一时段**逐条相同**地失败，不是本轮引入（§7.2）。WebKit 为环境阻塞；其余各步全部 PASS |
+| 提交后正式复跑（§12，干净副本 `891526e8`） | — | `check --worktree` 与 `check --ref` 都**退出 2，只有 WebKit 阻塞**；D0 63 项全过，证实上一行的 D0 失败来自 UTC 夜间时段的日期差；两个预检脚本都退出 0 |
 
 另外：
 
@@ -342,15 +343,14 @@
 
 ## 9. 未测与待验（不计通过）
 
-- **D0 兼容比对**：本机这一时段失败，交接版本同样失败（§7.2）。需要在北京白天时段或 Mac 上复跑确认。
+- ~~D0 兼容比对~~：已在提交后正式复跑中确认通过（§12），不再待验。
 - **WebKit**：本机没有。`--require-webkit` 在本机为环境阻塞。以下请 Codex 在 Mac 上补验：
   - I3/I14 的 Mac Safari 路径；
   - 全部 64 个场景的 WebKit 版；
   - `browser_extra.py … webkit`。
 - **未测**：独立 HTTPS 测试站、真实微信、Mac 系统安装与图标冷启动、Windows、iPad。
 - **仍按 DEVICE_CHECK.md 待验**：真实切窗时的监考记录、真实弱网。
-- **只做过演练**：`check_preflight.py` 和 `config_modes.py` 要求干净工作树和已提交内容，本轮只在一次性本地提交上演练过（§5.3），须在获准提交后按任务书第 6 节重跑。
-- **只能修后跑**：`check --ref <FIX>` 需要已提交的修复，提交前跑不了。
+- ~~两个预检脚本与 `check --ref`~~：已在提交后正式复跑（§12）。
 
 ## 10. 改动文件
 
@@ -388,3 +388,48 @@
    D0 那一步请选 00:00–16:00 UTC 之间，或在北京时区的 Mac 上跑。
 3. Codex 在 Mac 上用 `--require-webkit` 补验 WebKit，并独立复验。
 4. 停在 PWA-1.2：不合并 main，不部署，不上传或发布小程序，不进入 PWA-2。
+
+## 12. 提交后正式复跑（2026-12-20，修复提交 `891526e81596c51ca96dbfffed89a1d3d8e272dc`）
+
+按任务书第 6 节“获得提交授权后”执行：
+
+- **环境**：仓库外新克隆一份，检出修复提交（分离 HEAD）。工作树干净，`git diff --name-status H FIX` 只有本目录 12 个文件，`git diff --check H FIX` 干净。
+- **运行方式**：新临时目录，严格串行。UTC 00:05–00:43（北京时间 08:05–08:43）。
+
+| 步骤 | 实际命令（脱敏） | 退出码 | 秒 | 结果 |
+|---|---|---|---|---|
+| selfcheck | `$P -B $N/pwa1.py selfcheck --out $T/committed-iso` | 0 | 85.5 | 31/31 |
+| check_preflight | `$P -B $D/check_preflight.py` | 0 | 7.6 | 普通步骤与依赖探针都没拿到路径；`--worktree`、`--ref` 都退出 2、`['blocked']`、有摘要、无未处理的 TypeError |
+| config_modes | `$P -B $R/config_modes.py` | 0 | 7.1 | 两种模式下错误配置都是 blocked，部分检查退出 2 |
+| check worktree | `$P -B $N/pwa1.py check --worktree --require-webkit --out $T/committed-work` | **2** | 1053.8 | `PWA1_ENV_BLOCKED browser_webkit`，唯一非通过项是本机没有 WebKit |
+| check ref | `$P -B $N/pwa1.py check --ref $FIX --require-webkit --out $T/committed-ref` | **2** | 1050.1 | 同上 |
+| compare | `$P -B $N/pwa1_compare.py --base 201afbddf70830db723d3e692eb73e0c5bab7ff7 --candidate $FIX --out $T/vs201-ref` | 0 | 49.0 | `PWA1_COMPARE_CLEAN` |
+| 收尾 | `git status --short --ignored -uall \| cmp` | — | — | 逐字节相同 |
+
+两次完整检查的各行结果一致：
+
+- **全部 PASS**：
+  - 自检 31/31；
+  - 单测 71/71；
+  - **D0 63 项全过**（`W6_D0_ALL_PASS`，compat rc 0，4 个 D0 反例 rc 1）；
+  - 服务端 5 项；
+  - Chromium 64/64（432.0 / 442.0 秒）；
+  - 比较器 0 差异，4 个反例全部 CAUGHT；
+  - CDN；
+  - HTTPS 契约；
+  - 清理 5 项。
+- **BLOCKED**：WebKit。
+- **待验**：`https_site`、`devices`。
+
+**D0 结论**：§7.2 的失败发生在 UTC 17:xx（北京次日凌晨）。代码不变，换到北京白天时段，D0 就 63 项全过。这证实了失败来自运行时段造成的日期差，不是 PWA-1.2 的改动。被比对的主线版本混用北京日期与服务器本地日期，这是既有问题，不在本轮范围内，也没有改产品代码；是否另开任务由负责人决定。
+
+复跑结束后：
+
+- 没有本轮残留进程或端口；
+- 仓库外的克隆已删除；
+- 本地仓库工作树仍干净。
+
+仍待验（不计通过）：
+
+- WebKit：请 Codex 在 Mac 上用 `--require-webkit` 补验；
+- 独立 HTTPS 测试站、真实微信、Mac 安装、Windows、iPad、真实切窗与弱网。

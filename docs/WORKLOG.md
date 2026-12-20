@@ -1,5 +1,14 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-20 — PWA-1.2 提交后正式复跑（Claude）
+
+在仓库外干净副本检出 `891526e8`，严格串行（UTC 00:05–00:43）：
+- selfcheck 31/31；`check_preflight.py`、`config_modes.py` rc 0；
+- `check --worktree` 和 `check --ref 891526e8`（都带 `--require-webkit`）rc 2，只有 WebKit 阻塞；D0 63 项全过，Chromium 64/64；
+- `201afbdd → 891526e8` 对照无差异。
+
+前一晚 D0 的失败证实是 UTC 夜间时段的日期差。待 Codex 在 Mac 上补验 WebKit 并独立验收。没有合并 main，没有部署或发布。
+
 ## 2026-12-19 — PWA-1.2 验收工具补修（Claude，已授权提交推送 `891526e8`）
 
 基于 Codex 交接提交 `00ab4dea`（完整 SHA 已核对），在本地分支 `claude/pwa-1-2-fixes` 上只改了 `docs/reviews/student-practice-pwa1-20261219/` 的验收工具与正式回归，新增 `PWA_1_2_REPORT.md`：

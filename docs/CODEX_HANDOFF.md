@@ -1,6 +1,6 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-19 — PWA-1.2 验收工具补修（Claude 云端会话，已授权提交推送 `891526e8`，待正式复跑与 Codex 验收）
+## 2026-12-19 — PWA-1.2 验收工具补修（Claude 云端会话，已授权提交推送 `891526e8`，提交后正式复跑通过，待 Codex Mac 验收）
 
 - **基线**：Codex 交接分支 `codex/pwa-1-2-handoff-20261219@00ab4dea`（完整 SHA 已核对；父 `eb746972`，其父 `17f419af`）。新建分支 `claude/pwa-1-2-fixes`，2026-12-20 经负责人授权提交：修复提交 `891526e81596c51ca96dbfffed89a1d3d8e272dc`（工具、正式回归与报告），其后一个纯文档提交（本文件与 WORKLOG），已推送到 `claude/pwa-1-2-fixes`。没有合并 main，没有部署。先读 [PWA-1.2 报告](reviews/student-practice-pwa1-20261219/PWA_1_2_REPORT.md)。
 - **范围**：
@@ -20,8 +20,13 @@
   - `check --worktree --require-webkit` **rc 1，`PWA1_TEST_FAILED d0_acceptance`**：D0 兼容比对 60/63，179 条意外差异。交接 HEAD 干净副本在同一时段**逐条相同**地失败，不是本轮引入。推测是日期窗口：容器为 UTC，16:00–24:00 UTC 北京已是次日，而被比对的主线部分接口用服务器本地日期取“今天”。**未证实**，需在 00:00–16:00 UTC 或北京时区的 Mac 上复跑。其余各行：Chromium 64/64、比较器 0 差异与四个反例、CDN、HTTPS 契约、清理五项全部 PASS；WebKit BLOCKED；`https_site`、`devices` 待验；
   - `git status` 前后逐字节相同，`git diff --check` 干净；`stop_timing.py` 修后 rc 0 但属空过（新循环不再进入它注入的等待），以单测 `StopSignalTiming` 为准。
 - **自查修复**（都先写失败测试）：子进程装好停止回调前收到 SIGTERM 会以 −15 结束、缺报告（本轮引入的窗口，改为屏蔽启动、装好回调后解除，演练 47 次全部干净）；`switch.request` 原地写入可能被读到空内容（PWA-1 原有，改为原子改名，24/24 干净）。
-- **待验（不计通过）**：D0 兼容比对在北京白天时段的复跑；WebKit（本机没有，请 Codex 在 Mac 上用 `--require-webkit` 补验）、HTTPS 测试站、真实微信、Mac 系统安装、Windows、iPad、真实切窗与弱网。`check_preflight.py`、`config_modes.py` 只在仓库外临时克隆的一次性本地提交上演练过（均 rc 0），获准提交后须按任务书第 6 节正式重跑。
-- **下一步**：按任务书第 6 节在干净副本上对 `891526e8` 正式复跑（D0 那一步选 00:00–16:00 UTC 或在北京时区的 Mac 上跑）；交 Codex 独立复验。停在 PWA-1.2：不合并 main，不部署，不发布小程序，不进入 PWA-2。
+- **提交后正式复跑**（2026-12-20 UTC 00:05–00:43，仓库外干净副本检出 `891526e8`，严格串行，详见报告 §12）：
+  - selfcheck 31/31；`check_preflight.py`、`config_modes.py` 都 rc 0；
+  - `check --worktree --require-webkit` 与 `check --ref 891526e8 --require-webkit` 都是 **rc 2、`PWA1_ENV_BLOCKED browser_webkit`**，唯一非通过项是本机没有 WebKit；**D0 63 项全过**，Chromium 64/64，比较器 0 差异、四个反例全部命中，清理五项通过；
+  - `201afbdd → 891526e8` 对照 `PWA1_COMPARE_CLEAN`；`git status` 前后逐字节相同。
+  - 这证实上面 D0 的失败来自 UTC 夜间时段的日期差，不是本轮改动。被比对的主线版本混用北京日期与服务器本地日期，是既有问题，未改，是否另开任务由负责人决定。
+- **待验（不计通过）**：WebKit（本机没有，请 Codex 在 Mac 上用 `--require-webkit` 补验）、HTTPS 测试站、真实微信、Mac 系统安装、Windows、iPad、真实切窗与弱网。`check_preflight.py`、`config_modes.py` 只在仓库外临时克隆的一次性本地提交上演练过（均 rc 0），获准提交后须按任务书第 6 节正式重跑。
+- **下一步**：交 Codex 在 Mac 上用 `--require-webkit` 补验 WebKit 并独立复验。停在 PWA-1.2：不合并 main，不部署，不发布小程序，不进入 PWA-2。
 
 ## 2026-12-19 — PWA-1.1 六项补修（Claude 云端会话，已授权提交推送 `17f419af`，待 Codex 验收）
 
