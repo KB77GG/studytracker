@@ -1,5 +1,28 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-19 — PWA-1.2 验收工具补修（Claude 云端会话，已授权提交推送 `891526e8`，待正式复跑与 Codex 验收）
+
+- **基线**：Codex 交接分支 `codex/pwa-1-2-handoff-20261219@00ab4dea`（完整 SHA 已核对；父 `eb746972`，其父 `17f419af`）。新建分支 `claude/pwa-1-2-fixes`，2026-12-20 经负责人授权提交：修复提交 `891526e81596c51ca96dbfffed89a1d3d8e272dc`（工具、正式回归与报告），其后一个纯文档提交（本文件与 WORKLOG），已推送到 `claude/pwa-1-2-fixes`。没有合并 main，没有部署。先读 [PWA-1.2 报告](reviews/student-practice-pwa1-20261219/PWA_1_2_REPORT.md)。
+- **范围**：
+  - 只改 `docs/reviews/student-practice-pwa1-20261219/` 的验收工具、正式回归和报告，以及本文件与 WORKLOG；
+  - 改动的工具文件：`pwa1.py`、`pwa1_browser.cjs`、`pwa1_browser.py`、`pwa1_check.py`、`pwa1_child.py`、`pwa1_env.py`、`pwa1_https.py`、`pwa1_mutations.py`、`pwa1_selfcheck.py`、`pwa1_serve.py`、`pwa1_unit.py`；新增 `PWA_1_2_REPORT.md`；
+  - 产品代码、网页、后端、小程序、模型、依赖、CI、部署都没有改；九份交接原件未动；
+  - 没有接触生产、真实配置、真实微信或日用浏览器。
+- **三项**：
+  - **A**：信号回调只做赋值，启动、准备、切换都可取消且有单调时限。先发 SIGTERM，宽限期满才强杀本轮子进程。退出码在清理检查后只决定一次，status.json 写同一个值；强杀、缺报告、READY 前时限到都返回 1，原因逐条列出。
+  - **B**：HTTPS 预检分段判定，任何错误配置都是 blocked 且有摘要；`pwa1.py` 各入口先取走配置，只有 check 拿到；`--ref` 只把判定结论交给内层 check。
+  - **C**：`crossCheck` 独立核对学生端的分数、次数和有序错题；S8 在阅读中真正刷新；新增 4 个浏览器反例（`pwa1.py browser --mutation`），修后驱动全部命中，原驱动 3 个漏检。
+- **另修**：S8 第二次开始阅读的偶发失败（交接版本 28 次中 3 次）。根因是返回概览页后，页面自己的滚动恢复与强制点击竞争。只在点击前加了“等页面稳定”，断言不变。修后单独循环 16 次 S8 全部通过（第 3 次退出 1，是我在运行中改了 `pwa1_unit.py`，被清理检查拦下）。
+- **修后验收**（工作树，严格串行，每条新目录；详见报告 §7）：
+  - 自检 31/31，单测 71/71（同一份单测在交接工具上原有 41 项全过、新增 30 项中 29 项失败）；
+  - `interrupt_start.py` 2/2 rc 0（进程、状态、缺报告、残留全部一致为 0），`repeat_stop` 6/6，`runner_checks`、`verify.py contract/extra`、`retry_after_exam` 全部 rc 0；
+  - 四个浏览器反例全部 CAUGHT（rc 1），干净运行 6/6；`201afbdd → 工作树` 对照 0 差异；
+  - `check --worktree --require-webkit` **rc 1，`PWA1_TEST_FAILED d0_acceptance`**：D0 兼容比对 60/63，179 条意外差异。交接 HEAD 干净副本在同一时段**逐条相同**地失败，不是本轮引入。推测是日期窗口：容器为 UTC，16:00–24:00 UTC 北京已是次日，而被比对的主线部分接口用服务器本地日期取“今天”。**未证实**，需在 00:00–16:00 UTC 或北京时区的 Mac 上复跑。其余各行：Chromium 64/64、比较器 0 差异与四个反例、CDN、HTTPS 契约、清理五项全部 PASS；WebKit BLOCKED；`https_site`、`devices` 待验；
+  - `git status` 前后逐字节相同，`git diff --check` 干净；`stop_timing.py` 修后 rc 0 但属空过（新循环不再进入它注入的等待），以单测 `StopSignalTiming` 为准。
+- **自查修复**（都先写失败测试）：子进程装好停止回调前收到 SIGTERM 会以 −15 结束、缺报告（本轮引入的窗口，改为屏蔽启动、装好回调后解除，演练 47 次全部干净）；`switch.request` 原地写入可能被读到空内容（PWA-1 原有，改为原子改名，24/24 干净）。
+- **待验（不计通过）**：D0 兼容比对在北京白天时段的复跑；WebKit（本机没有，请 Codex 在 Mac 上用 `--require-webkit` 补验）、HTTPS 测试站、真实微信、Mac 系统安装、Windows、iPad、真实切窗与弱网。`check_preflight.py`、`config_modes.py` 只在仓库外临时克隆的一次性本地提交上演练过（均 rc 0），获准提交后须按任务书第 6 节正式重跑。
+- **下一步**：按任务书第 6 节在干净副本上对 `891526e8` 正式复跑（D0 那一步选 00:00–16:00 UTC 或在北京时区的 Mac 上跑）；交 Codex 独立复验。停在 PWA-1.2：不合并 main，不部署，不发布小程序，不进入 PWA-2。
+
 ## 2026-12-19 — PWA-1.1 六项补修（Claude 云端会话，已授权提交推送 `17f419af`，待 Codex 验收）
 
 - **基线**：Codex 交接分支 `codex/student-practice-pwa1-1-20261219@3a6ed9e5`（父提交 `201afbdd`）。新建分支 `claude/pwa-1-1-fixes`，经负责人授权作为 `3a6ed9e5` 之后的一个提交 `17f419af` 推送（用 `git log -1 origin/claude/pwa-1-1-fixes` 核对）。未合并 main，未部署。先读 [PWA-1.1 补修报告](reviews/student-practice-pwa1-20261219/PWA_1_1_REPORT.md)，再读 Codex 的 [验收报告](reviews/student-practice-pwa1-20261219/codex-review/ACCEPTANCE.md) 和 [任务书](reviews/student-practice-pwa1-20261219/codex-review/CLAUDE_PWA_1_1_TASK.md)。
