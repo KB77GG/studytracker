@@ -5,6 +5,11 @@
 Each one is a deliberate regression registered on the candidate's app object inside the
 isolated child, after the app is built. No product file is changed. The comparison must
 report it as UNEXPECTED and exit 1, and name the scenario it was caught in.
+
+PWA-1.2 adds browser counterexamples (BROWSER_MUTATIONS / BROWSER_EXPECT), applied to the
+serving child of ``pwa1.py browser --mutation NAME``: a wrong student score or wrong-question
+order with the teacher's view left correct, and a mock reading page that loses its answers on
+reload or restarts its clock. The named cases must fail with the named assertion.
 """
 
 from __future__ import annotations
@@ -111,5 +116,120 @@ EXPECT = {
 }
 
 
+# ---- Browser counterexamples (PWA-1.2) ------------------------------------------------------
+# For ``pwa1.py browser --mutation NAME``: applied to the serving child only, so the browser
+# cases run against a backend with one deliberate regression. Kept apart from MUTATIONS and
+# EXPECT above, which the comparison and ``pwa1.py check`` iterate unchanged.
+
+STUDENT_TASK = re.compile(r"/api/miniprogram/student/tasks/\d+")
+EXAM_READING = re.compile(r"/exam/(\d+)/session/([^/]+)/reading")
+RESULT_KEYS = ("reading_test_result", "listening_test_result")
+
+
+def _student_result(change):
+    """Change the student's own task result only; the teacher's view stays correct."""
+
+    def install(app):
+        from flask import request
+
+        @app.after_request
+        def _mutation(response):
+            if (request.method == "GET" and STUDENT_TASK.fullmatch(request.path)
+                    and response.status_code == 200):
+                data = response.get_json(silent=True)
+                task = data.get("task") if isinstance(data, dict) else None
+                results = [task[k] for k in RESULT_KEYS if isinstance(task, dict) and isinstance(task.get(k), dict)]
+                if results and any([change(r) for r in results]):
+                    response.set_data(json.dumps(data, ensure_ascii=False))
+            return response
+
+    return install
+
+
+def _reverse_wrong(result) -> bool:
+    wrong = result.get("wrong_numbers")
+    if isinstance(wrong, list) and len(wrong) > 1:
+        result["wrong_numbers"] = wrong[::-1]
+        return True
+    return False
+
+
+def _one_more_correct(result) -> bool:
+    if isinstance(result.get("correct_count"), int):
+        result["correct_count"] += 1
+        return True
+    return False
+
+
+# Runs first in the reading page, and only when that page is reloaded: the saved answers
+# (local copy and server draft) are not offered back. Opening the page by its link is untouched.
+FORGET_ON_RELOAD = (
+    "<script>(function(){try{var n=performance.getEntriesByType('navigation')[0];"
+    "if(!n||n.type!=='reload')return;"
+    "Object.keys(localStorage).forEach(function(k){if(k.indexOf('mock_exam_answers_')===0||k.indexOf('paper-v2:')===0)localStorage.removeItem(k);});"
+    "var f=window.fetch;window.fetch=function(u,o){var m=String((o&&o.method)||'GET').toUpperCase();"
+    "if(m==='GET'&&String((u&&u.url)||u).indexOf('/draft/reading')>=0)"
+    "return Promise.resolve(new Response('{\"ok\":true,\"answers\":{}}',{status:200,headers:{'Content-Type':'application/json'}}));"
+    "return f.apply(this,arguments);};}catch(e){}})();</script>"
+)
+
+
+def exam_reload_loses_answers(app):
+    """Reloading the mock reading page drops the answers already given."""
+    from flask import request
+
+    @app.after_request
+    def _mutation(response):
+        if (request.method == "GET" and EXAM_READING.fullmatch(request.path) and response.status_code == 200
+                and response.mimetype == "text/html"):
+            body = response.get_data(as_text=True)
+            if "<head>" in body:
+                response.set_data(body.replace("<head>", "<head>" + FORGET_ON_RELOAD, 1))
+        return response
+
+
+def exam_timer_resets(app):
+    """Reopening the mock reading page starts its clock again (the section start is forgotten)."""
+    from flask import request
+
+    @app.before_request
+    def _mutation():
+        match = EXAM_READING.fullmatch(request.path)
+        if request.method != "GET" or not match:
+            return None
+        from models import MockExamSession, db
+
+        sess = MockExamSession.query.filter_by(exam_id=int(match.group(1)), access_token=match.group(2)).first()
+        if sess is not None and sess.reading_started_at and not sess.reading_submitted_at:
+            sess.reading_started_at = None
+            sess.reading_deadline_at = None
+            db.session.commit()
+        return None
+
+
+BROWSER_MUTATIONS = {
+    "student_wrong_order": _student_result(_reverse_wrong),
+    "student_correct_plus_one": _student_result(_one_more_correct),
+    "exam_reload_loses_answers": exam_reload_loses_answers,
+    "exam_timer_resets": exam_timer_resets,
+}
+# What each browser counterexample must be caught as: the cases to run, and for each case
+# that must fail, the assertion message it must fail with. Every other case run must pass.
+BROWSER_EXPECT = {
+    "student_wrong_order": ("S3,S9,S10,S11,S12", {
+        "S9": r"student wrong question numbers, in order",
+        "S11": r"student wrong question numbers, in order",
+        "S12": r"student wrong question numbers, in order",
+    }),
+    "student_correct_plus_one": ("S3,S9,S10,S11,S12", {
+        "S9": r"student correct count",
+        "S11": r"student correct count",
+        "S12": r"student correct count",
+    }),
+    "exam_reload_loses_answers": ("S8", {"S8": r"answer 6 kept after reload"}),
+    "exam_timer_resets": ("S8", {"S8": r"countdown resumes after reload, not reset"}),
+}
+
+
 def apply(app, name):
-    MUTATIONS[name](app)
+    (MUTATIONS.get(name) or BROWSER_MUTATIONS[name])(app)

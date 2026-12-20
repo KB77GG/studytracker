@@ -10,6 +10,18 @@ TMPDIR, the run secret). Order, enforced here:
 3. isolation assertions (database, uploads, home, temp, config module, environment keys);
 4. only then: seeding, probing or serving, and the ``READY`` line, which carries the port and
    the database path but no account, password, token or code.
+
+Stopping (PWA-1.2). SIGTERM and SIGINT are taken over before anything else is loaded, by a handler
+that only records the signal (``StopRequest``): it takes no lock, waits for nothing and raises
+nothing, so it is safe in any bytecode of the main thread, inside a lock's own code included. The
+main thread reads the record at fixed checkpoints before READY (after the app import, after the
+checks, between seeding and probing steps) and every ``POLL`` seconds while serving. A stop asked
+for before READY ends the child with ``CANCELLED`` and no READY line; a stop while serving ends it
+with 0. Both write the outbound report, so a supervisor that waits for the child never loses it.
+The supervisor starts this process with SIGTERM and SIGINT blocked (pwa1_env.spawn_stoppable) and
+``StopRequest.install`` unblocks them once its handler is in place: a stop sent while the interpreter
+is still starting stays pending and reaches the handler, instead of ending the child with -15 and
+no report (seen once in the switching drill before this was added).
 """
 
 from __future__ import annotations
@@ -48,6 +60,44 @@ ALLOWED_ENV = {
 }
 BENIGN_PREFIXES = ("__CF_", "__PYVENV_LAUNCHER__")  # set by macOS / framework Python
 PAPERS = isolated_env.PAPERS
+CANCELLED = 75  # exit code: stopped on request before READY, report written (EX_TEMPFAIL)
+POLL = 0.2  # seconds between two looks at the stop record while serving
+
+
+class StopRequest:
+    """The one thing a stop signal changes: ``signum`` (the first signal received).
+
+    ``handler`` is installed for SIGTERM and SIGINT. It assigns one attribute and returns: no lock,
+    no Event, no I/O, no exception. A signal handler runs in the main thread between two bytecodes,
+    which can be inside ``threading`` code that holds a lock the handler would need (PWA-1.1 set an
+    Event there and waited on its own lock); a plain assignment cannot block and may run again while
+    it runs. Whoever waits reads ``requested`` instead."""
+
+    __slots__ = ("signum",)
+
+    def __init__(self):
+        self.signum = None
+
+    def handler(self, signum, _frame):
+        if self.signum is None:
+            self.signum = signum
+
+    @property
+    def requested(self) -> bool:
+        return self.signum is not None
+
+    def install(self) -> StopRequest:
+        signal.signal(signal.SIGTERM, self.handler)
+        signal.signal(signal.SIGINT, self.handler)
+        # Started blocked by the supervisor (pwa1_env.spawn_stoppable): a stop that came during
+        # start-up is pending and is delivered to the handler now.
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, (signal.SIGTERM, signal.SIGINT))
+        return self
+
+
+def _pause(seconds: float) -> None:
+    """The only wait of the serving loop (a test schedules a signal exactly here)."""
+    time.sleep(seconds)
 
 
 def assert_isolated(app, data: Path, db: Path) -> None:
@@ -203,26 +253,35 @@ class _Quiet(WSGIRequestHandler):
         return self.client_address[0]
 
 
-def serve(app, port: int, duration: float, note: dict) -> None:
+def serve(app, port: int, duration: float, note: dict, stop: StopRequest | None = None) -> bool:
+    """Serve until a stop signal, the end of ``duration`` or the supervisor's disappearance.
+
+    Returns False, without a READY line, when a stop was asked for before serving began."""
+    stop = stop or StopRequest().install()
+    if stop.requested:
+        return False
     server = _Server(("127.0.0.1", port), _Quiet)
     server.set_app(app)
-    stop = threading.Event()
-    signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    signal.signal(signal.SIGINT, lambda *_: stop.set())
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
     thread.start()
     end = time.monotonic() + duration if duration > 0 else None
     print("READY " + json.dumps({"port": port, **note}), flush=True)
-    # The main thread never waits without a timeout. Python runs signal handlers only on the main
-    # thread, and a SIGTERM the kernel hands to another thread would otherwise sit unhandled until
-    # something else woke it (the supervisor then gives up and kills, losing the report). Waking
-    # every half second also notices a supervisor killed without cleanup: the backend stops too.
-    while not stop.wait(0.5):
+    # The main thread only sleeps a short, bounded time and then reads the stop record. Python runs
+    # signal handlers only on the main thread; a SIGTERM the kernel hands to another thread is run at
+    # the next wake-up at the latest. Waking also notices a supervisor killed without cleanup: the
+    # backend stops too. Nothing here waits on a lock the signal handler could need.
+    while not stop.requested:
         if os.getppid() != PARENT or (end is not None and time.monotonic() >= end):
             break
-    server.shutdown()
+        _pause(POLL)
+    # shutdown() waits for serve_forever without a time limit; bound it so a stuck request thread
+    # cannot keep the child (and its report) waiting past the supervisor's grace.
+    closer = threading.Thread(target=server.shutdown, daemon=True, name="shutdown")
+    closer.start()
+    closer.join(timeout=5)
     server.server_close()
     thread.join(timeout=5)
+    return True
 
 
 def load_mutation(path: Path | None, name: str, app) -> None:
@@ -249,42 +308,57 @@ def main(argv=None) -> int:
     parser.add_argument("--mutation-module", type=Path)
     parser.add_argument("--abort-after-load", action="store_true", help="shutdown drill only")
     args = parser.parse_args(argv)
+    stop = StopRequest().install()  # before the app import: a stop during loading is never lost
     outbound = isolated_env.Outbound()
     outbound.guard()
     try:
-        app, values = isolated_env.load_app(args.tree, args.data, args.db, args.flag)
-        outbound.mock_wechat()
-        assert_isolated(app, args.data, args.db)
-        if args.abort_after_load:
-            raise SystemExit(70)  # a start that fails half way: no seed, no READY
-        if args.mutation:
-            load_mutation(args.mutation_module, args.mutation, app)
-        manifest_path = args.manifest or args.data / "seed.json"
-        if args.mode == "seed":
-            manifest_path.write_text(json.dumps(seed(app, values), ensure_ascii=False))
-        manifest = json.loads(manifest_path.read_text())
-        if args.mode == "probe":
-            result = {}
-            for probe_path in args.probe:
-                spec = importlib.util.spec_from_file_location(f"pwa1_probe_{len(result)}", probe_path)
-                module = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(module)
-                result[Path(probe_path).stem] = module.run(app, manifest)
-            args.out.write_text(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))
-        elif args.mode == "serve":
-            from models import db
-
-            with app.app_context():
-                database = str(Path(db.engine.url.database).resolve())
-            serve(app, args.port, args.duration, {"database": database, "users": sorted(manifest["pwa1"]["users"])})
-        from models import db
-
-        with app.app_context():
-            db.session.remove()
-            db.engine.dispose()
+        return _work(args, stop, outbound)
     finally:
         outbound.write(args.data)
-    return 0
+
+
+def _work(args, stop: StopRequest, outbound) -> int:
+    app, values = isolated_env.load_app(args.tree, args.data, args.db, args.flag)
+    outbound.mock_wechat()
+    assert_isolated(app, args.data, args.db)
+    if args.abort_after_load:
+        raise SystemExit(70)  # a start that fails half way: no seed, no READY
+    if stop.requested:
+        return _close(app, CANCELLED)
+    if args.mutation:
+        load_mutation(args.mutation_module, args.mutation, app)
+    manifest_path = args.manifest or args.data / "seed.json"
+    if args.mode == "seed":
+        manifest_path.write_text(json.dumps(seed(app, values), ensure_ascii=False))
+        return _close(app, CANCELLED if stop.requested else 0)
+    manifest = json.loads(manifest_path.read_text())
+    if args.mode == "probe":
+        result = {}
+        for probe_path in args.probe:
+            if stop.requested:
+                return _close(app, CANCELLED)
+            spec = importlib.util.spec_from_file_location(f"pwa1_probe_{len(result)}", probe_path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            result[Path(probe_path).stem] = module.run(app, manifest)
+        args.out.write_text(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))
+        return _close(app, 0)
+    from models import db
+
+    with app.app_context():
+        database = str(Path(db.engine.url.database).resolve())
+    served = serve(app, args.port, args.duration, {"database": database, "users": sorted(manifest["pwa1"]["users"])},
+                   stop)
+    return _close(app, 0 if served else CANCELLED)
+
+
+def _close(app, code: int) -> int:
+    from models import db
+
+    with app.app_context():
+        db.session.remove()
+        db.engine.dispose()
+    return code
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ Standard library only. Nothing here reads ``.env``, ``app.db``, a real account o
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -76,6 +77,84 @@ DEVICE_ROWS = ("mac_chrome", "windows_chrome_or_edge", "ipad_safari", "wechat_te
 
 class IsolationError(SystemExit):
     """Raised before anything starts when isolation cannot be proven."""
+
+
+class Cancelled(IsolationError):
+    """A preparation, start or switch ended because the caller asked it to (Ctrl-C, SIGTERM). Every
+    child it had started was stopped and its report collected or counted as missing."""
+
+
+# Stopping one child (PWA-1.2): SIGTERM first, so it can write its outbound report; the child reads its
+# stop record at least every few seconds before READY and every pwa1_child.POLL while serving. Only
+# after STOP_GRACE seconds is it killed (this run's own child only), and the report then counts as missing.
+STOP_GRACE = 30.0
+REAP_LIMIT = 10.0  # after SIGKILL
+HTTPS_CONFIG_ENV = "PRACTICE_PWA1_HTTPS_CONFIG"
+HTTPS_RESULT_ENV = "PRACTICE_PWA1_HTTPS_RESULT"
+HTTPS_ENV = (HTTPS_CONFIG_ENV, HTTPS_RESULT_ENV)
+
+
+def claim_https_environment(environ=None) -> dict:
+    """Take the HTTPS test-site inputs out of this process's environment and return them.
+
+    Only ``pwa1.py check`` uses them (its own pre-start check, or the result its outer --ref process
+    handed over). Every entry point calls this first, so no ordinary process it starts, Git, the
+    dependency probe, Node, a step, a backend or a browser, can inherit a config path or a result."""
+    environ = os.environ if environ is None else environ
+    return {key: environ.pop(key, None) or None for key in HTTPS_ENV}
+
+
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
+
+
+def spawn_stoppable(cmd, **kwargs) -> subprocess.Popen:
+    """Start a pwa1_child with SIGTERM and SIGINT blocked (the mask is inherited across fork and exec;
+    this thread's own mask is restored at once). The child unblocks them in StopRequest.install once
+    its handler is in place, so a stop sent during its start-up is kept for the handler instead of
+    killing the interpreter before it can write its report."""
+    previous = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+    try:
+        return subprocess.Popen(cmd, **kwargs)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+
+
+def ordinary_env(base=None, **extra) -> dict:
+    """An environment for an ordinary child process: the given one (default: this process's) without
+    the HTTPS inputs, plus ``extra``."""
+    env = {k: v for k, v in (os.environ if base is None else base).items() if k not in HTTPS_ENV}
+    env.update({k: str(v) for k, v in extra.items()})
+    return env
+
+
+def stop_child(child: subprocess.Popen, *, grace: float = STOP_GRACE, sig=signal.SIGTERM):
+    """Ask one child of this run to stop, wait at most ``grace`` seconds, then kill it.
+
+    Returns (what happened, interrupt): {"signal", "exit", "forced", "seconds"} measured on the monotonic
+    clock, and the KeyboardInterrupt that cut the wait short, if any. A second interrupt while waiting
+    kills at once; the caller records the child first and then raises it, so an impatient Ctrl-C never
+    leaves the child behind or its missing report uncounted."""
+    started = time.monotonic()
+    forced, again = False, None
+    sent = None
+    if child.poll() is None:
+        sent = signal.Signals(sig).name
+        with contextlib.suppress(ProcessLookupError):
+            child.send_signal(sig)
+        try:
+            child.wait(timeout=max(0.0, grace))
+        except subprocess.TimeoutExpired:
+            forced = True
+        except KeyboardInterrupt as error:
+            forced, again = True, error
+        if forced and child.poll() is None:
+            with contextlib.suppress(ProcessLookupError):
+                child.kill()
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                child.wait(timeout=REAP_LIMIT)
+    result = {"signal": sent, "exit": child.returncode, "forced": forced,
+              "seconds": round(time.monotonic() - started, 2)}
+    return result, again
 
 
 # --------------------------------------------------------------------------- paths
@@ -205,6 +284,8 @@ class Run(isolated_env.Environment):
         self.media = write_media(self.tree)
         self.seed_manifest: dict | None = None
         self.mutation_module: Path | None = None
+        self.serve_mutation: str | None = None  # a browser counterexample, applied to serving children only
+        self.stops: list[dict] = []  # how each child that had to be stopped ended (stop_child results)
 
     def spawn(self, mode: str, *extra: str, db: Path | None = None, port: int | None = None):
         args = [
@@ -225,10 +306,12 @@ class Run(isolated_env.Environment):
             args += ["--mutation", self.mutation]
             if self.mutation_module:
                 args += ["--mutation-module", str(self.mutation_module)]
+        elif self.serve_mutation and mode == "serve":
+            args += ["--mutation", self.serve_mutation, "--mutation-module", str(HERE / "pwa1_mutations.py")]
         if port:
             args += ["--port", str(port)]
             self.ports.append(port)
-        child = subprocess.Popen(
+        child = spawn_stoppable(
             [*args, *extra],
             cwd=str(self.tree),
             env=self.child_env(),
@@ -241,9 +324,46 @@ class Run(isolated_env.Environment):
         self.children.append(child)
         return child
 
-    def seed(self) -> dict:
+    def seed(self, *, cancel=None, timeout: float = 600, on_spawn=None) -> dict:
+        """Seed the temporary database in one child, at most ``timeout`` seconds (monotonic clock).
+
+        ``cancel`` (a callable) is read every 0.2 s: when it answers true, nothing is spawned if no child
+        exists yet; otherwise the child is asked to stop, its report is collected, and ``Cancelled`` is
+        raised. A timeout or an interrupt stops the child the same way before raising."""
         self.flags = []
-        self.run("seed")
+        if cancel is not None and cancel():
+            raise Cancelled("preparation cancelled before the seed child was started")
+        child = self.spawn("seed")
+        if on_spawn is not None:
+            on_spawn(child)
+        deadline = time.monotonic() + timeout
+        out = err = ""
+        why = None
+        try:
+            while True:
+                try:
+                    out, err = child.communicate(timeout=0.2)
+                    break
+                except subprocess.TimeoutExpired:
+                    if cancel is not None and cancel():
+                        why = "cancelled"
+                    elif time.monotonic() >= deadline:
+                        why = "timed out"
+                    if why:
+                        break
+        except BaseException:
+            self._stop_and_collect(child, "seed interrupted")
+            raise
+        if why:
+            stopped = self._stop_and_collect(child, f"seed {why}")
+            if why == "cancelled":
+                raise Cancelled(f"preparation cancelled while seeding (child exit {stopped['exit']}, "
+                                f"forced {stopped['forced']})")
+            raise IsolationError(f"seed child {why} after {timeout:.0f}s")
+        self.collect(child.returncode, err)
+        if child.returncode != 0:
+            sys.stderr.write((err or "")[-6000:])
+            raise SystemExit(f"child seed failed with {child.returncode}")
         self.seed_manifest = json.loads((self.data / "seed.json").read_text())
         ids = self.ids()
         if len(set(ids.values())) != len(ids) or not all(isinstance(v, int) for v in ids.values()):
@@ -252,6 +372,21 @@ class Run(isolated_env.Environment):
             if not user["username"].startswith(PREFIX):
                 raise IsolationError(f"seeded user {key} is not synthetic")
         return self.seed_manifest
+
+    def _stop_and_collect(self, child, why: str, grace: float = STOP_GRACE) -> dict:
+        """Stop one child of this run (stop_child), keep its last error lines and its outbound report
+        (or count it as missing), and remember how it ended in ``self.stops``."""
+        result, again = stop_child(child, grace=grace)
+        try:
+            _, err = child.communicate(timeout=REAP_LIMIT)
+        except (subprocess.TimeoutExpired, ValueError, OSError):
+            err = ""
+        report = self.collect(child.returncode, (err or "")[-3000:])
+        result.update(why=why, report=not report.get("missing"))
+        self.stops.append(result)
+        if again is not None:
+            raise again
+        return result
 
     def ids(self) -> dict:
         users = self.seed_manifest["pwa1"]["users"]
@@ -334,26 +469,36 @@ class Server:
     def origin(self) -> str:
         return f"http://127.0.0.1:{self.port}"
 
-    def start(self, preset: str, *, duration: float = 0, timeout: float = 90, cancel=None) -> dict:
+    def start(self, preset: str, *, duration: float = 0, timeout: float = 90, cancel=None, on_spawn=None) -> dict:
         """Start one serving child and wait for its READY line, at most ``timeout`` seconds.
 
         The wait is a real deadline: a reader thread hands lines over and a READY that arrives
         after the deadline is refused, even if the child prints it a moment later. ``cancel``
-        (a callable) ends the wait early. Whatever ends the wait other than a valid READY, only
-        this child is stopped; a port that is already taken is never touched."""
+        (a callable) ends the wait early and raises ``Cancelled``; asked before anything started, no
+        child is created at all. Whatever ends the wait other than a valid READY, only this child is
+        stopped, first with SIGTERM so it can write its report (``stop_child``); a port that is
+        already taken is never touched. ``on_spawn(child)`` runs once the child exists."""
         if isolated_env.port_open(self.port):
             raise IsolationError(f"port {self.port} is already in use; nothing was stopped")
+        if cancel is not None and cancel():
+            raise Cancelled(f"start cancelled before the backend was started ({preset})")
         self.run.use_preset(preset)
         self.preset = preset
         self.child = self.run.spawn("serve", "--duration", str(duration), port=self.port)
         deadline = time.monotonic() + timeout
         try:
+            if on_spawn is not None:
+                on_spawn(self.child)
             line, why = _ready_line(self.child, deadline, cancel)
         except BaseException:
-            self._discard()
+            self._discard("start interrupted")
             raise
         if line is None:
-            err = self._discard()
+            stopped = self._discard(why)
+            err = stopped.get("stderr", "")
+            if why == "start cancelled":
+                raise Cancelled(f"start cancelled ({preset}): backend exit {stopped['exit']}, forced {stopped['forced']}, "
+                                f"report {'kept' if stopped.get('report', True) else 'missing'}")
             raise IsolationError(f"server did not become ready ({preset}): {why}\n{err}")
         self.ready = json.loads(line[6:])
         db = Path(self.ready["database"]).resolve()
@@ -362,41 +507,43 @@ class Server:
             raise IsolationError("server is not using this run's temporary database and port")
         return self.ready
 
-    def _discard(self) -> str:
-        """Kill this run's own child after a failed start and keep its last error lines."""
-        child, self.child = self.child, None
-        if child is None:
-            return ""
-        if child.poll() is None:
-            child.kill()
+    def _finish(self, child, why: str, grace: float, sig=signal.SIGTERM) -> dict:
+        """Stop this run's own child (stop_child), collect its report, record how it ended."""
+        result, again = stop_child(child, grace=grace, sig=sig)
         try:
-            _, err = child.communicate(timeout=10)
-        except subprocess.TimeoutExpired:
+            _, err = child.communicate(timeout=REAP_LIMIT)
+        except (subprocess.TimeoutExpired, ValueError, OSError):
             err = ""
         err = (err or "")[-3000:]
-        self.run.collect(child.returncode, err)
-        return err
+        report = self.run.collect(child.returncode, err)
+        result.update(why=why, report=not (report or {}).get("missing"))
+        stops = getattr(self.run, "stops", None)
+        if isinstance(stops, list):
+            stops.append(dict(result))
+        result["stderr"] = err
+        if again is not None:
+            raise again
+        return result
 
-    def stop(self, sig=signal.SIGTERM, timeout: float = 30) -> int:
+    def _discard(self, why: str = "start failed", grace: float | None = None) -> dict:
+        """Stop this run's own child after a failed or cancelled start: SIGTERM, at most ``grace``
+        seconds for its report, then kill. Keeps its last error lines."""
+        child, self.child = self.child, None
+        if child is None:
+            return {"signal": None, "exit": None, "forced": False, "seconds": 0, "stderr": ""}
+        return self._finish(child, why, STOP_GRACE if grace is None else grace)
+
+    def stop(self, sig=signal.SIGTERM, timeout: float | None = None) -> int:
+        """Planned stop: ``sig``, at most ``timeout`` (default STOP_GRACE) seconds, then kill. Returns the
+        child's exit code (negative when it was killed); the port is given 10 s to close."""
         if self.child is None:
             return 0
-        if self.child.poll() is None:
-            self.child.send_signal(sig)
-            try:
-                self.child.wait(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                self.child.kill()
-                self.child.wait(timeout=10)
-        err = self.child.stderr.read() if self.child.stderr else ""
-        for stream in (self.child.stdout, self.child.stderr):
-            if stream:
-                stream.close()
-        self.run.collect(self.child.returncode, err)
-        code, self.child = self.child.returncode, None
+        child, self.child = self.child, None
+        result = self._finish(child, "stop", STOP_GRACE if timeout is None else timeout, sig=sig)
         deadline = time.monotonic() + 10
         while isolated_env.port_open(self.port) and time.monotonic() < deadline:
             time.sleep(0.1)
-        return code
+        return result["exit"]
 
     def restart(self, preset: str) -> dict:
         self.stop()
@@ -461,7 +608,7 @@ def input_manifest(root: Path, *, ref: str | None, worktree: bool, required: lis
     """What is under test: commit, mode and, for a working tree, every changed, new or
     deleted file with its SHA-256. A required file that is missing fails here."""
     git = lambda *a: subprocess.run(  # noqa: E731
-        ["git", "-C", str(root), *a], capture_output=True, text=True, check=True
+        ["git", "-C", str(root), *a], capture_output=True, text=True, check=True, env=ordinary_env()
     ).stdout
     head = git("rev-parse", "HEAD").strip()
     result = {"head": head, "mode": "worktree" if worktree else "ref"}
@@ -484,7 +631,7 @@ def input_manifest(root: Path, *, ref: str | None, worktree: bool, required: lis
         result["commit"] = commit
         for rel in required:
             probe = subprocess.run(
-                ["git", "-C", str(root), "cat-file", "-e", f"{commit}:{rel}"], capture_output=True
+                ["git", "-C", str(root), "cat-file", "-e", f"{commit}:{rel}"], capture_output=True, env=ordinary_env()
             )
             if probe.returncode != 0:
                 missing.append(rel)

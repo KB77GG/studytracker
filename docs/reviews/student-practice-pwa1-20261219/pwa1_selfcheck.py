@@ -131,7 +131,7 @@ def serve_ctrl_c(out: Path) -> dict:
     """``pwa1.py serve`` in a real subprocess, stopped with SIGINT as Ctrl-C would."""
     target = out / "serve-drill"
     cmd = [sys.executable, "-B", str(HERE / "pwa1.py"), "serve", "--profile", "install", "--duration", "120", "--out", str(target)]
-    child = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    child = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=E.ordinary_env())
     status = {}
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
@@ -166,6 +166,140 @@ def serve_ctrl_c(out: Path) -> dict:
     }
 
 
+def _read_status(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _parent_of(pid: int) -> int | None:
+    done = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True, env=E.ordinary_env())
+    text = done.stdout.strip()
+    return int(text) if text.isdigit() else None
+
+
+def serve_interrupt(out: Path, name: str, wanted, *, before=None, grace: float | None = None) -> dict:
+    """``pwa1.py serve`` in a real subprocess, stopped with SIGINT at one exact phase.
+
+    ``wanted(status)`` says when the phase is reached (polled every 5 ms); ``before(status, target,
+    supervisor)`` may act first (write a switch request, freeze the backend) and return a second
+    condition to wait for. Only this drill's own supervisor gets the signal; the backend of a
+    supervisor that does not finish within 120 s stops by itself (it watches its parent)."""
+    target = out / name
+    cmd = [sys.executable, "-B", str(HERE / "pwa1.py"), "serve", "--profile", "off", "--duration", "120",
+           "--out", str(target)]
+    if grace:
+        cmd += ["--stop-grace", str(grace)]
+    started = time.monotonic()
+    child = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                             start_new_session=True, env=E.ordinary_env())
+    seen, sent, finished = {}, None, True
+    try:
+        deadline = time.monotonic() + 120
+        condition = wanted
+        while time.monotonic() < deadline and child.poll() is None:
+            status = _read_status(target / "status.json")
+            if condition(status):
+                if before is not None and condition is wanted:
+                    condition = before(status, target, child) or wanted
+                    if condition is not wanted:
+                        continue
+                seen = {k: status.get(k) for k in ("state", "step")}
+                child.send_signal(signal.SIGINT)
+                sent = round(time.monotonic() - started, 2)
+                break
+            time.sleep(0.005)
+        try:
+            child.wait(timeout=120)
+        except subprocess.TimeoutExpired:
+            finished = False
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=30)
+    final = _read_status(target / "status.json")
+    residue = final.get("residue") or {}
+    stops = final.get("stops") or []
+    return {
+        "signal_at": seen,
+        "sent_after_s": sent,
+        "supervisor_finished": finished,
+        "process_exit": child.returncode,
+        "status_exit": final.get("exit"),
+        "state": final.get("state"),
+        "outcome": final.get("outcome"),
+        "phase": final.get("phase"),
+        "signal_recorded": final.get("signal"),
+        "children": residue.get("children"),
+        "missing_reports": residue.get("children_with_missing_report"),
+        "residue_ok": residue.get("ok"),
+        "leftover_processes": len(residue.get("leftover_processes") or []),
+        "ports_closed": residue.get("ports_closed"),
+        "temp_root_removed": residue.get("temp_root_removed"),
+        "stops": [{k: s.get(k) for k in ("why", "exit", "forced", "report")} for s in stops],
+        "reasons": final.get("reasons"),
+        "switch": final.get("switch"),
+        "seconds": round(time.monotonic() - started, 2),
+    }
+
+
+def serve_interrupts(out: Path) -> dict:
+    """Ctrl-C at each phase before READY, during a switch, and with a backend that stopped answering."""
+    result = {}
+    result["preparing"] = serve_interrupt(out, "serve-cancel-preparing",
+                                          lambda s: s.get("state") == "preparing" and s.get("step") == "export")
+    result["seeding"] = serve_interrupt(out, "serve-cancel-seeding", lambda s: s.get("step") == "seed")
+    result["starting"] = serve_interrupt(out, "serve-cancel-starting",
+                                         lambda s: s.get("state") == "starting" and s.get("step") == "backend")
+
+    def ask_switch(_status, target, _supervisor):
+        import pwa1_serve
+
+        pwa1_serve.write_request(target, "desk " + os.urandom(6).hex())  # as `pwa1.py switch` does
+        return lambda s: s.get("state") == "switching" and s.get("step") == "backend"
+
+    result["switching"] = serve_interrupt(out, "serve-cancel-switching", lambda s: s.get("state") == "ready",
+                                          before=ask_switch)
+    frozen = {}
+
+    def freeze_backend(status, _target, supervisor):
+        pid = status.get("backend_pid")
+        # Only this drill's own backend, checked by its parent, is frozen (it can no longer answer
+        # SIGTERM or write its report, as a hung backend would).
+        if isinstance(pid, int) and _parent_of(pid) == supervisor.pid:
+            os.kill(pid, signal.SIGSTOP)
+            frozen["pid"] = pid
+        return None
+
+    result["unresponsive"] = serve_interrupt(out, "serve-forced-stop", lambda s: s.get("state") == "ready",
+                                             before=freeze_backend, grace=2)
+    result["unresponsive"]["backend_frozen"] = bool(frozen)
+    if frozen and frozen["pid"] in E.leftover(str(out)):
+        with contextlib.suppress(OSError):
+            os.kill(frozen["pid"], signal.SIGKILL)
+    return result
+
+
+def _clean_cancel(drill: dict, children: int) -> bool:
+    return (drill["supervisor_finished"] and drill["process_exit"] == 0 and drill["status_exit"] == 0
+            and drill["state"] == "stopped" and drill["outcome"] == "cancelled" and drill["signal_recorded"] == "SIGINT"
+            and drill["children"] == children and drill["missing_reports"] == 0 and drill["residue_ok"] is True
+            and drill["leftover_processes"] == 0 and drill["ports_closed"] is True and drill["temp_root_removed"] is True
+            and all(s["report"] and not s["forced"] for s in drill["stops"]) and drill["reasons"] == [])
+
+
+def _forced_failure(drill: dict) -> bool:
+    """A backend that cannot answer is killed after the grace: the run fails, and says why, in the
+    exit code and in status.json alike; nothing is left behind."""
+    reasons = " ".join(drill["reasons"] or [])
+    return (drill.get("backend_frozen") is True and drill["supervisor_finished"] and drill["process_exit"] == 1
+            and drill["status_exit"] == 1 and drill["state"] == "stopped" and drill["outcome"] == "failed"
+            and (drill["missing_reports"] or 0) >= 1 and any(s["forced"] for s in drill["stops"])
+            and "report(s) missing" in reasons and "killed after" in reasons and drill["leftover_processes"] == 0
+            and drill["ports_closed"] is True and drill["temp_root_removed"] is True)
+
+
 def serve_supervisor_killed(out: Path) -> dict:
     """``pwa1.py serve`` killed with SIGKILL (no cleanup runs): its backend must stop by itself."""
     target = out / "serve-kill-drill"
@@ -173,7 +307,7 @@ def serve_supervisor_killed(out: Path) -> dict:
     cmd = [sys.executable, "-B", str(HERE / "pwa1.py"), "serve", "--profile", "off", "--duration", "120",
            "--out", str(target)]
     child = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             env=dict(os.environ, TMPDIR=str(scratch)))
+                             env=E.ordinary_env(TMPDIR=scratch))
     status, port = {}, None
     try:
         deadline = time.monotonic() + 120
@@ -238,6 +372,7 @@ def https_refusals(out: Path) -> dict:
 
 
 def run(out_arg: Path, ref: str | None = None) -> int:
+    E.claim_https_environment()  # the self-check never needs the HTTPS inputs; nothing it starts inherits them
     out = E.fresh_output(out_arg)
     before = E.snapshot()
     result = {"temp_outside_checkout": str(E.temp_outside()) != ""}
@@ -265,6 +400,7 @@ def run(out_arg: Path, ref: str | None = None) -> int:
     result["drills"] = drills(out)
     result["serve_ctrl_c"] = serve_ctrl_c(out)
     result["serve_supervisor_killed"] = serve_supervisor_killed(out)
+    result["serve_interrupts"] = serve_interrupts(out)
     result["fresh_identity_per_run"] = bool(identity) and identity != result["serve_ctrl_c"]["identity_digest"]
     result["https"] = https_refusals(out)
     after = E.snapshot()
@@ -296,6 +432,17 @@ def run(out_arg: Path, ref: str | None = None) -> int:
         "serve_ctrl_c": s["ready_before_signal"] and s["exit_code"] == 0 and s["final_state"] == "stopped"
         and s["residue_ok"] is True and s["operator_sheet_written"] and s["credentials_not_in_stdout"],
         "serve_supervisor_killed": all(result["serve_supervisor_killed"].values()),
+        # PWA-1.2: Ctrl-C at each phase; the exit code, status.json and the residue agree.
+        "serve_cancel_preparing_no_child": _clean_cancel(result["serve_interrupts"]["preparing"], 0)
+        and result["serve_interrupts"]["preparing"]["signal_at"] == {"state": "preparing", "step": "export"},
+        "serve_cancel_seeding": _clean_cancel(result["serve_interrupts"]["seeding"], 1)
+        and result["serve_interrupts"]["seeding"]["signal_at"].get("step") == "seed",
+        "serve_cancel_starting": _clean_cancel(result["serve_interrupts"]["starting"], 2)
+        and result["serve_interrupts"]["starting"]["signal_at"] == {"state": "starting", "step": "backend"},
+        "serve_cancel_switching": _clean_cancel(result["serve_interrupts"]["switching"], 3)
+        and result["serve_interrupts"]["switching"]["signal_at"] == {"state": "switching", "step": "backend"}
+        and (result["serve_interrupts"]["switching"]["switch"] or {}).get("reason") == "cancelled",
+        "serve_unresponsive_backend_fails_loudly": _forced_failure(result["serve_interrupts"]["unresponsive"]),
         "fresh_identity_per_run": result["fresh_identity_per_run"],
         **{f"https_{k}": v for k, v in result["https"].items()},
         "checkout_unchanged": not result["checkout_unchanged"],

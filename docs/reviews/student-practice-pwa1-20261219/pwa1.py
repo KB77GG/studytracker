@@ -5,6 +5,7 @@
     $P -B .../pwa1.py serve --profile install --duration 1800 --out <new dir> [--port 8765]
     $P -B .../pwa1.py switch --out <serve dir> --profile off       # from a second terminal
     $P -B .../pwa1.py check --worktree --out <new dir>             # or: check --ref <commit>
+    $P -B .../pwa1.py browser --out <new dir> [--only S8] [--mutation NAME]   # development
 
 selfcheck  isolation proof before anything else: export, seed, readiness on the temporary
            database, simulated WeChat sign-in, normal stop, killed child, a start that fails
@@ -24,6 +25,11 @@ check      everything the local machine must pass: selfcheck, the original D0/D1
            1 test failure, 2 environment blocked (or interrupted, or --skip), 3 cleanup or
            evidence failure. Device rows and a missing HTTPS test site or WebKit stay 待验 and
            are listed; they are never counted as passed. Details: pwa1_check.py.
+browser    development loop: the browser cases only, on the working tree (Chromium unless
+           --engine webkit). --mutation NAME runs the cases a browser counterexample names
+           (pwa1_mutations.BROWSER_EXPECT) against a backend carrying it: exit 1 and
+           PWA1_BROWSER_COUNTEREXAMPLE_CAUGHT when caught as named, 3 when missed or caught
+           elsewhere.
 """
 
 from __future__ import annotations
@@ -38,6 +44,8 @@ sys.path.insert(0, str(HERE))
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    import pwa1_mutations
+
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     s = sub.add_parser("selfcheck")
@@ -49,6 +57,8 @@ def main(argv=None) -> int:
     v.add_argument("--out", type=Path, required=True)
     v.add_argument("--port", type=int, help="explicit loopback port (refused if busy)")
     v.add_argument("--ref", default=None, help="serve a commit instead of the working tree")
+    v.add_argument("--stop-grace", type=float, default=None,
+                   help="seconds a child gets to stop after SIGTERM before it is killed (1-60, default 30; drills)")
     w = sub.add_parser("switch")
     w.add_argument("--out", type=Path, required=True)
     w.add_argument("--profile", required=True, help="off|desk|install|qr or a preset such as F6-revoke-a")
@@ -64,7 +74,16 @@ def main(argv=None) -> int:
     b.add_argument("--out", type=Path, required=True)
     b.add_argument("--engine", choices=("chromium", "webkit"), default="chromium")
     b.add_argument("--only", default="", help="comma-separated case prefixes")
+    b.add_argument("--mutation", choices=sorted(pwa1_mutations.BROWSER_EXPECT),
+                   help="run against one browser counterexample (exit 1 and CAUGHT when it is caught)")
     args = parser.parse_args(argv)
+    import pwa1_env
+
+    # Configuration ownership (PWA-1.2): the HTTPS test-site inputs leave this process's environment
+    # here, before anything is started. Only ``check`` uses them (its own pre-start judgement, or the
+    # judgement an outer --ref process handed over); no other command needs them, and no ordinary
+    # child process (Git, a dependency probe, Node, a step, a backend, a browser) inherits them.
+    claimed = pwa1_env.claim_https_environment()
     if args.command == "selfcheck":
         import pwa1_selfcheck
 
@@ -79,7 +98,7 @@ def main(argv=None) -> int:
         return pwa1_browser.standalone(args)
     import pwa1_check
 
-    return pwa1_check.run(args)
+    return pwa1_check.run(args, claimed=claimed)
 
 
 if __name__ == "__main__":

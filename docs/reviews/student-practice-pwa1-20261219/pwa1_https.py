@@ -44,6 +44,33 @@ REQUIRED = ("purpose", "origin", "test_hosts", "certificate", "private_key", "tr
 DEVICE_ROWS = ("mac_chrome", "windows_chrome_or_edge", "ipad_safari", "wechat_test_build")
 
 
+FIELD_KINDS = {"purpose": "text", "origin": "text", "test_hosts": "list of text", "certificate": "text",
+               "private_key": "text", "trust_anchor": "text", "isolated_backend": "true/false"}
+
+
+def _json_kind(value) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "a boolean"
+    if isinstance(value, (int, float)):
+        return "a number"
+    if isinstance(value, str):
+        return "a string"
+    if isinstance(value, list):
+        return "an array"
+    return type(value).__name__
+
+
+def _typed(field: str, value) -> bool:
+    kind = FIELD_KINDS[field]
+    if kind == "text":
+        return isinstance(value, str) and value.strip() != ""
+    if kind == "list of text":
+        return isinstance(value, list) and all(isinstance(item, str) and item.strip() for item in value)
+    return isinstance(value, bool)
+
+
 def production_host(host: str) -> bool:
     host = (host or "").lower().rstrip(".")
     return any(host == d or host.endswith("." + d) for d in PRODUCTION)
@@ -89,7 +116,10 @@ def _handshake(cert: Path, key: Path, anchor: Path, host: str) -> str | None:
                 return None
         return "handshake did not complete"
     except (ssl.SSLError, OSError, ValueError) as error:
-        return f"{type(error).__name__}: {str(error)[:120]}"
+        message = str(error)
+        for path in (cert, key, anchor):  # a reason never carries an input path
+            message = message.replace(str(path), "<path>")
+        return f"{type(error).__name__}: {message[:120]}"
 
 
 def preflight(config_path: Path | None, *, checkout: Path | None = None) -> dict:
@@ -102,18 +132,45 @@ def preflight(config_path: Path | None, *, checkout: Path | None = None) -> dict
             reasons.append(reason)
         return ok
 
-    if config_path is None or not Path(config_path).is_file():
-        need("config_present", False, "HTTPS configuration missing: HTTPS mode does not start")
+    def refused() -> dict:
         return {"verdict": "REFUSED", "reasons": reasons, "checks": checks}
-    checks["config_present"] = True
+
+    # Each stage is judged before the next one reads anything: present, readable, UTF-8, JSON, a JSON
+    # object, every field present, every field of its type. Reasons name the stage or the field, never
+    # the path or a value from the file.
     try:
-        config = json.loads(Path(config_path).read_text())
-    except ValueError:
+        present = config_path is not None and Path(config_path).is_file()
+    except (OSError, ValueError):
+        present = False
+    if not need("config_present", present, "HTTPS configuration missing: HTTPS mode does not start"):
+        return refused()
+    try:
+        raw = Path(config_path).read_bytes()
+    except (OSError, ValueError) as error:
+        need("config_readable", False, f"HTTPS configuration cannot be read ({type(error).__name__})")
+        return refused()
+    checks["config_readable"] = True
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        need("config_decodes", False, "HTTPS configuration is not UTF-8 text")
+        return refused()
+    checks["config_decodes"] = True
+    try:
+        config = json.loads(text)
+    except (ValueError, RecursionError):
         need("config_parses", False, "HTTPS configuration is not JSON")
-        return {"verdict": "REFUSED", "reasons": reasons, "checks": checks}
+        return refused()
+    checks["config_parses"] = True
+    if not need("config_object", isinstance(config, dict),
+                f"HTTPS configuration is not a JSON object (it is {_json_kind(config)})"):
+        return refused()
     missing = [k for k in REQUIRED if k not in config]
     if not need("fields_present", not missing, f"missing fields: {', '.join(missing)}"):
-        return {"verdict": "REFUSED", "reasons": reasons, "checks": checks}
+        return refused()
+    wrong = [k for k in REQUIRED if not _typed(k, config[k])]
+    if not need("field_types", not wrong, f"fields of the wrong type: {', '.join(wrong)}"):
+        return refused()
     need("purpose", config["purpose"] == PURPOSE, "purpose is not the PWA-1 isolated test")
     need("isolated_backend", config["isolated_backend"] is True, "backend not declared isolated")
     parts = urlsplit(str(config["origin"]))
@@ -166,5 +223,7 @@ def device_status(manual_rows: dict | None = None) -> dict:
 
 
 def env_config_path() -> Path | None:
+    """The config path still in this process's environment, if any. ``pwa1.py`` takes it out at its
+    entry (pwa1_env.claim_https_environment); ``check`` then uses the claimed value instead."""
     value = os.environ.get("PRACTICE_PWA1_HTTPS_CONFIG")
     return Path(value) if value else None

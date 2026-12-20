@@ -107,7 +107,7 @@ LIMITS = {  # seconds per step; a step that runs longer is killed and fails
 }
 
 
-SELFCHECK_MIN = 26  # checks pwa1_selfcheck records: evidence scan and supervisor-kill drill included (PWA-1.1)
+SELFCHECK_MIN = 31  # checks pwa1_selfcheck records: PWA-1.1's 26 plus the five PWA-1.2 serve-interrupt drills
 # Every step that starts a process through the runner (the app, a backend, a browser or a test
 # stand-in) runs only after pwa1_selfcheck passed in this same run: a failed, timed-out or
 # skipped isolation check stops them all (fail closed). Only these three never start anything.
@@ -326,7 +326,8 @@ def step_d0(r: Runner, root: Path, py: str) -> None:
 def step_server_tests(r: Runner, root: Path, py: str) -> None:
     tree = r.work / "server-tests-tree"
     export = subprocess.run([py, "-B", str(root / D0_REL / "checkout_guard.py"), "export", "--worktree",
-                             "--source", str(root), "--dest", str(tree)], capture_output=True, text=True)
+                             "--source", str(root), "--dest", str(tree)], capture_output=True, text=True,
+                            env=E.ordinary_env())
     if export.returncode != 0:
         r.record("pwa1_server_tests", "blocked", f"export failed: {last_line(export.stderr or export.stdout)}")
         return
@@ -432,7 +433,8 @@ ORIGINAL_CASES = (
 
 def declared_cases(cjs: Path, env: dict | None = None) -> list[str]:
     """Case ids the driver itself declares (``node pwa1_browser.cjs --list``)."""
-    node = (env or os.environ).get("PRACTICE_NODE", "node")
+    env = E.ordinary_env(env)
+    node = env.get("PRACTICE_NODE", "node")
     listed = subprocess.run([node, str(cjs), "--list"], capture_output=True, text=True, env=env, timeout=120,
                             stdin=subprocess.DEVNULL)
     try:
@@ -466,6 +468,7 @@ def step_legacy_cdn(r: Runner, root: Path, browser_summaries: list[dict]) -> Non
     missing = []
     for host in hosts:
         found = subprocess.run(["git", "-C", str(root), "grep", "-l", "-F", host, BASE, "--", "templates", "static"],
+                               env=E.ordinary_env(),
                                capture_output=True, text=True)
         if found.returncode != 0 or not found.stdout.strip():
             missing.append(host)
@@ -482,7 +485,7 @@ def step_legacy_cdn(r: Runner, root: Path, browser_summaries: list[dict]) -> Non
 
 
 def _openssl(*args, cwd: Path) -> None:
-    subprocess.run(["openssl", *args], cwd=str(cwd), check=True, capture_output=True, timeout=60)
+    subprocess.run(["openssl", *args], cwd=str(cwd), check=True, capture_output=True, timeout=60, env=E.ordinary_env())
 
 
 def _make_ca(folder: Path, name: str) -> None:
@@ -568,18 +571,23 @@ def step_https_contract(r: Runner) -> None:
              "configs, devices still 待验", cases=results)
 
 
-HTTPS_RESULT_ENV = "PRACTICE_PWA1_HTTPS_RESULT"  # set only by run_ref for its own inner check
+HTTPS_RESULT_ENV = E.HTTPS_RESULT_ENV  # set only by run_ref, for its own inner check
 HTTPS_STATUSES = ("pending", "pass", "blocked")
 
 
 def https_site_outcome(path: Path | None, checkout: Path = ROOT) -> dict:
     """The one judgement of an HTTPS test-site config, used by --worktree directly and by --ref in
-    the outer process. No config: 待验. Any refusal (an empty object included): blocked, so the
-    device run cannot start. READY only says the pre-start check passed: nothing is contacted."""
+    the outer process. No config: 待验. Any refusal (an empty object, ``null``, a number, a wrong
+    field type, an unreadable file included): blocked, so the device run cannot start. READY only says
+    the pre-start check passed: nothing is contacted. The detail never carries the path or content."""
     if path is None:
         return {"status": "pending", "detail": "待验: no independent HTTPS test site configured "
                 "(PRACTICE_PWA1_HTTPS_CONFIG unset); the HTTPS device run does not start"}
-    result = pwa1_https.preflight(path, checkout=checkout)
+    try:
+        result = pwa1_https.preflight(path, checkout=checkout)
+    except Exception as error:  # noqa: BLE001 - fail closed; only the type is reported
+        return {"status": "blocked", "detail": "HTTPS test site refused, the device run does not start: the pre-start "
+                f"check could not judge the configuration ({type(error).__name__})"}
     if result["verdict"] == "READY":
         return {"status": "pass", "detail": "pre-start check READY only: no site was contacted and no device row "
                 "changes; DEVICE_CHECK.md still decides", "checks": result["checks"]}
@@ -588,19 +596,31 @@ def https_site_outcome(path: Path | None, checkout: Path = ROOT) -> dict:
 
 
 def handed_https_outcome(file: str) -> dict:
-    """What the outer --ref process decided. Only the status, reasons and booleans are handed over."""
+    """What the outer --ref process decided. Only the status, reasons and booleans are handed over;
+    anything else in the file (not an object, a wrong type, unreadable) blocks the HTTPS row."""
     try:
-        outcome = json.loads(Path(file).read_text())
+        outcome = json.loads(Path(file).read_text(encoding="utf-8"))
+        if not isinstance(outcome, dict):
+            raise ValueError("not an object")
         if outcome.get("status") not in HTTPS_STATUSES or not isinstance(outcome.get("detail"), str):
             raise ValueError("malformed")
-    except (OSError, ValueError) as error:
+        checks = outcome.get("checks")
+        if checks is not None and not (isinstance(checks, dict) and all(
+                isinstance(k, str) and isinstance(v, (bool, str)) for k, v in checks.items())):
+            raise ValueError("malformed checks")
+    except (OSError, ValueError, RecursionError) as error:
         return {"status": "blocked", "detail": f"the outer HTTPS pre-start result is unreadable ({type(error).__name__})"}
     return {k: outcome[k] for k in ("status", "detail", "checks") if k in outcome}
 
 
-def step_https_site(r: Runner) -> None:
-    handed = os.environ.get(HTTPS_RESULT_ENV)
-    outcome = handed_https_outcome(handed) if handed else https_site_outcome(pwa1_https.env_config_path())
+def step_https_site(r: Runner, claimed: dict | None = None) -> None:
+    """``claimed``: the HTTPS inputs taken out of the environment at the entry point
+    (pwa1_env.claim_https_environment). Without it (a direct call), the environment is read, not changed."""
+    if claimed is None:
+        claimed = {key: os.environ.get(key) or None for key in E.HTTPS_ENV}
+    handed = claimed.get(HTTPS_RESULT_ENV)
+    config = claimed.get(E.HTTPS_CONFIG_ENV)
+    outcome = handed_https_outcome(handed) if handed else https_site_outcome(Path(config) if config else None)
     extra = {"checks": outcome["checks"]} if "checks" in outcome else {}
     r.record("https_site", outcome["status"], outcome["detail"], judged_by="outer --ref process" if handed else "this run",
              **extra)
@@ -620,8 +640,9 @@ def preflight_env(py: str) -> list[str]:
         problems.append("git not found")
     if not shutil.which("bash"):
         problems.append("bash not found")
+    # An ordinary process: never the HTTPS config path or the handed result (PWA-1.2, B).
     probe = subprocess.run([py, "-c", "import flask, flask_sqlalchemy, sqlalchemy, werkzeug"],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=E.ordinary_env())
     if probe.returncode != 0:
         problems.append(f"python modules missing for {py}: {last_line(probe.stderr)}")
     ready, why = pwa1_browser.environment_ready("chromium")
@@ -632,13 +653,13 @@ def preflight_env(py: str) -> list[str]:
 
 
 def step_env(work: Path, py: str) -> dict:
-    env = dict(os.environ)
+    env = E.ordinary_env()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PRACTICE_PYTHON"] = py
     browsers = pwa1_browser.browsers_path()  # resolved before HOME moves into the temporary root
     if browsers:
         env["PLAYWRIGHT_BROWSERS_PATH"] = browsers
-    env.pop("PRACTICE_PWA1_HTTPS_CONFIG", None)  # only this process reads it
+    env.pop(E.HTTPS_CONFIG_ENV, None)  # only this process reads it (ordinary_env drops it already)
     env.pop(HTTPS_RESULT_ENV, None)  # nor does any child of this process read the handed result
     return env
 
@@ -650,7 +671,8 @@ def browser_homes() -> set[str]:
 
 def ancestors() -> set[int]:
     """This process and its parents: their command lines name --out and must not count."""
-    table = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], capture_output=True, text=True).stdout
+    table = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], capture_output=True, text=True,
+                           env=E.ordinary_env()).stdout
     parent = {}
     for line in table.splitlines():
         parts = line.split()
@@ -725,7 +747,14 @@ def write_summary(out: Path, summary: dict) -> None:
     (out / "summary.md").write_text("\n".join(lines) + "\n")
 
 
-def run(args) -> int:
+def run(args, claimed: dict | None = None) -> int:
+    # Configuration ownership: the HTTPS inputs leave the environment before any process starts
+    # (pwa1.py already did this; a direct caller gets the same). Only the https_site step and the
+    # --ref hand-over use what was claimed.
+    if claimed is None:
+        claimed = E.claim_https_environment()
+    else:
+        E.claim_https_environment()  # anything set since is dropped as well
     E.interrupt_on_signals()
     try:
         out = E.fresh_output(args.out)
@@ -733,11 +762,11 @@ def run(args) -> int:
         print(f"PWA1_ENV_BLOCKED {error}")
         return 2
     if args.ref:
-        return run_ref(args, out)
-    return run_worktree(args, out)
+        return run_ref(args, out, claimed=claimed)
+    return run_worktree(args, out, claimed=claimed)
 
 
-def run_worktree(args, out: Path, *, root: Path = ROOT) -> int:
+def run_worktree(args, out: Path, *, root: Path = ROOT, claimed: dict | None = None) -> int:
     started, clock = datetime.now(UTC).isoformat(timespec="seconds"), time.monotonic()
     py = os.environ.get("PRACTICE_PYTHON") or sys.executable
     skip = set(args.skip or [])
@@ -781,7 +810,7 @@ def run_worktree(args, out: Path, *, root: Path = ROOT) -> int:
         *((f"counterexample_{m}", (lambda m=m: step_compare(runner, root, py, m))) for m in pwa1_mutations.EXPECT),
         ("legacy_cdn_hosts", lambda: step_legacy_cdn(runner, root, [s for s in summaries if s])),
         ("https_contract", lambda: step_https_contract(runner)),
-        ("https_site", lambda: step_https_site(runner)),
+        ("https_site", lambda: step_https_site(runner, claimed or {})),
         ("devices", lambda: step_devices(runner)),
     ]
     try:
@@ -795,7 +824,12 @@ def run_worktree(args, out: Path, *, root: Path = ROOT) -> int:
                 runner.record(name, "blocked", f"not run: isolation self-check {why}, nothing was started",
                               not_run=True)
                 continue
-            action()
+            try:
+                action()
+            except (Interrupted, KeyboardInterrupt):
+                raise
+            except Exception as error:  # noqa: BLE001 - a tool error still ends in a readable summary.json
+                runner.record(name, "fail", f"tool error {type(error).__name__}: the step could not finish")
     except (Interrupted, KeyboardInterrupt) as error:
         interrupted = True
         runner.record(str(error) or "run", "blocked", "interrupted")
@@ -836,11 +870,11 @@ def run_worktree(args, out: Path, *, root: Path = ROOT) -> int:
     return code
 
 
-def run_ref(args, out: Path) -> int:
+def run_ref(args, out: Path, *, claimed: dict | None = None) -> int:
     """Check a commit with its own tooling, in a shared clone outside the checkout."""
     py = os.environ.get("PRACTICE_PYTHON") or sys.executable
     resolved = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", f"{args.ref}^{{commit}}"],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=E.ordinary_env())
     if resolved.returncode != 0:
         print(f"FAIL     ref  {args.ref!r} is not a commit here")
         print("PWA1_TEST_FAILED ref")
@@ -861,7 +895,7 @@ def run_ref(args, out: Path) -> int:
     try:
         for cmd in (["git", "clone", "--quiet", "--shared", "--no-checkout", str(ROOT), str(clone)],
                     ["git", "-C", str(clone), "checkout", "--quiet", "--detach", commit]):
-            done = subprocess.run(cmd, capture_output=True, text=True)
+            done = subprocess.run(cmd, capture_output=True, text=True, env=E.ordinary_env())
             if done.returncode != 0:
                 raise RuntimeError(last_line(done.stderr))
         (work / "home").mkdir()
@@ -875,7 +909,8 @@ def run_ref(args, out: Path) -> int:
         # The HTTPS config stays in this process: the inner check gets only the judgement, the same
         # one --worktree makes, so the two modes cannot disagree about a missing or wrong config.
         handed = work / "https-preflight.json"
-        handed.write_text(json.dumps(https_site_outcome(pwa1_https.env_config_path())))
+        config = (claimed or {}).get(E.HTTPS_CONFIG_ENV)
+        handed.write_text(json.dumps(https_site_outcome(Path(config) if config else None)))
         os.chmod(handed, 0o600)
         env[HTTPS_RESULT_ENV] = str(handed)
         print(f"commit {commit[:9]} cloned (shared, outside the checkout); running its own check", flush=True)

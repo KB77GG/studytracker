@@ -29,6 +29,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pwa1_env as E
+import pwa1_mutations
 import pwa1_qr
 
 HERE = Path(__file__).resolve().parent
@@ -347,8 +348,36 @@ def run_suite(run: E.Run, out: Path, engine: str = "chromium", only: str = "") -
     return summary
 
 
+def counterexample_verdict(name: str, summary: dict) -> tuple[int, str]:
+    """Like ``pwa1_compare.judge``: 1 and CAUGHT when every case the counterexample names failed
+    with its assertion and every other case run passed; 3 when it was missed or caught elsewhere."""
+    _only, expected = pwa1_mutations.BROWSER_EXPECT[name]
+    cases = {c["id"]: c for c in summary["cases"]}
+    first = {i: ((cases.get(i) or {}).get("detail") or "").splitlines()[:1] for i in cases}
+    missing = [i for i in expected if i not in cases]
+    passed = [i for i in expected if i in cases and cases[i]["status"] == "pass"]
+    wrong = [i for i, pattern in expected.items() if i in cases and cases[i]["status"] != "pass"
+             and not re.search(pattern, (cases[i].get("detail") or "").split("\n")[0])]
+    elsewhere = [i for i, c in cases.items() if i not in expected and c["status"] != "pass"]
+    if not summary["complete"] or missing:
+        return 3, f"PWA1_BROWSER_COUNTEREXAMPLE_INCOMPLETE {name}: not run {missing}"
+    if passed:
+        return 3, f"PWA1_BROWSER_COUNTEREXAMPLE_MISSED {name}: {passed} passed"
+    if wrong or elsewhere:
+        detail = {i: first[i] for i in wrong + elsewhere}
+        return 3, f"PWA1_BROWSER_COUNTEREXAMPLE_WRONG_REASON {name}: {json.dumps(detail, ensure_ascii=False)[:600]}"
+    caught = ", ".join(f"{i}: {first[i][0][:160] if first[i] else ''}" for i in expected)
+    return 1, f"PWA1_BROWSER_COUNTEREXAMPLE_CAUGHT {name} in {caught}"
+
+
 def standalone(args) -> int:
-    """``pwa1.py browser``: development loop on the working tree."""
+    """``pwa1.py browser``: development loop on the working tree.
+
+    With ``--mutation NAME`` (pwa1_mutations.BROWSER_EXPECT) the serving backend carries that
+    counterexample and the run must be caught as the table says (exit 1, CAUGHT); a clean run
+    exits 0. Exit 3 when a counterexample was missed or caught for another reason."""
+    mutation = getattr(args, "mutation", None)
+    only = args.only or (pwa1_mutations.BROWSER_EXPECT[mutation][0] if mutation else "")
     out = E.fresh_output(args.out)
     E.interrupt_on_signals()
     ready, why = environment_ready(args.engine)
@@ -356,24 +385,31 @@ def standalone(args) -> int:
         print(f"PWA1_BROWSER_BLOCKED {args.engine}: {why}")
         return 2
     run = E.Run(worktree=True)
+    run.serve_mutation = mutation
     try:
         run.seed()
-        summary = run_suite(run, out, args.engine, args.only)
+        summary = run_suite(run, out, args.engine, only)
     finally:
         residue = run.close()
     findings = E.scan_evidence(out, run.secrets())
-    ok = (
+    clean = (
         summary["complete"]
         and summary["exit"] == 0
-        and not summary["failed"]
         and residue["ok"]
         and not findings
         and summary["browser_home_removed"]
         and not summary["browser_leftover_processes"]
     )
+    ok = clean and not summary["failed"]
     print(json.dumps({k: summary[k] for k in ("engine", "passed", "failed", "blocked", "complete", "exit", "seconds")}))
     print(f"residue ok={residue['ok']} evidence findings={findings}")
     if not residue["ok"]:
         print("residue detail: " + json.dumps({k: v for k, v in residue.items() if k != "snapshot"}, ensure_ascii=False)[:600])
+    if mutation:
+        code, verdict = counterexample_verdict(mutation, summary)
+        if not clean:
+            code, verdict = 1, "PWA1_BROWSER_FAILED (run not clean) | " + verdict
+        print(verdict)
+        return code
     print("PWA1_BROWSER_OK" if ok else "PWA1_BROWSER_FAILED")
     return 0 if ok else 1

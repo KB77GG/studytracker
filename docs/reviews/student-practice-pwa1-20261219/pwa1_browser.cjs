@@ -1943,8 +1943,22 @@ test('S7', 'S', 'vocabulary task: owner opens it from the desk, learns a word, r
 // The mock's own pages enable a section link by script but leave aria-disabled="true" on it
 // (original markup, unchanged), which Playwright reads as disabled. The case checks what the
 // page itself uses (data-disabled, pointer-events) and then clicks the link with the mouse.
+// PWA-1.2: a student who comes back to the overview by the exit gets the page's saved scroll
+// position back two animation frames after its script runs (practice_shell.js
+// installListContext). Clicking before that let the restore move the link between Playwright's
+// scroll and its click ("Element is outside of the viewport", or a click that never navigated:
+// 3 of 28 S8 runs on the handoff commit). Wait for the page to finish loading and for frames
+// after it, as a person would see it settle. A sync, not a changed assertion.
+async function settled(page) {
+  await page.waitForLoadState('load');
+  await page.evaluate(() => new Promise(done => {
+    const timer = setTimeout(done, 2000);
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); done(); })));
+  }));
+}
 async function startSection(page, selector, section) {
   await page.waitForFunction(s => { const a = document.querySelector(s); return a && !a.hasAttribute('data-disabled') && getComputedStyle(a).pointerEvents !== 'none'; }, selector);
+  await settled(page);
   await Promise.all([page.waitForURL(url => url.pathname.endsWith('/' + section), {waitUntil: 'commit'}), page.locator(selector).click({force: true})]);
   await page.locator('#examCountdown').waitFor();
 }
@@ -2049,6 +2063,18 @@ test('S8', 'S', 'IELTS mock through its pages: proctor notice, listening answere
     // listed in DEVICE_CHECK.md.
     await awayFor(page, 3000);
     await pause(1500);
+    // PWA-1.2: a real reload in the middle of the reading section. Same session and page, each
+    // answer back in its field, the countdown still running from where it was (never reset), and
+    // no new session. The original exit-and-return below then runs unchanged.
+    const beforeReload = {path: new URL(page.url()).pathname, seconds: await clockSeconds(page)};
+    assert.ok(beforeReload.path.startsWith(session + '/') && beforeReload.path.endsWith('/reading'), 'in the reading section of this session');
+    await page.reload();
+    await field(9).waitFor();
+    assert.equal(new URL(page.url()).pathname, beforeReload.path, 'same session and section after reload');
+    for (const [n, value] of Object.entries(typed)) assert.equal(await field(+n).inputValue(), value, 'answer ' + n + ' kept after reload');
+    const reloaded = await clockSeconds(page);
+    assert.ok(reloaded > 0 && reloaded <= beforeReload.seconds, `countdown resumes after reload, not reset (${beforeReload.seconds} -> ${reloaded})`);
+    assert.equal((await db('mock_sessions', {exam: boot.exam.id})).length, before, 'no new session from the reload');
     // Leave the section by the page's own exit (Back is caught by the exam page on purpose).
     await page.locator('[data-practice-exam-exit]').click();
     await page.locator('#practiceExitDialog[open]').waitFor();
@@ -2056,7 +2082,7 @@ test('S8', 'S', 'IELTS mock through its pages: proctor notice, listening answere
     await startSection(page, '#btnStartReading', 'reading');
     for (const [n, value] of Object.entries(typed)) assert.equal(await field(+n).inputValue(), value, 'answer ' + n + ' kept after leaving');
     const third = await clockSeconds(page);
-    const timer = {first, second, third};
+    const timer = {first, second, before_reload: beforeReload.seconds, after_reload: reloaded, third};
     assert.ok(first > second, 'countdown runs');
     assert.ok(third <= second && third > 0, 'countdown resumes, not reset');
     assert.equal((await db('mock_sessions', {exam: boot.exam.id})).length, before, 'no new session from leaving');
@@ -2118,6 +2144,15 @@ async function crossCheck(task, kind, pb, pt) {
   assert.strictEqual(result.body.task_id, task.id, 'teacher view is this task');
   assert.equal(detail.body.task.status, 'completed', 'student sees it completed');
   assert.equal((await db('task', {task: task.id}))[0].status, 'done');
+  // PWA-1.2: the student's own result, field by field, against the store, the attempt rows and
+  // (in the cases) the known answers. Independent of the teacher's view below.
+  const own = detail.body.task[kind + '_test_result'];
+  assert.ok(own && typeof own === 'object', 'student view has its own ' + kind + ' result');
+  assert.strictEqual(own.correct_count, stored.correct_count, 'student correct count');
+  assert.strictEqual(own.total_count, stored.total_count, 'student total count');
+  assert.strictEqual(own.attempt_count, attempts.length, 'student attempt count');
+  assert.deepEqual(own.wrong_numbers, JSON.parse(stored.wrong_numbers_json || '[]'), 'student wrong question numbers, in order');
+  const student = {correct: own.correct_count, total: own.total_count, attempts: own.attempt_count, wrong: own.wrong_numbers};
   const score = result.body.practice_result;
   assert.strictEqual(score.correct_count, stored.correct_count, 'correct count');
   assert.strictEqual(score.total_count, stored.total_count, 'total count');
@@ -2125,7 +2160,7 @@ async function crossCheck(task, kind, pb, pt) {
   assert.strictEqual(score.attempt_overview.attempt_count, attempts.length, 'attempt count');
   const wrong = score.wrong_details.flatMap(d => labelNumbers(d.question_label));
   assert.deepEqual(wrong, JSON.parse(stored.wrong_numbers_json || '[]'), 'wrong question numbers, in order');
-  return {task: task.id, status: detail.body.task.status, correct: score.correct_count, total: score.total_count, wrong, attempts: attempts.length};
+  return {task: task.id, status: detail.body.task.status, correct: score.correct_count, total: score.total_count, wrong, attempts: attempts.length, student};
 }
 test('S9', 'S', 'published mini program and teacher read the same records the web wrote: per task id, status, score, numbers and order', async () => {
   await use('F6');
@@ -2136,6 +2171,9 @@ test('S9', 'S', 'published mini program and teacher read the same records the we
     assert.ok(!JSON.stringify(today.body).includes(user('a').name), 'B sees none of A');
     const reading = await crossCheck(boot.tasks.b.reading, 'reading', pb, pt);
     assert.equal(reading.attempts, 2, 'S3 handed in twice (explicit redo)');
+    assert.equal(reading.student.attempts, 2, 'the student also reads two hand-ins');
+    assert.deepEqual([reading.student.correct, reading.student.total, reading.student.wrong], [reading.correct, reading.total, reading.wrong],
+      'student and teacher read the same score and order');
     const other = await pb.get(`/api/miniprogram/student/tasks/${boot.tasks.a.reading.id}`);
     assert.ok(other.status >= 400, 'B cannot read A\'s task in the mini program: ' + other.status);
     return {reading};
@@ -2208,6 +2246,8 @@ test('S11', 'S', 'mini program student and teacher read exact values after the b
     assert.equal(seen.total, 10);
     assert.deepEqual(seen.wrong, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
     assert.equal(seen.attempts, 1);
+    assert.deepEqual(seen.student, {correct: 0, total: 10, attempts: 1, wrong: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]},
+      'the student reads 0/10, one hand-in, wrong 11-20 in order');
     return seen;
   } finally { await pa.close(); await pt.close(); }
 });
@@ -2244,8 +2284,10 @@ test('S12', 'S', 'listening with real answers from the desk: grouped pair and on
     assert.equal((await db('attempts', {task: task.id})).length, 1, 'refresh does not hand in again');
     const seen = await crossCheck(task, 'listening', pb, pt);
     assert.deepEqual(seen.wrong, wrongExpected, 'wrong numbers 14-20 in order, 1 never confused with 10');
+    assert.deepEqual(seen.student, {correct: right.length, total: numbers.length, attempts: 1, wrong: wrongExpected},
+      'the student reads 3/10, one hand-in, wrong 14-20 in order');
     guard(ctx);
-    return {correct: seen.correct, total: seen.total, wrong: seen.wrong};
+    return {correct: seen.correct, total: seen.total, wrong: seen.wrong, student: seen.student};
   } finally { await ctx.close(); await pb.close(); await pt.close(); }
 });
 test('S13', 'S', 'desk navigation by its own links: words, mock, review; open a review, its back button returns to the review tab, then home', async () => {
