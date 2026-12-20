@@ -1,5 +1,21 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-20 — Sage Path 学生端 UI 样板 1.0（Claude 云端会话，已授权提交推送 `0e6c27fd`，待 Codex 复核）
+
+- **基线**：`claude/pwa-1-2-fixes@a7c7c85cb1694abe76dfc997925aad37da07b1cd`（设计参照）。在云端容器的独立工作树里新建分支 `claude/pwa-2-ui-prototype`。2026-12-20 经负责人授权提交：样板提交 `0e6c27fd8045568b62c75d97f81511ed584cea71`（`ui/` 目录全部内容），其后一个纯文档提交（本文件与 WORKLOG），已推送到 `claude/pwa-2-ui-prototype`（用 `git log -2 origin/claude/pwa-2-ui-prototype` 核对）。没有合并 main，没有部署。先读同目录 [VERIFY.md](reviews/student-practice-pwa2-20261219/ui/VERIFY.md) 和 [UI_SPEC.md](reviews/student-practice-pwa2-20261219/ui/UI_SPEC.md)。
+- **范围**：只新增 `docs/reviews/student-practice-pwa2-20261219/ui/`，另外只改了本文件与 WORKLOG。产品模板、公共 CSS、业务 JS、后端、数据库、小程序、登录、权限、评分、监考、CI、部署都没有动；没有连接生产、真实账号或真实接口。不是 PWA-1.2 的返工，也没有进入 PWA-2 的产品实现。
+- **交付物**：
+  - `index.html`：单文件离线样板，约 172 KB，CSP 禁止一切网络、Worker 与外部资源；不读写浏览器存储。
+  - 页面：侧栏（展开 / 收起 / 窄栏覆盖层 / 手机抽屉，题库文字跳转、箭头只展开，最近 2 条，底部继续练习卡、设置、账号）、首页、题库（Test 1–4 胶囊、搜索清空恢复）、阅读专注（13 题，甲已答 1–8，从第 9 题续答）、精听（模拟时间轴）、复盘（证据定位）、词汇（开关）、模考（只演示专注状态）、设置（减少动态预览）。
+  - 两位虚构学生：甲有阅读草稿，乙没有；可一键重置。
+  - `UI_SPEC.md`（控件规范与参考取舍）、`VERIFY.md`（验收报告）、`tests/ui_test.cjs`（可重跑）、`tests/results.json`、`screenshots/`（HD）、`keyframes/`（胶囊 0 / 40 / 100 / 200 ms）。
+- **验证**（2026-12-20 03:24 UTC，`node docs/reviews/student-practice-pwa2-20261219/ui/tests/ui_test.cjs`）：
+  - Chromium 158 **23 PASS / 0 FAIL**；WebKit BLOCKED（本机未安装）。
+  - 覆盖：进度 8 → 9 → 改答不重复 → 清除回 8、再进入定位第 10 题、返回恢复试卷 / 搜索词 / 滚动 / 焦点、甲乙隔离与重置、六种任务状态、侧栏四态、胶囊 25ms 连点与中途改向、中文输入法组合（CDP）、触摸（hasTouch + CDP 触摸）、键盘、200% 缩放（视口减半模拟）、减少动态、旋转、6 个指定视口加 844×390 横屏、离线隔离。
+- **参考帖**：x.com 与 dinggao.design 在本环境不可达，依据任务书描述设计，未复制参考产品（见 UI_SPEC §7）。
+- **已知限制**：容器无 Georgia / 苹方，截图字形与 Mac 不同；触摸、输入法、缩放为模拟；Safari / 真机 / 读屏未测。
+- **下一步**：交 Codex 在 Mac 上用 Safari 与 Chrome 复核，并重跑 `node docs/reviews/student-practice-pwa2-20261219/ui/tests/ui_test.cjs`（装有 Playwright WebKit 时会自动补 WebKit 冒烟）。不合并 main，不部署，不上传小程序。
+
 ## 2026-12-19 — PWA-1.2 验收工具补修（Claude 云端会话，已授权提交推送 `891526e8`，提交后正式复跑通过，待 Codex Mac 验收）
 
 - **基线**：Codex 交接分支 `codex/pwa-1-2-handoff-20261219@00ab4dea`（完整 SHA 已核对；父 `eb746972`，其父 `17f419af`）。新建分支 `claude/pwa-1-2-fixes`，2026-12-20 经负责人授权提交：修复提交 `891526e81596c51ca96dbfffed89a1d3d8e272dc`（工具、正式回归与报告），其后一个纯文档提交（本文件与 WORKLOG），已推送到 `claude/pwa-1-2-fixes`。没有合并 main，没有部署。先读 [PWA-1.2 报告](reviews/student-practice-pwa1-20261219/PWA_1_2_REPORT.md)。

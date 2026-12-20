@@ -1,5 +1,14 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-20 — Sage Path 学生端 UI 样板 1.0（Claude，已授权提交推送 `0e6c27fd`）
+
+以 `a7c7c85c` 为设计参照，在云端容器的独立工作树与本地分支 `claude/pwa-2-ui-prototype` 上，只新增了 `docs/reviews/student-practice-pwa2-20261219/ui/`：
+- 单文件离线交互样板 `index.html`；
+- `UI_SPEC.md`、`VERIFY.md`；
+- 可重跑的测试 `tests/ui_test.cjs`、HD 截图和胶囊关键帧。
+
+Chromium 23 项全过，WebKit 本机没有（BLOCKED）。产品代码未动，没有连接任何真实环境。经授权提交为 `0e6c27fd`（另有一个交接文档提交），推送到 `claude/pwa-2-ui-prototype`；没有合并、部署或发布。待 Codex 复核。
+
 ## 2026-12-20 — PWA-1.2 提交后正式复跑（Claude）
 
 在仓库外干净副本检出 `891526e8`，严格串行（UTC 00:05–00:43）：
