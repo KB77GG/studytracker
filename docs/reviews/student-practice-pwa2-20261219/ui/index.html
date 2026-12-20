@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; worker-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>Sage Path 样板</title>
+<!--
+  Sage Path · Student Practice UI Prototype 1.0
+  Independent design sample. Synthetic data only, held in page memory.
+  No network requests, no storage, no Service Worker. Open by double-click.
+  Icons: Lucide (ISC License, https://lucide.dev) — copied from the repo's static/vendor/lucide/desk.svg.
+  Spec: UI_SPEC.md · Verification: VERIFY.md
+-->
+<style>
+/* ==========================================================================
+   Sage Path · UI Prototype 1.0 (student practice) — synthetic, offline only.
+   Tokens first; every component below reads them. See UI_SPEC.md.
+   ========================================================================== */
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --teal:#006E67;--teal-strong:#00554F;--teal-mid:#2A8C84;--mint:#E2F4EF;--mint-deep:#CDEAE2;--mint-soft:#F1F9F6;
+  --paper:#FFFEFA;--panel:#FFFFFF;--rail-bg:#FBFAF5;--track:#F2F3EE;--sand:#F5F1E8;
+  --ink:#152137;--ink-2:#3B4658;--muted:#5D6878;--subtle:#8C95A2;--line:#E4E5DF;--line-strong:#CBD1CF;
+  --wrong:#B3262D;--wrong-soft:#FFF1F1;--wrong-line:#F6CFD1;--warn:#93570A;--warn-soft:#FFF4E0;--evidence:#FFEB99;
+  --focus:#1F8A82;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","WenQuanYi Zen Hei",sans-serif;
+  --serif:Georgia,"Times New Roman",serif;
+  --r-sm:8px;--r:10px;--r-lg:14px;--r-pill:999px;
+  --rail-open:248px;--rail-closed:72px;--rail:var(--rail-open);
+  --ctl:40px;--row:48px;--gutter:40px;
+  /* motion */
+  --d-press:100ms;--d-slide:200ms;--d-switch:160ms;--d-fade:140ms;--d-drawer:220ms;
+  --e-out:cubic-bezier(.22,.8,.24,1);--e-std:cubic-bezier(.4,0,.2,1);
+  --press-scale:.97;--thumb-scale:1.15;
+  color-scheme:light;
+}
+html{font-size:16px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (min-width:1500px) and (min-height:900px){html{font-size:17px}:root{--rail-open:264px}}
+@media (max-width:1366px){:root{--rail-open:232px;--gutter:32px}}
+@media (pointer:coarse){:root{--ctl:44px;--row:52px}}
+body{margin:0;height:100dvh;overflow:hidden;background:var(--paper);color:var(--ink);font:400 1rem/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+[hidden]{display:none!important}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.ic{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+.skip{position:fixed;left:12px;top:-60px;z-index:200;background:var(--teal);color:#fff;padding:10px 14px;border-radius:var(--r)}
+.skip:focus{top:12px}
+
+/* ---------- motion switches (preview toggle + system) ---------- */
+:root[data-motion="reduced"] *,:root[data-motion="reduced"] *::before,:root[data-motion="reduced"] *::after{
+  transition-duration:0s!important;animation-duration:0s!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+:root[data-quiet] *,:root[data-quiet] *::before,:root[data-quiet] *::after{transition-duration:0s!important;animation:none!important}
+
+/* ---------- press feedback (shared) ---------- */
+.press{transition:transform var(--d-press) var(--e-out),background-color var(--d-fade) var(--e-std),color var(--d-fade) var(--e-std),border-color var(--d-fade) var(--e-std),box-shadow var(--d-fade) var(--e-std)}
+.press:active:not(:disabled):not([aria-disabled="true"]){transform:scale(var(--press-scale))}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:var(--ctl);padding:0 1.05em;border-radius:var(--r);border:1px solid var(--line-strong);background:var(--panel);font-weight:600;font-size:.94rem;white-space:nowrap;color:var(--ink)}
+.btn:hover{border-color:var(--teal);color:var(--teal)}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.primary:hover{background:var(--teal-strong);border-color:var(--teal-strong);color:#fff}
+.btn.quiet{border-color:transparent;background:none;color:var(--teal);padding:0 .6em}
+.btn.quiet:hover{background:var(--mint-soft)}
+.btn.sm{min-height:32px;font-size:.86rem;padding:0 .8em;border-radius:var(--r-sm)}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.icon-btn{display:inline-grid;place-items:center;width:var(--ctl);height:var(--ctl);border-radius:var(--r);color:var(--ink-2)}
+.icon-btn:hover{background:var(--mint-soft);color:var(--teal)}
+
+/* ==========================================================================
+   App shell
+   ========================================================================== */
+.app{display:grid;grid-template-columns:auto minmax(0,1fr);height:100dvh}
+.rail{position:relative;z-index:30;width:var(--rail);height:100dvh;display:flex;flex-direction:column;background:var(--rail-bg);border-right:1px solid var(--line);overflow:hidden;transition:width var(--d-slide) var(--e-out)}
+.view{height:100dvh;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;outline:none}
+:root[data-rail="closed"]{--rail:var(--rail-closed)}
+.rail-top{display:flex;align-items:center;justify-content:space-between;height:76px;padding:0 12px 0 20px;flex:none}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;font-weight:700;font-size:1.06rem;color:var(--ink);border-radius:var(--r);padding:4px}
+.brand img{width:32px;height:28px;object-fit:contain;flex:none}
+.rail-toggle{flex:none}
+.rail-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:4px 12px 8px;scrollbar-width:thin}
+.rail-label{font-size:.74rem;font-weight:600;color:var(--subtle);letter-spacing:.06em;padding:18px 12px 8px;white-space:nowrap}
+.nav-item{position:relative;display:flex;align-items:center;min-height:var(--row);border-radius:var(--r);color:var(--ink-2);font-weight:500}
+.nav-item>a{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:var(--row);padding:0 12px;border-radius:var(--r)}
+.nav-item .ic{width:20px;height:20px}
+.nav-item .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity var(--d-fade) var(--e-std)}
+.nav-item:hover{background:#F0F3EE;color:var(--ink)}
+.nav-item.on{background:var(--mint);color:var(--teal);font-weight:650}
+.nav-item.on .ic{stroke-width:2}
+.tree-toggle{flex:none;display:grid;place-items:center;width:32px;height:32px;margin-right:6px;border-radius:var(--r-sm);color:var(--muted)}
+.tree-toggle:hover{background:rgba(0,110,103,.09);color:var(--teal)}
+.tree-toggle .ic{width:16px;height:16px;transition:transform var(--d-slide) var(--e-out)}
+.tree-toggle[aria-expanded="true"] .ic{transform:rotate(180deg)}
+.tree{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--d-slide) var(--e-out)}
+.tree.open{grid-template-rows:1fr}
+.tree>ul{overflow:hidden;min-height:0;position:relative;margin-left:22px;padding-left:0}
+.tree>ul::before{content:"";position:absolute;left:0;top:2px;bottom:20px;width:1px;background:var(--line-strong)}
+.tree li{position:relative;padding-left:18px}
+.tree li::before{content:"";position:absolute;left:0;top:0;height:50%;width:12px;border-left:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong);border-bottom-left-radius:8px;opacity:0}
+.tree li:last-child::before{opacity:1;background:var(--rail-bg)}
+.tree li::after{content:"";position:absolute;left:0;top:50%;width:12px;height:1px;background:var(--line-strong)}
+.tree li:last-child::after{display:none}
+.tree a{display:flex;align-items:center;justify-content:space-between;min-height:36px;padding:0 10px;border-radius:var(--r-sm);font-size:.92rem;color:var(--muted);white-space:nowrap}
+.tree a:hover{background:#F0F3EE;color:var(--ink)}
+.tree a.on{color:var(--teal);background:var(--mint);font-weight:600}
+.tree a small{font-size:.74rem;color:var(--subtle);font-weight:500}
+.recent a{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 12px;align-items:center;padding:8px 12px;border-radius:var(--r);color:var(--ink-2)}
+.recent a:hover{background:#F0F3EE}
+.recent .ic{width:18px;height:18px;color:var(--muted);grid-row:span 2}
+.recent b{font-weight:550;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent small{font-size:.76rem;color:var(--subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent .empty{font-size:.84rem;color:var(--subtle);padding:4px 12px}
+.rail-foot{flex:none;padding:10px 12px 14px;border-top:1px solid var(--line);display:grid;gap:4px}
+.progress-card{display:block;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px 14px;margin-bottom:6px}
+.progress-card .pc-k{display:flex;justify-content:space-between;align-items:center;font-size:.74rem;color:var(--subtle);font-weight:600;letter-spacing:.04em}
+.progress-card .pc-t{margin:4px 0 10px;font-weight:600;font-size:.88rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.progress-card .pc-t em{font-family:var(--serif);font-style:normal}
+.bar{height:6px;border-radius:6px;background:#E3EDE9;overflow:hidden}
+.bar>i{display:block;height:100%;width:var(--p,0%);background:var(--teal);border-radius:inherit;transition:width var(--d-slide) var(--e-out)}
+.progress-card .pc-m{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:.82rem;color:var(--muted)}
+.progress-card .pc-empty{font-size:.84rem;color:var(--muted);margin:4px 0 10px}
+.ring{display:none;place-items:center;width:40px;height:40px;margin:0 auto 6px;border-radius:50%;background:conic-gradient(var(--teal) var(--deg,0deg),#DDE9E5 0);position:relative;font-size:.72rem;font-weight:700;color:var(--teal)}
+.ring::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--rail-bg)}
+.ring span{position:relative}
+.foot-link{display:flex;align-items:center;gap:14px;min-height:44px;padding:0 12px;border-radius:var(--r);color:var(--ink-2);font-weight:500;width:100%;text-align:left}
+.foot-link:hover{background:#F0F3EE}
+.foot-link.on{background:var(--mint);color:var(--teal)}
+.foot-link .ic{width:20px;height:20px}
+.avatar{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--mint-deep);color:var(--teal);font-weight:700;font-size:.9rem;flex:none;margin-left:-6px}
+.foot-link .who{flex:1;min-width:0;display:grid;line-height:1.25}
+.foot-link .who b{font-weight:600;font-size:.92rem}
+.foot-link .who small{font-size:.74rem;color:var(--subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu{position:absolute;left:12px;right:12px;bottom:66px;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(21,33,55,.12),0 2px 6px rgba(21,33,55,.06);padding:6px;transform-origin:50% 100%;animation:menu-in var(--d-fade) var(--e-out)}
+@keyframes menu-in{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:none}}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border-radius:var(--r-sm);text-align:left;font-size:.92rem}
+.menu button:hover{background:var(--mint-soft)}
+.menu button[aria-checked="true"]{color:var(--teal);font-weight:600}
+.menu button .ic{width:16px;height:16px;margin-left:auto}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+.menu .note{font-size:.74rem;color:var(--subtle);padding:4px 10px 6px}
+
+/* closed rail: icons stay put, labels fade, compact progress ring */
+:root[data-rail="closed"] .rail .lbl,:root[data-rail="closed"] .rail .rail-label,:root[data-rail="closed"] .rail .recent,
+:root[data-rail="closed"] .rail .tree,:root[data-rail="closed"] .rail .tree-toggle,:root[data-rail="closed"] .brand span,
+:root[data-rail="closed"] .rail .who,:root[data-rail="closed"] .progress-card{display:none}
+:root[data-rail="closed"] .rail-top{padding:0 0 0 0;flex-direction:column;justify-content:center;gap:6px;height:112px}
+:root[data-rail="closed"] .rail .ring{display:grid}
+:root[data-rail="closed"] .nav-item>a,:root[data-rail="closed"] .foot-link{justify-content:center;padding:0;gap:0}
+:root[data-rail="closed"] .avatar{margin:0}
+:root[data-rail="closed"] .rail-body,:root[data-rail="closed"] .rail-foot{padding-inline:12px}
+:root[data-rail="closed"] .menu{left:8px;right:auto;width:220px}
+.tip{position:fixed;z-index:120;pointer-events:none;background:var(--ink);color:#fff;font-size:.8rem;padding:5px 9px;border-radius:6px;white-space:nowrap;opacity:0;transform:translateX(-2px);transition:opacity var(--d-fade),transform var(--d-fade) var(--e-out)}
+.tip.show{opacity:1;transform:none}
+
+/* short windows: tighten the rail so recent items stay visible; fade hints at more */
+@media (max-height:940px){
+  :root{--row:42px}
+  .rail-top{height:64px}
+  .rail-label{padding:12px 12px 6px}
+  .tree a{min-height:32px}
+  .recent a{padding:6px 12px}
+  .progress-card{padding:10px 12px 12px}
+  .progress-card .pc-t{-webkit-line-clamp:1;margin:2px 0 8px}
+  .progress-card .pc-m{margin-top:8px}
+  .foot-link{min-height:40px}
+}
+@media (max-height:820px) and (min-width:761px){
+  :is(:root[data-rail="open"],:root[data-rail-user="open"]) .rail-foot{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  :is(:root[data-rail="open"],:root[data-rail-user="open"]) .rail-foot .progress-card{grid-column:1/-1}
+  :is(:root[data-rail="open"],:root[data-rail-user="open"]) .rail-foot .foot-link[data-route="settings"]{grid-column:2;grid-row:2;width:40px;justify-content:center;padding:0}
+  :is(:root[data-rail="open"],:root[data-rail-user="open"]) .rail-foot .foot-link[data-route="settings"] .lbl{display:none}
+  :is(:root[data-rail="open"],:root[data-rail-user="open"]) .rail-foot #who{grid-column:1;grid-row:2}
+}
+@media (max-height:760px) and (min-width:761px){
+  :root{--row:38px}
+  .rail-top{height:56px}
+  .rail-label{padding:10px 12px 4px}
+  .tree a{min-height:30px}
+  .recent a{grid-template-columns:20px minmax(0,1fr);padding:5px 12px}
+  .recent small{display:none}
+  .recent .ic{grid-row:auto}
+}
+.rail-body.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent)}
+
+/* mobile app bar + drawer */
+.appbar{display:none}
+.scrim{display:none}
+
+/* ==========================================================================
+   Pages (daily layout)
+   ========================================================================== */
+.page{max-width:1240px;margin:0 auto;padding:0 var(--gutter) 56px}
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:108px;padding-top:8px}
+.page-head h1{font-size:1.75rem;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.page-head .sub{color:var(--muted);font-size:.92rem;margin-top:4px}
+.date{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:500;font-size:.94rem;white-space:nowrap}
+.section-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px}
+.section-h h2{font-size:1.12rem;font-weight:700}
+.section-h a,.section-h button.link{color:var(--teal);font-weight:600;font-size:.88rem;display:inline-flex;align-items:center;gap:4px;border-radius:6px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg)}
+.fade-in{animation:fade-in var(--d-fade) var(--e-std)}
+@keyframes fade-in{from{opacity:.55}to{opacity:1}}
+
+/* home: continue */
+.continue{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center;padding:32px 36px;border-radius:18px;background:var(--mint-soft);border:1px solid #D9EEE7}
+.continue .kicker{display:flex;align-items:center;gap:8px;color:var(--teal);font-weight:650;font-size:.9rem}
+.continue h2{font:700 2.05rem/1.18 var(--serif);letter-spacing:-.01em;margin:10px 0 6px;overflow-wrap:anywhere}
+.continue .meta{color:var(--muted);font-size:.94rem}
+.continue .meter{display:flex;align-items:center;gap:14px;margin:18px 0 22px;max-width:460px;color:var(--muted);font-size:.9rem;white-space:nowrap}
+.continue .meter .bar{flex:1;height:8px;background:#D3E8E1}
+.continue .actions{display:flex;gap:10px;flex-wrap:wrap}
+.continue .btn.primary{min-height:46px;padding:0 1.3em;font-size:1rem}
+.qmap{display:grid;grid-template-columns:repeat(5,30px);gap:8px;padding:18px;border-radius:var(--r-lg);background:var(--panel);border:1px solid #DCEDE7}
+.qmap span{display:grid;place-items:center;height:30px;border-radius:7px;border:1px solid var(--line-strong);font-size:.78rem;font-weight:600;color:var(--muted);background:var(--panel)}
+.qmap span.done{background:var(--mint);border-color:transparent;color:var(--teal)}
+.qmap span.next{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal);color:var(--teal)}
+.qmap figcaption{grid-column:1/-1;font-size:.74rem;color:var(--subtle);text-align:center;margin-top:2px}
+.continue.empty{grid-template-columns:1fr}
+.continue.empty h2{font-family:var(--sans);font-size:1.5rem}
+.home-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px;margin-top:28px}
+.home-grid>section{padding:4px 24px 12px}
+.task{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:62px;border-top:1px solid var(--line);padding:8px 0;color:var(--ink)}
+.task i{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--mint);color:var(--teal)}
+.task i .ic{width:18px;height:18px}
+.task .tt{min-width:0}
+.task .tt b{display:block;font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task .tt small{display:block;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task:not([aria-disabled]):hover b{color:var(--teal)}
+.badge{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 10px;border-radius:var(--r-pill);font-size:.78rem;font-weight:600;white-space:nowrap;background:#EEF0EC;color:var(--ink-2)}
+.badge .ic{width:14px;height:14px}
+.badge.active{background:var(--mint);color:var(--teal)}
+.badge.done{background:none;color:var(--teal);padding:0}
+.badge.locked{background:#EEF0EC;color:var(--muted)}
+.badge.missing{background:var(--warn-soft);color:var(--warn)}
+.badge.expired{background:#F1F1EF;color:var(--subtle);}
+.task[aria-disabled="true"]{cursor:default}
+.task[aria-disabled="true"] i{background:#F0F1ED;color:var(--subtle)}
+.task[aria-disabled="true"] .tt b{color:var(--ink-2)}
+.empty-state{display:grid;justify-items:start;gap:6px;border-top:1px solid var(--line);padding:22px 0 18px;color:var(--muted);font-size:.92rem}
+.empty-state b{color:var(--ink);font-size:1rem}
+.review-row{display:flex;align-items:center;gap:14px;min-height:62px;border-top:1px solid var(--line);color:var(--ink)}
+.review-row .ic{color:var(--teal)}
+.review-row span{margin-left:auto;color:var(--muted);font-size:.9rem}
+.review-row:hover b{color:var(--teal)}
+
+/* library */
+.search{position:relative;display:flex;align-items:center;gap:8px;height:42px;width:min(360px,100%);padding:0 6px 0 12px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel);transition:border-color var(--d-switch) var(--e-std),box-shadow var(--d-switch) var(--e-std)}
+.search>.ic{color:var(--subtle);width:18px;height:18px;transition:color var(--d-switch) var(--e-std),transform var(--d-switch) var(--e-out)}
+.search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;font-size:.94rem}
+.search input::placeholder{color:var(--subtle)}
+.search input::-webkit-search-cancel-button{display:none}
+.search:hover{border-color:#B9C3C1}
+.search:focus-within{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,110,103,.13)}
+.search:focus-within>.ic{color:var(--teal);transform:scale(1.06)}
+.search kbd{font:600 .72rem/1 var(--sans);color:var(--subtle);border:1px solid var(--line);border-radius:5px;padding:4px 6px;transition:opacity var(--d-fade)}
+.search:focus-within kbd,.search.has-value kbd{opacity:0;width:0;padding:0;border:0;overflow:hidden}
+.search .clear{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--muted);opacity:0;transform:scale(.7);pointer-events:none;transition:opacity var(--d-press) var(--e-std),transform var(--d-press) var(--e-out),background-color var(--d-fade)}
+.search.has-value .clear{opacity:1;transform:none;pointer-events:auto}
+.search .clear:hover{background:var(--track);color:var(--ink)}
+.search .clear .ic{width:15px;height:15px}
+.subjects{position:relative;display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.subjects a{position:relative;display:grid;place-items:center;min-height:52px;padding:0 14px;font-size:1.04rem;font-weight:600;color:var(--muted);border-radius:var(--r) var(--r) 0 0}
+.subjects a:hover{color:var(--ink)}
+.subjects a.on{color:var(--teal)}
+.subjects .ink{position:absolute;bottom:-1px;left:0;height:3px;border-radius:3px 3px 0 0;background:var(--teal);width:var(--w,0);transform:translateX(var(--x,0));transition:transform var(--d-slide) var(--e-out),width var(--d-slide) var(--e-out)}
+.lib{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:520px;overflow:hidden}
+.shelf{border-right:1px solid var(--line);padding:18px 10px;background:#FDFDFB}
+.shelf h3{font-size:.78rem;font-weight:600;letter-spacing:.05em;color:var(--subtle);padding:0 10px 10px}
+.shelf button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border-radius:var(--r);font-weight:500;color:var(--ink-2);text-align:left}
+.shelf button:hover{background:#F0F3EE}
+.shelf button.on{background:var(--mint);color:var(--teal);font-weight:650}
+.shelf button .ic{width:18px;height:18px}
+.shelf button small{margin-left:auto;font-size:.74rem;color:var(--subtle);font-weight:500}
+.shelf .more{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:2px}
+.shelf .more span{font-size:.84rem;color:var(--muted);padding:6px 10px}
+.list{padding:18px 28px 24px;min-width:0}
+.list-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.list-head h2{font-size:1.3rem;font-weight:700;display:flex;align-items:baseline;gap:10px}
+.list-head h2 small{font-size:.82rem;font-weight:500;color:var(--muted)}
+.list-head .tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.unit{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:24px;min-height:104px;border-bottom:1px solid var(--line);padding:14px 0}
+.unit .u-k{font-size:.8rem;color:var(--muted);font-weight:550}
+.unit h3{font:700 1.2rem/1.3 var(--serif);margin:3px 0 4px;overflow-wrap:anywhere}
+.unit .u-m{font-size:.8rem;color:var(--subtle)}
+.unit .u-s{font-size:.9rem;color:var(--muted);white-space:nowrap;text-align:right}
+.unit .u-s.active{color:var(--teal);font-weight:600}
+.unit .btn{min-width:86px}
+.unit.flash{animation:flash 900ms var(--e-std)}
+@keyframes flash{0%,40%{background:var(--mint-soft)}100%{background:transparent}}
+.search-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.86rem;color:var(--muted);padding:12px 0 2px}
+.search-note b{color:var(--ink)}
+.no-result{padding:42px 0;text-align:center;color:var(--muted)}
+
+/* segmented capsule (shared) */
+.seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(64px,1fr);padding:3px;border-radius:var(--r-pill);background:var(--track);border:1px solid var(--line);isolation:isolate;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.seg-pill{position:absolute;z-index:-1;top:3px;bottom:3px;left:0;width:var(--pw,0px);transform:translateX(var(--px,0px));border-radius:var(--r-pill);background:var(--mint);box-shadow:inset 0 0 0 1px var(--mint-deep),0 1px 2px rgba(21,33,55,.06);transition:transform var(--d-slide) var(--e-out),width var(--d-slide) var(--e-out),opacity var(--d-fade)}
+.seg-pill.no-anim{transition:none}
+.seg button{position:relative;min-height:34px;padding:0 16px;border-radius:var(--r-pill);font-size:.9rem;font-weight:600;color:var(--muted);white-space:nowrap;transition:color var(--d-switch) var(--e-std),transform var(--d-press) var(--e-out)}
+.seg button::before{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(21,33,55,.05);opacity:0;transition:opacity var(--d-fade)}
+.seg button:hover:not([aria-checked="true"])::before{opacity:1}
+.seg button:active{transform:scale(.96)}
+.seg button[aria-checked="true"]{color:var(--teal)}
+.seg button:focus-visible{outline-offset:-2px;border-radius:var(--r-pill)}
+.seg.lg button{min-height:38px;padding:0 20px;font-size:.94rem}
+.seg.dim .seg-pill{opacity:.35}
+.seg.dim button[aria-checked="true"]{color:var(--muted)}
+@media (pointer:coarse){.seg button{min-height:40px}}
+
+/* switch */
+.switch{display:inline-flex;align-items:center;gap:12px;cursor:pointer;min-height:40px;border-radius:var(--r-sm)}
+.switch .track{position:relative;width:40px;height:24px;border-radius:12px;background:#C9D0CF;flex:none;transition:background-color var(--d-switch) var(--e-std)}
+.switch .knob{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(21,33,55,.25);transition:transform var(--d-switch) var(--e-out),width var(--d-press) var(--e-out)}
+.switch[aria-checked="true"] .track{background:var(--teal)}
+.switch[aria-checked="true"] .knob{transform:translateX(16px)}
+.switch:active .knob{width:24px}
+.switch[aria-checked="true"]:active .knob{transform:translateX(12px)}
+.switch .sw-l{font-size:.92rem;font-weight:500}
+
+/* slider */
+.slider{position:relative;flex:1;min-width:120px;height:44px;touch-action:none;cursor:pointer;outline:none}
+.slider .s-track{position:absolute;left:0;right:0;top:50%;height:28px;transform:translateY(-50%);border-radius:6px;overflow:hidden}
+.slider .s-wave{position:absolute;inset:0;display:flex;align-items:center;gap:2px}
+.slider .s-wave i{flex:1;background:#C8D6D3;border-radius:2px;min-height:3px}
+.slider .s-fill{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--v,0%)) 0 0);display:flex;align-items:center;gap:2px}
+.slider .s-fill i{flex:1;background:var(--teal);border-radius:2px;min-height:3px}
+.slider .s-thumb{position:absolute;top:50%;left:var(--v,0%);width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff;border:2px solid var(--teal);box-shadow:0 1px 3px rgba(21,33,55,.2);transition:transform var(--d-press) var(--e-out),box-shadow var(--d-fade)}
+.slider:hover .s-thumb{box-shadow:0 0 0 6px rgba(0,110,103,.10),0 1px 3px rgba(21,33,55,.2)}
+.slider.dragging .s-thumb{transform:scale(var(--thumb-scale));box-shadow:0 0 0 8px rgba(0,110,103,.14),0 2px 6px rgba(21,33,55,.22)}
+.slider:focus-visible .s-thumb{outline:2px solid var(--focus);outline-offset:3px}
+.slider .s-ghost{position:absolute;top:50%;left:var(--g,0%);width:2px;height:30px;margin:-15px 0 0 -1px;background:var(--ink);opacity:0;border-radius:2px;transition:opacity var(--d-fade)}
+.slider.hovering .s-ghost{opacity:.35}
+.slider .s-tip{position:absolute;bottom:calc(100% + 6px);left:var(--g,0%);transform:translateX(-50%) translateY(3px);background:var(--ink);color:#fff;font-size:.78rem;font-weight:600;padding:5px 8px;border-radius:7px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity var(--d-fade),transform var(--d-fade) var(--e-out)}
+.slider .s-tip small{font-weight:500;opacity:.8;margin-left:6px}
+.slider.hovering .s-tip,.slider.dragging .s-tip{opacity:1;transform:translateX(-50%)}
+.slider.dragging .s-tip{left:var(--v,0%)}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:28px;z-index:150;transform:translate(-50%,8px);opacity:0;background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;box-shadow:0 8px 24px rgba(21,33,55,.18);transition:opacity var(--d-fade),transform var(--d-fade) var(--e-out);pointer-events:none;max-width:min(92vw,520px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+:root[data-quiet] .toast{display:none}
+
+/* dialog */
+dialog.dlg{border:1px solid var(--line);border-radius:16px;padding:28px 28px 22px;background:var(--paper);color:var(--ink);max-width:min(92vw,440px);box-shadow:0 20px 50px rgba(21,33,55,.18)}
+dialog.dlg::backdrop{background:rgba(232,240,238,.82)}
+dialog.dlg h2{font-size:1.2rem;margin-bottom:8px}
+dialog.dlg p{color:var(--muted);font-size:.92rem;margin-bottom:16px}
+dialog.dlg .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+dialog.dlg .chips button{width:38px;height:38px;border-radius:9px;border:1px solid var(--line-strong);font-weight:600}
+dialog.dlg .row{display:flex;gap:10px;justify-content:flex-end}
+
+/* ==========================================================================
+   Focus layout (reading, mock)
+   ========================================================================== */
+:root[data-shell="focus"] .app{grid-template-columns:minmax(0,1fr)}
+:root[data-shell="focus"] .rail,:root[data-shell="focus"] .appbar{display:none!important}
+.focus{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--paper)}
+.focus>.f-top{grid-row:1}.focus>.f-switch{grid-row:2}.focus>.panes{grid-row:3}.focus>.f-bottom{grid-row:4}
+.f-top{display:flex;align-items:center;gap:16px;height:68px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--paper)}
+.f-top .back{display:flex;align-items:center;gap:10px;padding-right:16px;border-right:1px solid var(--line);height:36px}
+.f-top .back img{width:30px;height:26px;object-fit:contain}
+.f-top h1{flex:1;min-width:0;font-size:1.06rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-top h1 small{font-weight:500;color:var(--muted);margin-left:10px;font-size:.88rem}
+.f-top .timer{display:flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:550;font-size:.92rem;white-space:nowrap}
+.f-top .tools{display:flex;align-items:center;gap:6px}
+.f-top .save{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.f-switch{display:none;justify-content:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0}
+.pane{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;position:relative}
+.pane+.pane{border-left:1px solid var(--line)}
+.passage{padding:36px 44px 72px 48px;font-size:calc(1rem * var(--fs,1))}
+.passage .kick{font-weight:700;font-size:.82rem;letter-spacing:.08em;color:var(--teal)}
+.passage .kick::after{content:"";display:block;width:56px;height:3px;background:var(--teal);margin:10px 0 18px;border-radius:2px}
+.passage h2{font:700 2rem/1.18 var(--serif);letter-spacing:-.01em;margin-bottom:22px}
+.passage .p{position:relative;padding-left:2.3em;margin-bottom:1.2em;font:1.12em/1.68 var(--serif);color:var(--ink)}
+.passage .p b.lab{position:absolute;left:0;top:.18em;display:grid;place-items:center;width:1.6em;height:1.55em;border-radius:.4em;background:var(--sand);font:600 .78em/1 var(--sans);color:var(--ink-2)}
+.qs{padding:30px 32px 72px;font-size:calc(1rem * var(--fs,1))}
+.qgroup{margin-bottom:30px}
+.qgroup .qh{font-weight:700;font-size:1.04rem;margin-bottom:4px}
+.qgroup .qd{color:var(--muted);font-size:.9rem;margin-bottom:14px;line-height:1.55}
+.qgroup .qd b{color:var(--ink)}
+.q{position:relative;border:1px solid var(--line);border-radius:12px;padding:14px 16px 14px 56px;margin-bottom:10px;background:var(--panel);transition:background-color var(--d-fade) var(--e-std),border-color var(--d-fade) var(--e-std)}
+.q.current{background:var(--mint-soft);border-color:#BFE2D8}
+.q .no{position:absolute;left:14px;top:13px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#F0F1ED;font-weight:700;font-size:.84rem;color:var(--ink-2);transition:background-color var(--d-fade),color var(--d-fade)}
+.q.answered .no{background:var(--mint);color:var(--teal)}
+.q.current .no{background:var(--teal);color:#fff}
+.q .qt{font-weight:550;line-height:1.5;margin-bottom:10px}
+.q .qt em{font-family:var(--serif);font-style:normal}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts.col{flex-direction:column;align-items:stretch}
+.opt{position:relative;display:flex;align-items:center;gap:10px;min-height:38px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:var(--r);cursor:pointer;font-size:.92rem;background:var(--panel);transition:border-color var(--d-fade),background-color var(--d-fade),transform var(--d-press) var(--e-out)}
+.opt:active{transform:scale(.985)}
+.opt input{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border:1.5px solid #9AA5A9;border-radius:50%;display:grid;place-items:center;flex:none;transition:border-color var(--d-fade)}
+.opt input::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--teal);transform:scale(0);transition:transform var(--d-switch) var(--e-out)}
+.opt input:checked{border-color:var(--teal)}
+.opt input:checked::after{transform:scale(1)}
+.opt:has(input:checked){border-color:var(--teal);background:var(--mint-soft)}
+.opt:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.opt b{font-weight:700;width:1.1em}
+.blank{display:flex;align-items:center;gap:10px}
+.blank input{width:min(260px,100%);height:40px;border:1px solid #B7C0C4;border-radius:var(--r);padding:0 12px;background:#fff;font:1rem var(--serif);transition:border-color var(--d-fade),box-shadow var(--d-fade)}
+.blank input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,110,103,.13)}
+.q .clear-a{position:absolute;right:10px;top:10px;font-size:.78rem;color:var(--muted);padding:4px 8px;border-radius:6px}
+.q .clear-a:hover{background:var(--track);color:var(--ink)}
+.f-bottom{display:flex;align-items:center;gap:14px;height:76px;padding:0 20px;border-top:1px solid var(--line);background:var(--paper)}
+.f-bottom .count{font-weight:600;font-size:.94rem;white-space:nowrap;min-width:6.6em}
+.f-bottom .count b{color:var(--teal)}
+.chips{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;padding:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--line-strong);background:var(--panel);font-weight:650;font-size:.9rem;display:grid;place-items:center;transition:background-color var(--d-fade),border-color var(--d-fade),box-shadow var(--d-fade),transform var(--d-press) var(--e-out)}
+.chip:active{transform:scale(.94)}
+.chip.answered{background:var(--mint);border-color:transparent;color:var(--teal)}
+.chip.current{box-shadow:0 0 0 2px var(--teal);border-color:var(--teal);background:#fff;color:var(--ink)}
+.chip.answered.current{background:var(--mint)}
+.f-bottom .nav{display:flex;gap:8px}
+
+/* review */
+.rv-sum{display:flex;align-items:center;gap:18px;font-size:.9rem;white-space:nowrap}
+.rv-sum b{font-weight:700}
+.rv-sum .ok b{color:var(--teal)}
+.rv-sum .bad b{color:var(--wrong)}
+.rv-sum .unans b{color:var(--warn)}
+.rv-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.rq{position:relative;border:1px solid var(--line);border-radius:12px;padding:14px 16px 16px 56px;margin-bottom:10px;background:var(--panel);cursor:pointer;transition:border-color var(--d-fade),background-color var(--d-fade),box-shadow var(--d-fade)}
+.rq:hover{border-color:var(--line-strong)}
+.rq.sel{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.rq .no{position:absolute;left:14px;top:13px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-weight:700;font-size:.84rem}
+.rq.right .no{background:var(--mint);color:var(--teal)}
+.rq.wrong .no{background:var(--wrong-soft);color:var(--wrong)}
+.rq.skipped .no{background:var(--warn-soft);color:var(--warn)}
+.rq .qt{font-weight:550;margin-bottom:10px;line-height:1.5;padding-right:66px}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ans>div{border-radius:10px;padding:8px 12px;background:#F4F5F2;border:1px solid var(--line);min-width:0}
+.ans small{display:block;font-size:.74rem;color:var(--muted);font-weight:600}
+.ans strong{display:block;font:700 1.02rem/1.35 var(--serif);overflow-wrap:anywhere}
+.ans .mine.right{background:var(--mint-soft);border-color:#C8E7DD;color:var(--teal)}
+.ans .mine.wrong{background:var(--wrong-soft);border-color:var(--wrong-line);color:var(--wrong)}
+.ans .mine.skipped{background:var(--warn-soft);border-color:#F2DDB4;color:var(--warn)}
+.ans .key{background:var(--panel)}
+.state{position:absolute;right:14px;top:14px;display:inline-flex;align-items:center;gap:4px;font-size:.76rem;font-weight:700;padding:3px 8px;border-radius:var(--r-pill)}
+.rq.right .state{background:var(--mint);color:var(--teal)}
+.rq.wrong .state{background:var(--wrong-soft);color:var(--wrong)}
+.rq.skipped .state{background:var(--warn-soft);color:var(--warn)}
+.locate{margin-top:10px;color:var(--teal);font-weight:600;font-size:.84rem;display:inline-flex;align-items:center;gap:4px;border-radius:6px}
+mark.ev{background:transparent;color:inherit;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone;transition:background-color var(--d-slide) var(--e-std)}
+mark.ev.on{background:var(--evidence)}
+mark.ev.pulse{animation:pulse 900ms var(--e-std)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(219,165,0,.0)}25%{box-shadow:0 0 0 4px rgba(219,165,0,.35)}100%{box-shadow:0 0 0 0 rgba(219,165,0,0)}}
+.ev-tag{display:inline-grid;place-items:center;min-width:1.5em;height:1.45em;margin-right:.3em;border-radius:.35em;background:#F6D862;font:700 .68em/1 var(--sans);vertical-align:.15em}
+
+/* review: finished record, two independent panes inside the page */
+.rv-switch{display:none;justify-content:center;margin:0 0 12px}
+.review-page{padding-bottom:24px}
+.rv-split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);height:max(480px,calc(100dvh - 140px));overflow:hidden}
+.rv-split .pane{height:100%}
+.rv-split .passage{padding:30px 36px 64px 40px}
+.rv-split .qs{padding:22px 24px 56px}
+mark.ev.on::before{content:attr(data-q);display:inline-grid;place-items:center;min-width:1.45em;height:1.4em;margin-right:.3em;padding:0 .2em;border-radius:.35em;background:#F2CF4A;color:var(--ink);font:700 .66em/1 var(--sans);vertical-align:.18em}
+.q:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:12px}
+.badge.wrong{background:var(--wrong-soft);color:var(--wrong)}
+.badge.unans{background:var(--warn-soft);color:var(--warn)}
+.task .badges{display:flex;gap:6px;flex-wrap:wrap}
+.task.stack{grid-template-columns:36px minmax(0,1fr)}
+.task.stack .badges{margin-top:6px}
+
+/* listening */
+.player{display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:var(--r-lg);background:var(--mint-soft);border:1px solid #D9EEE7}
+.play{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--teal);color:#fff;flex:none}
+.play:hover{background:var(--teal-strong)}
+.play .ic{width:20px;height:20px;fill:currentColor}
+.player time{font-weight:600;font-size:.9rem;color:var(--ink-2);min-width:3.2em;text-align:center}
+.sim{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:var(--r-pill);padding:4px 10px;white-space:nowrap}
+.l-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 24px;margin:16px 0 8px}
+.script{margin-top:8px}
+.line{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;padding:12px 14px;border-radius:var(--r);cursor:pointer;transition:background-color var(--d-fade)}
+.line:hover{background:#F4F6F2}
+.line time{font-size:.8rem;color:var(--subtle);font-weight:600;padding-top:.2em}
+.line p{font:1.06rem/1.6 var(--serif)}
+.line.now{background:var(--mint)}
+.line.now time{color:var(--teal)}
+.script.veil .line:not(.now) p{filter:blur(5px);user-select:none}
+.script.veil .line:not(.now):hover p{filter:blur(4px)}
+
+/* vocabulary */
+.v-tools{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding:6px 0 18px}
+.v-tools .sws{display:flex;gap:20px;flex-wrap:wrap}
+.words{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.word{padding:16px 18px;display:grid;gap:6px;align-content:start}
+.word .wh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.word h3{font:700 1.22rem/1.3 var(--serif)}
+.word .pos{font-size:.8rem;color:var(--subtle)}
+.word .mean{font-size:.94rem;color:var(--ink-2)}
+.word .ex{font:.95rem/1.55 var(--serif);color:var(--muted)}
+.word .mean.hide,.word .ex.hide{display:none}
+.word .mk{justify-self:start;margin-top:4px}
+.word.mastered h3{color:var(--muted)}
+
+/* settings */
+.set-rows{display:grid}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:72px;border-top:1px solid var(--line);padding:12px 24px;flex-wrap:wrap}
+.set-row:first-child{border-top:0}
+.set-row b{display:block;font-weight:600}
+.set-row small{display:block;color:var(--muted);font-size:.84rem}
+
+/* mock focus */
+.mock-tag{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:700;color:var(--ink-2);border:1px solid var(--line-strong);border-radius:var(--r-pill);padding:3px 10px}
+.mock-list .task{min-height:72px}
+.mock .f-top{background:#FCFCFA}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+@media (max-width:1180px){
+  :root:not([data-rail-user="open"]){--rail:var(--rail-closed)}
+  :root:not([data-rail-user="open"]) .rail .lbl,:root:not([data-rail-user="open"]) .rail .rail-label,:root:not([data-rail-user="open"]) .rail .recent,
+  :root:not([data-rail-user="open"]) .rail .tree,:root:not([data-rail-user="open"]) .rail .tree-toggle,:root:not([data-rail-user="open"]) .brand span,
+  :root:not([data-rail-user="open"]) .rail .who,:root:not([data-rail-user="open"]) .progress-card{display:none}
+  :root:not([data-rail-user="open"]) .rail-top{flex-direction:column;justify-content:center;gap:6px;height:112px;padding:0}
+  :root:not([data-rail-user="open"]) .rail .ring{display:grid}
+  :root:not([data-rail-user="open"]) .nav-item>a,:root:not([data-rail-user="open"]) .foot-link{justify-content:center;padding:0;gap:0}
+  :root:not([data-rail-user="open"]) .avatar{margin:0}
+  :root:not([data-rail-user="open"]) .menu{left:8px;right:auto;width:220px}
+  :root[data-rail-user="open"] .rail{position:fixed;left:0;top:0;box-shadow:12px 0 32px rgba(21,33,55,.10)}
+  :root[data-rail-user="open"] .app{padding-left:var(--rail-closed)}
+  :root[data-rail-user="open"] .scrim{display:block;position:fixed;inset:0;z-index:25;background:rgba(21,33,55,.12)}
+  .page{--gutter:28px}
+  .home-grid{grid-template-columns:1fr}
+  .lib{grid-template-columns:200px minmax(0,1fr)}
+}
+@media (max-width:900px){
+  .f-switch{display:flex}
+  .panes{grid-template-columns:minmax(0,1fr)}
+  .panes .pane{grid-area:1/1}
+  .panes .pane+.pane{border-left:0}
+  .panes[data-show="passage"] .pane.qpane,.panes[data-show="questions"] .pane.ppane{visibility:hidden;pointer-events:none}
+  .passage{padding:24px 22px 56px 24px}
+  .qs{padding:22px 18px 56px}
+  .f-top .save{display:none}
+  .lib{grid-template-columns:minmax(0,1fr)}
+  .shelf{border-right:0;border-bottom:1px solid var(--line);padding:12px}
+  .shelf .sets{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+  .shelf button{width:auto;flex:none}
+  .shelf .more{display:none}
+  .continue{grid-template-columns:1fr;padding:26px}
+  .qmap{grid-template-columns:repeat(13,minmax(0,1fr));gap:5px;padding:12px}
+  .qmap span{height:26px;font-size:.7rem}
+  .ans{grid-template-columns:1fr}
+  .rv-switch{display:flex}
+  .rv-split{grid-template-columns:minmax(0,1fr);height:max(420px,calc(100dvh - 210px))}
+  .rv-split .pane{grid-area:1/1}
+  .rv-split .pane+.pane{border-left:0}
+  .rv-split[data-show="passage"] .pane.qpane,.rv-split[data-show="questions"] .pane.ppane{visibility:hidden;pointer-events:none}
+  .rv-split .passage{padding:22px 20px 48px 22px}
+  .rv-split .qs{padding:18px 14px 48px}
+  .page-head .rv-sum{gap:12px;flex-wrap:wrap}
+}
+@media (max-width:760px){
+  :root{--gutter:18px}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .appbar{display:flex;align-items:center;gap:8px;height:56px;padding:0 8px 0 6px;border-bottom:1px solid var(--line);background:var(--paper);position:relative;z-index:20}
+  .appbar img{width:28px;height:24px;object-fit:contain}
+  .appbar b{font-size:1rem}
+  .appbar .ttl{flex:1;font-weight:600;color:var(--muted);font-size:.9rem;text-align:right;padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .view{height:auto;min-height:0;scrollbar-gutter:auto}
+  .search kbd{display:none}
+  .page-head .date{white-space:normal;flex-wrap:wrap}
+  .rail{position:fixed;left:0;top:0;bottom:0;height:100dvh;width:min(300px,86vw)!important;transform:translateX(-102%);transition:transform var(--d-drawer) var(--e-out);box-shadow:none;visibility:hidden}
+  :root[data-drawer="open"] .rail{transform:none;visibility:visible;box-shadow:16px 0 40px rgba(21,33,55,.16)}
+  :root[data-drawer="open"] .scrim{display:block;position:fixed;inset:0;z-index:25;background:rgba(21,33,55,.22);animation:fade-in var(--d-drawer)}
+  .rail .lbl,.rail .rail-label,.rail .recent,.rail .tree,.rail .tree-toggle,.brand span,.rail .who,.progress-card{display:revert!important}
+  .rail .tree{display:grid!important}
+  .rail .recent{display:block!important}
+  .rail .tree-toggle{display:grid!important}
+  .rail .who{display:grid!important}
+  .rail .ring{display:none!important}
+  .rail-top{flex-direction:row!important;height:64px!important;padding:0 8px 0 18px!important}
+  .nav-item>a,.foot-link{justify-content:flex-start!important;padding:0 12px!important;gap:14px!important}
+  .avatar{margin-left:-6px!important}
+  .page-head{min-height:auto;padding:20px 0 16px;flex-wrap:wrap}
+  .page-head h1{font-size:1.4rem}
+  .search{width:100%}
+  .subjects{overflow-x:auto;scrollbar-width:none;margin-bottom:16px}
+  .subjects a{min-height:46px;padding:0 10px;font-size:.96rem;flex:none}
+  .list{padding:14px 16px 18px}
+  .unit{grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;min-height:0}
+  .unit .u-s{grid-column:1;grid-row:2;text-align:left}
+  .unit .btn{grid-column:2;grid-row:1/3}
+  .continue h2{font-size:1.6rem}
+  .home-grid>section{padding:2px 16px 8px}
+  .task{grid-template-columns:32px minmax(0,1fr);gap:4px 12px}
+  .task .badge{grid-column:2;justify-self:start}
+  .task i{width:32px;height:32px;grid-row:span 2}
+  .f-top{height:58px;padding:0 10px;gap:8px}
+  .f-top .back{padding-right:8px;gap:4px}
+  .f-top .back img{display:none}
+  .f-top h1{font-size:.94rem}
+  .f-top h1 small{display:none}
+  .f-top .timer span{display:none}
+  .f-bottom{height:auto;min-height:64px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px;flex-wrap:wrap}
+  .f-bottom .count{min-width:0;font-size:.86rem}
+  .f-bottom .chips{order:3;flex-basis:100%}
+  .f-bottom .nav{margin-left:auto}
+  .chip{width:38px;height:38px}
+  .player{flex-wrap:wrap;gap:10px 12px;padding:14px}
+  .player .slider{order:5;flex-basis:100%}
+  .line{grid-template-columns:48px minmax(0,1fr);padding:10px}
+  .toast{bottom:18px}
+}
+@media (max-height:500px) and (max-width:1000px){
+  .f-top{height:50px}.f-bottom{min-height:54px}.f-switch{padding:6px}
+}
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-House" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-BookText" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 11h8"/><path d="M8 7h6"/></symbol>
+<symbol id="i-Monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+<symbol id="i-ChartNoAxesColumn" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V3"/><path d="M19 21V9"/></symbol>
+<symbol id="i-BookOpen" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+<symbol id="i-Settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-Headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+<symbol id="i-Calendar" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></symbol>
+<symbol id="i-ArrowRight" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-ChevronLeft" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-Search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-Pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+<symbol id="i-Play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+<symbol id="i-Check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-Clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-X" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-PanelLeft" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+<symbol id="i-RotateCcw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-PenLine" viewBox="0 0 24 24"><path d="M13 21h8"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+<symbol id="i-Lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-CircleAlert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+<symbol id="i-Ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+<symbol id="i-Menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></symbol>
+</defs></svg>
+<img id="mark-src" alt="" hidden src="data:image/png;base64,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">
+<button type="button" class="skip" id="skip">跳到主要内容</button>
+<div class="app">
+  <aside class="rail" id="rail" aria-label="侧栏"></aside>
+  <header class="appbar" id="appbar">
+    <button type="button" class="icon-btn press" id="menuBtn" aria-label="打开导航" aria-controls="rail" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-Menu"/></svg></button>
+    <img id="appbarMark" alt=""><b>Sage Path</b><span class="ttl" id="appbarTitle"></span>
+  </header>
+  <main class="view" id="view" tabindex="-1" aria-live="off"></main>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<div class="tip" id="tip" aria-hidden="true"></div>
+<script>
+/* All content below is original and synthetic. No real student, material, account or API. */
+const TODAY = {label:'2026年12月19日 星期六', greeting:'下午好'};
+
+/* ---------- reading sample: 13 questions, drafts resume here ---------- */
+const READING = {
+  id:'A-2-3', set:'A', test:2, unit:3, kind:'reading',
+  label:'示例题集 A · Test 2 · Passage 3', short:'Test 2 · Passage 3',
+  title:'A Library of Seeds',
+  paragraphs:[
+    ['A','When the public library in the hill town of Holloway Cross added a cabinet of small paper envelopes to its reading room, few visitors expected it to become the most borrowed collection in the building. Each envelope holds seeds rather than words: beans, squash, coriander and a pale tomato that local growers have kept for at least three generations. Borrowers take a packet home in spring, raise the plants and return a portion of the next harvest’s seeds in autumn. The idea is simple, but the librarians who run the scheme describe it as a quiet experiment in shared memory.'],
+    ['B','Seed saving is far older than libraries. For most of agricultural history, farmers kept back part of each crop to sow the following year, and in doing so they selected, often without naming it, for plants that suited their soil and weather. Over centuries this produced thousands of local varieties. Many disappeared during the twentieth century, when commercial seed became cheap and reliable and fewer households had a reason to keep their own. What was lost was not only a diversity of plants but the practical knowledge of how to grow them.'],
+    ['C','The Holloway Cross collection began with a donation from a retired schoolteacher, Ines Marlow, who had stored her family’s seeds in biscuit tins for decades. She worried that no one would inherit the habit along with the tins. The library agreed to catalogue her seeds in the same way it catalogues books, with a record for each variety noting where it came from, when it flowers and any advice passed on by earlier growers. Some of these notes are practical; others are closer to stories, recalling a wet summer or a neighbour who always planted on a particular feast day.'],
+    ['D','Running a seed library brings problems that a book collection does not. A borrowed novel comes back unchanged, but a borrowed seed comes back as its own offspring, and the new seeds may differ from the old. Squash plants, for instance, cross easily with other squash growing nearby, so a returned packet might contain an unplanned mixture. The library therefore asks borrowers of such crops to grow them at a distance from related plants, and it labels returned seeds as “unverified” until a volunteer has grown a test row.'],
+    ['E','Volunteers are the scheme’s real infrastructure. Every spring a small group sows samples of returned seed in a borrowed field at the edge of town and checks whether the plants match the catalogue description. They record germination rates as well as appearance. Varieties that fail the test are not thrown away; they are kept separately and offered to borrowers who are curious about new combinations. According to the head librarian, this has led to at least one promising bean that now has its own entry.'],
+    ['F','Supporters argue that the library teaches more than gardening. Children who visit with school groups learn that food has a history and that a variety can vanish within a single generation if nobody grows it. Older borrowers, meanwhile, often contribute knowledge that is not written anywhere else. Critics are less certain. They point out that a small local collection cannot replace national seed banks, which store samples at low temperatures and can protect them for decades. The librarians accept this, but say the two serve different purposes: a seed bank preserves seeds, while a seed library keeps them in use.'],
+    ['G','The model has spread modestly. Several nearby libraries now hold small cabinets of their own, and they exchange surplus varieties each winter by post. None of them expects to feed a town. Their ambition is narrower and, perhaps, more durable: to make sure that the knowledge of how to grow a particular plant, in a particular place, is never held by only one person again.'],
+  ],
+  groups:[
+    {from:1,to:5,type:'tfng',head:'Questions 1–5',desc:'Do the following statements agree with the information given in the passage? Choose <b>TRUE</b>, <b>FALSE</b> or <b>NOT GIVEN</b>.'},
+    {from:6,to:9,type:'mcq',head:'Questions 6–9',desc:'Choose the correct letter, <b>A</b>, <b>B</b>, <b>C</b> or <b>D</b>.'},
+    {from:10,to:13,type:'blank',head:'Questions 10–13',desc:'Complete the sentences below. Choose <b>NO MORE THAN TWO WORDS</b> from the passage for each answer.'},
+  ],
+  questions:[
+    {n:1,type:'tfng',text:'The seed collection is now borrowed more often than any other collection in the library.'},
+    {n:2,type:'tfng',text:'Borrowers are required to return the same packet of seeds that they took.'},
+    {n:3,type:'tfng',text:'Most local plant varieties were lost before the twentieth century.'},
+    {n:4,type:'tfng',text:'Ines Marlow’s family originally came from outside Holloway Cross.'},
+    {n:5,type:'tfng',text:'Some catalogue records include personal recollections from earlier growers.'},
+    {n:6,type:'mcq',text:'Why does the library label some returned seeds as “unverified”?',options:['because they were returned after the autumn deadline','because they may have crossed with related plants','because borrowers did not say where they grew them','because they were kept in unsuitable containers']},
+    {n:7,type:'mcq',text:'What do volunteers do with seeds that fail the spring test?',options:['They return them to the original borrower.','They destroy them to protect the collection.','They keep them apart for interested borrowers.','They send them to a national seed bank.']},
+    {n:8,type:'mcq',text:'According to paragraph F, critics believe that',options:['children learn little from school visits.','older borrowers’ knowledge is unreliable.','local collections cannot do the work of seed banks.','seed banks should lend seeds to the public.']},
+    {n:9,type:'mcq',text:'What is the main aim of the libraries described in paragraph G?',options:['to supply a town with food','to share growing knowledge among many people','to replace commercial seed suppliers','to compete with one another for rare varieties']},
+    {n:10,type:'blank',text:'Before the scheme began, Ines Marlow kept her family’s seeds in ________.'},
+    {n:11,type:'blank',text:'Borrowers of squash are asked to grow it at a ________ from related plants.'},
+    {n:12,type:'blank',text:'As well as appearance, volunteers record each sample’s ________.'},
+    {n:13,type:'blank',text:'National seed banks keep their samples at ________.'},
+  ],
+};
+const JIA_DRAFT = {1:'TRUE',2:'FALSE',3:'FALSE',4:'NOT GIVEN',5:'TRUE',6:'B',7:'C',8:'A'};
+
+/* ---------- review sample: a different, finished record ---------- */
+const REVIEW = {
+  id:'A-1-2', label:'示例题集 A · Test 1 · Passage 2', title:'The Bridge That Learned to Sway',
+  date:'12月18日 19:40', attempt:1, minutes:21,
+  paragraphs:[
+    ['A','When a new footbridge opened across the river in the port city of Marrow Quay, engineers expected crowds. They did not expect the bridge to move. Within an hour of the opening ceremony, pedestrians noticed a gentle sideways swing that {{2|grew stronger as more people crossed}}. By the afternoon some were holding the handrails; by evening the bridge had been closed.'],
+    ['B','The swaying was not caused by wind, {{1|which was light that day}}, {{3|nor by any fault in the steel}}. It came from the walkers themselves. When a bridge moves slightly to one side, people instinctively {{10|widen their stance}} and adjust their steps to keep their balance. Each adjustment pushes the deck a little further in the same direction. With enough people walking in this unconscious rhythm, the small movement feeds itself, a process engineers call synchronous lateral excitation.'],
+    ['C','{{4|Such effects had been described before}}, but mostly on older bridges and {{5|in technical reports that few designers read}}. Earlier footbridges were often heavy enough that a crowd could not shift them. Modern designs, {{6|which use lighter materials and longer spans}}, are elegant and economical, yet that same lightness leaves them more responsive to the people who use them.'],
+    ['D','{{7|The engineers did not want to stiffen the bridge so much that it lost its slender shape.}} Instead they fitted dampers — devices that absorb movement and release it as {{11|a small amount of heat}} — beneath the deck and alongside the supports. Before reopening, they tested the solution by asking groups of volunteers, eventually numbering several hundred, to walk back and forth in carefully planned patterns while {{12|sensors measured the response}}.'],
+    ['E','The tests were not without difficulty. {{8|Volunteers, aware of their task, sometimes walked too carefully}} to reproduce the original problem, and the team had to encourage them to move as they would on an ordinary day. Even so, the measurements showed that the dampers reduced the swaying to a level most people could not feel. {{9|The bridge reopened nearly two years after its first closure.}}'],
+    ['F','The episode changed how footbridges are designed. {{13|Guidance now asks engineers to consider how crowds behave}}, not only how much they weigh. Some designers see this as a loss of innocence; others view it as overdue recognition that a structure and its users form a single system. Either way, the bridge that once embarrassed its builders is now among the most visited in the city.'],
+  ],
+  questions:[
+    {n:1,text:'Wind was the main cause of the bridge’s movement.',key:'FALSE',mine:'FALSE'},
+    {n:2,text:'The movement became stronger as the number of walkers increased.',key:'TRUE',mine:'TRUE'},
+    {n:3,text:'The bridge’s steel was later found to have a manufacturing fault.',key:'FALSE',mine:'NOT GIVEN'},
+    {n:4,text:'Synchronous lateral excitation had never been recorded before.',key:'FALSE',mine:'FALSE'},
+    {n:5,text:'The original designers had read the earlier technical reports.',key:'NOT GIVEN',mine:'NOT GIVEN'},
+    {n:6,text:'Why are modern footbridges more likely to sway?',key:'A  lighter materials and longer spans',mine:'A  lighter materials and longer spans'},
+    {n:7,text:'What did the engineers decide not to do?',key:'B  make the bridge much stiffer',mine:'C  close the bridge permanently'},
+    {n:8,text:'What problem arose during the tests?',key:'D  volunteers walked too carefully',mine:'D  volunteers walked too carefully'},
+    {n:9,text:'How long was the bridge closed?',key:'C  nearly two years',mine:''},
+    {n:10,text:'When a bridge moves, walkers widen their ________.',key:'stance',mine:'stance'},
+    {n:11,text:'Dampers turn movement into a small amount of ________.',key:'heat',mine:'heat'},
+    {n:12,text:'Sensors measured the bridge’s ________ while volunteers walked.',key:'response',mine:'speed'},
+    {n:13,text:'Guidance now considers how crowds ________, not only their weight.',key:'behave',mine:'behave'},
+  ],
+};
+
+/* ---------- listening sample: simulated timeline, no audio ---------- */
+const LISTENING = {
+  id:'A-1-L2', label:'示例题集 A · Test 1 · Section 2', title:'A Tour of the Riverside Garden', duration:252,
+  lines:[
+    [0,'Good morning, everyone, and welcome to the Riverside Community Garden.'],
+    [9,'My name is Dana, and I’ll be showing you around for the next twenty minutes or so.'],
+    [19,'Before we start, please keep to the gravel paths, as the beds were watered early this morning.'],
+    [31,'On your left is the tool shed, which volunteers can use on any day except Monday.'],
+    [43,'The key is kept at the café counter, and you simply sign it out with your name.'],
+    [54,'Straight ahead you can see the herb spiral, built three summers ago by a local school.'],
+    [66,'It’s shaped that way so that plants needing more sun sit near the top.'],
+    [77,'Further along is the orchard, where we grow apples, pears and two kinds of plum.'],
+    [89,'The pears are usually the first to ripen, normally in the last week of August.'],
+    [101,'If you’d like to help with the harvest, there’s a list on the noticeboard by the gate.'],
+    [113,'Now, the large glasshouse to your right is new this year.'],
+    [123,'It was paid for partly by a grant and partly by our autumn plant sale.'],
+    [135,'Inside, we raise seedlings for the whole garden, mostly tomatoes and peppers.'],
+    [147,'We also run a short course there on Thursday evenings for beginners.'],
+    [158,'The course is free, but places are limited to twelve, so do book early.'],
+    [170,'Behind the glasshouse is the compost area, which I know isn’t the most glamorous stop.'],
+    [182,'Still, it’s where most of our soil comes from, so we’re rather proud of it.'],
+    [195,'Please don’t add cooked food to the bins, only raw fruit and vegetable waste.'],
+    [208,'Finally, the pond at the far end attracts frogs, dragonflies and the occasional heron.'],
+    [221,'There’s a bench there if you’d like to sit quietly before heading back.'],
+    [233,'Right, if there are no questions, let’s begin with the herb spiral.'],
+  ],
+};
+
+/* ---------- vocabulary ---------- */
+const WORDS = {
+  germination:{pos:'n.',mean:'发芽；萌发',ex:'Volunteers record germination rates as well as appearance.'},
+  offspring:{pos:'n.',mean:'后代；子代',ex:'A borrowed seed comes back as its own offspring.'},
+  catalogue:{pos:'v.',mean:'编目；把……编入目录',ex:'The library agreed to catalogue her seeds like books.'},
+  surplus:{pos:'adj.',mean:'剩余的；过剩的',ex:'They exchange surplus varieties each winter by post.'},
+  durable:{pos:'adj.',mean:'持久的；耐用的',ex:'Their ambition is narrower and, perhaps, more durable.'},
+  instinctively:{pos:'adv.',mean:'本能地；出于直觉地',ex:'People instinctively widen their stance.'},
+  damper:{pos:'n.',mean:'阻尼器；减震装置',ex:'Instead they fitted dampers beneath the deck.'},
+  elegant:{pos:'adj.',mean:'简洁优美的；精巧的',ex:'Modern designs are elegant and economical.'},
+};
+
+/* ---------- mock (focus state only; no real exam, no proctoring) ---------- */
+const MOCK = {
+  title:'示例模考 · 阅读专注演示', minutes:60,
+  passage:[
+    ['A','The first public map room in the river town of Elsby opened in a former grain store. Its founders wanted residents to see their streets as a whole, so the largest map was laid flat on a table rather than hung on a wall.'],
+    ['B','Visitors soon began adding pencil notes: a fallen tree, a new bakery, a path that flooded in March. Within a year the table map had become a record of changes that no printed survey contained.'],
+    ['C','The room still opens every Saturday. Its volunteers copy the most useful notes onto a fresh sheet each winter, keeping the old sheets in a drawer for anyone curious about how the town has changed.'],
+  ],
+  questions:[
+    {n:1,text:'Why was the largest map placed on a table?',options:['to protect it from damp walls','to help residents see the whole town','to make space for other maps','to allow visitors to copy it']},
+    {n:2,text:'What did visitors add to the map?',options:['notes about local changes','new street names','drawings of buildings','prices from shops']},
+    {n:3,text:'What happens each winter?',options:['the room closes for repairs','useful notes are copied to a new sheet','old sheets are thrown away','a new survey is printed']},
+    {n:4,text:'What is kept in the drawer?',options:['blank sheets','the volunteers’ records','earlier sheets of the map','printed surveys']},
+  ],
+};
+
+/* ---------- catalogue (titles are original placeholders) ---------- */
+const SETS = [
+  {id:'A',label:'示例题集 A'},{id:'B',label:'示例题集 B'},{id:'C',label:'示例题集 C'},{id:'D',label:'示例题集 D'},
+];
+const READING_TITLES = {
+  A:[['The Clockmakers of the Valley','The Bridge That Learned to Sway','Maps Drawn by Sound'],
+     ['Paper Before Print','The Long Memory of Rivers','A Library of Seeds'],
+     ['Lighthouse Keepers’ Logs','The Slow Science of Soil','Why Cities Hum'],
+     ['Glass Houses for Winter','Counting Birds by Ear','The Ice Archive']],
+  B:[['Harbour Lights','The Patient Art of Weaving','Wind on the Plateau'],['Bells and Clocks','Forest Fire Lookouts','Salt Marsh Gardens'],['Night Markets','The Library on Wheels','Small Islands, Big Tides'],['Snow Roads','The Quiet Orchestra','Moss Under Glass']],
+  C:[['Tea Routes','The Mapmaker’s Daughter','Copper Roofs'],['Ferries at Dawn','Learning to Whistle','Stone Walls'],['A Year of Rain','Old Radio Waves','Workshops of Light'],['Kites and Weather','The Hidden River','Seasons of Ice']],
+  D:[['River Mills','The Beekeeper’s Notes','Desert Gardens'],['Bridges of Rope','The Tide Tables','Glass and Sand'],['The Weaver Birds','Lamps for Miners','Cold Kitchens'],['Paper Boats','The Ringing Rocks','Trains After Midnight']],
+};
+const TYPE_TAGS = ['判断题 · 单选题 · 填空题','段落信息匹配 · 填空题','标题匹配 · 判断题 · 单选题'];
+const LISTENING_TITLES = ['Booking a Community Hall','A Tour of the Riverside Garden','Planning a Field Trip','A Lecture on Coastal Erosion'];
+const QUESTION_TYPES = [
+  ['判断题 T/F/NG',42],['单选题',38],['句子填空',35],['段落信息匹配',26],['标题匹配',22,'locked'],
+];
+
+/* ---------- students: everything personal lives here ---------- */
+function seedStudents(){
+  return {
+    jia:{
+      id:'jia', name:'学生甲', initial:'甲', grade:'雅思 7.0 目标',
+      reading:{answers:{...JIA_DRAFT}, current:9, passageScroll:0, view:'questions', started:true, elapsed:1122},
+      listening:{pos:72, speed:'1', loop:false, veil:false},
+      lib:{subject:'reading', set:'A', test:2, query:'', scroll:0, saved:null},
+      tasks:'jia',
+      review:true,
+      recent:['reading','listening'],
+      words:['germination','offspring','catalogue','surplus','durable','instinctively','damper','elegant'],
+      mastered:['elegant'],
+      vocab:{meaning:true, example:true, hideMastered:false, filter:'all'},
+      mock:{answers:{}},
+    },
+    yi:{
+      id:'yi', name:'学生乙', initial:'乙', grade:'雅思 6.5 目标',
+      reading:null,
+      listening:{pos:24, speed:'1', loop:false, veil:false},
+      lib:{subject:'reading', set:'A', test:1, query:'', scroll:0, saved:null},
+      tasks:'yi',
+      review:false,
+      recent:['listening','words'],
+      words:['germination','surplus','damper'],
+      mastered:[],
+      vocab:{meaning:false, example:true, hideMastered:false, filter:'all'},
+      mock:{answers:{}},
+    },
+  };
+}
+
+(() => {
+'use strict';
+/* ==========================================================================
+   Helpers
+   ========================================================================== */
+const root = document.documentElement;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
+const MARK = $('#mark-src').getAttribute('src');
+const clock = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const filled = v => v != null && String(v).trim() !== '';
+const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
+const mqMobile = matchMedia('(max-width: 760px)');
+const mqMid = matchMedia('(max-width: 1180px)');
+const mqNarrow = matchMedia('(max-width: 900px)');
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const LETTERS = ['A', 'B', 'C', 'D'];
+
+/* Everything lives in this object only: no storage, no network. */
+const S = {
+  students: seedStudents(), who: 'jia', motion: 'system', rail: 'open', tree: true,
+  ret: null, pendingFocus: null, view: null, timers: [],
+};
+const me = () => S.students[S.who];
+
+/* ==========================================================================
+   Motion preference (system + in-prototype preview)
+   ========================================================================== */
+function applyMotion() {
+  const reduce = S.motion === 'reduced' || (S.motion === 'system' && mqReduce.matches);
+  root.dataset.motion = reduce ? 'reduced' : 'full';
+}
+const reducedNow = () => root.dataset.motion === 'reduced' || root.hasAttribute('data-quiet');
+const behavior = () => reducedNow() ? 'instant' : 'smooth';
+mqReduce.addEventListener('change', () => { applyMotion(); if (S.view?.name === 'settings') render(); });
+
+/* ==========================================================================
+   One progress source: home, rail card, rail ring, library row and reading
+   all read these selectors. Count = non-empty answers, so editing an answer
+   never double counts and clearing one lowers the count.
+   ========================================================================== */
+const TOTAL = READING.questions.length;
+function answeredCount(st) { return st.reading ? READING.questions.filter(q => filled(st.reading.answers[q.n])).length : 0; }
+function firstOpen(st) { const q = READING.questions.find(q => !filled(st.reading?.answers[q.n])); return q ? q.n : TOTAL; }
+function continueItem(st) {
+  if (!st.reading) return null;
+  const n = answeredCount(st);
+  return {n, total: TOTAL, next: firstOpen(st), pct: (n / TOTAL * 100).toFixed(1) + '%'};
+}
+function ensureDraft(st) {
+  if (!st.reading) st.reading = {answers: {}, current: 1, passageScroll: 0, view: 'questions', elapsed: 0};
+  return st.reading;
+}
+function touch(st, key) { st.recent = [key, ...st.recent.filter(k => k !== key)]; st.stamp = {...(st.stamp || {}), [key]: '刚刚'}; }
+const stamp = (st, key, fallback) => st.stamp?.[key] || fallback;
+function recentItems(st) {
+  return st.recent.map(k => {
+    if (k === 'reading' && st.reading) {
+      const c = continueItem(st);
+      return {id: 'recent-reading', open: 'reading', icon: 'BookOpen', title: READING.title, meta: `阅读 · 已答 ${c.n}/${c.total} · ${stamp(st, 'reading', '今天 14:05')}`};
+    }
+    if (k === 'listening') return {id: 'recent-listening', href: '#listening', icon: 'Headphones', title: 'Riverside Garden · 精听', meta: `听到 ${clock(st.listening.pos)} · ${stamp(st, 'listening', '昨天')}`};
+    if (k === 'words') return {id: 'recent-words', href: '#words', icon: 'BookText', title: '今日生词', meta: `${st.words.length} 个 · ${stamp(st, 'words', '昨天')}`};
+    return null;
+  }).filter(Boolean).slice(0, 2);
+}
+function tasksFor(st) {
+  if (st.id === 'yi') return [];
+  const c = continueItem(st);
+  return [
+    {id: 'task-reading', open: 'reading', icon: 'BookOpen', title: '阅读 · ' + READING.title, sub: READING.label, state: 'active', badge: c ? `进行中 ${c.n}/${c.total}` : '待开始'},
+    {id: 'task-listening', href: '#listening', icon: 'Headphones', title: '精听 · ' + LISTENING.title, sub: LISTENING.label, state: 'pending', badge: '待开始'},
+    {id: 'task-words', href: '#words', icon: 'BookText', title: '词汇 · 今日生词 8 个', sub: '08:40 已完成', state: 'done', badge: '已完成'},
+    {id: 'task-writing', icon: 'PenLine', title: '写作 · Test 2 Task 1', sub: '示例题集 A', state: 'missing', badge: '材料缺失 · 请联系老师'},
+    {id: 'task-locked', icon: 'BookOpen', title: '阅读 · Harbour Lights', sub: '示例题集 B · Test 1 · Passage 1', state: 'locked', badge: '12月20日 08:00 开放'},
+    {id: 'task-expired', icon: 'Headphones', title: '听力 · Seasons of Ice', sub: '示例题集 C · Test 4 · Section 3', state: 'expired', badge: '已失效 · 老师已撤回'},
+  ];
+}
+
+/* ==========================================================================
+   Shared controls: segmented capsule, switch, toast, live region, timers
+   ========================================================================== */
+function seg(name, items, value, {label = '', cls = ''} = {}) {
+  return `<div class="seg ${cls}" role="radiogroup" aria-label="${esc(label)}" data-seg="${esc(name)}"><span class="seg-pill" aria-hidden="true"></span>${
+    items.map(([v, t]) => { const on = String(v) === String(value);
+      return `<button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-v="${esc(v)}">${esc(t)}</button>`; }).join('')}</div>`;
+}
+function placePill(el, animate = true) {
+  const pill = el.querySelector('.seg-pill'), b = el.querySelector('button[aria-checked="true"]');
+  if (!pill || !b) return;
+  if (!animate) pill.classList.add('no-anim');
+  pill.style.setProperty('--px', b.offsetLeft + 'px');
+  pill.style.setProperty('--pw', b.offsetWidth + 'px');
+  if (!animate) { pill.getBoundingClientRect(); requestAnimationFrame(() => pill.classList.remove('no-anim')); }
+}
+/* Selection takes effect on press; the pill only follows. A CSS transition
+   retargets from wherever it is, so rapid presses never queue or wait. */
+function bindSeg(el, onChange) {
+  if (!el) return;
+  const buttons = () => $$('button', el);
+  function select(b, {focus = false, silent = false} = {}) {
+    if (!b) return;
+    const changed = b.getAttribute('aria-checked') !== 'true';
+    buttons().forEach(x => { const on = x === b; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; });
+    placePill(el);
+    if (focus) b.focus();
+    if (!silent && (changed || el.classList.contains('dim'))) onChange(b.dataset.v, b);
+  }
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b && el.contains(b)) select(b); });
+  el.addEventListener('keydown', e => {
+    const list = buttons(), i = list.indexOf(document.activeElement);
+    if (i < 0) return;
+    const j = {ArrowRight: (i + 1) % list.length, ArrowDown: (i + 1) % list.length, ArrowLeft: (i - 1 + list.length) % list.length,
+      ArrowUp: (i - 1 + list.length) % list.length, Home: 0, End: list.length - 1}[e.key];
+    if (j !== undefined) { e.preventDefault(); select(list[j], {focus: true}); }
+  });
+  el._select = v => select(buttons().find(b => b.dataset.v === String(v)), {silent: true});
+  placePill(el, false);
+  // Layout changes (resize, rotation) snap the pill; a move already in flight is retargeted instead.
+  new ResizeObserver(() => { const pill = el.querySelector('.seg-pill'); placePill(el, !!pill && pill.getAnimations().length > 0); }).observe(el);
+}
+function sw(id, label, on) {
+  return `<button type="button" class="switch" role="switch" id="${id}" aria-checked="${!!on}"><span class="track"><span class="knob"></span></span><span class="sw-l">${esc(label)}</span></button>`;
+}
+function bindSwitch(el, onChange) {
+  el?.addEventListener('click', () => { const v = el.getAttribute('aria-checked') !== 'true'; el.setAttribute('aria-checked', String(v)); onChange(v); });
+}
+let toastTimer;
+function toast(msg) {
+  if (root.hasAttribute('data-quiet')) return;
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+function say(msg) { const l = $('#live'); l.textContent = ''; requestAnimationFrame(() => { l.textContent = msg; }); }
+function every(ms, fn) { S.timers.push(setInterval(fn, ms)); }
+function clearTimers() { S.timers.forEach(clearInterval); S.timers = []; }
+function restart(el, cls) { if (!el || reducedNow()) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+/* ==========================================================================
+   Rail (sidebar)
+   ========================================================================== */
+const NAV = [['home', 'House', '首页'], ['library', 'BookText', '题库'], ['mock', 'Monitor', '模考'], ['review', 'ChartNoAxesColumn', '复盘'], ['words', 'BookOpen', '词汇']];
+const SUBJECTS = [['listening', '听力'], ['reading', '阅读'], ['writing', '写作'], ['types', '题型专项']];
+function railMode() { return mqMobile.matches ? 'drawer' : mqMid.matches ? 'overlay' : 'docked'; }
+function railIsOpen() {
+  const m = railMode();
+  return m === 'drawer' ? root.dataset.drawer === 'open' : m === 'overlay' ? root.dataset.railUser === 'open' : S.rail === 'open';
+}
+function renderRail() {
+  const st = me();
+  $('#rail').innerHTML = `
+    <div class="rail-top">
+      <a class="brand" href="#home" aria-label="Sage Path 首页" data-tip="首页"><img src="${MARK}" alt=""><span>Sage Path</span></a>
+      <button type="button" class="icon-btn rail-toggle press" id="railToggle">${icon('PanelLeft')}</button>
+    </div>
+    <nav class="rail-body" aria-label="学习导航">
+      <div class="rail-label" id="navLabel">学习</div>
+      <ul aria-labelledby="navLabel">${NAV.map(([id, ic, name]) => id === 'library' ? `
+        <li>
+          <div class="nav-item" data-route="library"><a href="#library" data-tip="题库">${icon(ic)}<span class="lbl">题库</span></a>
+            <button type="button" class="tree-toggle" id="treeToggle" aria-controls="libTree" aria-expanded="${S.tree}" aria-label="${S.tree ? '收起' : '展开'}题库分类">${icon('ChevronDown')}</button></div>
+          <div class="tree${S.tree ? ' open' : ''}" id="libTree"><ul>${SUBJECTS.map(([k, t]) => `<li><a href="#library/${k}" data-sub="${k}" tabindex="${S.tree ? 0 : -1}">${t}</a></li>`).join('')}</ul></div>
+        </li>` : `
+        <li class="nav-item" data-route="${id}"><a href="#${id}" data-tip="${name}">${icon(ic)}<span class="lbl">${name}</span></a></li>`).join('')}
+      </ul>
+      <div class="rail-label" id="recentLabel">最近</div>
+      <div class="recent" id="recent" aria-labelledby="recentLabel"></div>
+    </nav>
+    <div class="rail-foot">
+      <div class="progress-card" id="pcard"></div>
+      <a class="ring" id="pring" href="#reading"><span></span></a>
+      <a class="foot-link" href="#settings" data-route="settings" data-tip="设置">${icon('Settings')}<span class="lbl">设置</span></a>
+      <button type="button" class="foot-link" id="who" aria-haspopup="menu" aria-expanded="false" aria-controls="whoMenu" data-tip="${esc(st.name)}">
+        <span class="avatar" aria-hidden="true">${esc(st.initial)}</span><span class="who"><b>${esc(st.name)}</b><small>${esc(st.grade)}</small></span>
+        <span class="lbl">${icon('ChevronDown')}</span></button>
+      <div class="menu" id="whoMenu" role="menu" aria-label="切换样板账号" hidden>
+        <div class="note">样板账号（虚构）</div>
+        ${Object.values(S.students).map(s => `<button type="button" role="menuitemradio" aria-checked="${s.id === S.who}" data-who="${s.id}">${esc(s.name)}${s.id === S.who ? icon('Check') : ''}</button>`).join('')}
+        <hr><button type="button" role="menuitem" data-reset>${icon('RotateCcw', '')}重置演示数据</button>
+      </div>
+    </div>`;
+  bindRail();
+  syncRailToggle();
+  const body = $('#rail .rail-body');
+  const hint = () => body.classList.toggle('more', body.scrollHeight - body.clientHeight - body.scrollTop > 4);
+  body.addEventListener('scroll', hint, {passive: true});
+  new ResizeObserver(hint).observe(body);
+  S.railHint = hint;
+}
+function syncRail(route = S.view?.name, sub) {
+  const st = me();
+  $$('#rail [data-route]').forEach(el => {
+    const on = el.dataset.route === route || (route === 'mock-run' && el.dataset.route === 'mock');
+    el.classList.toggle('on', on);
+    const a = el.matches('a') ? el : el.querySelector('a');
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  const subject = route === 'library' ? me().lib.subject : null;
+  $$('#libTree a').forEach(a => { const on = a.dataset.sub === subject; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  const items = recentItems(st);
+  $('#recent').innerHTML = items.length ? items.map(it => `<a ${it.open ? `href="#reading" data-open="${it.open}"` : `href="${it.href}"`} id="${it.id}" title="${esc(it.title + ' · ' + it.meta)}">${icon(it.icon)}<b>${esc(it.title)}</b><small>${esc(it.meta)}</small></a>`).join('')
+    : '<p class="empty">还没有学习记录</p>';
+  S.railHint?.();
+  const c = continueItem(st);
+  $('#pcard').innerHTML = c ? `
+      <div class="pc-k"><span>继续练习</span><span class="num">${c.n}/${c.total}</span></div>
+      <p class="pc-t"><em>${esc(READING.title)}</em> · ${esc(READING.short)}</p>
+      <div class="bar" role="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="${c.total}" aria-valuenow="${c.n}" style="--p:${c.pct}"><i></i></div>
+      <div class="pc-m"><span class="num">已答 ${c.n} / ${c.total}</span><a class="btn primary sm press" href="#reading" data-open="reading" id="pcGo" aria-label="继续练习 ${esc(READING.title)}，已答 ${c.n} / ${c.total}">继续</a></div>`
+    : `<div class="pc-k"><span>继续练习</span></div><p class="pc-empty">暂无进行中的练习</p><a class="btn sm press" href="#library/reading" id="pcGo">去题库</a>`;
+  const ring = $('#pring');
+  if (c) {
+    ring.hidden = false; ring.dataset.open = 'reading'; ring.id = 'pring';
+    ring.style.setProperty('--deg', (c.n / c.total * 360) + 'deg');
+    ring.setAttribute('aria-label', `继续练习，已答 ${c.n} / ${c.total}`); ring.dataset.tip = `继续练习 · ${c.n}/${c.total}`;
+    ring.querySelector('span').textContent = c.n;
+  } else { ring.hidden = true; }
+}
+function applyRailAttr() { if (railMode() === 'docked') root.dataset.rail = S.rail; else delete root.dataset.rail; }
+function syncRailToggle() {
+  const t = $('#railToggle'); if (!t) return;
+  const mode = railMode(), open = railIsOpen();
+  t.querySelector('use').setAttribute('href', mode === 'drawer' ? '#i-X' : '#i-PanelLeft');
+  const label = mode === 'drawer' ? '关闭导航' : open ? '收起侧栏' : '展开侧栏';
+  t.setAttribute('aria-label', label); t.dataset.tip = label;
+  if (mode === 'drawer') t.removeAttribute('aria-expanded'); else t.setAttribute('aria-expanded', String(open));
+  $('#menuBtn').setAttribute('aria-expanded', String(mode === 'drawer' && open));
+}
+function setRail(open) {
+  const mode = railMode();
+  if (mode === 'docked') { S.rail = open ? 'open' : 'closed'; applyRailAttr(); }
+  else if (mode === 'overlay') { if (open) root.dataset.railUser = 'open'; else delete root.dataset.railUser; setInert(open); }
+  else { if (open) root.dataset.drawer = 'open'; else delete root.dataset.drawer; setInert(open); }
+  syncRailToggle();
+  hideTip();
+}
+function setInert(on) { $('#view').inert = on; $('#appbar').inert = on; }
+function closeOverlays({restoreFocus = false} = {}) {
+  const wasDrawer = root.dataset.drawer === 'open';
+  if (root.dataset.drawer || root.dataset.railUser) { delete root.dataset.drawer; delete root.dataset.railUser; setInert(false); syncRailToggle(); }
+  closeMenu();
+  if (restoreFocus && wasDrawer) $('#menuBtn')?.focus();
+}
+function closeMenu() { const m = $('#whoMenu'); if (m && !m.hidden) { m.hidden = true; $('#who').setAttribute('aria-expanded', 'false'); } }
+function bindRail() {
+  $('#railToggle').onclick = () => {
+    if (railMode() === 'drawer') return closeOverlays({restoreFocus: true});
+    setRail(!railIsOpen());
+  };
+  $('#treeToggle').onclick = e => {
+    e.stopPropagation();
+    S.tree = !S.tree;
+    const b = e.currentTarget, tree = $('#libTree');
+    b.setAttribute('aria-expanded', String(S.tree)); b.setAttribute('aria-label', (S.tree ? '收起' : '展开') + '题库分类');
+    tree.classList.toggle('open', S.tree);
+    $$('a', tree).forEach(a => { a.tabIndex = S.tree ? 0 : -1; });
+  };
+  $('#who').onclick = e => {
+    e.stopPropagation();
+    const m = $('#whoMenu'), open = m.hidden;
+    m.hidden = !open; e.currentTarget.setAttribute('aria-expanded', String(open));
+    if (open) m.querySelector('[aria-checked="true"]').focus();
+  };
+  $('#whoMenu').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.who) switchTo(b.dataset.who);
+    else if (b.hasAttribute('data-reset')) resetAll();
+  });
+  $('#whoMenu').addEventListener('keydown', e => {
+    const items = $$('#whoMenu button'), i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+    if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); $('#who').focus(); }
+  });
+  $('#rail').addEventListener('click', e => {
+    const a = e.target.closest('a[href]');
+    if (a && railMode() !== 'docked') closeOverlays();
+  });
+  // Tooltips only when labels are hidden (narrow rail).
+  const rail = $('#rail');
+  rail.onmouseover = rail.onfocusin = e => {
+    const t = e.target.closest('[data-tip]');
+    if (!t || rail.offsetWidth > 120) return hideTip();
+    const tip = $('#tip'), r = t.getBoundingClientRect();
+    tip.textContent = t.dataset.tip; tip.style.left = (r.right + 10) + 'px'; tip.style.top = (r.top + r.height / 2 - 14) + 'px'; tip.classList.add('show');
+  };
+  rail.onmouseleave = rail.onfocusout = hideTip;
+}
+function hideTip() { $('#tip')?.classList.remove('show'); }
+
+/* ==========================================================================
+   Accounts and reset
+   ========================================================================== */
+function switchTo(id) {
+  if (id === S.who) return closeMenu();
+  if (S.view?.leave) S.view.leave();
+  S.view = null;                         // the previous student's view must not save into the next one
+  S.who = id; S.ret = null; S.pendingFocus = null;
+  closeOverlays();
+  renderRail();
+  const focusRoutes = ['reading', 'mock-run'];
+  if (focusRoutes.includes(parseHash().r)) location.hash = 'home'; else render();
+  say('已切换到' + me().name); toast('已切换到' + me().name + '（虚构样板账号）');
+  $('#who')?.focus();
+}
+function resetAll() {
+  if (S.view?.leave) S.view.leave();
+  S.view = null;
+  S.students = seedStudents(); S.who = 'jia'; S.ret = null; S.pendingFocus = null; S.tree = true;
+  closeOverlays(); renderRail();
+  if (location.hash === '#home' || !location.hash) render(); else location.hash = 'home';
+  say('演示数据已重置'); toast('已重置为初始样板数据');
+}
+
+/* ==========================================================================
+   Router
+   ========================================================================== */
+const TITLES = {home: '首页', library: '题库', reading: '阅读', listening: '精听', review: '复盘', words: '词汇', mock: '模考', 'mock-run': '模拟专注作答', settings: '设置'};
+function parseHash() { const [r, a] = (location.hash.slice(1) || 'home').split('/'); return {r: VIEWS[r] ? r : 'home', a}; }
+function render() {
+  const {r, a} = parseHash();
+  if (S.view?.leave) S.view.leave();
+  clearTimers();
+  closeOverlays();
+  hideTip();
+  const view = $('#view');
+  root.dataset.shell = (r === 'reading' || r === 'mock-run') ? 'focus' : 'daily';
+  if (r === 'mock-run') root.setAttribute('data-quiet', ''); else root.removeAttribute('data-quiet');
+  view.scrollTop = 0;
+  const v = VIEWS[r](view, a) || {};
+  v.name = r; S.view = v;
+  syncRail(r, a);
+  document.title = `${TITLES[r]} · Sage Path 样板`;
+  $('#appbarTitle').textContent = TITLES[r];
+  if (v.restore) v.restore();
+  const id = S.pendingFocus; S.pendingFocus = null;
+  const target = id && document.getElementById(id);
+  if (target) target.focus({preventScroll: true});
+  else if (!v.keepFocus && S.booted) view.focus({preventScroll: true});   // first load leaves focus at the document so Tab reaches the skip link
+  S.booted = true;
+}
+function go(hash) { if (location.hash === '#' + hash) render(); else location.hash = hash; }
+function remember(view, key) {
+  const st = me();
+  st.scroll = st.scroll || {};
+  return {
+    leave() { st.scroll[key] = view.scrollTop; },
+    restore() { view.scrollTop = st.scroll[key] || 0; },
+  };
+}
+/* Entering the reading paper records where the student came from, so
+   returning restores that page, its filters, its scroll and its focus. */
+function openReading(trigger) {
+  const from = parseHash();
+  if (from.r !== 'reading') S.ret = {hash: location.hash.slice(1) || 'home', focus: trigger?.id || null, label: TITLES[from.r]};
+  go('reading');
+}
+
+/* ==========================================================================
+   Home
+   ========================================================================== */
+function taskRow(t) {
+  const state = {active: ['active', null], pending: ['', null], done: ['done', 'Check'], missing: ['missing', 'CircleAlert'], locked: ['locked', 'Lock'], expired: ['expired', 'Ban']}[t.state];
+  const badge = `<span class="badge ${state[0]}">${state[1] ? icon(state[1]) : ''}${esc(t.badge)}</span>`;
+  const body = `<i>${icon(t.icon)}</i><span class="tt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></span>${badge}`;
+  if (['missing', 'locked', 'expired'].includes(t.state)) return `<div class="task" id="${t.id}" aria-disabled="true" role="group" aria-label="${esc(t.title)}，${esc(t.badge)}">${body}</div>`;
+  return t.open ? `<a class="task" href="#reading" data-open="${t.open}" id="${t.id}">${body}</a>` : `<a class="task" href="${t.href}" id="${t.id}">${body}</a>`;
+}
+function viewHome(view) {
+  const st = me(), c = continueItem(st), tasks = tasksFor(st);
+  const hero = c ? `
+    <section class="continue" aria-labelledby="heroTitle">
+      <div>
+        <p class="kicker">${icon('BookOpen')}继续练习</p>
+        <h2 id="heroTitle">${esc(READING.title)}</h2>
+        <p class="meta">${esc(READING.label)}</p>
+        <div class="meter"><div class="bar" role="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="${c.total}" aria-valuenow="${c.n}" style="--p:${c.pct}"><i></i></div><span class="num" id="heroCount">已答 ${c.n} / ${c.total}</span></div>
+        <div class="actions">
+          <a class="btn primary press" href="#reading" data-open="reading" id="heroGo">${c.n === c.total ? '检查答案' : `继续第 ${c.next} 题`}${icon('ArrowRight')}</a>
+          <a class="btn quiet press" href="#library/reading">查看题库</a>
+        </div>
+      </div>
+      <figure class="qmap" aria-label="题号进度：已答 ${c.n} 题">${READING.questions.map(q => {
+        const done = filled(st.reading.answers[q.n]); return `<span class="${done ? 'done' : q.n === c.next ? 'next' : ''}">${q.n}</span>`; }).join('')}
+        <figcaption>已答 ${c.n} · 未答 ${c.total - c.n}</figcaption></figure>
+    </section>` : `
+    <section class="continue empty" aria-labelledby="heroTitle">
+      <div><p class="kicker">${icon('BookOpen')}继续练习</p><h2 id="heroTitle">没有进行中的练习</h2>
+      <p class="meta">从今日任务或题库开始新的一篇。</p>
+      <div class="actions" style="margin-top:18px"><a class="btn primary press" href="#library/reading" id="heroGo">去题库${icon('ArrowRight')}</a></div></div>
+    </section>`;
+  const review = st.review ? `
+      <a class="task stack" href="#review" id="home-review"><i>${icon('BookOpen')}</i><span class="tt"><b>阅读 · ${esc(REVIEW.title)}</b><small>${esc(REVIEW.label)} · ${esc(REVIEW.date)}</small>
+        <span class="badges"><span class="badge wrong">${icon('X')}答错 3</span><span class="badge unans">${icon('CircleAlert')}未答 1</span></span></span></a>
+      <div class="task" aria-disabled="true" role="group" aria-label="听力，暂无待复盘"><i>${icon('Headphones')}</i><span class="tt"><b>听力</b><small>最近一次练习全部答对</small></span><span class="badge">暂无待复盘</span></div>`
+    : `<div class="empty-state"><b>暂无待复盘记录</b>完成练习后，错题和未答题会出现在这里。</div>`;
+  view.innerHTML = `<div class="page">
+    <header class="page-head"><h1>${TODAY.greeting}，${esc(st.name)}</h1><p class="date">${icon('Calendar')}${TODAY.label}</p></header>
+    ${hero}
+    <div class="home-grid">
+      <section class="panel" aria-labelledby="tasksTitle"><div class="section-h"><h2 id="tasksTitle">今日任务</h2>${tasks.length ? `<span class="badge">${tasks.length} 项</span>` : ''}</div>
+        ${tasks.length ? tasks.map(taskRow).join('') : `<div class="empty-state" id="tasksEmpty"><b>今天没有布置任务</b>可以去题库自主练习。<a class="btn sm press" href="#library/reading" style="margin-top:6px">打开题库</a></div>`}</section>
+      <section class="panel" aria-labelledby="reviewTitle"><div class="section-h"><h2 id="reviewTitle">待复盘</h2>${st.review ? `<a href="#review">去复盘${icon('ArrowRight')}</a>` : ''}</div>${review}</section>
+    </div></div>`;
+  return remember(view, 'home');
+}
+
+/* ==========================================================================
+   Library
+   ========================================================================== */
+const normalize = v => String(v).toLowerCase().replace(/test\s*/g, 't').replace(/passage\s*/g, 'p').replace(/section\s*/g, 's').replace(/task\s*/g, 'k').replace(/[^\p{L}\d]/gu, '');
+function unitsFor(st, subject, set, test) {
+  const label = SETS.find(s => s.id === set).label;
+  if (subject === 'reading') return [1, 2, 3].map(u => {
+    const id = `${set}-${test}-${u}`, title = READING_TITLES[set][test - 1][u - 1];
+    const row = {key: `reading-${id}`, kicker: `Passage ${u}`, where: `${label} · Test ${test} · Passage ${u}`, title, meta: `13 题 · ${TYPE_TAGS[(u + test) % 3]}`, act: 'toast', btn: '开始', status: '未开始'};
+    if (id === READING.id) {
+      const c = continueItem(st);
+      Object.assign(row, {act: 'reading', btn: c ? '继续' : '开始', status: c ? `${c.n} / ${c.total}` : '未开始', active: !!c, meta: '13 题 · 判断题 · 单选题 · 填空题'});
+    } else if (id === REVIEW.id && st.review) Object.assign(row, {act: 'review', btn: '复盘', status: '答对 9 / 13'});
+    else if (id === 'A-2-1' && st.id === 'jia') Object.assign(row, {btn: '复盘', status: '答对 11 / 13'});
+    return row;
+  });
+  if (subject === 'listening') return [1, 2, 3, 4].map(u => {
+    const id = `${set}-${test}-L${u}`, title = LISTENING_TITLES[(u - 1 + test - 1) % 4];
+    const row = {key: `listening-${set}-${test}-${u}`, kicker: `Section ${u}`, where: `${label} · Test ${test} · Section ${u}`, title, meta: '10 题', act: 'toast', btn: '开始', status: '未开始'};
+    if (id === LISTENING.id) Object.assign(row, {title: LISTENING.title, act: 'listening', btn: '精听', status: `听到 ${clock(st.listening.pos)}`, active: true, meta: '10 题 · 逐句精听'});
+    return row;
+  });
+  return [1, 2].map(u => {
+    const row = {key: `writing-${set}-${test}-${u}`, kicker: `Task ${u}`, where: `${label} · Test ${test} · Task ${u}`, title: u === 1 ? 'Describing a Chart' : 'Opinion Essay', meta: u === 1 ? '至少 150 词 · 20 分钟' : '至少 250 词 · 40 分钟', act: 'toast', btn: '开始', status: '未开始'};
+    if (set === 'A' && test === 2 && u === 1) Object.assign(row, {act: 'missing', btn: '不可用', status: '材料缺失 · 请联系老师', missing: true});
+    return row;
+  });
+}
+function rowHtml(r, showWhere) {
+  const btnCls = r.active ? 'btn primary press' : 'btn press';
+  const actAttr = r.act === 'reading' ? 'data-open="reading"' : r.act === 'review' ? 'data-go="review"' : r.act === 'listening' ? 'data-go="listening"' : r.act === 'missing' ? 'disabled aria-disabled="true"' : `data-toast="示例样板仅开放「${esc(READING.title)}」阅读、「${esc(LISTENING.title)}」精听和「${esc(REVIEW.title)}」复盘"`;
+  return `<div class="unit" data-key="${r.key}">
+    <div><p class="u-k">${esc(showWhere ? r.where : r.kicker)}</p><h3>${esc(r.title)}</h3><p class="u-m">${esc(r.meta)}</p></div>
+    <span class="u-s${r.active ? ' active' : ''} num">${r.missing ? `<span class="badge missing">${icon('CircleAlert')}材料缺失</span>` : esc(r.status)}</span>
+    <button type="button" class="${btnCls}" id="act-${r.key}" ${actAttr} aria-label="${esc(r.btn + ' ' + r.where)}">${esc(r.btn)}</button></div>`;
+}
+function viewLibrary(view, sub) {
+  const st = me(), L = st.lib;
+  if (sub && SUBJECTS.some(([k]) => k === sub) && sub !== L.subject) { L.subject = sub; L.set = 'A'; L.test = 1; L.query = ''; L.saved = null; L.scroll = 0; }
+  view.innerHTML = `<div class="page">
+    <header class="page-head"><h1>题库</h1>
+      <label class="search${L.query ? ' has-value' : ''}" id="searchBox">${icon('Search')}
+        <input id="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="搜索篇名、题号或题型" aria-label="搜索题库" value="${esc(L.query)}">
+        <button type="button" class="clear" id="qClear" aria-label="清空搜索并恢复原筛选">${icon('X')}</button><kbd aria-hidden="true">${isMac ? '⌘K' : 'Ctrl K'}</kbd></label></header>
+    <nav class="subjects" id="subjects" aria-label="科目">${SUBJECTS.map(([k, t]) => `<a href="#library/${k}" data-sub="${k}" class="${k === L.subject ? 'on' : ''}" ${k === L.subject ? 'aria-current="page"' : ''}>${t}</a>`).join('')}<span class="ink" aria-hidden="true"></span></nav>
+    <section class="panel lib" id="lib" aria-label="题库内容"></section></div>`;
+  const input = $('#q', view), box = $('#searchBox', view), subjects = $('#subjects', view);
+  function moveInk(animate) {
+    const a = subjects.querySelector('a.on'), ink = subjects.querySelector('.ink');
+    if (!a) return;
+    if (!animate) ink.style.transition = 'none';
+    ink.style.setProperty('--x', a.offsetLeft + 'px'); ink.style.setProperty('--w', a.offsetWidth + 'px');
+    if (!animate) { ink.getBoundingClientRect(); ink.style.transition = ''; }
+  }
+  function renderLib() {
+    const lib = $('#lib', view);
+    if (L.subject === 'types') {
+      lib.style.gridTemplateColumns = 'minmax(0,1fr)';
+      lib.innerHTML = `<div class="list"><div class="list-head"><h2>题型专项 <small>按题型集中练习</small></h2></div><div id="rows"></div></div>`;
+      renderRows(); return;
+    }
+    lib.style.gridTemplateColumns = '';
+    lib.innerHTML = `
+      <div class="shelf"><h3 id="shelfLabel">题集</h3><div class="sets" role="group" aria-labelledby="shelfLabel">${SETS.map(s => `<button type="button" class="press${s.id === L.set ? ' on' : ''}" data-set="${s.id}" aria-pressed="${s.id === L.set}">${icon('BookOpen')}${s.label}<small>4 套</small></button>`).join('')}</div>
+        <div class="more"><span>机经、七天热榜（样板未包含）</span></div></div>
+      <div class="list">
+        <div class="list-head"><h2 id="listTitle"></h2><div class="tools">${seg('test', [1, 2, 3, 4].map(n => [n, 'Test ' + n]), L.test, {label: '试卷', cls: 'lg'})}
+          <button type="button" class="btn press" data-toast="整套练习在样板中未开放">整套练习</button></div></div>
+        <div id="rows"></div></div>`;
+    bindSeg($('[data-seg="test"]', lib), v => {
+      L.test = Number(v);
+      if (L.query) { L.query = ''; L.saved = null; input.value = ''; box.classList.remove('has-value'); }
+      renderRows(true);
+    });
+    $('.sets', lib).addEventListener('click', e => {
+      const b = e.target.closest('[data-set]'); if (!b) return;
+      L.set = b.dataset.set; L.test = 1;
+      if (L.query) { L.query = ''; L.saved = null; input.value = ''; box.classList.remove('has-value'); }
+      $$('[data-set]', lib).forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      $('[data-seg="test"]', lib)._select(1);
+      renderRows(true);
+    });
+    renderRows();
+  }
+  function renderRows(animate) {
+    const rows = $('#rows', view), cap = $('[data-seg="test"]', view), title = $('#listTitle', view);
+    const q = normalize(L.query);
+    cap?.classList.toggle('dim', !!q);
+    let html;
+    if (L.subject === 'types') {
+      html = QUESTION_TYPES.map(([name, count, state], i) => rowHtml(state === 'locked'
+        ? {key: 'types-' + i, kicker: '题型专项', where: name, title: name, meta: `${count} 题`, act: 'missing', btn: '未开放', status: '完成今日任务后开放'}
+        : {key: 'types-' + i, kicker: '题型专项', where: name, title: name, meta: `${count} 题 · 来自全部题集`, act: 'toast', btn: '开始', status: '未开始'}, false)).join('');
+      if (q) html = QUESTION_TYPES.filter(([n]) => normalize(n).includes(q)).length ? html : `<p class="no-result">没有匹配的题型</p>`;
+    } else if (q) {
+      const all = [];
+      for (const s of SETS) for (const t of [1, 2, 3, 4]) for (const r of unitsFor(st, L.subject, s.id, t)) {
+        const hay = [r.where, r.title, r.meta, `${s.label}t${t}${r.kicker}`].map(normalize);
+        if (hay.some(h => h.includes(q))) all.push(r);
+      }
+      const saved = L.saved ? `${SETS.find(s => s.id === L.saved.set).label} · Test ${L.saved.test}` : '';
+      title.innerHTML = `搜索结果 <small>${all.length} 篇</small>`;
+      html = `<div class="search-note" role="status">在「${SUBJECTS.find(([k]) => k === L.subject)[1]}」中搜索 <b>“${esc(L.query)}”</b>${saved ? ` · 已暂存筛选：${esc(saved)}` : ''}
+          <button type="button" class="btn quiet sm press" id="restoreFilter">清空并恢复</button></div>`
+        + (all.map(r => rowHtml(r, true)).join('') || `<p class="no-result">没有找到匹配的篇名、题号或题型</p>`);
+    } else {
+      title && (title.innerHTML = `${esc(SETS.find(s => s.id === L.set).label)} <small>Test ${L.test}</small>`);
+      html = unitsFor(st, L.subject, L.set, L.test).map(r => rowHtml(r, false)).join('');
+    }
+    if (L.subject === 'types') $('.list-head h2', view).innerHTML = q ? `搜索结果 <small>题型专项</small>` : `题型专项 <small>按题型集中练习</small>`;
+    rows.innerHTML = html;
+    if (animate) restart(rows, 'fade-in');
+    $('#restoreFilter', view)?.addEventListener('click', clearSearch);
+  }
+  function applyQuery(raw) {
+    const q = raw.trim();
+    box.classList.toggle('has-value', !!raw);
+    if (q && !L.query) L.saved = {subject: L.subject, set: L.set, test: L.test, scroll: view.scrollTop};
+    if (!q && L.query) return clearSearch();
+    L.query = q;
+    renderRows(true);
+  }
+  function clearSearch() {
+    const saved = L.saved;
+    input.value = ''; box.classList.remove('has-value'); L.query = ''; L.saved = null;
+    if (saved) { L.set = saved.set; L.test = saved.test; }
+    renderLib();
+    if (saved) view.scrollTop = saved.scroll;
+    input.focus({preventScroll: true});
+    say(saved ? `已清空搜索，恢复${SETS.find(s => s.id === saved.set).label} Test ${saved.test}` : '已清空搜索');
+  }
+  input.addEventListener('input', e => { if (!e.isComposing) applyQuery(input.value); else box.classList.add('has-value'); });
+  input.addEventListener('compositionend', () => applyQuery(input.value));
+  input.addEventListener('keydown', e => { if (e.key === 'Escape' && (input.value || L.query)) { e.preventDefault(); e.stopPropagation(); clearSearch(); } });
+  $('#qClear', view).addEventListener('click', clearSearch);
+  subjects.addEventListener('click', e => {
+    const a = e.target.closest('a[data-sub]'); if (!a) return;
+    e.preventDefault();
+    if (a.dataset.sub === L.subject) return;
+    L.subject = a.dataset.sub; L.set = 'A'; L.test = 1; L.query = ''; L.saved = null;
+    input.value = ''; box.classList.remove('has-value');
+    $$('a', subjects).forEach(x => { const on = x === a; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+    moveInk(true);
+    history.replaceState(null, '', '#library/' + L.subject);
+    renderLib(); syncRail('library');
+  });
+  view.addEventListener('click', e => {
+    const b = e.target.closest('[data-go]');
+    if (b) { S.ret = {hash: location.hash.slice(1), focus: b.id}; go(b.dataset.go); }
+  });
+  renderLib();
+  requestAnimationFrame(() => moveInk(false));
+  new ResizeObserver(() => moveInk(false)).observe(subjects);
+  return {
+    leave() { L.scroll = view.scrollTop; },
+    restore() { moveInk(false); view.scrollTop = L.scroll || 0; },
+  };
+}
+
+/* ==========================================================================
+   Reading (focus): resumes at the first unanswered question
+   ========================================================================== */
+function questionHtml(q, value) {
+  const name = 'q' + q.n;
+  let control = '';
+  if (q.type === 'tfng') control = `<div class="opts" role="radiogroup" aria-labelledby="qt-${q.n}">${['TRUE', 'FALSE', 'NOT GIVEN'].map(v => `<label class="opt"><input type="radio" name="${name}" value="${v}" ${value === v ? 'checked' : ''}>${v}</label>`).join('')}</div>`;
+  else if (q.type === 'mcq') control = `<div class="opts col" role="radiogroup" aria-labelledby="qt-${q.n}">${q.options.map((t, i) => `<label class="opt"><input type="radio" name="${name}" value="${LETTERS[i]}" ${value === LETTERS[i] ? 'checked' : ''}><b>${LETTERS[i]}</b><span>${esc(t)}</span></label>`).join('')}</div>`;
+  else control = `<div class="blank"><input type="text" name="${name}" value="${esc(value || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-labelledby="qt-${q.n}"></div>`;
+  return `<div class="q${filled(value) ? ' answered' : ''}" id="q-${q.n}" data-n="${q.n}" tabindex="-1">
+    <span class="no" aria-hidden="true">${q.n}</span>
+    <p class="qt" id="qt-${q.n}"><span class="sr">第 ${q.n} 题：</span>${esc(q.text)}</p>${control}
+    <button type="button" class="clear-a" data-clear="${q.n}" ${filled(value) ? '' : 'hidden'} aria-label="清除第 ${q.n} 题答案">清除</button></div>`;
+}
+function viewReading(view) {
+  const st = me(), d = ensureDraft(st);
+  const backLabel = S.ret?.label || '首页';
+  view.innerHTML = `<div class="focus reading" id="focus">
+    <header class="f-top">
+      <a class="back press" href="#" id="back" aria-label="返回${esc(backLabel)}">${icon('ChevronLeft')}<img src="${MARK}" alt=""></a>
+      <h1>${esc(READING.title)}<small>${esc(READING.label)}</small></h1>
+      <span class="save" id="save" role="status">已自动保存</span>
+      <span class="timer">${icon('Clock')}<span>已用</span><b class="num" id="elapsed">${clock(d.elapsed)}</b></span>
+      <div class="tools"><button type="button" class="icon-btn press" id="fsz" aria-label="切换字号" title="切换字号">Aa</button></div>
+      <button type="button" class="btn primary press" id="submit">交卷</button>
+    </header>
+    <div class="f-switch">${seg('pane', [['passage', '原文'], ['questions', '题目']], d.view, {label: '切换原文与题目'})}</div>
+    <div class="panes" id="panes" data-show="${d.view}">
+      <article class="pane ppane" id="ppane" tabindex="0" aria-label="原文">
+        <div class="passage"><p class="kick">PASSAGE 3</p><h2>${esc(READING.title)}</h2>
+          ${READING.paragraphs.map(([l, t]) => `<p class="p"><b class="lab">${l}</b>${esc(t)}</p>`).join('')}</div></article>
+      <section class="pane qpane" id="qpane" aria-label="题目"><div class="qs">
+        ${READING.groups.map(g => `<div class="qgroup"><h2 class="qh">${g.head}</h2><p class="qd">${g.desc}</p>
+          ${READING.questions.filter(q => q.n >= g.from && q.n <= g.to).map(q => questionHtml(q, d.answers[q.n])).join('')}</div>`).join('')}
+      </div></section>
+    </div>
+    <footer class="f-bottom">
+      <span class="count" id="count" aria-live="polite"></span>
+      <nav class="chips" id="chips" aria-label="题号导航">${READING.questions.map(q => `<button type="button" class="chip press" data-n="${q.n}" aria-label="第 ${q.n} 题">${q.n}</button>`).join('')}</nav>
+      <div class="nav"><button type="button" class="btn press" id="prev">上一题</button><button type="button" class="btn primary press" id="next">下一题${icon('ArrowRight')}</button></div>
+    </footer></div>`;
+  const ppane = $('#ppane', view), qpane = $('#qpane', view), panes = $('#panes', view);
+  const sizes = [1, 1.1, 1.2, .92];
+  let size = 0;
+  touch(st, 'reading');
+  function paintCount() {
+    const n = answeredCount(st);
+    $('#count', view).innerHTML = `已答 <b class="num">${n}</b> / ${TOTAL}`;
+    $$('.chip', view).forEach(c => {
+      const k = Number(c.dataset.n), done = filled(d.answers[k]);
+      c.classList.toggle('answered', done); c.classList.toggle('current', k === d.current);
+      c.setAttribute('aria-label', `第 ${k} 题，${done ? '已答' : '未答'}`);
+      if (k === d.current) c.setAttribute('aria-current', 'step'); else c.removeAttribute('aria-current');
+    });
+  }
+  function setAnswer(n, value) {
+    d.answers[n] = value;
+    const now = filled(value), row = $('#q-' + n, view);
+    row.classList.toggle('answered', now);
+    $('[data-clear="' + n + '"]', view).hidden = !now;
+    paintCount();
+    touch(st, 'reading');
+    const save = $('#save', view); save.textContent = '已自动保存';
+  }
+  function setCurrent(n, {scroll = false, focus = false} = {}) {
+    n = Math.min(TOTAL, Math.max(1, n));
+    d.current = n;
+    $$('.q', view).forEach(q => q.classList.toggle('current', Number(q.dataset.n) === n));
+    paintCount();
+    const chip = $(`.chip[data-n="${n}"]`, view), strip = $('#chips', view);
+    const cr = chip.getBoundingClientRect(), sr = strip.getBoundingClientRect();
+    if (cr.left < sr.left || cr.right > sr.right) strip.scrollBy({left: cr.left - sr.left - (sr.width - cr.width) / 2, behavior: behavior()});
+    const row = $('#q-' + n, view);
+    if (scroll) {
+      if (mqNarrow.matches && d.view !== 'questions') showPane('questions');
+      qpane.scrollTo({top: Math.max(0, row.offsetTop - 20), behavior: scroll === 'instant' ? 'instant' : behavior()});
+    }
+    if (focus) {
+      const text = row.querySelector('input[type="text"]');
+      (text && !matchMedia('(pointer: coarse)').matches ? text : row).focus({preventScroll: true});
+    }
+  }
+  function showPane(which) {
+    d.view = which; panes.dataset.show = which;
+    $('[data-seg="pane"]', view)._select(which);
+  }
+  qpane.addEventListener('change', e => {
+    const t = e.target; if (t.type !== 'radio') return;
+    const n = Number(t.name.slice(1)); setAnswer(n, t.value); setCurrent(n);
+  });
+  qpane.addEventListener('input', e => {
+    const t = e.target; if (t.type !== 'text' || e.isComposing) return;
+    setAnswer(Number(t.name.slice(1)), t.value);
+  });
+  qpane.addEventListener('compositionend', e => { const t = e.target; if (t.type === 'text') setAnswer(Number(t.name.slice(1)), t.value); });
+  qpane.addEventListener('focusin', e => { const row = e.target.closest('.q'); if (row && Number(row.dataset.n) !== d.current) setCurrent(Number(row.dataset.n)); });
+  qpane.addEventListener('click', e => {
+    const b = e.target.closest('[data-clear]'); if (!b) return;
+    const n = Number(b.dataset.clear), row = $('#q-' + n, view);
+    $$('input', row).forEach(i => { if (i.type === 'radio') i.checked = false; else i.value = ''; });
+    setAnswer(n, ''); setCurrent(n, {focus: true});
+    say(`已清除第 ${n} 题，已答 ${answeredCount(st)} / ${TOTAL}`);
+  });
+  $('#chips', view).addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) setCurrent(Number(c.dataset.n), {scroll: true, focus: true}); });
+  $('#prev', view).onclick = () => setCurrent(d.current - 1, {scroll: true, focus: true});
+  $('#next', view).onclick = () => setCurrent(d.current + 1, {scroll: true, focus: true});
+  bindSeg($('[data-seg="pane"]', view), v => { d.view = v; panes.dataset.show = v; (v === 'passage' ? ppane : qpane).focus({preventScroll: true}); });
+  $('#fsz', view).onclick = () => { size = (size + 1) % sizes.length; $('#focus', view).style.setProperty('--fs', sizes[size]); say('字号 ' + Math.round(sizes[size] * 100) + '%'); };
+  $('#back', view).onclick = e => { e.preventDefault(); leaveTo(); };
+  $('#submit', view).onclick = () => submitDialog();
+  function leaveTo() { S.pendingFocus = S.ret?.focus || null; go(S.ret?.hash || 'home'); }
+  function submitDialog() {
+    const open = READING.questions.filter(q => !filled(d.answers[q.n])).map(q => q.n);
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dlg'; dlg.setAttribute('aria-labelledby', 'dlgT');
+    dlg.innerHTML = open.length ? `<h2 id="dlgT">还有 ${open.length} 题未答</h2><p>样板演示不生成成绩；选择题号可直接定位。</p>
+        <div class="chips">${open.map(n => `<button type="button" class="press" data-n="${n}">${n}</button>`).join('')}</div>
+        <div class="row"><button type="button" class="btn primary press" autofocus>返回检查</button></div>`
+      : `<h2 id="dlgT">13 题均已作答</h2><p>样板演示不提交答卷、不生成成绩。</p><div class="row"><button type="button" class="btn primary press" autofocus>好的</button></div>`;
+    document.body.append(dlg);
+    dlg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dlg.close(); if (b.dataset.n) setCurrent(Number(b.dataset.n), {scroll: true, focus: true}); });
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.showModal();
+  }
+  every(1000, () => { d.elapsed++; const el = $('#elapsed'); if (el) el.textContent = clock(d.elapsed); });
+  paintCount();
+  return {
+    keepFocus: true,
+    leave() { d.passageScroll = ppane.scrollTop; },
+    restore() {
+      ppane.scrollTop = d.passageScroll || 0;
+      const next = firstOpen(st);
+      if (mqNarrow.matches) showPane('questions');
+      setCurrent(next, {scroll: 'instant', focus: true});
+      say(`${READING.title}，从第 ${next} 题继续，已答 ${answeredCount(st)} / ${TOTAL}`);
+    },
+  };
+}
+
+/* ==========================================================================
+   Listening (simulated timeline, no audio)
+   ========================================================================== */
+function makeSlider(el, o) {
+  const tip = el.querySelector('.s-tip');
+  let val = o.value, drag = null;
+  const pct = v => (v / o.max * 100) + '%';
+  const fromX = x => { const r = el.getBoundingClientRect(); return Math.min(o.max, Math.max(0, (x - r.left) / r.width * o.max)); };
+  function paint(v) { el.style.setProperty('--v', pct(v)); el.setAttribute('aria-valuenow', String(Math.round(v))); el.setAttribute('aria-valuetext', o.text(v)); }
+  function hover(x) { const v = fromX(x); el.style.setProperty('--g', pct(v)); tip.innerHTML = o.tip(v); }
+  function move(e) {
+    const away = Math.abs(e.clientY - drag.cy) > 64;
+    drag.away = away;
+    val = away ? drag.start : fromX(e.clientX);
+    paint(val); el.style.setProperty('--g', pct(val));
+    tip.innerHTML = away ? '松开以取消' : o.tip(val);
+    o.onPreview?.(val);
+  }
+  function finish(commit) {
+    const d = drag; drag = null;
+    el.classList.remove('dragging');
+    try { if (el.hasPointerCapture(d.id)) el.releasePointerCapture(d.id); } catch (_) { /* already released */ }
+    if (commit && !d.away) o.onCommit(val);
+    else { val = d.start; paint(val); o.onCancel?.(val); }
+  }
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { el.classList.add('hovering'); hover(e.clientX); } });
+  el.addEventListener('pointerleave', () => el.classList.remove('hovering'));
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault(); el.focus({preventScroll: true});
+    try { el.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ }
+    const r = el.getBoundingClientRect();
+    drag = {id: e.pointerId, start: val, cy: r.top + r.height / 2, away: false};
+    el.classList.add('dragging'); move(e);
+  });
+  el.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) move(e); else if (!drag && e.pointerType === 'mouse') hover(e.clientX); });
+  el.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) finish(true); });
+  el.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) finish(false); });
+  el.addEventListener('lostpointercapture', () => { if (drag) finish(false); });
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && drag) { e.preventDefault(); e.stopPropagation(); finish(false); return; }
+    const step = {ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30}[e.key];
+    const v = step !== undefined ? val + step : e.key === 'Home' ? 0 : e.key === 'End' ? o.max : null;
+    if (v !== null && !drag) { e.preventDefault(); val = Math.min(o.max, Math.max(0, v)); paint(val); o.onCommit(val); }
+  });
+  paint(val);
+  return {set(v) { if (!drag) { val = v; paint(v); } }, get dragging() { return !!drag; }};
+}
+function viewListening(view) {
+  const st = me(), P = st.listening, L = LISTENING;
+  let playing = false;
+  const bars = Array.from({length: 96}, (_, i) => Math.round(18 + 60 * Math.abs(Math.sin(i * .37) * Math.cos(i * .11 + 1)) + 12 * Math.abs(Math.sin(i * 1.7))));
+  const lineAt = t => { let k = 0; L.lines.forEach(([s], i) => { if (t >= s) k = i; }); return k; };
+  const lineEnd = i => L.lines[i + 1] ? L.lines[i + 1][0] : L.duration;
+  view.innerHTML = `<div class="page">
+    <header class="page-head"><div><h1>精听</h1></div><span class="sim">${icon('Clock')}模拟时间轴 · 无音频</span></header>
+    <section class="panel" style="padding:20px 24px 12px" aria-labelledby="lTitle">
+      <p class="u-k" style="color:var(--muted);font-size:.84rem">${esc(L.label)}</p>
+      <h2 id="lTitle" style="font:700 1.5rem/1.3 var(--serif);margin:4px 0 16px">${esc(L.title)}</h2>
+      <div class="player">
+        <button type="button" class="play press" id="play" aria-label="播放">${icon('Play')}</button>
+        <time class="num" id="now">${clock(P.pos)}</time>
+        <div class="slider" id="seek" role="slider" tabindex="0" aria-label="播放进度（模拟）" aria-valuemin="0" aria-valuemax="${L.duration}">
+          <div class="s-track"><div class="s-wave">${bars.map(h => `<i style="height:${h}%"></i>`).join('')}</div><div class="s-fill">${bars.map(h => `<i style="height:${h}%"></i>`).join('')}</div></div>
+          <span class="s-ghost" aria-hidden="true"></span><span class="s-thumb" aria-hidden="true"></span><span class="s-tip" aria-hidden="true"></span>
+        </div>
+        <time class="num">${clock(L.duration)}</time>
+      </div>
+      <div class="l-tools">
+        ${seg('speed', [['0.75', '0.75×'], ['1', '1.0×'], ['1.25', '1.25×']], P.speed, {label: '播放速度'})}
+        <div style="display:flex;gap:22px;flex-wrap:wrap">${sw('loopSw', '循环本句', P.loop)}${sw('veilSw', '遮挡原文', P.veil)}</div>
+      </div>
+      <ol class="script${P.veil ? ' veil' : ''}" id="script" aria-label="逐句原文">${L.lines.map(([t, s], i) => `<li class="line" data-i="${i}" data-t="${t}" tabindex="-1"><time class="num">${clock(t)}</time><p>${esc(s)}</p></li>`).join('')}</ol>
+    </section></div>`;
+  const nowEl = $('#now', view), play = $('#play', view), script = $('#script', view);
+  let shown = -1;
+  function paintLine(t, follow) {
+    const i = lineAt(t);
+    if (i === shown) return;
+    shown = i;
+    $$('.line', script).forEach(li => { const on = Number(li.dataset.i) === i; li.classList.toggle('now', on); if (on) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current'); });
+    if (follow) {
+      const li = $(`.line[data-i="${i}"]`, script), r = li.getBoundingClientRect(), vr = view.getBoundingClientRect();
+      if (r.top < vr.top + 80 || r.bottom > vr.bottom - 40) view.scrollBy({top: r.top - vr.top - vr.height / 3, behavior: behavior()});
+    }
+  }
+  function setPos(t, follow) { P.pos = Math.min(L.duration, Math.max(0, t)); nowEl.textContent = clock(P.pos); seek.set(P.pos); paintLine(P.pos, follow); }
+  const seek = makeSlider($('#seek', view), {
+    max: L.duration, value: P.pos,
+    text: v => `${clock(v)}，第 ${lineAt(v) + 1} 句`,
+    tip: v => `${clock(v)}<small>第 ${lineAt(v) + 1} 句</small>`,
+    onPreview: v => { nowEl.textContent = clock(v); },
+    onCommit: v => { setPos(v, false); touch(st, 'listening'); },
+    onCancel: v => { nowEl.textContent = clock(v); say('已取消拖动，回到 ' + clock(v)); },
+  });
+  function setPlaying(on) {
+    playing = on;
+    play.innerHTML = icon(on ? 'Pause' : 'Play');
+    play.setAttribute('aria-label', on ? '暂停' : '播放');
+    if (on) touch(st, 'listening');
+  }
+  play.onclick = () => { if (P.pos >= L.duration) setPos(0); setPlaying(!playing); };
+  bindSeg($('[data-seg="speed"]', view), v => { P.speed = v; say('播放速度 ' + v + ' 倍'); });
+  bindSwitch($('#loopSw', view), v => { P.loop = v; });
+  bindSwitch($('#veilSw', view), v => { P.veil = v; script.classList.toggle('veil', v); });
+  script.addEventListener('click', e => { const li = e.target.closest('.line'); if (li) { setPos(Number(li.dataset.t), false); touch(st, 'listening'); } });
+  every(100, () => {
+    if (!playing || seek.dragging) return;
+    const i = lineAt(P.pos);
+    let t = P.pos + 0.1 * Number(P.speed);
+    if (P.loop && t >= lineEnd(i)) t = L.lines[i][0];
+    if (t >= L.duration) { t = L.duration; setPlaying(false); }
+    setPos(t, true);
+  });
+  paintLine(P.pos, false);
+  const mem = remember(view, 'listening');
+  return {leave() { mem.leave(); playing = false; }, restore: mem.restore};
+}
+
+/* ==========================================================================
+   Review: a separate finished record; click to locate evidence
+   ========================================================================== */
+function stateOf(q) { return !filled(q.mine) ? 'skipped' : q.mine === q.key ? 'right' : 'wrong'; }
+function viewReview(view) {
+  const st = me();
+  if (!st.review) {
+    view.innerHTML = `<div class="page"><header class="page-head"><h1>复盘</h1></header>
+      <section class="panel" style="padding:8px 24px 20px"><div class="empty-state" style="border:0" id="reviewEmpty"><b>还没有已完成的练习记录</b>交卷后，答错和未答的题会在这里逐题复盘。<a class="btn sm press" href="#library/reading" style="margin-top:6px">去题库</a></div></section></div>`;
+    return remember(view, 'review');
+  }
+  const R = REVIEW, qs = R.questions.map(q => ({...q, state: stateOf(q)}));
+  const count = s => qs.filter(q => q.state === s).length;
+  st.reviewView = st.reviewView || {filter: 'all', sel: null, pane: 'questions'};
+  const V = st.reviewView;
+  const para = t => esc(t).replace(/\{\{(\d+)\|([^}]+)\}\}/g, (_, n, s) => `<mark class="ev" data-q="${n}" id="ev-${n}">${s}</mark>`);
+  view.innerHTML = `<div class="page review-page">
+    <header class="page-head"><div><h1>复盘</h1><p class="date" style="margin-top:4px">${esc(R.label)} · 第 ${R.attempt} 次 · ${esc(R.date)} · 用时 ${R.minutes} 分钟</p></div>
+      <div class="rv-sum" aria-label="成绩"><span class="ok">答对 <b class="num">${count('right')}</b></span><span class="bad">答错 <b class="num">${count('wrong')}</b></span><span class="unans">未答 <b class="num">${count('skipped')}</b></span><span>共 ${qs.length} 题</span></div></header>
+    <div class="rv-switch">${seg('rvpane', [['passage', '原文'], ['questions', '题目']], V.pane, {label: '切换原文与题目'})}</div>
+    <section class="panel rv-split" id="rvSplit" data-show="${V.pane}">
+      <article class="pane ppane" id="rvPassage" tabindex="0" aria-label="原文"><div class="passage"><p class="kick">PASSAGE 2</p><h2>${esc(R.title)}</h2>
+        ${R.paragraphs.map(([l, t]) => `<p class="p"><b class="lab">${l}</b>${para(t)}</p>`).join('')}</div></article>
+      <section class="pane qpane" id="rvQs" aria-label="逐题复盘"><div class="qs">
+        <div class="rv-tools">${seg('rvfilter', [['all', `全部 ${qs.length}`], ['wrong', `答错 ${count('wrong')}`], ['skipped', `未答 ${count('skipped')}`]], V.filter, {label: '筛选题目'})}</div>
+        <div id="rvList"></div></div></section>
+    </section></div>`;
+  const list = $('#rvList', view), passage = $('#rvPassage', view), split = $('#rvSplit', view);
+  const label = {right: ['答对', 'Check'], wrong: ['答错', 'X'], skipped: ['未答', 'CircleAlert']};
+  function paintList() {
+    const shown = qs.filter(q => V.filter === 'all' || q.state === V.filter);
+    list.innerHTML = shown.map(q => `<article class="rq ${q.state}${V.sel === q.n ? ' sel' : ''}" data-n="${q.n}" id="rq-${q.n}">
+        <span class="no" aria-hidden="true">${q.n}</span><span class="state">${icon(label[q.state][1])}${label[q.state][0]}</span>
+        <p class="qt"><span class="sr">第 ${q.n} 题，${label[q.state][0]}：</span>${esc(q.text)}</p>
+        <div class="ans"><div class="mine ${q.state}"><small>你的答案</small><strong>${q.state === 'skipped' ? '未作答' : esc(q.mine)}</strong></div><div class="key"><small>正确答案</small><strong>${esc(q.key)}</strong></div></div>
+        <button type="button" class="locate press" data-locate="${q.n}" id="loc-${q.n}" aria-label="定位第 ${q.n} 题原文">${icon('ArrowRight')}定位原文</button></article>`).join('');
+    restart(list, 'fade-in');
+  }
+  function locate(n, {quiet = false} = {}) {
+    V.sel = n;
+    $$('.rq', list).forEach(r => r.classList.toggle('sel', Number(r.dataset.n) === n));
+    $$('mark.ev', passage).forEach(m => m.classList.remove('on', 'pulse'));
+    const marks = $$(`mark.ev[data-q="${n}"]`, passage);
+    if (!marks.length) return;
+    marks.forEach(m => m.classList.add('on'));
+    if (mqNarrow.matches) { V.pane = 'passage'; split.dataset.show = 'passage'; $('[data-seg="rvpane"]', view)._select('passage'); }
+    const m = marks[0], top = m.getBoundingClientRect().top - passage.getBoundingClientRect().top + passage.scrollTop - passage.clientHeight / 3;
+    passage.scrollTo({top: Math.max(0, top), behavior: quiet ? 'instant' : behavior()});
+    marks.forEach(x => restart(x, 'pulse'));
+    if (!quiet) say(`已定位第 ${n} 题原文，段落 ${m.closest('.p').querySelector('.lab').textContent}`);
+  }
+  list.addEventListener('click', e => { const card = e.target.closest('.rq'); if (card) locate(Number(card.dataset.n)); });
+  bindSeg($('[data-seg="rvfilter"]', view), v => { V.filter = v; paintList(); });
+  bindSeg($('[data-seg="rvpane"]', view), v => { V.pane = v; split.dataset.show = v; });
+  paintList();
+  const mem = remember(view, 'review');
+  return {
+    leave() { mem.leave(); V.pscroll = passage.scrollTop; V.qscroll = $('#rvQs', view).scrollTop; },
+    restore() { mem.restore(); passage.scrollTop = V.pscroll || 0; $('#rvQs', view).scrollTop = V.qscroll || 0; if (V.sel) locate(V.sel, {quiet: true}); },
+  };
+}
+
+/* ==========================================================================
+   Vocabulary: switch controls
+   ========================================================================== */
+function viewWords(view) {
+  const st = me(), V = st.vocab;
+  view.innerHTML = `<div class="page">
+    <header class="page-head"><div><h1>词汇</h1><p class="date" style="margin-top:4px">我的生词 · ${st.words.length} 个</p></div></header>
+    <div class="v-tools">${seg('vfilter', [['all', '全部'], ['todo', '待复习'], ['mastered', '已掌握']], V.filter, {label: '筛选生词'})}
+      <div class="sws">${sw('swMeaning', '显示释义', V.meaning)}${sw('swExample', '显示例句', V.example)}${sw('swHide', '隐藏已掌握', V.hideMastered)}</div></div>
+    <div class="words" id="words"></div></div>`;
+  const box = $('#words', view);
+  function paint() {
+    const list = st.words.filter(w => {
+      const m = st.mastered.includes(w);
+      if (V.filter === 'todo' && m) return false;
+      if (V.filter === 'mastered' && !m) return false;
+      return !(V.hideMastered && m && V.filter !== 'mastered');
+    });
+    box.innerHTML = list.map(w => { const x = WORDS[w], m = st.mastered.includes(w);
+      return `<article class="panel word${m ? ' mastered' : ''}"><div class="wh"><h3>${esc(w)}</h3><span class="pos">${x.pos}</span></div>
+        <p class="mean${V.meaning ? '' : ' hide'}">${esc(x.mean)}</p><p class="ex${V.example ? '' : ' hide'}">${esc(x.ex)}</p>
+        <button type="button" class="btn sm press mk" data-word="${w}" aria-pressed="${m}">${m ? icon('Check') + '已掌握' : '标记已掌握'}</button></article>`; }).join('')
+      || `<div class="empty-state" style="grid-column:1/-1"><b>没有符合条件的生词</b>调整上面的筛选或开关。</div>`;
+  }
+  bindSeg($('[data-seg="vfilter"]', view), v => { V.filter = v; paint(); });
+  bindSwitch($('#swMeaning', view), v => { V.meaning = v; paint(); });
+  bindSwitch($('#swExample', view), v => { V.example = v; paint(); });
+  bindSwitch($('#swHide', view), v => { V.hideMastered = v; paint(); });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-word]'); if (!b) return;
+    const w = b.dataset.word, on = !st.mastered.includes(w);
+    st.mastered = on ? [...st.mastered, w] : st.mastered.filter(x => x !== w);
+    paint(); $(`[data-word="${w}"]`, box)?.focus(); touch(st, 'words');
+  });
+  paint();
+  return remember(view, 'words');
+}
+
+/* ==========================================================================
+   Mock: entry list + quiet focus state (no real exam, no proctoring)
+   ========================================================================== */
+function viewMock(view) {
+  view.innerHTML = `<div class="page">
+    <header class="page-head"><h1>模考</h1><span class="mock-tag">${icon('Monitor')}样板 · 仅专注状态</span></header>
+    <section class="panel mock-list" style="padding:4px 24px 12px" aria-label="模考场次">
+      <div class="task"><i>${icon('BookOpen')}</i><span class="tt"><b>${esc(MOCK.title)}</b><small>4 题 · 60 分钟 · 不计成绩</small></span>
+        <a class="btn primary sm press" href="#mock-run" id="mockGo">进入模拟作答</a></div>
+      <div class="task" aria-disabled="true"><i>${icon('Headphones')}</i><span class="tt"><b>示例模考 · 听力</b><small>需老师开放</small></span><span class="badge locked">${icon('Lock')}未开放</span></div>
+      <p style="color:var(--muted);font-size:.86rem;padding:14px 0 6px;border-top:1px solid var(--line)">模拟专注作答会隐藏日常侧栏、进度卡、浮层通知和非必要动画。不接入真实模考，不包含监考与防作弊逻辑，答案只在本页内存中。</p>
+    </section></div>`;
+  return remember(view, 'mock');
+}
+function viewMockRun(view) {
+  const st = me(), A = st.mock.answers;
+  st.mock.left = st.mock.left ?? MOCK.minutes * 60;
+  let cur = 1;
+  view.innerHTML = `<div class="focus mock" id="focus">
+    <header class="f-top"><button type="button" class="btn quiet" id="mockExit">${icon('ChevronLeft')}结束模拟</button>
+      <h1>${esc(MOCK.title)}<small>阅读 · 第 1 部分</small></h1><span class="mock-tag">模拟 · 不计成绩</span>
+      <span class="timer">${icon('Clock')}<span>剩余</span><b class="num" id="left">${clock(st.mock.left)}</b></span></header>
+    <div class="f-switch">${seg('mpane', [['passage', '原文'], ['questions', '题目']], 'questions', {label: '切换原文与题目'})}</div>
+    <div class="panes" id="mpanes" data-show="questions">
+      <article class="pane ppane" tabindex="0" aria-label="原文"><div class="passage"><p class="kick">PART 1</p><h2>The Map Room</h2>
+        ${MOCK.passage.map(([l, t]) => `<p class="p"><b class="lab">${l}</b>${esc(t)}</p>`).join('')}</div></article>
+      <section class="pane qpane" id="mq" aria-label="题目"><div class="qs"><div class="qgroup"><h2 class="qh">Questions 1–4</h2><p class="qd">Choose the correct letter, <b>A</b>, <b>B</b>, <b>C</b> or <b>D</b>.</p>
+        ${MOCK.questions.map(q => questionHtml({...q, type: 'mcq'}, A[q.n])).join('')}</div></div></section></div>
+    <footer class="f-bottom"><span class="count" id="mcount"></span>
+      <nav class="chips" id="mchips" aria-label="题号导航">${MOCK.questions.map(q => `<button type="button" class="chip" data-n="${q.n}">${q.n}</button>`).join('')}</nav>
+      <div class="nav"><button type="button" class="btn" id="mprev">上一题</button><button type="button" class="btn primary" id="mnext">下一题</button></div></footer></div>`;
+  const mq = $('#mq', view);
+  function paint() {
+    const n = MOCK.questions.filter(q => filled(A[q.n])).length;
+    $('#mcount', view).innerHTML = `已答 <b class="num">${n}</b> / ${MOCK.questions.length}`;
+    $$('#mchips .chip', view).forEach(c => { const k = Number(c.dataset.n); c.classList.toggle('answered', filled(A[k])); c.classList.toggle('current', k === cur); c.setAttribute('aria-label', `第 ${k} 题，${filled(A[k]) ? '已答' : '未答'}`); });
+    $$('.q', mq).forEach(q => { const k = Number(q.dataset.n); q.classList.toggle('current', k === cur); q.classList.toggle('answered', filled(A[k])); });
+    $$('[data-clear]', mq).forEach(b => { b.hidden = !filled(A[Number(b.dataset.clear)]); });
+  }
+  function goQ(n) { cur = Math.min(MOCK.questions.length, Math.max(1, n)); paint(); const row = $('#q-' + cur, view); mq.scrollTo({top: row.offsetTop - 20, behavior: 'instant'}); row.focus({preventScroll: true}); }
+  mq.addEventListener('change', e => { const n = Number(e.target.name.slice(1)); A[n] = e.target.value; cur = n; paint(); });
+  mq.addEventListener('focusin', e => { const row = e.target.closest('.q'); if (row && Number(row.dataset.n) !== cur) { cur = Number(row.dataset.n); paint(); } });
+  mq.addEventListener('click', e => { const b = e.target.closest('[data-clear]'); if (!b) return; const n = Number(b.dataset.clear); delete A[n]; $$(`input[name="q${n}"]`, mq).forEach(i => { i.checked = false; }); paint(); });
+  $('#mchips', view).addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) goQ(Number(c.dataset.n)); });
+  $('#mprev', view).onclick = () => goQ(cur - 1);
+  $('#mnext', view).onclick = () => goQ(cur + 1);
+  bindSeg($('[data-seg="mpane"]', view), v => { $('#mpanes', view).dataset.show = v; });
+  $('#mockExit', view).onclick = () => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dlg'; dlg.setAttribute('aria-labelledby', 'mT');
+    dlg.innerHTML = `<h2 id="mT">结束模拟作答？</h2><p>样板不保存成绩，也不连接真实模考。</p><div class="row"><button type="button" class="btn" value="stay" autofocus>继续作答</button><button type="button" class="btn primary" value="end">结束</button></div>`;
+    document.body.append(dlg);
+    dlg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dlg.close(); if (b.value === 'end') { st.mock = {answers: {}}; S.pendingFocus = 'mockGo'; go('mock'); } });
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.showModal();
+  };
+  every(1000, () => { st.mock.left = Math.max(0, st.mock.left - 1); const el = $('#left'); if (el) el.textContent = clock(st.mock.left); });
+  paint();
+  return {keepFocus: true, restore() { $('#q-1', view).focus({preventScroll: true}); }};
+}
+
+/* ==========================================================================
+   Settings: motion preview, sample accounts, reset
+   ========================================================================== */
+function viewSettings(view) {
+  const sys = mqReduce.matches ? '系统已要求减少动态效果' : '系统未要求减少动态效果';
+  view.innerHTML = `<div class="page">
+    <header class="page-head"><h1>设置</h1></header>
+    <section class="panel set-rows" aria-label="样板设置">
+      <div class="set-row"><div><b>动态效果</b><small id="motionNote">${sys}；当前${root.dataset.motion === 'reduced' ? '已减少' : '为标准'}动态效果</small></div>
+        ${seg('motion', [['system', '跟随系统'], ['reduced', '减少动态'], ['full', '标准']], S.motion, {label: '动态效果'})}</div>
+      <div class="set-row"><div><b>样板账号</b><small>虚构学生；切换后只显示该学生自己的草稿、进度和记录</small></div>
+        ${seg('student', Object.values(S.students).map(s => [s.id, s.name]), S.who, {label: '样板账号'})}</div>
+      <div class="set-row"><div><b>侧栏</b><small>宽屏时展开或收起为窄栏</small></div>${sw('swRail', '展开侧栏', S.rail === 'open')}</div>
+      <div class="set-row"><div><b>演示数据</b><small>恢复两位学生的初始草稿、进度和记录</small></div><button type="button" class="btn press" id="resetBtn">${icon('RotateCcw')}一键重置</button></div>
+      <div class="set-row"><div><b>关于样板</b><small>全部为本页内存中的合成数据：不读写浏览器存储，不发出网络请求，不注册后台脚本。刷新页面即恢复初始状态。</small></div></div>
+    </section></div>`;
+  bindSeg($('[data-seg="motion"]', view), v => {
+    S.motion = v; applyMotion();
+    $('#motionNote', view).textContent = `${sys}；当前${root.dataset.motion === 'reduced' ? '已减少' : '为标准'}动态效果`;
+    say(root.dataset.motion === 'reduced' ? '已减少动态效果' : '已使用标准动态效果');
+  });
+  bindSeg($('[data-seg="student"]', view), v => switchTo(v));
+  bindSwitch($('#swRail', view), v => { S.rail = v ? 'open' : 'closed'; applyRailAttr(); syncRailToggle(); });
+  $('#resetBtn', view).onclick = resetAll;
+  return remember(view, 'settings');
+}
+
+const VIEWS = {home: viewHome, library: viewLibrary, reading: viewReading, listening: viewListening, review: viewReview, words: viewWords, mock: viewMock, 'mock-run': viewMockRun, settings: viewSettings};
+
+/* ==========================================================================
+   Global wiring
+   ========================================================================== */
+document.addEventListener('click', e => {
+  const open = e.target.closest('[data-open="reading"]');
+  if (open) { e.preventDefault(); closeOverlays(); openReading(open); return; }
+  const t = e.target.closest('[data-toast]');
+  if (t) { toast(t.dataset.toast); return; }
+  if (!e.target.closest('#whoMenu, #who')) closeMenu();
+});
+$('#appbarMark').src = MARK;
+document.head.insertAdjacentHTML('beforeend', `<link rel="icon" href="${MARK}">`);
+$('#skip').onclick = () => { const t = $('.focus .pane.qpane') || $('#view'); t.focus(); };
+$('#menuBtn').onclick = () => { setRail(true); requestAnimationFrame(() => $('#rail a[href="#home"]')?.focus()); };
+$('#scrim').onclick = () => closeOverlays({restoreFocus: true});
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && root.dataset.shell !== 'focus') {
+    e.preventDefault();
+    if (parseHash().r !== 'library') { S.pendingFocus = 'q'; go('library'); }
+    else { $('#q').focus(); $('#q').select(); }
+  }
+  if (e.key === 'Escape') {
+    if (!$('#whoMenu')?.hidden) { closeMenu(); $('#who').focus(); return; }
+    if (root.dataset.drawer || root.dataset.railUser) closeOverlays({restoreFocus: true});
+  }
+  // Keep focus inside an open drawer.
+  if (e.key === 'Tab' && (root.dataset.drawer === 'open' || root.dataset.railUser === 'open')) {
+    const items = $$('#rail a[href], #rail button:not([tabindex="-1"])').filter(x => x.offsetParent !== null);
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
+[mqMobile, mqMid].forEach(mq => mq.addEventListener('change', () => { closeOverlays(); applyRailAttr(); syncRailToggle(); }));
+window.addEventListener('hashchange', render);
+
+applyMotion();
+applyRailAttr();
+renderRail();
+if (!location.hash) history.replaceState(null, '', '#home');
+render();
+window.SagePrototype = {state: S, continueItem: () => continueItem(me()), answered: () => answeredCount(me())};
+})();
+
+</script>
+</body>
+</html>

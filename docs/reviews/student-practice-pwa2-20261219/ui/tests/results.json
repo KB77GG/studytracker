@@ -1,0 +1,201 @@
+{
+  "when": "2026-12-20T03:24:50.379Z",
+  "chromium": "158.0.8127.88",
+  "url": "docs/reviews/student-practice-pwa2-20261219/ui/index.html",
+  "pass": 23,
+  "fail": 0,
+  "webkit": "BLOCKED",
+  "results": [
+    {
+      "id": "T01",
+      "name": "离线隔离：无外部请求、无 Service Worker、无存储、CSP",
+      "status": "PASS",
+      "ms": 1472,
+      "detail": "9 路由 0 外部请求；SW=unavailable on file://；storage=0/0；CSP default/connect/worker 'none'"
+    },
+    {
+      "id": "T02",
+      "name": "进度同源：首页、侧栏卡片、窄栏圆环、最近记录、今日任务、题库均为 8/13",
+      "status": "PASS",
+      "ms": 338,
+      "detail": "{\"home\":\"已答 8 / 13\",\"hero\":\"继续第 9 题\",\"task\":\"进行中 8/13\",\"card\":\"8/13\",\"ring\":\"8\",\"recent\":\"阅读 · 已答 8/13 · 今天 14:05\",\"row\":\"8 / 13\"}"
+    },
+    {
+      "id": "T03",
+      "name": "阅读主流程：从第 9 题续答 → 9/13；改答不重复计数；清除回 8/13；再进入定位第 10 题",
+      "status": "PASS",
+      "ms": 1527,
+      "detail": "8→9→9（改答）→ 回到首页/侧栏/题库 9/13 → 再进入第 10 题 → 清除 8/13；填空输入与清空同样计数"
+    },
+    {
+      "id": "T04",
+      "name": "返回恢复：原试卷、搜索词、滚动位置与焦点",
+      "status": "PASS",
+      "ms": 1108,
+      "detail": "Test 2 / scrollTop 41 / 焦点回到「继续」按钮；搜索 “seeds” 返回后保留；清空恢复 Test 2"
+    },
+    {
+      "id": "T05",
+      "name": "学生甲/乙隔离与一键重置",
+      "status": "PASS",
+      "ms": 3184,
+      "detail": "乙看不到甲的草稿/进度/记录；切回甲恢复 8/13；乙的 1/13 只属于乙；重置后回到初始"
+    },
+    {
+      "id": "T06",
+      "name": "任务状态：进行中、待开始、已完成、材料缺失、锁定、已失效，空态",
+      "status": "PASS",
+      "ms": 295,
+      "detail": "active:进行中 8/13 / :待开始 / done:已完成 / missing:材料缺失 · 请联系老师 / locked:12月20日 08:00 开放 / expired:已失效 · 老师已撤回 / wrong:答错 3 / unans:未答 1 / :暂无待复盘"
+    },
+    {
+      "id": "T07",
+      "name": "侧栏：展开/收起/窄栏/提示，题库文字跳转、箭头只展开",
+      "status": "PASS",
+      "ms": 1420,
+      "detail": "展开 248px ↔ 收起 72px；文字跳转 #library，箭头只切换 aria-expanded"
+    },
+    {
+      "id": "T08",
+      "name": "平板窄栏覆盖层与手机抽屉：遮罩、Esc、焦点圈定与归还",
+      "status": "PASS",
+      "ms": 2780,
+      "detail": ""
+    },
+    {
+      "id": "T09",
+      "name": "试卷胶囊：快速连续切换、可打断、立即生效、键盘",
+      "status": "PASS",
+      "ms": 1673,
+      "detail": "11 次 25ms 间隔点击全部即时生效；中途改向 mid=146 → 终点 88=88"
+    },
+    {
+      "id": "T10",
+      "name": "搜索：输入、清空、Esc 恢复原筛选、⌘/Ctrl+K、中文输入法组合",
+      "status": "PASS",
+      "ms": 742,
+      "detail": "“test 1 p2” 命中；Esc 恢复 Test 3；组合中不筛选，上屏“判断”后 32 条"
+    },
+    {
+      "id": "T11",
+      "name": "阅读专注：双栏独立滚动、顶栏与题号栏固定、输入法填空、窄屏单栏切换保留位置",
+      "status": "PASS",
+      "ms": 1863,
+      "detail": "左右各自滚动；顶/底栏不动；输入法组合不计数、上屏计数；390 宽单栏切换各自保留 900/700 滚动位置并跨进入保留"
+    },
+    {
+      "id": "T12",
+      "name": "精听：模拟时间轴标识、悬停预览、拖动 ×1.15、Esc/离轨取消、键盘、触摸拖动与取消",
+      "status": "PASS",
+      "ms": 2820,
+      "detail": "悬停 02:06；按住 thumb scale=1.15；拖到 03:09 提交；Esc/离轨/触摸取消均回到原值；触摸拖动至 01:41"
+    },
+    {
+      "id": "T13",
+      "name": "复盘：独立已完成记录，对错/未答区分，点击定位并高亮原文证据",
+      "status": "PASS",
+      "ms": 2310,
+      "detail": "答对 9答错 3未答 1共 13 题"
+    },
+    {
+      "id": "T14",
+      "name": "词汇开关：显示释义/例句、隐藏已掌握、筛选、键盘",
+      "status": "PASS",
+      "ms": 535,
+      "detail": ""
+    },
+    {
+      "id": "T15",
+      "name": "模考专注：隐藏日常侧栏/进度卡/浮层/非必要动画，退出确认",
+      "status": "PASS",
+      "ms": 706,
+      "detail": ""
+    },
+    {
+      "id": "T16",
+      "name": "减少动态：系统偏好与样板内预览开关",
+      "status": "PASS",
+      "ms": 639,
+      "detail": ""
+    },
+    {
+      "id": "T17",
+      "name": "纯键盘：跳过链接、继续练习、单选组方向键作答、返回",
+      "status": "PASS",
+      "ms": 488,
+      "detail": ""
+    },
+    {
+      "id": "T18",
+      "name": "触摸：抽屉、胶囊、作答（hasTouch + isMobile）",
+      "status": "PASS",
+      "ms": 1116,
+      "detail": "最小触控高度 38px"
+    },
+    {
+      "id": "T19",
+      "name": "六种视口 + 横屏：无横向溢出、关键控件可见、无错误",
+      "status": "PASS",
+      "ms": 14146,
+      "detail": "7 个视口 × 9 个页面"
+    },
+    {
+      "id": "T20",
+      "name": "200% 缩放（1440×900 与 1280×720 的 CSS 像素减半，DPR 2）",
+      "status": "PASS",
+      "ms": 2949,
+      "detail": "720×450 / 640×360 下无横向滚动，题号栏在视口内"
+    },
+    {
+      "id": "T21",
+      "name": "旋转：820×1180 ↔ 1180×820、390×844 ↔ 844×390，作答位置保持",
+      "status": "PASS",
+      "ms": 881,
+      "detail": ""
+    },
+    {
+      "id": "T22",
+      "name": "动效参数：按压 80–120ms、选中背景 160–220ms、开关约 160ms、滑块 1.15",
+      "status": "PASS",
+      "ms": 250,
+      "detail": "100ms / 200ms / 160ms / 1.15"
+    },
+    {
+      "id": "S01.start",
+      "name": "胶囊 0ms",
+      "status": "INFO",
+      "detail": "pill x=88.0"
+    },
+    {
+      "id": "S01.travel",
+      "name": "胶囊 40ms",
+      "status": "INFO",
+      "detail": "pill x=197.0"
+    },
+    {
+      "id": "S01.middle",
+      "name": "胶囊 100ms",
+      "status": "INFO",
+      "detail": "pill x=247.6"
+    },
+    {
+      "id": "S01.end",
+      "name": "胶囊 200ms",
+      "status": "INFO",
+      "detail": "pill x=258.0"
+    },
+    {
+      "id": "S01",
+      "name": "HD 截图（DPR 2）与胶囊切换三帧",
+      "status": "PASS",
+      "ms": 10836,
+      "detail": "1 个胶囊过渡被冻结并截图"
+    },
+    {
+      "id": "W01",
+      "name": "WebKit 冒烟",
+      "status": "BLOCKED",
+      "detail": "browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh"
+    }
+  ]
+}
