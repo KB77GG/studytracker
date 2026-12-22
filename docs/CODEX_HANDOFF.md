@@ -1,5 +1,12 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-22 — 独立审阅与下一轮交接
+
+- **Claude 从[接手说明](reviews/student-practice-w6-20261218/d1-12/CLAUDE_NEXT.md)开始**，再读[分级结论、依据与复跑](reviews/student-practice-w6-20261218/d1-12/CODEX_REVIEW_RESULTS.md)和[单人换卷方案与 S01–S11](reviews/student-practice-w6-20261218/d1-12/EXAM_REPLACEMENT_PLAN.md)。用户希望老师直接选中学生、配好新卷并推送，旧场自动失效且不计成绩，其他学生不受影响。
+- 独立交接分支 `codex/d112-review-exam-replace-20261222` 从 `claude/laughing-pasteur-il1c9z@32a0d2d52552e87325181032142457d3d1e36f07` 建立，原工作树和交接树初始干净。此提交仅新增上述三份文档并更新本目录两份交接及阶段 README。实际检出路径和 HEAD 用 `git rev-parse --show-toplevel`、`git rev-parse HEAD` 核对。原机工作树清单及远端回读结果保留在原机交接中。
+- 原分支相对当时 main 多 94 个提交。暂缓整体合并及单独上线原网页补丁。先复核 W1–W5，再修监考和桌面回执，随后实现单人换卷。Mac 第 1、3、4 项通过，第 2 项全屏红钮待验。网页修复上线前有学生在考时不要向主线推送试卷变动，正式桌面模考保持关闭。
+- 仅文档交接，无功能实现、合并、部署、生产数据变更、客户端发行或小程序上传、提审、发布。前次测试明细及限制见分级结论。下方是此前交接历史。
+
 ## 2026-12-22 — Sage Path D1.1–D1.11 复盘、D1.12 与监考修复（Claude 云端会话，已授权推送分支）
 
 - **Codex 审阅从这里开始**：[审阅入口](reviews/student-practice-w6-20261218/d1-12/CODEX_REVIEW.md)，含拉取命令、逐提交说明、重点质疑项、复跑命令和未验证项。

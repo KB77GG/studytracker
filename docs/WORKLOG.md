@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-22 — Codex 完成 D1.12 独立审阅，交 Claude 继续
+
+在 `32a0d2d5` 上仅整理[后续任务](reviews/student-practice-w6-20261218/d1-12/CLAUDE_NEXT.md)、[分级结论](reviews/student-practice-w6-20261218/d1-12/CODEX_REVIEW_RESULTS.md)与[单人换卷方案](reviews/student-practice-w6-20261218/d1-12/EXAM_REPLACEMENT_PLAN.md)。网页判分、批改版本、监考提示及桌面回执仍有 P1，Mac 全屏红钮待验。先修复再换卷，未改产品或发布。
+
 ## 2026-12-22 — 全部成果交 Codex 审阅（Claude，已授权）
 
 开发和修复都在 `claude/laughing-pasteur-il1c9z`，新增 [Codex 审阅入口](reviews/student-practice-w6-20261218/d1-12/CODEX_REVIEW.md)。产品代码没有变化，没有合并或部署。
