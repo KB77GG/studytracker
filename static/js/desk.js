@@ -171,9 +171,10 @@
     document.querySelectorAll('[data-route]').forEach(a=>a.classList.toggle('on',a.dataset.route===name || (a.dataset.route==='home' && ['tasks','practiceAssignedTasks'].includes(name))));
     if (subject) return catalog();
     const selected = appView && selection();
-    const view = appView && appView({tasks,recent,history,today,selection:selected,track,html,icon,symbol,heading,part,readOnly:desktop,desktopWords:desktop && document.body.hasAttribute("data-desktop-words")});
+    const view = appView && appView({tasks,recent,records,history,today,selection:selected,track,html,icon,symbol,heading,part,readOnly:desktop,desktopWords:desktop && document.body.hasAttribute("data-desktop-words")});
     if (desktop) {
       root.innerHTML = view.home(mocks);
+      view.mount?.(root, owner);
       return;
     }
     if (library?.route({root,get,selection:selected,recent,tasks,track,html,icon,part,paper})) return;

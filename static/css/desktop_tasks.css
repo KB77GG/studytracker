@@ -1,0 +1,46 @@
+/* Task search and assignment reviews. Loaded by /practice/desktop/ only. */
+body[data-desktop-home] {
+  .task-tools {
+    position:sticky; top:0; z-index:2; display:grid; gap:var(--sage-2); margin:0 -18px; padding:var(--sage-2) 18px;
+    background:white; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+  }
+  .task-search {display:flex; align-items:center; gap:var(--sage-3)}
+  .task-search label {display:flex; align-items:center; gap:6px; flex:none; font-size:14px; font-weight:600}
+  .task-search input {
+    flex:1; min-width:0; min-height:var(--sage-control-min); padding:0 var(--sage-3);
+    font:inherit; font-size:15px; color:var(--sage-text); background:white;
+    border:1px solid #7b8896; border-radius:var(--sage-button-radius);
+  }
+  .task-search input::placeholder {color:var(--sage-subtle); opacity:1}
+  .task-filters {display:flex; flex-wrap:wrap; gap:6px}
+  .task-filters button,#taskClear,#taskMoved button {
+    min-height:32px; padding:0 10px; font:inherit; font-size:14px; color:var(--sage-text);
+    background:white; border:1px solid var(--line); border-radius:var(--sage-status-radius);
+  }
+  /* The desk is still marked busy while the return position is restored. */
+  #content .task-tools button {margin-top:0}
+  .task-filters small,#desk summary small,#deskReviews h3 small {font-size:var(--sage-caption); font-weight:400; color:var(--sage-subtle)}
+  .task-filters [aria-pressed=true] {background:var(--sage-action); border-color:var(--sage-action); color:white; font-weight:600}
+  .task-filters [aria-pressed=true] small {color:inherit}
+  .task-filters button:not([aria-pressed=true]):hover,#taskClear:hover,#taskMoved button:hover {background:var(--sage-selected)}
+  .task-search p {flex:none; min-width:7em; text-align:right; font-variant-numeric:tabular-nums}
+  .task-tools p {margin:0; font-size:14px; color:var(--sage-subtle)}
+  #taskClear {display:flex; align-items:center; gap:5px; color:var(--sage-action); border-color:transparent}
+  /* Its place is kept, so the search box does not change size while typing. */
+  #taskClear[hidden] {display:flex; visibility:hidden}
+  #taskMoved[hidden] {display:none}
+  #taskMoved {display:flex; align-items:center; flex-wrap:wrap; gap:var(--sage-2); color:var(--sage-text)}
+  #taskMoved button {color:var(--sage-action)}
+  #taskResults {margin-top:-1px}
+  #taskResults [hidden],#taskResults.is-flat summary {display:none}
+  /* Rows reached with Tab stay clear of the toolbar. */
+  #taskResults :is(a,summary) {scroll-margin:130px 0 var(--sage-4)}
+  #taskResults:not(.is-flat) details,#moreReviews {border-top:1px solid var(--line)}
+  #practiceHistory {margin-top:0}
+  #desk :is(#taskResults,#deskReviews) summary {padding:13px 0; color:var(--sage-action); font-size:15px; font-weight:600}
+  #deskReviews h3 {margin:0; padding:10px 0 6px; font-size:14px; font-weight:600; color:var(--sage-subtle)}
+  #deskReviews .review-row .tt b {white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+  .review-go {display:inline-flex; align-items:center; gap:2px; font-size:var(--sage-caption); font-weight:600; color:var(--sage-action)}
+  .review-go .sp-icon {width:14px; height:14px}
+  a.review-row:hover {background:#f5faf8}
+}

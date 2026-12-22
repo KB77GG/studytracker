@@ -5,7 +5,13 @@ import re
 from flask import current_app, render_template, request
 
 from models import Task, db
-from services import desktop_paper, desktop_reading_template, practice_feedback, practice_materials
+from services import (
+    desktop_paper,
+    desktop_reading_template,
+    practice_feedback,
+    practice_materials,
+    practice_versions,
+)
 from services import practice_access as access
 
 PATH = "/reading/<task_id>/<test_id>/<passage>"
@@ -55,7 +61,11 @@ def _assignment(task):
 
 def summary(task):
     item = _assignment(task)
-    return item.summary() if item else {}
+    if not item:
+        return {}
+    if not item.receipt:
+        return item.summary()
+    return item.summary(practice_versions.version(item.payload, "reading", item.scope))
 
 
 def _resolve(task_id, test_id, passage):

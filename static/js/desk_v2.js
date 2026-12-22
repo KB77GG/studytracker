@@ -1,6 +1,6 @@
 'use strict';
 // Render one snapshot of the existing desk. No additional requests or saved state.
-window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, track, html, icon, symbol, heading, part, readOnly = false, desktopWords = false}) {
+window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, track, html, icon, symbol, heading, part, readOnly = false, desktopWords = false, records = recent}) {
   const desk = readOnly && window.DesktopDesk;
   const {next, current, available, running, free} = selection;
   const draft = next?.draft;
@@ -13,6 +13,8 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   const count = draft && ('已答 ' + draft.count + ' / ' + draft.total);
   const percent = draft && (100 * draft.count / draft.total) + '%';
   const join = (...fields) => fields.filter(Boolean).join(' · ');
+  // Word tasks have no kind. On the desk their source label is not a subject.
+  const verb = item => desk && item.desktop_words ? '单词' : subject(item);
   const subject = item => item.kind === 'reading' ? '阅读' : item.kind === 'listening' ? '听力' : item.source_label;
   const itemIcon = item => icon(symbol(item.kind === 'intensive' || item.category?.includes('听') ? 'listening' : item.kind));
   const meta = item => join(subject(item), item.scope && part(item.kind, item.scope), item.date);
@@ -102,7 +104,7 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
       <h2 id="heroTitle"${desk ? ` title="${html(title)}"` : ''}>${html(title)}</h2><p class="meta">${description}</p>
       ${draft ? `<div class="sp-meter">${bar()}<span id="heroCount">${count}</span></div>` : ''}
       ${readOnly ? assignmentLink(next)
-        ? `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${assignmentLink(next)}">${(continuing ? '继续' : '开始') + html(subject(next))}${icon('ArrowRight')}</a></div>`
+        ? `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${assignmentLink(next)}">${(continuing ? '继续' : '开始') + html(verb(next))}${icon('ArrowRight')}</a></div>`
         : '<p class="meta">可在这里完成单篇剑雅阅读和单节听力，交卷后回看原文和解析。</p>' : `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${href}">${button}${icon('ArrowRight')}</a>
       ${next ? `<a class="sp-btn quiet" href="${library}">查看题库</a>` : ''}</div>`}</div>
       ${draft && !desk ? progressSummary() : ''}</section>`;
@@ -121,15 +123,17 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   function assignmentBadge(t, active) {
     const paper = t.desktop_listening || t.desktop_reading;
     if (t.status !== 'done') {
-      return (active || t.status === 'in_progress' ? '继续' : '开始') + subject(t);
+      return (active || t.status === 'in_progress' ? '继续' : '开始') + verb(t);
     }
     if (t.desktop_words) return '查看学习回执';
     const score = paper.correct + '/' + paper.total;
     if (t.desktop_listening) return '得分 ' + score + (paper.score_only ? ' · 查看回执' : ' · 听力复盘');
-    return '答对 ' + score + ' · 精读复盘';
+    return '答对 ' + score + (paper.score_only ? ' · 查看回执' : ' · 精读复盘');
   }
 
-  function taskRow(t) {
+  const taskName = t => t.title || heading(t) || t.category;
+
+  function taskRow(t, mark = '', material = '') {
     const done = t.status === 'done';
     const link = (t.can_start || done) && (readOnly || (t.url && track(t.url)));
     const active = link && !done && t.draft;
@@ -137,12 +141,12 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
     const status = done ? '已完成' : active ? '进行中 ' + active.count + '/' + active.total
       : link && t.status === 'pending' ? '待开始' : !readOnly && !t.url && t.can_start ? '材料暂不可用'
       : t.status_label || (link && t.status === 'in_progress' ? '进行中' : t.availability_label || '暂不可用');
-    const name = t.title || heading(t) || t.category;
+    const name = taskName(t);
     const sub = join(t.source_label || subject(t), t.date, t.note);
     const assignment = assignmentLink(t);
     const badge = assignment ? assignmentBadge(t, active)
       : readOnly && t.desktop_audio_required ? '需在其他端听音' : status;
-    if (desk) return desk.task({t, assignment, name, badge, today, html, icon});
+    if (desk) return desk.task({t, assignment, name, badge, today, html, icon, mark, material});
     const tag = assignment || (link && !readOnly) ? 'a' : 'div';
     return `<${tag} class="practice-task task" data-task-id="${html(t.id)}" data-status="${html(t.status)}"
         ${assignment ? 'href="' + assignment + '"' : readOnly ? 'role="group"' : link ? 'href="' + link + '"' : 'aria-disabled="true" role="group"'}>
@@ -160,26 +164,29 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
       <span class="badge">答对 ${html(r.correct)} / ${html(r.total)}</span></span></span></${row}>`;
   }
 
+  let board;
   function home(mocks = []) {
     const shown = [...new Set([current, ...available, ...tasks.filter(t => t.date === today)].filter(Boolean))];
     const completed = tasks.filter(t => t.status === 'done');
     const pending = recent.filter(r => (readOnly || r.url) && (r.wrong > 0 || r.correct < r.total));
+    board = desk && window.DesktopTasks?.create({tasks, shown, records, today, taskRow, reviewRow, html, icon,
+      helpers: {link: assignmentLink, name: taskName, meta: t => desk.meta(t, today)}});
     const schedule = desk ? desk.schedule(mocks, !!assignmentLink(next), html, icon) : '';
     const lead = hero() || (desk && !schedule ? desk.rest(tasks, today) : '');
     return schedule + lead + `<div class="home-grid">
       <section id="practiceAssignedTasks" aria-labelledby="tasksTitle">
         <div class="section-h"><h2 id="tasksTitle">${desk ? '任务清单' : '今日任务'}</h2>${desk ? desk.progress(tasks,today) : ''}${nav(`<a href="#tasks">查看全部${icon('ChevronRight')}</a>`)}</div>
-        ${(readOnly ? shown : shown.slice(0, 6)).map(taskRow).join('') || `<div class="empty-state" id="tasksEmpty"><b>${desk ? '暂无待办任务' : '今天没有待办任务'}</b>
+        ${board ? board.tasks() : (readOnly ? shown : shown.slice(0, 6)).map(taskRow).join('') || `<div class="empty-state" id="tasksEmpty"><b>${desk ? '暂无待办任务' : '今天没有待办任务'}</b>
           ${nav(`<a class="sp-btn sm" href="${library}">打开题库</a>`)}</div>`}</section>
-      <section aria-labelledby="reviewTitle">
+      <section${board ? ' id="deskReviews"' : ''} aria-labelledby="reviewTitle">
         <div class="section-h"><h2 id="reviewTitle">待复盘</h2>${readOnly && desktopWords
           ? '<a id="dailyWords" href="/practice/desktop/words/review">今日错词复习' + icon('ArrowRight') + '</a>' : ''}${nav(`<a href="#review">去复盘${icon('ArrowRight')}</a>`)}</div>
-        ${pending.slice(0, 3).map(reviewRow).join('') || '<div class="empty-state"><b>暂无待复盘记录</b></div>'}</section>
-      </div>${completed.length ? `<details id="practiceHistory"><summary>已完成任务</summary>
+        ${board ? board.reviews() : pending.slice(0, 3).map(reviewRow).join('') || '<div class="empty-state"><b>暂无待复盘记录</b></div>'}</section>
+      </div>${!board && completed.length ? `<details id="practiceHistory"><summary>已完成任务</summary>
         <div id="practiceHistoryTasks">${completed.map(taskRow).join('')}</div></details>` : ''}`;
   }
 
   if (!desk) renderCard();
   renderRecent();
-  return {home};
+  return {home, mount: (root, owner) => board?.mount(root, {owner})};
 };

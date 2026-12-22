@@ -361,7 +361,9 @@ class DesktopListeningTest(_DesktopCase):
             for url in (self.path + receipt, self.path + "/submission"):
                 self.assertEqual(self.read(self.client, url).json["attempt_id"], data["attempt_id"])
             self.assertIn(b'"read_only": true', self.read(self.client, self.path).data)
-            self.assertEqual(self.summary()[self.task]["desktop_listening"]["correct"], 3)
+            info = self.summary()[self.task]["desktop_listening"]
+            self.assertEqual((info["correct"], info["attempt"]), (3, data["attempt_id"]))
+            self.assertNotIn("score_only", info)
         second = self.send(
             path=self.route(self.sibling), body=dict(self.body, task_id=self.sibling, answers={})
         )
@@ -510,7 +512,9 @@ class DesktopListeningTest(_DesktopCase):
         self.audio.write_bytes(tone())
         self.send()
         self.read(self.client, self.media)
+        self.assertNotIn("score_only", self.summary()[self.task]["desktop_listening"])
         self.audio.write_bytes(tone(440))
+        self.assertIs(self.summary()[self.task]["desktop_listening"]["score_only"], True)
         self.read(self.client, self.media, 403)
         data = self.read(self.client, self.path + "/submission").json
         self.assertEqual(data["review_unavailable"], "material_changed")

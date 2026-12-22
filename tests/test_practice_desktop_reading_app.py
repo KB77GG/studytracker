@@ -333,7 +333,10 @@ class DesktopReadingTest(_DesktopCase):
             for url in (self.path + receipt, self.path + "/submission"):
                 self.assertEqual(self.read(self.client, url).json["attempt_id"], data["attempt_id"])
             self.assertIn(b'"read_only": true', self.read(self.client, self.path).data)
-            self.assertEqual(self.summary()[self.task]["desktop_reading"]["correct"], 1)
+            self.assertEqual(
+                self.summary()[self.task]["desktop_reading"],
+                dict(material=TEST, scope=2, attempt=data["attempt_id"], correct=1, total=2),
+            )
         second = self.send(
             path=self.route(self.sibling), body=dict(self.body, task_id=self.sibling, answers={})
         )
@@ -361,8 +364,13 @@ class DesktopReadingTest(_DesktopCase):
             self.assertEqual(
                 ScoreRecord.query.filter_by(student_id=task.practice_student_id).count(), 2
             )
+        rows = self.summary()
+        self.assertEqual(rows[self.sibling]["desktop_reading"]["attempt"], second["attempt_id"])
+        self.assertNotIn("score_only", rows[self.sibling]["desktop_reading"])
         self.file.write_text(json.dumps(dict(paper(), title="A revised paper")))
         with self.readonly():
+            for task in (self.task, self.sibling):
+                self.assertIs(self.summary()[task]["desktop_reading"]["score_only"], True)
             changed = self.read(self.client, self.path + receipt).json
             self.assertEqual(changed["review_unavailable"], "material_changed")
             self.assertIsNone(changed["review"])

@@ -21,20 +21,26 @@
     return `<section class="continue sp-hero empty"><div><h2 id="heroTitle">${label}</h2></div></section>`;
   }
 
-  function task({t, assignment, name, badge, today, html, icon}) {
+  function meta(t, today, material) {
+    return [t.source_label || t.category, material, t.date !== today && t.date, t.note].filter(Boolean).join(' · ');
+  }
+
+  function task({t, assignment, name, badge, today, html, icon, mark, material}) {
     const kind = t.desktop_reading || /阅读/.test(t.category) ? 'BookOpen'
       : t.desktop_listening || /听/.test(t.category) ? 'Headphones'
       : t.category === '词汇' ? 'BookText' : 'Layers';
     const done = t.status === 'done';
     const state = t.status === 'submitted' ? '已提交，待批改' : done ? '已完成' : t.desktop_audio_required ? '需在其他端听音'
       : t.can_start ? '桌面端暂不支持' : t.availability_label || t.status_label || '暂不可用';
-    const meta = [t.source_label || t.category, t.date !== today && t.date,
-      t.draft && !done && assignment && `已答 ${t.draft.count} / ${t.draft.total}`, t.note].filter(Boolean).join(' · ');
+    // The paper is already part of most titles, so name it only when it is missing there.
+    const paper = material && !name.replace(/[\s·]/g, '').includes(material.replace(/\s/g, '')) ? material : '';
+    const details = [t.draft && !done && assignment && `已答 ${t.draft.count} / ${t.draft.total}`,
+      meta(t, today, paper), mark].filter(Boolean).join(' · ');
     const tag = assignment ? 'a' : 'div';
     return `<${tag} class="practice-task task" data-task-id="${html(t.id)}" data-status="${html(t.status)}"
         ${assignment ? 'href="' + assignment + '"' : 'role="group"'}>
       <i>${icon(kind)}</i><span class="tt"><b title="${html(name)}">${html(name)}</b>
-      <small title="${html(meta)}">${html(meta)}</small></span>
+      <small title="${html(details)}">${html(details)}</small></span>
       <span class="badge${done ? ' done' : ''}">${done ? icon('Check') : ''}${html(assignment ? badge : state)}${assignment ? icon('ChevronRight') : ''}</span></${tag}>`;
   }
 
@@ -59,5 +65,5 @@
     return rows ? `<section id="examSchedule"><div class="section-h"><h2>模考安排</h2></div>${rows}</section>` : '';
   }
 
-  window.DesktopDesk = {schedule, progress, task, rest};
+  window.DesktopDesk = {schedule, progress, meta, task, rest};
 })();

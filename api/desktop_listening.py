@@ -96,10 +96,9 @@ def summary(task):
     item = _assignment(task)
     if not item:
         return {}
-    info = item.summary()
-    if not item.payload:
-        info["desktop_listening"]["score_only"] = True
-    return info
+    if not item.receipt or not item.payload:
+        return item.summary()
+    return item.summary(practice_versions.version(_prepared(item), "listening", item.scope))
 
 
 def _resolve(task_id, test_id, section):

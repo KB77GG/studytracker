@@ -34,11 +34,16 @@ class Assignment:
     material: str
     scope: int
 
-    def summary(self):
+    def summary(self, version=None):
         details = dict(material=self.material, scope=self.scope)
         if self.receipt:
             attempt = self.receipt.attempt
-            details.update(correct=attempt.correct_count, total=attempt.total_count)
+            details.update(
+                attempt=attempt.id, correct=attempt.correct_count, total=attempt.total_count
+            )
+            # The same rule as the review itself: only the submitted revision can be reopened.
+            if not version or version != self.receipt.material_version:
+                details["score_only"] = True
         return {"desktop_" + self.kind: details}
 
 
