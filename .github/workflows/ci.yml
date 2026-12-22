@@ -43,7 +43,12 @@ jobs:
             tests.test_reading_vocab_grading \
             tests.test_stats_utils \
             tests.test_classroom_passcode \
+            tests.test_ci_runs_every_test \
             -v
+      # 全部前端测试，新增文件不用改这里。下面各步骤里点名的是同一批中的重点项。
+      - name: Run every client-side test
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node --test tests/test_*.js
       - name: Guard legacy spelling correction queue
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node tests/test_dictation_spell_queue.js
@@ -150,9 +155,6 @@ jobs:
             'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
             'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
             'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1' 'pytest>=7'
-      # 换卷和桌面开考前要逐帧解码录音。在 CI 里缺了 ffmpeg，这组测试会失败，不会跳过。
-      - name: Install ffmpeg for the mock exam recording checks
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
       - name: Test sprint assignment and mock HTTP journeys
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_exam_sprint_assignments tests.test_exam_sprint_student tests.test_mock_sprint_creation -v
@@ -197,8 +199,6 @@ jobs:
           status=0
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_install_app tests.test_practice_install_gaps_app tests.test_miniprogram_web_practice || status=1
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_channel_isolation_app tests.test_practice_cross_device_rounds_app || status=1
-          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_mock_exam_replacement_desktop || status=1
-          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_desktop_exam_app || status=1
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_c1_legacy_contract_app || status=1
           exit $status
       - name: Test classroom vocabulary import and student learning
@@ -238,15 +238,206 @@ jobs:
       - name: Test verified small-class homework recipients and assignments
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_teacher_homework_recipients tests.test_teacher_group_homework tests.test_teacher_practice_access -v
-      - name: Test submitted mock paper review access and saved results
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow tests.test_mock_exam_review_versions -v
-      - name: Test optional exam integrity and unchanged exam journeys
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes tests.test_mock_exam_paper_copy tests.test_mock_exam_paper_check tests.test_mock_exam_replacement -v
       - name: Test recovery assistant and student journeys with isolated data
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_task_planner_recovery_e2e tests.test_task_planner_recovery_student_contract_e2e tests.test_task_daily_e2e tests.test_followup_retrain_e2e -v
+
+  # 模考：试卷检查、收卷、换卷、重复场次、监考和批改。合成账号、题目和录音，临时 SQLite。
+  mock-exams:
+    runs-on: ubuntu-latest
+    env:
+      TZ: UTC
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install regression dependencies
+        id: deps
+        run: |
+          python -m pip install \
+            'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
+            'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
+            'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1' 'pytest>=7'
+      # 录音校验清单脚本要解码录音。在 CI 里缺了 ffmpeg，这组测试会失败，不会跳过。
+      - name: Install ffmpeg for the check of the recordings
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+      - name: Test optional exam integrity and unchanged exam journeys
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          python -m unittest \
+            tests.test_exam_integrity_service \
+            tests.test_exam_integrity_routes \
+            tests.test_exam_integrity_adversarial \
+            tests.test_exam_integrity_e2e \
+            tests.test_mock_exam_runtime \
+            tests.test_mock_exam_runtime_routes -v
+      - name: Test exam papers, recordings and answers saved at the last moment
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          python -m unittest \
+            tests.test_mock_exam_paper_copy \
+            tests.test_mock_exam_paper_check \
+            tests.test_check_listening_recordings \
+            tests.test_mock_exam_arrivals -v
+      - name: Test replacing a paper and voiding duplicate sittings
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          python -m unittest \
+            tests.test_mock_exam_replacement \
+            tests.test_mock_exam_duplicates -v
+      - name: Test submitted mock paper review access and saved results
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          python -m unittest \
+            tests.test_mock_exam_student_review \
+            tests.test_mock_exam_review_workflow \
+            tests.test_mock_exam_review_versions -v
+      - name: Test the exams of the desktop app with isolated data
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          status=0
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_mock_exam_replacement_desktop || status=1
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_desktop_exam_app || status=1
+          exit $status
+
+  # 练习页面、作业和题库的其余回归。每组一个进程：私有配置、临时 SQLite、禁止联网。
+  # 新增的 tests/test_*.py 都要写进本文件，否则 tests.test_ci_runs_every_test 会失败。
+  pages-and-tasks:
+    runs-on: ubuntu-latest
+    env:
+      TZ: UTC
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install regression dependencies
+        id: deps
+        run: |
+          python -m pip install \
+            'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
+            'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
+            'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1' 'pytest>=7'
+      - name: Test practice pages, catalogues and word study
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py \
+            tests.test_practice_desk_v2 \
+            tests.test_practice_history \
+            tests.test_practice_interaction_e2e \
+            tests.test_practice_listening_v2 \
+            tests.test_practice_reading_v2 \
+            tests.test_practice_review_v2 \
+            tests.test_practice_markup_audit \
+            tests.test_practice_tables \
+            tests.test_practice_words_v2_app \
+            tests.test_word_history_app \
+            tests.test_word_study_v2_app \
+            tests.test_listening_jijing_index_workspace \
+            tests.test_listening_test_index_workspace \
+            tests.test_reading_jijing_index_workspace \
+            tests.test_reading_test_index_workspace \
+            tests.test_review_jijing \
+            tests.test_role_attempt_history \
+            tests.test_question_type_practice_routes \
+            tests.test_question_type_catalog_ui_contract \
+            tests.test_static_audio_headers \
+            tests.test_jijing_scoring \
+            tests.test_ielts_library_gate \
+            tests.test_parent_web_practice_report \
+            tests.test_cambridge_same_day_retry
+      - name: Test install, channel limits and the practice pages of the desktop app
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py \
+            tests.test_practice_pwa1_app \
+            tests.test_pwa2g_isolation_app \
+            tests.test_practice_standalone_scope_app \
+            tests.test_practice_toefl_return_app \
+            tests.test_practice_desktop_listening_app \
+            tests.test_practice_desktop_reading_app \
+            tests.test_practice_desktop_readonly_app \
+            tests.test_practice_desktop_words_app
+      - name: Test homework, reports, dictation and entrance tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py \
+            tests.test_miniprogram_parent_report \
+            tests.test_miniprogram_spelling_markup \
+            tests.test_miniprogram_task_routing \
+            tests.test_miniprogram_task_visibility \
+            tests.test_miniprogram_teacher_intensive \
+            tests.test_miniprogram_teacher_jijing \
+            tests.test_miniprogram_vocabulary_learning \
+            tests.test_parent_stats_route \
+            tests.test_student_stats_route \
+            tests.test_homework_policy \
+            tests.test_task_assignment_deduplication \
+            tests.test_task_assignment_history \
+            tests.test_task_assignment_routes \
+            tests.test_task_review_permissions \
+            tests.test_task_timer_date_gate \
+            tests.test_web_teacher_jijing_assignment \
+            tests.test_entrance_sessions \
+            tests.test_config_security \
+            tests.test_backfill_dictation_book_tts \
+            tests.test_dictation_input_policy \
+            tests.test_dictation_numeric \
+            tests.test_dictation_numeric_audio \
+            tests.test_dictation_review \
+            tests.test_dictation_tts_cache \
+            tests.test_vocabulary_mastery \
+            tests.test_migrate_mock_exam_review \
+            tests.test_migrate_vocabulary_forgot_response
+      - name: Test question banks, imports and scoring
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py \
+            tests.test_listening_cloze_progress_api \
+            tests.test_listening_intensive_catalog \
+            tests.test_listening_scoring \
+            tests.test_listening_series \
+            tests.test_listening_training_mode \
+            tests.test_reading_scoring \
+            tests.test_reading_jijing_corrections \
+            tests.test_import_xiahuar_listening \
+            tests.test_xdf_ielts20_replacement \
+            tests.test_xdf_intensive_replacement \
+            tests.test_audit_toefl_official_materials \
+            tests.test_import_toefl_real_exams \
+            tests.test_toefl_bank_quality \
+            tests.test_toefl_practice \
+            tests.test_toefl_practice_v2_rescue
+      - name: Test the TOEFL mock exam and the writing library
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          python -m pytest -q \
+            tests/test_build_toefl_official_v2.py \
+            tests/test_toefl_mock_frontend.py \
+            tests/test_toefl_mock_review_migration.py \
+            tests/test_toefl_mock_v2.py \
+            tests/test_writing_library_routes.py \
+            tests/test_writing_library_service.py
+
+  # 桌面外壳主进程的纯逻辑测试：不下载 Electron，也不打开窗口。
+  desktop-main-process:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test the main process of the desktop app
+        working-directory: desktop
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
 
   # 教师网页学习轨迹真实渲染（W6 D1-0 C1）：合成账号、临时 SQLite、本机回环服务，
   # Chromium 只访问 127.0.0.1，外部请求一律拦截。Playwright 装在 RUNNER_TEMP，不进仓库。
@@ -280,6 +471,16 @@ jobs:
         run: |
           python docs/reviews/practice-web-batch1-20261126/run_tests.py \
             tests.test_practice_c1_legacy_contract_app tests.test_practice_c1_teacher_web_render_app
+      # 学生网页模考：换卷送达、断线保存、重复场次、学生电脑时钟不准。合成录音和试卷，只访问本机。
+      - name: Test the web mock exam in Chromium
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          D112_OUT: ${{ runner.temp }}/web-exam
+        run: |
+          export PRACTICE_PYTHON=$(command -v python)
+          export D112_CHROMIUM=$(node -p "require('playwright').chromium.executablePath()")
+          bash docs/reviews/student-practice-w6-20261218/d1-12/acceptance/run.sh web
 
   task-planner:
     runs-on: ubuntu-latest
