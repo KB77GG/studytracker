@@ -11,6 +11,15 @@
   function base(kind, material, task, scope) {
     return ['paper-v2', PracticeAccount.owner, kind, material, task || 'free', scope || 0].join(':');
   }
+  // The desk and the paper use this one rule, so "continue" never leads to an empty paper.
+  // An unfinished round belongs to one revision. Another revision starts a new round and keeps
+  // the old one on this device. A submission without a receipt is always checked first.
+  function standing(key, active, version) {
+    if (!active.id || active.done) return 'none';
+    const unconfirmed = Boolean(read(key + ':' + active.id + ':pending').answers);
+    if (version && version !== active.version) return unconfirmed ? 'unconfirmed_old' : 'old';
+    return unconfirmed ? 'unconfirmed' : 'open';
+  }
   function count(url) {
     if (!url || !window.PracticeAccount?.owner) return 0;
     const {pathname, searchParams: p} = new URL(url, location.href);
@@ -33,9 +42,9 @@
       try { previous = JSON.parse(localStorage.getItem(key)) || {}; }
       catch (_) { inaccessible = true; }
     }
-    const mismatch = previous.id && !previous.done && version && version !== previous.version;
-    const previousPrefix = key + ':' + previous.id;
-    const outstanding = mismatch && read(previousPrefix + ':pending').answers;
+    const state = standing(key, previous, version);
+    const outstanding = state === 'unconfirmed_old';
+    const mismatch = state === 'old' || outstanding;
     const active = mismatch && !outstanding ? {} : previous;
     let detached = inaccessible;
     if (!active.id) {
@@ -235,5 +244,5 @@
       skip: () => writable && !stopped && (changed || active.redo || (saved.question && !active.done))
     };
   }
-  window.PracticeResume = {create, count};
+  window.PracticeResume = {create, count, standing};
 })();

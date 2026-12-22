@@ -67,12 +67,74 @@ test('desktop counts printed listening slots per task without enabling the PWA l
   const fn = desk.slice(desk.indexOf('function draft('), desk.indexOf('function heading('));
   for (const [answer, count] of [['',1],['B',2],['A,C',3],['A,B,C',3]]) {
     const context = {
-      library: null, appView: true, owner: 'demo',
+      library: null, appView: true, owner: 'demo', PracticeResume: {standing: () => 'open'},
       read: key => !key.includes(':102:2') ? {} : key.endsWith(':progress') ? {total:3} :
         key.endsWith(':answers') ? {'q1,q2':answer, q3:'some, text'} : {id:'round'}
     };
     const load = id => runInNewContext(fn + "draft('listening','ielts18_test3'," + id + ",2,true)",context);
     assert.equal(load(102).count,count);
     assert.equal(load(101),null);
+  }
+});
+
+// The desk and the paper are both the shipped code here, on one shared store.
+function device(values) {
+  const context = {crypto: require('node:crypto').webcrypto, URL, location: {href: 'http://localhost/'},
+    PracticeAccount: {owner: 'demo'}, performance: {now: () => 0}, addEventListener() {},
+    localStorage: {getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, v)}};
+  context.window = context;
+  const desk = readFileSync(require.resolve('../static/js/desk.js'), 'utf8');
+  const cut = (from, to) => desk.slice(desk.indexOf(from), desk.indexOf(to));
+  runInNewContext(readFileSync(require.resolve('../static/js/practice_resume.js'), 'utf8'), context);
+  Object.assign(context, {library: null, appView: true, owner: 'demo', desktop: true, mocks: [], freeDrafts: () => [],
+    read: k => JSON.parse(values.get(k) || '{}')});
+  const paper = 'ielts10_test1_reading';
+  return {
+    write(task, version, answers, updated, pending) {
+      const key = ['paper-v2', 'demo', 'reading', paper, task, 2].join(':');
+      const prefix = key + ':round' + task;
+      values.set(key, JSON.stringify({id: 'round' + task, version}));
+      values.set(prefix + ':answers', JSON.stringify(answers));
+      values.set(prefix + ':progress', JSON.stringify({total: 13, updated, question: 'q1'}));
+      if (pending) values.set(prefix + ':pending', JSON.stringify({answers}));
+    },
+    desk(ids, version) {
+      context.ids = ids;
+      context.version = version;
+      return runInNewContext(cut('  function draft(', '  function heading(') + cut('  function selection()', '  function home()') + `
+        var tasks = ids.map(id => ({id, can_start: true, desktop_reading: {}, draft: draft('reading', '${paper}', id, 2, true, version)}));
+        selection();`, context);
+    },
+    open: (task, version) => context.PracticeResume.create('reading', paper, String(task), 2, {task_type: 'assigned_task', can_write: true}, null, version)
+  };
+}
+
+test('a newer draft of an old revision never takes over from the draft which would really open', () => {
+  const values = new Map(), {write, desk, open} = device(values);
+  write(1, 'v2', {q1: 'a', q2: 'b'}, 1000);
+  write(2, 'v1', {q1: 'old'}, 9000);
+  const {current, next, available} = desk([1, 2], 'v2');
+  assert.deepEqual([current.id, next.id], [1, 1]);
+  assert.equal(available[1].draft, null);
+  // The paper agrees: the first continues, the second starts empty, and the old answers stay on the device.
+  assert.equal(open(1, 'v2').payload.round_id, 'round1');
+  assert.notEqual(open(2, 'v2').payload.round_id, 'round2');
+  assert.equal(values.get('paper-v2:demo:reading:ielts10_test1_reading:2:2:round2:answers'), '{"q1":"old"}');
+});
+
+test('an unconfirmed submission stays visible but comes after a draft which can be continued', () => {
+  for (const revision of ['v1', 'v2']) {
+    const values = new Map(), {write, desk, open} = device(values);
+    write(1, 'v2', {q1: 'a'}, 1000);
+    write(2, revision, {q1: 'sent'}, 9000, true);
+    const {current, available} = desk([1, 2], 'v2');
+    assert.equal(current.id, 1);
+    assert.equal(available[1].draft.unconfirmed, true);
+    assert.equal(desk([2], 'v2').current.id, 2);
+    // Opening it checks the same round and discards nothing.
+    const before = new Map(values), paper = open(2, 'v2');
+    assert.equal(paper.payload.round_id, 'round2');
+    assert.equal(Boolean(paper.outstanding), revision === 'v1');
+    assert.deepEqual(values, before);
   }
 });

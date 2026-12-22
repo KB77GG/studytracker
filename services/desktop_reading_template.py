@@ -72,6 +72,7 @@ def _script(source):
         "const pageParams =",
         """<script src="/static/js/practice_shell.js"></script>
 <script src="/static/js/practice_redo.js"></script>
+<script src="/static/js/desktop_receipt.js"></script>
 <script nonce="{{ desktop_nonce }}">
 window.PRACTICE_NAVIGATION_DEFAULTS = {{ practice_navigation|tojson }};
 """,
@@ -87,6 +88,13 @@ window.PRACTICE_NAVIGATION_DEFAULTS = {{ practice_navigation|tojson }};
         "    const params = new URLSearchParams();",
         "    const response = recovered ||",
         "    const submissionUrl = practiceContext.submission_url;\n",
+    )
+    source = _once(
+        source,
+        """recovered || await fetch(submissionUrl, {
+      credentials: "same-origin"
+    });""",
+        "recovered || await DesktopReceipt.load(submissionUrl, practiceContext);",
     )
     source = _replace(
         source,

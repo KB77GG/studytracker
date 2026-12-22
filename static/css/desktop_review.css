@@ -93,3 +93,19 @@ body[data-desktop-listening] dialog.sp-pairs {
   body[data-desktop-listening] dialog.sp-pairs .pp-main {grid-template-columns:minmax(0,1fr)}
   body[data-desktop-reading] .dr-note,body[data-desktop-listening] :is(.dr-keys,.dr-guidance) {display:none}
 }
+
+/* Another round was submitted after this review was chosen on the learning desk. */
+dialog.receipt-changed {
+  max-width:min(30rem,88vw); padding:var(--sage-6); border:1px solid var(--sage-border);
+  border-radius:var(--sage-card-radius); color:var(--sage-text); background:var(--sage-page);
+  font:var(--sage-body)/var(--sage-ui-leading) var(--sage-ui);
+}
+dialog.receipt-changed::backdrop {background:rgb(21 33 55 / 45%)}
+dialog.receipt-changed p {margin:var(--sage-2) 0 var(--sage-4)}
+dialog.receipt-changed button {
+  min-height:var(--sage-control-min); margin-right:var(--sage-2); padding:0 var(--sage-4);
+  border:1px solid var(--sage-action); border-radius:var(--sage-button-radius);
+  color:var(--sage-action); background:transparent; font:inherit; cursor:pointer;
+}
+dialog.receipt-changed button:first-of-type {color:#fff; background:var(--sage-action)}
+dialog.receipt-changed button:focus-visible {outline:var(--sage-ring); outline-offset:var(--sage-ring-gap)}

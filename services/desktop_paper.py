@@ -44,6 +44,9 @@ class Assignment:
             # The same rule as the review itself: only the submitted revision can be reopened.
             if not version or version != self.receipt.material_version:
                 details["score_only"] = True
+        elif version:
+            # The desk continues a draft only for the revision which the paper would open.
+            details["version"] = version
         return {"desktop_" + self.kind: details}
 
 
@@ -88,6 +91,13 @@ def eligible(task, profile, submission):
     )
 
 
+def closed(item):
+    """The submitted revision is gone. Show the receipt and send no part of the new paper."""
+    return render_template(
+        "practice/desktop_closed.html", reason="changed", attempt=item.receipt.attempt
+    )
+
+
 def page(item, template, test):
     task = item.task
     g.paper_scope = item.scope
@@ -100,6 +110,7 @@ def page(item, template, test):
         assignment_note=assignment_note(task),
         read_only=bool(item.receipt),
         can_write=not item.receipt,
+        receipt_attempt=item.receipt.attempt_id if item.receipt else None,
         exit_url=home,
         submit_url=request.path + "/submit",
         submission_url=request.path + "/submission",
@@ -150,6 +161,10 @@ def submission(item):
         or request.query_string != b"round_id=" + identifier.encode()
     ):
         return access.deny("invalid_round", 400)
+    expected = request.headers.get("X-Practice-Receipt")
+    if expected is not None and (not item.receipt or expected != str(item.receipt.attempt_id)):
+        # The student redid this assignment elsewhere after opening the older receipt.
+        return access.deny("receipt_changed", 409)
     if not item.receipt or (identifier and not _matches(item, identifier)):
         return jsonify(ok=True, received=False, submission=None)
     return practice_rounds.replay(item.receipt, item.receipt.fingerprint, access.account_profile())

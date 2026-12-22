@@ -4,6 +4,7 @@
 
 - 分支 `claude/laughing-pasteur-il1c9z`，基线 `96cab0ee`。任务见[接手说明](reviews/student-practice-w6-20261218/d1-12/CLAUDE_NEXT.md)。
 - **阶段一（网页判分与批改版本 W1–W5）已完成**：[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE1_WEB_PAPER.md)、[可直接对主线审阅的补丁](reviews/student-practice-w6-20261218/d1-12/web-on-main.patch)。取代原 `ca0c6016` 的文件副本做法。
+- **阶段二（监考说明 M1–M2、学习桌 D1–D4）已完成**：[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE2_GUARD_DESK.md)。没有表结构变化，没有改窗口、锁卷或 Electron 导航限制。Mac 全屏红色按钮仍待点验，正式桌面模考保持关闭。
 - **上线前必须先建表**：`scripts/create_mock_exam_paper_tables.py`。未建表时新场次按设计拒绝开考。
 - 没有合并 main、部署、动生产库或上传小程序。线上仍有 W1–W5，修复上线前，有人在网页模考时不要向主线推送试卷变更。
 

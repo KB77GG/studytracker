@@ -8,6 +8,7 @@
   const LABEL = Object.fromEntries(FILTERS);
   const KEY = 'desk-return';
   const PAPER = /^\/practice\/desktop\/(?:reading|listening|words)\//;
+  const MAX_AGE = 12 * 60 * 60 * 1000;
 
   const fold = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
   const squash = value => value.replace(/ /g, '');
@@ -85,19 +86,31 @@
   const reviewLabel = r => r.paper.score_only ? '查看回执'
     : kindOf(r.row.t) === 'listening' ? '听力复盘' : '精读复盘';
 
-  // Per window, used once. Written only when a row is opened, never on the way out of the account.
-  function remember(store, state) {
-    try { store.setItem(KEY, JSON.stringify(state)); } catch { /* The desk opens on its default view. */ }
-  }
-  function recall(store, owner, referrer, origin) {
-    let saved;
+  // Per window, used once. Written only when a paper is opened, never on the way out of the account.
+  // The paper itself also reads the receipt which was chosen here, see desktop_receipt.js.
+  function remember(store, state, now = Date.now()) {
     try {
-      saved = JSON.parse(store.getItem(KEY));
+      store.setItem(KEY, JSON.stringify({...state, at: now}));
+      return true;
+    } catch {
+      // An older note would belong to another paper.
+      try { store.removeItem(KEY); } catch { /* The desk opens on its default view. */ }
+      return false;
+    }
+  }
+  // Returned only for the paper which was opened from this desk. The note goes away in every case,
+  // so a damaged, old or unrelated one is not found again.
+  function recall(store, owner, referrer, origin, now = Date.now()) {
+    let saved, from;
+    try {
+      const note = store.getItem(KEY);
       store.removeItem(KEY);
+      saved = JSON.parse(note);
+      from = new URL(referrer);
     } catch { return null; }
-    let from;
-    try { from = new URL(referrer); } catch { return null; }
-    if (!owner || saved?.owner !== owner || from.origin !== origin || !PAPER.test(from.pathname)) return null;
+    if (!owner || saved?.owner !== owner || from.origin !== origin ||
+        !PAPER.test(from.pathname) || from.pathname !== saved.path) return null;
+    if (!Number.isFinite(saved.at) || saved.at > now || now - saved.at > MAX_AGE) return null;
     if (!Object.hasOwn(LABEL, saved.filter) || typeof saved.query !== 'string' ||
         !Number.isSafeInteger(saved.id) || !Number.isFinite(saved.scroll)) return null;
     return saved;
@@ -194,10 +207,12 @@
         input.value = '';
         update();
       }
-      const link = (id, area) => $(`${area} a[data-task-id="${id}"]:not([hidden])`);
+      // A finished review and a closed task may be rows without a link. They can still be found.
+      const row = (id, area) => $(`${area} [data-task-id="${id}"]:not([hidden])`);
       function reveal(node, scroll) {
         const box = node.closest('details');
         if (box) box.open = true;
+        if (!node.matches('a')) node.tabIndex = -1;
         if (scroll !== undefined) scrollTo({top: scroll, behavior: 'instant'});
         node.focus({preventScroll: true});
         const {top, bottom} = node.getBoundingClientRect();
@@ -216,9 +231,22 @@
         update();
       });
       root.addEventListener('click', event => {
-        const row = event.target.closest('a[data-task-id]');
-        if (row) remember(store, {owner, filter, query: input.value, id: Number(row.dataset.taskId),
-          review: !row.closest('#practiceAssignedTasks'), scroll: scrollY});
+        const opened = event.target.closest('a[data-task-id]');
+        const task = opened && byId.get(Number(opened.dataset.taskId));
+        if (!task) return;
+        const paper = task.t.desktop_reading || task.t.desktop_listening;
+        const attempt = task.state === 'done' && paper?.attempt || null;
+        // The main button may open a task which the current filter hides.
+        const listed = !!row(task.id, '#taskResults');
+        const kept = remember(store, {owner, id: task.id, path: task.link, attempt, scroll: scrollY,
+          filter: listed ? filter : 'all', query: listed ? input.value : '',
+          review: !!opened.closest('#deskReviews')});
+        if (kept || !attempt) return;
+        // Without the note the paper could not tell which receipt was meant.
+        event.preventDefault();
+        moved.hidden = false;
+        moved.textContent = '本机暂时无法核对要复盘的回执，请重新打开学习桌后再试。';
+        moved.scrollIntoView({block: 'center', behavior: 'instant'});
       });
 
       if (!saved) return;
@@ -226,18 +254,19 @@
       input.value = saved.query;
       update();
       const task = byId.get(saved.id);
-      const node = link(saved.id, saved.review ? '#deskReviews' : '#taskResults') || link(saved.id, '#taskResults');
-      if (node) return reveal(node, saved.scroll);
+      const node = row(saved.id, saved.review ? '#deskReviews' : '#taskResults') || row(saved.id, '#taskResults');
+      if (node?.matches('a')) return reveal(node, saved.scroll);
       moved.hidden = false;
       moved.textContent = task ? `“${task.name}”现在是“${LABEL[task.state]}”。` : '刚才的作业已不在清单中。';
+      if (node) return reveal(node, saved.scroll);
       if (task) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = '在全部中查看';
         button.onclick = () => {
           reset();
-          const row = link(task.id, '#taskResults');
-          if (row) reveal(row);
+          const found = row(task.id, '#taskResults');
+          if (found) reveal(found);
           else input.focus();
         };
         moved.append(button);

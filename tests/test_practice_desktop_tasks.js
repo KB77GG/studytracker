@@ -81,25 +81,205 @@ test('a review belongs to one attempt of one task and is never guessed', () => {
   assert.equal(reviews(rows([done(41, undefined, 1)], helpers), [record(7, 41)]).linked.length, 0);
 });
 
-test('the return state is used once, by the same student, after a desktop paper', () => {
+const origin = 'http://127.0.0.1:5010', HOUR = 3600000;
+function storage(values = new Map()) {
+  return {values, setItem: (k, v) => values.set(k, v), getItem: k => values.get(k) ?? null, removeItem: k => values.delete(k)};
+}
+test('the return state is used once, by the same student, for the paper which was opened', () => {
   const {remember, recall} = load().DesktopTasks;
-  const values = new Map();
-  const store = {setItem: (k, v) => values.set(k, v), getItem: k => values.get(k) ?? null, removeItem: k => values.delete(k)};
-  const origin = 'http://127.0.0.1:5010', from = origin + '/practice/desktop/reading/7/' + paper + '/2';
-  const state = {owner: 'a', filter: 'resume', query: '剑雅', id: 7, scroll: 300, review: false};
-  const attempt = (owner, referrer, change = {}) => {
-    remember(store, {...state, ...change});
-    const result = recall(store, owner, referrer, origin);
+  const store = storage(), {values} = store, now = 1e12;
+  const path = '/practice/desktop/reading/7/' + paper + '/2', from = origin + path;
+  const state = {owner: 'a', path, filter: 'resume', query: '剑雅', id: 7, attempt: null, scroll: 300, review: false};
+  const attempt = (owner, referrer, change = {}, later = 0) => {
+    assert.equal(remember(store, {...state, ...change}, now), true);
+    const result = recall(store, owner, referrer, origin, now + later);
     assert.equal(values.size, 0);
     return result;
   };
-  assert.deepEqual(plain(attempt('a', from)), state);
-  assert.equal(recall(store, 'a', from, origin), null);
-  for (const [owner, referrer, change] of [['b', from], ['', from, {owner: ''}], ['a', origin + '/login'], ['a', ''], ['a', origin + '/practice/desktop/'],
-    ['a', 'http://127.0.0.1:9/practice/desktop/reading/7'], ['a', from, {filter: 'constructor'}], ['a', from, {id: '7'}]])
-    assert.equal(attempt(owner, referrer, change), null);
-  values.set('desk-return', '{broken');
-  assert.equal(recall(store, 'a', from, origin), null);
+  assert.deepEqual(plain(attempt('a', from)), {...state, at: now});
+  assert.equal(recall(store, 'a', from, origin, now), null);
+  for (const [owner, referrer, change, later] of [['b', from], ['', from, {owner: ''}], ['a', origin + '/login'], ['a', ''], ['a', origin + '/practice/desktop/'],
+    ['a', 'http://127.0.0.1:9' + path], ['a', from, {filter: 'constructor'}], ['a', from, {id: '7'}],
+    // Another assignment, another paper and another subject of the same student.
+    ['a', from.replace('/7/', '/8/')], ['a', from.replace('test1', 'test2')], ['a', origin + '/practice/desktop/words/tasks/7'],
+    ['a', from, {path: undefined}], ['a', from, {}, 13 * HOUR], ['a', from, {}, -HOUR]])
+    assert.equal(attempt(owner, referrer, change, later), null);
+  for (const broken of ['{broken', 'null', '7', '[]', '""']) {
+    values.set('desk-return', broken);
+    assert.equal(recall(store, 'a', from, origin), null);
+    assert.equal(values.size, 0, broken);
+  }
+  // A note which cannot be written leaves no older one behind.
+  values.set('desk-return', 'older');
+  assert.equal(remember({...store, setItem() { throw Error('full'); }}, state), false);
+  assert.equal(values.size, 0);
+});
+
+test('review links need a receipt, and the main button names its assignment', () => {
+  const link = fields => load().PracticeDeskV2({tasks: [], recent: [], history: [], today: TODAY, readOnly: true, desktopWords: true,
+    selection: {available: [], free: [], next: {...done(7, 9, 1), ...fields}}, track: () => '#', html: v => String(v ?? ''), icon: () => '',
+    symbol: () => '', heading: t => t.title, part: (k, n) => 'Passage ' + n}).home([]);
+  assert.match(link({}), /id="heroGo" data-task-id="7" href="\/practice\/desktop\/reading\/7\//);
+  for (const attempt of [undefined, null, '9', 0, -1])
+    assert.doesNotMatch(link({can_start: true, desktop_reading: {material: paper, scope: 2, attempt}}), /heroGo/);
+});
+
+// Only what mount() uses: rows inside two foldable sections and the review area.
+function board(tasks, saved, referrer, store = storage()) {
+  const window = load(), log = [];
+  if (saved) store.setItem('desk-return', JSON.stringify({owner: 'a', filter: 'all', query: '', scroll: 0, review: false, attempt: null, at: Date.now(), ...saved}));
+  const location = {origin};
+  const node = (fields = {}) => {
+    const listeners = {};
+    return {hidden: false, value: '', textContent: '', dataset: {}, listeners, classList: {toggle() {}}, setAttribute() {}, scrollIntoView() {},
+      append(...items) { this.children = items; }, addEventListener(name, fn) { listeners[name] = fn; },
+      focus() { log.push(this); }, getBoundingClientRect: () => ({top: 0, bottom: 10}), querySelectorAll: () => [], closest: () => null, matches: () => false, ...fields};
+  };
+  const context = {window, URL, location, scrollY: 40, innerHeight: 800, scrollTo() {}, document: {createElement: () => node(), referrer}};
+  runInNewContext(read('desktop_tasks'), context);
+  const helpers = {link: t => t.status === 'done' ? t.desktop_reading.attempt && '/practice/desktop/reading/' + t.id + '/' + paper + '/2'
+    : t.can_start ? '/practice/desktop/reading/' + t.id + '/' + paper + '/2' : '', name: t => t.title, meta: () => ''};
+  const older = node({open: false}), rowsOf = area => tasks.filter(t => area === 'tasks' || t.status === 'done').map(t => {
+    const href = helpers.link(t);
+    const row = node({area, dataset: {taskId: String(t.id)}, tabIndex: href ? 0 : undefined});
+    row.matches = css => css === 'a' && !!href;
+    row.closest = css => css === 'details' ? t.old && area === 'tasks' ? older : null : css === '#deskReviews' ? area === 'reviews' : css === 'a[data-task-id]' ? href && row : null;
+    return row;
+  });
+  const lists = {'#taskResults': rowsOf('tasks'), '#deskReviews': rowsOf('reviews')};
+  older.querySelector = () => lists['#taskResults'].find(r => !r.hidden && r.closest('details'));
+  const parts = {'#taskSearch': node(), '#taskClear': node(), '#taskMoved': node({hidden: true}), '#taskTools': node(), '#taskCount': node(), '#taskNone': node(),
+    '#practiceAssignedTasks': node(), '#taskResults': node({querySelectorAll: css => css === 'details' ? [older] : lists['#taskResults']})};
+  const root = node({querySelector(css) {
+    const [, area, id] = /^(#\w+) \[data-task-id="(\d+)"\]:not\(\[hidden\]\)$/.exec(css) || [];
+    return area ? lists[area].find(r => r.dataset.taskId === id && !r.hidden) ?? null : parts[css] ?? null;
+  }});
+  const unit = window.DesktopTasks.create({tasks, shown: tasks.filter(t => !t.old), records: [], today: TODAY, helpers, taskRow: () => '', reviewRow: () => '', html: String, icon: () => ''});
+  unit.mount(root, {owner: 'a', store, referrer});
+  return {parts, lists, older, store, focused: () => log.at(-1), click(row) {
+    let stopped = false;
+    root.listeners.click({target: row, preventDefault() { stopped = true; }});
+    return stopped;
+  }};
+}
+const from = id => ({id, path: '/practice/desktop/reading/' + id + '/' + paper + '/2'});
+
+test('coming back finds the row, also when it is folded or can no longer be opened', () => {
+  const at = id => origin + from(id).path;
+  const open = [reading(1), reading(2, {old: true}), {...done(3, 9, 1), old: true}];
+  for (const t of open) {
+    const page = board(open, from(t.id), at(t.id));
+    assert.equal(page.focused().dataset.taskId, String(t.id));
+    assert.equal(page.older.open, !!t.old);
+    assert.equal(page.parts['#taskMoved'].hidden, true);
+  }
+  // Handed in elsewhere, waiting for the teacher, past its date, or a paper without a receipt.
+  for (const now of [{status: 'submitted', can_start: false}, {can_start: false}, {status: 'done', desktop_reading: {material: paper, scope: 2}}]) {
+    const page = board([reading(1), reading(2, {old: true, ...now})], from(2), at(2));
+    const node = page.focused();
+    assert.deepEqual([node.dataset.taskId, node.tabIndex, page.older.open], ['2', -1, true]);
+    assert.match(page.parts['#taskMoved'].textContent, /现在是“(待批改|其他|已完成)”/);
+    assert.equal(page.parts['#taskMoved'].hidden, false);
+    // Outside the chosen filter: explained first, and one press shows the same row.
+    const filtered = board([reading(1), reading(2, {old: true, ...now})], {...from(2), filter: 'ready'}, at(2));
+    assert.equal(filtered.focused(), filtered.parts['#taskSearch']);
+    filtered.parts['#taskMoved'].children[0].onclick();
+    assert.equal(filtered.focused().dataset.taskId, '2');
+  }
+  // Another assignment of the same student does not restore this one.
+  assert.equal(board(open, from(1), at(2)).focused(), undefined);
+});
+
+test('opening a paper notes where it came from, and a review never opens without its receipt', () => {
+  const tasks = [reading(1), done(3, 9, 1)];
+  const page = board(tasks), note = () => JSON.parse(page.store.getItem('desk-return'));
+  const [ready, finished] = page.lists['#taskResults'], [review] = page.lists['#deskReviews'];
+  assert.equal(page.click(ready), false);
+  assert.deepEqual([note().id, note().path, note().attempt, note().review], [1, from(1).path, null, false]);
+  for (const [row, area] of [[finished, false], [review, true]]) {
+    assert.equal(page.click(row), false);
+    assert.deepEqual([note().id, note().path, note().attempt, note().review], [3, from(3).path, 9, area]);
+  }
+  // The main button may open a task which the chosen filter hides. Its row is found again anyway.
+  page.parts['#taskTools'].listeners.click({target: {closest: () => ({dataset: {filter: 'done'}})}});
+  assert.equal(ready.hidden, true);
+  page.click(ready);
+  assert.equal(note().filter, 'all');
+  page.click(finished);
+  assert.equal(note().filter, 'done');
+  page.store.setItem = () => { throw Error('full'); };
+  assert.equal(page.click(ready), false);
+  assert.equal(page.click(review), true);
+  assert.match(page.parts['#taskMoved'].textContent, /无法核对/);
+  assert.equal(page.store.getItem('desk-return'), null);
+});
+
+// The receipt check inside a paper, with the note written by the desk itself.
+function receiptPage(attempt, path = from(3).path) {
+  const store = storage(), dialogs = [], calls = [], moves = [];
+  load().DesktopTasks.remember(store, {owner: 'a', id: 3, path, attempt});
+  const element = tag => ({tag, children: [], append(...items) { this.children.push(...items); }, showModal() { dialogs.push(this); }, close() {}});
+  const window = {}, server = {latest: 9};
+  const context = {window, sessionStorage: store, location: {pathname: from(3).path, replace: url => moves.push(url), reload: () => moves.push('reload')},
+    document: {createElement: element, body: element('body'), querySelectorAll: () => []},
+    fetch: async (url, options) => {
+      const wanted = options.headers?.['X-Practice-Receipt'];
+      calls.push(wanted);
+      return {status: wanted && Number(wanted) !== server.latest ? 409 : 200};
+    }};
+  runInNewContext(read('desktop_receipt'), context);
+  const open = shown => window.DesktopReceipt.load('/x/submission', {read_only: true, receipt_attempt: shown});
+  const press = label => dialogs.at(-1).children.find(b => b.textContent === label).onclick();
+  return {window, store, dialogs, calls, moves, server, open, press};
+}
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('a review shows the receipt which was chosen, or says that there is a newer one', async () => {
+  const same = receiptPage(9);
+  assert.equal((await same.open(9)).status, 200);
+  assert.deepEqual([same.calls, same.dialogs.length], [['9'], 0]);
+
+  // Redone before the page opened: nothing is requested until the student decides.
+  const before = receiptPage(7);
+  const pending = before.open(9);
+  await settle();
+  assert.equal(before.calls.length, 0);
+  assert.match(before.dialogs[0].children[1].textContent, /#7.*#9/);
+  before.press('返回学习桌刷新');
+  assert.deepEqual(before.moves, ['/practice/desktop/']);
+  before.press('查看最新一次');
+  assert.equal((await pending).status, 200);
+  assert.deepEqual(before.calls, ['9']);
+  assert.equal(before.window.DesktopReceipt.expected(before.store), 9);
+
+  // Redone while the page was open: the server refuses, and the page never gets another round.
+  const during = receiptPage(9);
+  during.server.latest = 12;
+  let arrived = false;
+  during.open(9).then(() => { arrived = true; });
+  await settle();
+  assert.deepEqual([arrived, during.dialogs.length, during.calls], [false, 1, ['9']]);
+  during.press('查看最新一次');
+  assert.deepEqual(during.moves, ['reload']);
+  assert.equal(during.window.DesktopReceipt.expected(during.store), null);
+  assert.equal((await during.open(12)).status, 200);
+
+  // A note about another paper means nothing here. An open assignment is not a review.
+  assert.equal((await receiptPage(7, from(4).path).open(9)).status, 200);
+  const writable = receiptPage(null);
+  await writable.window.DesktopReceipt.load('/x/submission', {read_only: false});
+  assert.deepEqual(writable.calls, [undefined]);
+});
+
+test('the score-only page names the receipt it shows when another one was chosen', () => {
+  const {window, store} = receiptPage(7);
+  const node = {dataset: {receipt: '9'}, hidden: true};
+  window.DesktopReceipt.label(node, store);
+  assert.equal(node.hidden, false);
+  assert.match(node.textContent, /#7.*#9/);
+  const right = {dataset: {receipt: '7'}, hidden: true};
+  window.DesktopReceipt.label(right, store);
+  assert.equal(right.hidden, true);
 });
 
 function desk(tasks, records = [], shown = tasks) {

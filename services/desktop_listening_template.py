@@ -56,6 +56,7 @@ def _script(source):
         "const pageParams =",
         """<script src="/static/js/practice_shell.js"></script>
 <script src="/static/js/practice_redo.js"></script>
+<script src="/static/js/desktop_receipt.js"></script>
 <script src="/static/js/desktop_listening.js"></script>
 <script nonce="{{ desktop_nonce }}">
 window.PRACTICE_NAVIGATION_DEFAULTS = {{ practice_navigation|tojson }};

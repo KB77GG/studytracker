@@ -11,10 +11,13 @@ from uuid import uuid4
 from sqlalchemy import event
 
 from tests.desktop_listening_fixture import AUDIO, TEST, paper, tone
+from tests.desktop_receipt_cases import ReceiptCases
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB, _DesktopCase
 
 
-class DesktopListeningTest(_DesktopCase):
+class DesktopListeningTest(ReceiptCases, _DesktopCase):
+    kind = "listening"
+
     def setUp(self):
         super().setUp()
         from models import Task, db
@@ -141,7 +144,9 @@ class DesktopListeningTest(_DesktopCase):
         with self.readonly():
             for _ in range(2):
                 row = self.summary()[self.task]
-                self.assertEqual(row["desktop_listening"], dict(material=TEST, scope=2))
+                self.assertEqual(
+                    row["desktop_listening"], dict(material=TEST, scope=2, version=self.version)
+                )
                 page = self.read(self.client, self.path)
                 csp = page.headers["Content-Security-Policy"]
                 self.assertIn("nonce-", csp)

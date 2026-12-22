@@ -27,7 +27,7 @@ function showListeningReceipt(data) {
 async function loadExistingSubmission(recovered) {
   if (!recovered && (paperResume.delivery.check(loadExistingSubmission) || practiceRedo.skipRestore())) return;
   try {
-    const response = recovered || await fetch(practiceContext.submission_url, {cache:'no-store'});
+    const response = recovered || await DesktopReceipt.load(practiceContext.submission_url, practiceContext);
     const data = await response.json();
     if (!response.ok || !data.ok || PracticeAccount.stale) return PracticeAccount.leaveDesk();
     if (data.submission) showListeningReceipt(data);

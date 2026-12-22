@@ -568,3 +568,158 @@ exports.words = async t => {
   assert.equal(await t.run("document.querySelector('#dailyWords').getAttribute('href')"), '/practice/desktop/words/review');
   return out;
 };
+
+// Codex D1–D4: a review keeps its own receipt, an old draft stays behind, a changed paper is not sent,
+// and coming back finds the row. The second round is written the way a redo on the website leaves it.
+function redo(db, task, crypto = require('node:crypto')) {
+  const {DatabaseSync} = require('node:sqlite'), con = new DatabaseSync(db);
+  const copy = (table, row) => {
+    const keys = Object.keys(row);
+    return con.prepare(`INSERT INTO ${table} (${keys}) VALUES (${keys.map(() => '?')})`).run(...Object.values(row)).lastInsertRowid;
+  };
+  try {
+    con.exec('BEGIN IMMEDIATE');
+    const last = con.prepare('SELECT * FROM practice_submission_attempt WHERE task_id=? ORDER BY attempt_number DESC LIMIT 1').get(task);
+    const round = con.prepare('SELECT * FROM practice_round WHERE attempt_id=?').get(last.id);
+    const {id, ...rest} = last, key = () => crypto.randomBytes(32).toString('hex');
+    const attempt = Number(copy('practice_submission_attempt', {...rest, attempt_number: last.attempt_number + 1, correct_count: 0, answers_json: '{"q3":"LATER ROUND"}'}));
+    copy('practice_round', {...round, key: key(), canonical_key: key(), fingerprint: key(), attempt_id: attempt});
+    con.prepare('UPDATE reading_test_submission SET attempt_count=attempt_count+1, correct_count=0 WHERE task_id=?').run(task);
+    con.exec('COMMIT');
+    return {before: Number(id), attempt};
+  } finally { con.close(); }
+}
+exports.bound = async t => {
+  const {assert} = t, {twinA, twinB, waiting, db, tree} = t.extra, out = {}, fs = require('node:fs');
+  const book = tree + '/static/reading_tests/ielts11_test1_reading.json', shown = () => t.run(`(${flat})(document.body.innerText)`);
+  const edit = title => fs.writeFileSync(book, JSON.stringify({...JSON.parse(fs.readFileSync(book)), title}));
+  const key = id => t.run(`(k => { const a = JSON.parse(localStorage.getItem(k)); return [k + ':' + a.id, a.version]; })('paper-v2:' + PracticeAccount.owner + ':reading:ielts11_test1_reading:${id}:2')`);
+  // D2: the first twin has a newer draft of the old revision.
+  await open(t, inList(twinA), readPath(twinA));
+  await fill(t, {q3: 'OLD DRAFT'});
+  await back(t);
+  const [old] = await key(twinA);
+  edit('Second revision');
+  await goHome(t);
+  await open(t, inList(twinB), readPath(twinB));
+  await fill(t, {q3: 'April'});
+  await back(t);
+  await t.call(k => { const p = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify({...p, updated: Date.now() + 3600000})); }, old + ':progress');
+  await goHome(t);
+  out.drafts = await board(t);
+  assert.equal(out.drafts.hero, readPath(twinB));
+  await pick(t, 'resume');
+  assert.deepEqual((await board(t)).ids, [twinB]);
+  await t.shot('drafts');
+  assert.match(await t.call(k => localStorage.getItem(k), old + ':answers'), /OLD DRAFT/);
+  // D4: the main button, also when the current filter hides its row.
+  await pick(t, 'waiting');
+  await open(t, '#heroGo', readPath(twinB));
+  assert.equal(await t.run("document.querySelector('input[data-qid=q3]').value"), 'April');
+  await back(t);
+  out.main = await board(t);
+  assert.deepEqual([out.main.filter, out.main.focus, out.main.moved], ['all', String(twinB), '']);
+  await open(t, '#heroGo', readPath(twinB));
+  await fill(t, {q4: 'steel'});
+  await handIn(t);
+  await back(t);
+  assert.equal(out.first = await t.run('document.activeElement.dataset.taskId'), String(twinB));
+
+  // D1: redone elsewhere while this desk still shows the first receipt.
+  const writes = () => t.requests.filter(r => r[0] !== 'GET').length, posted = writes();
+  const receipts = () => t.requests.filter(r => r[1].endsWith('/submission')).length;
+  const one = redo(db, twinB), looked = receipts();
+  await open(t, inReview(twinB), readPath(twinB));
+  await t.see('#receiptChanged');
+  out.changed = await t.text('#receiptChanged p');
+  assert.ok(out.changed.includes('#' + one.before) && out.changed.includes('#' + one.attempt));
+  assert.equal(receipts(), looked, 'no receipt is read before the student decides');
+  assert.equal(await t.run('document.body.dataset.receipt'), undefined);
+  await t.shot('receipt-changed');
+  await toDesk(t, () => t.click('#receiptChanged button'));
+  await t.sleep(200);
+  out.refreshed = await t.run(`(${flat})(document.querySelector('${inReview(twinB)}').textContent)`);
+  assert.match(out.refreshed, /0 \/ 2/);
+  assert.equal(await t.run('document.activeElement.dataset.taskId'), String(twinB));
+  await open(t, inReview(twinB), readPath(twinB));
+  await t.see('#spReview');
+  assert.equal(await t.run('document.body.dataset.receipt'), String(one.attempt));
+  assert.equal(await t.run("!!document.querySelector('#receiptChanged')"), false);
+  await back(t);
+  // From the finished list, and this time the newer round is chosen on purpose.
+  const two = redo(db, twinB);
+  await pick(t, 'done');
+  await open(t, inList(twinB), readPath(twinB));
+  await t.see('#receiptChanged');
+  await t.click('#receiptChanged button:last-of-type');
+  await t.see('#spReview');
+  assert.equal(await t.run('document.body.dataset.receipt'), String(two.attempt));
+  await back(t);
+  // Redone after the page arrived but before its receipt was read.
+  t.wc.debugger.attach();
+  const cdp = (m, p) => t.wc.debugger.sendCommand(m, p);
+  let three;
+  t.wc.debugger.on('message', (_e, method, p) => {
+    if (method !== 'Fetch.requestPaused') return;
+    three ??= redo(db, twinB);
+    cdp('Fetch.continueRequest', {requestId: p.requestId}).catch(() => {});
+  });
+  await cdp('Fetch.enable', {patterns: [{urlPattern: '*/submission', requestStage: 'Request'}]});
+  await open(t, inReview(twinB), readPath(twinB));
+  await t.see('#receiptChanged');
+  out.during = await t.text('#receiptChanged p');
+  assert.match(out.during, /打开期间又交了一次/);
+  assert.equal(await t.run('document.body.dataset.receipt'), undefined);
+  assert.doesNotMatch(await shown(), /LATER ROUND/);
+  assert.deepEqual(t.failures.filter(f => f[2] === 409).length, 1);
+  await t.click('#receiptChanged button:last-of-type');
+  await t.until(() => t.run('document.body.dataset.receipt'), 'latest receipt');
+  assert.equal(await t.run('document.body.dataset.receipt'), String(three.attempt));
+  t.wc.debugger.detach();
+  await back(t);
+  assert.equal(writes(), posted, 'reviews do not write');
+
+  // D3: only the receipt of a changed paper. The score-only page also names another chosen receipt.
+  const pages = [];
+  t.wc.debugger.attach();
+  t.wc.debugger.on('message', (_e, method, p) => { if (method === 'Network.responseReceived' && p.type === 'Document') pages.push(p.requestId); });
+  await cdp('Network.enable');
+  edit('UNSEEN REVISION');
+  await open(t, inReview(twinB), readPath(twinB));
+  const {body} = await cdp('Network.getResponseBody', {requestId: pages.at(-1)});
+  out.only = (await shown()).slice(0, 80);
+  assert.match(out.only, /原版材料不可用/);
+  assert.doesNotMatch(body, /UNSEEN REVISION|passagePanel|data-qid|testData/);
+  assert.ok(body.includes('#' + three.attempt));
+  await t.shot('changed-paper');
+  t.wc.debugger.detach();
+  await toDesk(t, () => t.click('main a'));
+  await t.sleep(200);
+  assert.equal(await t.run('document.activeElement.dataset.taskId'), String(twinB));
+  const four = redo(db, twinB);
+  await open(t, inReview(twinB), readPath(twinB));
+  out.named = await t.text('[data-receipt-check]');
+  assert.ok(out.named.includes('#' + three.attempt) && out.named.includes('#' + four.attempt));
+  await toDesk(t, () => t.click('main a'));
+
+  // D4: a task which can no longer be opened is still found, and damaged notes are removed.
+  await t.click('#taskClear');
+  await open(t, inList(twinA), readPath(twinA));
+  const {DatabaseSync} = require('node:sqlite'), con = new DatabaseSync(db);
+  con.exec("UPDATE task SET status='submitted' WHERE id=" + Number(twinA));
+  con.close();
+  await t.run("document.querySelector('#paperDelivery button')?.click()");
+  await back(t);
+  out.closed = await board(t);
+  assert.equal(await t.run('document.activeElement.tagName + document.activeElement.dataset.taskId'), 'DIV' + twinA);
+  assert.match(out.closed.moved, /现在是“待批改”/);
+  assert.equal(await t.run("document.activeElement.getClientRects().length > 0"), true);
+  await t.shot('closed-row');
+  for (const note of ['{broken', '"7"', JSON.stringify({owner: await t.run('PracticeAccount.owner'), path: readPath(twinA), id: waiting, filter: 'done', query: '', scroll: 0, at: 1})]) {
+    await t.call(v => sessionStorage.setItem('desk-return', v), note);
+    await goHome(t);
+    const state = await board(t);
+    assert.deepEqual([state.filter, state.moved, await t.run("sessionStorage.getItem('desk-return')")], ['all', '', null]);
+  }
+  return out;
+};

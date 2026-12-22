@@ -10,7 +10,7 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   const title = draft?.title || next?.title || (next ? heading(next) || next.material : '没有进行中的练习');
   const continuing = draft || next?.status === 'in_progress';
   const label = readOnly ? (running ? '模考进行中' : '今日练习') : running ? '继续模考' : continuing ? '继续练习' : next ? '今日练习' : '继续练习';
-  const count = draft && ('已答 ' + draft.count + ' / ' + draft.total);
+  const count = draft && (draft.unconfirmed ? '上次交卷待核对' : '已答 ' + draft.count + ' / ' + draft.total);
   const percent = draft && (100 * draft.count / draft.total) + '%';
   const join = (...fields) => fields.filter(Boolean).join(' · ');
   // Word tasks have no kind. On the desk their source label is not a subject.
@@ -20,6 +20,9 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   const meta = item => join(subject(item), item.scope && part(item.kind, item.scope), item.date);
   const action = running ? '继续模考' : !next ? '去题库' : continuing ? '继续' : '开始';
 
+  // A review always names the receipt it belongs to.
+  const openable = (t, paper) => t.status === 'done'
+    ? Number.isSafeInteger(paper.attempt) && paper.attempt > 0 : t.can_start;
   function assignmentLink(t) {
     if (readOnly && desktopWords && t?.desktop_words === true && !t.desktop_reading && !t.desktop_listening &&
         t.category === '词汇' && Number.isSafeInteger(t.id) && t.id > 0 && t.id < 1e15 &&
@@ -27,13 +30,13 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
     if (readOnly && t?.desktop_listening && !t.desktop_reading) {
       const {material, scope} = t.desktop_listening;
       if (!Number.isSafeInteger(t.id) || t.id < 1 || !/^ielts[1-9][0-9]?_test[1-4]$/.test(material) ||
-          ![1,2,3,4].includes(scope) || !(t.can_start || t.status === 'done')) return '';
+          ![1,2,3,4].includes(scope) || !openable(t, t.desktop_listening)) return '';
       return '/practice/desktop/listening/' + t.id + '/' + material + '/' + scope;
     }
     const paper = t?.desktop_reading;
     if (!readOnly || !paper || !Number.isSafeInteger(t.id) || t.id < 1 ||
         !/^ielts[1-9][0-9]?_test[1-4]_reading$/.test(paper.material) ||
-        ![1, 2, 3].includes(paper.scope) || !(t.can_start || t.status === 'done')) return '';
+        ![1, 2, 3].includes(paper.scope) || !openable(t, paper)) return '';
     return '/practice/desktop/reading/' + t.id + '/' + paper.material + '/' + paper.scope;
   }
 
@@ -104,7 +107,7 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
       <h2 id="heroTitle"${desk ? ` title="${html(title)}"` : ''}>${html(title)}</h2><p class="meta">${description}</p>
       ${draft ? `<div class="sp-meter">${bar()}<span id="heroCount">${count}</span></div>` : ''}
       ${readOnly ? assignmentLink(next)
-        ? `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${assignmentLink(next)}">${(continuing ? '继续' : '开始') + html(verb(next))}${icon('ArrowRight')}</a></div>`
+        ? `<div class="actions"><a class="sp-btn primary" id="heroGo" data-task-id="${html(next.id)}" href="${assignmentLink(next)}">${(continuing ? '继续' : '开始') + html(verb(next))}${icon('ArrowRight')}</a></div>`
         : '<p class="meta">可在这里完成单篇剑雅阅读和单节听力，交卷后回看原文和解析。</p>' : `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${href}">${button}${icon('ArrowRight')}</a>
       ${next ? `<a class="sp-btn quiet" href="${library}">查看题库</a>` : ''}</div>`}</div>
       ${draft && !desk ? progressSummary() : ''}</section>`;

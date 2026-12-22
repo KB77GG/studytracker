@@ -44,10 +44,12 @@
     const [,kind,material] = u.pathname.match(/^\/(reading|listening)\/test\/([^/]+)$/) || [];
     return {kind, material, scope:Number(u.searchParams.get('passage') || u.searchParams.get('section') || 0)};
   }
-  function draft(kind,material,task,scope,desktopTask=false) {
+  function draft(kind,material,task,scope,desktopTask=false,version) {
     const key = ['paper-v2',owner,kind,material,task || 'free',scope || 0].join(':');
     const active = read(key);
     if (!active.id || active.done) return null;
+    const standing = desktopTask ? PracticeResume.standing(key,active,version) : 'open';
+    if (standing === 'old') return null;
     const prefix = key+':'+active.id;
     const progress = read(prefix+':progress');
     if (!progress.total || (appView && (!owner || !Number.isSafeInteger(progress.total) || progress.total < 1))) return null;
@@ -62,7 +64,7 @@
       return sum + Math.min(slots, choices);
     }, 0) : Object.values(rows).filter(x=>String(x??'').trim()).length;
     if (appView && count > progress.total) return null;
-    return {...progress,count,kind,material,scope,redo:active.redo};
+    return {...progress,count,kind,material,scope,redo:active.redo,unconfirmed:standing !== 'open'};
   }
   function heading(x) {
     const m = x.material?.match(/^ielts(\d+)_test(\d+)/);
@@ -133,7 +135,8 @@
   function selection() {
     const available=tasks.filter(t=>t.can_start && t.status!=='done' && (desktop || t.url));
     const supported=t=>t.desktop_reading || t.desktop_listening || t.desktop_words;
-    const current=available.filter(t=>t.draft && (!desktop || (supported(t) && t.draft.count > 0))).sort((a,b)=>b.draft.updated-a.draft.updated)[0];
+    const current=available.filter(t=>t.draft && (!desktop || (supported(t) && t.draft.count > 0)))
+      .sort((a,b)=>Number(Boolean(a.draft.unconfirmed))-Number(Boolean(b.draft.unconfirmed)) || b.draft.updated-a.draft.updated)[0];
     const running=mocks.find(r=>r.status==='in_progress' && (desktop || r.continue_url));
     const free=!desktop && (appView || (!running && !available.length)) ? freeDrafts().sort((a,b)=>b.updated-a.updated) : [];
     const assigned=desktop && (current || available.find(supported));
@@ -302,7 +305,7 @@
       const ref=assigned
         ? {kind:t.desktop_reading?'reading':'listening',material:assigned.material,scope:assigned.scope}
         : reference(t.url);
-      const saved=t.can_start && ref.kind && draft(ref.kind,ref.material,t.id,ref.scope,desktop);
+      const saved=t.can_start && ref.kind && draft(ref.kind,ref.material,t.id,ref.scope,desktop,assigned?.version);
       return {...t,...ref,draft:desktop && !saved?.count ? null : saved};
     });
     books=catalogData?.books.map(b=>({...b,id:(b.series||'cambridge')+'-'+b.book,label:b.label || '剑雅 '+b.book})).sort((a,b)=>a.series===b.series?b.book-a.book:0);

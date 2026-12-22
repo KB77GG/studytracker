@@ -96,7 +96,7 @@ def summary(task):
     item = _assignment(task)
     if not item:
         return {}
-    if not item.receipt or not item.payload:
+    if not item.payload:
         return item.summary()
     return item.summary(practice_versions.version(_prepared(item), "listening", item.scope))
 
@@ -129,15 +129,11 @@ def page(task_id, test_id, section):
     if not item or request.query_string:
         return render_template("practice/desktop_closed.html", reason="listening_unavailable"), 403
     if not item.payload:
-        return render_template(
-            "practice/desktop_closed.html", reason="changed", attempt=item.receipt.attempt
-        )
+        return desktop_paper.closed(item)
     test = practice_materials.paper(_prepared(item), "listening", scope=item.scope)
     version = test["material_version"]
     if item.receipt and item.receipt.material_version != version:
-        return render_template(
-            "practice/desktop_closed.html", reason="changed", attempt=item.receipt.attempt
-        )
+        return desktop_paper.closed(item)
     listening.project(test, item.task, item.scope, version)
     return desktop_paper.page(item, desktop_listening_template.template(), test)
 

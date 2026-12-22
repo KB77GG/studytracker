@@ -2,7 +2,7 @@
 
 import re
 
-from flask import current_app, render_template, request
+from flask import current_app, g, render_template, request
 
 from models import Task, db
 from services import (
@@ -30,6 +30,23 @@ def _eligible(task, profile):
     return desktop_paper.eligible(task, profile, task.reading_test_submission)
 
 
+def _material(test_id, n):
+    payload = current_app.extensions["practice_loaders"]["reading"](test_id)[0]
+    if not payload or payload.get("id") != test_id or payload.get("source") != "idictation_reading":
+        return {}, frozenset()
+    units = payload.get("passages") or []
+    if len(units) < n or any(str(p.get("passage")) != str(i) for i, p in enumerate(units, 1)):
+        return {}, frozenset()
+    keys = [
+        str(q.get("id") or "")
+        for group in units[n - 1].get("groups", [])
+        for q in group.get("questions", [])
+    ]
+    if not keys or not all(keys) or len(set(keys)) != len(keys):
+        return {}, frozenset()
+    return payload, frozenset(keys)
+
+
 def _assignment(task):
     profile = access.account_profile()
     if not _eligible(task, profile):
@@ -41,29 +58,18 @@ def _assignment(task):
         )
         if not receipt or not practice_feedback.reviewable(receipt.attempt.submitted_at):
             return None
-    test_id = task.reading_test_id
-    payload = current_app.extensions["practice_loaders"]["reading"](test_id)[0]
-    if not payload or payload.get("id") != test_id or payload.get("source") != "idictation_reading":
+    test_id, n = task.reading_test_id, task.reading_passage_number
+    payload, keys = _material(test_id, n)
+    if not payload and not receipt:
         return None
-    units = payload.get("passages") or []
-    n = task.reading_passage_number
-    if len(units) < n or any(str(p.get("passage")) != str(i) for i, p in enumerate(units, 1)):
-        return None
-    keys = [
-        str(q.get("id") or "")
-        for group in units[n - 1].get("groups", [])
-        for q in group.get("questions", [])
-    ]
-    if not keys or not all(keys) or len(set(keys)) != len(keys):
-        return None
-    return desktop_paper.Assignment(task, payload, frozenset(keys), receipt, "reading", test_id, n)
+    return desktop_paper.Assignment(task, payload, keys, receipt, "reading", test_id, n)
 
 
 def summary(task):
     item = _assignment(task)
     if not item:
         return {}
-    if not item.receipt:
+    if not item.payload:
         return item.summary()
     return item.summary(practice_versions.version(item.payload, "reading", item.scope))
 
@@ -83,13 +89,21 @@ def page(task_id, test_id, passage):
     item = _resolve(task_id, test_id, passage)
     if not item or request.query_string:
         return render_template("practice/desktop_closed.html", reason="reading_unavailable"), 403
+    if not item.payload:
+        return desktop_paper.closed(item)
     test = practice_materials.paper(item.payload, "reading", scope=item.scope)
+    if item.receipt and item.receipt.material_version != test["material_version"]:
+        return desktop_paper.closed(item)
     return desktop_paper.page(item, desktop_reading_template.template(), test)
 
 
 def submission(task_id, test_id, passage):
-    return desktop_paper.submission(_resolve(task_id, test_id, passage))
+    item = _resolve(task_id, test_id, passage)
+    if item and not item.payload:
+        g.desktop_material_unavailable = True
+    return desktop_paper.submission(item)
 
 
 def submit(task_id, test_id, passage):
-    return desktop_paper.submit(_resolve(task_id, test_id, passage))
+    item = _resolve(task_id, test_id, passage)
+    return desktop_paper.submit(item if item and item.payload else None)

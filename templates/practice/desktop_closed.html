@@ -19,6 +19,7 @@
     {% if reason == 'changed' %}
     <h1>成绩已保留 · 原版材料不可用</h1>
     <p>得分 {{ attempt.correct_count }} / {{ attempt.total_count }} · 回执 #{{ attempt.id }}</p>
+    <p data-receipt-check data-receipt="{{ attempt.id }}" role="status" hidden></p>
     <a href="/practice/desktop/">返回学习桌</a>
     {% elif reason == 'words_unavailable' %}
     <h1>当前无法进入词汇练习</h1>
@@ -34,5 +35,6 @@
     <a href="/practice/desktop/logout">退出账号</a>
     {% endif %}
   </main>
+  {% if reason == 'changed' %}<script src="/static/js/desktop_receipt.js"></script>{% endif %}
 </body>
 </html>

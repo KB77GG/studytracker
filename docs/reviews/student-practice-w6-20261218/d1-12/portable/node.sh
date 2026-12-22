@@ -19,7 +19,7 @@ node "$here/orders.cjs"
 "$PRACTICE_PYTHON" -IB "$here/threshold.py"
 node --test "$D112_BUILD"/test/*.test.cjs "$here/lifecycle.test.cjs" \
   tests/test_practice_desktop_*.js tests/test_simulation_audio.js \
-  tests/test_exam_guard.js tests/test_exam_reading_restore.js \
+  tests/test_exam_guard.js tests/test_exam_reading_restore.js tests/test_practice_resume.js \
   tests/test_mock_exam_review_frames.js tests/test_mock_review_paper.js \
   tests/test_practice_{library,listening,reading,review,words}_v2.js \
   tests/test_word_study_v2.js tests/test_review_{listening,pairs,reading,words}.js

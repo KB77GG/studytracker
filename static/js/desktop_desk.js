@@ -34,7 +34,7 @@
       : t.can_start ? '桌面端暂不支持' : t.availability_label || t.status_label || '暂不可用';
     // The paper is already part of most titles, so name it only when it is missing there.
     const paper = material && !name.replace(/[\s·]/g, '').includes(material.replace(/\s/g, '')) ? material : '';
-    const details = [t.draft && !done && assignment && `已答 ${t.draft.count} / ${t.draft.total}`,
+    const details = [t.draft && !done && assignment && (t.draft.unconfirmed ? '上次交卷待核对' : `已答 ${t.draft.count} / ${t.draft.total}`),
       meta(t, today, paper), mark].filter(Boolean).join(' · ');
     const tag = assignment ? 'a' : 'div';
     return `<${tag} class="practice-task task" data-task-id="${html(t.id)}" data-status="${html(t.status)}"

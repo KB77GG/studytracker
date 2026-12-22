@@ -11,10 +11,13 @@ from uuid import uuid4
 from sqlalchemy import event
 
 from tests.desktop_reading_fixture import TEST, paper
+from tests.desktop_receipt_cases import ReceiptCases
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB, _DesktopCase
 
 
-class DesktopReadingTest(_DesktopCase):
+class DesktopReadingTest(ReceiptCases, _DesktopCase):
+    kind = "reading"
+
     def setUp(self):
         super().setUp()
         from models import Task, db
@@ -137,7 +140,9 @@ class DesktopReadingTest(_DesktopCase):
         with self.readonly():
             for _ in range(2):
                 row = self.summary()[self.task]
-                self.assertEqual(row["desktop_reading"], dict(material=TEST, scope=2))
+                self.assertEqual(
+                    row["desktop_reading"], dict(material=TEST, scope=2, version=self.version)
+                )
                 page = self.read(self.client, self.path)
                 csp = page.headers["Content-Security-Policy"]
                 self.assertIn("nonce-", csp)
@@ -374,6 +379,34 @@ class DesktopReadingTest(_DesktopCase):
             changed = self.read(self.client, self.path + receipt).json
             self.assertEqual(changed["review_unavailable"], "material_changed")
             self.assertIsNone(changed["review"])
+
+    def test_changed_material_sends_only_the_receipt(self):
+        original = self.send()
+        first = json.loads(self.file.read_text())
+        revised = json.loads(self.file.read_text().replace("station 2", "REVISED ARTICLE"))
+        self.assertNotEqual(first, revised)
+        shorter = dict(first, passages=first["passages"][:1])
+        for change in (revised, shorter, dict(first, id="ielts99_test1_reading"), None):
+            if change is None:
+                self.file.unlink()
+            else:
+                self.file.write_text(json.dumps(change))
+            with self.readonly():
+                page = self.read(self.client, self.path).get_data(as_text=True)
+                self.assertIn("#" + str(original["attempt_id"]), page)
+                self.assertIn("1 / 2", page)
+                for hidden in ("REVISED ARTICLE", "passagePanel", "testData", "station", "q3"):
+                    self.assertNotIn(hidden, page)
+                self.assertIs(self.summary()[self.task]["desktop_reading"]["score_only"], True)
+                data = self.read(self.client, self.path + "/submission").json
+                self.assertEqual(data["attempt_id"], original["attempt_id"])
+                self.assertEqual(data["review_unavailable"], "material_changed")
+                self.assertIsNone(data["review"])
+                self.assertNotIn("REVISED ARTICLE", json.dumps(data))
+        # The open twin has no receipt to fall back on, so a missing paper stays closed.
+        self.reject(self.route(self.sibling))
+        self.file.write_text(json.dumps(first))
+        self.assertIn("station 2", self.read(self.client, self.path).get_data(as_text=True))
 
     def test_web_keeps_credential_requirement_and_identical_scoring(self):
         web = self.signed_in("desktop", base="http://localhost")
