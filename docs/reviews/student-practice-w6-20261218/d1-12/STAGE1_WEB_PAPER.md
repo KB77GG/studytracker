@@ -18,6 +18,16 @@
 | W4 | 交卷后改题，再看五个复盘入口 | 四个显示新题 | 五个都显示原题 |
 | W5 | 预览后撤卷，再打开 | 仍返回 200 和旧内容 | 返回 404，不计时 |
 
+## 第二轮复审补修（基线 `9eb46600`）
+
+| 问题 | 修复前 | 修复后 |
+|---|---|---|
+| 试卷副本损坏、题库又换版，首次进入阅读 | 返回 503，但已开始计时，到点收空卷 | 先确认试卷可读再计时。读不了时不计时，提示联系老师。题库仍是同一版时补回副本再开始。写作和桌面端同样处理 |
+| 旧成绩里的 NOT/NOT GIVEN 误判 | 老师或学生一打开就按现行题库重判，原始标准答案可能被改写 | 查看不再写入任何成绩。列表和明细只提示疑似题数，由老师核对 |
+| 旧作文批改核对题目 A，发布时题库变成 B | 页面可能显示 B 却带 A 的版本，发布时绑定 B | 显示、核对、保存用同一次读取的题目。发布先取得写入权再核对，题目变了就要求重新核对 |
+
+疑似误判不再自动更正，这是有意取舍：没有原卷版本，系统无法证明该改成什么。
+
 ## 现在的规则
 
 - **一场考试只有一份试卷记录。** 它和开始计时写在同一个事务里，网页和桌面共用。先取得写入权再读状态，所以并发开考只固定一次。
@@ -32,7 +42,7 @@
 ## 审阅范围
 
 - 网页部分是提交 `a8158729`，桌面共用记录是紧随其后的 `539fd757`。本分支上两者要一起用。
-- 单独审阅网页请看 [web-on-main.patch](web-on-main.patch)。它是网页部分移植到 `main@675e9426` 的完整差异，已去掉桌面专用代码，CI 也已改好。`git apply` 可直接套用。主线之后若有新提交，需重新核对。
+- 单独审阅网页请看 [web-on-main.patch](web-on-main.patch)。它是网页部分移植到 `main@675e9426`（2026-12-22 核对仍是最新主线）的完整差异，含上面的第二轮补修，已去掉桌面专用代码，CI 也已改好。`git apply` 可直接套用。主线之后若有新提交，需重新核对。
 - 新增文件：`services/mock_exam_{web,sitting,library,media,review_papers}.py`、`scripts/create_mock_exam_paper_tables.py`、`templates/exam/paper_unavailable.html`、`templates/admin/_mock_exam_paper_checks.html`。`app.py` 的三科页面和提交路由改为薄封装，净减约 150 行。
 - `exam/process.html` 与 `listening/test_practice.html` 各改一句提示文字，已在字节锁测试里逐字登记，没有改计时、请求或监考代码。
 
@@ -40,12 +50,12 @@
 
 | 命令（`D` 为本目录） | 结果 |
 |---|---|
-| `acceptance/run.sh units tests.test_mock_exam_paper_copy tests.test_mock_exam_review_versions` | 24 + 11 通过 |
+| `acceptance/run.sh units tests.test_mock_exam_paper_copy tests.test_mock_exam_review_versions` | 27 + 13 通过 |
 | `acceptance/run.sh units` 模考、复盘、监考其余各组 | 通过。`tests.test_mock_exam_review` 有 3 项需要真实题库文件，在合成导出里报缺文件，在主线检出中通过 |
 | `portable/run.sh units` | 302 项，297 通过，5 跳过 |
 | `portable/node.sh` | 224 通过 |
 | `portable/smoke.sh exam` | 退出码 0，非回环外呼 0 |
-| 套用补丁后的 `main@675e9426` | 网页、复盘、监考四组共 208 项通过 |
+| 套用补丁后的 `main@675e9426`（第二轮重跑） | 网页、复盘、监考四组共 205 项通过。其中新用例放到上一版补丁上会失败 |
 
 没有验证：真实录音、真实题库的媒体路径、生产磁盘占用、真实学生设备。
 

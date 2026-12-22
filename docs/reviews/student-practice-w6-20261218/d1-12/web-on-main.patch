@@ -12,7 +12,7 @@ index 07779b97..951aa105 100644
          run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes -v
        - name: Test recovery assistant and student journeys with isolated data
 diff --git a/api/mock_exam_admin.py b/api/mock_exam_admin.py
-index af2e092d..0930069c 100644
+index af2e092d..75facbec 100644
 --- a/api/mock_exam_admin.py
 +++ b/api/mock_exam_admin.py
 @@ -1,17 +1,23 @@
@@ -21,8 +21,8 @@ index af2e092d..0930069c 100644
  配卷和学生答题流程在 app.py 的模考路由里；这里只加教师侧的"看谁考了、逐题看错在哪"，
 -判分结果通常直接读交卷时写入的 ``*_results_json``；仅对可明确识别的旧版
 -``NOT``/``NOT GIVEN`` 误判按已保存答案幂等重算一次。
-+判分结果直接读交卷时写入的 ``*_results_json``，题目取自本场开考时固定的试卷。例外有两种：
-+没有试卷记录的旧场次里可明确识别的 ``NOT``/``NOT GIVEN`` 误判，会按已保存答案重算一次；
++判分结果直接读交卷时写入的 ``*_results_json``，题目取自本场开考时固定的试卷。
++查看只读，不改任何成绩：旧场次里疑似的 ``NOT``/``NOT GIVEN`` 误判只作提示。
 +无法证实试卷的科目先不判分，由老师核对后再判。
  """
  
@@ -68,7 +68,7 @@ index af2e092d..0930069c 100644
  @mock_exam_admin_bp.route("/<int:exam_id>/sessions")
  @login_required
  def exam_sessions(exam_id):
-@@ -54,11 +41,7 @@ def exam_sessions(exam_id):
+@@ -54,12 +41,6 @@ def exam_sessions(exam_id):
          .order_by(MockExamSession.started_at.desc())
          .all()
      )
@@ -77,20 +77,19 @@ index af2e092d..0930069c 100644
 -        sess for sess in sessions if review.repair_legacy_not_given_grade(sess, reading_payload)
 -    ]
 -    if repaired:
-+    if [sess for sess in sessions if review_papers.repair_legacy_grade(sess, _load_payload)]:
-         db.session.commit()
+-        db.session.commit()
      return render_template(
          "admin/mock_exam_sessions.html",
-@@ -76,26 +59,60 @@ def exam_session_detail(exam_id, session_id):
+         exam=exam,
+@@ -76,26 +57,57 @@ def exam_session_detail(exam_id, session_id):
      exam = MockExam.query.get_or_404(exam_id)
      sess = MockExamSession.query.filter_by(id=session_id, exam_id=exam.id).first_or_404()
  
 -    listening_payload = _load_payload("listening", exam.listening_test_id)
 -    reading_payload = _load_payload("reading", exam.reading_test_id)
 -    if review.repair_legacy_not_given_grade(sess, reading_payload):
-+    if review_papers.repair_legacy_grade(sess, _load_payload):
-         db.session.commit()
- 
+-        db.session.commit()
+-
 -    listening_index = review.build_question_index(listening_payload, "listening")
 -    reading_index = review.build_question_index(reading_payload, "reading")
 -    writing_payload = _load_payload("writing", exam.writing_test_id)
@@ -157,21 +156,22 @@ index af2e092d..0930069c 100644
 +    db.session.commit()
 +    return jsonify(ok=True, correct=grade["correct"], total=grade["total"])
 diff --git a/api/mock_exam_review.py b/api/mock_exam_review.py
-index ef897949..30d9549e 100644
+index ef897949..729dffba 100644
 --- a/api/mock_exam_review.py
 +++ b/api/mock_exam_review.py
-@@ -8,8 +8,9 @@ from sqlalchemy.orm.exc import StaleDataError
+@@ -8,8 +8,10 @@ from sqlalchemy.orm.exc import StaleDataError
  from werkzeug.exceptions import NotFound
  
  from models import MockExamReview, MockExamSession, User, db
 -from services import mock_exam_review as objective_review
 +from services import mock_exam_review_papers as review_papers
  from services import mock_exam_review_workflow as workflow
++from services import mock_exam_sitting as sitting
 +from services.mock_exam_library import load as _load_payload
  from services.web_privacy import no_store
  
  mock_exam_review_bp = Blueprint("mock_exam_review", __name__)
-@@ -36,50 +37,11 @@ def _require_json():
+@@ -36,50 +38,6 @@ def _require_json():
      return None
  
  
@@ -196,12 +196,11 @@ index ef897949..30d9549e 100644
 -        return None
 -
 -
- def _writing_tasks(mock_session: MockExamSession) -> list:
+-def _writing_tasks(mock_session: MockExamSession) -> list:
 -    payload = _load_payload("writing", mock_session.exam.writing_test_id)
-+    payload = review_papers.load(mock_session, "writing", _load_payload).content
-     return (payload or {}).get("tasks") or []
- 
- 
+-    return (payload or {}).get("tasks") or []
+-
+-
 -def _objective_units(mock_session: MockExamSession) -> tuple[list, list]:
 -    exam = mock_session.exam
 -    listening_payload = _load_payload("listening", exam.listening_test_id)
@@ -223,34 +222,61 @@ index ef897949..30d9549e 100644
  def _get_submitted_review(exam_id: int, session_id: int):
      mock_session = MockExamSession.query.filter_by(id=session_id, exam_id=exam_id).first()
      if not mock_session:
-@@ -92,7 +54,8 @@ def _get_submitted_review(exam_id: int, session_id: int):
+@@ -92,17 +50,19 @@ def _get_submitted_review(exam_id: int, session_id: int):
  
  def _editor_context(review: MockExamReview) -> dict:
      mock_session = review.session
 -    listening_units, reading_units = _objective_units(mock_session)
 +    objective = review_papers.objective(mock_session, _load_payload)
-+    prompt_version = review_papers.prompt_check(mock_session, _load_payload)
++    prompts = review_papers.prompts(mock_session, _load_payload)
      return {
          "review": review,
          "mock_session": mock_session,
-@@ -101,8 +64,9 @@ def _editor_context(review: MockExamReview) -> dict:
+         "exam": mock_session.exam,
+         "review_payload": workflow.review_payload(
              review,
-             writing_tasks=_writing_tasks(mock_session),
+-            writing_tasks=_writing_tasks(mock_session),
++            writing_tasks=prompts.tasks,
          ),
 -        "listening_units": listening_units,
 -        "reading_units": reading_units,
 +        "listening_units": objective["listening"][1],
 +        "reading_units": objective["reading"][1],
-+        "prompt_version": prompt_version,
++        "prompt_version": prompts.check,
          "score_options": workflow.score_options(),
      }
  
-@@ -144,6 +108,18 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool
+@@ -125,7 +85,18 @@ def _expected_version(data: dict):
+         return None
+ 
+ 
++def _editing(review_id: int):
++    """The review as it stands now, held until this transaction ends."""
++    found = _scope_or_forbidden(review_id)
++    if found[1] is None:
++        sitting.begin_write()
++        found = _scope_or_forbidden(review_id)
++    return found
++
++
+ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool = False):
++    """The prompts are read once: checked, published and kept is one and the same paper."""
++    prompts = review_papers.prompts(review.session, _load_payload)
+     if review.status == MockExamReview.STATUS_PUBLISHED and not publish:
+         return {"ok": False, "status": 409, "payload": {"ok": False, "error": "read_only"}}
+     expected = _expected_version(data)
+@@ -138,12 +109,23 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool
+             "payload": {
+                 "ok": False,
+                 "error": "version_conflict",
+-                "current": workflow.review_payload(review, writing_tasks=_writing_tasks(review.session)),
++                "current": workflow.review_payload(review, writing_tasks=prompts.tasks),
+             },
+         }
      fields = data.get("fields") if isinstance(data.get("fields"), dict) else data
      has_writing = bool(review.session.exam.writing_test_id)
      if publish:
-+        prompt_version = review_papers.prompt_check(review.session, _load_payload)
-+        if prompt_version and data.get("prompt_confirmed") != prompt_version:
++        if prompts.check and data.get("prompt_confirmed") != prompts.check:
 +            return {
 +                "ok": False,
 +                "status": 409,
@@ -258,24 +284,63 @@ index ef897949..30d9549e 100644
 +                    "ok": False,
 +                    "error": "prompt_unverified",
 +                    "message": "请先核对学生考试时的写作题目，再发布。",
-+                    "prompt_version": prompt_version,
++                    "prompt_version": prompts.check,
 +                },
 +            }
          result = workflow.publish_review(
              review,
              fields,
-@@ -159,6 +135,9 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool
+@@ -159,6 +141,9 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool
          )
      if not result["ok"]:
          return {"ok": False, "status": 422, "payload": {"ok": False, "errors": result["errors"]}}
-+    if publish and prompt_version:
++    if publish and prompts.check:
 +        who = {"name": review.reviewer_name, "by": review.last_saved_by}
-+        review_papers.confirm_prompts(review.session, who, _load_payload)
++        review_papers.confirm_prompts(review.session, who, prompts)
      review.version += 1
      try:
          db.session.commit()
+@@ -171,10 +156,7 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool
+             "payload": {
+                 "ok": False,
+                 "error": "version_conflict",
+-                "current": workflow.review_payload(
+-                    current or review,
+-                    writing_tasks=_writing_tasks((current or review).session),
+-                ),
++                "current": workflow.review_payload(current or review, writing_tasks=prompts.tasks),
+             },
+         }
+     return {
+@@ -182,7 +164,7 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool
+         "status": 200,
+         "payload": {
+             "ok": True,
+-            "review": workflow.review_payload(review, writing_tasks=_writing_tasks(review.session)),
++            "review": workflow.review_payload(review, writing_tasks=prompts.tasks),
+         },
+     }
+ 
+@@ -293,7 +275,7 @@ def editor(review_id: int):
+ 
+ @mock_exam_review_bp.post("/mock-review/<int:review_id>/save")
+ def save_review(review_id: int):
+-    review, error_response, error_status = _scope_or_forbidden(review_id)
++    review, error_response, error_status = _editing(review_id)
+     if error_response is not None:
+         return error_response, error_status
+     data = request.get_json(silent=True) or {}
+@@ -306,7 +288,7 @@ def save_review(review_id: int):
+ 
+ @mock_exam_review_bp.post("/mock-review/<int:review_id>/publish")
+ def publish_review(review_id: int):
+-    review, error_response, error_status = _scope_or_forbidden(review_id)
++    review, error_response, error_status = _editing(review_id)
+     if error_response is not None:
+         return error_response, error_status
+     if review.status == MockExamReview.STATUS_PUBLISHED:
 diff --git a/api/mock_exam_student.py b/api/mock_exam_student.py
-index 6dbb0246..ab7e7522 100644
+index 6dbb0246..fb95850b 100644
 --- a/api/mock_exam_student.py
 +++ b/api/mock_exam_student.py
 @@ -12,9 +12,12 @@ from flask import Blueprint, abort, jsonify, redirect, render_template, request,
@@ -435,7 +500,7 @@ index 6dbb0246..ab7e7522 100644
  
  
  @mock_exam_student_bp.get(
-@@ -206,30 +163,8 @@ def _private_review_headers(response):
+@@ -206,46 +163,18 @@ def _private_review_headers(response):
      return no_store(response)
  
  
@@ -466,16 +531,14 @@ index 6dbb0246..ab7e7522 100644
      review_row = None
      if mock_session.status == MockExamSession.STATUS_SUBMITTED:
          review_row = mock_session.review
-@@ -237,15 +172,13 @@ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dic
+-        review_created = False
          if review_row is None:
              review_row = review_workflow.ensure_review_draft(mock_session)
-             review_created = review_row is not None
+-            review_created = review_row is not None
 -        review_workflow_changed = review.repair_legacy_not_given_grade(
 -            mock_session, reading_payload
 -        )
 -        if review_created or review_workflow_changed:
-+        repaired = review_papers.repair_legacy_grade(mock_session, _load_payload)
-+        if review_created or repaired:
              db.session.commit()
  
 -    listening_index = review.build_question_index(listening_payload, "listening")
@@ -487,7 +550,7 @@ index 6dbb0246..ab7e7522 100644
      teacher_review = (
          review_workflow.review_payload(review_row, writing_tasks=writing_tasks)
          if review_row and review_row.status == MockExamReview.STATUS_PUBLISHED
-@@ -255,34 +188,39 @@ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dic
+@@ -255,34 +184,39 @@ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dic
          "exam": exam,
          "session": mock_session,
          "summary": review.summarize_session(mock_session),
@@ -547,7 +610,7 @@ index 6dbb0246..ab7e7522 100644
  def render_student_review_page(
      exam: MockExam,
      mock_session: MockExamSession,
-@@ -358,7 +296,7 @@ def session_review_paper(exam_id: int, token: str, section: str):
+@@ -358,7 +292,7 @@ def session_review_paper(exam_id: int, token: str, section: str):
          )
      if not getattr(mock_session, f"{section}_submitted_at", None):
          abort(404)
@@ -1313,10 +1376,10 @@ index 00000000..6ad56c71
 +    return replaced, missing
 diff --git a/services/mock_exam_paper_copy.py b/services/mock_exam_paper_copy.py
 new file mode 100644
-index 00000000..5caf94ac
+index 00000000..966c7fe1
 --- /dev/null
 +++ b/services/mock_exam_paper_copy.py
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,182 @@
 +"""The papers a mock sitting started with, for the web and the desktop alike.
 +
 +One database row per sitting names the revision of each section. It is written in the same
@@ -1411,6 +1474,15 @@ index 00000000..5caf94ac
 +    return paper if isinstance(paper, dict) and digest(paper) == version else None
 +
 +
++def keep(section, paper):
++    """The revision of this paper, stored whole. A missing or damaged copy is written again."""
++    version = digest(paper)
++    if read(version) is None:
++        content = json.dumps(paper, ensure_ascii=False)
++        db.session.merge(MockExamPaperCopy(version=version, section=section, content=content))
++    return version
++
++
 +def configured(exam):
 +    return [k for k in SECTIONS if getattr(exam, f"{k}_test_id")]
 +
@@ -1438,11 +1510,7 @@ index 00000000..5caf94ac
 +    for section, paper in papers.items():
 +        if getattr(record, f"{section}_version"):
 +            raise Unavailable("paper_already_fixed")
-+        version = digest(paper)
-+        if read(version) is None:
-+            content = json.dumps(paper, ensure_ascii=False)
-+            db.session.merge(MockExamPaperCopy(version=version, section=section, content=content))
-+        setattr(record, f"{section}_version", version)
++        setattr(record, f"{section}_version", keep(section, paper))
 +    known = json.loads(record.media_json or "{}")
 +    record.media_json = json.dumps({**known, **media.fingerprint(papers.values())})
 +    db.session.flush()
@@ -1463,6 +1531,14 @@ index 00000000..5caf94ac
 +    if not version:
 +        return Paper(paper, False)
 +    return Paper(paper, True) if paper and digest(paper) == version else Paper(None, False)
++
++
++def secure(row, section, library):
++    """Before the clock of a fixed section starts: its paper can be shown, now and later on."""
++    paper = load(row, section, library)
++    if not paper.proven:
++        raise Unavailable("paper_damaged")
++    keep(section, paper.content)
 +
 +
 +def marking(row, section, library):
@@ -1487,41 +1563,71 @@ index 00000000..5caf94ac
 +    record = binding(row)
 +    return bool(record and section in json.loads(record.confirmed_json or "{}"))
 diff --git a/services/mock_exam_review.py b/services/mock_exam_review.py
-index 2808b348..c8dafd56 100644
+index 2808b348..d4828463 100644
 --- a/services/mock_exam_review.py
 +++ b/services/mock_exam_review.py
-@@ -285,6 +285,21 @@ def has_legacy_not_given_misgrade(results: list) -> bool:
-     return False
+@@ -1,8 +1,7 @@
+ """模考复盘（教师后台）的纯逻辑 helper（不依赖 Flask 请求上下文）。
+ 
+-交卷时已经把逐题判分结果写进 ``MockExamSession.*_results_json``。正常复盘只还原这份快照；
+-另提供一个窄范围检测器，供路由幂等修复旧版 ``NOT``/``NOT GIVEN`` 控件值造成的历史误判。
+-除此之外不重新判分。
++交卷时已经把逐题判分结果写进 ``MockExamSession.*_results_json``。复盘只还原这份快照，
++不重新判分。旧版 ``NOT``/``NOT GIVEN`` 控件值造成的历史误判只数出题数，提示老师核对。
+ """
+ 
+ from __future__ import annotations
+@@ -15,7 +14,6 @@ from datetime import datetime, timezone
+ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+ from zoneinfo import ZoneInfo
+ 
+-from services.ielts_practice_scoring import grade_reading_test_answers
+ from services.question_type_review import reading_evidence
+ 
+ UTC = timezone.utc  # noqa: UP017 - Python 3.10-compatible replacement.
+@@ -268,8 +266,9 @@ def build_writing_review_tasks(payload: dict | None) -> list[dict]:
+     return tasks
  
  
-+def _changes_only_not_given(saved: list, regraded: list) -> bool:
-+    """除 NOT/NOT GIVEN 误判的题外，题号和得分都要与已保存结果一致。"""
-+    if len(saved) != len(regraded):
-+        return False
-+    return all(
-+        isinstance(old, dict)
-+        and [str(i) for i in old.get("ids") or []] == [str(i) for i in new.get("ids") or []]
-+        and (
-+            has_legacy_not_given_misgrade([old])
-+            or int(old.get("awarded") or 0) == int(new.get("awarded") or 0)
-+        )
-+        for old, new in zip(saved, regraded, strict=True)
-+    )
-+
-+
- def repair_legacy_not_given_grade(session, reading_payload: dict | None) -> bool:
-     """按保存答案幂等修复旧版 ``NOT``/``NOT GIVEN`` 误判。"""
-     saved_results = parse_json_list(session.reading_results_json)
-@@ -294,6 +309,8 @@ def repair_legacy_not_given_grade(session, reading_payload: dict | None) -> bool
-     if not answers:
-         return False
-     grade = grade_reading_test_answers(reading_payload, answers)
-+    if not _changes_only_not_given(saved_results, grade["results"]):
-+        return False  # 现行试卷已经不是当时那份，不能拿来重判
-     session.reading_correct = grade["correct"]
-     session.reading_total = grade["total"]
-     session.reading_accuracy = grade["accuracy"]
-@@ -693,6 +710,7 @@ def _section_summary(
+-def has_legacy_not_given_misgrade(results: list) -> bool:
+-    """识别题库 key=NOT/text=GIVEN 造成的历史误判，不触碰其他历史成绩。"""
++def legacy_not_given_misgrades(results: list) -> int:
++    """旧系统把 key=NOT / text=GIVEN 的选项判错的题数。只供提示，不据此改成绩。"""
++    count = 0
+     for result in results:
+         if not isinstance(result, dict):
+             continue
+@@ -280,27 +279,8 @@ def has_legacy_not_given_misgrade(results: list) -> bool:
+             marks = int(result.get("marks") or 1)
+         except (TypeError, ValueError):
+             continue
+-        if answer in {"NG", "NOTGIVEN"} and value == "NOT" and awarded < marks:
+-            return True
+-    return False
+-
+-
+-def repair_legacy_not_given_grade(session, reading_payload: dict | None) -> bool:
+-    """按保存答案幂等修复旧版 ``NOT``/``NOT GIVEN`` 误判。"""
+-    saved_results = parse_json_list(session.reading_results_json)
+-    if not reading_payload or not has_legacy_not_given_misgrade(saved_results):
+-        return False
+-    answers = parse_json_dict(session.reading_answers_json)
+-    if not answers:
+-        return False
+-    grade = grade_reading_test_answers(reading_payload, answers)
+-    session.reading_correct = grade["correct"]
+-    session.reading_total = grade["total"]
+-    session.reading_accuracy = grade["accuracy"]
+-    session.reading_ielts_score = grade["ielts_score"]
+-    session.reading_results_json = json.dumps(grade["results"], ensure_ascii=False)
+-    session.reading_wrong_numbers_json = json.dumps(grade["wrong_numbers"], ensure_ascii=False)
+-    return True
++        count += answer in {"NG", "NOTGIVEN"} and value == "NOT" and awarded < marks
++    return count
+ 
+ 
+ def local_time_text(value: datetime | None, fmt: str = "%Y-%m-%d %H:%M") -> str:
+@@ -693,6 +673,7 @@ def _section_summary(
  ):
      return {
          "submitted": bool(submitted_at),
@@ -1529,12 +1635,26 @@ index 2808b348..c8dafd56 100644
          "submitted_at_text": local_time_text(submitted_at),
          "correct": correct,
          "total": total,
+@@ -740,7 +721,12 @@ def summarize_session(sess) -> dict:
+         "started_at_text": local_time_text(sess.started_at),
+         "finished_at_text": local_time_text(sess.finished_at),
+         "listening": listening,
+-        "reading": reading,
++        "reading": {
++            **reading,
++            "legacy_misgrades": legacy_not_given_misgrades(
++                parse_json_list(getattr(sess, "reading_results_json", None))
++            ),
++        },
+         "writing": {
+             "submitted": bool(sess.writing_submitted_at),
+             "submitted_at_text": local_time_text(sess.writing_submitted_at),
 diff --git a/services/mock_exam_review_papers.py b/services/mock_exam_review_papers.py
 new file mode 100644
-index 00000000..8ca18871
+index 00000000..81020c26
 --- /dev/null
 +++ b/services/mock_exam_review_papers.py
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,128 @@
 +"""The paper behind a sitting's review, editor, marking and export.
 +
 +A sitting with a record shows that revision. Older sittings have none: the library paper is then
@@ -1600,15 +1720,6 @@ index 00000000..8ca18871
 +    return ReviewPaper(None, "changed")
 +
 +
-+def repair_legacy_grade(row, library):
-+    """The one historical correction, for sittings which were marked before papers were recorded."""
-+    saved = review.parse_json_list(row.reading_results_json)
-+    if papers.versions(row).get("reading") or not review.has_legacy_not_given_misgrade(saved):
-+        return False
-+    paper = library("reading", row.exam.reading_test_id)
-+    return review.repair_legacy_not_given_grade(row, paper)
-+
-+
 +def objective(row, library):
 +    """{section: (paper, units)} for the two marked sections."""
 +    result = {}
@@ -1648,17 +1759,30 @@ index 00000000..8ca18871
 +    return grade
 +
 +
-+def prompt_check(row, library):
-+    """The version a teacher must confirm before publishing, or None when the prompts are proven."""
-+    if not row.exam.writing_test_id or papers.confirmed(row, "writing"):
-+        return None
-+    if load(row, "writing", library).state == "recorded":
-+        return None
-+    return candidate(row, "writing", library)[1] or "missing"
++class Prompts(NamedTuple):
++    """The writing paper, read once: what is shown, checked and kept is this very object."""
++
++    content: dict | None
++    check: str | None  # the version a teacher must confirm before publishing, or "missing"
++
++    @property
++    def tasks(self):
++        return (self.content or {}).get("tasks") or []
 +
 +
-+def confirm_prompts(row, who, library):
-+    papers.confirm(row, "writing", candidate(row, "writing", library)[0], who)
++def prompts(row, library):
++    paper = load(row, "writing", library)
++    if (
++        not row.exam.writing_test_id
++        or paper.state == "recorded"
++        or papers.confirmed(row, "writing")
++    ):
++        return Prompts(paper.content, None)
++    return Prompts(paper.content, papers.digest(paper.content) if paper.content else "missing")
++
++
++def confirm_prompts(row, who, found):
++    papers.confirm(row, "writing", found.content, who)
 diff --git a/services/mock_exam_runtime.py b/services/mock_exam_runtime.py
 index c523bf5d..59dd393a 100644
 --- a/services/mock_exam_runtime.py
@@ -1731,10 +1855,10 @@ index 00000000..ae2b6f09
 +    return db.session.get(MockExamSession, row_id, with_for_update=True)
 diff --git a/services/mock_exam_web.py b/services/mock_exam_web.py
 new file mode 100644
-index 00000000..82222294
+index 00000000..34a91783
 --- /dev/null
 +++ b/services/mock_exam_web.py
-@@ -0,0 +1,227 @@
+@@ -0,0 +1,229 @@
 +"""Opening, starting and handing in the sections of a web mock exam.
 +
 +Routes check who is asking and turn the outcome into a response. Every change of a sitting is
@@ -1761,6 +1885,7 @@ index 00000000..82222294
 +    "paper_changed": (409, "试卷刚刚更新，还没有开始计时。请刷新页面，看到新试卷后再开始。"),
 +    "page_outdated": (409, "本场已经在别处开始，这个页面的试卷已过期。请刷新页面继续作答。"),
 +    "paper_not_kept": (503, "本场试卷暂时无法保存，还没有开始计时。请稍后重试。"),
++    "paper_damaged": (503, "本场试卷暂时无法读取，这一科还没有开始计时。请联系老师。"),
 +    "paper_unreadable": (
 +        503,
 +        "本场试卷暂时无法读取。已保存的答案和截止时间不变，请联系老师。",
@@ -1833,6 +1958,7 @@ index 00000000..82222294
 +        if not getattr(row, f"{section}_started_at"):
 +            if section not in papers.versions(row):
 +                papers.bind(row, papers.current(row.exam, library, [section]), now)
++            papers.secure(row, section, library)
 +            if section == "writing":
 +                row.writing_started_at = now
 +                row.writing_deadline_at = now + timedelta(minutes=row.exam.writing_minutes)
@@ -1964,10 +2090,16 @@ index 00000000..82222294
 +    return {"result": counts, "auto_submitted": late}
 diff --git a/templates/admin/_mock_exam_paper_checks.html b/templates/admin/_mock_exam_paper_checks.html
 new file mode 100644
-index 00000000..64a9402e
+index 00000000..cb517cd3
 --- /dev/null
 +++ b/templates/admin/_mock_exam_paper_checks.html
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,60 @@
++{% if summary.reading.legacy_misgrades %}
++<div class="card" role="note">
++  <strong>阅读有 {{ summary.reading.legacy_misgrades }} 题疑似 NOT GIVEN 旧误判。</strong>
++  <p>学生的作答存成了 NOT，标准答案是 NOT GIVEN，旧系统按错题计分。本场没有可证实的试卷版本，成绩没有自动改动，请老师核对。</p>
++</div>
++{% endif %}
 +{% if media_replaced or media_missing %}
 +<div class="card" role="note">
 +  <strong>本场的媒体文件和开考时不一致，或已经缺失。</strong>
@@ -2112,7 +2244,7 @@ index d4f70c62..b7177f2f 100644
  </div>
  
 diff --git a/templates/admin/mock_exam_sessions.html b/templates/admin/mock_exam_sessions.html
-index 46049a06..88f357bb 100644
+index 46049a06..a5c80ace 100644
 --- a/templates/admin/mock_exam_sessions.html
 +++ b/templates/admin/mock_exam_sessions.html
 @@ -45,7 +45,9 @@
@@ -2126,7 +2258,7 @@ index 46049a06..88f357bb 100644
                {{ row.listening.correct }}/{{ row.listening.total }}
                （{{ '%.1f'|format(row.listening.accuracy or 0) }}%）
                {% if row.listening.band is not none %}<br><small>Band {{ row.listening.band }}</small>{% endif %}
-@@ -53,7 +55,9 @@
+@@ -53,10 +55,13 @@
              {% else %}<span style="color:#999;">—</span>{% endif %}
            </td>
            <td>
@@ -2137,6 +2269,10 @@ index 46049a06..88f357bb 100644
                {{ row.reading.correct }}/{{ row.reading.total }}
                （{{ '%.1f'|format(row.reading.accuracy or 0) }}%）
                {% if row.reading.band is not none %}<br><small>Band {{ row.reading.band }}</small>{% endif %}
++              {% if row.reading.legacy_misgrades %}<br><small>{{ row.reading.legacy_misgrades }} 题疑似 NOT GIVEN 旧误判</small>{% endif %}
+               {% if row.reading.auto_submitted %}<br><small style="color:#c0392b;">到时自动交</small>{% endif %}
+             {% else %}<span style="color:#999;">—</span>{% endif %}
+           </td>
 diff --git a/templates/exam/_review_assets.html b/templates/exam/_review_assets.html
 index b2f67c25..198274ad 100644
 --- a/templates/exam/_review_assets.html
@@ -2511,10 +2647,10 @@ index dbf92f65..7bd164f1 100644
                  note = "老师布置 · 7 天有效 · 12月20日 03:00 截止"
 diff --git a/tests/test_mock_exam_paper_copy.py b/tests/test_mock_exam_paper_copy.py
 new file mode 100644
-index 00000000..491dd6a0
+index 00000000..24821221
 --- /dev/null
 +++ b/tests/test_mock_exam_paper_copy.py
-@@ -0,0 +1,459 @@
+@@ -0,0 +1,503 @@
 +"""Editing the library around a web mock exam: real routes and loaders, synthetic papers."""
 +
 +import json
@@ -2711,6 +2847,50 @@ index 00000000..491dd6a0
 +        self.assertEqual(self.submit("reading", 409)["code"], "section_not_active")
 +        self.submit("listening")
 +        self.assertTrue(self.submit("listening")["already_submitted"])
++
++
++class UnreadablePaperTest(WebPaperTest):
++    """A section starts with a paper which can be shown, or its clock does not run."""
++
++    def before(self, section):
++        self.begin("listening")
++        self.submit("listening")
++        if section == "writing":
++            self.page("reading")
++            self.submit("reading")
++
++    def test_clock_waits_for_a_readable_paper(self):
++        for section in ("reading", "writing"):
++            with self.subTest(section):
++                self.fresh_sitting()
++                self.before(section)
++                self.damage_copy(section)
++                self.edit(section)
++                for _ in range(2):
++                    self.assertIn("还没有开始计时", self.page(section, 503))
++                    self.assertEqual(self.clock(section), (None, None))
++                self.s.client.get(self.s.process_url)
++                with self.s.app.app_context():
++                    self.assertIsNone(getattr(self.row(), section + "_submitted_at"))
++                self.restore(section)
++                self.assertIn("quiet room", self.page(section))
++                self.assertIsNotNone(self.clock(section)[0])
++
++    def test_copy_is_whole_again_once_the_section_starts(self):
++        self.before("reading")
++        self.damage_copy("reading")
++        self.assertIn(STEM, self.page("reading"))  # the library still has this revision
++        self.edit("reading")
++        self.assertIn(STEM, self.page("reading"))
++        self.submit("reading")
++        self.assertEqual(self.score("reading"), (1, 1))
++
++    def test_failed_start_of_reading_keeps_no_clock(self):
++        self.before("reading")
++        with patch.object(db.session, "commit", side_effect=OperationalError("", {}, Exception())):
++            self.page("reading", 503)
++        self.assertEqual(self.clock("reading"), (None, None))
++        self.page("reading")
 +
 +
 +class UnprovenPaperTest(WebPaperTest):
@@ -2974,12 +3154,92 @@ index 00000000..491dd6a0
 +
 +if __name__ == "__main__":
 +    unittest.main()
+diff --git a/tests/test_mock_exam_review.py b/tests/test_mock_exam_review.py
+index 41d6df7b..7dee62a5 100644
+--- a/tests/test_mock_exam_review.py
++++ b/tests/test_mock_exam_review.py
+@@ -339,22 +339,19 @@ class ReviewUnitsTest(unittest.TestCase):
+         self.assertEqual(review.parse_json_dict("[]"), {})
+         self.assertEqual(review.parse_json_dict("{not json"), {})
+ 
+-    def test_only_legacy_split_not_given_misgrade_is_detected(self):
+-        self.assertTrue(
+-            review.has_legacy_not_given_misgrade(
+-                [{"answer": "NG", "value": "NOT", "marks": 1, "awarded": 0}]
+-            )
+-        )
+-        self.assertFalse(
+-            review.has_legacy_not_given_misgrade(
+-                [{"answer": "NG", "value": "NOT", "marks": 1, "awarded": 1}]
+-            )
+-        )
+-        self.assertFalse(
+-            review.has_legacy_not_given_misgrade(
+-                [{"answer": "N", "value": "YES", "marks": 1, "awarded": 0}]
+-            )
+-        )
++    def test_only_legacy_split_not_given_misgrades_are_counted(self):
++        def result(answer, value, awarded):
++            return {"answer": answer, "value": value, "marks": 1, "awarded": awarded}
++
++        found = [
++            result("NG", "NOT", 0),
++            result("NOT GIVEN", "not", 0),
++            result("NG", "NOT", 1),
++            result("N", "YES", 0),
++            result("NG", "NO", 0),
++            "damaged",
++        ]
++        self.assertEqual(review.legacy_not_given_misgrades(found), 2)
+ 
+ 
+ class SummaryTest(unittest.TestCase):
+@@ -418,39 +415,5 @@ class SummaryTest(unittest.TestCase):
+         self.assertEqual(summary["writing"]["task1_words"], 0)
+ 
+ 
+-class LegacyReadingRepairTest(unittest.TestCase):
+-    def test_split_not_given_misgrade_is_regraded_from_saved_answers(self):
+-        payload = {
+-            "passages": [
+-                {
+-                    "groups": [
+-                        {
+-                            "desc": "Write TRUE, FALSE or NOT GIVEN.",
+-                            "questions": [{"id": 10, "number": 10, "answer": "NG"}],
+-                        }
+-                    ]
+-                }
+-            ]
+-        }
+-        sess = SimpleNamespace(
+-            reading_answers_json='{"10": "NOT"}',
+-            reading_results_json=(
+-                '[{"ids":["10"],"numbers":[10],"q":"10","answer":"NG",'
+-                '"value":"NOT","marks":1,"awarded":0}]'
+-            ),
+-            reading_correct=0,
+-            reading_total=1,
+-            reading_accuracy=0.0,
+-            reading_ielts_score=None,
+-            reading_wrong_numbers_json="[10]",
+-        )
+-
+-        self.assertTrue(review.repair_legacy_not_given_grade(sess, payload))
+-        self.assertEqual(sess.reading_correct, 1)
+-        self.assertEqual(sess.reading_accuracy, 100.0)
+-        self.assertEqual(sess.reading_wrong_numbers_json, "[]")
+-        self.assertFalse(review.repair_legacy_not_given_grade(sess, payload))
+-
+-
+ if __name__ == "__main__":
+     unittest.main()
 diff --git a/tests/test_mock_exam_review_versions.py b/tests/test_mock_exam_review_versions.py
 new file mode 100644
-index 00000000..3fd596a6
+index 00000000..59333779
 --- /dev/null
 +++ b/tests/test_mock_exam_review_versions.py
-@@ -0,0 +1,280 @@
+@@ -0,0 +1,349 @@
 +"""Reviews of web mock exams after the library was edited: real pages, synthetic papers."""
 +
 +import json
@@ -2992,7 +3252,9 @@ index 00000000..3fd596a6
 +
 +from models import MockExamBinding, MockExamPaperCopy, MockExamReview, db
 +from scripts.create_mock_exam_paper_tables import create_tables, report
++from services import mock_exam_library as library
 +from services import mock_exam_media as media
++from services import mock_exam_paper_copy as papers
 +from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
 +
 +PROMPT = "Write about learning in a quiet room."
@@ -3034,6 +3296,9 @@ index 00000000..3fd596a6
 +
 +    def publish(self, status=200, **data):
 +        self.read(self.detail + "/review/open", self.teacher)
++        return self.send(status, **data)
++
++    def send(self, status, **data):
 +        fields = {"reviewer_name": "Synthetic teacher", "overall_feedback": "Good."}
 +        fields |= {f"task1_{k}": "6" for k in ("ta", "cc", "lr", "gra")}
 +        fields |= {f"task2_{k}": "6" for k in ("tr", "cc", "lr", "gra")}
@@ -3142,28 +3407,92 @@ index 00000000..3fd596a6
 +        self.edit("writing", "EDITED AGAIN")  # the confirmed prompts are kept from now on
 +        self.assertNotIn("EDITED AGAIN", self.read(self.s.process_url + "/review"))
 +
-+    def test_older_results_are_only_corrected_with_the_same_paper(self):
++    def test_confirmed_prompts_are_the_published_ones(self):
++        """The library changes between the check and the save, or while the page is built."""
++
++        def task(prompt):
++            return {"id": "synthetic-writing", "title": "", "tasks": [{"prompt": prompt}] * 2}
++
++        def changing():
++            """The paper changes after the check, which used to read it twice."""
++            found = iter([task("PROMPT A")] * 2)
++
++            def load(section, test_id):
++                if section != "writing":
++                    return library.load(section, test_id)
++                return next(found, None) or task("PROMPT B")
++
++            return patch("api.mock_exam_review._load_payload", load)
++
++        with changing():
++            editor = self.read(self.detail + "/review/open", self.teacher)
++        version = editor.split('id="promptConfirmed" value="')[1].split('"')[0]
++        shown = [prompt for prompt in ("PROMPT A", "PROMPT B") if prompt in editor]
++        self.assertEqual([papers.digest(task(prompt)) for prompt in shown], [version])
++
++        confirmed = papers.digest(task("PROMPT A"))
++        with changing():
++            self.send(200, prompt_confirmed=confirmed)
++        with self.s.app.app_context():
++            self.assertEqual(papers.versions(self.row()), {"writing": confirmed})
++            self.assertEqual(papers.read(confirmed), task("PROMPT A"))
++        self.assertIn("PROMPT A", self.read(self.s.process_url + "/review"))
++
++    def test_prompts_which_appear_later_are_not_bound(self):
++        """Confirmed without a paper: whatever the library then finds was not looked at."""
++        self.s.paper("writing").unlink()
++        self.read(self.detail + "/review/open", self.teacher)
++        answers = iter([None, None])
++        with patch(
++            "api.mock_exam_review._load_payload",
++            lambda section, _id: next(answers, {"id": "late", "tasks": [{"prompt": "LATE"}]}),
++        ):
++            self.send(200, prompt_confirmed="missing")
++        with self.s.app.app_context():
++            self.assertEqual(papers.versions(self.row()), {})
++            self.assertTrue(papers.confirmed(self.row(), "writing"))
++
++    def test_reading_a_result_never_changes_it(self):
++        """An answer NOT used to be marked wrong against NOT GIVEN. Nobody is regraded by looking."""
 +        paper = json.loads(self.s.paper("reading").read_text())
-+        question = paper["passages"][0]["groups"][0]["questions"][0]
-+        question["answer"] = "NOT GIVEN"
++        questions = paper["passages"][0]["groups"][0]["questions"]
++        questions[0]["answer"] = "NOT GIVEN"
++        questions.append({**questions[0], "id": "2", "number": 2, "answer": "REVISED ANSWER"})
 +        self.s.paper("reading").write_text(json.dumps(paper))
 +
 +        def misgraded(row):
-+            result = json.loads(row.reading_results_json)[0]
-+            result.update(answer="NOT GIVEN", value="NOT", awarded=0)
-+            row.reading_answers_json = json.dumps({"1": "NOT"})
-+            row.reading_results_json = json.dumps([result])
-+            row.reading_correct = 0
++            first = json.loads(row.reading_results_json)[0]
++            first.update(answer="NOT GIVEN", value="NOT", awarded=0, correct=False)
++            second = {**first, "ids": ["2"], "numbers": [2], "q": "2"}
++            second.update(answer="ORIGINAL ANSWER", value="wrong")
++            row.reading_answers_json = json.dumps({"1": "NOT", "2": "wrong"})
++            row.reading_results_json = json.dumps([first, second])
++            row.reading_wrong_numbers_json = "[1, 2]"
++            row.reading_correct, row.reading_total = 0, 2
++
++        def stored():
++            with self.s.app.app_context():
++                row = self.row()
++                return {c.name: getattr(row, c.name) for c in row.__table__.columns}
 +
 +        self.change(misgraded)
-+        self.read(self.detail, self.teacher)
-+        self.assertEqual(self.score("reading"), (1, 1))
-+        self.change(misgraded)
-+        question["id"] = "2"
-+        self.s.paper("reading").write_text(json.dumps(paper))
-+        self.read(self.detail, self.teacher)
-+        self.read(self.s.process_url + "/review")
-+        self.assertEqual(self.score("reading"), (0, 1))
++        before = stored()
++        sessions = f"/admin/mock-exams/{self.s.exam_id}/sessions"
++        pages = {**self.views_of_results(), "list": self.read(sessions, self.teacher)}
++        self.assertEqual(stored(), before)
++        self.assertIn("ORIGINAL ANSWER", pages["admin"])
++        for page in pages.values():
++            self.assertNotIn("REVISED ANSWER", page)
++        for name in ("admin", "list"):
++            self.assertIn("NOT GIVEN 旧误判", pages[name])
++        self.assertNotIn("NOT GIVEN 旧误判", pages["review"])
++
++    def views_of_results(self):
++        return {
++            "review": self.read(self.s.process_url + "/review"),
++            "result": self.read(self.s.process_url + "/result"),
++            "admin": self.read(self.detail, self.teacher),
++        }
 +
 +
 +class WaitingReviewTest(ReviewTest):
