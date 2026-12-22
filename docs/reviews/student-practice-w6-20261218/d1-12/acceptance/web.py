@@ -1,7 +1,7 @@
 """One student of a web mock exam gets another paper, in real Chromium windows.
 
 Usage: NODE_PATH=... D112_CHROMIUM=/abs/chromium D112_OUT=/abs/dir run.sh web [PART]
-PART: replacement, saving or duplicates. Without it all of them run one after the other.
+PART: replacement, saving, duplicates or clock. Without it all of them run one after the other.
 Synthetic people, papers and sound on a random loopback port. Everything else is refused.
 """
 
@@ -61,7 +61,7 @@ def serve(port):
         for kind in ("listening", "reading", "writing")
     }
     with app.app_context():
-        for name in ("Neighbour", "Offline", "Account", "Writer", "Twice"):
+        for name in ("Neighbour", "Offline", "Account", "Writer", "Twice", "Early", "Late"):
             db.session.add(StudentProfile(full_name="Synthetic " + name))
         user = User(username="synthetic-account", role="student", password_hash="unused")
         db.session.add(user)

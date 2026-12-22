@@ -1,8 +1,9 @@
 import json
 import os
+import re
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 from flask import Flask
@@ -137,7 +138,7 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
             flask_session["_user_id"] = str(self.student_id)
             flask_session["_fresh"] = True
 
-    def _create_reading_task(self):
+    def _create_reading_task(self, pace="training"):
         self._login_staff()
         selection = {
             "student_names": ["测试学生"],
@@ -145,7 +146,7 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
             "standard_type": "judgment",
             "scope": "all",
             "count": 1,
-            "pace": "training",
+            "pace": pace,
             "planned_minutes": 12,
             "due_date": "2026-08-29",
         }
@@ -156,7 +157,7 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
         return response.get_json()["tasks"][0]
 
-    def _create_listening_task(self):
+    def _create_listening_task(self, pace="training"):
         self._login_staff()
         selection = {
             "student_names": ["测试学生"],
@@ -164,7 +165,7 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
             "standard_type": "completion",
             "scope": "ielts10_test1",
             "count": 1,
-            "pace": "training",
+            "pace": pace,
             "planned_minutes": 12,
             "due_date": "2026-08-29",
         }
@@ -397,6 +398,38 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
         self.assertIn('"analysis":', body)
         self.assertIn('"central_sentences":', body)
         self.assertIn('"read_only": true', body)
+
+    def test_exam_pace_has_a_receipt_and_the_time_of_the_server(self):
+        """It uses the pages of the mock exams, which hand in again and count down by these."""
+        for create, answers in (
+            (self._create_reading_task, {"9000000001": "TRUE"}),
+            (self._create_listening_task, {}),
+        ):
+            with self.subTest(create.__name__):
+                task_id = create("exam")["id"]
+                with self.app.app_context():
+                    task = db.session.get(Task, task_id)
+                    token = task.reading_access_token or task.listening_access_token
+                page = self.client.get(f"/practice/question-types/task/{task_id}?token={token}")
+                self.assertEqual(page.status_code, 200)
+                body = page.get_data(as_text=True)
+                clock = json.loads(re.search(r"MockExamClock\.create\((.+?)\)\.now;", body)[1])
+                shown = datetime.fromisoformat(clock["now"].removesuffix("Z"))
+                self.assertLess(abs(datetime.utcnow() - shown), timedelta(seconds=5))
+
+                def receipt(url=clock["url"], status=200):
+                    reply = self.client.get(url)
+                    self.assertEqual(reply.status_code, status)
+                    return reply.get_json()
+
+                self.assertIs(receipt()["submitted"], False)
+                self.assertEqual(receipt()["now"][:14], datetime.utcnow().isoformat()[:14])
+                api = f"/api/question-type-practice/task/{task_id}"
+                sent = self.client.post(f"{api}/submit?token={token}", json={"answers": answers})
+                self.assertEqual(sent.status_code, 200)
+                self.assertIs(receipt()["submitted"], True)
+                self.assertEqual(receipt()["next_url"], sent.get_json()["next_url"])
+                receipt(f"{api}/receipt?token=wrong", 404)
 
     def test_wrong_token_cannot_read_or_submit(self):
         row = self._create_reading_task()

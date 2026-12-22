@@ -8703,6 +8703,7 @@ def _exam_section_context(exam, sess, section, paper_version=None):
         "section_label": section_label,
         "minutes": minutes,
         "deadline_at": deadline.isoformat() + "Z" if deadline else None,
+        "now": datetime.utcnow().isoformat() + "Z",
         "started_at": (
             sess.listening_started_at.isoformat() + "Z"
             if section == MockExamSession.SECTION_LISTENING and sess.listening_started_at

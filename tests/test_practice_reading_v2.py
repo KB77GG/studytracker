@@ -103,7 +103,7 @@ class ReadingViewTest(unittest.TestCase):
             {"practice_source": "reading_jijing"},
             {"test": {"id": "ielts10_test1_reading", "source": "idictation_reading_jijing"}},
             {"test": {"id": "sprint_1", "source": "ninefen"}},
-            {"exam_context": {"exam_name": "Demo"}},
+            {"exam_context": {"exam_name": "Demo", "now": "", "receipt_url": ""}},
             {"practice_context": {"task_type": "question_type_practice"}},
             {"practice_context": {"task_type": "mock_exam_review", "embed_review": True}},
             {"practice_context": {**TASK, "embed_review": True}},

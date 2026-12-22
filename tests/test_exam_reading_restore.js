@@ -228,7 +228,7 @@ function handIn(f) {
   const fetchDraft = f.context.fetch;
   Object.assign(f.context, {
     currentPassageId: 'last', window: {location: {}}, startedAt: 1000,
-    Date: {now: () => clock.now, parse: Date.parse},
+    Date: {now: () => clock.now, parse: Date.parse}, examNow: () => clock.now, performance: {now: () => clock.now},
     setInterval(fn) { clock.tick = fn; },
     confirm() { clock.confirms++; return true; },
     fetch(url, options) {

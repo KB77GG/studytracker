@@ -27,7 +27,7 @@
         throw new Error(LOST);
       } finally { clearTimeout(alarm); }
       if (response.ok && data.ok) return data;
-      throw Object.assign(new Error('交卷没有成功：' + (data.error || '请稍后重试。')), { final: response.status < 500 });
+      throw Object.assign(new Error('交卷没有成功：' + (data.message || data.error || '请稍后重试。')), { final: response.status < 500 });
     }
 
     async function send() {
@@ -53,7 +53,7 @@
     function explain(error) {
       state = 'failed';
       const pause = over && !error.final ? pauses.shift() : undefined;
-      if (over) next = Date.now() + (pause ?? Infinity);
+      if (over) next = performance.now() + (pause ?? Infinity);
       button.hidden = button.disabled = false;
       button.textContent = '重新提交';
       note.hidden = false;
@@ -68,7 +68,7 @@
       // The deadline has passed. Called every second from then on.
       due() {
         over = true;
-        if (Date.now() >= next) void send();
+        if (performance.now() >= next) void send();
       }
     };
   }

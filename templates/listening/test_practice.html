@@ -1916,7 +1916,7 @@ async function beginSimulationPlayback() {
     const position = SimulationAudio.timelinePosition(
       simulationAudioResources.map(row => row.duration),
       Date.parse(examContext.started_at),
-      Date.now()
+      examNow()
     );
     gate.hidden = true;
     if (position.complete) {
@@ -3004,7 +3004,7 @@ window.EXAM_CONTEXT = examContext;
 
   function tick() {
     if (!deadlineMs) { countdown.textContent = '--:--'; return; }
-    const remaining = deadlineMs - Date.now();
+    const remaining = deadlineMs - examNow();
     countdown.textContent = fmt(remaining);
     countdown.classList.toggle('is-warning', remaining <= 10 * 60_000);
     countdown.classList.toggle('is-critical', remaining <= 5 * 60_000);

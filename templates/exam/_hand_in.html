@@ -1,2 +1,4 @@
 <p class="exam-finish-note" id="examFinishNote" role="alert" hidden></p>
+<script src="{{ url_for('static', filename='js/mock_exam_clock.js') }}"></script>
+<script>window.examNow = MockExamClock.create({{ {"now": exam_context.now, "url": exam_context.receipt_url}|tojson }}).now;</script>
 <script src="{{ url_for('static', filename='js/mock_exam_hand_in.js') }}"></script>

@@ -150,7 +150,7 @@ const DRAFT_URL = {{ draft_url|tojson }};
 
   function tick() {
     if (!deadlineMs) { countdown.textContent = '--:--'; return; }
-    const remaining = deadlineMs - Date.now();
+    const remaining = deadlineMs - examNow();
     countdown.textContent = fmt(remaining);
     if (remaining < 60000) countdown.classList.add('is-warning');
     if (remaining <= 0) handIn.due();

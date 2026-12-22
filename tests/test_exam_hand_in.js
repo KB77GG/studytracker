@@ -13,7 +13,7 @@ const shell = require('../static/js/practice_shell.js')
 const PAPERS = {
   listening: 'listening/test_practice.html', reading: 'reading/test_practice.html', writing: 'exam/writing.html'
 }
-const SHARED = path.join(__dirname, '../static/js/mock_exam_hand_in.js')
+const SHARED = ['mock_exam_clock.js', 'mock_exam_hand_in.js'].map(name => path.join(__dirname, '../static/js', name))
 const settled = () => new Promise(resolve => setImmediate(resolve))
 const scripts = source => [...source.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(found => found[1])
 
@@ -28,13 +28,14 @@ function element(id) {
 }
 
 // The hand-in part of the real page on a clock and a network which the test controls.
-function open(kind, seconds = 60, absent = []) {
+// ``wrong``: how many ms the clock of the student's computer is ahead of the real time.
+function open(kind, seconds = 60, { absent = [], wrong = 0 } = {}) {
   const start = Date.parse('2026-12-22T00:00:00Z')
   const page = { kind, now: start, timers: [], requests: [], asked: 0, alerts: [], elements: {}, events: {} }
   const get = id => absent.includes(id) ? null : (page.elements[id] ||= element(id))
   const context = {
     submit_url: `/submit-${kind}`, receipt_url: `/receipt/${kind}`, draft_url: `/draft/${kind}`,
-    next_url: '/process', exit_url: '/process', section: kind, section_label: kind,
+    next_url: '/process', exit_url: '/process', section: kind, section_label: kind, now: new Date(start).toISOString(),
     deadline_at: new Date(start + seconds * 1000).toISOString()
   }
   const later = (run, ms, every) => {
@@ -48,7 +49,8 @@ function open(kind, seconds = 60, absent = []) {
     addEventListener: (name, run) => { page.events[name] = run }, scrollTo() {}, AbortController, console, URL,
     location: { origin: 'https://example.test', pathname: '/exam/1/session/t/' + kind, search: '', hash: '', assign: url => { page.left = url } },
     localStorage: { removeItem() {}, getItem: () => null, setItem() {} },
-    Date: class extends Date { static now() { return page.now } },
+    Date: class extends Date { static now() { return page.now + wrong } },
+    performance: { now: () => page.now - start },
     setTimeout: later, clearTimeout: cancel, setInterval: (run, ms) => later(run, ms, ms), clearInterval: cancel,
     confirm: () => { page.asked += 1; return true },
     alert: text => page.alerts.push(text),
@@ -68,7 +70,8 @@ function open(kind, seconds = 60, absent = []) {
   }
   sandbox.window = sandbox
   vm.createContext(sandbox)
-  if (fs.existsSync(SHARED)) vm.runInContext(fs.readFileSync(SHARED, 'utf8'), sandbox)
+  for (const file of SHARED) if (fs.existsSync(file)) vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox)
+  sandbox.examNow = sandbox.MockExamClock?.create({ now: context.now, url: context.receipt_url }, sandbox).now
   const script = scripts(read(PAPERS[kind])).find(text => text.includes('window.EXAM_CONTEXT'))
   vm.runInContext(script.replace('{{ exam_context|tojson }}', JSON.stringify(context))
     .replace('{{ draft_url|tojson }}', JSON.stringify(context.draft_url)), sandbox)
@@ -95,6 +98,20 @@ function open(kind, seconds = 60, absent = []) {
   page.sent = () => page.requests.filter(request => request.url === context.submit_url).length
   page.gone = () => sandbox.location.href
   return page
+}
+
+for (const kind of Object.keys(PAPERS)) {
+  for (const wrong of [90000, -90000]) {
+    test(`${kind}: hands in when the time is up, with the student's clock ${wrong / 1000} s off`, async () => {
+      const page = open(kind, 60, { wrong })
+      await page.pass(50)
+      assert.equal(page.elements.examCountdown.textContent, '00:10')
+      assert.equal(page.requests.length, 0)
+      await page.pass(11)
+      assert.equal(page.sent(), 1)
+      assert.equal(page.elements.examCountdown.textContent, '00:00')
+    })
+  }
 }
 
 const BUSY = [503, { ok: false, error: '暂时无法保存，答案还在这个页面上。请稍后重试。', code: 'not_saved' }]
@@ -184,6 +201,13 @@ for (const kind of Object.keys(PAPERS)) {
   })
 }
 
+test('reading: a refusal by code is explained in words', async () => {
+  const page = open('reading')
+  await page.press()
+  await page.reply(403, { ok: false, error: 'task_expired', message: '任务已截止。' })
+  assert.equal(page.note.textContent, '交卷没有成功：任务已截止。')
+})
+
 test('writing: the newest text is saved although an older save is slow, and leaving waits for it', async () => {
   const page = open('writing', 3600)
   const write = text => { page.elements.essayTask1.value = text; page.elements.essayTask1.fire('input') }
@@ -220,7 +244,7 @@ test('writing: typing without a pause is still saved every half minute, and a cl
 })
 
 test('writing: a paper with one task can be written and handed in', async () => {
-  const page = open('writing', 60, ['essayTask1'])
+  const page = open('writing', 60, { absent: ['essayTask1'] })
   page.elements.essayTask2.value = 'only essay'
   await page.press()
   assert.deepEqual(page.requests.at(-1).body.essay_task2, 'only essay')

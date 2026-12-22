@@ -161,7 +161,7 @@ def load_objective_draft(exam_id: int, token: str, section: str):
 
 @mock_exam_student_bp.get("/api/exam/<int:exam_id>/session/<token>/receipt/<section>")
 def section_receipt(exam_id: int, token: str, section: str):
-    """Whether a section has been handed in, for the page whose hand-in got no answer."""
+    """Whether a section has been handed in, and the time, for a page which cannot be sure."""
     exam, mock_session, error = _runtime_session(exam_id, token)
     if error:
         return jsonify({"ok": False, "error": error[0]}), error[1]
@@ -173,6 +173,7 @@ def section_receipt(exam_id: int, token: str, section: str):
         {
             "ok": True,
             "submitted": bool(getattr(mock_session, f"{section}_submitted_at")),
+            "now": datetime.utcnow().isoformat() + "Z",
             "next_url": url_for(page, exam_id=exam.id, token=token, **_navigation_args()),
         }
     )

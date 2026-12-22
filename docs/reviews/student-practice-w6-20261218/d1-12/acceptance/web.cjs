@@ -346,10 +346,43 @@ async function duplicates() {
   assert.equal(await teacher.locator('[data-duplicates]').count(), 0);
   await shot(teacher, 'teacher-duplicates-results');
 }
+/* The clock of the student's computer is wrong by ``ms``. Only the server's time may count. */
+async function wrongClock(name, ms) {
+  const page = await window(), exact = Date.now;
+  await page.addInitScript(ms => {
+    const right = Date, shift = () => ms + (window.clockMoved || 0);
+    window.Date = class extends right { constructor(...args) { super(...(args.length ? args : [right.now() + shift()])); } static now() { return right.now() + shift(); } };
+  }, ms);
+  const url = await enter(page, name), row = async () => (await get('/__t/state')).rows.find(r => url.endsWith(r.access_token));
+  const left = () => page.evaluate(() => { const [m, s] = document.querySelector('#examCountdown').textContent.split(':').map(Number); return m * 60 + s; });
+  const right = async section => (Date.parse((await row())[section + '_deadline_at'].replace(' ', 'T') + 'Z') - exact()) / 1000;
+  const close = async (section, what) => { const [shown, real] = [await left(), await right(section)]; assert(Math.abs(shown - real) < 2.5, `${name} ${what}: shows ${shown}, really ${real}`); };
+  await page.goto(url + '/listening');
+  await page.waitForFunction(() => /音频已准备/.test(document.querySelector('#simulationAudioGateState').textContent));
+  await page.click('#simulationAudioStart');
+  await page.waitForFunction(() => document.querySelector('#simulationAudioGate').hidden);
+  await page.waitForFunction(() => { const a = document.querySelector('audio'); return !a.paused && a.currentTime > 0; });
+  const from = await page.evaluate(() => document.querySelector('audio').currentTime);
+  assert(from < 4, `${name}: the recording begins at ${from} s`);
+  await sleep(1200);
+  await close('listening', 'listening');
+  await page.request.post(url.replace('/exam/', '/api/exam/') + '/submit-listening', {data: {answers: {}}});
+  await page.goto(url + '/reading');
+  await sleep(1100);
+  await close('reading', 'reading');
+  // Somebody sets the clock an hour ahead now. Nothing is handed in, and the time stays right.
+  await page.evaluate(() => { window.clockMoved = 3600000; });
+  await sleep(2600);
+  await close('reading', 'reading, clock moved');
+  assert.equal((await row()).reading_submitted_at, 'None');
+}
+async function clock() {
+  await Promise.all([wrongClock('Synthetic Early', 90000), wrongClock('Synthetic Late', -90000)]);
+}
 async function main() {
   for (let i = 0; ; i += 1) { try { await get('/__t/state'); break; } catch (e) { if (i > 60) throw e; await sleep(200); } }
   browser = await chromium.launch({executablePath: process.env.D112_CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required']});
-  for (const part of [replacement, saving, duplicates]) if (!only || only === part.name) await part();
+  for (const part of [replacement, saving, duplicates, clock]) if (!only || only === part.name) await part();
   assert.deepEqual(dialogs, []);
 }
 const limit = new Promise((_done, fail) => setTimeout(() => fail(new Error('took too long after: ' + step)), 80000));

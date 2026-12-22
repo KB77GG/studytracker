@@ -117,6 +117,7 @@ RECORDING_CHECKED_ONCE = r"""async function initializeSimulationAudio() {
 # The receipt of a submission confirms what was submitted, not what was written since then.
 SUBMITTED = "  const sent = practiceShellController?.version?.();\n"
 LEAVES = "      practiceShellController?.markSaved(sent);\n      window.location"
+STARTED = "      Date.parse(examContext.started_at),\n"
 D1_12_PAPER_RECORD = {
     "exam/process.html": [
         (
@@ -130,6 +131,8 @@ D1_12_PAPER_RECORD = {
         (SUBMITTED, ""),
         (LEAVES, LEAVES.replace("sent", "")),
         ("markSaved(sent);\n  } catch (err)", "markSaved();\n  } catch (err)"),
+        # The recording starts by the server's time, not by the clock of the student's computer.
+        (STARTED + "      examNow()\n", STARTED + "      Date.now()\n"),
     ],
     "reading/test_practice.html": [
         (SUBMITTED, ""),
@@ -346,7 +349,8 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 self.assertNotIn(name, served)
             if suffix:
                 with s.app.test_request_context(s.process_url + suffix):
-                    button_script = s.app.jinja_env.from_string(HAND_IN).render() + "\n"
+                    button_script = s.app.jinja_env.from_string(HAND_IN).render(captured[-1])
+                    button_script += "\n"
                 self.assertEqual((source.count(HAND_IN), served.count(button_script)), (1, 1))
                 (script, source), (sent, served) = approved_hand_in(
                     suffix[1:], source.replace(HAND_IN, ""), served.replace(button_script, "")

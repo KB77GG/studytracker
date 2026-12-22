@@ -3,6 +3,7 @@
 import json
 import threading
 import unittest
+from datetime import datetime, timedelta
 from io import BytesIO
 from unittest.mock import patch
 
@@ -276,7 +277,11 @@ class ArrivalTest(Race, WebPaperTest):
         def receipt(section, status=200):
             reply = self.s.client.get(f"{self.s.api_url}/receipt/{section}")
             self.assertEqual(reply.status_code, status)
-            return reply.get_json()
+            data = reply.get_json()
+            if status == 200:  # pages set their countdown by it
+                shown = datetime.fromisoformat(data.pop("now").removesuffix("Z"))
+                self.assertLess(abs(datetime.utcnow() - shown), timedelta(seconds=5))
+            return data
 
         for section, after in (("listening", ""), ("reading", ""), ("writing", "/result")):
             with self.subTest(section):
