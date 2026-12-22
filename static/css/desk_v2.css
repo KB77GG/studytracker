@@ -320,3 +320,21 @@ a.task:hover b,.sp-panel a:hover {color:var(--teal)}
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after {transition:none!important; animation:none!important; scroll-behavior:auto!important}
 }
+
+/* Assigned exams, desktop app only */
+[data-desktop-home] #examSchedule {margin-bottom:20px}
+[data-desktop-home] #examSchedule .task {
+  padding:11px 16px; border:1px solid var(--line); border-radius:13px; background:white; margin-bottom:8px;
+  grid-template-columns:36px minmax(0,1fr) auto; transition:background-color 150ms,border-color 150ms;
+}
+[data-desktop-home] #examSchedule .tt b {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere;
+}
+[data-desktop-home] #examSchedule .tt small {font-size:.85rem; margin-top:2px}
+[data-desktop-home] #examSchedule .exam-action {
+  display:flex; align-items:center; gap:8px; color:var(--teal); font-size:.94rem; font-weight:600; white-space:nowrap;
+}
+[data-desktop-home] #examSchedule a:is(:hover,:focus-visible) {background:var(--mint-soft); border-color:var(--teal)}
+@media (prefers-reduced-motion:reduce) {
+  [data-desktop-home] #examSchedule .task {transition:none}
+}

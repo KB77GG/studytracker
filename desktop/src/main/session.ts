@@ -1,4 +1,5 @@
-import { session } from 'electron';
+import { bindJournal, clearJournals } from './exam-journal';
+import { app, session } from 'electron';
 import { device, observe, withinExam } from './exam';
 import { offlinePage } from './offline';
 import { allowRequest, channelHeaders, examPath, partition } from './policy';
@@ -27,10 +28,15 @@ export function labSession(origin: string) {
     }
     answer(headers ? { requestHeaders: headers } : { cancel: true });
   });
-  isolated.webRequest.onHeadersReceived(({ url, responseHeaders, resourceType }, answer) => {
+  isolated.webRequest.onHeadersReceived(({ url, responseHeaders, resourceType, statusCode }, answer) => {
     const state = Object.entries(responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'x-desktop-exam');
     observe(isolated, origin, url, state?.[1]?.[0]);
     if (resourceType !== 'mainFrame' || url === offline) return answer({});
+    const scope = Object.entries(responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'x-desktop-exam-scope');
+    bindJournal(isolated, origin, url, scope?.[1]?.[0]);
+    if (url === origin + '/practice/desktop/logout' && statusCode === 302) {
+      try { clearJournals(app.getPath('userData')); } catch { return answer({cancel:true}); }
+    }
     const nonce = Object.entries(responseHeaders ?? {}).find(
       ([name]) => name.toLowerCase() === 'x-desktop-script-nonce'
     )?.[1]?.[0];

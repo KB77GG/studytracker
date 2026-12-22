@@ -353,6 +353,11 @@ def student_mock_exams():
 
             row = workflow.student_session_summary(mock_session, review)
             row["desktop_exam"] = stage(mock_session)
+            row["desktop_started"] = bool(
+                mock_session.reading_started_at
+                if row["desktop_exam"] == "reading"
+                else mock_session.listening_started_at
+            )
             rows.append(row)
             continue
         if mock_session.status == MockExamSession.STATUS_SUBMITTED and review is None:

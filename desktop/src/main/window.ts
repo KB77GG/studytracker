@@ -1,6 +1,7 @@
+import { attachJournal } from './exam-journal';
 import { join } from 'node:path';
 import { monitor } from './exam';
-import { BrowserWindow, type Session } from 'electron';
+import { app, BrowserWindow, type Session } from 'electron';
 import { entry, pageAllowed, title } from './policy';
 import { offlinePage } from './offline';
 
@@ -17,6 +18,7 @@ export function createWindow(origin: string, session: Session, hidden: boolean) 
   });
   monitor(win, origin);
   const contents = win.webContents;
+  attachJournal(contents, app.getPath('userData'));
   const fallback = offlinePage(origin);
   win.on('page-title-updated', event => event.preventDefault());
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));

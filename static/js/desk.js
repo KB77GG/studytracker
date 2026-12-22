@@ -174,10 +174,14 @@
     const view = appView && appView({tasks,recent,history,today,selection:selected,track,html,icon,symbol,heading,part,readOnly:desktop,desktopWords:desktop && document.body.hasAttribute("data-desktop-words")});
     if (desktop) {
       const schedules = mocks.filter(m => Number.isSafeInteger(m.id) && m.id > 0).map(m => {
-        const label = {listening:"听力 · 考前检查或续考",reading:"阅读 · 继续模考",finished:"查看成绩与答案"}[m.desktop_exam];
-        const title = html(m.exam_name);
-        return label ? `<a class="task" href="/practice/desktop/exams/${m.id}"><span class="tt"><b>${title}</b><small>${label}</small></span>${icon('ArrowRight')}</a>`
-          : `<div class="task"><span class="tt"><b>${title}</b><small>本端仅支持有效的雅思听读双科场次</small></span></div>`;
+        const finished = m.desktop_exam === 'finished';
+        const action = finished ? '查看成绩' : m.desktop_started || m.desktop_exam === 'reading' ? '继续模考' : '考前检查';
+        const status = {listening:'听力 · '+(m.desktop_started?'进行中':'待检查'),reading:m.desktop_started?'阅读 · 进行中':'准备阅读',finished:'听读双科 · 已交卷'}[m.desktop_exam];
+        const title = html(m.exam_name || '雅思听读模考');
+        const text = `<i>${icon(finished?'Check':'BookText')}</i><span class="tt"><b title="${title}">${title}</b>
+          <small>${status || '本端仅支持有效的雅思听读双科场次'}</small></span>`;
+        return status ? `<a class="task" href="/practice/desktop/exams/${m.id}">${text}<span class="exam-action">${action}${icon('ArrowRight')}</span></a>`
+          : `<div class="task">${text}</div>`;
       }).join('');
       root.innerHTML = (schedules ? `<section id="examSchedule"><div class="section-h"><h2>模考安排</h2></div>${schedules}</section>` : '') + view.home();
       return;

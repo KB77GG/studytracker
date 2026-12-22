@@ -103,7 +103,9 @@ def page(sid):
     else:
         state = exam_integrity.student_state(row.exam_id, row.id, _device(), section)
         data["guard"] = guard.public(state)
-    return _bound(make_response(render_template("practice/desktop_exam.html", data=data)), row)
+    response = make_response(render_template("practice/desktop_exam.html", data=data))
+    response.headers["X-Desktop-Exam-Scope"] = f"{data['owner']}/{section}"
+    return _bound(response, row)
 
 
 def _valid(section, action, data):
@@ -117,6 +119,10 @@ def _valid(section, action, data):
         or not guard.ID.fullmatch(data["page"])
     ):
         return False
+    if "trail" in data:
+        if action not in {"expire", "resume", "event"} or not guard.valid_trail(data["trail"]):
+            return False
+        data = {k: v for k, v in data.items() if k != "trail"}
     if action == "complete" and section != "listening":
         return False
     if action == "event":

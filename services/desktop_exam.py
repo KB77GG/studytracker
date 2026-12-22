@@ -176,6 +176,10 @@ def act(row, section, action, data, device):
         return {"error": "wrong_section"}
     active = bool(getattr(row, section + "_started_at"))
     if active and runtime.deadline_expired(row, section, now):
+        policy = integrity.policy_for(row)
+        if policy["mode"] == "enforce":
+            guard = integrity.Guard(row, section, data["page"], device, policy, now)
+            guard.at_deadline(action, data)
         return _finish(row, section, papers.load(row.exam, section, media=False), now)
     if action == "expire":
         return dict(clock(row, section, now), error="not_expired")

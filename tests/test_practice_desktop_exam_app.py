@@ -182,12 +182,18 @@ class Exam(_DesktopCase):
 
     def test_listening_warning_reading_lock_unlock_relock_exempt(self):
         self.start()
+        # Give synthetic queued events real room inside the subject clock.
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            row.listening_started_at -= timedelta(seconds=5)
+            db.session.commit()
         self.send("hidden", 1, 3000)
         self.assertFalse(self.send("visible", 2)["is_locked"])
         self.finish_audio()
         self.post("submit", answers={})
         self.section = "reading"
         self.start()
+        self.offline(12)
         self.send("blur", 3)
         self.send("hidden", 4, 80)
         self.assertFalse(self.send("visible", 5)["is_locked"])
@@ -239,6 +245,7 @@ class Exam(_DesktopCase):
     def test_expire_locked_collect_only_saved(self):
         self.reading()
         self.post("save", answers={"q1": "April"})
+        self.offline(6)
         self.send("hidden", 10, 3000)
         self.send("visible", 11)
         with self.app.app_context():
@@ -333,3 +340,131 @@ class Exam(_DesktopCase):
         self.post("save", 409, answers={})
         self.post("submit", 409, answers={})
         self.post("resume", 409)
+
+    def offline(self, elapsed, late=0):
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            row.reading_started_at = datetime.utcnow() - timedelta(seconds=elapsed)
+            if late:
+                row.reading_deadline_at = datetime.utcnow() - timedelta(seconds=late)
+            state = ExamIntegrityState.query.filter_by(exam_ref=str(self.exam)).one()
+            state.last_seen_at = row.reading_started_at
+            db.session.commit()
+
+    def default_policy(self):
+        with self.app.app_context():
+            service.set_policy(self.exam, "enforce", max_leaves=3, max_hidden_seconds=60)
+
+    def test_reconnect_gap_before_events_and_replay_once(self):
+        self.default_policy()
+        self.reading()
+        self.offline(75)
+        trail = [
+            dict(type="blur", client_ts=1, queued_ms=66000),
+            dict(type="hidden", client_ts=2, queued_ms=66000),
+            dict(type="visible", client_ts=3, queued_ms=4000),
+        ]
+        for _ in range(2):
+            g = self.post("resume", 409, trail=trail)["guard"]
+            self.assertEqual((g["leave_count"], g["hidden_seconds"], g["is_locked"]), (1, 62, True))
+        with self.app.app_context():
+            for kind in ("heartbeat_gap", "leave", "blur", "locked"):
+                self.assertEqual(
+                    ExamIntegrityEvent.query.filter_by(exam_ref=str(self.exam), type=kind).count(),
+                    1,
+                )
+        self.post("save", 409, answers={})
+        self.post("submit", 409, answers={})
+
+    def test_disconnect_alone_never_charges_leave(self):
+        self.default_policy()
+        first = self.reading()
+        self.offline(77)
+        again = self.post("resume")
+        self.assertEqual(again["deadline"], first["deadline"])
+        self.assertEqual(again["guard"]["leave_count"], 0)
+        with self.app.app_context():
+            self.assertEqual(
+                ExamIntegrityEvent.query.filter_by(
+                    exam_ref=str(self.exam), type="heartbeat_gap"
+                ).count(),
+                1,
+            )
+
+    def test_expired_hidden_count_stops_at_deadline(self):
+        self.default_policy()
+        self.reading()
+        self.post("save", answers={"q1": "April"})
+        self.offline(85, 9)
+        self.send_at_expiry()
+        self.assertEqual(self.post("expire")["next"], "finished")
+        with self.app.app_context():
+            state = ExamIntegrityState.query.filter_by(exam_ref=str(self.exam)).one()
+            self.assertEqual((state.leave_count, state.hidden_at, state.is_locked), (1, None, True))
+            self.assertAlmostEqual(state.hidden_seconds, 63, delta=0.5)
+            row = db.session.get(MockExamSession, self.sid)
+            self.assertEqual(json.loads(row.reading_answers_json), {"q1": "April"})
+            self.assertTrue(row.reading_auto_submitted)
+            self.assertEqual(MockExamReview.query.filter_by(session_id=self.sid).count(), 1)
+
+    def send_at_expiry(self):
+        self.assertTrue(self.post("event", type="hidden", client_ts=12, queued_ms=72000)["auto"])
+
+    def test_queued_events_validated_and_bound(self):
+        self.default_policy()
+        self.reading()
+        self.offline(80)
+        hidden = dict(type="hidden", client_ts=1, queued_ms=68000)
+        for invalid in (
+            [],
+            None,
+            [True],
+            [dict(hidden, text="x")],
+            [hidden] * 513,
+            [dict(hidden, queued_ms=-1)],
+        ):
+            self.post("expire", 400, trail=invalid)
+        self.post(
+            "resume", 409, headers={**self.headers, "X-Desktop-Device": "e" * 32}, trail=[hidden]
+        )
+        self.assertFalse(self.post("resume")["guard"]["hidden_at"])
+
+    def test_bounded_queue_does_not_precede_start(self):
+        self.default_policy()
+        self.reading()
+        self.offline(17)
+        for i, delay in enumerate((40000, 4000)):
+            result = self.post(
+                "resume",
+                trail=[
+                    dict(type="hidden", client_ts=i * 2 + 1, queued_ms=79000),
+                    dict(type="visible", client_ts=i * 2 + 2, queued_ms=delay),
+                ],
+            )
+            g = result["guard"]
+            self.assertEqual(g["leave_count"], i)
+            self.assertFalse(g["is_locked"])
+            self.assertAlmostEqual(g["hidden_seconds"], 13 * i, delta=0.4)
+
+    def test_exact_threshold_with_both_ends_clamped(self):
+        self.default_policy()
+        self.reading()
+        self.offline(80)
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            row.reading_deadline_at = row.reading_started_at + timedelta(seconds=60)
+            db.session.commit()
+        self.assertTrue(
+            self.post(
+                "expire",
+                trail=[
+                    dict(type="hidden", client_ts=1, queued_ms=90000),
+                    dict(type="visible", client_ts=2, queued_ms=1000),
+                ],
+            )["auto"]
+        )
+        with self.app.app_context():
+            state = ExamIntegrityState.query.filter_by(exam_ref=str(self.exam)).one()
+            self.assertEqual(
+                (state.leave_count, state.hidden_seconds, state.is_locked), (1, 60, True)
+            )

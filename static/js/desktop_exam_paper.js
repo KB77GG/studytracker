@@ -10,7 +10,7 @@
     if (!multiple) return `<select ${attrs}><option value="">请选择</option>${options.map(o =>
       `<option value="${esc(choiceKey(o))}" ${value === choiceKey(o) ? 'selected':''}>${optionLabel(o)}</option>`).join('')}</select>`;
     const selected = String(value || '').split(',');
-    return `<div data-limit="${Number(limit)}">${options.map(o => `<label><input type="checkbox" ${attrs}
+    return `<div data-limit="${Number(limit)}">${options.map(o => `<label><input type="checkbox" data-answer="${esc(id)}" aria-label="Q${esc(label)} ${optionLabel(o)}"
       value="${esc(choiceKey(o))}" ${selected.includes(choiceKey(o))?'checked':''}>${optionLabel(o)}</label>`).join('')}</div>`;
   }
 
@@ -48,7 +48,7 @@
     const tabs = document.querySelector('#tabs');
     const fields = document.querySelector('#units');
     const listening = !units[0].paragraphs;
-    tabs.innerHTML = units.map((_,i)=>`<button type="button" aria-selected="${i===0}">${listening?'Part':'Passage'} ${i+1}</button>`).join('');
+    tabs.innerHTML = units.map((_,i)=>`<button type="button" aria-pressed="${i===0}">${listening?'Part':'Passage'} ${i+1}</button>`).join('');
     fields.innerHTML = units.map((u,i)=>{
       let position=-1;
       const used=new Set();
@@ -67,7 +67,7 @@
     }).join('');
     Array.from(tabs.children).forEach((tab,i)=>{
       tab.onclick = () => Array.from(tabs.children).forEach((t,n)=>{
-        t.setAttribute('aria-selected',String(i===n));
+        t.setAttribute('aria-pressed',String(i===n));
         fields.children[n].hidden = i!==n;
       });
     });
@@ -75,6 +75,9 @@
     function count() {
       const n = Object.entries(answers).reduce((sum,[key,value])=>sum+
         (key.includes(',') ? value.split(',').filter(Boolean).length : Number(!!value.trim())),0);
+      const progress=document.querySelector('#answered');
+      progress.max=total;
+      progress.value=n;
       document.querySelector('#count').textContent = `已答 ${n} / ${total}`;
     }
     count();
@@ -96,11 +99,16 @@
   }
   function receipt(scores) {
     const band = score=>score==null?'未折算':Number(score).toFixed(1);
-    return `<small>IELTS　 /　听读模考</small><h1>已交卷 · 两科综合 ${band(scores.overall)}</h1>` +
-      ['listening','reading'].map((k,i)=>{
+    const sections = ['listening','reading'];
+    const summary = sections.map((k,i)=>{
+      const s=scores[k];
+      return `<button type="button" data-check="${k}"><span><b>${i?'阅读':'听力'}</b>　${esc(s.correct)} / ${esc(s.total)}　·　${s.auto?'到时收卷':'手动交卷'}</span>
+        <strong>${esc(band(s.band))}</strong><small>核对答案 ↓</small></button>`;
+    }).join('');
+    return `<small>IELTS　/　听读模考</small><h1>已交卷 · 两科综合 ${esc(band(scores.overall))}</h1><div class="scores">${summary}</div>` +
+      sections.map((k,i)=>{
         const s = scores[k];
-        return `<h2>${i?'阅读':'听力'}　${esc(s.correct)} / ${esc(s.total)}　·　${band(s.band)}</h2>
-          <small>${s.auto?'到时收卷':'手动交卷'}</small>
+        return `<h2 id="check-${k}" tabindex="-1">${i?'阅读':'听力'}答案</h2>
           <table><tr><th>题号</th><th>我的答案</th><th>参考答案</th><th>得分</th></tr>
           ${s.checks.map(q=>`<tr><td>${esc(q.q)}</td><td>${esc(q.value || '未作答')}</td>
             <td>${esc(q.answer)}</td><td>${esc(q.awarded)} / ${esc(q.marks)}</td></tr>`).join('')}</table>`;

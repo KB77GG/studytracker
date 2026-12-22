@@ -46,6 +46,8 @@ test('existing combined and exact choice shapes, text, bank, tables and escaped 
   assert.match(combined,/data-answer="a,b"/);
   assert.match(combined,/value="A" checked/);
   assert(!combined.includes('<script>'));
+  assert.match(combined,/aria-label="Q1, 2 A  &lt;script&gt;"/);
+  assert.match(combined,/aria-label="Q1, 2 B  Second"/);
   const group=DesktopExamPaper.groupHtml({bank,questions:[
     {...questions[0],response_kind:'group_select'},
     {...questions[1],options:bank,response_kind:'multiple_choice_multiple',max_selections:2},

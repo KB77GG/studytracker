@@ -2,6 +2,7 @@
 
 import os
 import re
+from datetime import timedelta
 
 from sqlalchemy import select
 
@@ -34,6 +35,20 @@ def valid_event(data):
         and 0 <= data["client_ts"] <= 10**15
         and type(data["queued_ms"]) is int
         and 0 <= data["queued_ms"] <= 86400000
+    )
+
+
+def valid_trail(events):
+    return (
+        isinstance(events, list)
+        and 0 < len(events) <= 512
+        and all(
+            isinstance(e, dict)
+            and "page" not in e
+            and e.get("type") != "heartbeat"
+            and valid_event(dict(page="", **e))
+            for e in events
+        )
     )
 
 
@@ -129,12 +144,66 @@ class Guard:
         integrity._append_events(db.session, state, logs, self.now)
         db.session.flush()
 
+    def _gap(self):
+        # hello, blur and visible also advance last_seen_at. Check the gap first.
+        seen = self.state.last_seen_at
+        if seen and (self.now - seen).total_seconds() > 60:
+            gap = dict(
+                type="heartbeat_gap",
+                section=self.section,
+                duration_seconds=(self.now - seen).total_seconds(),
+            )
+            integrity._append_events(db.session, self.state, [gap], self.now)
+            self.state.last_seen_at = self.now
+            db.session.flush()
+
+    def replay(self, action, data):
+        start = getattr(self.row, self.section + "_started_at")
+        if not start:
+            return
+        deadline = getattr(self.row, self.section + "_deadline_at")
+        events = ([data] if action == "event" else []) + data.get("trail", [])
+        for event in events:
+            occurred = self.now - timedelta(milliseconds=event["queued_ms"])
+            if occurred >= deadline:
+                continue
+            # A client clock jump cannot put an interval before the subject.
+            # Preserve microseconds so an exact 60 s cutoff stays 60 s.
+            if occurred < start:
+                event = dict(event, queued_ms=max(0, (self.now - start).total_seconds() * 1000))
+            self.record(event["type"], event)
+
+    def at_deadline(self, action, data):
+        state, status = self.state, self.status()
+        if (
+            status["device_conflict"]
+            or not status["acked"]
+            or not (status["exempt"] or status["device_bound"])
+            or state.current_page_id != self.page
+            or state.current_section != self.section
+        ):
+            return
+        self._gap()
+        self.replay(action, data)
+        if state.hidden_at and state.hidden_section == self.section:
+            # End the observation at the server cutoff. Don't invent a return.
+            end = getattr(self.row, self.section + "_deadline_at")
+            duration = rules._finish_hidden(state, end, 2, self.section)
+            if duration >= 2:
+                logs = [dict(type="leave", section=self.section, duration_seconds=duration)]
+                if rules.maybe_lock(state, self.policy, self.section, end):
+                    logs.append(dict(type="locked", section=self.section))
+                integrity._append_events(db.session, state, logs, self.now)
+
     def check(self, action, data):
         status = self.status()
         if status["device_conflict"]:
             if action != "event" or not self.state.device_conflict_at:
                 self.record("hello")
             return "device_conflict"
+        start = getattr(self.row, self.section + "_started_at")
+        if start:
+            self._gap()
         if action == "prepare":
             self.record("hello")
             self.record("ack")
@@ -145,8 +214,7 @@ class Guard:
                 self.record("hello")
             elif self.state.current_page_id != self.page:
                 return "page_changed"
-            elif action == "event":
-                self.record(data["type"], data)
+            self.replay(action, data)
         status = self.status()
         if status["is_locked"] and action != "event":
             return "locked"

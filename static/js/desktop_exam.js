@@ -16,72 +16,152 @@
   if (config.receipt) {
     $('receipt').innerHTML = DesktopExamPaper.receipt(config.receipt);
     $('receipt').hidden = false;
+    for (const button of $('receipt').querySelectorAll('[data-check]')) {
+      button.onclick=()=>{
+        const heading=$('check-'+button.dataset.check);
+        heading.focus();
+        heading.scrollIntoView({block:'start'});
+      };
+    }
     return;
   }
-  const page = sessionStorage.getItem(storage) || crypto.randomUUID().replaceAll('-','');
+  const previous = JSON.parse(sessionStorage.getItem('exam-delivery') || 'null');
+  const page = previous?.page || crypto.randomUUID().replaceAll('-','');
   sessionStorage.setItem(storage,page);
-  let events = JSON.parse(sessionStorage.getItem(storage+':events')||'[]');
+  const events = previous?.events || [];
   let last = Math.max(Date.now(),events.at(-1)?.client_ts||0);
   let active = !!config.started, state=config.guard, proof='', busy=false, done=false;
-  let pending = sessionStorage.getItem(storage+':pending')==='1';
+  let pending = !!previous?.pending, interrupted=!!previous?.dirty;
   let server = Date.parse(config.server), anchor = performance.now(), end = Date.parse(config.deadline);
   let audioEnd=Infinity;
   let edits=0, saved=0, answers={}, mounted=false, saving, playlist, flushing=false, recovery=false;
+  let offline=false, frozen=false, failed=false, writing=false;
   const now = ()=>server+performance.now()-anchor;
-  const saveQueue = ()=>sessionStorage.setItem(storage+':events',JSON.stringify(events));
-  function warn(text) { $('warning').textContent=text; }
+  const due = ()=>active && now()>=end;
+  function checkpoint() {
+    if (failed) return false;
+    try {
+      sessionStorage.setItem('exam-delivery',JSON.stringify({page,events,pending,dirty:interrupted||saved!==edits}));
+      if (!window.dispatchEvent(new Event('exam-checkpoint',{cancelable:true}))) return true;
+    } catch { /* No answer writes if we cannot retain monitoring events. */ }
+    failed=true;
+    stop('integrity_unavailable');
+    notice('无法保留监考记录，请联系监考人员。');
+    return false;
+  }
+  function statusText(id,value) {
+    const el=$(id);
+    if (el.textContent!==value) el.textContent=value;
+  }
+  function warn(text) { statusText('warning',text); }
   function notice(message='') {
-    $('notice').textContent=message;
+    if (frozen) message='时间已到，已停止作答。'+(offline?'连接中断，恢复后核对收卷结果。':'正在核对收卷结果。');
+    $('notice').classList.toggle('restored',message.startsWith('连接已恢复') || message.startsWith('已恢复'));
+    statusText('notice',message);
     $('notice').hidden=!message;
   }
   function savedLabel(message,dirty=false) {
+    if (frozen) { message='等待收卷回执'; dirty=true; }
     $('save').classList.toggle('pending',dirty);
-    $('save').textContent=message;
+    statusText('save',message);
   }
   function haltAudio() {
     playlist?.destroy();
     playlist=null;
+    $('audio').onerror=$('audio').onplaying=null;
     $('audio').pause();
+    if ($('audio').hasAttribute('src') && $('audio').readyState===0) {
+      // Cancel outstanding metadata before a new playlist can use this node.
+      $('audio').removeAttribute('src');
+      $('audio').load();
+    }
     $('player').hidden=true;
   }
   function stop(reason) {
     $('confirm').close();
     $('intro').hidden=$('desk').hidden=true;
     $('blocked').hidden=false;
+    $('blocked').classList.toggle('locked',reason==='locked');
+    if (frozen) return stoppedAtDeadline();
     $('reason').textContent=messages[reason] || '无法确认考试状态';
     $('help').textContent=(reason==='locked' ? state.locked_reason+'。请联系监考人员解锁。' :
-      reason==='device_conflict' ? '请使用原设备，或联系监考人员重置设备登记。' : '请稍后重试或联系监考人员。')+
+      reason==='device_conflict' ? '请使用原设备，或联系监考人员重置设备登记。' :
+      reason==='login_required' ? '请在原设备重新打开应用，用原账号登录后继续。' : '请稍后重试或联系监考人员。')+
       (active?'考试仍在计时，到时按服务器已保存的答案收卷。':'');
+    if (reason==='locked') {
+      warn('');
+      clearTimeout(saving);
+      if (mounted) {
+        interrupted ||= saved!==edits;
+        edits=saved=0;
+        mounted=false;
+        savedLabel(interrupted?'未确认的修改不计入草稿':'以服务器草稿为准',interrupted);
+      }
+    }
     if (active) haltAudio();
   }
   function report(next) {
     if (!next) return;
+    const unlocked=state.is_locked && !next.is_locked;
     state=next;
-    $('guard').textContent = (state.exempt?'已豁免':state.mode==='enforce'?'强制监考':'等待核验')+
-      '　离开 '+Number(state.leave_count||0)+' 次';
-    $('limits').textContent=state.exempt?'监考人员已设置本场豁免。':
-      state.unlock_count?'解锁后再次离开，或累计再离开 30 秒，将重新锁定。':
-      `阅读锁定条件为累计离开 ${state.max_leaves} 次或 ${state.max_hidden_seconds} 秒。考试期间禁止复制、剪切、粘贴和拖放。`;
-    if (state.leave_count>0 && !state.exempt) warn(listening?'离开已记录，听力继续播放':'离开已记录，请保持在本窗口');
-    if (state.unlock_count && !state.is_locked && !state.exempt && !listening) warn('已解锁，再次离开将重锁');
-    if (state.exempt) warn('');
+    if (unlocked) notice('已解除锁定，正在核对服务器草稿。');
+    statusText('guard',(state.exempt?'已豁免':state.mode==='enforce'?'强制监考':'等待核验')+
+      '　离开 '+Number(state.leave_count||0)+' 次');
+    const limit=document.createElement('strong');
+    limit.textContent=state.unlock_count?'再次离开或累计再离开 30 秒':
+      `${state.max_leaves} 次或 ${state.max_hidden_seconds} 秒`;
+    if (state.exempt) $('limits').textContent='监考人员已设置本场豁免。';
+    else $('limits').replaceChildren(state.unlock_count?'解锁后':'听读两科累计离开 ',limit,
+      state.unlock_count?' 将重锁。':'，阅读时将锁定。','请联系监考人员解锁。禁止复制、剪切、粘贴和拖放。');
     if (state.is_locked) stop('locked');
+    else if (state.exempt || frozen || !active) warn('');
+    else if (state.unlock_count && !listening) warn('已解锁，再次离开将重锁');
+    else if (state.leave_count>0) warn(listening && now()<audioEnd &&
+      $('retryAudio').hidden?'离开已记录，听力继续播放':'请保持在考试窗口');
+  }
+  function enqueue(type,signal) {
+    if (failed || due() || done) return;
+    last=Math.max(Date.now(),last+1);
+    events.push({type,signal,client_ts:last});
+    if (checkpoint()) void flush();
   }
   const watcher=DesktopExamGuard.watch({win:window,doc:document,active:()=>active&&!done,exempt:()=>state.exempt,
-    warn,send(type,signal) {
-      last=Math.max(Date.now(),last+1);
-      events.push({type,signal,client_ts:last});
-      saveQueue();
-      void flush();
-    }});
+    warn,send:enqueue});
+  function stoppedAtDeadline() {
+    $('reason').textContent='本卷时间已到';
+    $('help').textContent='作答已结束。联网后自动核对收卷状态，以服务器最后保存的答案为准。';
+    $('retry').hidden=true;
+  }
+  function freeze() {
+    if (frozen) return;
+    frozen=true;
+    warn('');
+    if (!$('blocked').hidden) stoppedAtDeadline();
+    $('intro').hidden=true;
+    clearTimeout(saving);
+    $('desk').inert=true;
+    $('confirm').close();
+    haltAudio();
+    savedLabel();
+    notice();
+  }
   let chain=Promise.resolve();
   function post(action,payload={}) {
     async function run() {
       if (done) return null;
+      if (['save','submit'].includes(action) &&
+          (failed || frozen || due() || state.is_locked || watcher.away() || events.length || $('desk').hidden)) return null;
       try {
-        if (action==='event' && payload.type!=='heartbeat') {
-          payload.queued_ms=Math.min(86400000,Math.max(0,Date.now()-payload.client_ts));
+        // Take the snapshot only once earlier requests have settled. Preserve
+        // event identities across timeouts, reload, lost replies and relaunch.
+        const n=['event','resume','expire'].includes(action)?Math.min(events.length,512):0;
+        if (n) {
+          const stamp=Date.now();
+          const trail=events.slice(0,n).map(e=>({...e,queued_ms:Math.min(86400000,Math.max(0,stamp-e.client_ts))}));
+          if (action==='event') payload=trail.shift();
+          if (trail.length) payload.trail=trail;
         }
+        if (action==='event' && !payload.type) return null;
         const response=await fetch(base+'/'+action,{
           method:'POST',headers:{'Content-Type':'application/json','X-Practice-Owner':owner},
           cache:'no-store', signal:AbortSignal.timeout(8000),
@@ -91,13 +171,21 @@
         if (data.next) {
           done=true;
           haltAudio();
-          for (const suffix of ['',':events',':pending']) sessionStorage.removeItem(storage+suffix);
+          sessionStorage.removeItem(storage);
+          sessionStorage.removeItem('exam-delivery');
           location.reload();
           return null;
         }
         if (data.server) {
-          server=Date.parse(data.server); anchor=performance.now(); end=Date.parse(data.deadline);
+          const stamp=Date.parse(data.server);
+          server=active?Math.max(now(),stamp):stamp;
+          anchor=performance.now();
+          end=Date.parse(data.deadline);
           active=!!data.started;
+        }
+        if (n && (data.ok || data.error==='locked')) {
+          events.splice(0,n);
+          checkpoint();
         }
         report(data.guard);
         if (!response.ok || !data.ok) {
@@ -108,10 +196,18 @@
           else stop(data.error);
           return null;
         }
-        if (!pending) notice();
+        if (offline) {
+          offline=false;
+          if (mounted && !pending && saved===edits && !frozen) savedLabel('连接已恢复 · 已核验监考状态');
+          notice(state.is_locked?'连接已恢复，请等待解锁。':saved!==edits?'连接已恢复，正在核对未确认的修改。':'连接已恢复，计时以服务器为准。');
+        } else if (action==='save' || action==='prepare') notice();
         return data;
       } catch {
-        notice(pending?'交卷待确认，连接恢复后请核对回执。':'监考连接中断，正在重试。计时继续，未保存的答案请勿刷新。');
+        offline=true;
+        if (active && !frozen && !pending && saved===edits) savedLabel('连接中断 · 以服务器草稿为准',true);
+        notice(pending?'连接中断，交卷待确认。恢复后将核对结果，请勿重复提交。':
+          active?'监考连接中断，计时继续。'+(saved!==edits?'修改尚未确认，请勿刷新或退出。':'')+'到时只收服务器草稿。':
+          action==='start'?'开考结果待确认，服务器可能已开始计时。请重试。':'连接中断，请重试。');
         return null;
       }
     }
@@ -120,16 +216,11 @@
     return result;
   }
   async function flush() {
-    if (flushing || !active || done) return;
+    if (flushing || !active || done || recovery) return;
     flushing=true;
     try {
-      while (events.length && !done) {
-        const e=events[0];
-        const ok=await post('event',{...e});
-        if (!ok) break;
-        events.shift();
-        saveQueue();
-        if (e.type==='hidden' && !watcher.away()) reconcile();
+      while (events.length && !done && !due()) {
+        if (!await post('event')) break;
       }
     } finally { flushing=false; }
   }
@@ -160,6 +251,7 @@
       await ctx.close();
       $('heard').disabled=false;
       $('sound').textContent='再次试听';
+      $('sound').classList.add('done');
     } catch { notice('试听失败，请检查耳机后重试'); }
     $('sound').disabled=false;
   };
@@ -184,7 +276,14 @@
   };
   function audio(data) {
     haltAudio();
+    if ($('audio').dataset.loaded) {
+      const fresh=$('audio').cloneNode(false);
+      fresh.removeAttribute('src');
+      $('audio').replaceWith(fresh);
+    }
     const media=$('audio');
+    media.dataset.loaded='1';
+    const start=Date.parse(data.started);
     const position=SimulationAudio.timelinePosition(data.durations,Date.parse(data.started),now());
     $('player').hidden=false;
     $('retryAudio').hidden=true;
@@ -194,23 +293,35 @@
     }
     if (position.complete) return complete();
     const fail=()=>{
+      if (done || frozen || playlist!==current) return;
+      playlist.destroy();
+      media.pause();
       $('playing').textContent='录音中断，计时继续';
       $('retryAudio').hidden=false;
     };
     $('retryAudio').onclick=()=>resume();
-    media.onerror=fail;
     const resources=data.durations.map((duration,i)=>({duration,url:base+'/audio/'+(i+1)}));
-    playlist=SimulationAudio.createLockedPlaylist({audio:media,resources,onError:fail,onComplete:complete,
+    const current=playlist=SimulationAudio.createLockedPlaylist({audio:media,resources,onError:fail,onComplete:complete,
       onSectionChange:i=>{
         $('playing').textContent='正在播放 Part '+(i+1);
         if (i!==0 || position.sectionIndex===0) $('tabs').children[i]?.click();
       }});
+    media.onerror=fail;
+    media.onplaying=()=>{
+      // A stalled connection can finish decoding a previous part well after
+      // its slot. Stop it and require a fresh server position to recover.
+      const part=Number(media.currentSrc.split('/').pop())-1;
+      const cursor=start+1000*(data.durations.slice(0,part).reduce((a,b)=>a+b,0)+media.currentTime);
+      if (now()-cursor>1000 || playlist!==current) fail();
+    };
     $('volume').oninput=()=>playlist?.setVolume($('volume').value);
     $('volume').oninput();
     void playlist.loadSection(position.sectionIndex,position.offsetSeconds);
   }
   function open(data) {
-    if (state.is_locked || done) return;
+    if (state.is_locked || done || failed) return;
+    if (due()) return freeze();
+    $('desk').inert=false;
     $('blocked').hidden=$('intro').hidden=true;
     $('desk').hidden=false;
     $('mode').textContent=listening?'听力':'阅读';
@@ -223,35 +334,45 @@
     $('manual').hidden=listening;
     if (listening) audioEnd=Date.parse(data.started)+data.durations.reduce((a,b)=>a+b,0)*1000;
     DesktopExamPaper.render(data.units,base,answers,()=>{
-      edits++;
-      savedLabel('尚未保存',true);
+      if (edits++===saved) checkpoint();
+      savedLabel(offline?'修改未确认，等待重连':'尚未保存',true);
       clearTimeout(saving);
       saving=setTimeout(save,400);
     });
     if (keep) savedLabel('保留未保存的输入，等待重试',true);
     else savedLabel(Object.keys(answers).length?'已恢复服务器草稿':'作答后自动保存');
+    if (state.unlock_count) notice();
+    if (interrupted) {
+      notice('已恢复服务器草稿，退出或锁定前未确认的修改请重新核对。');
+      interrupted=false;
+      checkpoint();
+    }
     if (listening) audio(data);
     watcher.update();
     reconcile();
     if (pending) {
       pending=false;
-      sessionStorage.removeItem(storage+':pending');
-      notice('服务器尚未收到交卷，请核对答案后重新交卷。');
+      checkpoint();
+      notice('服务器仍显示本卷进行中，请核对答案后再交卷。');
     }
   }
   function reconcile() {
     if (state.hidden_at && !watcher.away() && !events.some(e=>e.type==='visible')) {
-      events.push({type:'visible',client_ts:Date.now()});saveQueue();
+      enqueue('visible');
     }
     void flush();
   }
   async function save() {
-    if (done || busy || saved===edits || watcher.away() || events.length || $('desk').hidden) return;
+    if (writing || pending || failed || frozen || due() || done || busy || saved===edits || watcher.away() || events.length || $('desk').hidden) return;
+    writing=true;
     const revision=edits;
     savedLabel('正在保存…',true);
     const result=await post('save',{answers:{...answers}});
+    writing=false;
+    if (done || state.is_locked || frozen || !mounted) return;
     if (result?.saved && revision===edits && !pending) {
       saved=revision;
+      checkpoint();
       savedLabel('已保存 · '+new Date(result.saved).toLocaleTimeString('zh-CN',{hour12:false}));
     } else if (!pending) savedLabel('尚未保存，等待重试',true);
   }
@@ -262,32 +383,37 @@
   $('cancel').onclick=()=>$('confirm').close();
   $('submit').onclick=async ()=>{
     $('confirm').close();
-    if (busy || state.is_locked || watcher.away()) return;
+    if (busy || pending || due() || frozen || state.is_locked || watcher.away()) return;
     busy=true;
     $('desk').inert=true;
     await flush();
     if (!events.length && !state.is_locked) {
       pending=true;
-      sessionStorage.setItem(storage+':pending','1');
+      checkpoint();
       savedLabel('交卷待确认',true);
       await post('submit',{answers:{...answers}});
     } else notice('请等待监考记录同步后再次交卷。');
     busy=false;
     if (!done) {
-      $('desk').inert=false;
-      if (pending) $('manual').textContent='重新确认交卷';
+      $('desk').inert=pending||frozen||due();
     }
   };
   async function resume() {
-    if (recovery || done) return;
+    if (recovery || done || failed || frozen) return;
     recovery=true;
     const data=await post('resume');
     recovery=false;
-    if (data) open(data);
+    if (data) {
+      watcher.update();
+      reconcile();
+      if (!state.hidden_at && !events.length) open(data);
+    }
   }
   $('retry').onclick=()=>active ? resume() : location.reload();
+  checkpoint();
   report(state);
-  if (active) void resume();
+  if (failed) stop('integrity_unavailable');
+  else if (active) void resume();
   else if (state.mode!=='enforce') stop(state.mode || 'integrity_unavailable');
   else if (state.device_conflict) stop("device_conflict");
   else intro();
@@ -303,25 +429,24 @@
         $('playing').textContent='录音时段已结束，请检查答案';
       }
     }
-    if (polling || poll>performance.now()) return;
+    if (!left) freeze();
+    if (polling || poll>performance.now() || (failed && left)) return;
     polling=true;
     try {
-    poll=performance.now()+3000;
-    if (!left) {
-      $('desk').inert=true;
-      $('confirm').close();
-      savedLabel('时间已到，等待收卷回执',true);
-      const data=await post('expire');
-      if (!done && !data && now()<end) $('desk').inert=false;
-      return;
-    }
-    if (!$('intro').hidden) return;
-    await flush();
-    if (events.length) return;
-    const data=await post('event',{type:'heartbeat',client_ts:Date.now(),queued_ms:0});
-    if (data) reconcile();
-    if (data && !state.is_locked && (!mounted || !$('blocked').hidden)) await resume();
-    else if (data && saved!==edits && !pending) await save();
+      poll=performance.now()+3000;
+      if (!left) {
+        await post('expire');
+        return;
+      }
+      if (!$('intro').hidden || recovery || busy) return;
+      if (pending || (!mounted && !state.is_locked)) return await resume();
+      await flush();
+      if (events.length) return;
+      const data=await post('event',{type:'heartbeat',client_ts:Date.now(),queued_ms:0});
+      if (data) reconcile();
+      if (data && !state.is_locked && (!mounted || !$('blocked').hidden ||
+          (listening && !$('retryAudio').hidden && now()<audioEnd))) await resume();
+      else if (data && saved!==edits && !pending) await save();
     } finally { polling=false; }
   },250);
 })();
