@@ -123,6 +123,7 @@ from services.listening_training import (
     update_task_progress_summary,
     validate_first_attempt_level,
 )
+from services import mock_exam_paper_copy as _mock_exam_papers
 from services import mock_exam_review as _mock_review
 from services import mock_exam_review_workflow as _mock_review_workflow
 from services import mock_exam_runtime as _mock_exam_runtime
@@ -8716,6 +8717,17 @@ def _exam_section_context(exam, sess, section):
     }
 
 
+def _mock_exam_library(exam, section):
+    """题库当前版本。考试页和判分都经 _mock_exam_papers 取本场固定的试卷。"""
+    load = {
+        "listening": _load_listening_test_payload,
+        "reading": _load_reading_test_payload,
+        "writing": _load_writing_test_payload,
+    }[section]
+    test_id = getattr(exam, f"{section}_test_id")
+    return load(test_id)[0] if test_id else None
+
+
 @app.route("/exam/<int:exam_id>/session/<token>/listening")
 def mock_exam_listening(exam_id, token):
     exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
@@ -8727,7 +8739,7 @@ def mock_exam_listening(exam_id, token):
     ):
         return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
 
-    test, _path, _safe = _load_listening_test_payload(exam.listening_test_id)
+    test = _mock_exam_papers.opening(sess, "listening", lambda k: _mock_exam_library(exam, k))
     if not test:
         return f"听力题目 {exam.listening_test_id} 不存在", 404
 
@@ -8757,7 +8769,7 @@ def mock_exam_reading(exam_id, token):
     if sess.reading_submitted_at or sess.current_section == MockExamSession.SECTION_FINISHED:
         return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
 
-    test, _path, _safe = _load_reading_test_payload(exam.reading_test_id)
+    test = _mock_exam_papers.opening(sess, "reading", lambda k: _mock_exam_library(exam, k))
     if not test:
         return f"阅读题目 {exam.reading_test_id} 不存在", 404
 
@@ -8801,7 +8813,7 @@ def mock_exam_writing(exam_id, token):
     if sess.writing_submitted_at or sess.status == MockExamSession.STATUS_SUBMITTED:
         return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
 
-    test, _path, _safe = _load_writing_test_payload(exam.writing_test_id)
+    test = _mock_exam_papers.opening(sess, "writing", lambda k: _mock_exam_library(exam, k))
     if not test:
         return f"写作题目 {exam.writing_test_id} 不存在", 404
 
@@ -8852,7 +8864,7 @@ def api_mock_exam_submit_listening(exam_id, token):
     if sess.listening_submitted_at:
         return jsonify({"ok": True, "already_submitted": True})
 
-    payload, _path, _safe = _load_listening_test_payload(exam.listening_test_id)
+    payload = _mock_exam_papers.load(sess, "listening", lambda: _mock_exam_library(exam, "listening"))
     if not payload:
         return jsonify({"ok": False, "error": "test_not_found"}), 404
 
@@ -8896,7 +8908,7 @@ def api_mock_exam_submit_reading(exam_id, token):
     if sess.reading_submitted_at:
         return jsonify({"ok": True, "already_submitted": True})
 
-    payload, _path, _safe = _load_reading_test_payload(exam.reading_test_id)
+    payload = _mock_exam_papers.load(sess, "reading", lambda: _mock_exam_library(exam, "reading"))
     if not payload:
         return jsonify({"ok": False, "error": "test_not_found"}), 404
 

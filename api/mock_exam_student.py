@@ -11,6 +11,7 @@ from datetime import datetime
 from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 
 from models import MockExam, MockExamReview, MockExamSession, db
+from services import mock_exam_paper_copy as papers
 from services import mock_exam_review as review
 from services import mock_exam_review_workflow as review_workflow
 from services import mock_exam_runtime as runtime
@@ -132,7 +133,8 @@ def save_objective_draft(exam_id: int, token: str, section: str):
         return jsonify({"ok": False, "error": str(exc)}), 400
 
     if not saved:
-        payload = _load_payload(section, getattr(exam, f"{section}_test_id"))
+        test_id = getattr(exam, f"{section}_test_id")
+        payload = papers.load(mock_session, section, lambda: _load_payload(section, test_id))
         if payload:
             runtime.finalize_expired_section(
                 mock_session,
