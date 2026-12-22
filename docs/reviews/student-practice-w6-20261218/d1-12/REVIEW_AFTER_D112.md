@@ -43,8 +43,8 @@ T09 没有做 Chrome、WebKit、小程序真机的全端对照。T08 的不同�
 
 | 命令 | 结果 |
 |---|---|
-| `portable/run.sh units` | 298 项：293 通过，5 跳过（跳过项与改动前相同） |
-| `acceptance/run.sh units`，含新文件，分两组 | 学习桌组 106 项（101 通过，5 跳过）；模考与监考组 165 项通过。R3 修复后，相关的模考与监考用例 151 项通过 |
+| `portable/run.sh units` | 301 项：296 通过，5 跳过（跳过项与改动前相同） |
+| `acceptance/run.sh units`，含新文件，分两组 | 学习桌组 106 项（101 通过，5 跳过）；模考与监考组 165 项通过。R3 修复后，相关的模考与监考用例 163 项通过 |
 | `portable/node.sh` | 224 项通过（原 210，新增 14） |
 | `portable/smoke.sh` 阅读、听力、模考 | 通过 |
 | `verify.py --history` | 历史 283 份一致；与 D1.11 的差异只有 [文件清单](CHANGED_FILES_D112.md) 列出的文件 |

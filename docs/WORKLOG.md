@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-22 — 网页模考：考试中改卷不再影响判分（Claude，已授权）
+
+实测确认主线和本分支的网页端都会按改后的试卷判分，删卷则交不了卷。现与桌面端共用试卷副本，两端可互相接续，见[修复说明](reviews/student-practice-w6-20261218/d1-12/EXAM_FIX_D112.md)。没有表结构变更。推送到 `claude/laughing-pasteur-il1c9z`，没有合并或部署，线上问题仍在。
+
 ## 2026-12-22 — 桌面模考：开考后改卷仍能收卷（Claude，已授权）
 
 开考时固定听力和阅读试卷副本，之后的作答、续考和收卷不再受题库修改影响，见[修复说明](reviews/student-practice-w6-20261218/d1-12/EXAM_FIX_D112.md)。Python 回归和 Linux Electron 场景通过。推送到 `claude/laughing-pasteur-il1c9z`，没有合并、部署或发布。

@@ -24,6 +24,8 @@
 | `static/js/desktop_exam_guard.js`、`static/js/desktop_exam.js` | 修改 | 事件时间校正；关窗提示 |
 | `services/desktop_exam_guard.py`、`api/desktop_exam.py` | 修改 | 续接页面时间；标记需核实的中断；记录本场试卷版本 |
 | `services/desktop_exam_paper.py`、`services/desktop_exam.py` | 修改 | 开考时保存试卷副本，之后都用副本 |
+| `services/mock_exam_paper_copy.py` | 新增 | 两端共用：保存、核对和读取本场试卷 |
+| `app.py`、`api/mock_exam_student.py` | 修改 | 网页端考试页、交卷和到点收卷取本场试卷 |
 | `services/exam_integrity.py`、`api/exam_integrity.py` | 修改 | 汇总待核实中断；新增“已核实中断”操作 |
 | `templates/admin/mock_exam_integrity.html` | 修改 | 监考页提示与按钮 |
 
@@ -43,6 +45,8 @@
 | `tests/test_practice_desktop_listening_app.py` | 修改 | 回执编号、音频变更标记 |
 | `tests/test_practice_desktop_exam.js`、`tests/test_practice_desktop_exam_app.py` | 修改 | 页面时间、重复投递、中断核实、开考后改卷 |
 | `tests/test_exam_integrity_routes.py` | 修改 | 中断核实接口，网页端不受影响 |
+| `tests/test_mock_exam_paper_copy.py` | 新增 | 网页端考试中改卷、删卷、副本丢失和写入失败 |
+| `tests/exam_integrity_e2e_support.py`、`.github/workflows/ci.yml` | 修改 | 合成题库可编辑、状态目录隔离；CI 加入上一行的测试 |
 | `tests/test_exam_integrity_e2e.py` | 修改 | 四个模考页的输出不含精听内容；对应新的模板文件 |
 | `tests/test_exam_guard.js` | 修改 | 网页端离开记录的先后顺序 |
 | `desktop/test/exam-visibility.test.cjs` | 修改 | 考试前、中、后的关窗行为 |
