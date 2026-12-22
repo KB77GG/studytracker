@@ -10,6 +10,7 @@ proxy_tts 用 _is_high_quality_mp3 门控：只在 Youdao 给 v1 时用它，否
 
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import api.dictation as dictation_mod
 from api.dictation import (
@@ -146,7 +147,7 @@ class DictationTtsHybridTest(unittest.TestCase):
 
     def test_tts_text_matches_configured_repeat(self):
         # 默认 DICTATION_TTS_REPEAT_COUNT=1：读一遍、补句号
-        with app.app_context():
+        with app.app_context(), patch.dict(app.config, DICTATION_TTS_REPEAT_COUNT="1"):
             self.assertEqual(_dictation_tts_text("apple"), "apple.")
 
     def test_youdao_query_strips_trailing_period(self):

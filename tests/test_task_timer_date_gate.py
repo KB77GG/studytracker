@@ -69,7 +69,7 @@ class TaskTimerDateGateRouteTest(unittest.TestCase):
             db.session.flush()
             plan = StudyPlan(
                 student_id=profile.id,
-                plan_date=beijing_today() - timedelta(days=1),
+                plan_date=beijing_today() - timedelta(days=2),
                 status=StudyPlan.STATUS_PUBLISHED,
                 created_by=teacher.id,
             )
@@ -160,7 +160,7 @@ class TaskTimerDateGateRouteTest(unittest.TestCase):
     def test_legacy_study_session_timer_closes_at_three_am_and_counts_ten_seconds(self):
         with self.app.app_context():
             task = Task(
-                date=(beijing_today() - timedelta(days=1)).isoformat(),
+                date=(beijing_today() - timedelta(days=2)).isoformat(),
                 student_name="计时学生",
                 category="学习任务",
                 detail="legacy cross midnight",

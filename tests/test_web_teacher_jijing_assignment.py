@@ -64,7 +64,7 @@ class WebTeacherJijingAssignmentTest(unittest.TestCase):
         self.assertIn('<optgroup label="虾滑听力">', template)
         self.assertIn('<optgroup label="ZYZ 阅读">', template)
         self.assertIn("resourceType === 'jijing'", template)
-        self.assertIn("学生进入虾滑网页题目完成练习", template)
+        self.assertIn("学生进入网页题目完成练习", template)
 
 
 if __name__ == "__main__":

@@ -336,11 +336,12 @@ class CambridgeSameDayRetryTest(unittest.TestCase):
             )
 
     def test_historical_cambridge_retry_remains_locked(self):
-        yesterday = (beijing_today() - timedelta(days=1)).isoformat()
+        # Yesterday's work stays open until 03:00.
+        closed = (beijing_today() - timedelta(days=2)).isoformat()
         with self.app.app_context():
             task_id = self._seed_completed_attempt(
                 "listening",
-                task_date=yesterday,
+                task_date=closed,
             )
 
         with (

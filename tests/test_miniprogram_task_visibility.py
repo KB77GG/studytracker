@@ -1,7 +1,7 @@
 import json
 import time
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import jwt
@@ -20,7 +20,7 @@ from models import (
     User,
     db,
 )
-from services.task_date_gate import SHANGHAI
+from services.task_date_gate import SHANGHAI, beijing_today
 
 
 class MiniprogramTaskVisibilityApiTest(unittest.TestCase):
@@ -35,7 +35,7 @@ class MiniprogramTaskVisibilityApiTest(unittest.TestCase):
         db.init_app(self.app)
         self.app.register_blueprint(mp_bp)
 
-        self.today = date.today()
+        self.today = beijing_today()
         self.d1 = self.today - timedelta(days=1)
         self.d2 = self.today - timedelta(days=2)
         # 首页固定窗口：前两天、今天、后两天。
@@ -370,8 +370,11 @@ class MiniprogramTaskVisibilityApiTest(unittest.TestCase):
         self.assertTrue(detail.get_json()["task"]["can_write"])
         self.assertFalse(detail.get_json()["task"]["read_only"])
 
+        with self.app.app_context():  # yesterday's work stays open until 03:00
+            db.session.get(Task, self.completed_listening_id).date = self.d2.isoformat()
+            db.session.commit()
         history = self.client.get(
-            f"/api/miniprogram/student/tasks/today?date={self.d1.isoformat()}",
+            f"/api/miniprogram/student/tasks/today?date={self.d2.isoformat()}",
             headers=self._headers(self.student_id, User.ROLE_STUDENT),
         )
         historical = next(
@@ -768,8 +771,8 @@ class MiniprogramTaskVisibilityApiTest(unittest.TestCase):
     def test_student_status_label_preserves_submitted_semantics_across_date_gate(self):
         with self.app.app_context():
             historical = self._task(
-                self.d1,
-                "d1 submitted",
+                self.d2,
+                "d2 submitted",
                 "submitted",
                 self.teacher_id,
             )
@@ -785,13 +788,13 @@ class MiniprogramTaskVisibilityApiTest(unittest.TestCase):
             historical_id = historical.id
 
         history = self.client.get(
-            f"/api/miniprogram/student/tasks/today?date={self.d1.isoformat()}",
+            f"/api/miniprogram/student/tasks/today?date={self.d2.isoformat()}",
             headers=self._headers(self.student_id, User.ROLE_STUDENT),
         )
         historical_payload = next(
             item
             for item in history.get_json()["tasks"]
-            if item["task_name"].endswith(" - d1 submitted")
+            if item["task_name"].endswith(" - d2 submitted")
         )
         self.assertEqual(historical_payload["status"], "submitted")
         self.assertEqual(historical_payload["status_label"], "已提交，待批改")
@@ -818,7 +821,7 @@ class MiniprogramTaskVisibilityApiTest(unittest.TestCase):
         submitted_history = next(
             item
             for item in review_center.get_json()["items"]
-            if item["title"] == "课后作业 - d1 submitted"
+            if item["title"] == "课后作业 - d2 submitted"
         )
         self.assertEqual(submitted_history["state_label"], "已提交，待批改")
         self.assertEqual(submitted_history["display_state_label"], "已提交，待批改")

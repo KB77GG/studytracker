@@ -1,14 +1,15 @@
 """Access control and server-owned attempt tests for the web writing library."""
 
 import json
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from flask import Flask
 from flask_login import LoginManager
 
 from api.writing_library import writing_library_bp
-from models import StudentProfile, Task, WritingTypingAttempt, db, utcnow_naive
+from models import StudentProfile, Task, User, WritingTypingAttempt, db, utcnow_naive
+from services.task_date_gate import beijing_today
 from services.writing_assignments import (
     WritingAssignmentError,
     build_snapshot,
@@ -17,6 +18,9 @@ from services.writing_assignments import (
     typing_attempt_ids,
 )
 from services.writing_library import get_exercise
+
+
+STUDENTS = ("写作学生", "另一位学生")
 
 
 @pytest.fixture()
@@ -32,8 +36,8 @@ def writing_app():
     login_manager = LoginManager(app)
 
     @login_manager.user_loader
-    def _load_user(_user_id):
-        return None
+    def _load_user(user_id):
+        return db.session.get(User, int(user_id))
 
     app.add_url_rule("/", endpoint="index", view_func=lambda: "home")
     app.add_url_rule("/practice", endpoint="practice_library", view_func=lambda: "practice")
@@ -46,9 +50,11 @@ def writing_app():
     app.register_blueprint(writing_library_bp)
     with app.app_context():
         db.create_all()
-        db.session.add_all(
-            [StudentProfile(full_name="写作学生"), StudentProfile(full_name="另一位学生")]
-        )
+        for name in STUDENTS:
+            user = User(username=name, password_hash="x", role=User.ROLE_STUDENT, is_active=True)
+            db.session.add(user)
+            db.session.flush()
+            db.session.add(StudentProfile(full_name=name, user_id=user.id))
         db.session.commit()
     yield app
     with app.app_context():
@@ -63,7 +69,7 @@ def writing_client(writing_app):
 
 def _verify(client, name="写作学生"):
     with client.session_transaction() as flask_session:
-        flask_session["practice_student_name"] = name
+        flask_session["_user_id"] = str(STUDENTS.index(name) + 1)
 
 
 def test_guest_is_redirected_to_identity_gate(writing_client):
@@ -160,8 +166,7 @@ def test_attempt_is_owned_by_verified_student(writing_client):
 
 
 def test_classroom_mode_runs_without_creating_student_record(writing_app, writing_client):
-    with writing_client.session_transaction() as flask_session:
-        flask_session["classroom_unlocked"] = True
+    writing_app.config["PRACTICE_CLASSROOM_CHECK"] = lambda: True
 
     response = writing_client.post(
         "/writing/api/t2-010/typing/start", json={"band": "6.5"}
@@ -176,7 +181,7 @@ def _assigned_writing_task(app, resource_type, resource_id):
     with app.app_context():
         snapshot = build_snapshot(resource_type, resource_id)
         task = Task(
-            date=date.today().isoformat(),
+            date=beijing_today().isoformat(),
             student_name="写作学生",
             category="雅思-写作-练习",
             detail=snapshot["title"],
@@ -334,7 +339,7 @@ def test_bound_attempt_replay_after_cutoff_is_read_only(writing_app, writing_cli
     first_result = finished.get_json()["attempt"]
     with writing_app.app_context():
         task = db.session.get(Task, task_id)
-        task.date = (date.today() - timedelta(days=3)).isoformat()
+        task.date = (beijing_today() - timedelta(days=3)).isoformat()
         db.session.commit()
         original_note = task.student_note
         original_timestamp = task.submitted_at
@@ -355,7 +360,7 @@ def test_omitted_task_id_does_not_bypass_assignment_cutoff(writing_app, writing_
     attempt_id = _start_assigned(writing_client, task_id)
     with writing_app.app_context():
         task = db.session.get(Task, task_id)
-        task.date = (date.today() - timedelta(days=3)).isoformat()
+        task.date = (beijing_today() - timedelta(days=3)).isoformat()
         db.session.commit()
     response = _finish(writing_client, attempt_id)
     assert response.status_code == 409
@@ -412,7 +417,7 @@ def test_start_rejects_closed_assignment_without_creating_attempt(
     task_id = _assigned_writing_task(writing_app, "exercise", "t2-010")
     with writing_app.app_context():
         task = db.session.get(Task, task_id)
-        task.date = (date.today() + timedelta(days=day_delta)).isoformat()
+        task.date = (beijing_today() + timedelta(days=day_delta)).isoformat()
         task.status = status
         db.session.commit()
     response = writing_client.post(

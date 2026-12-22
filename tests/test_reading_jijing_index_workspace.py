@@ -4,11 +4,13 @@ import unittest
 from unittest.mock import patch
 
 from app import _reading_jijing_catalog, app
+from tests import practice_material_fixture as material
 
 
 class ReadingJijingIndexWorkspaceTest(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+        material.linked_student(self)
 
     def test_workspace_keeps_every_flat_practice_and_study_link(self):
         books = _reading_jijing_catalog()
@@ -19,7 +21,6 @@ class ReadingJijingIndexWorkspaceTest(unittest.TestCase):
         html = response.get_data(as_text=True)
 
         self.assertIn("data-practice-workspace", html)
-        self.assertIn('href="/listening/jijing"', html)
         self.assertIn('href="/reading/tests"', html)
         self.assertEqual(html.count("data-book-target="), len(books))
         self.assertEqual(

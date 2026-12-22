@@ -78,6 +78,7 @@ class ToeflPracticeV2RescueTests(unittest.TestCase):
         )
         self.assertEqual(self.validator.find_forbidden_keys(self.content), [])
 
+    @unittest.skipUnless(SOURCE_ROOT.is_dir(), "the source files are not on this machine")
     def test_staging_package_is_structurally_valid(self):
         errors, summary = self.validator.validate_package(
             PACKAGE, SCHEMA, SOURCE_ROOT

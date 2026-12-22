@@ -4,16 +4,27 @@
 缺失时精听单句 seek 会退化成从头播放整段（iOS AVPlayer 不受影响）。
 """
 
+import tempfile
 import unittest
+from pathlib import Path
 
 from app import app
+from tests import practice_material_fixture as material
 
-AUDIO_PATH = "/static/listening/ielts10_test1_s1.mp3"
+AUDIO_PATH = "/static/listening/sound.mp3"
 
 
 class StaticAudioHeadersTest(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+        material.linked_student(self)  # the recordings are for people who have signed in
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(setattr, app, "static_folder", app.static_folder)
+        app.static_folder = folder.name
+        path = Path(folder.name, "listening/sound.mp3")
+        path.parent.mkdir()
+        path.write_bytes(bytes(2048))
 
     def test_plain_200_advertises_accept_ranges(self):
         resp = self.client.get(AUDIO_PATH)
@@ -33,12 +44,10 @@ class StaticAudioHeadersTest(unittest.TestCase):
             resp.close()
 
     def test_non_audio_200_untouched(self):
-        resp = self.client.get("/static/listening/ielts10_test1_s1.json")
-        try:
-            self.assertEqual(resp.status_code, 200)
-            self.assertIsNone(resp.headers.get("Accept-Ranges"))
-        finally:
-            resp.close()
+        # Werkzeug 3.2 names ranges for every file. What counts is that this page adds nothing.
+        with app.test_request_context("/static/js/page.js"):
+            resp = app.process_response(app.response_class("text", mimetype="text/javascript"))
+        self.assertIsNone(resp.headers.get("Accept-Ranges"))
 
 
 if __name__ == "__main__":

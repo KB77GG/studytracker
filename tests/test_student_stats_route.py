@@ -6,13 +6,14 @@
 
 import time
 import unittest
-from datetime import date, timedelta
+from datetime import timedelta
 
 import jwt
 from flask import Flask
 
 from api.miniprogram import mp_bp
 from models import StudentProfile, Task, User
+from services.task_date_gate import beijing_today
 
 
 class StudentStatsRouteTest(unittest.TestCase):
@@ -28,7 +29,7 @@ class StudentStatsRouteTest(unittest.TestCase):
         db.init_app(self.app)
         self.app.register_blueprint(mp_bp)
 
-        today = date.today()
+        today = beijing_today()
         yesterday = today - timedelta(days=1)
         with self.app.app_context():
             db.create_all()
