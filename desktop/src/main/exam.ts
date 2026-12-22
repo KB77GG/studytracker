@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { entry, examPath } from './policy';
 
 const current = new WeakMap<Session, string>();
+const refreshMonitor = new WeakMap<Session, () => void>();
 
 export function device() {
   // The supervisor creates a private profile. No machine ID or global state.
@@ -21,8 +22,10 @@ export function observe(session: Session, origin: string, url: string, state?: s
   if (!url.startsWith(origin + '/')) return;
   const path = examPath(new URL(url).pathname);
   if (!path) return;
+  const before = current.get(session);
   if (state === 'active') current.set(session, origin + path);
   if (state === 'finished' && current.get(session) === origin + path) current.delete(session);
+  if (before !== current.get(session)) refreshMonitor.get(session)?.();
 }
 
 export function withinExam(session: Session, origin: string, url: string, type: string) {
@@ -49,7 +52,42 @@ export function monitor(win: BrowserWindow, origin: string) {
   win.on('minimize', hide);
   win.on('show', show);
   win.on('restore', show);
-  wc.on('did-finish-load', notify);
+
+  // On macOS, hide()/showInactive() can change visibility without either
+  // window events or a document visibilitychange. Only sample a running exam.
+  const session = wc.session;
+  let timer: NodeJS.Timeout | undefined;
+  let displayed = false;
+  function stop() {
+    clearInterval(timer);
+    timer = undefined;
+  }
+  function reconcile(initial = false) {
+    if (wc.isDestroyed() || win.isDestroyed()) return stop();
+    const active = current.get(session);
+    if (!active || wc.getURL() !== active) {
+      stop();
+      displayed = false;
+      if (initial) notify();
+      return;
+    }
+    if (!timer) timer = setInterval(reconcile, 150);
+    if (wc.isLoadingMainFrame()) return;
+    const away = !win.isVisible() || win.isMinimized();
+    if (!away) displayed = true;
+    const changed = displayed && hidden !== away;
+    if (changed) hidden = away;
+    if (initial || changed) notify();
+  }
+  const refresh = () => reconcile();
+  refreshMonitor.set(session, refresh);
+  wc.on('did-finish-load', () => reconcile(true));
+  function cleanup() {
+    stop();
+    if (refreshMonitor.get(session) === refresh) refreshMonitor.delete(session);
+  }
+  win.once('closed', cleanup);
+  wc.once('destroyed', cleanup);
   wc.on('will-frame-navigate', e => {
     const active = current.get(wc.session);
     if (active && wc.getURL() === active && e.url !== active) e.preventDefault();
