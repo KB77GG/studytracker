@@ -73,6 +73,9 @@
 <script defer src="/static/js/desktop_tasks.js"></script>
 {% endif %}
 <script defer src="/static/js/desk.js{% if desk_v2 %}?v=pwa2g{% elif install_offer %}?v=w5-2{% endif %}"></script>
+{% if mock_exam_watch is defined and mock_exam_watch() -%}
+<script defer src="/static/js/mock_exam_arrival.js"></script>
+{% endif -%}
 </head>
 {% macro icon(name) -%}<svg aria-hidden="true" class="sp-icon"><use href="/static/vendor/lucide/desk.svg#{{ name }}"/></svg>{%- endmacro %}
 {% set home = desktop_home or ('/practice/app/' if app_window else '/practice') %}

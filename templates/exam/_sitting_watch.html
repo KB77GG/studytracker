@@ -1,0 +1,11 @@
+{%- if mock_exam_watch is defined -%}
+{%- if exam_context -%}
+{%- set watch = mock_exam_watch(exam_context.exam_id, exam_context.session_token, exam_context.section) -%}
+{%- elif exam is defined and session is defined -%}
+{%- set watch = mock_exam_watch(exam.id, session.access_token, 'process') -%}
+{%- endif -%}
+{%- if watch -%}
+<script type="application/json" id="mock-exam-watch">{{ watch|tojson }}</script>
+<script src="{{ url_for('static', filename='js/mock_exam_arrival.js') }}" defer></script>
+{%- endif -%}
+{%- endif -%}

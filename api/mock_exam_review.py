@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy.orm import joinedload
 from sqlalchemy.orm.exc import StaleDataError
 from werkzeug.exceptions import NotFound
 
@@ -306,6 +307,8 @@ def student_mock_exams():
     if current_user.is_authenticated and current_user.role == User.ROLE_STUDENT:
         sessions = (
             MockExamSession.query.filter_by(student_profile_id=profile.id)
+            .filter(MockExamSession.status != MockExamSession.STATUS_REPLACED)
+            .options(joinedload(MockExamSession.exam), joinedload(MockExamSession.review))
             .order_by(MockExamSession.started_at.desc())
             .all()
         )
@@ -360,7 +363,12 @@ def student_mock_exams():
         rows.append(row)
     if created_draft:
         db.session.commit()
-    return _json({"ok": True, "verified": True, "name": profile.full_name, "sessions": rows})
+    from api.mock_exam_replacement import announcement
+
+    listing = {"ok": True, "verified": True, "name": profile.full_name, "sessions": rows}
+    if arrival := announcement(profile):
+        listing["arrival"] = arrival
+    return _json(listing)
 
 
 @mock_exam_review_bp.get("/practice/mock-exams/<int:session_id>/review")

@@ -1,0 +1,211 @@
+"""Which sitting of a student counts, and whether its new preparation page has arrived.
+
+A replaced sitting keeps its row with the status "replaced"; ``MockExamReplacement`` names the one
+which follows. The status alone decides that a sitting is void, so that stays true with new
+replacements switched off. The table is read only once a replacement is known or searched for.
+"""
+
+import weakref
+from datetime import datetime
+
+from flask import current_app
+from sqlalchemy import inspect, select
+
+from models import MockExamReplacement, MockExamSession, db
+from services import mock_exam_review_workflow as workflow
+from services import mock_exam_sitting as sitting
+
+NOTICE = "老师已为你更换试卷，原场不计成绩。准备好后再开始。"
+DELIVERY = {
+    "waiting": "已换卷，等待学生接收",
+    "received": "学生已收到",
+    "started": "已开始",
+    "finished": "已交卷",
+    "replaced": "已再次换卷",
+}
+_INSTALLED = weakref.WeakSet()
+
+
+def enabled():
+    return current_app.config.get("MOCK_EXAM_REPLACEMENT_ENABLED") is True
+
+
+def installed():
+    """False before the migration: there are no replacements then, and exams work as before."""
+    if db.engine in _INSTALLED:
+        return True
+    table = MockExamReplacement.__tablename__
+    if not inspect(db.session.connection()).has_table(table):
+        return False
+    _INSTALLED.add(db.engine)
+    return True
+
+
+def replaced(row):
+    return row.status == MockExamSession.STATUS_REPLACED
+
+
+def _link(**where):
+    return (
+        db.session.scalar(select(MockExamReplacement).filter_by(**where)) if installed() else None
+    )
+
+
+def after(row):
+    """The record of how this sitting was replaced."""
+    return _link(old_session_id=row.id)
+
+
+def before(row):
+    """The record of how this sitting came about, or None for an ordinary one."""
+    return _link(new_session_id=row.id)
+
+
+def latest(row):
+    """The sitting which counts now: the end of the chain. None when it cannot be told."""
+    while row is not None and replaced(row):
+        link = after(row)
+        row = db.session.get(MockExamSession, link.new_session_id) if link else None
+    return row
+
+
+def reserved(exam_id):
+    """The only student profile which may sit this exam, or None when it is an ordinary one."""
+    if not installed():
+        return None
+    return db.session.scalar(
+        select(MockExamReplacement.student_profile_id)
+        .join(MockExamSession, MockExamSession.id == MockExamReplacement.new_session_id)
+        .where(MockExamSession.exam_id == exam_id)
+    )
+
+
+def reserved_exams():
+    """{exam id: name of the student it is for}."""
+    if not installed():
+        return {}
+    return dict(
+        db.session.execute(
+            select(MockExamSession.exam_id, MockExamSession.student_name).join(
+                MockExamReplacement, MockExamSession.id == MockExamReplacement.new_session_id
+            )
+        ).all()
+    )
+
+
+class NotAdmitted(Exception):
+    """Name and passcode are right, but do not lead into a sitting here."""
+
+
+def admit(exam, profile, row):
+    """The sitting to continue after name and passcode, or None for a first entry.
+
+    A passcode is shared with the class, so it neither opens an exam which belongs to one other
+    student nor hands out the new sitting to a browser which never proved to be the student's.
+    """
+    owner = reserved(exam.id)
+    if owner is not None:
+        row = MockExamSession.query.filter_by(
+            exam_id=exam.id, student_profile_id=profile.id
+        ).first()
+        if owner != profile.id or row is None:
+            raise NotAdmitted("exam_reserved")
+    if row is None or not replaced(row):
+        return row
+    if current := follow(row):
+        return current
+    raise NotAdmitted("exam_replaced")
+
+
+def follow(row):
+    """The sitting which replaced this one, for the student it belongs to and nobody else.
+
+    Knowing the address of the old sitting proves nothing. The account does, and so does the
+    signed cookie of the browser which entered the old sitting with name and passcode.
+    """
+    profile = workflow.current_student_profile()
+    current = latest(row)
+    if profile and current is not None and workflow.can_student_view_session(current, profile):
+        return current
+    return None
+
+
+def waiting(profile_id):
+    """The newest replacement which this student has not seen yet: (record, sitting) or None."""
+    if not installed():
+        return None
+    found = db.session.execute(
+        select(MockExamReplacement, MockExamSession)
+        .join(MockExamSession, MockExamSession.id == MockExamReplacement.new_session_id)
+        .where(
+            MockExamReplacement.student_profile_id == profile_id,
+            MockExamReplacement.received_at.is_(None),
+            MockExamSession.status == MockExamSession.STATUS_IN_PROGRESS,
+            MockExamSession.listening_started_at.is_(None),
+        )
+        .order_by(MockExamReplacement.id.desc())
+        .limit(1)
+    ).first()
+    return tuple(found) if found else None
+
+
+def receive(row, now=None):
+    """The preparation page of this sitting is open and visible. Once is enough.
+
+    Only the sitting in force can report that. Belongs in the transaction of the caller.
+    """
+    link = None if replaced(row) else before(row)
+    if link and link.received_at is None:
+        link.received_at = now or datetime.utcnow()
+    return bool(link)
+
+
+def confirm(row):
+    """``receive`` on its own. Repeated reports of an open page stay reads."""
+    link = before(row)
+    if link and link.received_at is None:
+        receive(sitting.locked(row))
+        db.session.commit()
+    return bool(link)
+
+
+def resend(row, now=None):
+    """Announce the same new sitting once more. None unless it is still waiting."""
+    row = sitting.locked(row)
+    link = after(row)
+    if link and state(link) == "waiting":
+        link.sent_at = now or datetime.utcnow()
+        link.sent_count += 1
+        db.session.commit()
+        return link
+    db.session.rollback()
+    return None
+
+
+def state(link):
+    row = db.session.get(MockExamSession, link.new_session_id)
+    if row is None or replaced(row):
+        return "replaced"
+    if row.status == MockExamSession.STATUS_SUBMITTED:
+        return "finished"
+    if row.listening_started_at:
+        return "started"
+    return "received" if link.received_at else "waiting"
+
+
+def links(rows):
+    """{sitting id: (record which replaced it, record which brought it about)} for a list."""
+    ids = [row.id for row in rows]
+    found = {number: [None, None] for number in ids}
+    if ids and installed():
+        table = MockExamReplacement
+        for link in db.session.scalars(
+            select(table).where(
+                db.or_(table.old_session_id.in_(ids), table.new_session_id.in_(ids))
+            )
+        ):
+            if link.old_session_id in found:
+                found[link.old_session_id][0] = link
+            if link.new_session_id in found:
+                found[link.new_session_id][1] = link
+    return found

@@ -1,3 +1,4 @@
+{%- include "exam/_sitting_watch.html" -%}
 {%- if exam_integrity_config is defined -%}
 {%- if exam_context -%}
 {%- set integrity_config = exam_integrity_config(exam_context.exam_id, exam_context.session_token, exam_context.section) -%}

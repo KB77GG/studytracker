@@ -15,12 +15,22 @@
     </div>
   </div>
 
+  {% if session.status == 'replaced' %}
+  <div class="card" role="note" style="border-left:4px solid #c98a1b;">
+    <p style="margin:0;"><strong>已换卷 · 不计成绩。</strong>以下答案、分数和时间线只供核查，不会再变。
+    {% if summary.replacement %}{{ summary.replacement.text }}。{% if summary.replacement.results_url %}<a href="{{ summary.replacement.results_url }}">查看新场</a>{% endif %}{% endif %}</p>
+  </div>
+  {% endif %}
+  {% if summary.replaces %}
+  <div class="card" role="note"><p style="margin:0;">这是换卷后的新场。<a href="{{ summary.replaces.url }}">查看原场 {{ summary.replaces.exam_name }}</a></p></div>
+  {% endif %}
+
   {% include "admin/_exam_integrity_summary.html" %}
 
   <div class="card">
     <p style="margin:0;">
       状态：<strong>{{ summary.status_text }}</strong>
-      {% if summary.status != 'submitted' %}（当前：{{ summary.current_section }}）{% endif %}
+      {% if summary.status == 'replaced' %}（换卷时在 {{ summary.current_section }}）{% elif summary.status != 'submitted' %}（当前：{{ summary.current_section }}）{% endif %}
       · 开始 {{ summary.started_at_text or '—' }}
       · 交卷 {{ summary.finished_at_text or '—' }}
       · 听力+阅读客观科综合 Band

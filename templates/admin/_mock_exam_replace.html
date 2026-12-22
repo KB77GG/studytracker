@@ -1,0 +1,109 @@
+{# The replacement panel. static/js/mock_exam_replace.js puts it into a dialog and submits it. #}
+{% set names = {'intro': '章节页', 'listening': '听力', 'reading': '阅读', 'writing': '写作', 'finished': '已完成'} %}
+<div class="replace-panel" data-replace-panel>
+  <header>
+    <h2>换卷 · {{ row.student_name }}</h2>
+    <button type="button" data-replace-close aria-label="关闭">×</button>
+  </header>
+  <dl class="replace-facts">
+    <div><dt>原场次</dt><dd>{{ exam.name }}</dd></div>
+    <div><dt>进行到</dt><dd>{{ names.get(row.current_section, row.current_section) }}{% if overdue %}（时间已到，没有收到交卷）{% endif %}</dd></div>
+    <div><dt>已交科目</dt><dd>
+      {%- set handed = [] -%}
+      {%- for section in ('listening', 'reading', 'writing') if row[section ~ '_submitted_at'] %}{% set _ = handed.append(names[section]) %}{% endfor -%}
+      {{ handed|join('、') or '无' }}</dd></div>
+  </dl>
+
+  {% if choices %}
+  {% if handed %}<p class="replace-alert">{{ handed|join('、') }}已经交卷，换卷后这部分也不计成绩，需要整场重考。</p>{% endif %}
+  <form data-replace-form data-version="{{ version }}" data-request="{{ request_id }}">
+    <fieldset class="replace-mode">
+      <legend>新试卷</legend>
+      <label><input type="radio" name="replace_mode" value="template"{% if templates %} checked{% else %} disabled{% endif %}> 用已配好的模考{% if not templates %}（没有科目相同的）{% endif %}</label>
+      <label><input type="radio" name="replace_mode" value="choose"{% if not templates %} checked{% endif %}> 单独选卷</label>
+    </fieldset>
+
+    <div data-replace-template{% if not templates %} hidden{% endif %}>
+      <label for="replaceTemplate">选择一场</label>
+      <select id="replaceTemplate" class="form-control">
+        <option value="">-- 请选择 --</option>
+        {% for item in templates %}
+        <option value="{{ item.id }}" data-papers='{{ item.papers|tojson }}'>{{ item.name }}</option>
+        {% endfor %}
+      </select>
+      <ul data-replace-papers aria-live="polite"></ul>
+      <p class="form-text">只借用这场的试卷和时长，不会改动它，也不会把学生加进去。</p>
+    </div>
+
+    <fieldset data-replace-choose{% if templates %} hidden disabled{% endif %}>
+      <legend class="replace-hidden">逐科选卷</legend>
+      {% for subject in ('listening', 'reading') %}
+      {% set subject_label = section_names[subject] %}
+      {% set catalog = catalogs[subject] %}
+      {% set options = choices[subject] %}
+      {% set keep = {'id': current.ids[subject], 'label': labels[subject].get(current.ids[subject], current.ids[subject])} %}
+      {% include "admin/_mock_sprint_picker.html" %}
+      {% endfor %}
+      {% if 'writing' in sections %}
+      <div class="form-group">
+        <label for="replaceWriting">写作题目</label>
+        <select id="replaceWriting" name="writing_test_id" class="form-control">
+          {% for opt in choices.writing %}
+          <option value="{{ opt.id }}"{% if opt.id == current.ids.writing %} selected{% endif %}>{{ opt.label }}{% if opt.id == current.ids.writing %}（沿用原场）{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="replace-minutes">
+        {% for section in sections %}
+        <label>{{ section_names[section] }}时长（分钟）<input type="number" class="form-control" name="{{ section }}_minutes" value="{{ current.minutes[section] }}" min="1" max="180"></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <p class="form-text" data-replace-history aria-live="polite">正在核对这名学生做过的试卷…</p>
+    <p>监考模式：<strong>{{ mode }}</strong>。沿用原场要求，只会更严，不会放宽。学生要重新登记设备并确认承诺。</p>
+    <label for="replaceReason">原因（可选，只给老师看）</label>
+    <input id="replaceReason" class="form-control" maxlength="200" autocomplete="off">
+    <p class="replace-alert">仅替换这名学生的本次模考。旧场不计成绩，新卷从听力开始。</p>
+    <footer>
+      <button type="submit" class="btn btn-primary">换卷并推送</button>
+      <button type="button" class="btn btn-outline" data-replace-close>取消</button>
+    </footer>
+  </form>
+  {% elif refusal %}
+  <p class="replace-alert" role="alert">{{ refusal }}</p>
+  {% elif not link %}
+  <p class="replace-alert" role="alert">换卷功能没有开启。</p>
+  {% endif %}
+  <p class="replace-error" role="alert" data-replace-error hidden></p>
+  <section data-replace-status{% if link %} data-link='{{ link|tojson }}'{% endif %} aria-live="polite" hidden></section>
+</div>
+<style>
+.replace-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 32px);padding:0;border:0;border-radius:14px;color:#23362f;overflow:auto;box-shadow:0 18px 60px rgba(20,40,34,.32)}
+.replace-dialog::backdrop{background:rgba(20,34,30,.45)}
+.replace-panel{display:grid;gap:14px;padding:22px 24px;line-height:1.6}
+.replace-panel form,.replace-panel [data-replace-choose],.replace-panel [data-replace-status]{display:grid;gap:14px}
+.replace-panel [hidden]{display:none!important}
+.replace-panel [data-replace-choose]{min-width:0;margin:0;padding:0;border:0}
+.replace-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.replace-panel header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.replace-panel h2{margin:0;font-size:21px}
+.replace-panel header button{width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:#53665a}
+.replace-panel p{margin:0}
+.replace-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0;padding:12px 14px;border-radius:10px;background:#f2f6f4}
+.replace-facts dt{font-size:12px;color:#5d6f66}.replace-facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.replace-mode{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;padding:0;border:0}
+.replace-mode legend{width:100%;padding:0;font-weight:600}
+.replace-mode label{display:flex;align-items:center;gap:8px;min-height:44px}
+.replace-panel fieldset[data-sprint-picker]{margin:0;padding:12px 14px;border:1px solid #d9e2dd;border-radius:10px}
+.replace-panel ul{margin:8px 0;padding-left:20px}
+.replace-panel select,.replace-panel input:not([type=radio]){width:100%;max-width:100%;min-height:44px;box-sizing:border-box}
+.replace-minutes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.replace-alert{padding:10px 14px;border-left:4px solid #c98a1b;background:#fff7e8}
+.replace-error{padding:10px 14px;border-left:4px solid #b43b3b;background:#fdf0ef;color:#8d2626}
+.replace-panel footer,.replace-actions{display:flex;flex-wrap:wrap;gap:10px}
+.replace-panel .btn{min-height:44px;white-space:normal}
+.replace-state{font-size:18px;font-weight:700}
+@media(max-width:560px){.replace-panel{padding:16px}.replace-facts{grid-template-columns:1fr}}
+</style>

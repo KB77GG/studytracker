@@ -427,7 +427,9 @@ def _mock_asset():
     from models import MockExamSession
 
     exam = db.session.get(MockExamSession, grant[0])
-    return bool(exam and exam.access_token and _digest(exam.access_token) == grant[1])
+    if not exam or exam.status == MockExamSession.STATUS_REPLACED:
+        return False
+    return bool(exam.access_token and _digest(exam.access_token) == grant[1])
 
 
 def paper(payload, kind, *, review=False, scope=None):

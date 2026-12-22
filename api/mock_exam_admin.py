@@ -12,6 +12,7 @@ from flask import Blueprint, flash, jsonify, redirect, render_template, request,
 from flask_login import current_user, login_required
 
 from models import MockExam, MockExamSession, User, db
+from services import mock_exam_arrangement as arrangement
 from services import mock_exam_media as media
 from services import mock_exam_paper_copy as papers
 from services import mock_exam_review as review
@@ -41,13 +42,21 @@ def exam_sessions(exam_id):
         .order_by(MockExamSession.started_at.desc())
         .all()
     )
-    if [sess for sess in sessions if review_papers.repair_legacy_grade(sess, _load_payload)]:
+    # 换卷作废的场次只读留存，不再改动它的判分。
+    if [sess for sess in sessions if _repaired(sess)]:
         db.session.commit()
+    from api.mock_exam_replacement import describe
+
     return render_template(
         "admin/mock_exam_sessions.html",
         exam=exam,
-        rows=[review.summarize_session(sess) for sess in sessions],
+        rows=describe([review.summarize_session(sess) for sess in sessions], sessions),
+        replacing=arrangement.enabled(),
     )
+
+
+def _repaired(sess):
+    return not arrangement.replaced(sess) and review_papers.repair_legacy_grade(sess, _load_payload)
 
 
 @mock_exam_admin_bp.route("/<int:exam_id>/sessions/<int:session_id>")
@@ -59,8 +68,9 @@ def exam_session_detail(exam_id, session_id):
     exam = MockExam.query.get_or_404(exam_id)
     sess = MockExamSession.query.filter_by(id=session_id, exam_id=exam.id).first_or_404()
 
-    if review_papers.repair_legacy_grade(sess, _load_payload):
+    if _repaired(sess):
         db.session.commit()
+    from api.mock_exam_replacement import describe
 
     objective = review_papers.objective(sess, _load_payload)
     prompts = review_papers.load(sess, "writing", _load_payload)
@@ -70,7 +80,7 @@ def exam_session_detail(exam_id, session_id):
         "admin/mock_exam_session_detail.html",
         exam=exam,
         session=sess,
-        summary=review.summarize_session(sess),
+        summary=describe([review.summarize_session(sess)], [sess])[0],
         listening_units=objective["listening"][1],
         reading_units=objective["reading"][1],
         paper_notes={

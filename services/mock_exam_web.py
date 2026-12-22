@@ -29,6 +29,7 @@ REFUSALS = {
         "本场试卷暂时无法读取。已保存的答案和截止时间不变，请联系老师。",
     ),
     "not_saved": (503, "暂时无法保存，答案还在这个页面上。请稍后重试。"),
+    "replaced": (409, "老师已为你更换试卷，这一场不计成绩，也不再保存。请等待页面跳转。"),
     "section_already_submitted": (409, "这一科已经交卷。"),
     "section_not_available": (409, "现在还不能开始这一科。"),
     "section_not_active": (409, "这一科没有在进行。请返回模考首页查看进度。"),
@@ -62,6 +63,13 @@ def _writing(failure):
         raise Refused(failure) from error
 
 
+def _locked(row):
+    row = sitting.locked(row)
+    if row.status == MockExamSession.STATUS_REPLACED:
+        raise Refused("replaced")
+    return row
+
+
 def open_section(row, section, library, now=None):
     """(paper, version of the set) to show, or (None, None) once the section has been collected.
 
@@ -92,7 +100,7 @@ def _candidate(row, library):
 
 def _begin(row, section, library, now):
     with _writing("paper_not_kept"):
-        row = sitting.locked(row)
+        row = _locked(row)
         if not getattr(row, f"{section}_started_at"):
             if section not in papers.versions(row):
                 papers.bind(row, papers.current(row.exam, library, [section]), now)
@@ -109,7 +117,7 @@ def _begin(row, section, library, now):
 def start_listening(row, version, audio_seconds, library):
     """Start the clock for exactly the papers which the page displays."""
     with _writing("paper_not_kept"):
-        row = sitting.locked(row)
+        row = _locked(row)
         if row.listening_submitted_at:
             raise Refused("section_already_submitted")
         if row.current_section not in {"intro", "listening"}:
@@ -131,7 +139,7 @@ def start_listening(row, version, audio_seconds, library):
 
 def close_audio(row):
     with _writing("not_saved"):
-        row = sitting.locked(row)
+        row = _locked(row)
         if row.listening_submitted_at:
             raise Refused("section_already_submitted")
         if row.current_section != "listening" or not row.listening_started_at:
@@ -142,7 +150,7 @@ def close_audio(row):
 
 
 def _active(row, section):
-    row = sitting.locked(row)
+    row = _locked(row)
     if getattr(row, f"{section}_submitted_at"):
         raise Refused("section_already_submitted")
     if not getattr(row, f"{section}_started_at") or row.current_section != section:
@@ -155,7 +163,7 @@ def collect_expired(row, section, library, now=None):
     if not runtime.deadline_expired(row, section, now):
         return False
     with _writing("not_saved"):
-        row = sitting.locked(row)
+        row = _locked(row)
         paper = papers.marking(row, section, library)
         runtime.finalize_expired_section(row, row.exam, section, paper, now)
         _finish(row)
@@ -184,7 +192,7 @@ def save_draft(row, section, answers, library):
 def submit_objective(row, section, answers, seconds, library):
     """Mark the answers, or keep them for a teacher when the paper cannot be proven."""
     with _writing("not_saved"):
-        row = sitting.locked(row)
+        row = _locked(row)
         if getattr(row, f"{section}_submitted_at"):
             db.session.rollback()
             return {"already_submitted": True}
@@ -201,7 +209,7 @@ def submit_objective(row, section, answers, seconds, library):
 
 def save_writing(row, essays):
     with _writing("not_saved"):
-        row = sitting.locked(row)
+        row = _locked(row)
         if row.writing_submitted_at:
             db.session.rollback()
             return {"already_submitted": True}
@@ -213,7 +221,7 @@ def save_writing(row, essays):
 def submit_writing(row, essays, seconds):
     """The essays are not marked here: a teacher reviews them."""
     with _writing("not_saved"):
-        row = sitting.locked(row)
+        row = _locked(row)
         if row.writing_submitted_at:
             db.session.rollback()
             return {"already_submitted": True}

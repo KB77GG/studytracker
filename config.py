@@ -48,6 +48,10 @@ class Config:
     PRACTICE_APP_WORDS_V2_ENABLED = os.environ.get("PRACTICE_APP_WORDS_V2_ENABLED") == "1"
     PRACTICE_APP_WORD_STUDY_V2_ENABLED = os.environ.get("PRACTICE_APP_WORD_STUDY_V2_ENABLED") == "1"
     PRACTICE_APP_WORD_HISTORY_V2_ENABLED = os.environ.get("PRACTICE_APP_WORD_HISTORY_V2_ENABLED") == "1"
+    # Teachers may replace the mock paper of one student. Needs the table from
+    # scripts/create_mock_exam_replacement_table.py. Off stops new replacements only:
+    # sittings which were replaced stay void.
+    MOCK_EXAM_REPLACEMENT_ENABLED = _env_bool("MOCK_EXAM_REPLACEMENT_ENABLED")
     # Mini-program QR login for the practice website. Off unless set to "1"; it also needs
     # the study desk on and the account listed in PRACTICE_DESK_USER_IDS.
     PRACTICE_QR_LOGIN_ENABLED = os.environ.get("PRACTICE_QR_LOGIN_ENABLED") == "1"

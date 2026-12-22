@@ -148,9 +148,10 @@ def grade_objective_section(payload: dict, answers: dict, section: str) -> dict:
 
 
 def awaits_check(mock_session, section: str) -> bool:
-    """Handed in, but kept unmarked until a teacher confirms the paper."""
+    """Handed in, but kept unmarked until a teacher confirms the paper. A void sitting never is."""
     return bool(
-        getattr(mock_session, _field(section, "submitted_at"), None)
+        getattr(mock_session, "status", None) != "replaced"
+        and getattr(mock_session, _field(section, "submitted_at"), None)
         and getattr(mock_session, _field(section, "total"), None) is None
     )
 

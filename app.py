@@ -123,10 +123,12 @@ from services.listening_training import (
     update_task_progress_summary,
     validate_first_attempt_level,
 )
+from services import mock_exam_arrangement as _mock_exam_arrangement
 from services import mock_exam_library as _mock_exam_library
 from services import mock_exam_review as _mock_review
 from services import mock_exam_review_papers as _mock_review_papers
 from services import mock_exam_review_workflow as _mock_review_workflow
+from services import mock_exam_setup as _mock_exam_setup
 from services import mock_exam_web as _mock_exam_web
 from services import mock_exam_writing as _mock_writing
 from services.ielts_exam_payload import build_simulation_payload as _build_simulation_payload
@@ -1985,6 +1987,11 @@ app.extensions["mock_exam_library"] = {
     "listening": lambda test_id: _load_listening_test_payload(test_id),
     "reading": lambda test_id: _load_reading_test_payload(test_id),
     "writing": lambda test_id: _load_writing_test_payload(test_id),
+}
+app.extensions["mock_exam_catalog"] = {
+    "listening": lambda: _mock_exam_listening_options(),
+    "reading": lambda: _mock_exam_reading_options(),
+    "writing": lambda: _mock_exam_writing_options(),
 }
 app.after_request(practice_feedback.receipt)
 
@@ -8442,15 +8449,14 @@ def _mock_exam_writing_options() -> list[dict]:
 
 
 def _generate_mock_exam_pincode() -> str:
-    raw = secrets.token_urlsafe(6).upper()
-    cleaned = re.sub(r"[^A-Z0-9]", "", raw)
-    return (cleaned + "PIN")[:5]
+    return _mock_exam_setup.pincode()
 
 
 def _mock_exam_session_counts() -> dict[int, int]:
-    """各模考的作答人数，一次 group by 查完，避免列表页 N+1。"""
+    """各模考的作答人数，一次 group by 查完，避免列表页 N+1。换卷作废的不算。"""
     rows = (
         db.session.query(MockExamSession.exam_id, func.count(MockExamSession.id))
+        .filter(MockExamSession.status != MockExamSession.STATUS_REPLACED)
         .group_by(MockExamSession.exam_id)
         .all()
     )
@@ -8529,6 +8535,7 @@ def admin_mock_exams_index():
     counts = _mock_exam_session_counts()
     return render_template(
         "admin/mock_exams_index.html",
+        reserved_for=_mock_exam_arrangement.reserved_exams(),
         exams=[_serialize_mock_exam(e, counts.get(e.id, 0)) for e in exams],
     )
 
@@ -8603,6 +8610,10 @@ def api_mock_exam_start(exam_id):
     profile = profiles[0]
 
     sess = MockExamSession.query.filter_by(exam_id=exam.id, student_name=profile.full_name).first()
+    try:
+        sess = _mock_exam_arrangement.admit(exam, profile, sess)
+    except _mock_exam_arrangement.NotAdmitted as refusal:
+        return jsonify({"ok": False, "error": str(refusal)}), 409
     if not sess:
         sess = MockExamSession(
             exam_id=exam.id,
@@ -8623,9 +8634,18 @@ def api_mock_exam_start(exam_id):
     return jsonify({
         "ok": True,
         "session_url": _url_for_with_practice_navigation(
-            "mock_exam_process", exam_id=exam.id, token=sess.access_token
+            "mock_exam_process", exam_id=sess.exam_id, token=sess.access_token
         ),
     })
+
+
+def _mock_exam_void_page(sess):
+    """换卷作废的场次不再打开任何考试页面；正常场次返回 None。"""
+    if sess.status != MockExamSession.STATUS_REPLACED:
+        return None
+    from api.mock_exam_replacement import void_page
+
+    return void_page(sess)
 
 
 @app.route("/exam/<int:exam_id>/session/<token>")
@@ -8634,6 +8654,8 @@ def mock_exam_process(exam_id, token):
     exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
     if err:
         return f"模考会话不存在：{err[0]}", err[1]
+    if void := _mock_exam_void_page(sess):
+        return void
     if sess.status == MockExamSession.STATUS_SUBMITTED:
         return redirect(
             _url_for_with_practice_navigation("mock_exam_result", exam_id=exam.id, token=token)
@@ -8730,6 +8752,8 @@ def _mock_exam_section_page(exam_id, token, section, render):
     exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
     if err:
         return f"模考会话不存在：{err[0]}", err[1]
+    if void := _mock_exam_void_page(sess):
+        return void
     process = _url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token)
     if not _mock_exam_section_open(exam, sess, section):
         return redirect(process)
@@ -8884,6 +8908,8 @@ def mock_exam_result(exam_id, token):
     exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
     if err:
         return f"模考会话不存在：{err[0]}", err[1]
+    if void := _mock_exam_void_page(sess):
+        return void
 
     # 综合分口径与教师复盘页共用一处（雅思规则：.25 / .75 进位）
     overall_band = _mock_review.overall_band(sess.listening_ielts_score, sess.reading_ielts_score)

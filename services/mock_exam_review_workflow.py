@@ -478,7 +478,20 @@ def light_browser_exam_session_id() -> int | None:
     expected_proof = hashlib.sha256(mock_session.access_token.encode("utf-8")).hexdigest()
     if not secrets.compare_digest(saved_proof, expected_proof):
         return None
+    if mock_session.status == MockExamSession.STATUS_REPLACED:
+        return _follow_replacement(mock_session)
     return session_id
+
+
+def _follow_replacement(mock_session: MockExamSession) -> int | None:
+    """The browser proved that it entered this sitting, so it moves on with the student."""
+    from services import mock_exam_arrangement
+
+    current = mock_exam_arrangement.latest(mock_session)
+    if current is None:
+        return None
+    remember_browser_exam_session(current.id)
+    return current.id
 
 
 def current_student_profile() -> StudentProfile | None:

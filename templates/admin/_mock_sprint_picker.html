@@ -3,6 +3,9 @@
   <label for="{{ subject }}Source">题库来源</label>
   <select id="{{ subject }}Source" name="{{ subject }}_source" class="form-control" data-sprint-source>
     <option value="existing">已有整套题库</option>
+    {%- if keep %}
+    <option value="keep">沿用原场 · {{ keep.label }}</option>
+    {%- endif %}
     <option value="sprint"{% if request.form.get(subject ~ '_source') == 'sprint' %} selected{% endif %}>7天热榜 · 自选组卷</option>
   </select>
   <div data-existing-paper style="margin-top:8px;">

@@ -721,6 +721,9 @@ def _section_summary(
     }
 
 
+STATUS_TEXT = {"submitted": "已交卷", "replaced": "已换卷 · 不计成绩"}
+
+
 def summarize_session(sess) -> dict:
     """一条会话在教师端的展示口径（成绩列表与复盘页共用）。"""
     attached_review = getattr(sess, "review", None)
@@ -753,7 +756,7 @@ def summarize_session(sess) -> dict:
         "exam_id": sess.exam_id,
         "student_name": sess.student_name,
         "status": sess.status,
-        "status_text": "已交卷" if sess.status == "submitted" else "进行中",
+        "status_text": STATUS_TEXT.get(sess.status, "进行中"),
         "current_section": sess.current_section,
         "started_at_text": local_time_text(sess.started_at),
         "finished_at_text": local_time_text(sess.finished_at),
@@ -767,7 +770,11 @@ def summarize_session(sess) -> dict:
             "duration_text": duration_text(sess.writing_duration_seconds),
             "auto_submitted": bool(sess.writing_auto_submitted),
         },
-        "overall_band": overall_band(sess.listening_ielts_score, sess.reading_ielts_score),
+        "overall_band": (
+            None
+            if sess.status == "replaced"
+            else overall_band(sess.listening_ielts_score, sess.reading_ielts_score)
+        ),
         "review_status": getattr(attached_review, "status", None),
         "review_status_text": (
             "已发布"

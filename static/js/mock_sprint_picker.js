@@ -18,8 +18,8 @@
     const status = panel.querySelector('[data-sprint-total]');
     function update() {
       const sprint = source.value === 'sprint';
-      existing.hidden = sprint;
-      existing.querySelector('select').disabled = sprint;
+      existing.hidden = source.value !== 'existing';
+      existing.querySelector('select').disabled = existing.hidden;
       panel.hidden = !sprint;
       parts.forEach(select => { select.disabled = !sprint; });
       const count = parts.reduce((sum, select) => sum + Number(select.selectedOptions[0]?.dataset.count || 0), 0);
@@ -38,5 +38,6 @@
     update();
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = { findForty, install };
+  root.MockSprintPicker = { install };  // for a picker which is added to the page later
   if (root.document) root.document.querySelectorAll('[data-sprint-picker]').forEach(install);
 })(typeof window !== 'undefined' ? window : globalThis);

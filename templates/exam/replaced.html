@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ exam.name }} · 模考</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/exam.css') }}">
+</head>
+<body class="exam-app-bg">
+  <main class="exam-process">
+    <section class="exam-card">
+      <header class="exam-card__head"><h2>这一场已经换卷</h2></header>
+      <div class="exam-card__body">
+        <p role="alert">老师已更换试卷，这一场不计成绩，也不能继续作答。</p>
+        <p>请用本人账号登录练习中心，从那里进入新试卷。没有账号时，请向监考老师要新的入口和口令。</p>
+        <a class="exam-btn-dark" href="{{ url_for('practice_library') }}">返回练习中心</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

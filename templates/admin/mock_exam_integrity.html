@@ -53,14 +53,15 @@
   let initialized = false;
   let pending = false;
   let actionPending = false;
+  const modes = {off:'关闭',monitor:'仅记录',enforce:'警告并锁定'};
   const sections = {intro:'章节页',process:'章节页',listening:'听力',reading:'阅读',writing:'写作',finished:'已完成'};
-  const eventNames = {hello:'进入页面',ack:'确认规则',hidden:'页面隐藏',visible:'返回页面',heartbeat:'心跳',heartbeat_gap:'心跳间隔较长','confirm-gap':'老师核实中断',blur:'窗口失焦',viewport:'视口变窄',copy_blocked:'复制/剪切记录',paste_blocked:'粘贴/拖放记录',device_conflict:'设备冲突',unlock:'老师解锁',locked:'锁定',lock:'锁定',leave:'计次离开',exempt:'豁免变更','reset-device':'允许换设备'};
+  const eventNames = {replaced:'老师换卷',hello:'进入页面',ack:'确认规则',hidden:'页面隐藏',visible:'返回页面',heartbeat:'心跳',heartbeat_gap:'心跳间隔较长','confirm-gap':'老师核实中断',blur:'窗口失焦',viewport:'视口变窄',copy_blocked:'复制/剪切记录',paste_blocked:'粘贴/拖放记录',device_conflict:'设备冲突',unlock:'老师解锁',locked:'锁定',lock:'锁定',leave:'计次离开',exempt:'豁免变更','reset-device':'允许换设备'};
   function element(tag, text, cls) { const el = document.createElement(tag); if (text !== undefined) el.textContent = String(text); if (cls) el.className = cls; return el; }
   function time(value) { if (!value) return '尚无记录'; const date = new Date(value); return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', {hour12:false}); }
-  async function call(path, body) {
+  async function call(path, body, from) {
     const options = {credentials:'same-origin',cache:'no-store'};
     if (body !== undefined) { options.method='POST'; options.headers={'Content-Type':'application/json'}; options.body=JSON.stringify(body); }
-    const response = await fetch(base + path, options);
+    const response = await fetch((from || base) + path, options);
     const data = await response.json();
     if (!response.ok || !data.ok) throw new Error(data.error || '请求未完成');
     return data;
@@ -76,6 +77,7 @@
     return '离线时长：0 秒 · 最近联系于 '+duration(row.seconds_since_seen)+'前';
   }
   function status(row) {
+    if (row.status === 'replaced') return '已换卷 · 不计成绩';
     if (row.exempt) return '本场豁免';
     if (row.status === 'submitted') return '已交卷';
     if (row.is_locked) return '已锁定';
@@ -85,7 +87,7 @@
     if (row.stale) return '超过 60 秒无心跳';
     return row.state_id ? '正常' : '尚未连接';
   }
-  function unreviewed(row) { return !row.exempt && row.gap_review && row.gap_review.count; }
+  function unreviewed(row) { return row.status !== 'replaced' && !row.exempt && row.gap_review && row.gap_review.count; }
   function gapOutcome(row) {
     if (!row.is_locked && !row.leave_count) return '没有计入离开，也没有锁卷，请人工核实。';
     return '这段时间没有计入离开。已记录的离开'+(row.is_locked?'和锁卷':'')+'来自其他时段，请分别核实。';
@@ -95,7 +97,7 @@
   async function act(row, action, body) {
     if (actionPending) return;
     actionPending=true;
-    try { await call('/sessions/'+row.id+'/'+action,body || {}); notice.textContent='操作已保存，学生页面将自动更新。'; await refresh(false); }
+    try { await call('/sessions/'+row.id+'/'+action,body || {},row.base); notice.textContent='操作已保存，学生页面将自动更新。'; await refresh(false); }
     catch (error) {
       if (error.message==='stale_view') { await refresh(false); notice.textContent='中断记录刚刚有更新，这次没有核实任何记录。请看过最新记录后再核实。'; }
       else notice.textContent='操作没有确认成功，请重试；学生的原有考试保存与交卷不受影响。';
@@ -104,7 +106,7 @@
   }
   async function timeline(row) {
     try {
-      const data=await call('/sessions/'+row.id+'/events');
+      const data=await call('/sessions/'+row.id+'/events',undefined,row.base);
       document.getElementById('integrityTimelineTitle').textContent=row.student_name+' · 事件时间线';
       const list=document.getElementById('integrityEvents'); list.replaceChildren();
       data.events.forEach(function(event){ list.appendChild(element('li',time(event.created_at)+' · '+(sections[event.section] || event.section || '—')+' · '+(eventNames[event.type] || event.type)+(silences[event.silence] || '')+(event.question_ref ? ' · 题号 '+event.question_ref : '')+(event.duration_seconds != null ? ' · '+Math.round(event.duration_seconds)+' 秒' : ''))); });
@@ -113,27 +115,45 @@
       document.getElementById('integrityTimeline').scrollIntoView({behavior:'smooth',block:'start'});
     } catch (_) { notice.textContent='时间线暂不可用，请稍后重试。'; }
   }
-  function render(rows) {
+  function replaceButton(row, enabled) {
+    const done=row.status==='replaced';
+    if (!done && (!enabled || row.status!=='in_progress')) return null;
+    const el=button(done?'新场与送达':'换卷',function(){}); el.dataset.replace=(row.base || base).replace(/\/integrity$/,'')+'/sessions/'+row.id;
+    return el;
+  }
+  function render(rows, replacing) {
     const fragment=document.createDocumentFragment();
     rows.forEach(function(row){
-      const card=element('article',undefined,'integrity-student'+(row.is_locked || row.has_device_conflict || unreviewed(row) ? ' is-alert' : ''));
+      const closed=row.status==='replaced';
+      const card=element('article',undefined,'integrity-student'+(!closed && (row.is_locked || row.has_device_conflict || unreviewed(row)) ? ' is-alert' : ''));
       card.appendChild(element('h2',row.student_name));
+      if (row.base) card.appendChild(element('p','换卷后的新场，监考模式：'+(modes[row.mode] || '关闭')+'。上方的模式设置和紧急关闭不影响这一场。'));
       card.appendChild(element('p',(sections[row.current_section] || row.current_section || '章节页')+' · '+status(row),'integrity-student__status'));
       const facts=element('dl');
       [['离开次数',row.leave_count || 0],['累计离开',Math.round(row.hidden_seconds || 0)+' 秒'],['复制/剪切',String(row.copy_attempt_count || 0)+' 次记录 / '+String(row.copy_blocked_count || 0)+' 次拦截'],['粘贴/拖放',String(row.paste_attempt_count || 0)+' 次记录 / '+String(row.paste_blocked_count || 0)+' 次拦截']].forEach(function(pair){const div=element('div');div.appendChild(element('dt',pair[0]));div.appendChild(element('dd',pair[1]));facts.appendChild(div);});
       card.appendChild(facts);
-      card.appendChild(element('p',connectionText(row),row.offline_seconds > 0 ? 'integrity-student__offline' : 'integrity-student__connection'));
+      if (!closed) card.appendChild(element('p',connectionText(row),row.offline_seconds > 0 ? 'integrity-student__offline' : 'integrity-student__connection'));
       card.appendChild(element('p','最后活跃：'+time(row.last_seen_at)));
       if (unreviewed(row)) card.appendChild(element('p','中断待确认：'+row.gap_review.count+' 次，共 '+duration(row.gap_review.seconds)+'。学生端在考试时间内超过 60 秒没有联系，可能是断网，也可能退出了应用。'+gapOutcome(row),'integrity-student__offline'));
       if (row.device_conflict_count) card.appendChild(element('p','历史设备冲突：'+row.device_conflict_count+' 次'));
       const actions=element('div',undefined,'integrity-student__actions');
       const unlockButton=button('解锁',function(){act(row,'unlock');});
       unlockButton.disabled=!row.is_locked;
+      const swap=replaceButton(row,replacing);
+      if (closed) {
+        actions.appendChild(button('查看时间线',function(){timeline(row);}));
+        if (swap) actions.appendChild(swap);
+        card.appendChild(actions);fragment.appendChild(card);
+        return;
+      }
       actions.appendChild(unlockButton);
       if (unreviewed(row)) actions.appendChild(button('已核实中断',function(){act(row,'confirm-gap',{through:row.gap_review.through});}));
       actions.appendChild(button('允许换设备',function(){act(row,'reset-device');}));
       actions.appendChild(button(row.exempt?'取消豁免':'本场豁免',function(){act(row,'exempt',{exempt:!row.exempt});}));
-      actions.appendChild(button('查看时间线',function(){timeline(row);}));card.appendChild(actions);fragment.appendChild(card);
+      actions.appendChild(button('查看时间线',function(){timeline(row);}));
+      if (swap) actions.appendChild(swap);
+      if (row.base) { const link=element('a','新场监考页','btn btn-outline'); link.href=row.base+'/'; actions.appendChild(link); }
+      card.appendChild(actions);fragment.appendChild(card);
     });
     if (!rows.length) fragment.appendChild(element('p','还没有学生进入本场考试。'));
     students.replaceChildren(fragment);
@@ -144,15 +164,18 @@
     try {
       const data=await call('/data');
       if (!initialized) {['mode','max_leaves','max_hidden_seconds'].forEach(function(key){form.elements[key].value=data.policy[key];}); initialized=true;}
-      render(data.rows);
-      if (announce) notice.textContent='已更新 '+new Date().toLocaleTimeString('zh-CN', {hour12:false})+' · '+({off:'关闭',monitor:'仅记录',enforce:'警告并锁定'}[data.policy.mode] || '关闭');
+      render(data.rows,data.replacing);
+      if (announce) notice.textContent='已更新 '+new Date().toLocaleTimeString('zh-CN', {hour12:false})+' · '+(modes[data.policy.mode] || '关闭');
     } catch (_) { notice.textContent='监考面板暂时无法刷新，学生仍可继续考试。请检查网络或联系技术人员。'; }
     finally {pending=false;}
   }
   form.addEventListener('submit',async function(event){event.preventDefault();if(actionPending)return;actionPending=true;try {await call('/policy',{mode:form.elements.mode.value,max_leaves:Number(form.elements.max_leaves.value),max_hidden_seconds:Number(form.elements.max_hidden_seconds.value)});notice.textContent='设置已保存。';await refresh(false);}catch(_){notice.textContent='设置未确认保存，请重试。';}finally{actionPending=false;}});
   document.getElementById('integrityEmergency').addEventListener('click',async function(){try{await call('/emergency-off',{});form.elements.mode.value='off';notice.textContent='本场已关闭，学生遮罩将在 20 秒内撤去，考试继续。';await refresh(false);}catch(_){notice.textContent='紧急关闭未确认成功，请重试或联系技术人员停用。';}});
   document.getElementById('integrityTimelineClose').addEventListener('click',function(){document.getElementById('integrityTimeline').hidden=true;});
+  document.addEventListener('mock-exam-replaced',function(){refresh(false);});
   refresh(true);window.setInterval(function(){refresh(true);},5000);
 }());
 </script>
+<script src="{{ url_for('static', filename='js/mock_sprint_picker.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mock_exam_replace.js') }}"></script>
 {% endblock %}

@@ -15,7 +15,9 @@ MOCK_ENDPOINTS = frozenset(
         "api_mock_exam_submit_reading",
     }
 )
-MOCK_BLUEPRINTS = frozenset({"mock_exam_admin", "mock_exam_student", "mock_exam_review"})
+MOCK_BLUEPRINTS = frozenset(
+    {"mock_exam_admin", "mock_exam_student", "mock_exam_review", "mock_exam_replacement"}
+)
 
 
 def load_mock_paper(root, subject, test_id):

@@ -38,23 +38,31 @@ tracked = isolated.inputs
 portable.inputs = inputs
 
 
+def tree_with_tests(folder):
+    """The export of the product with the test modules and the scripts they import."""
+    tree = Path(folder) / "candidate"
+    portable.export(tree)
+    for path in [
+        ROOT / RUNNER,
+        ROOT / "scripts/create_exam_integrity_tables.py",
+        ROOT / "scripts/create_mock_exam_paper_tables.py",
+        ROOT / "scripts/create_mock_exam_replacement_table.py",
+        *(ROOT / "tests").glob("*.py"),
+    ]:
+        target = tree / path.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    runpy.run_path(str(tree / "tests/desktop_exam_fixture.py"))["corrections"](tree)
+    return tree
+
+
 def main():
     with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as folder:
-        tree = Path(folder) / "candidate"
-        portable.export(tree)
-        for path in [
-            ROOT / RUNNER,
-            ROOT / "scripts/create_exam_integrity_tables.py",
-            ROOT / "scripts/create_mock_exam_paper_tables.py",
-            *(ROOT / "tests").glob("*.py"),
-        ]:
-            target = tree / path.relative_to(ROOT)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, target)
-        runpy.run_path(str(tree / "tests/desktop_exam_fixture.py"))["corrections"](tree)
+        tree = tree_with_tests(folder)
         return subprocess.run(
             [sys.executable, "-IB", RUNNER, *sys.argv[1:]], cwd=tree, timeout=170
         ).returncode
 
 
-raise SystemExit(main())
+if __name__ == "__main__":
+    raise SystemExit(main())

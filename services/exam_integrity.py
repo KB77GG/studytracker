@@ -13,7 +13,7 @@ import weakref
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
 
 from models import ExamIntegrityEvent, ExamIntegrityPolicy, ExamIntegrityState, db
@@ -26,12 +26,13 @@ from services.exam_integrity_rules import (
 )
 
 KIND = "ielts_mock"
+MODES = ("off", "monitor", "enforce")  # from the loosest to the strictest
 ADMIN_ACTIONS = {"unlock", "reset-device", "exempt", "confirm-gap"}
 MAX_EVENTS = 2000
 BUSY_TIMEOUT_MS = 500
 GAP_REVIEW = '{"review": true}'  # marks a silence that a proctor should look at
 SILENCE_SECONDS = 60  # shorter ones are ordinary network trouble
-_CRITICAL_EVENTS = {"leave", "locked", "unlock", "device_conflict", "confirm-gap"}
+_CRITICAL_EVENTS = {"leave", "locked", "unlock", "device_conflict", "confirm-gap", "replaced"}
 _TABLES = (ExamIntegrityPolicy, ExamIntegrityState, ExamIntegrityEvent)
 _SCHEMA_READY = weakref.WeakSet()
 _LOCK = threading.RLock()  # Only schema creation; never hold it during event writes.
@@ -493,3 +494,67 @@ def event_timeline(session_ref, limit=200):
             }
             for event in events
         ]
+
+
+# ---- For a sitting which another one replaces, in the transaction of the caller ----
+
+
+def _policy_query(exam_ref):
+    return select(ExamIntegrityPolicy).where(
+        ExamIntegrityPolicy.exam_kind == KIND, ExamIntegrityPolicy.exam_ref == str(exam_ref)
+    )
+
+
+def installed(session):
+    """Without the tables no exam is watched. Any other failure has to stop the caller."""
+    return inspect(session.connection()).has_table(ExamIntegrityPolicy.__tablename__)
+
+
+def strictest_policy(session, exam_refs):
+    """The rules of these exams with nothing relaxed, or None when none of them has any."""
+    if not installed(session):
+        return None
+    rows = [row for ref in exam_refs if (row := session.scalar(_policy_query(ref)))]
+    if not rows:
+        return None
+    mode = max((row.mode for row in rows), key=MODES.index)
+    rows = [row for row in rows if row.mode == mode]
+    return {
+        "mode": mode,
+        "max_leaves": min(row.max_leaves for row in rows),
+        "max_hidden_seconds": min(row.max_hidden_seconds for row in rows),
+    }
+
+
+def unresolved(session, exam_ref, session_ref):
+    """What a proctor still has to decide about a sitting: "locked", "device", "gap" or None."""
+    if not installed(session):
+        return None
+    state = session.scalar(_state_query(exam_ref, session_ref))
+    policy = session.scalar(_policy_query(exam_ref))
+    if state is None or state.exempt or policy is None or policy.mode != "enforce":
+        return None
+    if state.is_locked:
+        return "locked"
+    if state.device_conflict_at:
+        return "device"
+    return "gap" if _pending_gaps(session, [state])[state.id]["count"] else None
+
+
+def retire(session, exam_ref, session_ref, section, actor, now):
+    """Close the timeline of the old sitting. Everything recorded so far stays."""
+    if not installed(session):
+        return
+    state = session.scalar(_state_query(exam_ref, session_ref))
+    if state is not None:
+        detail = json.dumps({"actor": actor or 0}, separators=(",", ":"))
+        event = {"type": "replaced", "section": section, "detail_json": detail}
+        _append_events(session, state, [event], now)
+
+
+def add_policy(session, exam_ref, policy, actor, now):
+    session.add(
+        ExamIntegrityPolicy(
+            exam_kind=KIND, exam_ref=str(exam_ref), updated_by=actor, created_at=now, **policy
+        )
+    )

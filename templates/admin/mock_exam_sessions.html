@@ -14,7 +14,7 @@
     听力 <code>{{ exam.listening_test_id }}</code> ·
     阅读 <code>{{ exam.reading_test_id }}</code>
     {% if exam.writing_test_id %} · 写作 <code>{{ exam.writing_test_id }}</code>{% endif %}
-    · 共 {{ rows|length }} 人作答（时间为北京时间）
+    · 共 {{ rows|rejectattr('status', 'equalto', 'replaced')|list|length }} 人作答（时间为北京时间）
   </p>
 
   <div class="card">
@@ -35,17 +35,23 @@
       </thead>
       <tbody>
         {% for row in rows %}
-        <tr>
+        {% set void = row.status == 'replaced' %}
+        <tr id="session-{{ row.id }}"{% if void %} class="is-void"{% endif %}>
           <td><strong>{{ row.student_name }}</strong></td>
           <td>
-            {% if row.status == 'submitted' %}
+            {% if void %}
+              <span class="badge badge-secondary">已换卷 · 不计成绩</span>
+              {% if row.replacement %}<br><small>{{ row.replacement.text }}{% if row.replacement.received_at %} · {{ row.replacement.received_at }}{% endif %}</small>{% endif %}
+            {% elif row.status == 'submitted' %}
               <span class="badge badge-success">已交卷</span>
             {% else %}
               <span class="badge badge-warning">进行中 · {{ row.current_section }}</span>
             {% endif %}
+            {% if row.replaces %}<br><small>换卷后的新场，<a href="{{ row.replaces.url }}">查看原场</a></small>{% endif %}
           </td>
           <td>
-            {% if row.listening.awaits_check %}
+            {% if void %}<span style="color:#999;">—</span>
+            {% elif row.listening.awaits_check %}
               <span class="badge badge-warning">待核对判分</span>
             {% elif row.listening.submitted %}
               {{ row.listening.correct }}/{{ row.listening.total }}
@@ -55,7 +61,8 @@
             {% else %}<span style="color:#999;">—</span>{% endif %}
           </td>
           <td>
-            {% if row.reading.awaits_check %}
+            {% if void %}<span style="color:#999;">—</span>
+            {% elif row.reading.awaits_check %}
               <span class="badge badge-warning">待核对判分</span>
             {% elif row.reading.submitted %}
               {{ row.reading.correct }}/{{ row.reading.total }}
@@ -66,7 +73,7 @@
           </td>
           {% if exam.writing_test_id %}
           <td>
-            {% if row.writing.submitted %}
+            {% if row.writing.submitted and not void %}
               {{ row.writing.task1_words }} + {{ row.writing.task2_words }} 词<br><small>待人工评分</small>
               {% if row.writing.auto_submitted %}<br><small style="color:#c0392b;">到时自动交</small>{% endif %}
             {% else %}<span style="color:#999;">—</span>{% endif %}
@@ -90,7 +97,7 @@
               </div>
               <small class="review-link-message" aria-live="polite"></small>
             {% else %}
-              <span style="color:#999;">交卷后生成</span>
+              <span style="color:#999;">{{ '—' if void else '交卷后生成' }}</span>
             {% endif %}
           </td>
           <td>
@@ -98,7 +105,10 @@
           </td>
           <td>
             <a class="btn btn-sm btn-primary"
-               href="{{ url_for('mock_exam_admin.exam_session_detail', exam_id=exam.id, session_id=row.id) }}">复盘</a>
+               href="{{ url_for('mock_exam_admin.exam_session_detail', exam_id=exam.id, session_id=row.id) }}">{{ '核查记录' if void else '复盘' }}</a>
+            {% if row.replacement or row.replaceable %}
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-replace="{{ url_for('mock_exam_admin.exam_session_detail', exam_id=exam.id, session_id=row.id) }}">{{ '新场与送达' if row.replacement else '换卷' }}</button>
+            {% endif %}
           </td>
         </tr>
         {% else %}
@@ -115,6 +125,7 @@
   .sessions-table { width: 100%; font-size: 14px; }
   .sessions-table th, .sessions-table td { vertical-align: middle; white-space: nowrap; padding: 8px 10px; }
   .sessions-table .btn { white-space: nowrap; }
+  .sessions-table .is-void { color: #6b776f; background: #f6f8f7; }
   .review-link-cell { min-width: 150px; white-space: normal !important; }
   .review-status-label { display: inline-block; margin-bottom: 5px; color: #667; font-size: 12px; font-weight: 700; }
   .review-status-label--published { color: #28784a; }
@@ -190,4 +201,7 @@
   });
 })();
 </script>
+<script src="{{ url_for('static', filename='js/mock_sprint_picker.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mock_exam_replace.js') }}"></script>
+<script>document.addEventListener('mock-exam-replaced', () => window.location.reload());</script>
 {% endblock %}

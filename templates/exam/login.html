@@ -105,6 +105,8 @@ btnLogin.addEventListener('click', async () => {
         student_not_found: '未找到该学生姓名，请联系老师。',
         invalid_pincode: 'Pincode 错误。',
         exam_inactive: '该模考已停用。',
+        exam_reserved: '这个入口是为另一名学生准备的，请核对姓名和链接。',
+        exam_replaced: '老师已为你更换试卷。请用原来的浏览器或本人账号打开练习中心，或向老师要新的入口和口令。',
         missing_fields: '请完整填写姓名与 pincode。',
       };
       errorBox.textContent = errMap[data.error] || '登录失败';

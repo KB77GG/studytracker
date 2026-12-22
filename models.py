@@ -2704,6 +2704,7 @@ class MockExamSession(db.Model):
 
     STATUS_IN_PROGRESS = "in_progress"
     STATUS_SUBMITTED = "submitted"
+    STATUS_REPLACED = "replaced"  # void and read only, see MockExamReplacement
 
     id = db.Column(db.Integer, primary_key=True)
     exam_id = db.Column(db.Integer, db.ForeignKey("mock_exam.id"), nullable=False, index=True)
@@ -2896,6 +2897,29 @@ class MockExamBinding(db.Model):
     media_json = db.Column(db.Text)  # local audio and images as they were at the start
     confirmed_json = db.Column(db.Text)  # sections whose paper a teacher vouched for later
     bound_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class MockExamReplacement(db.Model):
+    """One sitting of one student retired in favour of a new one of the same student.
+
+    Written in the transaction which retires the old sitting, and never undone: a further change
+    replaces the new sitting in turn. No foreign keys, the existing exam tables stay as they are.
+    """
+
+    __tablename__ = "mock_exam_replacement"
+
+    id = db.Column(db.Integer, primary_key=True)
+    old_session_id = db.Column(db.Integer, nullable=False, unique=True)
+    new_session_id = db.Column(db.Integer, nullable=False, unique=True)
+    student_profile_id = db.Column(db.Integer, nullable=False, index=True)
+    request_id = db.Column(db.String(64), nullable=False, unique=True)
+    created_by = db.Column(db.Integer)
+    reason = db.Column(db.String(200))
+    papers_json = db.Column(db.Text)  # test ids and revisions on both sides, for the record
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    sent_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    sent_count = db.Column(db.Integer, nullable=False, default=1)
+    received_at = db.Column(db.DateTime)  # the new preparation page was open and visible
 
 
 # ---- Optional exam integrity (no foreign keys to existing exam tables) ----

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from api.mock_exam_admin import _can_manage
 from models import MockExam, MockExamSession, db
 from services import exam_integrity as integrity
+from services import mock_exam_arrangement as arrangement
 from services.exam_integrity_rules import as_utc
 from services.web_privacy import no_store
 
@@ -93,13 +94,13 @@ def _require_exam(exam_id):
     return exam
 
 
-def _small_json(*, beacon=False):
-    if request.content_length is not None and request.content_length > 2048:
+def _small_json(*, beacon=False, limit=2048):
+    if request.content_length is not None and request.content_length > limit:
         abort(413)
     if not request.is_json and not (beacon and request.mimetype == "text/plain"):
         abort(415)
-    raw = request.stream.read(2049)
-    if len(raw) > 2048:
+    raw = request.stream.read(limit + 1)
+    if len(raw) > limit:
         abort(413)
     try:
         value = json.loads(raw)
@@ -110,7 +111,7 @@ def _small_json(*, beacon=False):
     return value
 
 
-def _admin_json():
+def _admin_json(limit=2048):
     # JSON-only POST follows mock_exam_review's CSRF boundary; explicit foreign
     # Origin is also rejected. No CORS permission is granted by this blueprint.
     origin = request.headers.get("Origin")
@@ -121,7 +122,7 @@ def _admin_json():
             abort(403)
         if parsed.scheme not in {"http", "https"} or parsed.netloc != request.host:
             abort(403)
-    return _small_json()
+    return _small_json(limit=limit)
 
 
 def _bounded_number(value, lower, upper, *, integer=False):
@@ -193,7 +194,7 @@ def _student_response(exam_id, token, *, payload=None):
         row = _session_row(exam_id, token=token)
         if not row:
             return _json({"ok": False, "error": "session_not_found"}, 404)
-        if row["status"] == MockExamSession.STATUS_SUBMITTED:
+        if row["status"] != MockExamSession.STATUS_IN_PROGRESS:
             return _json(_off())
         if payload is None:
             state = integrity.student_state(
@@ -234,7 +235,7 @@ def exam_integrity_config(exam_id, token, section):
         if policy["mode"] == "off" or section not in _SECTIONS:
             return None
         row = _session_row(exam_id, token=token)
-        if not row or row["status"] == MockExamSession.STATUS_SUBMITTED:
+        if not row or row["status"] != MockExamSession.STATUS_IN_PROGRESS:
             return None
         return {
             **policy,
@@ -308,6 +309,37 @@ def _connection_age(last_seen_at, now):
 
 
 def _dashboard_rows(exam_id, now=None):
+    """The sittings of this exam, then those which replaced one of them.
+
+    A replaced student goes on in an exam of their own. Whoever watches this one must still see
+    a lock or a silence there, so the row comes along with the address of its own dashboard.
+    """
+    rows = _exam_rows(exam_id, now)
+    void = [row["id"] for row in rows if row["status"] == MockExamSession.STATUS_REPLACED]
+    for row in void and MockExamSession.query.filter(MockExamSession.id.in_(void)):
+        current = arrangement.latest(row)
+        if current is None or current.exam_id == exam_id:
+            continue
+        base = url_for("exam_integrity.dashboard", exam_id=current.exam_id).rstrip("/")
+        rows += [
+            {**found, "base": base, "mode": integrity.read_policy(current.exam_id)["mode"]}
+            for found in _exam_rows(current.exam_id, now)
+            if found["id"] == current.id
+        ]
+    rows.sort(key=_urgency)
+    return rows
+
+
+def _urgency(row):
+    return (
+        row["status"] == MockExamSession.STATUS_REPLACED,
+        not (row.get("is_locked") or row.get("has_device_conflict", False)),
+        not row.get("gap_review", {}).get("count") or row.get("exempt", False),
+        row["id"],
+    )
+
+
+def _exam_rows(exam_id, now=None):
     now = as_utc(now)
     table = MockExamSession.__table__
     with db.engine.connect() as connection:
@@ -324,13 +356,6 @@ def _dashboard_rows(exam_id, now=None):
     rows = [{**states.get(str(row["id"]), {}), **dict(row)} for row in sessions]
     for row in rows:
         row.update(_connection_age(row.get("last_seen_at"), now))
-    rows.sort(
-        key=lambda row: (
-            not (row.get("is_locked") or row.get("has_device_conflict", False)),
-            not row.get("gap_review", {}).get("count") or row.get("exempt", False),
-            row["id"],
-        )
-    )
     return rows
 
 
@@ -344,6 +369,7 @@ def dashboard_data(exam_id):
                 "ok": True,
                 "policy": integrity.read_policy(exam_id, strict=True),
                 "rows": _dashboard_rows(exam_id),
+                "replacing": arrangement.enabled(),
             }
         )
     except Exception:
@@ -402,9 +428,12 @@ def session_action(exam_id, session_id, action):
     _require_exam(exam_id)
     if action not in integrity.ADMIN_ACTIONS:
         abort(404)
-    if not _session_row(exam_id, session_id=session_id):
+    row = _session_row(exam_id, session_id=session_id)
+    if not row:
         abort(404)
     data = _admin_json()
+    if row["status"] == MockExamSession.STATUS_REPLACED:
+        return _json({"ok": False, "error": "replaced"}, 409)  # kept as it was, for the record
     exempt = data.get("exempt", True)
     if not isinstance(exempt, bool):
         abort(400)

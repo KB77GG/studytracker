@@ -12,6 +12,7 @@ from services import exam_integrity_rules as rules
 from services import mock_exam_paper_copy as copies
 
 ID = re.compile("[a-f0-9]{32}")
+PAGE = "sp:"  # marks the pages of the desktop app
 SIGNALS = {"copy_blocked": {"cut", "copy"}, "paste_blocked": {"paste", "drop", "beforeinput"}}
 
 
@@ -96,6 +97,43 @@ def client_clock(row):
     return max((int(t) for t in times if t), default=0)
 
 
+def note_silence(state, row, section, now):
+    """Note a long silence within the exam time of this section, for a person to look at.
+
+    What the page reports next may explain it as a departure: see ``integrity._gap_ledger``.
+    True when the page had been silent, during the exam time or not.
+    """
+    seen = state.last_seen_at
+    if not seen or (now - seen).total_seconds() <= integrity.SILENCE_SECONDS:
+        return False
+    start = max(seen, getattr(row, section + "_started_at"))
+    end = min(now, getattr(row, section + "_deadline_at"))
+    seconds = (end - start).total_seconds()
+    if seconds > integrity.SILENCE_SECONDS:
+        gap = dict(
+            type="heartbeat_gap",
+            section=section,
+            duration_seconds=seconds,
+            detail_json=integrity.interval(start, end, review=True),
+        )
+        integrity._append_events(db.session, state, [gap], now)
+    return True
+
+
+def retire(row, now):
+    """A desktop page reports a silence when it is back, and this sitting will not be."""
+    if not integrity.installed(db.session):
+        return
+    state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
+    section = row.current_section
+    if on_desktop(state) and getattr(row, section + "_deadline_at", None):
+        note_silence(state, row, section, now)
+
+
+def on_desktop(state):
+    return bool(state and (state.current_page_id or "").startswith(PAGE))
+
+
 class Guard:
     def __init__(self, row, section, page, device, policy, now):
         self.row, self.section, self.device, self.policy, self.now = (
@@ -105,7 +143,7 @@ class Guard:
             policy,
             now,
         )
-        self.page = "sp:" + page
+        self.page = PAGE + page
         self.state = integrity._get_or_create(db.session, row.exam_id, row.id)
 
     def status(self):
@@ -167,27 +205,10 @@ class Guard:
             state.hidden_client_ts = None
 
     def _gap(self):
-        """Note a long silence within the exam time of this section, for a person to look at.
-
-        hello, blur and visible also advance last_seen_at, so this comes first. What the page
-        reports next may explain it as a departure: see ``integrity._gap_ledger``.
-        """
-        seen = self.state.last_seen_at
-        if not seen or (self.now - seen).total_seconds() <= integrity.SILENCE_SECONDS:
-            return
-        start = max(seen, getattr(self.row, self.section + "_started_at"))
-        end = min(self.now, getattr(self.row, self.section + "_deadline_at"))
-        seconds = (end - start).total_seconds()
-        if seconds > integrity.SILENCE_SECONDS:
-            gap = dict(
-                type="heartbeat_gap",
-                section=self.section,
-                duration_seconds=seconds,
-                detail_json=integrity.interval(start, end, review=True),
-            )
-            integrity._append_events(db.session, self.state, [gap], self.now)
-        self.state.last_seen_at = self.now
-        db.session.flush()
+        """hello, blur and visible also advance last_seen_at, so this comes first."""
+        if note_silence(self.state, self.row, self.section, self.now):
+            self.state.last_seen_at = self.now
+            db.session.flush()
 
     def replay(self, action, data):
         start = getattr(self.row, self.section + "_started_at")

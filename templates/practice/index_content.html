@@ -1150,3 +1150,4 @@ body.admin-suite-v2 .practice-page{display:grid;grid-template-columns:190px minm
   });
 })();
 </script>
+{% if not is_practice_staff_mode and mock_exam_watch is defined and mock_exam_watch() %}<script defer src="/static/js/mock_exam_arrival.js"></script>{% endif %}
