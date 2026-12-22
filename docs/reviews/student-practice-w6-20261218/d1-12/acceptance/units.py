@@ -42,8 +42,11 @@ def main():
     with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as folder:
         tree = Path(folder) / "candidate"
         portable.export(tree)
-        for path in [ROOT / RUNNER, ROOT / "scripts/create_exam_integrity_tables.py",
-                     *(ROOT / "tests").glob("*.py")]:
+        for path in [
+            ROOT / RUNNER,
+            ROOT / "scripts/create_exam_integrity_tables.py",
+            *(ROOT / "tests").glob("*.py"),
+        ]:
             target = tree / path.relative_to(ROOT)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
@@ -54,7 +57,9 @@ def main():
                 shutil.copyfile(HERE / name, tree / "tests" / ("test_d112_" + name))
                 name = "tests.test_d112_" + name[:-3]
             modules.append(name)
-        return subprocess.run([sys.executable, "-IB", RUNNER, *modules], cwd=tree, timeout=170).returncode
+        return subprocess.run(
+            [sys.executable, "-IB", RUNNER, *modules], cwd=tree, timeout=170
+        ).returncode
 
 
 raise SystemExit(main())

@@ -26,18 +26,33 @@ class Probe(src.Exam):
         paper = json.loads(path.read_text())
         paper["edited"] = 1
         path.write_text(json.dumps(paper))
-        blocked = self.client.post(f"{self.path}/reading/save", base_url=src.LAB, headers=self.headers,
-                                   json={"page": "b" * 32, "answers": {"q1": "later"}})
+        blocked = self.client.post(
+            f"{self.path}/reading/save",
+            base_url=src.LAB,
+            headers=self.headers,
+            json={"page": "b" * 32, "answers": {"q1": "later"}},
+        )
         with self.app.app_context():
             row = db.session.get(MockExamSession, self.sid)
             row.reading_deadline_at = datetime.utcnow() - timedelta(seconds=1)
             db.session.commit()
-        late = self.client.post(f"{self.path}/reading/expire", base_url=src.LAB, headers=self.headers,
-                                json={"page": "b" * 32})
+        late = self.client.post(
+            f"{self.path}/reading/expire",
+            base_url=src.LAB,
+            headers=self.headers,
+            json={"page": "b" * 32},
+        )
         with self.app.app_context():
             row = db.session.get(MockExamSession, self.sid)
-            print("\nPAPER_EDITED save", blocked.status_code, "expire", late.status_code,
-                  late.json.get("error"), row.status, row.reading_answers_json)
+            print(
+                "\nPAPER_EDITED save",
+                blocked.status_code,
+                "expire",
+                late.status_code,
+                late.json.get("error"),
+                row.status,
+                row.reading_answers_json,
+            )
 
 
 def load_tests(loader, tests, pattern):

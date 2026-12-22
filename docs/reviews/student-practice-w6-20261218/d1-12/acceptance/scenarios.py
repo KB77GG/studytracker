@@ -78,55 +78,112 @@ def desk_seed(count):
     def seed(con, case, root):
         papers(case, root)
         tasks = case.seed_manifest["pwa1"]["tasks"]["b"]
-        source = dict(con.execute("SELECT * FROM task WHERE id=?", (tasks["reading"]["id"],)).fetchone())
+        source = dict(
+            con.execute("SELECT * FROM task WHERE id=?", (tasks["reading"]["id"],)).fetchone()
+        )
         con.execute("DELETE FROM task WHERE student_name=?", (source["student_name"],))
-        blank = dict(source, note="", status="pending", date=day(0), reading_access_token=None,
-                     listening_access_token=None, grading_mode="reading_test", started_at=None)
-        read = dict(blank, category="雅思-阅读-整套", reading_test_id=READING, reading_passage_number=2,
-                    detail="剑雅 11 Test 1 阅读")
-        hear = dict(blank, category="雅思-听力-整套", reading_test_id=None, reading_passage_number=None,
-                    grading_mode="listening_test", listening_resource_type="cambridge_test",
-                    listening_exercise_id=LISTENING, detail="剑雅 17 Test 1 听力",
-                    question_ids=json.dumps({"listening_section_number": 2}))
+        blank = dict(
+            source,
+            note="",
+            status="pending",
+            date=day(0),
+            reading_access_token=None,
+            listening_access_token=None,
+            grading_mode="reading_test",
+            started_at=None,
+        )
+        read = dict(
+            blank,
+            category="雅思-阅读-整套",
+            reading_test_id=READING,
+            reading_passage_number=2,
+            detail="剑雅 11 Test 1 阅读",
+        )
+        hear = dict(
+            blank,
+            category="雅思-听力-整套",
+            reading_test_id=None,
+            reading_passage_number=None,
+            grading_mode="listening_test",
+            listening_resource_type="cambridge_test",
+            listening_exercise_id=LISTENING,
+            detail="剑雅 17 Test 1 听力",
+            question_ids=json.dumps({"listening_section_number": 2}),
+        )
         ids = {
             "twinA": add(con, read, note="先读一遍再作答"),
             "twinB": add(con, read, note="限时完成"),
             "listen": add(con, hear, note="注意同义替换"),
             "listen2": add(con, hear, date=day(-1), homework_role="teacher"),
-            "old": add(con, read, date=day(-1), homework_role="teacher", reading_passage_number=1, detail="昨日未完成的阅读"),
+            "old": add(
+                con,
+                read,
+                date=day(-1),
+                homework_role="teacher",
+                reading_passage_number=1,
+                detail="昨日未完成的阅读",
+            ),
             "tomorrow": add(con, read, date=day(1), reading_passage_number=3, detail="明天的阅读"),
             "waiting": add(con, read, status="submitted", detail="等老师看的练习"),
-            "unsupported": add(con, read, reading_test_id="ielts12_test1_reading", detail="材料缺失的阅读"),
+            "unsupported": add(
+                con, read, reading_test_id="ielts12_test1_reading", detail="材料缺失的阅读"
+            ),
         }
         for i in range(count - len(ids)):
-            long = " Weather Stations and the Surrounding Landscape 山间气象站与周边地貌" * 2 if i % 9 == 0 else ""
-            add(con, hear if i % 3 == 0 else read, date=day(-(i % 6)),
+            long = (
+                " Weather Stations and the Surrounding Landscape 山间气象站与周边地貌" * 2
+                if i % 9 == 0
+                else ""
+            )
+            add(
+                con,
+                hear if i % 3 == 0 else read,
+                date=day(-(i % 6)),
                 homework_role="teacher" if i % 2 else None,
-                detail=f"第 {i + 1} 份{'听力' if i % 3 == 0 else '阅读'}作业{long}", note=f"第 {i % 5 + 1} 周")
-        con.execute("DELETE FROM task WHERE id NOT IN (SELECT id FROM task ORDER BY id LIMIT ?) AND student_name=?",
-                    (10**6 if count >= len(ids) else 0, source["student_name"]))
+                detail=f"第 {i + 1} 份{'听力' if i % 3 == 0 else '阅读'}作业{long}",
+                note=f"第 {i % 5 + 1} 周",
+            )
+        con.execute(
+            "DELETE FROM task WHERE id NOT IN (SELECT id FROM task ORDER BY id LIMIT ?) AND student_name=?",
+            (10**6 if count >= len(ids) else 0, source["student_name"]),
+        )
         if count == 1:
             ids = {"only": add(con, read)}
         elif count:
-            old = add(con, read, status="done", reading_test_id="ielts12_test1_reading", detail="旧记录")
+            old = add(
+                con, read, status="done", reading_test_id="ielts12_test1_reading", detail="旧记录"
+            )
             con.execute(
                 "INSERT INTO practice_submission_attempt (task_id,student_name,kind,test_id,test_title,"
                 "scope_number,attempt_number,correct_count,total_count,accuracy,completion_rate,"
                 "duration_seconds,answers_json,results_json,wrong_numbers_json,submitted_at,created_at)"
                 " VALUES (?,?,'reading','ielts12_test1_reading','旧记录',2,1,1,2,50,100,60,'{}',?,'[4]',?,?)",
-                (old, source["student_name"],
-                 json.dumps([dict(q=3, value="x", correct=True), dict(q=4, value="y", correct=False)]),
-                 day(0) + " 01:00:00", day(0) + " 01:00:00"),
+                (
+                    old,
+                    source["student_name"],
+                    json.dumps(
+                        [dict(q=3, value="x", correct=True), dict(q=4, value="y", correct=False)]
+                    ),
+                    day(0) + " 01:00:00",
+                    day(0) + " 01:00:00",
+                ),
             )
-        all_ids = [r[0] for r in con.execute("SELECT id FROM task WHERE student_name=?", (source["student_name"],))]
+        all_ids = [
+            r[0]
+            for r in con.execute(
+                "SELECT id FROM task WHERE student_name=?", (source["student_name"],)
+            )
+        ]
         return dict(ids, all=all_ids, tree=str(case.tree), db=str(case.data / "app.sqlite"))
 
     return seed
 
 
 def desk_check(con, extra):
-    rows = con.execute("SELECT task_id,kind,attempt_number,correct_count,total_count "
-                       "FROM practice_submission_attempt ORDER BY id").fetchall()
+    rows = con.execute(
+        "SELECT task_id,kind,attempt_number,correct_count,total_count "
+        "FROM practice_submission_attempt ORDER BY id"
+    ).fetchall()
     print("ATTEMPTS", json.dumps([tuple(r) for r in rows]))
     print("ROUNDS", con.execute("SELECT count(*) FROM practice_round").fetchone()[0])
 
@@ -134,7 +191,9 @@ def desk_check(con, extra):
 PLANS["baseline"] = dict(mode="exam", seed=desk_seed(30), check=desk_check)
 PLANS["baseline100"] = dict(mode="exam", seed=desk_seed(100), check=desk_check)
 PLANS["twins"] = dict(mode="exam", seed=desk_seed(8), check=desk_check)
-for name, count in dict(empty=0, single=1, list=30, list100=100, resume=30, reviews=8, withdrawn=8).items():
+for name, count in dict(
+    empty=0, single=1, list=30, list100=100, resume=30, reviews=8, withdrawn=8
+).items():
     PLANS[name] = dict(mode="exam", seed=desk_seed(count), check=desk_check)
 
 
@@ -148,21 +207,35 @@ def insert(con, table, **fields):
             )
     keys = ",".join(fields)
     return con.execute(
-        f"INSERT INTO {table} ({keys}) VALUES ({','.join('?' * len(fields))})", list(fields.values())
+        f"INSERT INTO {table} ({keys}) VALUES ({','.join('?' * len(fields))})",
+        list(fields.values()),
     ).lastrowid
 
 
 def words_seed(con, case, root):
     ids = desk_seed(8)(con, case, root)
     teacher = case.seed_manifest["users"]["teacher"]["id"]
-    book = insert(con, "dictation_book", title="合成词汇", word_count=2, created_by=teacher, is_active=1)
+    book = insert(
+        con, "dictation_book", title="合成词汇", word_count=2, created_by=teacher, is_active=1
+    )
     for i, (word, meaning) in enumerate((("lunar", "月球的"), ("sunny", "晴朗的")), 1):
         insert(con, "dictation_word", book_id=book, sequence=i, word=word, translation=meaning)
     base = dict(con.execute("SELECT * FROM task WHERE id=?", (ids["twinA"],)).fetchone())
-    ids["words"] = add(con, base, category="词汇", detail="第 1 单元单词", note="", reading_test_id=None,
-                       reading_passage_number=None, grading_mode="image", listening_resource_type="intensive",
-                       dictation_book_id=book, vocabulary_goal="reading", dictation_word_start=1,
-                       dictation_word_end=2)
+    ids["words"] = add(
+        con,
+        base,
+        category="词汇",
+        detail="第 1 单元单词",
+        note="",
+        reading_test_id=None,
+        reading_passage_number=None,
+        grading_mode="image",
+        listening_resource_type="intensive",
+        dictation_book_id=book,
+        vocabulary_goal="reading",
+        dictation_word_start=1,
+        dictation_word_end=2,
+    )
     return ids
 
 
