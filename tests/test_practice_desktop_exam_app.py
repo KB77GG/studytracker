@@ -2,11 +2,8 @@
 
 import html
 import json
-import os
 import re
-import shutil
 import sqlite3
-import subprocess
 import threading
 import time
 import unittest
@@ -35,8 +32,8 @@ from models import (
 )
 from services import desktop_exam_guard as guard
 from services import exam_integrity as service
-from services import mock_exam_media as media
 from services import mock_exam_paper_copy as copies
+from services import mock_exam_recordings as recordings
 from tests import desktop_exam_fixture as fixture
 from tests.arrival_race import Race
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB, _DesktopCase
@@ -474,23 +471,24 @@ class Exam(Race, _DesktopCase):
                     row = db.session.get(MockExamSession, self.sid)
                     self.assertIsNone(row.listening_started_at)
 
-    # On CI these must run: without ffmpeg they fail there instead of being skipped.
-    @unittest.skipUnless(os.getenv("CI") or shutil.which("ffprobe"), "needs ffmpeg")
-    def test_recording_which_ends_early_does_not_start_but_goes_on(self):
-        folder = Path(self.app.static_folder)
-        song = folder / "listening/synth-4.mp3"
-        self.addCleanup(song.unlink, missing_ok=True)
-        tone = ["-f", "lavfi", "-i", "sine=frequency=440:duration=12"]
-        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", *tone, str(song)], check=True)
-        self.l["sections"][3]["audio"] = song.name
-        (folder / "listening_tests" / (self.l["id"] + ".json")).write_text(json.dumps(self.l))
-        whole = song.read_bytes()
-        song.write_bytes(whole[: len(whole) // 2])
+    def test_recording_which_is_not_the_checked_one_does_not_start_but_goes_on(self):
+        path = Path(self.app.static_folder) / "listening/synth-4.wav"
+        whole, longer = path.read_bytes(), fixture.tone(4, 20)
+        path.write_bytes(longer)  # whole as well, but nobody has checked it
         self.assertEqual(self.prepare(status=409)["error"], "material_unavailable")
-        song.write_bytes(whole)
+        path.write_bytes(whole)
         started = self.start()
-        song.write_bytes(whole[: len(whole) // 2])
+        path.write_bytes(longer)
+        self.assertEqual(self.post("resume")["durations"], [*started["durations"][:3], 20])
+        path.write_bytes(whole)
+        (path.parents[2] / recordings.LIST).unlink()
         self.assertEqual(self.post("resume")["durations"], started["durations"])
+
+    def test_unchecked_recordings_do_not_start(self):
+        (Path(self.app.static_folder).parent / recordings.LIST).unlink()
+        self.assertEqual(self.prepare(status=409)["error"], "material_unavailable")
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(MockExamSession, self.sid).listening_started_at)
 
     def while_busy(self, call, seconds=0.9):
         """(result, when the slot was free again). Another request holds the writer slot."""
@@ -590,15 +588,15 @@ class Exam(Race, _DesktopCase):
             silences = ExamIntegrityEvent.query.filter_by(state_id=state.id, type="heartbeat_gap")
             return state.is_locked, state.leave_count, silences.count()
 
-    def test_recordings_are_decoded_before_the_writer_slot(self):
+    def test_recordings_are_read_before_the_writer_slot(self):
         """Every other student who saves an answer waits for that slot."""
-        decode, held = media._decoded.__wrapped__, []
+        read, held = recordings._asset_digest.__wrapped__, []
 
         def slow(*file):
             held.append(db.session.connection().connection.driver_connection.in_transaction)
-            return decode(*file)
+            return read(*file)
 
-        with patch.object(media, "_decoded", lru_cache(slow)):
+        with patch.object(recordings, "_asset_digest", lru_cache(slow)):
             self.start()
         self.assertEqual(held, [False] * 4)
 

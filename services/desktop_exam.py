@@ -201,7 +201,7 @@ def _acceptable(answers, paper):
 
 
 def listen_through(row, section):
-    """Decode the recordings ahead of the writer slot. The result is remembered for ``act``."""
+    """Read the recordings ahead of the writer slot. The result is remembered for ``act``."""
     if section == "listening" == stage(row) and not row.listening_started_at:
         with suppress(papers.Unavailable):  # ``act`` finds the same and answers in its turn
             papers.load(row.exam, section, version=integrity.pinned(row, section))

@@ -4,6 +4,7 @@ import json
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from models import (
     ExamIntegrityEvent,
@@ -15,6 +16,7 @@ from models import (
     MockExamSession,
     db,
 )
+from services import mock_exam_recordings as recordings
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB
 from tests.test_practice_desktop_exam_app import Exam
 
@@ -97,6 +99,23 @@ class DesktopReplacementTest(Exam):
                     c.name: getattr(state, c.name) for c in ExamIntegrityState.__table__.columns
                 }
         return facts
+
+    def test_teacher_learns_before_the_exam_that_it_cannot_start(self):
+        path = f"/admin/mock-exams/{self.exam}/integrity/"
+        hint = "桌面端现在不能开考本场"
+
+        def page():
+            return self.teacher.get(path, base_url=WEB).get_data(as_text=True)
+
+        self.assertNotIn(hint, page())
+        listed = Path(self.app.static_folder).parent / recordings.LIST
+        text = listed.read_text()
+        listed.unlink()
+        self.assertIn(f"{hint}：听力第 1 部分的录音{recordings.UNCHECKED}", page())
+        with patch.dict(self.app.config, PRACTICE_DESKTOP_ENABLED=False):
+            self.assertNotIn(hint, page())
+        listed.write_text(text)
+        self.assertNotIn(hint, page())
 
     def test_from_every_stage_to_a_new_preparation_page(self):
         self.start()

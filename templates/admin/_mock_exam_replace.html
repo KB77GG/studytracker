@@ -61,6 +61,7 @@
       </div>
     </fieldset>
 
+    {% if waiting %}<p class="form-text">标有「录音待核」的听力还没有核验过录音是否完整，核验前不能用来换卷。</p>{% endif %}
     <p class="form-text" data-replace-history aria-live="polite">正在核对这名学生做过的试卷…</p>
     <p>监考模式：<strong>{{ mode }}</strong>。沿用原场要求，只会更严，不会放宽。学生要重新登记设备并确认承诺。</p>
     <label for="replaceReason">原因（可选，只给老师看）</label>

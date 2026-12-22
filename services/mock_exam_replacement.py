@@ -21,8 +21,8 @@ from services import desktop_exam_guard as desktop_guard
 from services import desktop_exam_paper as desktop_papers
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
-from services import mock_exam_media as media
 from services import mock_exam_paper_copy as papers
+from services import mock_exam_recordings as recordings
 from services import mock_exam_setup as setups
 from services import mock_exam_sitting as sitting
 from services import practice_channel
@@ -167,7 +167,7 @@ def _usable(row, exam, library, policy):
         found = papers.current(exam, library)
     except papers.Unavailable as error:
         raise _defective(error.reason) from error
-    if reason := media.flaw(found):
+    if reason := recordings.flaw(found):
         raise _defective(reason)
     if not papers.installed():
         raise Refused("not_ready")
@@ -186,10 +186,7 @@ def trouble(link, library):
     row = db.session.get(MockExamSession, link.new_session_id)
     if row is None or arrangement.state(link) not in ("waiting", "received"):
         return None
-    try:
-        reason = media.flaw(papers.current(row.exam, library))
-    except papers.Unavailable as error:
-        reason = error.reason or "试卷暂时读不到"
+    reason = recordings.obstacle(row.exam, library)
     return reason and (
         f"新卷现在不能正常开考：{reason}。学生还没有开始计时。"
         "请恢复文件或改正题库，学生的页面会自动重试；也可以到新场成绩页再换一套。"

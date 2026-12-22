@@ -1,7 +1,6 @@
 """A narrow, presentation-only projection of assigned IELTS papers."""
 
 import re
-import subprocess
 import wave
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,10 +8,10 @@ from pathlib import Path
 from flask import current_app
 
 from practice_tables import normalize_practice_table
-from services import mock_exam_media as media_files
 from services import mock_exam_paper_check as check
 from services import mock_exam_paper_controls as page
 from services import mock_exam_paper_copy as copies
+from services import mock_exam_recordings as recordings
 from services.exam_sprint import _asset_digest, state_directory
 from services.ielts_exam_payload import build_simulation_payload
 from services.ielts_practice_scoring import _reading_shared_expected
@@ -186,7 +185,6 @@ def load(exam, section, *, media=True, version=None, running=False):
         OSError,
         EOFError,
         wave.Error,
-        subprocess.SubprocessError,
     ) as exc:
         raise Unavailable from exc
 
@@ -232,9 +230,7 @@ def _load(exam, section, media, version, running):
         item = _fields(unit, "title question_name")
         if listening and media:
             path = _file(unit["audio"], True)
-            stat = path.stat()
-            seconds = media_files.duration if running else media_files.playable
-            durations.append(seconds(path, stat.st_size, stat.st_mtime_ns))
+            durations.append(recordings.seconds(path, running))
             clips.append(path)
         elif not listening:
             content = unit["content"]

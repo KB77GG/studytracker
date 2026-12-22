@@ -60,6 +60,7 @@ def materials(tree, seconds, bulk=False):
                     large_tone(audio / unit["audio"], i, seconds)
                 else:
                     (audio / unit["audio"]).write_bytes(fixture["tone"](i, seconds))
+                fixture["checked"](tree / "static", unit["audio"])
             else:
                 unit.update(
                     id=f"passage{i}",

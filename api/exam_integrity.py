@@ -13,9 +13,12 @@ from sqlalchemy import select
 
 from api.mock_exam_admin import _can_manage
 from models import MockExam, MockExamSession, db
+from services import desktop_exam_paper, practice_channel
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
+from services import mock_exam_recordings as recordings
 from services.exam_integrity_rules import as_utc
+from services.mock_exam_library import load as library
 from services.web_privacy import no_store
 
 exam_integrity_bp = Blueprint("exam_integrity", __name__)
@@ -291,8 +294,19 @@ def help_page():
 @login_required
 def dashboard(exam_id):
     exam = _require_exam(exam_id)
-    available = integrity.ensure_schema()
-    return render_template("admin/mock_exam_integrity.html", exam=exam, available=available)
+    return render_template(
+        "admin/mock_exam_integrity.html",
+        exam=exam,
+        available=integrity.ensure_schema(),
+        obstacle=_desktop_obstacle(exam),
+    )
+
+
+def _desktop_obstacle(exam):
+    """What would stop every student at the start in the desktop app. Told before the exam."""
+    if practice_channel.enabled() and desktop_exam_paper.supported(exam):
+        return recordings.obstacle(exam, library)
+    return None
 
 
 def _connection_age(last_seen_at, now):

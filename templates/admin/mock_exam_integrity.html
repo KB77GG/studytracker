@@ -9,6 +9,7 @@
   </header>
   <nav class="integrity-console__links"><a href="{{ url_for('exam_integrity.guide') }}" target="_blank" rel="noopener">设备设置指引</a><a href="{{ url_for('exam_integrity.help_page') }}" target="_blank" rel="noopener">老师故障处理手册</a></nav>
   {% if not available %}<p role="alert">诚信记录暂不可用。学生仍可正常考试，请联系技术人员。</p>{% endif %}
+  {% if obstacle %}<p role="alert"><strong>桌面端现在不能开考本场：{{ obstacle }}。</strong>请在开考前处理。</p>{% endif %}
   <div class="integrity-console__controls">
     <form id="integrityPolicy">
       <label>本场模式<select name="mode"><option value="off">关闭</option><option value="monitor">仅记录</option><option value="enforce">警告并锁定</option></select></label>

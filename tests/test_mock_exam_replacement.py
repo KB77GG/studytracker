@@ -1,11 +1,9 @@
 """One student gets another paper: real routes, isolated databases, synthetic papers and people."""
 
+import hashlib
 import json
-import os
 import re
-import shutil
 import sqlite3
-import subprocess
 import tempfile
 import threading
 import time
@@ -39,14 +37,16 @@ from scripts.create_mock_exam_replacement_table import create_tables
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
 from services import mock_exam_history as history
-from services import mock_exam_media as media
 from services import mock_exam_paper_check as check
+from services import mock_exam_recordings as recordings
+from tests.desktop_exam_fixture import checked
 from tests.exam_integrity_e2e_support import exam_payload
 from tests.test_mock_exam_paper_check import CASES, DAMAGE, damaged
 from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
 
 NEW_STEM = "The other room has a window."
 FLAG = "MOCK_EXAM_REPLACEMENT_ENABLED"
+FRAME = b"\xff\xfb\x90\x00" + bytes(413)  # of an MP3 with 128 kbit/s: 1152 samples at 44100 Hz
 FACTS = [c.name for c in MockExamSession.__table__.columns]
 
 
@@ -62,6 +62,7 @@ class ReplacementTest(WebPaperTest):
         with wave.open(str(self.recording), "wb") as sound:
             sound.setparams((1, 2, 8000, 0, "NONE", ""))
             sound.writeframes(bytes(16000))
+        checked(self.s.root / "static", self.recording.name)
         self.add_paper("listening", id="synthetic-listening", title=STEM, answer="TRUE")
         for kind in ("listening", "reading"):
             self.add_paper(kind)
@@ -586,59 +587,97 @@ class TransactionTest(ReplacementTest):
         self.counts(exams=2, sittings=1, records=0)
 
 
-# On CI these must run: without ffmpeg they fail there instead of being skipped.
-@unittest.skipUnless(os.getenv("CI") or shutil.which("ffprobe"), "needs ffmpeg")
 class RecordingTest(ReplacementTest):
-    """A recording may announce more than it holds. Only what can be decoded is heard."""
+    """The new paper takes a recording only when it is one which was checked, byte for byte."""
 
-    def encoded(self, name):
-        path = self.recording.with_name(name)
-        tone = ["-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-ac", "1", "-ar", "44100"]
-        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", *tone, str(path)], check=True)
-        return path
+    def refuses(self, reason):
+        clock = self.clock()
+        error = self.refused("paper")
+        self.assertIn("听力第 1 部分的录音" + reason, error)
+        self.assertIn("原场继续，没有任何改动", error)
+        self.assertEqual(self.old()["status"], "in_progress")
+        self.assertEqual(self.clock(), clock)
+        self.assertEqual(self.draft("listening", {"1": "FALSE"}), 200)
 
-    def announced(self, path):
-        stat = path.stat()
-        return media.duration(path, stat.st_size, stat.st_mtime_ns)
-
-    def test_whole_recordings_of_every_kind_are_accepted(self):
-        for name in ("tone.mp3", "tone.m4a", "tone.ogg"):
-            with self.subTest(name), self.s.app.app_context():
-                path = self.encoded(name)
-                self.assertAlmostEqual(self.announced(path), 4, delta=0.1)
-                self.assertIsNone(media.flaw({"listening": {"sections": [{"audio": name}]}}))
-        self.add_paper("listening", audio="tone.mp3")
-        self.replace()
-
-    def test_announced_length_is_not_enough(self):
-        self.begin("listening")
-        self.assertEqual(self.draft("listening", {"1": "TRUE"}), 200)
-        song, film = self.encoded("tone.mp3"), self.encoded("tone.m4a")
-        whole, box = song.read_bytes(), film.read_bytes()
-        third, start = len(whole) // 3, box.index(b"mdat") + 4
-        end = start - 8 + int.from_bytes(box[start - 8 : start - 4], "big")
-        middle = (start + end) // 2
-        cases = {
-            "second half is missing": (song, whole[: len(whole) // 2]),
-            "hole in the middle": (song, whole[:third] + bytes(third) + whole[2 * third :]),
-            "nothing to decode": (film, box[:start] + bytes(end - start) + box[end:]),
-            "half of it to decode": (film, box[:middle] + b"\xff" * (end - middle) + box[end:]),
-        }
-        for name, (path, damaged_bytes) in cases.items():
-            with self.subTest(name):
-                self.add_paper("listening", audio=path.name)
-                path.write_bytes(damaged_bytes)
-                self.assertAlmostEqual(self.announced(path), 4, delta=0.1)
-                clock = self.clock()
-                error = self.refused("paper")
-                self.assertIn("听力第 1 部分的录音缺失或不能完整播放", error)
-                self.assertIn("原场继续，没有任何改动", error)
-                self.assertEqual(self.old()["status"], "in_progress")
-                self.assertEqual(self.clock(), clock)
-                self.assertEqual(self.draft("listening", {"1": "FALSE"}), 200)
-        song.write_bytes(whole)
+    def test_cut_or_exchanged_recording_keeps_the_old_sitting(self):
+        """An MP3 without a frame count: each half of it is a valid recording of its own."""
+        raw = FRAME * 200
+        song = self.recording.with_name("plain.mp3")
+        song.write_bytes(raw)
         self.add_paper("listening", audio=song.name)
+        self.begin("listening")
+        self.refuses(recordings.UNCHECKED)
+        self.listed(song, len(raw))
+        for name, other in {
+            "second half is missing": FRAME * 100,
+            "last frame is missing": FRAME * 199,
+            "one byte is different": raw[:-1] + b"1",
+            "another recording": self.recording.read_bytes(),
+        }.items():
+            with self.subTest(name):
+                song.write_bytes(other)
+                self.refuses("和核验过的原件不一致")
+        song.write_bytes(raw)
         self.replace()
+
+    def listed(self, path, size, seconds=5.2):
+        row = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        row |= {"bytes": size, "seconds": seconds}
+        content = {"recordings": {"listening/" + path.name: [row]}}
+        (self.s.root / recordings.LIST).write_text(json.dumps(content))
+
+    def test_without_a_list_nothing_is_taken_for_whole(self):
+        path = self.s.root / recordings.LIST
+        whole = path.read_text()
+        self.begin("listening")
+        for name, damage in {
+            "lost": path.unlink,
+            "unreadable": lambda: path.write_text("{"),
+            "another shape": lambda: path.write_text('{"recordings": [1]}'),
+            "empty": lambda: path.write_text('{"recordings": {}}'),
+        }.items():
+            with self.subTest(name):
+                damage()
+                self.refuses(recordings.UNCHECKED)
+                path.write_text(whole)
+        self.replace()
+
+    def test_imported_recording_is_checked_by_its_name(self):
+        """Weekly parts are named after the content of the finished download."""
+        raw = FRAME * 200
+        folder = self.s.root / "state/assets"
+        folder.mkdir(parents=True)
+        song = folder / (hashlib.sha256(raw).hexdigest() + ".mp3")
+        song.write_bytes(raw[: len(raw) // 2])
+        self.add_paper("listening", audio="/practice/sprint/assets/" + song.name)
+        self.begin("listening")
+        self.refuses("和核验过的原件不一致")
+        song.write_bytes(raw)
+        with self.s.app.app_context():
+            self.assertAlmostEqual(recordings.seconds(song), 200 * 1152 / 44100, places=2)
+        self.replace()
+
+    def test_panel_marks_papers_which_wait_for_a_check(self):
+        """The teacher sees it before choosing. Nothing has to be sent and refused first."""
+        self.add_paper("listening", id="waiting-listening", audio="waiting.wav")
+        self.recording.with_name("waiting.wav").write_bytes(self.recording.read_bytes())
+        ids = ("other-listening", "waiting-listening")
+        catalog = {
+            "listening": lambda: [{"id": name, "label": "Paper " + name} for name in ids],
+            "reading": list,
+            "writing": list,
+        }
+        self.s.app.extensions["mock_exam_catalog"] = catalog
+        self.begin("listening")
+        hint = "核验前不能用来换卷"
+        panel = self.panel()
+        self.assertIn("Paper waiting-listening · 录音待核<", panel)
+        self.assertIn("Paper other-listening<", panel)
+        self.assertIn(hint, panel)
+        checked(self.s.root / "static", "waiting.wav")
+        panel = self.panel()
+        self.assertNotIn("录音待核", panel)
+        self.assertNotIn(hint, panel)
 
 
 class StudentTest(ReplacementTest):
@@ -774,7 +813,7 @@ class StudentTest(ReplacementTest):
         for damage in (self.recording.unlink, lambda: self.recording.write_bytes(whole[:99])):
             damage()
             trouble = self.status()["trouble"]
-            self.assertIn("听力第 1 部分的录音缺失或不能完整播放", trouble)
+            self.assertRegex(trouble, "听力第 1 部分的录音(缺失|和核验过的原件不一致)")
             self.assertIn("还没有开始计时", trouble)
             self.assertIn(json.dumps(trouble), self.panel())
             self.recording.write_bytes(whole)

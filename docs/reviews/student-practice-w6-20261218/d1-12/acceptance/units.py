@@ -47,6 +47,7 @@ def tree_with_tests(folder):
         ROOT / "scripts/create_exam_integrity_tables.py",
         ROOT / "scripts/create_mock_exam_paper_tables.py",
         ROOT / "scripts/create_mock_exam_replacement_table.py",
+        ROOT / "scripts/check_listening_recordings.py",
         *(ROOT / "tests").glob("*.py"),
         *(ROOT / "tests/helpers").glob("*.js"),
     ]:

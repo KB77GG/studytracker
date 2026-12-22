@@ -1,5 +1,6 @@
 """Synthetic Cambridge-shaped IELTS pair for isolated desktop checks."""
 
+import hashlib
 import io
 import json
 import math
@@ -40,6 +41,20 @@ def complete(paper):
     return paper
 
 
+def checked(static, *names):
+    """Put the synthetic WAV files on the list of checked recordings, as whole ones."""
+    path = static.parent / "data/listening_recordings.json"
+    known = json.loads(path.read_text())["recordings"] if path.exists() else {}
+    for name in names:
+        raw = (static / "listening" / name).read_bytes()
+        with wave.open(io.BytesIO(raw)) as sound:
+            seconds = sound.getnframes() / sound.getframerate()
+        row = {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw), "seconds": seconds}
+        known.setdefault("listening/" + name, []).append(row)
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps({"schema_version": 1, "recordings": known}))
+
+
 def papers(static, seconds=12):
     listening, reading = complete(L["paper"]()), complete(R["paper"]())
     folder = static / "listening"
@@ -49,6 +64,7 @@ def papers(static, seconds=12):
         unit["groups"][0].pop("img_local", None)
         unit["groups"][0].pop("img_url", None)
         (folder / unit["audio"]).write_bytes(tone(index, seconds))
+        checked(static, unit["audio"])
     for kind, data in (("listening", listening), ("reading", reading)):
         folder = static / (kind + "_tests")
         folder.mkdir(exist_ok=True)

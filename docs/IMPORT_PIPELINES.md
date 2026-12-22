@@ -25,6 +25,10 @@
 ## 上线
 
 - 静态 JSON/图片进 git，push 即部署；**mp3 在 .gitignore**，需单独 `scp` 到 `aliyun-server:/root/apps/studytracker/static/listening/`（服务器上 untracked 留存，deploy reset --hard 不清）。
+- **听力录音核验清单** `data/listening_recordings.json`（进 git）：桌面端模考和教师换卷只接受清单里的录音，逐字节比对；不在清单里的算「待核」，不能开考、也不能换过去。网页模考不受影响。
+  - 新录音就位后，在有原件的机器上跑 `python scripts/check_listening_recordings.py`（需要 ffprobe）看报告，再加 `--write` 写入并和 JSON 一起提交。脚本要求整段能解码，并且原文最后一句落在录音里（或文件头帧数对得上），否则列为待核。
+  - 待核的录音要有人从头听到尾，确认完整后用 `--accept listening/文件名.mp3` 加入。
+  - 上线后在服务器上跑同一脚本（不加 `--write`），确认服务器上的文件和清单一致。服务器若保留重新封装过的版本，用 `--list /tmp/recordings.json --write` 生成，拷回来合并提交；deploy 会 `reset --hard`，直接改服务器上的清单会丢。
 - 刷题库/模考选卷目录全部由静态文件 glob/catalog 驱动，**小程序前端无需发版**。
 - 生产 MaterialBank：raw 上传服务器后用 `/root/apps/studytracker/.venv/bin/python` 跑同一脚本 `--no-fetch`；改 MockExam 等模型字段后跑 `scripts/migrate_mock_exam_writing.py` 这类幂等补列脚本。生产库操作前先 `sqlite3 app.db ".backup ..."`。
 - 注意：Claude Code auto 模式下生产库写入会被权限分类器拦截，这类命令由人手动执行。

@@ -30,6 +30,7 @@ def serve(port):
 
     from models import MockExam, MockExamReplacement, MockExamSession, StudentProfile, User, db
     from services import exam_integrity
+    from tests.desktop_exam_fixture import checked
     from tests.exam_integrity_e2e_support import IntegritySandbox, exam_payload
 
     box = IntegritySandbox(library=True)
@@ -43,6 +44,7 @@ def serve(port):
     (Path.cwd() / "static/listening").mkdir(exist_ok=True)  # of the export
     recording = Path.cwd() / "static/listening/web-acceptance.wav"
     recording.write_bytes(sound.getvalue())
+    checked(Path.cwd() / "static", recording.name)
     for kind in ("listening", "reading"):
         paper = exam_payload(kind)
         paper.update(id="other-" + kind, title="Spare " + kind)

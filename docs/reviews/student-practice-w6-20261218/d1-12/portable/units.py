@@ -45,6 +45,7 @@ def main():
             "scripts/create_exam_integrity_tables.py",
             "scripts/create_mock_exam_paper_tables.py",
             "scripts/create_mock_exam_replacement_table.py",
+            "scripts/check_listening_recordings.py",
             *[
                 f
                 for f in subprocess.check_output(

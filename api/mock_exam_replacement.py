@@ -31,6 +31,7 @@ from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
 from services import mock_exam_history as history
 from services import mock_exam_paper_copy as papers
+from services import mock_exam_recordings as recordings
 from services import mock_exam_replacement as replacement
 from services import mock_exam_review_workflow as workflow
 from services import mock_exam_setup as setups
@@ -46,6 +47,7 @@ _STUDENT = "/api/exam/<int:exam_id>/session/<token>"
 _REQUEST = re.compile(r"[a-f0-9]{32}")
 _SECTIONS = {"listening": "听力", "reading": "阅读", "writing": "写作"}
 _MODES = {"off": "不监考", "monitor": "仅记录", "enforce": "警告并锁定"}
+WAITS = " · 录音待核"
 
 
 @mock_exam_replacement_bp.after_request
@@ -132,7 +134,11 @@ def _origin(link):
 
 def _options():
     catalog = current_app.extensions["mock_exam_catalog"]
-    return {section: catalog[section]() for section in _SECTIONS}
+    options = {section: catalog[section]() for section in _SECTIONS}
+    for option in options["listening"]:
+        if recordings.unchecked(library("listening", option["id"]) or {}):
+            option["label"] += WAITS
+    return options
 
 
 def _templates(row, labels):
@@ -184,6 +190,7 @@ def panel(exam_id, session_id):
         choices=options,
         catalogs=_catalogs(),
         labels=labels,
+        waiting=any(label.endswith(WAITS) for label in labels["listening"].values()),
         section_names=_SECTIONS,
         sections=papers.configured(row.exam),
         current=setups.of_exam(row.exam),
