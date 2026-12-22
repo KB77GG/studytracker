@@ -2,6 +2,7 @@
 
 import html
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -436,7 +437,8 @@ class Exam(_DesktopCase):
             db.session.commit()
         self.reading_waits(pledge=True, sound=False)
 
-    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    # On CI these must run: without ffmpeg they fail there instead of being skipped.
+    @unittest.skipUnless(os.getenv("CI") or shutil.which("ffprobe"), "needs ffmpeg")
     def test_recording_which_ends_early_does_not_start_but_goes_on(self):
         folder = Path(self.app.static_folder)
         song = folder / "listening/synth-4.mp3"

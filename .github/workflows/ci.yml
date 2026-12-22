@@ -29,9 +29,6 @@ jobs:
         # 多数轻量测试纯标准库；test_reading_vocab_grading 会 import api.* ，
         # 触发 api/__init__.py 的 `from flask import Blueprint`，故需 Flask（轻量、秒级）。
         run: pip install Flask
-      # 换卷前要逐帧解码新卷录音；缺了 ffmpeg，这组测试会跳过。
-      - name: Install ffmpeg for the mock exam recording checks
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
       - name: Run dependency-light unit tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
@@ -153,6 +150,9 @@ jobs:
             'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
             'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
             'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1' 'pytest>=7'
+      # 换卷和桌面开考前要逐帧解码录音。在 CI 里缺了 ffmpeg，这组测试会失败，不会跳过。
+      - name: Install ffmpeg for the mock exam recording checks
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
       - name: Test sprint assignment and mock HTTP journeys
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_exam_sprint_assignments tests.test_exam_sprint_student tests.test_mock_sprint_creation -v
@@ -198,6 +198,7 @@ jobs:
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_install_app tests.test_practice_install_gaps_app tests.test_miniprogram_web_practice || status=1
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_channel_isolation_app tests.test_practice_cross_device_rounds_app || status=1
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_mock_exam_replacement_desktop || status=1
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_desktop_exam_app || status=1
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_c1_legacy_contract_app || status=1
           exit $status
       - name: Test classroom vocabulary import and student learning

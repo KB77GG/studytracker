@@ -1,6 +1,7 @@
 """One student gets another paper: real routes, isolated databases, synthetic papers and people."""
 
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -585,7 +586,8 @@ class TransactionTest(ReplacementTest):
         self.counts(exams=2, sittings=1, records=0)
 
 
-@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+# On CI these must run: without ffmpeg they fail there instead of being skipped.
+@unittest.skipUnless(os.getenv("CI") or shutil.which("ffprobe"), "needs ffmpeg")
 class RecordingTest(ReplacementTest):
     """A recording may announce more than it holds. Only what can be decoded is heard."""
 
