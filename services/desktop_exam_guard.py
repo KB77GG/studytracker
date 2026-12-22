@@ -1,0 +1,182 @@
+"""Desktop writes must decide integrity AND answers in one database transaction."""
+
+import os
+import re
+
+from sqlalchemy import select
+
+from models import ExamIntegrityEvent, ExamIntegrityPolicy, db
+from services import exam_integrity as integrity
+from services import exam_integrity_rules as rules
+
+ID = re.compile("[a-f0-9]{32}")
+SIGNALS = {"copy_blocked": {"cut", "copy"}, "paste_blocked": {"paste", "drop", "beforeinput"}}
+
+
+def valid_event(data):
+    kind = data.get("type")
+    if not isinstance(kind, str) or kind not in {
+        "heartbeat",
+        "hidden",
+        "visible",
+        "blur",
+        *SIGNALS,
+    }:
+        return False
+    if kind in SIGNALS and (
+        not isinstance(data.get("signal"), str) or data.get("signal") not in SIGNALS[kind]
+    ):
+        return False
+    return (
+        data.keys()
+        == ({"page", "type", "client_ts", "queued_ms"} | ({"signal"} if kind in SIGNALS else set()))
+        and type(data["client_ts"]) is int
+        and 0 <= data["client_ts"] <= 10**15
+        and type(data["queued_ms"]) is int
+        and 0 <= data["queued_ms"] <= 86400000
+    )
+
+
+def policy_for(row):
+    if os.environ.get("EXAM_INTEGRITY_DISABLED") == "1":
+        return integrity.off_policy()
+    policy = db.session.scalar(
+        select(ExamIntegrityPolicy)
+        .filter_by(exam_kind=integrity.KIND, exam_ref=str(row.exam_id))
+        .with_for_update()
+    )
+    if not policy or policy.mode not in {"enforce", "monitor"}:
+        return integrity.off_policy()
+    return dict(
+        mode=policy.mode, max_leaves=policy.max_leaves, max_hidden_seconds=policy.max_hidden_seconds
+    )
+
+
+def public(status):
+    return {
+        k: status.get(k)
+        for k in (
+            "mode",
+            "acked",
+            "device_bound",
+            "device_conflict",
+            "is_locked",
+            "locked_reason",
+            "leave_count",
+            "hidden_seconds",
+            "exempt",
+            "unlock_count",
+            "max_leaves",
+            "max_hidden_seconds",
+            "hidden_at",
+        )
+    }
+
+
+class Guard:
+    def __init__(self, row, section, page, device, policy, now):
+        self.row, self.section, self.device, self.policy, self.now = (
+            row,
+            section,
+            device,
+            policy,
+            now,
+        )
+        self.page = "sp:" + page
+        self.state = integrity._get_or_create(db.session, row.exam_id, row.id)
+
+    def status(self):
+        return public(
+            rules.serialize(
+                self.state, self.policy, device_id=self.device, section=self.section, now=self.now
+            )
+        )
+
+    def record(self, kind, data=None):
+        state = self.state
+        data = data or {}
+        active = bool(getattr(self.row, self.section + "_started_at"))
+        payload = dict(
+            type=kind,
+            device_id=self.device,
+            page_id=self.page,
+            section=self.section if active else "intro",
+        )
+        if data:
+            payload.update(client_ts=data["client_ts"], queued_ms=data["queued_ms"])
+            if kind in SIGNALS:
+                payload["detail"] = dict(signal=data["signal"], blocked=not state.exempt)
+            duplicate = db.session.scalar(
+                select(ExamIntegrityEvent.id)
+                .filter_by(
+                    state_id=state.id,
+                    section=payload["section"],
+                    type=kind,
+                    client_ts=str(data["client_ts"]),
+                )
+                .limit(1)
+            )
+            if duplicate:
+                return
+        logs = rules.transition(
+            state,
+            self.policy,
+            payload,
+            now=self.now,
+            current_section=self.row.current_section,
+            active_sections=[self.section] if active else [],
+        )
+        integrity._append_events(db.session, state, logs, self.now)
+        db.session.flush()
+
+    def check(self, action, data):
+        status = self.status()
+        if status["device_conflict"]:
+            if action != "event" or not self.state.device_conflict_at:
+                self.record("hello")
+            return "device_conflict"
+        if action == "prepare":
+            self.record("hello")
+            self.record("ack")
+        else:
+            if not status["acked"] or not (status["exempt"] or status["device_bound"]):
+                return "prepare_required"
+            if action == "resume":
+                self.record("hello")
+            elif self.state.current_page_id != self.page:
+                return "page_changed"
+            elif action == "event":
+                self.record(data["type"], data)
+        status = self.status()
+        if status["is_locked"] and action != "event":
+            return "locked"
+        if status["hidden_at"] and action in {"save", "submit", "start"}:
+            return "away"
+        return None
+
+    def pin(self, version):
+        # No answer or device content. A stable paper digest guards against
+        # grading a different revision on refresh or deadline collection.
+        db.session.add(
+            ExamIntegrityEvent(
+                state_id=self.state.id,
+                exam_kind=integrity.KIND,
+                exam_ref=str(self.row.exam_id),
+                type="desktop_start",
+                section=self.section,
+                question_ref=version,
+                created_at=self.now,
+            )
+        )
+
+
+def unchanged(row, section, version):
+    state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
+    if not state:
+        return True
+    saved = db.session.scalar(
+        select(ExamIntegrityEvent.question_ref)
+        .filter_by(state_id=state.id, section=section, type="desktop_start")
+        .limit(1)
+    )
+    return saved is None or version == saved

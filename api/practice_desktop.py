@@ -4,12 +4,14 @@ import re
 
 from flask import Blueprint, g, make_response, redirect, render_template, request
 
-from api import desktop_listening, desktop_reading, desktop_words, study_desk
+from api import desktop_exam, desktop_listening, desktop_reading, desktop_words, study_desk
 from services import practice_access, practice_channel, web_session
+from services.desktop_exam import running
 
 HOME = "/practice/desktop/"
 desktop = Blueprint("practice_desktop", __name__, url_prefix=HOME)
 desktop_words.register(desktop)
+desktop_exam.register(desktop)
 for kind, routes in (("reading", desktop_reading), ("listening", desktop_listening)):
     desktop.add_url_rule(routes.PATH, kind, routes.page)
     desktop.add_url_rule(routes.PATH + "/submission", kind + "_submission", routes.submission)
@@ -71,6 +73,7 @@ def dedicated_server():
     ):
         return practice_access.deny("invalid_parameters", 400)
     if endpoint in {
+        "practice_desktop.exam_post",
         "practice_desktop.words_post",
         "practice_desktop.reading_submit",
         "practice_desktop.listening_submit",
@@ -78,6 +81,7 @@ def dedicated_server():
         if request.method != "POST":
             return "", 405
     elif endpoint in {
+        "practice_desktop.exam",
         "practice_desktop.words_get",
         "practice_desktop.listening",
         "practice_desktop.listening_submission",
@@ -98,6 +102,12 @@ def dedicated_server():
         ):
             return redirect(HOME)
         return practice_access.deny(error, 401 if error == "login_required" else 403)
+    if not endpoint.startswith("practice_desktop.exam"):
+        active = running(practice_access.account_profile().id)
+        if active:
+            if endpoint == "practice_desktop.entry":
+                return redirect(HOME + f"exams/{active}")
+            return practice_access.deny("exam_active",409)
     request.desktop_admitted = True
     return None
 

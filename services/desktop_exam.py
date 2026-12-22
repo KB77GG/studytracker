@@ -1,0 +1,230 @@
+"""Two objective sections on the existing, personally bound mock session."""
+
+import hashlib
+import json
+from datetime import datetime, timedelta
+
+from flask import current_app
+from itsdangerous import BadData, URLSafeTimedSerializer
+from sqlalchemy import select
+
+from models import MockExam, MockExamSession, db
+from services import desktop_exam_guard as integrity
+from services import desktop_exam_paper as papers
+from services import mock_exam_review as review
+from services import mock_exam_review_workflow as workflow
+from services import mock_exam_runtime as runtime
+from services.exam_integrity_rules import timestamp
+
+
+def stage(row):
+    if (
+        not row
+        or not papers.supported(row.exam)
+        or any((row.writing_started_at, row.writing_deadline_at, row.writing_submitted_at))
+    ):
+        return None
+    for k in runtime.OBJECTIVE_SECTIONS:
+        start = getattr(row, k + "_started_at")
+        end = getattr(row, k + "_deadline_at")
+        if (
+            bool(start) != bool(end)
+            or (start and end <= start)
+            or (not start and getattr(row, k + "_submitted_at"))
+        ):
+            return None
+    if row.status == "submitted":
+        if (
+            row.current_section == "finished"
+            and row.finished_at
+            and row.reading_submitted_at
+            and row.listening_submitted_at
+        ):
+            return "finished"
+        return None
+    if row.status != "in_progress" or row.finished_at or row.reading_submitted_at:
+        return None
+    if row.listening_submitted_at:
+        return "reading" if row.current_section == "reading" else None
+    if row.reading_started_at or row.current_section not in {"intro", "listening"}:
+        return None
+    if row.listening_started_at and row.current_section != "listening":
+        return None
+    return "listening"
+
+
+def running(profile_id):
+    rows = db.session.scalars(
+        select(MockExamSession)
+        .join(MockExam)
+        .filter(
+            MockExamSession.student_profile_id == profile_id,
+            MockExamSession.status == "in_progress",
+            MockExamSession.listening_started_at.is_not(None),
+            MockExam.is_active.is_(True),
+        )
+        .order_by(MockExamSession.started_at.desc(), MockExamSession.id.desc())
+    )
+    return next((r.id for r in rows if stage(r)), None)
+
+
+def clock(row, section, now):
+    return {
+        "section": section,
+        "server": timestamp(now),
+        "started": timestamp(getattr(row, section + "_started_at", None)),
+        "deadline": timestamp(getattr(row, section + "_deadline_at", None)),
+    }
+
+
+def receipt(row):
+    result = {}
+    for k in ("listening", "reading"):
+        try:
+            results = json.loads(getattr(row, k + "_results_json") or "[]")
+            checks = [
+                {f: item.get(f) for f in ("q", "value", "answer", "marks", "awarded")}
+                for item in results
+            ]
+        except (ValueError, TypeError, AttributeError):
+            checks = []
+        result[k] = dict(
+            correct=getattr(row, k + "_correct"),
+            total=getattr(row, k + "_total"),
+            auto=getattr(row, k + "_auto_submitted"),
+            band=getattr(row, k + "_ielts_score"),
+            checks=checks,
+        )
+    result["overall"] = review.overall_band(row.listening_ielts_score, row.reading_ielts_score)
+    return result
+
+
+def _proof(row, section, guard, paper):
+    snapshot = [
+        row.id,
+        row.student_profile_id,
+        section,
+        guard.page,
+        guard.state.device_hash,
+        timestamp(guard.state.acked_at),
+        paper.version,
+        paper.durations,
+    ]
+    return hashlib.sha256(json.dumps(snapshot).encode()).hexdigest()
+
+
+def _prepare(row, section, guard, paper):
+    if section == "listening":
+        papers.load(row.exam, "reading")
+    return {
+        "proof": URLSafeTimedSerializer(current_app.secret_key, salt="desktop-exam").dumps(
+            _proof(row, section, guard, paper)
+        )
+    }
+
+
+def _start(row, section, guard, paper, proof):
+    try:
+        value = URLSafeTimedSerializer(current_app.secret_key, salt="desktop-exam").loads(
+            proof, max_age=300
+        )
+    except BadData:
+        return False
+    if value != _proof(row, section, guard, paper):
+        return False
+    if section == "listening":
+        seconds = runtime.listening_runtime_seconds(
+            row.exam.listening_minutes, sum(paper.durations)
+        )
+        runtime.start_section_seconds(row, section, seconds, guard.now)
+        # The verified local timeline also bounds the review window if the
+        # last media request, the renderer or its completion callback is lost.
+        runtime.close_listening_to_review_window(
+            row, guard.now + timedelta(seconds=sum(paper.durations))
+        )
+    else:
+        runtime.start_section(row, section, row.exam.reading_minutes, guard.now)
+    guard.pin(paper.version)
+    guard.record("hello")
+    return True
+
+
+def _finish(row, section, paper, now, answers=None):
+    if not integrity.unchanged(row, section, paper.version):
+        raise papers.Unavailable
+    if runtime.deadline_expired(row, section, now):
+        runtime.finalize_expired_section(row, row.exam, section, paper.raw, now)
+    else:
+        grade = runtime.grade_objective_section(paper.raw, answers, section)
+        elapsed = (now - getattr(row, section + "_started_at")).total_seconds()
+        runtime.persist_section_grade(row, section, grade, answers, int(elapsed), False, now=now)
+    if row.status == "submitted":
+        workflow.ensure_review_draft(row)
+    return {"next": stage(row), "auto": getattr(row, section + "_auto_submitted")}
+
+
+def act(row, section, action, data, device):
+    now = datetime.utcnow()
+    current = stage(row)
+    if current != section:
+        if (
+            current
+            and getattr(row, section + "_submitted_at")
+            and action in {"submit", "expire", "resume", "event", "save", "complete"}
+        ):
+            return {"next": current}
+        return {"error": "wrong_section"}
+    active = bool(getattr(row, section + "_started_at"))
+    if active and runtime.deadline_expired(row, section, now):
+        return _finish(row, section, papers.load(row.exam, section, media=False), now)
+    if action == "expire":
+        return dict(clock(row, section, now), error="not_expired")
+    if not active and action not in {"prepare", "start"}:
+        return {"error": "not_started"}
+    policy = integrity.policy_for(row)
+    if policy["mode"] != "enforce":
+        return {"error": policy["mode"]}
+    guard = integrity.Guard(row, section, data["page"], device, policy, now)
+    error = guard.check(action, data)
+    info = dict(clock(row, section, now), guard=guard.status())
+    if error:
+        return dict(info, error=error)
+    if action == "event":
+        return info
+    paper = papers.load(row.exam, section, media=action != "save")
+    if active and not integrity.unchanged(row, section, paper.version):
+        raise papers.Unavailable
+    if (
+        section == "listening"
+        and action in {"submit", "complete"}
+        and (now - row.listening_started_at).total_seconds() < sum(paper.durations)
+    ):
+        return dict(info, error="audio_in_progress")
+    if action == "complete":
+        runtime.close_listening_to_review_window(row, now)
+        return dict(clock(row, section, now), guard=guard.status())
+    if action == "prepare":
+        return dict(info, **_prepare(row, section, guard, paper)) if not active else info
+    if action == "start" and not active:
+        if not _start(row, section, guard, paper, data["proof"]):
+            return dict(info, error="prepare_required")
+    if action in {"start", "resume"}:
+        return dict(
+            clock(row, section, now),
+            guard=guard.status(),
+            units=paper.units,
+            durations=paper.durations,
+            answers=runtime.parse_draft(row, section),
+        )
+    answers = data["answers"]
+    if not answers.keys() <= paper.keys or not all(
+        isinstance(v, str) and len(v) <= 1024 for v in answers.values()
+    ):
+        return dict(info, error="invalid_answers")
+    try:
+        saved = runtime.save_draft(row, section, answers, now)
+    except ValueError:
+        return dict(info, error="invalid_answers")
+    if not saved or action == "submit":
+        return _finish(row, section, paper, now, answers)
+    return dict(info, saved=timestamp(now))

@@ -92,7 +92,7 @@ test('temporary identity, lockfile and Forge payload', () => {
 
 test('channel marker replaces any renderer values only on approved requests', () => {
   const { version } = require('../package.json');
-  assert.match(version, /^0\.1\.0-d16\.0$/);
+  assert.match(version, /^0\.1\.0-d17\.0$/);
   const headers = { 'x-studytracker-client': 'untrusted', 'X-STUDYTRACKER-CLIENT': 'duplicate', Accept: 'text/html' };
   for (const [path, method, type] of [
     [entry, 'GET', 'mainFrame'], ['/login', 'POST', 'mainFrame'],
@@ -199,4 +199,22 @@ test('pronunciation is media only, within an assigned or daily route', () => {
       }
     }
   }
+});
+
+test('IELTS desktop mock allows only a session, fixed objective actions and media',()=>{
+  const base=origin+entry+'exams/9';
+  assert(pageAllowed(base,origin));
+  for(const raw of [base+'?token=value',base+'#x',base+'/reading',base.replace('9','09'),base+'/../9']) assert(!pageAllowed(raw,origin));
+  for (const kind of ['reading','listening']) {
+    for (const action of ['prepare','start','resume','event','save','submit','expire']) {
+      const url=base+'/'+kind+'/'+action;
+      assert(allowRequest(origin,url,'POST','xhr'));
+      for(const [method,type] of [['GET','xhr'],['PUT','xhr'],['POST','mainFrame']]) assert(!allowRequest(origin,url,method,type));
+      assert(!allowRequest(origin,url+'?x=1','POST','xhr'));
+    }
+  }
+  assert(!allowRequest(origin,base+'/writing/submit','POST','xhr'));
+  assert(allowRequest(origin,base+'/listening/audio/2','GET','media'));
+  assert(!allowRequest(origin,base+'/listening/audio/2','GET','xhr'));
+  assert(!allowRequest(origin,base+'/reading/audio/2','GET','media'));
 });

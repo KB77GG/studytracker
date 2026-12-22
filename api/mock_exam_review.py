@@ -349,7 +349,11 @@ def student_mock_exams():
     for mock_session in sessions:
         review = mock_session.review
         if getattr(request, "desktop_admitted", False):
-            rows.append(workflow.student_session_summary(mock_session, review))
+            from services.desktop_exam import stage
+
+            row = workflow.student_session_summary(mock_session, review)
+            row["desktop_exam"] = stage(mock_session)
+            rows.append(row)
             continue
         if mock_session.status == MockExamSession.STATUS_SUBMITTED and review is None:
             review = workflow.ensure_review_draft(mock_session)

@@ -7,6 +7,8 @@ from services.exam_sprint_papers import load_sprint_paper
 MOCK_ENDPOINTS = frozenset(
     {
         "admin_mock_exams_create",
+        "practice_desktop.exam_post",
+        "practice_desktop.exam_asset",
         "mock_exam_listening",
         "mock_exam_reading",
         "api_mock_exam_submit_listening",

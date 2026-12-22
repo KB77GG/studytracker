@@ -1,6 +1,7 @@
 import { session } from 'electron';
+import { device, observe, withinExam } from './exam';
 import { offlinePage } from './offline';
-import { allowRequest, channelHeaders, partition } from './policy';
+import { allowRequest, channelHeaders, examPath, partition } from './policy';
 
 export function labSession(origin: string) {
   const isolated = session.fromPartition(partition, { cache: false });
@@ -10,18 +11,25 @@ export function labSession(origin: string) {
   isolated.setDisplayMediaRequestHandler((_request, answer) => answer(null));
   isolated.on('will-download', event => event.preventDefault());
 
+  const id = device();
   const offline = offlinePage(origin);
   isolated.webRequest.onBeforeRequest(({ url, method, resourceType }, answer) => {
     if (resourceType === 'mainFrame' && method === 'GET' && url === offline) return answer({});
-    answer({ cancel: !allowRequest(origin, url, method, resourceType) });
+    answer({ cancel: !allowRequest(origin, url, method, resourceType) || !withinExam(isolated, origin, url, resourceType) });
   });
   const { version } = require('../../package.json');
   isolated.webRequest.onBeforeSendHeaders(({ url, method, resourceType, requestHeaders }, answer) => {
     if (resourceType === 'mainFrame' && method === 'GET' && url === offline) return answer({});
-    const headers = channelHeaders(origin, url, method, resourceType, requestHeaders, version);
+    const headers: Record<string, string> | undefined = channelHeaders(origin, url, method, resourceType, requestHeaders, version);
+    if (headers && examPath(new URL(url).pathname)) {
+      for (const key of Object.keys(headers)) if (key.toLowerCase() === 'x-desktop-device') delete headers[key];
+      Object.assign(headers, { 'X-Desktop-Device': id });
+    }
     answer(headers ? { requestHeaders: headers } : { cancel: true });
   });
   isolated.webRequest.onHeadersReceived(({ url, responseHeaders, resourceType }, answer) => {
+    const state = Object.entries(responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'x-desktop-exam');
+    observe(isolated, origin, url, state?.[1]?.[0]);
     if (resourceType !== 'mainFrame' || url === offline) return answer({});
     const nonce = Object.entries(responseHeaders ?? {}).find(
       ([name]) => name.toLowerCase() === 'x-desktop-script-nonce'

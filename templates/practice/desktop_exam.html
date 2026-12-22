@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ data.name }} · Sage Path</title>
+<link rel="stylesheet" href="/static/css/desktop_exam.css">
+</head>
+<body data-exam='{{ data|tojson }}'>
+<header>
+  <strong>Sage Path</strong><span>{{ data.name }}</span>
+  <span id="mode">雅思听读模考</span>
+  <time id="clock"></time>
+</header>
+<main>
+  <aside role="status">
+    <span id="guard"></span><span id="warning"></span><span id="save"></span>
+  </aside>
+  <div id="notice" role="alert" hidden></div>
+  <section class="panel" id="intro" hidden>
+    <small>IELTS　 /　{{ '01　听力' if data.section=='listening' else '02　阅读' }}</small>
+    <h1>{{ '考前检查' if data.section=='listening' else '听力已交卷，准备阅读' }}</h1>
+    <p>听力最长 {{ data.listening }} 分钟，阅读 {{ data.reading }} 分钟。每科单独计时，交卷后无法返回。两科交齐后可核对答案。</p>
+    <ul>
+      <li>请接好耳机，关闭无关窗口。听力连续播放，不能暂停、跳转或重播。</li>
+      <li>服务器计时。刷新、退出或锁定都不会暂停。到时仅收取服务器最后保存的答案。</li>
+      <li>请独立作答。切出或隐藏窗口满 2 秒计一次离开，短暂失焦不计次数，听力只警告，阅读达到限制会锁定，请联系监考人员解锁。</li>
+      <li id="limits"></li>
+      <li>仅记录本窗口的活动状态和操作类型，不读取剪贴板内容或其他应用。</li>
+    </ul>
+    <button id="sound" class="secondary">播放试听音</button>
+    <label id="heardRow"><input type="checkbox" id="heard" disabled>我已听清试听音</label>
+    <label><input type="checkbox" id="pledge">我已阅读规则，承诺独立完成本场考试</label>
+    <div class="actions">
+      <button id="prepare" disabled>登记设备并检查</button>
+      <button id="start" hidden>开始考试</button>
+      {% if data.section=='listening' and not data.started %}<a href="/practice/desktop/">返回学习桌</a>{% endif %}
+    </div>
+  </section>
+  <div id="player" hidden>
+    <audio id="audio" preload="none" disableRemotePlayback></audio>
+    <span id="playing"></span>
+    <label>音量 <input id="volume" type="range" min="0" max="1" value="0.8" step=".05"></label>
+    <button id="retryAudio" hidden>按当前进度续播</button>
+  </div>
+  <section id="desk" hidden>
+    <div aria-hidden="true" id="mark"></div><nav id="tabs"></nav>
+    <div id="units"></div>
+    <footer><span id="count"></span><button id="manual">交卷</button></footer>
+  </section>
+  <section class="panel" id="receipt" hidden></section>
+  <section id="blocked" class="panel" hidden>
+    <h2 id="reason"></h2>
+    <p id="help"></p>
+    <button id="retry">重新核验</button>
+    {% if data.section=='listening' and not data.started %}<a href="/practice/desktop/">返回学习桌</a>{% endif %}
+  </section>
+</main>
+<dialog id="confirm">
+  <h2>确认交卷？</h2><p id="summary"></p>
+  <button id="cancel" class="secondary">继续检查</button>
+  <button id="submit">确认交卷</button>
+</dialog>
+<script src="/static/js/practice_table.js"></script>
+<script src="/static/js/practice_renderers.js"></script>
+<script src="/static/js/simulation_audio.js"></script>
+<script src="/static/js/desktop_exam_paper.js"></script>
+<script src="/static/js/desktop_exam_guard.js"></script>
+<script src="/static/js/desktop_exam.js"></script>
+</body></html>

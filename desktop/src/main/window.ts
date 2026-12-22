@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { monitor } from './exam';
 import { BrowserWindow, type Session } from 'electron';
 import { entry, pageAllowed, title } from './policy';
 import { offlinePage } from './offline';
@@ -7,12 +9,13 @@ export function createWindow(origin: string, session: Session, hidden: boolean) 
     title, width: 1280, height: 840, minWidth: 1024, minHeight: 700,
     backgroundColor: '#f5f8f7', show: false, focusable: !hidden,
     webPreferences: {
-      session, sandbox: true, contextIsolation: true, webSecurity: true,
+      preload: join(__dirname, 'preload.js'), session, sandbox: true, contextIsolation: true, webSecurity: true,
       nodeIntegration: false, nodeIntegrationInWorker: false, nodeIntegrationInSubFrames: false,
       webviewTag: false, allowRunningInsecureContent: false, devTools: false,
       disableDialogs: true, navigateOnDragDrop: false, spellcheck: false,
     },
   });
+  monitor(win, origin);
   const contents = win.webContents;
   const fallback = offlinePage(origin);
   win.on('page-title-updated', event => event.preventDefault());

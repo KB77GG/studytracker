@@ -20,6 +20,9 @@ function parse(raw: string, origin: string): URL | undefined {
   } catch { /* malformed URLs are denied */ }
 }
 
+const exam = /^([/]practice[/]desktop[/]exams[/][1-9][0-9]{0,14})(?:[/]|$)/;
+export function examPath(path: string) { return path.match(exam)?.[1]; }
+
 const words = entry + 'words/';
 const taskWords = words + 'tasks/[1-9][0-9]{0,14}';
 const dailyWords = words + 'review';
@@ -47,7 +50,7 @@ export function pageAllowed(raw: string, origin: string): boolean {
   const url = parse(raw, origin);
   if (!url) return false;
   return raw === origin + url.pathname &&
-    (url.pathname === entry || url.pathname === entry + 'logout' || url.pathname === '/login' || wordPage.test(url.pathname) || paper.test(url.pathname));
+    (examPath(url.pathname) === url.pathname || url.pathname === entry || url.pathname === entry + 'logout' || url.pathname === '/login' || wordPage.test(url.pathname) || paper.test(url.pathname));
 }
 
 const api = new Set(['tasks', 'recent', 'mock-exams', 'history', 'identity'].map(name => '/api/practice/' + name));
@@ -62,6 +65,17 @@ export function allowRequest(origin: string, raw: string, method: string, type: 
   }
   if (type === 'subFrame' || raw !== origin + url.pathname + url.search + url.hash) return false;
   if (url.hash && (!url.pathname.endsWith('.svg') || !/^#[a-zA-Z0-9_-]+$/.test(url.hash))) return false;
+  const base = examPath(url.pathname);
+  if (base) {
+    if (url.search || url.hash) return false;
+    const path = url.pathname.slice(base.length);
+    if (method === 'POST') return type === 'xhr' &&
+      (path === '/listening/complete' ||
+       /^[/](listening|reading)[/](prepare|start|resume|event|save|submit|expire)$/.test(path));
+    if (method !== 'GET' && method !== 'HEAD') return false;
+    return type === 'media' ? /^[/]listening[/]audio[/][1-4]$/.test(path)
+      : type === 'image' && /^[/](listening|reading)[/]image[/][1-9][0-9]?$/.test(path);
+  }
   if (url.pathname.startsWith(words)) {
     if (wordMedia.test(url.pathname))
       return type === 'media' && !url.search && (method === 'GET' || method === 'HEAD');

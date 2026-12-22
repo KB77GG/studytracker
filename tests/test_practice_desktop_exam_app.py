@@ -1,0 +1,335 @@
+"""Only run in the private D1.7 export with the synthetic correction index."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+from sqlalchemy import event
+
+from models import (
+    ExamIntegrityEvent,
+    ExamIntegrityPolicy,
+    ExamIntegrityState,
+    MockExam,
+    MockExamReview,
+    MockExamSession,
+    StudentProfile,
+    db,
+)
+from services import exam_integrity as service
+from tests import desktop_exam_fixture as fixture
+from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB, _DesktopCase
+
+
+class Exam(_DesktopCase):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.dict(self.app.config, self.config("desktop_keys")))
+        self.l, self.r = fixture.papers(Path(self.app.static_folder))
+        with self.app.app_context():
+            student = StudentProfile.query.filter_by(user_id=self.ids["both"]).one()
+            self.exam, self.sid = fixture.seed(student.id)
+            self.engine = db.engine
+        self.addCleanup(self.clean_exam)
+        self.path = "/practice/desktop/exams/" + str(self.sid)
+        self.client = self.signed_in("both")
+        self.owner = self.read(self.client, "/api/practice/identity").json["owner_key"]
+        self.headers = {
+            **DESKTOP_MARKERS,
+            "Origin": LAB,
+            "X-Practice-Owner": self.owner,
+            "X-Desktop-Device": "a" * 32,
+        }
+        self.section = "listening"
+
+    def clean_exam(self):
+        with self.app.app_context():
+            for model in (ExamIntegrityEvent, ExamIntegrityState, ExamIntegrityPolicy):
+                model.query.filter_by(exam_ref=str(self.exam)).delete()
+            MockExamReview.query.filter_by(session_id=self.sid).delete()
+            MockExamSession.query.filter_by(id=self.sid).delete()
+            MockExam.query.filter_by(id=self.exam).delete()
+            db.session.commit()
+
+    def post(self, action, status=200, headers=None, client=None, **body):
+        res = (client or self.client).post(
+            f"{self.path}/{self.section}/{action}",
+            json={"page": "b" * 32, **body},
+            base_url=LAB,
+            headers=headers or self.headers,
+        )
+        self.assertEqual(res.status_code, status, (action, res.json and res.json.get("error")))
+        return res.json
+
+    def prepare(self, **kwargs):
+        return self.post("prepare", pledge=True, sound=self.section == "listening", **kwargs)
+
+    def start(self):
+        proof = self.prepare()["proof"]
+        return self.post("start", proof=proof)
+
+    def finish_audio(self):
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            row.listening_started_at -= timedelta(seconds=49)
+            db.session.commit()
+        self.post("complete")
+
+    def reading(self):
+        self.start()
+        self.finish_audio()
+        self.post("submit", answers={"q11": "Monday", "q13,q14": "A,C"})
+        self.section = "reading"
+        return self.start()
+
+    def send(self, kind, t, delay=0, **extra):
+        return self.post("event", type=kind, client_ts=t, queued_ms=delay, **extra)["guard"]
+
+    def test_read_only_device_owner_channel_and_stage(self):
+        sql = []
+
+        def record(_conn, _cursor, statement, *args):
+            sql.append(statement.split()[0].upper())
+
+        event.listen(self.engine, "before_cursor_execute", record)
+        try:
+            self.read(self.client, "/api/practice/mock-exams")
+            self.read(self.client, self.path, 200, self.headers)
+            self.read(self.client, self.path, 403)
+            self.read(self.client, self.path + "?x", 403, self.headers)
+            self.read(
+                self.signed_in("desktop"),
+                self.path,
+                403,
+                {**DESKTOP_MARKERS, "X-Desktop-Device": "a" * 32},
+            )
+            self.assertEqual(self.client.get(self.path, headers=self.headers).status_code, 404)
+        finally:
+            event.remove(self.engine, "before_cursor_execute", record)
+        self.assertFalse(set(sql) & {"INSERT", "DELETE", "UPDATE", "REPLACE"})
+        self.post("start", 409, proof="none")
+        self.post("prepare", 400, sound=False, pledge=True)
+        self.post("prepare", 400, sound=True, pledge=False)
+        self.prepare(status=400, headers={**self.headers, "Origin": "https://invalid.invalid"})
+        self.prepare(status=403, headers={**self.headers, "X-Practice-Owner": "changed"})
+        self.section = "reading"
+        self.prepare(status=409)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(MockExamSession, self.sid).listening_started_at)
+
+    def test_policy_media_and_projection(self):
+        for mode in ("off", "monitor", "enforce"):
+            with self.app.app_context():
+                service.set_policy(self.exam, mode)
+            if mode != "enforce":
+                self.assertEqual(self.prepare(status=409)["error"], mode)
+        audio = self.path + "/listening/audio/"
+        self.read(self.client, audio + "1", 403, self.headers)
+        p = Path(self.app.static_folder) / "listening/synth-4.wav"
+        raw = p.read_bytes()
+        p.unlink()
+        self.prepare(status=409)
+        p.write_bytes(raw)
+        proof = self.prepare()["proof"]
+        self.post("start", 409, proof=proof + "x")
+        start = self.post("start", proof=proof)
+        self.assertEqual(self.post("start", proof=proof)["deadline"], start["deadline"])
+        self.assertEqual(self.post("resume")["started"], start["started"])
+        for forbidden in (
+            "answer_sentences",
+            "transcript",
+            "analysis",
+            "Monday",
+            "harbour",
+            "private",
+            "access_token",
+            "pincode",
+            "April",
+        ):
+            self.assertNotIn(forbidden, json.dumps(start))
+        self.read(self.client, audio + "2", 403, self.headers)
+        self.read(self.client, audio + "1", 403, {**self.headers, "X-Desktop-Device": "d" * 32})
+        response = self.read(self.client, audio + "1", 206, {**self.headers, "Range": "bytes=0-3"})
+        self.assertEqual(response.data, b"RIFF")
+        response.close()
+        self.post("complete", 409)
+        self.assertEqual(self.post("submit", 409, answers={})["error"], "audio_in_progress")
+        self.post("save", 409, answers={"unknown": "a"})
+        self.post("save", 409, answers={"q11": True})
+        self.read(self.client, "/api/practice/tasks", 409)
+        with patch.dict(self.app.config, PRACTICE_DESKTOP_USER_IDS=""):
+            self.post("submit", 403, answers={})
+            self.read(self.client, audio + "1", 403, self.headers)
+
+    def test_reject_writing_inactive_and_invalid(self):
+        for field, value in (
+            ("writing_test_id", "any"),
+            ("is_active", False),
+            ("listening_test_id", "toefl_1"),
+        ):
+            with self.app.app_context():
+                row = db.session.get(MockExam, self.exam)
+                previous = getattr(row, field)
+                setattr(row, field, value)
+                db.session.commit()
+            self.prepare(status=403)
+            with self.app.app_context():
+                row = db.session.get(MockExam, self.exam)
+                setattr(row, field, previous)
+                db.session.commit()
+
+    def test_listening_warning_reading_lock_unlock_relock_exempt(self):
+        self.start()
+        self.send("hidden", 1, 3000)
+        self.assertFalse(self.send("visible", 2)["is_locked"])
+        self.finish_audio()
+        self.post("submit", answers={})
+        self.section = "reading"
+        self.start()
+        self.send("blur", 3)
+        self.send("hidden", 4, 80)
+        self.assertFalse(self.send("visible", 5)["is_locked"])
+        self.send("copy_blocked", 6, signal="cut")
+        self.send("paste_blocked", 7, signal="drop")
+        self.post(
+            "event",
+            400,
+            type="paste_blocked",
+            signal="paste",
+            text="test",
+            client_ts=8,
+            queued_ms=0,
+        )
+        self.send("hidden", 9, 3200)
+        self.post("save", 409, answers={})
+        state = self.send("visible", 10)
+        self.assertTrue(state["is_locked"])
+        self.assertEqual(self.send("visible", 10)["leave_count"], 2)
+        self.post("resume", 409)
+        self.post("submit", 409, answers={"q1": "April"})
+        with self.app.app_context():
+            service.admin_action(self.exam, self.sid, "unlock")
+        self.post("resume")
+        self.send("hidden", 11, 3200)
+        self.assertTrue(self.send("visible", 12)["is_locked"])
+        with self.app.app_context():
+            service.admin_action(self.exam, self.sid, "exempt")
+        self.assertTrue(self.post("resume")["guard"]["exempt"])
+        self.post("save", answers={"q1": "April"})
+        self.send("hidden", 13, 3100)
+        self.assertFalse(self.send("visible", 14)["is_locked"])
+
+    def test_reset_conflict_and_rebind(self):
+        self.start()
+        other = {**self.headers, "X-Desktop-Device": "c" * 32}
+        for action in ("save", "submit"):
+            self.assertEqual(
+                self.post(action, 409, headers=other, answers={})["error"], "device_conflict"
+            )
+        with self.app.app_context():
+            self.assertEqual(service.student_state(self.exam, self.sid)["device_conflict_count"], 2)
+            service.admin_action(self.exam, self.sid, "reset-device")
+        self.post("resume", 409, headers=other)
+        self.prepare(headers=other)
+        self.post("resume", headers=other)
+        self.post("resume", 409)
+
+    def test_expire_locked_collect_only_saved(self):
+        self.reading()
+        self.post("save", answers={"q1": "April"})
+        self.send("hidden", 10, 3000)
+        self.send("visible", 11)
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            row.reading_started_at = datetime.utcnow() - timedelta(minutes=61)
+            row.reading_deadline_at = datetime.utcnow() - timedelta(seconds=1)
+            db.session.commit()
+        self.assertTrue(self.post("submit", answers={"q2": "copper"})["auto"])
+        self.post("expire")
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            self.assertEqual(json.loads(row.reading_answers_json), {"q1": "April"})
+            self.assertEqual((row.listening_correct, row.reading_correct), (3, 1))
+            self.assertEqual(MockExamReview.query.filter_by(session_id=self.sid).count(), 1)
+
+    def test_late_requests_are_readonly_receipt_probes(self):
+        self.start()
+        self.finish_audio()
+        for section, destination in (("listening", "reading"), ("reading", "finished")):
+            self.section = section
+            if section == "reading":
+                self.start()
+            self.post("submit", answers={})
+            for action, body in [
+                ("event", dict(type="heartbeat", client_ts=1, queued_ms=0)),
+                ("resume", {}),
+                ("save", dict(answers={"q1": "April"})),
+            ]:
+                self.assertEqual(self.post(action, **body), dict(ok=True, next=destination))
+
+    def test_concurrent_submission_one_grade(self):
+        from services import mock_exam_runtime as runtime
+
+        self.reading()
+        clients = [self.signed_in("both") for _ in range(4)]
+
+        def send(c):
+            return self.post("submit", client=c, answers={"q1": "April"})["next"]
+
+        with (
+            patch.object(
+                runtime, "grade_objective_section", wraps=runtime.grade_objective_section
+            ) as count,
+            ThreadPoolExecutor(4) as pool,
+        ):
+            self.assertEqual(list(pool.map(send, clients)), ["finished"] * 4)
+            self.assertEqual(count.call_count, 1)
+        self.post("submit", answers={})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(MockExamSession, self.sid).reading_correct, 1)
+            self.assertEqual(MockExamReview.query.filter_by(session_id=self.sid).count(), 1)
+        self.assertIn(b"April", self.read(self.client, self.path, 200, self.headers).data)
+
+    def test_disable_missing_tables_and_temporary_failure(self):
+        from sqlalchemy.exc import OperationalError
+
+        with patch.dict("os.environ", EXAM_INTEGRITY_DISABLED="1"):
+            self.assertEqual(self.prepare(status=409)["error"], "off")
+        with patch(
+            "services.exam_integrity._append_events",
+            side_effect=OperationalError("unavailable", {}, None),
+        ):
+            self.assertEqual(self.prepare(status=503)["error"], "integrity_unavailable")
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(MockExamSession, self.sid).listening_started_at)
+            self.assertFalse(ExamIntegrityState.query.filter_by(session_ref=str(self.sid)).count())
+        proof = self.prepare()["proof"]
+        with self.app.app_context():
+            service.set_policy(self.exam, "monitor")
+        self.assertEqual(self.post("start", 409, proof=proof)["error"], "monitor")
+        with self.app.app_context():
+            service.set_policy(self.exam, "enforce")
+            self.assertIsNone(db.session.get(MockExamSession, self.sid).listening_started_at)
+        self.start()
+
+    def test_figures_and_changed_revision(self):
+        path = Path(self.app.static_folder) / "reading_tests" / (self.r["id"] + ".json")
+        asset = path.parent / "images" / "synthetic.png"
+        asset.parent.mkdir()
+        asset.write_bytes(b"synthetic-only-asset")
+        self.r["passages"][0]["content"]["images"] = [
+            dict(url="reading_tests/images/synthetic.png", after_paragraph=0)
+        ]
+        path.write_text(json.dumps(self.r))
+        data = self.reading()
+        self.assertEqual(data["units"][0]["figures"], [{"index": 1, "after_paragraph": 0}])
+        response = self.read(self.client, self.path + "/reading/image/1", 200, self.headers)
+        self.assertEqual(response.data, asset.read_bytes())
+        response.close()
+        self.r["passages"][0]["groups"][0]["questions"][0]["answer"] = "different"
+        path.write_text(json.dumps(self.r))
+        self.post("save", 409, answers={})
+        self.post("submit", 409, answers={})
+        self.post("resume", 409)
