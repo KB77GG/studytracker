@@ -59,6 +59,8 @@
 | `reviews/…/d1-12/REVIEW_AFTER_D112.md` | 新增 | T01–T11 验收与实现说明 |
 | `reviews/…/d1-12/EXAM_FIX_D112.md` | 新增 | 模考修复说明与 Mac 复验步骤 |
 | `reviews/…/d1-12/CHANGED_FILES_D112.md` | 新增 | 本清单 |
+| `reviews/…/d1-12/CODEX_REVIEW.md` | 新增 | Codex 审阅入口 |
+| `reviews/…/d1-12/README.md` | 修改 | 顶部指向审阅入口 |
 | `reviews/…/d1-12/acceptance/` | 新增 | Electron 场景、运行脚本 |
 | `reviews/…/d1-12/evidence/` | 新增 | 合成截图与数值：`before`、`compare`、`after` |
 | `CODEX_HANDOFF.md`、`WORKLOG.md` | 修改 | 交接 |

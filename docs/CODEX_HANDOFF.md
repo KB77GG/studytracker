@@ -2,14 +2,15 @@
 
 ## 2026-12-22 — Sage Path D1.1–D1.11 复盘、D1.12 与监考修复（Claude 云端会话，已授权推送分支）
 
-- **先读**：[复盘报告](reviews/student-practice-w6-20261218/d1-12/REVIEW_BEFORE_D112.md) · [D1.12 验收](reviews/student-practice-w6-20261218/d1-12/REVIEW_AFTER_D112.md) · [监考修复与 Mac 复验步骤](reviews/student-practice-w6-20261218/d1-12/EXAM_FIX_D112.md) · [文件清单](reviews/student-practice-w6-20261218/d1-12/CHANGED_FILES_D112.md)。
+- **Codex 审阅从这里开始**：[审阅入口](reviews/student-practice-w6-20261218/d1-12/CODEX_REVIEW.md)，含拉取命令、逐提交说明、重点质疑项、复跑命令和未验证项。
+- **其他资料**：[复盘报告](reviews/student-practice-w6-20261218/d1-12/REVIEW_BEFORE_D112.md) · [D1.12 验收](reviews/student-practice-w6-20261218/d1-12/REVIEW_AFTER_D112.md) · [监考修复与 Mac 复验步骤](reviews/student-practice-w6-20261218/d1-12/EXAM_FIX_D112.md) · [文件清单](reviews/student-practice-w6-20261218/d1-12/CHANGED_FILES_D112.md)。
 - **Git**：经负责人授权，推送到 `claude/laughing-pasteur-il1c9z`，父提交为 `3d71d563`（`codex/sage-path-claude-review-20261222`）。原 Codex 分支未改。
 - **D1.12**：学习桌任务搜索、六个筛选、续做与返回位置恢复、听读复盘按作答记录编号直达。
 - **监考**：两个 P0（R1、R2）已修；桌面端超过 60 秒无联系，监考页提示人工核实（R7），不计离开、不锁卷。没有表结构变更。
 - **网页端考试中改卷，已修，线上仍有此问题**：主线代码在交卷和到点收卷时读题库当前版本，考试中推送试卷修改会让原本对的题判错，删卷则交不了卷。现与桌面端共用 `services/mock_exam_paper_copy.py` 固定整套试卷。合并并部署前，有人在考试时不要推送 `static/listening_tests`、`static/reading_tests`、`static/reading_jijing` 的改动。单独移到主线时，`.github/workflows/ci.yml` 那一行需手动合并，其余可直接套用。
 - **考试中改卷（R3），已修**：听力开考时把两份试卷存成只读副本（`instance/exam_sprint/started/`，不进 Git），本场之后都用副本，题库修改只影响之后开考的场次。没有表结构变更。中途纠正答案时，已开考学生仍按原答案判分。
 - **验证**：便携回归 301 项（296 通过、5 跳过），模考与监考组 165 项、学习桌组 106 项（跳过 5）无失败，Node 224 项通过；T01–T11 与监考场景在 Linux 真实 Electron 窗口用合成数据执行。T09 全端对照与 T08 换号只有部分覆盖。
-- **CI**（`ec0f0fed`，[运行 50967888514](https://github.com/KB77GG/studytracker/actions/runs/50967888514)）：`account-provisioning`（含监考全链路）、`task-planner`、`teacher-web-render` 通过；`lint` 失败为既有的仅提示项；`test` 有 1 项失败，见下一条，修复后的结果看该分支最新提交。
+- **CI**：`419dc128` 上 `test`、`task-planner`、`teacher-web-render`、`account-provisioning` 通过，`lint` 失败为仅提示项。早前的记录（`ec0f0fed`，[运行 50967888514](https://github.com/KB77GG/studytracker/actions/runs/50967888514)）：`account-provisioning`（含监考全链路）、`task-planner`、`teacher-web-render` 通过；`lint` 失败为既有的仅提示项；`test` 有 1 项失败，见下一条，修复后的结果看该分支最新提交。
 - **阶段遗留的 CI 失败，已修**：D1.2（`39b476ed`）在共用听力模板里引用了精听脚本，`tests.test_exam_sprint_intensive_pipeline` 因此失败；之前的阶段提交都带 `[skip ci]`，没有暴露。现把剑桥听力复盘的三行资源移到 `templates/practice/_cambridge_review.html`，练习页输出逐字节不变，隔离测试没有放宽，并在 `tests.test_exam_integrity_e2e` 增加四个模考页的输出检查。
 - **网页端监考核对**：用真实页面和服务端核对了离开记录，没有发现需要修的问题，`static/js/exam_guard.js` 与规则代码未改，只补了一项回归测试。
 - **未完成**：Mac 上的关窗与退出复验（步骤见修复说明），通过前不应开放正式模考。

@@ -1,5 +1,7 @@
 # Sage Path · 异地审阅入口
 
+> 2026-12-22 更新：以下是交给 Claude 时的原始说明。复盘、D1.12 和模考修复已完成，审阅成果请从 [CODEX_REVIEW.md](CODEX_REVIEW.md) 开始。
+
 **先复盘 D1.1–D1.11，再开发 D1.12。** 先读[完整任务书与 T01–T11 验收表](CLAUDE_REVIEW_AND_D1_12.md)，保留修改前的独立结论。D1.12 暂无产品代码。仓库根目录的 AGENTS.md、CLAUDE.md、docs/CODEX_HANDOFF.md 和 docs/WORKLOG.md 仍适用。
 
 ## 拉取并确认基线
