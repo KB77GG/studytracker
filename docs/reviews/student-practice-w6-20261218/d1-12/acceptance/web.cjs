@@ -78,6 +78,25 @@ async function confirm(teacher) {
 }
 const delivery = (teacher, state) => teacher.waitForFunction(s => document.querySelector('.replace-state')?.textContent === s, state, {timeout: 9000});
 
+/* No control of a paper lies under another one or outside its card, whatever the size of the window. */
+async function reachable(page, name) {
+  const before = page.viewportSize();
+  for (const [width, height] of [[1280, 840], [1024, 768], [768, 1024], [390, 844]]) {
+    await page.setViewportSize({width, height});
+    await sleep(150);
+    const covered = await page.evaluate(() => [...document.querySelectorAll('.practice-bottom-nav__step, .exam-finish-btn, .exam-mode-shell__exit')]
+      .filter(b => b.offsetParent && !b.disabled).filter(b => {
+        const box = b.getBoundingClientRect(), found = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !b.contains(found) || box.left < 0 || box.right > innerWidth || box.bottom > innerHeight;
+      }).map(b => b.id || b.textContent)
+      .concat([...document.querySelectorAll('.question-row .answer-control')].filter(b =>
+        b.getBoundingClientRect().right > b.closest('.question-row').getBoundingClientRect().right + 1).map(b => 'answer ' + b.dataset.qid)));
+    await shot(page, `student-${name}-${width}`);
+    assert.deepEqual(covered, [], `${name} at ${width}x${height}`);
+  }
+  await page.setViewportSize(before);
+}
+
 /* Slow saves, a hand-in which is refused and one whose answer is lost: nothing gets lost or sent twice. */
 async function saving() {
   const page = await window(), url = await enter(page, 'Synthetic Writer'), api = url.replace('/exam/', '/api/exam/');
@@ -106,11 +125,8 @@ async function saving() {
   assert.deepEqual(saves, ['FALSE', 'TRUE']);
   await page.click('#examFinishBtn');
   await note(/^交卷没有成功：暂时无法保存，答案还在这个页面上。请稍后重试。$/);
-  report.covered = await page.evaluate(() => {
-    const box = document.querySelector('#nextQuestion').getBoundingClientRect();
-    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2).id;
-  });
   await shot(page, 'student-hand-in-again');
+  await reachable(page, 'reading');
   await page.click('#examFinishBtn');
   await page.waitForURL(address => address.pathname.endsWith(url.split('/').pop()));
   assert.deepEqual([sent.length, (await row()).reading_correct], [2, '1']);
@@ -366,6 +382,8 @@ async function wrongClock(name, ms) {
   assert(from < 4, `${name}: the recording begins at ${from} s`);
   await sleep(1200);
   await close('listening', 'listening');
+  await page.evaluate(() => { window.__simulationAudioComplete = true; window.dispatchEvent(new CustomEvent('simulation:audio-complete')); });
+  if (ms > 0) await reachable(page, 'listening');
   await page.request.post(url.replace('/exam/', '/api/exam/') + '/submit-listening', {data: {answers: {}}});
   await page.goto(url + '/reading');
   await sleep(1100);

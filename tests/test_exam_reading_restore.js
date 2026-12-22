@@ -115,7 +115,7 @@ test('typing and clearing win even with stale storage, other fields still restor
   await f.reply({6: 'late', 7: 'late', 8: 'remote'});
   assert.deepEqual(f.context.answers, {6: 'typed', 7: '', 8: 'remote'});
   assert.deepEqual([a.value, b.value, c.value], ['typed', '', 'remote']);
-  assert.equal(f.indicator.textContent, 'Not saved');
+  assert.equal(f.indicator.textContent, '保存失败');
 });
 
 test('a remote-only answer restores to the focused field in place and survives immediate reload', async () => {
@@ -225,10 +225,13 @@ function handIn(f) {
   });
   const get = f.context.document.getElementById;
   f.context.document.getElementById = id => ({examCountdown: countdown, examFinishNote: note})[id] || get(id);
+  f.context.document.querySelector = () => ({append(node) { note.placed = node; }});
+  f.indicator.classList = {toggle() {}};
   const fetchDraft = f.context.fetch;
   Object.assign(f.context, {
     currentPassageId: 'last', window: {location: {}}, startedAt: 1000,
     Date: {now: () => clock.now, parse: Date.parse}, examNow: () => clock.now, performance: {now: () => clock.now},
+    MutationObserver: class { observe() {} },
     setInterval(fn) { clock.tick = fn; },
     confirm() { clock.confirms++; return true; },
     fetch(url, options) {

@@ -771,7 +771,7 @@ async function persistExamDraft(reason = "local") {
     practiceRedo.resume?.capture();
     localStorage.setItem(examDraftStorageKey, JSON.stringify(answers));
   } catch (_error) {
-    updateExamSavedIndicator("Not saved");
+    updateExamSavedIndicator("保存失败");
     return false;
   }
   if (!persistenceContext?.draft_url || reason === "local") return true;
@@ -792,7 +792,7 @@ async function persistExamDraft(reason = "local") {
     updateExamSavedIndicator();
     return true;
   } catch (_error) {
-    updateExamSavedIndicator("Not saved");
+    updateExamSavedIndicator("保存失败");
     return false;
   }
 }
@@ -919,7 +919,7 @@ async function saveReadingExamDraft(reason) {
   // PUT replaces the whole draft. Only remote writes wait for the initial
   // read. Typing and the synchronous local save never wait for it.
   if (!await ensureReadingExamDraft()) {
-    updateExamSavedIndicator("Not saved");
+    updateExamSavedIndicator("保存失败");
     return false;
   }
   if (document.getElementById("examFinishBtn")?.disabled) return false;

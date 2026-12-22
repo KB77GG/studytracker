@@ -1012,7 +1012,6 @@ body.exam-mode .mode-nav,
 body.exam-mode #templateSourceWarning,
 body.exam-mode #viewTabs { display: none; }
 body.exam-mode .submit-btn { display: none; }
-body.exam-mode .bottom-nav { padding-right: 220px; }
 body[data-experience-mode="simulation"] {
   background: #f5f6f7;
 }
@@ -2183,7 +2182,7 @@ async function persistAnswers(reason = 'local') {
     if (indicator) indicator.textContent = 'Saved';
     return true;
   } catch (_error) {
-    if (indicator) indicator.textContent = 'Not saved';
+    if (indicator) indicator.textContent = '保存失败';
     return false;
   }
 }

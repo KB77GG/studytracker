@@ -18,10 +18,14 @@ const settled = () => new Promise(resolve => setImmediate(resolve))
 const scripts = source => [...source.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(found => found[1])
 
 function element(id) {
-  const handlers = {}
+  const handlers = {}, classes = new Set(), watchers = []
+  let text = ''
   return {
-    id, dataset: { task: id.slice(-1), min: '1' }, value: '', textContent: '', hidden: false, disabled: false,
-    classList: { toggle() {}, add() {} }, setAttribute() {}, querySelector: () => null,
+    id, dataset: { task: id.slice(-1), min: '1' }, value: '', hidden: false, disabled: false, classes, watchers,
+    get textContent() { return text },
+    set textContent(value) { text = value; watchers.forEach(changed => changed()) },
+    classList: { toggle: (name, on) => { classes[on ? 'add' : 'delete'](name) }, add: name => classes.add(name) },
+    setAttribute() {}, querySelector: () => null,
     addEventListener: (name, run) => { handlers[name] = run },
     fire: (name, event = {}) => handlers[name]?.({ preventDefault() {}, ...event })
   }
@@ -47,6 +51,7 @@ function open(kind, seconds = 60, { absent = [], wrong = 0 } = {}) {
   const sandbox = {
     document: { getElementById: get, querySelectorAll: () => [], querySelector: () => null, addEventListener() {} },
     addEventListener: (name, run) => { page.events[name] = run }, scrollTo() {}, AbortController, console, URL,
+    MutationObserver: class { constructor(changed) { this.changed = changed } observe(node) { node.watchers.push(this.changed) } },
     location: { origin: 'https://example.test', pathname: '/exam/1/session/t/' + kind, search: '', hash: '', assign: url => { page.left = url } },
     localStorage: { removeItem() {}, getItem: () => null, setItem() {} },
     Date: class extends Date { static now() { return page.now + wrong } },
@@ -227,6 +232,26 @@ test('writing: the newest text is saved although an older save is slow, and leav
   assert.equal(await left, true)
   assert.equal(page.elements.examSavedIndicator.textContent, 'Saved')
   assert.ok(page.left)
+})
+
+test('writing: only a finished save looks like one, and only a failed one like a failure', async () => {
+  const page = open('writing', 3600), saved = page.elements.examSavedIndicator
+  const looks = (text, ...classes) => {
+    assert.equal(saved.textContent, text)
+    assert.deepEqual([...saved.classes], classes)
+  }
+  saved.textContent = 'Not saved' // as the papers with questions begin
+  looks('Not saved', 'is-open')
+  page.elements.essayTask1.value = 'text'
+  page.elements.essayTask1.fire('input')
+  await page.pass(30)
+  looks('Saving…', 'is-open')
+  await page.reply(...BUSY)
+  looks('保存失败', 'is-open', 'is-failed')
+  await page.pass(30)
+  looks('Saving…', 'is-open')
+  await page.reply(200)
+  looks('Saved')
 })
 
 test('writing: typing without a pause is still saved every half minute, and a closing page sends at once', async () => {

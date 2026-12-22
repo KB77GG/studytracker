@@ -118,6 +118,13 @@ RECORDING_CHECKED_ONCE = r"""async function initializeSimulationAudio() {
 SUBMITTED = "  const sent = practiceShellController?.version?.();\n"
 LEAVES = "      practiceShellController?.markSaved(sent);\n      window.location"
 STARTED = "      Date.parse(examContext.started_at),\n"
+NO_SUBMIT = "body.exam-mode .submit-btn { display: none; }\n"
+# A save which failed says so. "Not saved" is also what a page shows before anything is written.
+UNSAVED = "    if (indicator) indicator.textContent = {};\n"
+UNSAVED_READING = [
+    '    updateExamSavedIndicator("{}");\n    return false;\n  }}\n' + rest
+    for rest in ("  if (!persistenceContext", "}}\n\nfunction restoreExamDraft", "  if (document.")
+]
 D1_12_PAPER_RECORD = {
     "exam/process.html": [
         (
@@ -131,13 +138,17 @@ D1_12_PAPER_RECORD = {
         (SUBMITTED, ""),
         (LEAVES, LEAVES.replace("sent", "")),
         ("markSaved(sent);\n  } catch (err)", "markSaved();\n  } catch (err)"),
+        # The button to hand in stands in the bar at the bottom now, which kept a place free for it.
+        (NO_SUBMIT, NO_SUBMIT + "body.exam-mode .bottom-nav { padding-right: 220px; }\n"),
         # The recording starts by the server's time, not by the clock of the student's computer.
         (STARTED + "      examNow()\n", STARTED + "      Date.now()\n"),
+        (UNSAVED.format("'保存失败'"), UNSAVED.format("'Not saved'")),
     ],
     "reading/test_practice.html": [
         (SUBMITTED, ""),
         (LEAVES, LEAVES.replace("sent", "")),
         ("markSaved(sent);\n    syncQuestionNav();", "markSaved();\n    syncQuestionNav();"),
+        *((line.format("保存失败"), line.format("Not saved")) for line in UNSAVED_READING),
     ],
 }
 

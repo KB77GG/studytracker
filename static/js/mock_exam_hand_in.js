@@ -9,12 +9,27 @@
   const PAUSES = [5000, 10000, 20000];
   const LOST = '还没有收到交卷回执，请检查网络。点「重新提交」会先核对，不会重复交卷。';
 
+  // A paper has a bar at the bottom. The button belongs into it, not on top of its last step.
+  function place(button) { document.querySelector('.bottom-inner')?.append(button); }
+
+  // The page writes there what became of the last save. Only success may look like one.
+  function mark(saved) {
+    const show = () => {
+      saved.classList.toggle('is-open', !['Saved', 'Restored'].includes(saved.textContent));
+      saved.classList.toggle('is-failed', saved.textContent === '保存失败');
+    };
+    new MutationObserver(show).observe(saved, { childList: true });
+    show();
+  }
+
   // ``payload`` returns what to send now. ``confirmed`` and ``failed`` tell the page the outcome.
   function create(ctx, { payload, confirmed, failed }) {
     const button = document.getElementById('examFinishBtn');
     const note = document.getElementById('examFinishNote');
     const pauses = [...PAUSES];
     let state = '', over = false, next = 0;
+    place(button);
+    mark(document.getElementById('examSavedIndicator'));
 
     async function request(url, options) {
       const control = new AbortController();
