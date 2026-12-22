@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
-const [port, out, only] = process.argv.slice(2), base = 'http://127.0.0.1:' + port;
+const [port, out, part] = process.argv.slice(2), base = 'http://127.0.0.1:' + port;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const get = async path => (await fetch(base + path)).json();
 const report = {}, refused = new Set(), dialogs = [];
@@ -400,9 +400,9 @@ async function clock() {
 async function main() {
   for (let i = 0; ; i += 1) { try { await get('/__t/state'); break; } catch (e) { if (i > 60) throw e; await sleep(200); } }
   browser = await chromium.launch({executablePath: process.env.D112_CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required']});
-  for (const part of [replacement, saving, duplicates, clock]) if (!only || only === part.name) await part();
+  await {replacement, saving, duplicates, clock}[part]();
   assert.deepEqual(dialogs, []);
 }
 const limit = new Promise((_done, fail) => setTimeout(() => fail(new Error('took too long after: ' + step)), 80000));
-Promise.race([main(), limit]).then(() => console.log('WEB_OK', JSON.stringify(report)), async error => { console.log('WEB_FAILED', error, JSON.stringify({...report, dialogs})); process.exitCode = 1; await browser?.contexts().at(0)?.pages()[0]?.screenshot({path: out + '/failed.png'}).catch(() => {}); })
+Promise.race([main(), limit]).then(() => console.log('WEB_OK', part, JSON.stringify(report)), async error => { console.log('WEB_FAILED', part, error, JSON.stringify({...report, dialogs})); process.exitCode = 1; await browser?.contexts().at(0)?.pages()[0]?.screenshot({path: out + '/failed.png'}).catch(() => {}); })
   .finally(async () => { await browser?.close(); process.exit(); });

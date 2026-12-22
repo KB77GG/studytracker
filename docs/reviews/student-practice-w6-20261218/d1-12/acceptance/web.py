@@ -1,7 +1,8 @@
 """One student of a web mock exam gets another paper, in real Chromium windows.
 
 Usage: NODE_PATH=... D112_CHROMIUM=/abs/chromium D112_OUT=/abs/dir run.sh web [PART]
-PART: replacement, saving, duplicates or clock. Without it all of them run one after the other.
+PART is one of PARTS. Without it all of them run one after the other, each with its own server,
+database and time limit, and with its pictures in a folder of its own.
 Synthetic people, papers and sound on a random loopback port. Everything else is refused.
 """
 
@@ -15,6 +16,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+PARTS = ("replacement", "saving", "duplicates", "clock")
 
 
 def serve(port):
@@ -141,32 +143,35 @@ def serve(port):
     app.run(host="127.0.0.1", port=port, use_reloader=False, threaded=True)
 
 
-def main():
-    export = runpy.run_path(str(HERE / "units.py"))["tree_with_tests"]
-    out = Path(os.environ["D112_OUT"] or tempfile.gettempdir())
+def drive(tree, out, part):
     out.mkdir(parents=True, exist_ok=True)
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
+    with open(out / "server.log", "w") as log:
+        server = subprocess.Popen(
+            [sys.executable, "-IB", str(Path(__file__).resolve()), "--serve", str(port)],
+            cwd=tree,
+            stdout=log,
+            stderr=log,
+        )
+        try:
+            return subprocess.run(
+                ["node", str(HERE / "web.cjs"), str(port), str(out), part],
+                env=os.environ | {"NODE_PATH": os.environ["D112_NODE_PATH"]},
+                timeout=150,
+            ).returncode
+        finally:
+            server.terminate()
+            server.wait(10)
+
+
+def main():
+    export = runpy.run_path(str(HERE / "units.py"))["tree_with_tests"]
+    out = Path(os.environ["D112_OUT"] or tempfile.gettempdir())
     with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as folder:
         tree = export(folder)
-        with open(out / "server.log", "w") as log:
-            server = subprocess.Popen(
-                [sys.executable, "-IB", str(Path(__file__).resolve()), "--serve", str(port)],
-                cwd=tree,
-                stdout=log,
-                stderr=log,
-            )
-            try:
-                env = os.environ | {"NODE_PATH": os.environ["D112_NODE_PATH"]}
-                return subprocess.run(
-                    ["node", str(HERE / "web.cjs"), str(port), str(out), *sys.argv[1:2]],
-                    env=env,
-                    timeout=150,
-                ).returncode
-            finally:
-                server.terminate()
-                server.wait(10)
+        return int(any([drive(tree, out / part, part) for part in sys.argv[1:2] or PARTS]))
 
 
 if __name__ == "__main__":
