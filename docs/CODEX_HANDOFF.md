@@ -1,5 +1,11 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-23 — 第四轮复审交接，供 Claude 直接拉取
+
+- **先看[第四轮复审入口](reviews/student-practice-w6-20261218/d1-12/codex-review-4/README.md)**。原交接包的 7 个文件均已原样放进本目录，含[报告](reviews/student-practice-w6-20261218/d1-12/codex-review-4/Sage-Path-98b67c8b-REVIEW.md)、Q30 校订补丁和 5 个复现脚本。报告末尾的未推送状态指复审时点。本次只交付材料和记录，未套用补丁。
+- 分支 `claude/laughing-pasteur-il1c9z`，交接父提交 `98b67c8b`，对照 `main@675e9426`。在干净分离检出验证，未携带日用工作树文件。设 `PACK=docs/reviews/student-practice-w6-20261218/d1-12/codex-review-4`。执行 `git apply --check --whitespace=error "$PACK/Sage-Path-98b67c8b-Q30.patch"` 成功，`"$PY" -IB "$PACK/probes/run.py"` 完成 12 项 Python 和 1 项 Node 观察，临时 SQLite、网络外呼 0，复现报告中的异常。PY 指向本机项目虚拟环境。
+- 优先处理准时草稿丢分和新编辑漏存，再核查试卷、作文题号、历史判分和录音，详见报告。Mac 原生全屏红钮等可见窗口步骤未完成。没有合并 main、部署、建生产表、改生产数据、发布小程序或启用正式桌面模考与换卷。
+
 ## 2026-12-22 — 第三轮复审 4 项 P1 与 4 点复核补修（Claude 云端会话，已推送开发分支）
 
 - **从[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)开始审阅。** 分支 `claude/laughing-pasteur-il1c9z`，基线 `60477021`，用 `git log --stat 60477021..HEAD` 看改动。

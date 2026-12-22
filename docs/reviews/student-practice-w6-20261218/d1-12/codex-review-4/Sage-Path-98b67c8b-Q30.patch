@@ -1,0 +1,198 @@
+diff --git a/scripts/build_reading_test_practice.py b/scripts/build_reading_test_practice.py
+index 0a2156f..099bf87 100644
+--- a/scripts/build_reading_test_practice.py
++++ b/scripts/build_reading_test_practice.py
+@@ -294,6 +294,42 @@ def test_title_for(book: int, test_no: int, source: str) -> str:
+     return f"Cambridge IELTS {book} Test {test_no} Reading"
+ 
+ 
++def _correct_bondi_beach(passage: dict[str, Any]) -> None:
++    """Editorial reading of paragraph G, not an official key.
++
++    data/idictation_reading_jijing/raw.json, part 2513, exports C for a T/F/NG item.
++    Correct only this version when building new papers. Keep the source export intact.
++    """
++    if not any(
++        row["label"] == "G" and "hotels, with views of the contemporary beach" in row["text"]
++        for row in passage["content"]["paragraphs"]
++    ):
++        return
++    for group in passage["groups"]:
++        if group["group_id"] != 7361 or group["type"] != 1:
++            continue
++        for item in group["questions"]:
++            if (
++                item["id"] == 31054
++                and item["number"] == 30
++                and item["title"] == "Bondi beach area holds many contemporary hotels"
++                and item["answer"] == "C"
++                and item["options"] == truth_options("NOT GIVEN")
++            ):
++                item["answer"] = "NOT GIVEN"
++                item["answers"] = ["NOT GIVEN"]
++                item["analysis"] = (
++                    "G 段说商业区里有许多受欢迎的咖啡馆、餐馆和酒店。"
++                    "句末的 contemporary 修饰 beach，描述的是海滩。"
++                    "原文没有说明酒店是否现代化，因此选 NOT GIVEN。"
++                )
++                item["locating_words"] = [
++                    word
++                    for word in item["locating_words"]
++                    if word.get("locating_word") != "contemporary hotels"
++                ]
++
++
+ def build_tests(raw: dict[str, Any], source: str) -> dict[str, dict[str, Any]]:
+     from services.cambridge_content_corrections import apply_content_corrections
+ 
+@@ -348,6 +384,8 @@ def build_tests(raw: dict[str, Any], source: str) -> dict[str, dict[str, Any]]:
+                 ],
+             }
+         )
++        if passage_id == "reading_jijing_92_test_58_p3" and part_id == 2513:
++            _correct_bondi_beach(tests[tid]["passages"][-1])
+     for payload in tests.values():
+         payload["passages"].sort(key=lambda row: row["passage"])
+         apply_content_corrections(payload, subject="reading")
+diff --git a/static/reading_jijing/reading_jijing_92_test_58.json b/static/reading_jijing/reading_jijing_92_test_58.json
+index 41115c1..a0b0a2f 100644
+--- a/static/reading_jijing/reading_jijing_92_test_58.json
++++ b/static/reading_jijing/reading_jijing_92_test_58.json
+@@ -3758,9 +3758,9 @@
+               "id": 31054,
+               "number": 30,
+               "title": "Bondi beach area holds many contemporary hotels",
+-              "answer": "C",
++              "answer": "NOT GIVEN",
+               "answers": [
+-                "C"
++                "NOT GIVEN"
+               ],
+               "options": [
+                 {
+@@ -3777,7 +3777,7 @@
+                 }
+               ],
+               "input_mode": "choice",
+-              "analysis": "题干中提到了Bondi beach area是否有许多现代酒店。我们可以通过定位词\"commercial area\"和\"hotels\"来找到答案。在原文中，有一句话提到了Bondi Beach有一个商业区，其中包括许多受欢迎的咖啡馆、餐厅和酒店。所以，原文中确实提到了许多酒店。因此，答案是\"C\"。",
++              "analysis": "G 段说商业区里有许多受欢迎的咖啡馆、餐馆和酒店。句末的 contemporary 修饰 beach，描述的是海滩。原文没有说明酒店是否现代化，因此选 NOT GIVEN。",
+               "central_sentences": [
+                 {
+                   "index": 4329,
+@@ -3807,26 +3807,6 @@
+                     }
+                   ],
+                   "locating_word": "Bondi beach area"
+-                },
+-                {
+-                  "syn_ary": [
+-                    {
+-                      "synonym": "hotels",
+-                      "target_sen": [
+-                        {
+-                          "index": 132,
+-                          "score": 0,
+-                          "length": 6,
+-                          "end_time": 0,
+-                          "lyc_index": 0,
+-                          "start_time": 0,
+-                          "target_sen": "Bondi Beach has a commercial area along Campbell Parade and adjacent side streets, featuring many popular cafes, restaurants, and hotels, with views of the contemporary beach.",
+-                          "target_para": "G"
+-                        }
+-                      ]
+-                    }
+-                  ],
+-                  "locating_word": "contemporary hotels"
+                 }
+               ]
+             },
+diff --git a/tests/test_reading_jijing_corrections.py b/tests/test_reading_jijing_corrections.py
+new file mode 100644
+index 0000000..8e04e27
+--- /dev/null
++++ b/tests/test_reading_jijing_corrections.py
+@@ -0,0 +1,62 @@
++import json
++import unittest
++from pathlib import Path
++
++from scripts.build_reading_test_practice import build_tests
++from services.ielts_practice_scoring import grade_reading_test_answers
++
++PAPER = Path(__file__).resolve().parents[1] / "static/reading_jijing/reading_jijing_92_test_58.json"
++
++
++def rebuild(*, book=92, **changes):
++    question = {
++        "id": 31054,
++        "number": 30,
++        "title": "Bondi beach area holds many contemporary hotels",
++        "display_answer": "C",
++        "option": [
++            {"title": "T", "content": "TRUE"},
++            {"title": "F", "content": "FALSE"},
++            {"title": "NG", "content": "NOT GIVEN"},
++        ],
++        "locating_words": [{"locating_word": "hotels"}, {"locating_word": "contemporary hotels"}],
++        **changes,
++    }
++    part = {
++        "content": {
++            "G": "Many popular cafes, restaurants, and hotels, with views of the contemporary beach."
++        },
++        "question": [{"group_id": 7361, "type": 1, "list": [question]}],
++    }
++    raw = {
++        "entries": [{"part_id": 2513, "book": book, "test": 58, "passage": 3}],
++        "parts": {"jijing": {"2513": part}},
++    }
++    payload = build_tests(raw, "jijing")[f"reading_jijing_{book}_test_58"]
++    return payload["passages"][0]["groups"][0]["questions"][0]
++
++
++class ReadingJijingCorrectionsTest(unittest.TestCase):
++    def test_rebuild_fixes_only_the_reviewed_source(self):
++        item = rebuild()
++        self.assertEqual(item["answer"], "NOT GIVEN")
++        self.assertEqual(item["answers"], ["NOT GIVEN"])
++        self.assertIn("contemporary", item["analysis"])
++        self.assertEqual(item["locating_words"], [{"locating_word": "hotels"}])
++        for change in ({"book": 91}, {"id": 31055}, {"title": "Changed"}, {"number": 31}):
++            with self.subTest(change=change):
++                self.assertEqual(rebuild(**change)["answer"], "C")
++        self.assertEqual(rebuild(display_answer="TRUE")["answer"], "TRUE")
++
++    def test_published_question_and_choice_grading(self):
++        paper = json.loads(PAPER.read_text(encoding="utf-8"))
++        group = paper["passages"][2]["groups"][0]
++        question = next(q for q in group["questions"] if q["id"] == 31054)
++        self.assertEqual(question["number"], 30)
++        rebuilt = rebuild()
++        for key in ("answer", "answers", "analysis"):
++            self.assertEqual(question[key], rebuilt[key])
++        for choice, expected in (("T", 0), ("F", 0), ("NG", 1), ("NOT GIVEN", 1), ("C", 0)):
++            with self.subTest(choice=choice):
++                grade = grade_reading_test_answers(paper, {"31054": choice})
++                self.assertEqual(grade["correct"], expected)
+diff --git a/tests/test_mock_exam_paper_check.py b/tests/test_mock_exam_paper_check.py
+index 5166e3b..333e94e 100644
+--- a/tests/test_mock_exam_paper_check.py
++++ b/tests/test_mock_exam_paper_check.py
+@@ -13,8 +13,6 @@ from tests.exam_integrity_e2e_support import exam_payload
+ from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
+ 
+ STATIC = Path(__file__).resolve().parents[1] / "static"
+-# Defects of the material itself, for the teachers to correct. Any other paper must pass.
+-KNOWN = {"reading_jijing_92_test_58": "阅读第 30 题的标准答案不在选项里"}
+ 
+ 
+ def unit(paper):
+@@ -254,7 +252,7 @@ class LibraryTest(unittest.TestCase):
+                 if reason := check.problem(section, paper, path.stem):
+                     found[path.stem] = reason
+         self.assertGreater(count, 200)
+-        self.assertLessEqual(found.items(), KNOWN.items())
++        self.assertEqual(found, {})
+ 
+ 
+ if __name__ == "__main__":
