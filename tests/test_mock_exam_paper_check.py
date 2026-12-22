@@ -23,8 +23,6 @@ from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
-# Defects of the material itself, for the teachers to correct. Any other paper must pass.
-KNOWN = {"reading_jijing_92_test_58": "阅读第 30 题的标准答案不在选项里"}
 
 
 def unit(paper):
@@ -687,8 +685,7 @@ class LibraryTest(PageTest):
 
     def test_every_full_paper_passes(self):
         found = {name: check.problem(*row, name) for name, row in self.papers.items()}
-        found = {name: reason for name, reason in found.items() if reason}
-        self.assertLessEqual(found.items(), KNOWN.items())
+        self.assertEqual({name: reason for name, reason in found.items() if reason}, {})
 
     def test_every_control_is_the_one_of_the_page(self):
         shown = []

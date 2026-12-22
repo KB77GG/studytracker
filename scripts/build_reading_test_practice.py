@@ -294,6 +294,42 @@ def test_title_for(book: int, test_no: int, source: str) -> str:
     return f"Cambridge IELTS {book} Test {test_no} Reading"
 
 
+def _correct_bondi_beach(passage: dict[str, Any]) -> None:
+    """Editorial reading of paragraph G, not an official key.
+
+    data/idictation_reading_jijing/raw.json, part 2513, exports C for a T/F/NG item.
+    Correct only this version when building new papers. Keep the source export intact.
+    """
+    if not any(
+        row["label"] == "G" and "hotels, with views of the contemporary beach" in row["text"]
+        for row in passage["content"]["paragraphs"]
+    ):
+        return
+    for group in passage["groups"]:
+        if group["group_id"] != 7361 or group["type"] != 1:
+            continue
+        for item in group["questions"]:
+            if (
+                item["id"] == 31054
+                and item["number"] == 30
+                and item["title"] == "Bondi beach area holds many contemporary hotels"
+                and item["answer"] == "C"
+                and item["options"] == truth_options("NOT GIVEN")
+            ):
+                item["answer"] = "NOT GIVEN"
+                item["answers"] = ["NOT GIVEN"]
+                item["analysis"] = (
+                    "G 段说商业区里有许多受欢迎的咖啡馆、餐馆和酒店。"
+                    "句末的 contemporary 修饰 beach，描述的是海滩。"
+                    "原文没有说明酒店是否现代化，因此选 NOT GIVEN。"
+                )
+                item["locating_words"] = [
+                    word
+                    for word in item["locating_words"]
+                    if word.get("locating_word") != "contemporary hotels"
+                ]
+
+
 def build_tests(raw: dict[str, Any], source: str) -> dict[str, dict[str, Any]]:
     from services.cambridge_content_corrections import apply_content_corrections
 
@@ -348,6 +384,8 @@ def build_tests(raw: dict[str, Any], source: str) -> dict[str, dict[str, Any]]:
                 ],
             }
         )
+        if passage_id == "reading_jijing_92_test_58_p3" and part_id == 2513:
+            _correct_bondi_beach(tests[tid]["passages"][-1])
     for payload in tests.values():
         payload["passages"].sort(key=lambda row: row["passage"])
         apply_content_corrections(payload, subject="reading")
