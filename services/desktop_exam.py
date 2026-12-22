@@ -14,6 +14,7 @@ from models import MockExam, MockExamSession, db
 from services import desktop_exam_guard as integrity
 from services import desktop_exam_paper as papers
 from services import mock_exam_arrangement as arrangement
+from services import mock_exam_arrivals as arrivals
 from services import mock_exam_library as library
 from services import mock_exam_paper_copy as copies
 from services import mock_exam_review as review
@@ -183,6 +184,7 @@ def _start(row, section, guard, paper, proof):
 def _finish(row, section, paper, now, answers=None):
     """``paper`` is the proven raw paper. Without one the answers are kept for a teacher."""
     if runtime.deadline_expired(row, section, now):
+        arrivals.catch_up(row, section)  # what the browser sent while the database was busy
         runtime.finalize_expired_section(row, row.exam, section, paper, now)
     else:
         grade = runtime.grade_objective_section(paper, answers, section) if paper else {}
@@ -284,4 +286,5 @@ def act(row, section, action, data, device, arrived=None):
         return dict(info, error="invalid_answers")
     if not saved or action == "submit":
         return _finish(row, section, paper.raw if paper and version else None, sent, answers)
+    arrivals.forget(row.access_token, section, sent)
     return dict(info, saved=timestamp(now))

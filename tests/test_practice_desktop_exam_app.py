@@ -20,6 +20,7 @@ from unittest.mock import patch
 from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
 
+from api import desktop_exam as routes
 from models import (
     ExamIntegrityEvent,
     ExamIntegrityPolicy,
@@ -37,10 +38,13 @@ from services import exam_integrity as service
 from services import mock_exam_media as media
 from services import mock_exam_paper_copy as copies
 from tests import desktop_exam_fixture as fixture
+from tests.arrival_race import Race
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB, _DesktopCase
 
 
-class Exam(_DesktopCase):
+class Exam(Race, _DesktopCase):
+    gate = (routes, "begin_write")
+
     def setUp(self):
         super().setUp()
         self.enterContext(patch.dict(self.app.config, self.config("desktop_keys")))
@@ -469,11 +473,11 @@ class Exam(_DesktopCase):
         thread.join(30)
         return replies[0], free
 
-    def nearly_over(self):
+    def nearly_over(self, seconds=0.5):
         with self.app.app_context():
             row = db.session.get(MockExamSession, self.sid)
             row.reading_started_at = datetime.utcnow() - timedelta(minutes=2)
-            row.reading_deadline_at = datetime.utcnow() + timedelta(seconds=0.5)
+            row.reading_deadline_at = datetime.utcnow() + timedelta(seconds=seconds)
             state = ExamIntegrityState.query.filter_by(exam_ref=str(self.exam)).one()
             state.last_seen_at = datetime.utcnow()
             db.session.commit()
@@ -503,6 +507,55 @@ class Exam(_DesktopCase):
                     self.assertTrue(self.post("submit", answers={"q1": "wrong"})["auto"])
                 self.assertEqual(self.reading_score(), 1)
                 self.again()
+
+    def test_answers_in_time_are_not_overtaken_by_the_collection(self):
+        """In either order of the writer slot, and the proctoring record is that of a quiet exam."""
+        other = self.signed_in("both")
+        ways = {"submit": {"answers": {"q1": "wrong"}}, "save": {"answers": {"q1": "wrong"}}}
+        for first in ("save", "submit"):
+            for second in ("submit", "save", "expire", "resume"):
+                for overtaken in (True, False):
+                    with self.subTest(first, second=second, overtaken=overtaken):
+                        self.again()
+                        self.reading()
+                        self.post("save", answers={"q1": "wrong"})
+                        mine, _late = self.race(
+                            lambda how=first: self.post(how, answers={"q1": "April"}),
+                            lambda how=second: self.post(how, client=other, **ways.get(how, {})),
+                            overtaken,
+                            lambda: self.nearly_over(0),
+                        )
+                        self.assertEqual("saved" in mine, first == "save")
+                        self.assertEqual(self.reading_score(), 1)
+                        self.assertEqual(self.proctored(), (False, 0, 0))
+                        with self.app.app_context():
+                            row = db.session.get(MockExamSession, self.sid)
+                            self.assertEqual(row.reading_auto_submitted, first == "save")
+
+    def test_page_left_open_in_the_browser_does_not_overtake_the_app(self):
+        """One sitting, whichever way it is addressed."""
+        for overtaken in (True, False):
+            with self.subTest(overtaken=overtaken):
+                self.again()
+                self.reading()
+                self.post("save", answers={"q1": "wrong"})
+                with self.app.app_context():
+                    row = db.session.get(MockExamSession, self.sid)
+                    url = f"/api/exam/{row.exam_id}/session/{row.access_token}/submit-reading"
+                mine, late = self.race(
+                    lambda: self.post("save", answers={"q1": "April"}),
+                    lambda url=url: self.app.test_client().post(url, json={"answers": {}}).json,
+                    overtaken,
+                    lambda: self.nearly_over(0),
+                )
+                self.assertTrue(mine["saved"] and late["auto_submitted"])
+                self.assertEqual(self.reading_score(), 1)
+
+    def proctored(self):
+        with self.app.app_context():
+            state = ExamIntegrityState.query.filter_by(exam_ref=str(self.exam)).one()
+            silences = ExamIntegrityEvent.query.filter_by(state_id=state.id, type="heartbeat_gap")
+            return state.is_locked, state.leave_count, silences.count()
 
     def test_recordings_are_decoded_before_the_writer_slot(self):
         """Every other student who saves an answer waits for that slot."""

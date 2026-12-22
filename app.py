@@ -124,6 +124,7 @@ from services.listening_training import (
     validate_first_attempt_level,
 )
 from services import mock_exam_arrangement as _mock_exam_arrangement
+from services import mock_exam_arrivals as _mock_exam_arrivals
 from services import mock_exam_library as _mock_exam_library
 from services import mock_exam_review as _mock_review
 from services import mock_exam_review_papers as _mock_review_papers
@@ -2001,6 +2002,7 @@ from api import study_desk
 
 app.register_blueprint(study_desk.desk)
 app.extensions["practice_catalog"] = {"reading": _reading_test_catalog, "listening": _listening_test_catalog}
+app.wsgi_app = _mock_exam_arrivals.Line(app.wsgi_app)
 app.before_request(practice_materials.protect)
 app.after_request(practice_materials.private)
 app.before_request(practice_access.check_page)

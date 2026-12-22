@@ -110,6 +110,16 @@ def close_listening_to_review_window(
     return mock_session.listening_deadline_at
 
 
+def draft_payload(answers: dict) -> str:
+    """The answers as they are stored. ValueError when they cannot be a draft."""
+    if not isinstance(answers, dict):
+        raise ValueError("answers_must_be_object")
+    payload = json.dumps(answers, ensure_ascii=False, separators=(",", ":"))
+    if len(payload.encode("utf-8")) > MAX_DRAFT_BYTES:
+        raise ValueError("draft_too_large")
+    return payload
+
+
 def save_draft(
     mock_session,
     section: str,
@@ -120,10 +130,7 @@ def save_draft(
         raise ValueError("answers_must_be_object")
     if deadline_expired(mock_session, section, now):
         return False
-    payload = json.dumps(answers, ensure_ascii=False, separators=(",", ":"))
-    if len(payload.encode("utf-8")) > MAX_DRAFT_BYTES:
-        raise ValueError("draft_too_large")
-    setattr(mock_session, _field(section, "answers_json"), payload)
+    setattr(mock_session, _field(section, "answers_json"), draft_payload(answers))
     return True
 
 

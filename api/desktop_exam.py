@@ -19,6 +19,9 @@ from services import (
     mock_exam_arrangement as arrangement,
 )
 from services import (
+    mock_exam_arrivals as arrivals,
+)
+from services import (
     mock_exam_runtime as runtime,
 )
 from services import (
@@ -174,20 +177,22 @@ def _valid(section, action, data):
 
 
 def post(sid, section, action):
-    arrived = datetime.utcnow()
     if not request.is_json or not 0 < (request.content_length or 0) <= 120000:
         return access.deny("invalid_request", 400)
     data = request.get_json(silent=True)
     if not _valid(section, action, data):
         return access.deny("invalid_request", 400)
     try:
-        if action in {"prepare", "start"} and (row := _resolve(sid)):
+        row = _resolve(sid)
+        if row and action in {"prepare", "start"}:
             exam.listen_through(row, section)
-        row = _resolve(sid, True)
+        if row and not arrivals.turn(row):
+            return access.deny("integrity_unavailable", 503)
+        row = row and _resolve(sid, True)
         if not row:
             db.session.rollback()
             return access.deny()
-        result = exam.act(row, section, action, data, _device(), arrived)
+        result = exam.act(row, section, action, data, _device(), arrivals.arrived())
         error = result.get("error")
         if action == "event" and error == "not_started" and exam.playable(row):
             arrangement.receive(row)  # only an open and visible preparation page asks
