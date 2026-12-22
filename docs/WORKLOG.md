@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-22 — 网页模考判分与批改版本修复，阶段一（Claude）
+
+W1–W5 均按合成用例修复，旧代码 7 项探针全错、新代码全对，见[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE1_WEB_PAPER.md)。新增两张表，上线前须先运行建表脚本。没有合并或部署。
+
 ## 2026-12-22 — Codex 完成 D1.12 独立审阅，交 Claude 继续
 
 在 `32a0d2d5` 上仅整理[后续任务](reviews/student-practice-w6-20261218/d1-12/CLAUDE_NEXT.md)、[分级结论](reviews/student-practice-w6-20261218/d1-12/CODEX_REVIEW_RESULTS.md)与[单人换卷方案](reviews/student-practice-w6-20261218/d1-12/EXAM_REPLACEMENT_PLAN.md)。网页判分、批改版本、监考提示及桌面回执仍有 P1，Mac 全屏红钮待验。先修复再换卷，未改产品或发布。

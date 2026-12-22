@@ -1,5 +1,12 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-22 — 审阅问题修复与单人换卷（Claude 云端会话，分阶段进行）
+
+- 分支 `claude/laughing-pasteur-il1c9z`，基线 `96cab0ee`。任务见[接手说明](reviews/student-practice-w6-20261218/d1-12/CLAUDE_NEXT.md)。
+- **阶段一（网页判分与批改版本 W1–W5）已完成**：[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE1_WEB_PAPER.md)、[可直接对主线审阅的补丁](reviews/student-practice-w6-20261218/d1-12/web-on-main.patch)。取代原 `ca0c6016` 的文件副本做法。
+- **上线前必须先建表**：`scripts/create_mock_exam_paper_tables.py`。未建表时新场次按设计拒绝开考。
+- 没有合并 main、部署、动生产库或上传小程序。线上仍有 W1–W5，修复上线前，有人在网页模考时不要向主线推送试卷变更。
+
 ## 2026-12-22 — 独立审阅与下一轮交接
 
 - **Claude 从[接手说明](reviews/student-practice-w6-20261218/d1-12/CLAUDE_NEXT.md)开始**，再读[分级结论、依据与复跑](reviews/student-practice-w6-20261218/d1-12/CODEX_REVIEW_RESULTS.md)和[单人换卷方案与 S01–S11](reviews/student-practice-w6-20261218/d1-12/EXAM_REPLACEMENT_PLAN.md)。用户希望老师直接选中学生、配好新卷并推送，旧场自动失效且不计成绩，其他学生不受影响。

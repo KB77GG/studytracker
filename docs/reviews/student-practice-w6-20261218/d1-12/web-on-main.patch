@@ -1,0 +1,3376 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 07779b97..951aa105 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -174,7 +174,7 @@ jobs:
+       - name: Test verified small-class homework recipients and assignments
+         run: python -m unittest tests.test_teacher_homework_recipients tests.test_teacher_group_homework tests.test_teacher_practice_access -v
+       - name: Test submitted mock paper review access and saved results
+-        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow -v
++        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow tests.test_mock_exam_paper_copy tests.test_mock_exam_review_versions -v
+       - name: Test optional exam integrity and unchanged exam journeys
+         run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes -v
+       - name: Test recovery assistant and student journeys with isolated data
+diff --git a/api/mock_exam_admin.py b/api/mock_exam_admin.py
+index af2e092d..0930069c 100644
+--- a/api/mock_exam_admin.py
++++ b/api/mock_exam_admin.py
+@@ -1,17 +1,23 @@
+ """模考成绩 / 逐题复盘（教师后台）。
+ 
+ 配卷和学生答题流程在 app.py 的模考路由里；这里只加教师侧的"看谁考了、逐题看错在哪"，
+-判分结果通常直接读交卷时写入的 ``*_results_json``；仅对可明确识别的旧版
+-``NOT``/``NOT GIVEN`` 误判按已保存答案幂等重算一次。
++判分结果直接读交卷时写入的 ``*_results_json``，题目取自本场开考时固定的试卷。例外有两种：
++没有试卷记录的旧场次里可明确识别的 ``NOT``/``NOT GIVEN`` 误判，会按已保存答案重算一次；
++无法证实试卷的科目先不判分，由老师核对后再判。
+ """
+ 
+ from __future__ import annotations
+ 
+-from flask import Blueprint, flash, redirect, render_template, url_for
++from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+ from flask_login import current_user, login_required
+ 
+ from models import MockExam, MockExamSession, User, db
++from services import mock_exam_media as media
++from services import mock_exam_paper_copy as papers
+ from services import mock_exam_review as review
++from services import mock_exam_review_papers as review_papers
++from services import mock_exam_runtime as runtime
++from services.mock_exam_library import load as _load_payload
+ 
+ mock_exam_admin_bp = Blueprint("mock_exam_admin", __name__, url_prefix="/admin/mock-exams")
+ 
+@@ -23,25 +29,6 @@ def _can_manage(user) -> bool:
+     )
+ 
+ 
+-def _load_payload(kind: str, test_id: str | None):
+-    """复用 app.py 的题库加载器（延迟 import：app 在启动时才注册本蓝图）。"""
+-    if not test_id:
+-        return None
+-    from app import (
+-        _load_listening_test_payload,
+-        _load_reading_test_payload,
+-        _load_writing_test_payload,
+-    )
+-
+-    loader = {
+-        "listening": _load_listening_test_payload,
+-        "reading": _load_reading_test_payload,
+-        "writing": _load_writing_test_payload,
+-    }[kind]
+-    payload, _path, _safe = loader(test_id)
+-    return payload
+-
+-
+ @mock_exam_admin_bp.route("/<int:exam_id>/sessions")
+ @login_required
+ def exam_sessions(exam_id):
+@@ -54,11 +41,7 @@ def exam_sessions(exam_id):
+         .order_by(MockExamSession.started_at.desc())
+         .all()
+     )
+-    reading_payload = _load_payload("reading", exam.reading_test_id)
+-    repaired = [
+-        sess for sess in sessions if review.repair_legacy_not_given_grade(sess, reading_payload)
+-    ]
+-    if repaired:
++    if [sess for sess in sessions if review_papers.repair_legacy_grade(sess, _load_payload)]:
+         db.session.commit()
+     return render_template(
+         "admin/mock_exam_sessions.html",
+@@ -76,26 +59,60 @@ def exam_session_detail(exam_id, session_id):
+     exam = MockExam.query.get_or_404(exam_id)
+     sess = MockExamSession.query.filter_by(id=session_id, exam_id=exam.id).first_or_404()
+ 
+-    listening_payload = _load_payload("listening", exam.listening_test_id)
+-    reading_payload = _load_payload("reading", exam.reading_test_id)
+-    if review.repair_legacy_not_given_grade(sess, reading_payload):
++    if review_papers.repair_legacy_grade(sess, _load_payload):
+         db.session.commit()
+ 
+-    listening_index = review.build_question_index(listening_payload, "listening")
+-    reading_index = review.build_question_index(reading_payload, "reading")
+-    writing_payload = _load_payload("writing", exam.writing_test_id)
+-
++    objective = review_papers.objective(sess, _load_payload)
++    prompts = review_papers.load(sess, "writing", _load_payload)
++    record = papers.binding(sess)
++    replaced, missing = media.differences(record.media_json if record else None)
+     return render_template(
+         "admin/mock_exam_session_detail.html",
+         exam=exam,
+         session=sess,
+         summary=review.summarize_session(sess),
+-        listening_units=review.build_review_units(
+-            review.parse_json_list(sess.listening_results_json), listening_index
+-        ),
+-        reading_units=review.build_review_units(
+-            review.parse_json_list(sess.reading_results_json), reading_index
+-        ),
+-        writing_tasks=review.build_writing_review_tasks(writing_payload),
++        listening_units=objective["listening"][1],
++        reading_units=objective["reading"][1],
++        paper_notes={
++            **{section: paper.note for section, (paper, _) in objective.items()},
++            "writing": prompts.note,
++        },
++        paper_checks=_paper_checks(sess),
++        media_replaced=replaced,
++        media_missing=missing,
++        writing_tasks=review.build_writing_review_tasks(prompts.content),
+         has_writing=bool(exam.writing_test_id),
+     )
++
++
++def _paper_checks(sess):
++    """交了卷但没有判分的科目，连同老师要核对的试卷版本。"""
++    return [
++        {
++            "section": section,
++            "answers": runtime.parse_draft(sess, section),
++            "version": review_papers.candidate(sess, section, _load_payload)[1],
++        }
++        for section in runtime.OBJECTIVE_SECTIONS
++        if runtime.awaits_check(sess, section)
++    ]
++
++
++@mock_exam_admin_bp.post("/<int:exam_id>/sessions/<int:session_id>/papers/<section>/confirm")
++@login_required
++def confirm_section_paper(exam_id, session_id, section):
++    """老师确认这一版就是学生考的试卷，再按它给已保存的答案判分。"""
++    if not _can_manage(current_user):
++        return jsonify(ok=False, error="forbidden"), 403
++    if not request.is_json:
++        return jsonify(ok=False, error="json_required"), 415
++    if section not in runtime.OBJECTIVE_SECTIONS:
++        return jsonify(ok=False, error="unsupported_section"), 404
++    sess = MockExamSession.query.filter_by(id=session_id, exam_id=exam_id).first_or_404()
++    data = request.get_json(silent=True) or {}
++    who = {"by": current_user.id, "name": current_user.display_name or current_user.username}
++    grade = review_papers.confirm_objective(sess, section, data.get("version"), who, _load_payload)
++    if grade is None:
++        return jsonify(ok=False, error="页面已过期，试卷或成绩有变化。请刷新后重新核对。"), 409
++    db.session.commit()
++    return jsonify(ok=True, correct=grade["correct"], total=grade["total"])
+diff --git a/api/mock_exam_review.py b/api/mock_exam_review.py
+index ef897949..30d9549e 100644
+--- a/api/mock_exam_review.py
++++ b/api/mock_exam_review.py
+@@ -8,8 +8,9 @@ from sqlalchemy.orm.exc import StaleDataError
+ from werkzeug.exceptions import NotFound
+ 
+ from models import MockExamReview, MockExamSession, User, db
+-from services import mock_exam_review as objective_review
++from services import mock_exam_review_papers as review_papers
+ from services import mock_exam_review_workflow as workflow
++from services.mock_exam_library import load as _load_payload
+ from services.web_privacy import no_store
+ 
+ mock_exam_review_bp = Blueprint("mock_exam_review", __name__)
+@@ -36,50 +37,11 @@ def _require_json():
+     return None
+ 
+ 
+-def _load_payload(kind: str, test_id: str | None):
+-    if not test_id:
+-        return None
+-    try:
+-        from app import (
+-            _load_listening_test_payload,
+-            _load_reading_test_payload,
+-            _load_writing_test_payload,
+-        )
+-
+-        loader = {
+-            "listening": _load_listening_test_payload,
+-            "reading": _load_reading_test_payload,
+-            "writing": _load_writing_test_payload,
+-        }[kind]
+-        payload, _path, _safe = loader(test_id)
+-        return payload
+-    except (ImportError, KeyError, RuntimeError, TypeError):
+-        return None
+-
+-
+ def _writing_tasks(mock_session: MockExamSession) -> list:
+-    payload = _load_payload("writing", mock_session.exam.writing_test_id)
++    payload = review_papers.load(mock_session, "writing", _load_payload).content
+     return (payload or {}).get("tasks") or []
+ 
+ 
+-def _objective_units(mock_session: MockExamSession) -> tuple[list, list]:
+-    exam = mock_session.exam
+-    listening_payload = _load_payload("listening", exam.listening_test_id)
+-    reading_payload = _load_payload("reading", exam.reading_test_id)
+-    listening_index = objective_review.build_question_index(listening_payload, "listening")
+-    reading_index = objective_review.build_question_index(reading_payload, "reading")
+-    return (
+-        objective_review.build_review_units(
+-            objective_review.parse_json_list(mock_session.listening_results_json),
+-            listening_index,
+-        ),
+-        objective_review.build_review_units(
+-            objective_review.parse_json_list(mock_session.reading_results_json),
+-            reading_index,
+-        ),
+-    )
+-
+-
+ def _get_submitted_review(exam_id: int, session_id: int):
+     mock_session = MockExamSession.query.filter_by(id=session_id, exam_id=exam_id).first()
+     if not mock_session:
+@@ -92,7 +54,8 @@ def _get_submitted_review(exam_id: int, session_id: int):
+ 
+ def _editor_context(review: MockExamReview) -> dict:
+     mock_session = review.session
+-    listening_units, reading_units = _objective_units(mock_session)
++    objective = review_papers.objective(mock_session, _load_payload)
++    prompt_version = review_papers.prompt_check(mock_session, _load_payload)
+     return {
+         "review": review,
+         "mock_session": mock_session,
+@@ -101,8 +64,9 @@ def _editor_context(review: MockExamReview) -> dict:
+             review,
+             writing_tasks=_writing_tasks(mock_session),
+         ),
+-        "listening_units": listening_units,
+-        "reading_units": reading_units,
++        "listening_units": objective["listening"][1],
++        "reading_units": objective["reading"][1],
++        "prompt_version": prompt_version,
+         "score_options": workflow.score_options(),
+     }
+ 
+@@ -144,6 +108,18 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool
+     fields = data.get("fields") if isinstance(data.get("fields"), dict) else data
+     has_writing = bool(review.session.exam.writing_test_id)
+     if publish:
++        prompt_version = review_papers.prompt_check(review.session, _load_payload)
++        if prompt_version and data.get("prompt_confirmed") != prompt_version:
++            return {
++                "ok": False,
++                "status": 409,
++                "payload": {
++                    "ok": False,
++                    "error": "prompt_unverified",
++                    "message": "请先核对学生考试时的写作题目，再发布。",
++                    "prompt_version": prompt_version,
++                },
++            }
+         result = workflow.publish_review(
+             review,
+             fields,
+@@ -159,6 +135,9 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool
+         )
+     if not result["ok"]:
+         return {"ok": False, "status": 422, "payload": {"ok": False, "errors": result["errors"]}}
++    if publish and prompt_version:
++        who = {"name": review.reviewer_name, "by": review.last_saved_by}
++        review_papers.confirm_prompts(review.session, who, _load_payload)
+     review.version += 1
+     try:
+         db.session.commit()
+diff --git a/api/mock_exam_student.py b/api/mock_exam_student.py
+index 6dbb0246..ab7e7522 100644
+--- a/api/mock_exam_student.py
++++ b/api/mock_exam_student.py
+@@ -12,9 +12,12 @@ from flask import Blueprint, abort, jsonify, redirect, render_template, request,
+ 
+ from models import MockExam, MockExamReview, MockExamSession, db
+ from services import mock_exam_review as review
++from services import mock_exam_review_papers as review_papers
+ from services import mock_exam_review_workflow as review_workflow
+ from services import mock_exam_runtime as runtime
++from services import mock_exam_web as web
+ from services.ielts_exam_payload import build_review_payload
++from services.mock_exam_library import load as _load_payload
+ from services.practice_navigation import safe_local_target
+ from services.web_privacy import no_store
+ 
+@@ -47,32 +50,26 @@ def _runtime_session(exam_id: int, token: str):
+     return exam, mock_session, None
+ 
+ 
++@mock_exam_student_bp.errorhandler(web.Refused)
++def _refused(refusal):
++    return jsonify(refusal.json()), refusal.status
++
++
+ @mock_exam_student_bp.post(
+     "/api/exam/<int:exam_id>/session/<token>/start-listening"
+ )
+ def start_listening_runtime(exam_id: int, token: str):
+-    """Start the server clock only after the client has passed media preflight."""
+-    exam, mock_session, error = _runtime_session(exam_id, token)
++    """Start the server clock only after the client has passed media preflight.
++
++    ``paper`` is the version which the page displays. The clock starts for that one or not at all.
++    """
++    _exam, mock_session, error = _runtime_session(exam_id, token)
+     if error:
+         return jsonify({"ok": False, "error": error[0]}), error[1]
+-    if mock_session.listening_submitted_at:
+-        return jsonify({"ok": False, "error": "section_already_submitted"}), 409
+-    if mock_session.current_section not in {
+-        MockExamSession.SECTION_INTRO,
+-        MockExamSession.SECTION_LISTENING,
+-    }:
+-        return jsonify({"ok": False, "error": "section_not_available"}), 409
+     data = request.get_json(silent=True) or {}
+-    runtime_seconds = runtime.listening_runtime_seconds(
+-        exam.listening_minutes,
+-        data.get("audio_duration_seconds"),
+-    )
+-    started_at, deadline_at = runtime.start_section_seconds(
+-        mock_session,
+-        MockExamSession.SECTION_LISTENING,
+-        runtime_seconds,
++    started_at, deadline_at = web.start_listening(
++        mock_session, request.args.get("paper"), data.get("audio_duration_seconds"), _load_payload
+     )
+-    db.session.commit()
+     return jsonify(
+         {
+             "ok": True,
+@@ -90,15 +87,7 @@ def complete_listening_audio(exam_id: int, token: str):
+     _exam, mock_session, error = _runtime_session(exam_id, token)
+     if error:
+         return jsonify({"ok": False, "error": error[0]}), error[1]
+-    if mock_session.listening_submitted_at:
+-        return jsonify({"ok": False, "error": "section_already_submitted"}), 409
+-    if mock_session.current_section != MockExamSession.SECTION_LISTENING:
+-        return jsonify({"ok": False, "error": "section_not_active"}), 409
+-    try:
+-        deadline_at = runtime.close_listening_to_review_window(mock_session)
+-    except ValueError as exc:
+-        return jsonify({"ok": False, "error": str(exc)}), 409
+-    db.session.commit()
++    deadline_at = web.close_audio(mock_session)
+     return jsonify({"ok": True, "deadline_at": deadline_at.isoformat() + "Z"})
+ 
+ 
+@@ -112,63 +101,31 @@ def save_objective_draft(exam_id: int, token: str, section: str):
+         return jsonify({"ok": False, "error": error[0]}), error[1]
+     if section not in runtime.OBJECTIVE_SECTIONS:
+         return jsonify({"ok": False, "error": "unsupported_section"}), 404
+-    if getattr(mock_session, f"{section}_submitted_at", None):
+-        return jsonify({"ok": False, "error": "section_already_submitted"}), 409
+-    if not getattr(mock_session, f"{section}_started_at", None):
+-        return jsonify({"ok": False, "error": "section_not_started"}), 409
+-    if mock_session.current_section != section:
+-        return jsonify({"ok": False, "error": "section_not_active"}), 409
+-
+     data = request.get_json(silent=True) or {}
+-    answers = data.get("answers")
+     try:
+-        saved = runtime.save_draft(
+-            mock_session,
+-            section,
+-            answers,
+-            datetime.utcnow(),
++        mock_session, saved = web.save_draft(
++            mock_session, section, data.get("answers"), _load_payload
+         )
+     except ValueError as exc:
+         return jsonify({"ok": False, "error": str(exc)}), 400
+-
+-    if not saved:
+-        payload = _load_payload(section, getattr(exam, f"{section}_test_id"))
+-        if payload:
+-            runtime.finalize_expired_section(
+-                mock_session,
+-                exam,
+-                section,
+-                payload,
+-            )
+-            if mock_session.status == MockExamSession.STATUS_SUBMITTED:
+-                review_workflow.ensure_review_draft(mock_session)
+-            db.session.commit()
+-        return (
+-            jsonify(
+-                {
+-                    "ok": False,
+-                    "error": "time_expired",
+-                    "submitted": bool(getattr(mock_session, f"{section}_submitted_at", None)),
+-                    "next_url": url_for(
+-                        "mock_exam_process",
+-                        exam_id=exam.id,
+-                        token=mock_session.access_token,
+-                        **_navigation_args(),
+-                    ),
+-                }
+-            ),
+-            409,
++    if saved:
++        deadline_at = getattr(mock_session, f"{section}_deadline_at")
++        return jsonify(
++            {
++                "ok": True,
++                "saved_at": datetime.utcnow().isoformat() + "Z",
++                "deadline_at": deadline_at.isoformat() + "Z",
++            }
+         )
+-
+-    db.session.commit()
+-    return jsonify(
+-        {
+-            "ok": True,
+-            "saved_at": datetime.utcnow().isoformat() + "Z",
+-            "deadline_at": getattr(mock_session, f"{section}_deadline_at").isoformat()
+-            + "Z",
+-        }
++    next_url = url_for(
++        "mock_exam_process",
++        exam_id=exam.id,
++        token=mock_session.access_token,
++        **_navigation_args(),
+     )
++    submitted = bool(getattr(mock_session, f"{section}_submitted_at"))
++    receipt = {"ok": False, "error": "time_expired", "submitted": submitted, "next_url": next_url}
++    return jsonify(receipt), 409
+ 
+ 
+ @mock_exam_student_bp.get(
+@@ -206,30 +163,8 @@ def _private_review_headers(response):
+     return no_store(response)
+ 
+ 
+-def _load_payload(kind: str, test_id: str | None):
+-    """延迟复用现有题库加载器，避免 app 初始化阶段循环导入。"""
+-    if not test_id:
+-        return None
+-    from app import (
+-        _load_listening_test_payload,
+-        _load_reading_test_payload,
+-        _load_writing_test_payload,
+-    )
+-
+-    loader = {
+-        "listening": _load_listening_test_payload,
+-        "reading": _load_reading_test_payload,
+-        "writing": _load_writing_test_payload,
+-    }[kind]
+-    payload, _path, _safe = loader(test_id)
+-    return payload
+-
+-
+ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dict:
+     """Build the single context shared by token and profile-authorized pages."""
+-    listening_payload = _load_payload("listening", exam.listening_test_id)
+-    reading_payload = _load_payload("reading", exam.reading_test_id)
+-    writing_payload = _load_payload("writing", exam.writing_test_id)
+     review_row = None
+     if mock_session.status == MockExamSession.STATUS_SUBMITTED:
+         review_row = mock_session.review
+@@ -237,15 +172,13 @@ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dic
+         if review_row is None:
+             review_row = review_workflow.ensure_review_draft(mock_session)
+             review_created = review_row is not None
+-        review_workflow_changed = review.repair_legacy_not_given_grade(
+-            mock_session, reading_payload
+-        )
+-        if review_created or review_workflow_changed:
++        repaired = review_papers.repair_legacy_grade(mock_session, _load_payload)
++        if review_created or repaired:
+             db.session.commit()
+ 
+-    listening_index = review.build_question_index(listening_payload, "listening")
+-    reading_index = review.build_question_index(reading_payload, "reading")
+-    writing_tasks = review.build_writing_review_tasks(writing_payload)
++    objective = review_papers.objective(mock_session, _load_payload)
++    prompts = review_papers.load(mock_session, "writing", _load_payload)
++    writing_tasks = review.build_writing_review_tasks(prompts.content)
+     teacher_review = (
+         review_workflow.review_payload(review_row, writing_tasks=writing_tasks)
+         if review_row and review_row.status == MockExamReview.STATUS_PUBLISHED
+@@ -255,34 +188,39 @@ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dic
+         "exam": exam,
+         "session": mock_session,
+         "summary": review.summarize_session(mock_session),
+-        "listening_units": review.build_review_units(
+-            review.parse_json_list(mock_session.listening_results_json), listening_index
+-        ),
+-        "reading_units": review.build_review_units(
+-            review.parse_json_list(mock_session.reading_results_json), reading_index
+-        ),
++        "listening_units": objective["listening"][1],
++        "reading_units": objective["reading"][1],
++        "paper_notes": {
++            **{section: paper.note for section, (paper, _) in objective.items()},
++            "writing": prompts.note,
++        },
+         "writing_tasks": writing_tasks,
+         "has_writing": bool(exam.writing_test_id),
+         "teacher_review": teacher_review,
+         "review_paper_urls": {
+-            section: url_for(
+-                "mock_exam_student.session_review_paper",
+-                exam_id=exam.id,
+-                token=mock_session.access_token,
+-                section=section,
+-                embed="1",
+-                **{
+-                    **_navigation_args(),
+-                    "practice_return": request.full_path.rstrip("?"),
+-                    "practice_source": "mock_exam_review",
+-                },
+-            )
+-            for section in runtime.OBJECTIVE_SECTIONS
+-            if getattr(mock_session, f"{section}_submitted_at", None)
++            section: _review_paper_url(exam, mock_session, section)
++            for section, (paper, _) in objective.items()
++            if paper.content and getattr(mock_session, f"{section}_submitted_at", None)
+         },
+     }
+ 
+ 
++def _review_paper_url(exam, mock_session, section):
++    navigation = {
++        **_navigation_args(),
++        "practice_return": request.full_path.rstrip("?"),
++        "practice_source": "mock_exam_review",
++    }
++    return url_for(
++        "mock_exam_student.session_review_paper",
++        exam_id=exam.id,
++        token=mock_session.access_token,
++        section=section,
++        embed="1",
++        **navigation,
++    )
++
++
+ def render_student_review_page(
+     exam: MockExam,
+     mock_session: MockExamSession,
+@@ -358,7 +296,7 @@ def session_review_paper(exam_id: int, token: str, section: str):
+         )
+     if not getattr(mock_session, f"{section}_submitted_at", None):
+         abort(404)
+-    payload = _load_payload(section, getattr(exam, f"{section}_test_id"))
++    payload = review_papers.load(mock_session, section, _load_payload).content
+     if not payload:
+         abort(404)
+     return render_template(
+diff --git a/app.py b/app.py
+index 13f6c9ae..90a67a9e 100644
+--- a/app.py
++++ b/app.py
+@@ -115,9 +115,11 @@ from services.listening_training import (
+     update_task_progress_summary,
+     validate_first_attempt_level,
+ )
++from services import mock_exam_library as _mock_exam_library
+ from services import mock_exam_review as _mock_review
++from services import mock_exam_review_papers as _mock_review_papers
+ from services import mock_exam_review_workflow as _mock_review_workflow
+-from services import mock_exam_runtime as _mock_exam_runtime
++from services import mock_exam_web as _mock_exam_web
+ from services import mock_exam_writing as _mock_writing
+ from services.ielts_exam_payload import build_simulation_payload as _build_simulation_payload
+ from services.practice_navigation import navigation_defaults, safe_local_target
+@@ -2051,6 +2053,11 @@ db.init_app(app)
+ init_api(app)
+ app.register_blueprint(toefl_bp)
+ app.context_processor(inject_practice_navigation_defaults)
++app.extensions["mock_exam_library"] = {
++    "listening": lambda test_id: _load_listening_test_payload(test_id),
++    "reading": lambda test_id: _load_reading_test_payload(test_id),
++    "writing": lambda test_id: _load_writing_test_payload(test_id),
++}
+ 
+ 
+ UPLOAD_ROOT = Path(app.config.get("UPLOAD_FOLDER", Path(app.root_path) / "uploads"))
+@@ -8711,8 +8718,9 @@ def mock_exam_process(exam_id, token):
+     )
+ 
+ 
+-def _exam_section_context(exam, sess, section):
+-    """构造模板用的 exam_context（顶栏、计时、提交目标）。"""
++def _exam_section_context(exam, sess, section, paper_version=None):
++    """构造模板用的 exam_context（顶栏、计时、提交目标）。开始地址带着页面所见的试卷版本。"""
++    displayed = {"paper": paper_version} if paper_version else {}
+     if section == MockExamSession.SECTION_LISTENING:
+         deadline = sess.listening_deadline_at
+         submit_path = _url_for_with_practice_navigation("api_mock_exam_submit_listening", exam_id=exam.id, token=sess.access_token)
+@@ -8751,6 +8759,7 @@ def _exam_section_context(exam, sess, section):
+                 "mock_exam_student.start_listening_runtime",
+                 exam_id=exam.id,
+                 token=sess.access_token,
++                **displayed,
+             )
+             if section == MockExamSession.SECTION_LISTENING
+             else None
+@@ -8783,277 +8792,156 @@ def _exam_section_context(exam, sess, section):
+     }
+ 
+ 
+-@app.route("/exam/<int:exam_id>/session/<token>/listening")
+-def mock_exam_listening(exam_id, token):
++def _mock_exam_section_page(exam_id, token, section, render):
++    """校验会话后打开一科。开考、固定试卷和到时收卷都在 services/mock_exam_web。"""
+     exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
+     if err:
+         return f"模考会话不存在：{err[0]}", err[1]
+-    if sess.listening_submitted_at or sess.current_section in (
+-        MockExamSession.SECTION_READING,
+-        MockExamSession.SECTION_FINISHED,
+-    ):
+-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
++    process = _url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token)
++    if not _mock_exam_section_open(exam, sess, section):
++        return redirect(process)
++    try:
++        paper, version = _mock_exam_web.open_section(sess, section, _mock_exam_library.load)
++    except _mock_exam_web.Refused as refusal:
++        page = render_template(
++            "exam/paper_unavailable.html", exam=exam, refusal=refusal, process_url=process
++        )
++        return page, refusal.status
++    if not paper:
++        return redirect(process)
++    return render(exam, sess, paper, _exam_section_context(exam, sess, section, version))
+ 
+-    test, _path, _safe = _load_listening_test_payload(exam.listening_test_id)
+-    if not test:
+-        return f"听力题目 {exam.listening_test_id} 不存在", 404
+ 
+-    if _mock_exam_runtime.finalize_expired_section(
+-        sess,
+-        exam,
+-        MockExamSession.SECTION_LISTENING,
+-        test,
+-    ):
+-        db.session.commit()
+-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
++def _mock_exam_section_open(exam, sess, section):
++    if sess.status == MockExamSession.STATUS_SUBMITTED or getattr(sess, f"{section}_submitted_at"):
++        return False
++    if section == MockExamSession.SECTION_LISTENING:
++        return sess.current_section not in (
++            MockExamSession.SECTION_READING,
++            MockExamSession.SECTION_FINISHED,
++        )
++    if section == MockExamSession.SECTION_READING:
++        return bool(sess.listening_submitted_at)
++    return bool(exam.writing_test_id and sess.reading_submitted_at)
+ 
+-    return render_template(
+-        "listening/test_practice.html",
+-        test=_build_simulation_payload(test, "listening"),
+-        exam_context=_exam_section_context(exam, sess, MockExamSession.SECTION_LISTENING),
++
++@app.route("/exam/<int:exam_id>/session/<token>/listening")
++def mock_exam_listening(exam_id, token):
++    return _mock_exam_section_page(
++        exam_id,
++        token,
++        MockExamSession.SECTION_LISTENING,
++        lambda _exam, sess, paper, context: render_template(
++            "listening/test_practice.html",
++            test=_build_simulation_payload(paper, "listening"),
++            exam_context=context,
++        ),
+     )
+ 
+ 
+ @app.route("/exam/<int:exam_id>/session/<token>/reading")
+ def mock_exam_reading(exam_id, token):
+-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
+-    if err:
+-        return f"模考会话不存在：{err[0]}", err[1]
+-    if not sess.listening_submitted_at:
+-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
+-    if sess.reading_submitted_at or sess.current_section == MockExamSession.SECTION_FINISHED:
+-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
+-
+-    test, _path, _safe = _load_reading_test_payload(exam.reading_test_id)
+-    if not test:
+-        return f"阅读题目 {exam.reading_test_id} 不存在", 404
+-
+-    now = datetime.utcnow()
+-    if _mock_exam_runtime.finalize_expired_section(
+-        sess,
+-        exam,
++    return _mock_exam_section_page(
++        exam_id,
++        token,
+         MockExamSession.SECTION_READING,
+-        test,
+-        now,
+-    ):
+-        if sess.status == MockExamSession.STATUS_SUBMITTED:
+-            _mock_review_workflow.ensure_review_draft(sess)
+-        db.session.commit()
+-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
+-    if not sess.reading_started_at:
+-        _mock_exam_runtime.start_section(
+-            sess,
+-            MockExamSession.SECTION_READING,
+-            exam.reading_minutes,
+-            now,
+-        )
+-        db.session.commit()
+-
+-    return render_template(
+-        "reading/test_practice.html",
+-        test=_build_simulation_payload(test, "reading"),
+-        exam_context=_exam_section_context(exam, sess, MockExamSession.SECTION_READING),
++        lambda _exam, sess, paper, context: render_template(
++            "reading/test_practice.html",
++            test=_build_simulation_payload(paper, "reading"),
++            exam_context=context,
++        ),
+     )
+ 
+ 
+ @app.route("/exam/<int:exam_id>/session/<token>/writing")
+ def mock_exam_writing(exam_id, token):
+-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
+-    if err:
+-        return f"模考会话不存在：{err[0]}", err[1]
+-    if not exam.writing_test_id:
+-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
+-    if not sess.reading_submitted_at:
+-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
+-    if sess.writing_submitted_at or sess.status == MockExamSession.STATUS_SUBMITTED:
+-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
+-
+-    test, _path, _safe = _load_writing_test_payload(exam.writing_test_id)
+-    if not test:
+-        return f"写作题目 {exam.writing_test_id} 不存在", 404
+-
+-    now = datetime.utcnow()
+-    if not sess.writing_started_at:
+-        sess.writing_started_at = now
+-        sess.writing_deadline_at = now + timedelta(minutes=exam.writing_minutes)
+-        sess.current_section = MockExamSession.SECTION_WRITING
+-        db.session.commit()
+-
+-    return render_template(
+-        "exam/writing.html",
+-        test=test,
+-        exam=exam,
+-        session=sess,
+-        exam_context=_exam_section_context(exam, sess, MockExamSession.SECTION_WRITING),
+-        draft_url=_url_for_with_practice_navigation("api_mock_exam_save_writing_draft", exam_id=exam.id, token=token),
+-        essay_task1=sess.writing_essay_task1 or "",
+-        essay_task2=sess.writing_essay_task2 or "",
+-    )
+-
+-
+-def _persist_mock_exam_section_grade(
+-    sess: MockExamSession,
+-    section: str,
+-    grade: dict,
+-    answers: dict,
+-    duration_seconds: int,
+-    auto_submitted: bool,
+-    has_writing: bool = False,
+-):
+-    _mock_exam_runtime.persist_section_grade(
+-        sess,
+-        section,
+-        grade,
+-        answers,
+-        duration_seconds,
+-        auto_submitted,
+-        has_writing=has_writing,
++    return _mock_exam_section_page(
++        exam_id,
++        token,
++        MockExamSession.SECTION_WRITING,
++        lambda exam, sess, paper, context: render_template(
++            "exam/writing.html",
++            test=paper,
++            exam=exam,
++            session=sess,
++            exam_context=context,
++            draft_url=_url_for_with_practice_navigation(
++                "api_mock_exam_save_writing_draft", exam_id=exam.id, token=token
++            ),
++            essay_task1=sess.writing_essay_task1 or "",
++            essay_task2=sess.writing_essay_task2 or "",
++        ),
+     )
+ 
+ 
+-@app.post("/api/exam/<int:exam_id>/session/<token>/submit-listening")
+-def api_mock_exam_submit_listening(exam_id, token):
++def _mock_exam_write(exam_id, token, action, next_page=None):
++    """学生端写入：校验会话，执行 action(sess, data)，统一回执与拒绝口径。"""
+     exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
+     if err:
+         return jsonify({"ok": False, "error": err[0]}), err[1]
+-    if sess.listening_submitted_at:
+-        return jsonify({"ok": True, "already_submitted": True})
+-
+-    payload, _path, _safe = _load_listening_test_payload(exam.listening_test_id)
+-    if not payload:
+-        return jsonify({"ok": False, "error": "test_not_found"}), 404
+-
+     data = request.get_json(silent=True) or {}
+-    incoming_answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+     try:
+-        duration_seconds = max(0, int(data.get("duration_seconds") or 0))
+-    except (TypeError, ValueError):
+-        duration_seconds = 0
+-
+-    answers, auto_submitted = _mock_exam_runtime.submission_answers(
+-        sess,
+-        MockExamSession.SECTION_LISTENING,
+-        incoming_answers,
+-    )
++        result = action(sess, data)
++    except _mock_exam_web.Refused as refusal:
++        return jsonify(refusal.json()), refusal.status
++    if next_page and not result.get("already_submitted"):
++        result["next_url"] = _url_for_with_practice_navigation(
++            next_page, exam_id=exam.id, token=token
++        )
++    return jsonify({"ok": True, **result})
+ 
+-    grade = _grade_listening_test_answers(payload, answers)
+-    _persist_mock_exam_section_grade(
+-        sess,
+-        MockExamSession.SECTION_LISTENING,
+-        grade,
+-        answers,
+-        duration_seconds,
+-        auto_submitted,
+-    )
+-    db.session.commit()
+ 
+-    return jsonify({
+-        "ok": True,
+-        "result": grade,
+-        "next_url": _url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=sess.access_token),
+-        "auto_submitted": auto_submitted,
+-    })
++def _submitted_seconds(data):
++    try:
++        return max(0, int(data.get("duration_seconds") or 0))
++    except (TypeError, ValueError):
++        return 0
+ 
+ 
+-@app.post("/api/exam/<int:exam_id>/session/<token>/submit-reading")
+-def api_mock_exam_submit_reading(exam_id, token):
+-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
+-    if err:
+-        return jsonify({"ok": False, "error": err[0]}), err[1]
+-    if sess.reading_submitted_at:
+-        return jsonify({"ok": True, "already_submitted": True})
++def _submit_mock_exam_objective(exam_id, token, section):
++    def submit(sess, data):
++        answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
++        return _mock_exam_web.submit_objective(
++            sess, section, answers, _submitted_seconds(data), _mock_exam_library.load
++        )
+ 
+-    payload, _path, _safe = _load_reading_test_payload(exam.reading_test_id)
+-    if not payload:
+-        return jsonify({"ok": False, "error": "test_not_found"}), 404
++    return _mock_exam_write(exam_id, token, submit, "mock_exam_process")
+ 
+-    data = request.get_json(silent=True) or {}
+-    incoming_answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+-    try:
+-        duration_seconds = max(0, int(data.get("duration_seconds") or 0))
+-    except (TypeError, ValueError):
+-        duration_seconds = 0
+ 
+-    answers, auto_submitted = _mock_exam_runtime.submission_answers(
+-        sess,
+-        MockExamSession.SECTION_READING,
+-        incoming_answers,
+-    )
++@app.post("/api/exam/<int:exam_id>/session/<token>/submit-listening")
++def api_mock_exam_submit_listening(exam_id, token):
++    return _submit_mock_exam_objective(exam_id, token, MockExamSession.SECTION_LISTENING)
+ 
+-    grade = _grade_reading_test_answers(payload, answers)
+-    _persist_mock_exam_section_grade(
+-        sess,
+-        MockExamSession.SECTION_READING,
+-        grade,
+-        answers,
+-        duration_seconds,
+-        auto_submitted,
+-        has_writing=bool(exam.writing_test_id),
+-    )
+-    if sess.status == MockExamSession.STATUS_SUBMITTED:
+-        _mock_review_workflow.ensure_review_draft(sess)
+-    db.session.commit()
+ 
+-    return jsonify({
+-        "ok": True,
+-        "result": grade,
+-        "next_url": _url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=sess.access_token),
+-        "auto_submitted": auto_submitted,
+-    })
++@app.post("/api/exam/<int:exam_id>/session/<token>/submit-reading")
++def api_mock_exam_submit_reading(exam_id, token):
++    return _submit_mock_exam_objective(exam_id, token, MockExamSession.SECTION_READING)
+ 
+ 
+ @app.post("/api/exam/<int:exam_id>/session/<token>/save-writing-draft")
+ def api_mock_exam_save_writing_draft(exam_id, token):
+-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
+-    if err:
+-        return jsonify({"ok": False, "error": err[0]}), err[1]
+-    if sess.writing_submitted_at:
+-        return jsonify({"ok": True, "already_submitted": True})
+-
+-    data = request.get_json(silent=True) or {}
+-    counts = _mock_writing.apply_writing_draft(sess, data.get("essay_task1"), data.get("essay_task2"))
+-    db.session.commit()
+-    return jsonify({"ok": True, **counts})
++    return _mock_exam_write(
++        exam_id,
++        token,
++        lambda sess, data: _mock_exam_web.save_writing(
++            sess, (data.get("essay_task1"), data.get("essay_task2"))
++        ),
++    )
+ 
+ 
+ @app.post("/api/exam/<int:exam_id>/session/<token>/submit-writing")
+ def api_mock_exam_submit_writing(exam_id, token):
+-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
+-    if err:
+-        return jsonify({"ok": False, "error": err[0]}), err[1]
+-    if not exam.writing_test_id:
++    exam = db.session.get(MockExam, exam_id)
++    if exam and not exam.writing_test_id:
+         return jsonify({"ok": False, "error": "writing_not_configured"}), 400
+-    if sess.writing_submitted_at:
+-        return jsonify({"ok": True, "already_submitted": True})
+-
+-    data = request.get_json(silent=True) or {}
+-    try:
+-        duration_seconds = max(0, int(data.get("duration_seconds") or 0))
+-    except (TypeError, ValueError):
+-        duration_seconds = 0
+-
+-    now = datetime.utcnow()
+-    auto_submitted = _mock_writing.is_auto_submitted(sess.writing_deadline_at, now)
+-    counts = _mock_writing.finalize_writing_submission(
+-        sess,
+-        data.get("essay_task1"),
+-        data.get("essay_task2"),
+-        duration_seconds,
+-        auto_submitted,
+-        now=now,
+-    )
+-    sess.current_section = MockExamSession.SECTION_FINISHED
+-    sess.status = MockExamSession.STATUS_SUBMITTED
+-    sess.finished_at = now
+-    _mock_review_workflow.ensure_review_draft(sess)
+-    db.session.commit()
+-
+-    return jsonify({
+-        "ok": True,
+-        "result": counts,
+-        "next_url": _url_for_with_practice_navigation("mock_exam_result", exam_id=exam.id, token=sess.access_token),
+-        "auto_submitted": auto_submitted,
+-    })
++    return _mock_exam_write(
++        exam_id,
++        token,
++        lambda sess, data: _mock_exam_web.submit_writing(
++            sess, (data.get("essay_task1"), data.get("essay_task2")), _submitted_seconds(data)
++        ),
++        "mock_exam_result",
++    )
+ 
+ 
+ @app.route("/exam/<int:exam_id>/session/<token>/result")
+@@ -9071,10 +8959,7 @@ def mock_exam_result(exam_id, token):
+         except Exception:
+             return []
+ 
+-    writing_test = None
+-    if exam.writing_test_id:
+-        writing_test, _wpath, _wsafe = _load_writing_test_payload(exam.writing_test_id)
+-
++    writing = _mock_review_papers.load(sess, "writing", _mock_exam_library.load)
+     return render_template(
+         "exam/result.html",
+         exam=exam,
+@@ -9083,7 +8968,8 @@ def mock_exam_result(exam_id, token):
+         reading_wrong=_wrong(sess.reading_wrong_numbers_json),
+         overall_band=overall_band,
+         has_writing=bool(exam.writing_test_id),
+-        writing_test=writing_test,
++        writing_test=writing.content,
++        writing_note=writing.note,
+     )
+ 
+ 
+diff --git a/models.py b/models.py
+index fde75e73..294b461a 100644
+--- a/models.py
++++ b/models.py
+@@ -2836,6 +2836,36 @@ class MockExamReviewEditSession(db.Model, TimestampMixin):
+     )
+ 
+ 
++class MockExamPaperCopy(db.Model):
++    """A paper as one or more sittings took it, answer corrections already applied."""
++
++    __tablename__ = "mock_exam_paper_copy"
++
++    version = db.Column(db.String(64), primary_key=True)  # sha256 of the content
++    section = db.Column(db.String(20), nullable=False)
++    content = db.Column(db.Text, nullable=False)
++    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
++
++
++class MockExamBinding(db.Model):
++    """The papers of one sitting, written in the transaction which starts its clock.
++
++    No foreign key: the existing exam tables stay as they are. ``session_key`` is a digest of the
++    access token, so that a reused row id can never inherit another sitting's papers.
++    """
++
++    __tablename__ = "mock_exam_binding"
++
++    session_id = db.Column(db.Integer, primary_key=True, autoincrement=False)
++    session_key = db.Column(db.String(64), nullable=False)
++    listening_version = db.Column(db.String(64))
++    reading_version = db.Column(db.String(64))
++    writing_version = db.Column(db.String(64))
++    media_json = db.Column(db.Text)  # local audio and images as they were at the start
++    confirmed_json = db.Column(db.Text)  # sections whose paper a teacher vouched for later
++    bound_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
++
++
+ # ---- Optional exam integrity (no foreign keys to existing exam tables) ----
+ 
+ 
+diff --git a/scripts/create_mock_exam_paper_tables.py b/scripts/create_mock_exam_paper_tables.py
+new file mode 100644
+index 00000000..37dd7e53
+--- /dev/null
++++ b/scripts/create_mock_exam_paper_tables.py
+@@ -0,0 +1,78 @@
++#!/usr/bin/env python3
++"""Create only the two tables which keep the papers of mock exam sittings. Standard library only.
++
++Run it on the server before the code which needs them: without the tables no new sitting starts.
++Use an explicit local SQLite path. --dry-run does not open or create the DB. Existing tables are
++never altered, and the script never imports the application. --report only reads: what the kept
++papers take and which of them are still needed. Nothing here deletes a paper.
++"""
++
++import argparse
++import sqlite3
++from contextlib import closing
++from pathlib import Path
++
++STATEMENTS = [
++    "CREATE TABLE IF NOT EXISTS mock_exam_paper_copy (\n\tversion VARCHAR(64) NOT NULL, \n\tsection VARCHAR(20) NOT NULL, \n\tcontent TEXT NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tPRIMARY KEY (version)\n)",
++    "CREATE TABLE IF NOT EXISTS mock_exam_binding (\n\tsession_id INTEGER NOT NULL, \n\tsession_key VARCHAR(64) NOT NULL, \n\tlistening_version VARCHAR(64), \n\treading_version VARCHAR(64), \n\twriting_version VARCHAR(64), \n\tmedia_json TEXT, \n\tconfirmed_json TEXT, \n\tbound_at DATETIME NOT NULL, \n\tPRIMARY KEY (session_id)\n)",
++]
++
++# A paper is needed while a sitting is under way, waits for marking, or has no published review.
++REPORT = """
++SELECT c.version, c.section, length(CAST(c.content AS BLOB)), count(b.session_id),
++       coalesce(sum(b.session_id IS NOT NULL AND (
++           s.id IS NULL OR s.status != 'submitted' OR s.listening_total IS NULL
++           OR s.reading_total IS NULL OR r.status IS NULL OR r.status != 'published')), 0)
++FROM mock_exam_paper_copy c
++LEFT JOIN mock_exam_binding b
++    ON c.version IN (b.listening_version, b.reading_version, b.writing_version)
++LEFT JOIN mock_exam_session s ON s.id = b.session_id
++LEFT JOIN mock_exam_review r ON r.session_id = b.session_id
++GROUP BY c.version ORDER BY c.created_at, c.version
++"""
++
++
++def _existing(database):
++    path = Path(database).expanduser().resolve()
++    if not path.is_file():
++        raise ValueError("Database must already exist; refusing to create a wrong-path database")
++    return path
++
++
++def create_tables(database, dry_run=False):
++    if not dry_run:
++        with closing(sqlite3.connect(str(_existing(database)), timeout=5)) as conn, conn:
++            for statement in STATEMENTS:
++                conn.execute(statement)
++    return list(STATEMENTS)
++
++
++def report(database):
++    """[(version, section, bytes, sittings, sittings which still need it)], read only."""
++    uri = _existing(database).as_uri() + "?mode=ro"
++    with closing(sqlite3.connect(uri, uri=True, timeout=5)) as conn:
++        return conn.execute(REPORT).fetchall()
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--database", required=True, type=Path)
++    action = parser.add_mutually_exclusive_group()
++    action.add_argument("--dry-run", action="store_true")
++    action.add_argument("--report", action="store_true")
++    args = parser.parse_args()
++    if args.report:
++        rows = report(args.database)
++        for version, section, size, sittings, needed in rows:
++            print(f"{version[:12]}  {section:9}  {size:>9} B  sittings {sittings}  needed {needed}")
++        print(f"{len(rows)} papers, {sum(row[2] for row in rows)} bytes")
++        return
++    statements = create_tables(args.database, args.dry_run)
++    if args.dry_run:
++        print(";\n\n".join(statements) + ";")
++    else:
++        print("Paper tables ready (existing exam tables unchanged).")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/services/cambridge_answer_corrections.py b/services/cambridge_answer_corrections.py
+index c6991543..3ccf7c5a 100644
+--- a/services/cambridge_answer_corrections.py
++++ b/services/cambridge_answer_corrections.py
+@@ -7,6 +7,8 @@ or recomputed here. Every slash-delimited alternative is a complete answer.
+ 
+ from __future__ import annotations
+ 
++import copy
++import hashlib
+ import json
+ from functools import lru_cache
+ from pathlib import Path
+@@ -17,6 +19,9 @@ _MANIFEST = (
+     / "cambridge_content_corrections"
+     / "listening_answers.json"
+ )
++# On a paper kept for a mock sitting: the corrections it already carries. Marking and review
++# must not apply the current ones again.
++RULES_KEY = "answer_rules"
+ _REVIEWED_TARGETS = {"ielts4_test1": {"11"}, "ielts6_test1": {"7", "19", "32"}}
+ 
+ 
+@@ -58,3 +63,13 @@ def apply_listening_answer_corrections(payload: dict) -> dict:
+                     question["answer"] = patch["answer"]
+                     question["answers"] = [part.strip() for part in patch["answer"].split("/")]
+     return payload
++
++
++def freeze_listening_answers(payload: dict) -> dict:
++    """A copy with today's corrections applied for good, naming their revision."""
++    if payload.get(RULES_KEY):
++        return payload
++    rules = json.dumps(_load_answer_corrections(), sort_keys=True).encode()
++    frozen = apply_listening_answer_corrections(copy.deepcopy(payload))
++    frozen[RULES_KEY] = hashlib.sha256(rules).hexdigest()
++    return frozen
+diff --git a/services/ielts_practice_scoring.py b/services/ielts_practice_scoring.py
+index e08357aa..0a2de71d 100644
+--- a/services/ielts_practice_scoring.py
++++ b/services/ielts_practice_scoring.py
+@@ -9,10 +9,9 @@ the only authority for persisted scores and gives tests a small import target.
+ 
+ from __future__ import annotations
+ 
+-import copy
+ import re
+ 
+-from services.cambridge_answer_corrections import apply_listening_answer_corrections
++from services.cambridge_answer_corrections import freeze_listening_answers
+ 
+ READING_FULL_JUDGMENT_ANSWERS = {"YES", "NO", "NOT GIVEN", "TRUE", "FALSE"}
+ READING_SHORT_JUDGMENT_ANSWERS = {"Y", "N", "NG", "T", "F"}
+@@ -446,7 +445,7 @@ def grade_listening_test_answers(
+     section_number: int | None = None,
+ ) -> dict:
+     answers = answers if isinstance(answers, dict) else {}
+-    payload = apply_listening_answer_corrections(copy.deepcopy(payload))
++    payload = freeze_listening_answers(payload)  # a mock sitting's copy is already final
+     grade = _grade_units(_listening_units(payload, section_number=section_number), answers)
+     grade["ielts_score"] = ielts_listening_band(grade["correct"]) if grade["total"] >= 40 else None
+     return grade
+diff --git a/services/mock_exam_library.py b/services/mock_exam_library.py
+new file mode 100644
+index 00000000..fbc65481
+--- /dev/null
++++ b/services/mock_exam_library.py
+@@ -0,0 +1,8 @@
++"""The library's current IELTS papers, for mock exams only."""
++
++from flask import current_app
++
++
++def load(section, test_id):
++    loaders = current_app.extensions.get("mock_exam_library") or {}
++    return loaders[section](test_id)[0] if test_id and section in loaders else None
+diff --git a/services/mock_exam_media.py b/services/mock_exam_media.py
+new file mode 100644
+index 00000000..6ad56c71
+--- /dev/null
++++ b/services/mock_exam_media.py
+@@ -0,0 +1,92 @@
++"""Which audio and images a sitting started with. Digests only: the files are not copied.
++
++The library may later replace a file under the same path. A teacher then needs to know it, and
++the answers stay as they are.
++"""
++
++import json
++import posixpath
++from pathlib import Path
++from urllib.parse import urlsplit
++
++from flask import current_app
++
++from services.exam_sprint import _asset_digest, state_directory
++
++KEYS = {"audio", "img_url", "img_local", "local_path", "image", "image_src", "url"}
++TYPES = (".mp3", ".wav", ".m4a", ".ogg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
++ASSETS = "/practice/sprint/assets/"
++
++
++def _url(key, value):
++    parts = urlsplit(value)
++    path = parts.path
++    if parts.scheme or parts.netloc or not path.lower().endswith(TYPES):
++        return None
++    if key == "audio":
++        base = "/static/listening/"
++    elif key == "image" and path.startswith("images/"):
++        base = "/static/writing_tests/"
++    else:
++        base = "/static/"
++    return posixpath.normpath(posixpath.join(base, path))
++
++
++def _collect(node, found):
++    if isinstance(node, list):
++        for item in node:
++            _collect(item, found)
++    elif isinstance(node, dict):
++        for key, value in node.items():
++            if key in KEYS and isinstance(value, str):
++                found.add(_url(key, value))
++            else:
++                _collect(value, found)
++
++
++def _digest(url):
++    if url.startswith(ASSETS):
++        root, name = state_directory(current_app.root_path) / "assets", url[len(ASSETS) :]
++    elif url.startswith("/static/"):
++        root, name = Path(current_app.static_folder), url[len("/static/") :]
++    else:
++        return None
++    path = (root / name).resolve()
++    if not path.is_relative_to(root.resolve()) or not path.is_file():
++        return ""
++    stat = path.stat()
++    return _asset_digest(str(path), stat.st_size, stat.st_mtime_ns, stat.st_ino)
++
++
++def fingerprint(papers):
++    """{url: sha256} for every local file these papers name; empty for a missing file."""
++    urls = set()
++    _collect(list(papers), urls)
++    found = {}
++    for url in sorted(filter(None, urls)):
++        try:
++            digest = _digest(url)
++        except OSError:
++            digest = ""
++        if digest is not None:
++            found[url] = digest
++    return found
++
++
++def differences(recorded):
++    """(replaced, missing) files since the sitting started, as sorted urls."""
++    try:
++        known = json.loads(recorded or "{}")
++    except ValueError:
++        return [], []
++    replaced, missing = [], []
++    for url, digest in sorted(known.items()):
++        try:
++            now = _digest(url)
++        except OSError:
++            now = ""
++        if not now:
++            missing.append(url)
++        elif now != digest:
++            replaced.append(url)
++    return replaced, missing
+diff --git a/services/mock_exam_paper_copy.py b/services/mock_exam_paper_copy.py
+new file mode 100644
+index 00000000..5caf94ac
+--- /dev/null
++++ b/services/mock_exam_paper_copy.py
+@@ -0,0 +1,169 @@
++"""The papers a mock sitting started with, for the web and the desktop alike.
++
++One database row per sitting names the revision of each section. It is written in the same
++transaction that starts the clock, so a sitting is in one of three states per section:
++
++* open: not started. Every opening shows the newest library papers and stores nothing.
++* fixed: started with a recorded revision. Marking, review and marking by a teacher use only that.
++* unproven: started without a record (before records existed, or the record is gone). The library
++  paper may still be shown, but nothing is marked against it until a teacher vouches for it.
++"""
++
++import hashlib
++import json
++from datetime import datetime
++from typing import NamedTuple
++
++from sqlalchemy.exc import OperationalError
++
++from models import MockExamBinding, MockExamPaperCopy, db
++from services import mock_exam_media as media
++from services.cambridge_answer_corrections import freeze_listening_answers
++
++SECTIONS = ("listening", "reading", "writing")
++
++
++class Unavailable(ValueError):
++    """The papers cannot be opened or kept. ``code`` tells the pages which message to show."""
++
++    def __init__(self, code="paper_unavailable"):
++        super().__init__(code)
++        self.code = code
++
++
++class Paper(NamedTuple):
++    content: dict | None
++    proven: bool  # known to be what the student saw
++
++
++def digest(paper):
++    return hashlib.sha256(json.dumps(paper, sort_keys=True).encode()).hexdigest()
++
++
++def set_version(papers):
++    """One revision for all sections of the exam together."""
++    return digest({section: digest(paper) for section, paper in papers.items()})
++
++
++def freeze(section, paper):
++    """The paper with the answers it will always be marked with."""
++    return freeze_listening_answers(paper) if section == "listening" and paper else paper
++
++
++def begun(row, section=None):
++    sections = [section] if section else SECTIONS
++    return any(
++        getattr(row, f"{k}_started_at") or getattr(row, f"{k}_submitted_at") for k in sections
++    )
++
++
++def _key(row):
++    return hashlib.sha256(row.access_token.encode()).hexdigest()
++
++
++def _get(model, key):
++    """None without the tables: old sittings stay readable, new ones cannot start."""
++    try:
++        return db.session.get(model, key)
++    except OperationalError as error:
++        if "no such table" in str(error.orig):
++            return None
++        raise  # a busy database must not pass for a sitting without a record
++
++
++def binding(row):
++    record = _get(MockExamBinding, row.id)
++    return record if record and record.session_key == _key(row) else None
++
++
++def versions(row):
++    record = binding(row)
++    named = {k: getattr(record, f"{k}_version") for k in SECTIONS} if record else {}
++    return {section: version for section, version in named.items() if version}
++
++
++def read(version):
++    """The kept paper of this revision, or None when it is missing or damaged."""
++    kept = _get(MockExamPaperCopy, version)
++    try:
++        paper = json.loads(kept.content) if kept else None
++    except (ValueError, TypeError):
++        return None
++    return paper if isinstance(paper, dict) and digest(paper) == version else None
++
++
++def configured(exam):
++    return [k for k in SECTIONS if getattr(exam, f"{k}_test_id")]
++
++
++def current(exam, library, sections=None):
++    """The newest papers of the exam, whole or not at all. ``library(section, test_id)`` reads one."""
++    papers = {}
++    for section in sections or configured(exam):
++        paper = freeze(section, library(section, getattr(exam, f"{section}_test_id")))
++        if not paper:
++            raise Unavailable
++        papers[section] = paper
++    return papers
++
++
++def bind(row, papers, now=None):
++    """Fix these sections. Belongs in the transaction which starts the clock."""
++    record = binding(row)
++    if record is None:
++        record = db.session.merge(MockExamBinding(session_id=row.id, session_key=_key(row)))
++        for section in SECTIONS:  # a leftover of another sitting under the same id
++            setattr(record, f"{section}_version", None)
++        record.media_json = record.confirmed_json = None
++        record.bound_at = now or datetime.utcnow()
++    for section, paper in papers.items():
++        if getattr(record, f"{section}_version"):
++            raise Unavailable("paper_already_fixed")
++        version = digest(paper)
++        if read(version) is None:
++            content = json.dumps(paper, ensure_ascii=False)
++            db.session.merge(MockExamPaperCopy(version=version, section=section, content=content))
++        setattr(record, f"{section}_version", version)
++    known = json.loads(record.media_json or "{}")
++    record.media_json = json.dumps({**known, **media.fingerprint(papers.values())})
++    db.session.flush()
++    return record
++
++
++def load(row, section, library):
++    """What the student is, or was, sitting.
++
++    A fixed paper whose copy is damaged is replaced by the library paper only while that is
++    provably the same revision.
++    """
++    version = versions(row).get(section)
++    paper = read(version) if version else None
++    if paper:
++        return Paper(paper, True)
++    paper = freeze(section, library(section, getattr(row.exam, f"{section}_test_id")))
++    if not version:
++        return Paper(paper, False)
++    return Paper(paper, True) if paper and digest(paper) == version else Paper(None, False)
++
++
++def marking(row, section, library):
++    """The paper to mark with, or None: then the answers wait for a teacher."""
++    paper = load(row, section, library)
++    return paper.content if paper.proven else None
++
++
++def confirm(row, section, paper, who, now=None):
++    """A teacher vouches that this was the paper. ``paper`` is None when it only exists elsewhere."""
++    if paper is not None and section not in versions(row):
++        record = bind(row, {section: paper}, now)
++    else:
++        record = binding(row) or bind(row, {}, now)
++    confirmed = json.loads(record.confirmed_json or "{}")
++    confirmed[section] = {**who, "at": (now or datetime.utcnow()).isoformat()}
++    record.confirmed_json = json.dumps(confirmed, ensure_ascii=False)
++    db.session.flush()
++
++
++def confirmed(row, section):
++    record = binding(row)
++    return bool(record and section in json.loads(record.confirmed_json or "{}"))
+diff --git a/services/mock_exam_review.py b/services/mock_exam_review.py
+index 2808b348..c8dafd56 100644
+--- a/services/mock_exam_review.py
++++ b/services/mock_exam_review.py
+@@ -285,6 +285,21 @@ def has_legacy_not_given_misgrade(results: list) -> bool:
+     return False
+ 
+ 
++def _changes_only_not_given(saved: list, regraded: list) -> bool:
++    """除 NOT/NOT GIVEN 误判的题外，题号和得分都要与已保存结果一致。"""
++    if len(saved) != len(regraded):
++        return False
++    return all(
++        isinstance(old, dict)
++        and [str(i) for i in old.get("ids") or []] == [str(i) for i in new.get("ids") or []]
++        and (
++            has_legacy_not_given_misgrade([old])
++            or int(old.get("awarded") or 0) == int(new.get("awarded") or 0)
++        )
++        for old, new in zip(saved, regraded, strict=True)
++    )
++
++
+ def repair_legacy_not_given_grade(session, reading_payload: dict | None) -> bool:
+     """按保存答案幂等修复旧版 ``NOT``/``NOT GIVEN`` 误判。"""
+     saved_results = parse_json_list(session.reading_results_json)
+@@ -294,6 +309,8 @@ def repair_legacy_not_given_grade(session, reading_payload: dict | None) -> bool
+     if not answers:
+         return False
+     grade = grade_reading_test_answers(reading_payload, answers)
++    if not _changes_only_not_given(saved_results, grade["results"]):
++        return False  # 现行试卷已经不是当时那份，不能拿来重判
+     session.reading_correct = grade["correct"]
+     session.reading_total = grade["total"]
+     session.reading_accuracy = grade["accuracy"]
+@@ -693,6 +710,7 @@ def _section_summary(
+ ):
+     return {
+         "submitted": bool(submitted_at),
++        "awaits_check": bool(submitted_at) and total is None,
+         "submitted_at_text": local_time_text(submitted_at),
+         "correct": correct,
+         "total": total,
+diff --git a/services/mock_exam_review_papers.py b/services/mock_exam_review_papers.py
+new file mode 100644
+index 00000000..8ca18871
+--- /dev/null
++++ b/services/mock_exam_review_papers.py
+@@ -0,0 +1,124 @@
++"""The paper behind a sitting's review, editor, marking and export.
++
++A sitting with a record shows that revision. Older sittings have none: the library paper is then
++shown only while it still explains every saved result, and always says so. Otherwise the review
++keeps to the saved results. Saved scores are never recomputed for display.
++"""
++
++import json
++from typing import NamedTuple
++
++from models import db
++from services import mock_exam_paper_copy as papers
++from services import mock_exam_review as review
++from services import mock_exam_runtime as runtime
++from services import mock_exam_sitting as sitting
++
++NOTES = {
++    "recorded": "",
++    "library": "本场没有开考时的试卷记录。下面的题目取自现行题库，与已保存的结果相符，但文字可能和考试时不同。成绩以已保存的结果为准。",
++    "changed": "本场没有开考时的试卷记录，现行题库也和已保存的结果不符。这里只显示已保存的作答和结果。",
++    "missing": "开考时的试卷暂时无法读取。这里只显示已保存的作答和结果。",
++    "prompt": "本场没有开考时的写作题目记录。下面的题目取自现行题库，可能和考试时不同。",
++    "waiting": "已交卷。开考时的试卷暂时无法证实，等老师核对后判分。",
++}
++
++
++class ReviewPaper(NamedTuple):
++    content: dict | None
++    state: str  # a key of NOTES
++
++    @property
++    def note(self):
++        return NOTES[self.state]
++
++
++def _explains(row, section, paper):
++    """The same questions with the same expected answers as in the saved results."""
++    saved = review.parse_json_list(getattr(row, f"{section}_results_json"))
++    answers = review.parse_json_dict(getattr(row, f"{section}_answers_json"))
++    try:
++        graded = runtime.grade_objective_section(paper, answers, section)["results"]
++    except (KeyError, TypeError, ValueError, AttributeError):
++        return False
++
++    def key(result):
++        ids = [str(i) for i in result.get("ids") or []]
++        return ids, " ".join(str(result.get("answer") or "").split()).casefold()
++
++    return [key(r) for r in saved if isinstance(r, dict)] == [key(r) for r in graded]
++
++
++def load(row, section, library):
++    version = papers.versions(row).get(section)
++    paper = papers.load(row, section, library)
++    if version:
++        return ReviewPaper(paper.content, "recorded" if paper.content else "missing")
++    if section == "writing":
++        return ReviewPaper(paper.content, "prompt" if paper.content else "missing")
++    if runtime.awaits_check(row, section):
++        return ReviewPaper(None, "waiting")
++    if paper.content and _explains(row, section, paper.content):
++        return ReviewPaper(paper.content, "library")
++    return ReviewPaper(None, "changed")
++
++
++def repair_legacy_grade(row, library):
++    """The one historical correction, for sittings which were marked before papers were recorded."""
++    saved = review.parse_json_list(row.reading_results_json)
++    if papers.versions(row).get("reading") or not review.has_legacy_not_given_misgrade(saved):
++        return False
++    paper = library("reading", row.exam.reading_test_id)
++    return review.repair_legacy_not_given_grade(row, paper)
++
++
++def objective(row, library):
++    """{section: (paper, units)} for the two marked sections."""
++    result = {}
++    for section in runtime.OBJECTIVE_SECTIONS:
++        paper = load(row, section, library)
++        index = review.build_question_index(paper.content, section)
++        saved = review.parse_json_list(getattr(row, f"{section}_results_json"))
++        result[section] = paper, review.build_review_units(saved, index)
++    return result
++
++
++# ---- A teacher vouches for a paper ----
++
++
++def candidate(row, section, library):
++    """What a teacher is asked to confirm: (paper, version). A known other revision never counts."""
++    paper = papers.load(row, section, library)
++    if papers.versions(row).get(section) and not paper.content:
++        return None, None
++    return paper.content, papers.digest(paper.content) if paper.content else None
++
++
++def confirm_objective(row, section, version, who, library):
++    """Mark kept answers with the paper which the teacher looked at. None when it changed."""
++    row = sitting.locked(row)
++    paper, current = candidate(row, section, library)
++    if not runtime.awaits_check(row, section) or not paper or current != version:
++        db.session.rollback()
++        return None
++    papers.confirm(row, section, paper, who)
++    answers = runtime.parse_draft(row, section)
++    grade = runtime.grade_objective_section(paper, answers, section)
++    for name in ("correct", "total", "accuracy", "ielts_score"):
++        setattr(row, f"{section}_{name}", grade.get(name))
++    for name in ("results", "wrong_numbers"):
++        setattr(row, f"{section}_{name}_json", json.dumps(grade[name], ensure_ascii=False))
++    return grade
++
++
++def prompt_check(row, library):
++    """The version a teacher must confirm before publishing, or None when the prompts are proven."""
++    if not row.exam.writing_test_id or papers.confirmed(row, "writing"):
++        return None
++    if load(row, "writing", library).state == "recorded":
++        return None
++    return candidate(row, "writing", library)[1] or "missing"
++
++
++def confirm_prompts(row, who, library):
++    papers.confirm(row, "writing", candidate(row, "writing", library)[0], who)
+diff --git a/services/mock_exam_runtime.py b/services/mock_exam_runtime.py
+index c523bf5d..59dd393a 100644
+--- a/services/mock_exam_runtime.py
++++ b/services/mock_exam_runtime.py
+@@ -147,6 +147,14 @@ def grade_objective_section(payload: dict, answers: dict, section: str) -> dict:
+     raise ValueError("unsupported_objective_section")
+ 
+ 
++def awaits_check(mock_session, section: str) -> bool:
++    """Handed in, but kept unmarked until a teacher confirms the paper."""
++    return bool(
++        getattr(mock_session, _field(section, "submitted_at"), None)
++        and getattr(mock_session, _field(section, "total"), None) is None
++    )
++
++
+ def persist_section_grade(
+     mock_session,
+     section: str,
+@@ -201,16 +209,17 @@ def finalize_expired_section(
+     mock_session,
+     exam,
+     section: str,
+-    payload: dict,
++    payload: dict | None,
+     now: datetime | None = None,
+ ) -> dict | None:
++    """Hand in the saved answers at the deadline. Without a proven paper they stay unmarked."""
+     current_time = now or datetime.utcnow()
+     if getattr(mock_session, _field(section, "submitted_at"), None):
+         return None
+     if not deadline_expired(mock_session, section, current_time):
+         return None
+     answers = parse_draft(mock_session, section)
+-    grade = grade_objective_section(payload, answers, section)
++    grade = grade_objective_section(payload, answers, section) if payload else {}
+     started_at = getattr(mock_session, _field(section, "started_at"), None)
+     duration_seconds = int(max(0, (current_time - started_at).total_seconds())) if started_at else 0
+     persist_section_grade(
+diff --git a/services/mock_exam_sitting.py b/services/mock_exam_sitting.py
+new file mode 100644
+index 00000000..ae2b6f09
+--- /dev/null
++++ b/services/mock_exam_sitting.py
+@@ -0,0 +1,25 @@
++"""One writer at a time for a mock sitting, whichever page or device it comes from."""
++
++from models import MockExamSession, db
++
++
++def begin_write():
++    """Take the writer slot before reading what the write depends on.
++
++    SQLite in this project uses legacy transactions: a SELECT opens none, so two requests could
++    otherwise both read the sitting before either of them changes it.
++    """
++    connection = db.session.connection()
++    if (
++        connection.dialect.name == "sqlite"
++        and not connection.connection.driver_connection.in_transaction
++    ):
++        connection.exec_driver_sql("BEGIN IMMEDIATE")
++    db.session.expire_all()
++
++
++def locked(row):
++    """The same sitting as it stands now, held until this transaction ends."""
++    row_id = row.id
++    begin_write()
++    return db.session.get(MockExamSession, row_id, with_for_update=True)
+diff --git a/services/mock_exam_web.py b/services/mock_exam_web.py
+new file mode 100644
+index 00000000..82222294
+--- /dev/null
++++ b/services/mock_exam_web.py
+@@ -0,0 +1,227 @@
++"""Opening, starting and handing in the sections of a web mock exam.
++
++Routes check who is asking and turn the outcome into a response. Every change of a sitting is
++decided here on its row as it stands under the writer slot, see ``mock_exam_sitting``.
++"""
++
++from contextlib import contextmanager
++from datetime import datetime, timedelta
++
++from flask import current_app
++from sqlalchemy.exc import SQLAlchemyError
++
++from models import MockExamSession, db
++from services import mock_exam_media as media
++from services import mock_exam_paper_copy as papers
++from services import mock_exam_review_workflow as workflow
++from services import mock_exam_runtime as runtime
++from services import mock_exam_sitting as sitting
++from services import mock_exam_writing as writing
++
++# The exam pages show ``error`` as it comes, so it says what to do next.
++REFUSALS = {
++    "paper_unavailable": (404, "本场试卷目前不完整，还没有开始计时。请联系老师。"),
++    "paper_changed": (409, "试卷刚刚更新，还没有开始计时。请刷新页面，看到新试卷后再开始。"),
++    "page_outdated": (409, "本场已经在别处开始，这个页面的试卷已过期。请刷新页面继续作答。"),
++    "paper_not_kept": (503, "本场试卷暂时无法保存，还没有开始计时。请稍后重试。"),
++    "paper_unreadable": (
++        503,
++        "本场试卷暂时无法读取。已保存的答案和截止时间不变，请联系老师。",
++    ),
++    "not_saved": (503, "暂时无法保存，答案还在这个页面上。请稍后重试。"),
++    "section_already_submitted": (409, "这一科已经交卷。"),
++    "section_not_available": (409, "现在还不能开始这一科。"),
++    "section_not_active": (409, "这一科没有在进行。请返回模考首页查看进度。"),
++}
++
++
++class Refused(Exception):
++    def __init__(self, code):
++        super().__init__(code)
++        self.code = code if code in REFUSALS else "paper_unavailable"
++        self.status, self.message = REFUSALS[self.code]
++
++    def json(self):
++        return {"ok": False, "error": self.message, "code": self.code}
++
++
++@contextmanager
++def _writing(failure):
++    """All or nothing. What the clock and the papers have in common is one transaction."""
++    try:
++        yield
++    except (papers.Unavailable, Refused) as refusal:
++        db.session.rollback()
++        raise Refused(refusal.code) from refusal
++    except ValueError:
++        db.session.rollback()
++        raise
++    except (SQLAlchemyError, OSError) as error:
++        db.session.rollback()
++        current_app.logger.exception("Mock exam sitting was not changed")
++        raise Refused(failure) from error
++
++
++def open_section(row, section, library, now=None):
++    """(paper, version of the set) to show, or (None, None) once the section has been collected.
++
++    Listening starts later, by its own request, so its page only displays a candidate. The other
++    sections start their clock by opening.
++    """
++    now = now or datetime.utcnow()
++    if not getattr(row, f"{section}_started_at"):
++        if section == "listening" and not papers.begun(row):
++            return _candidate(row, library)
++        row = _begin(row, section, library, now)
++    elif section in runtime.OBJECTIVE_SECTIONS and collect_expired(row, section, library, now):
++        return None, None
++    paper = papers.load(row, section, library).content
++    if not paper:
++        raise Refused("paper_unreadable")
++    return paper, None
++
++
++def _candidate(row, library):
++    try:
++        found = papers.current(row.exam, library)
++    except papers.Unavailable as refusal:
++        raise Refused(refusal.code) from refusal
++    media.fingerprint(found.values())  # cached, so that starting stays quick
++    return found["listening"], papers.set_version(found)
++
++
++def _begin(row, section, library, now):
++    with _writing("paper_not_kept"):
++        row = sitting.locked(row)
++        if not getattr(row, f"{section}_started_at"):
++            if section not in papers.versions(row):
++                papers.bind(row, papers.current(row.exam, library, [section]), now)
++            if section == "writing":
++                row.writing_started_at = now
++                row.writing_deadline_at = now + timedelta(minutes=row.exam.writing_minutes)
++                row.current_section = section
++            else:
++                runtime.start_section(row, section, getattr(row.exam, f"{section}_minutes"), now)
++        db.session.commit()
++    return row
++
++
++def start_listening(row, version, audio_seconds, library):
++    """Start the clock for exactly the papers which the page displays."""
++    with _writing("paper_not_kept"):
++        row = sitting.locked(row)
++        if row.listening_submitted_at:
++            raise Refused("section_already_submitted")
++        if row.current_section not in {"intro", "listening"}:
++            raise Refused("section_not_available")
++        if row.listening_started_at:
++            bound = papers.versions(row)
++            if bound and version != papers.digest(bound):
++                raise Refused("page_outdated")
++        else:
++            newest = papers.current(row.exam, library)
++            if version != papers.set_version(newest):
++                raise Refused("paper_changed")
++            papers.bind(row, newest)
++        seconds = runtime.listening_runtime_seconds(row.exam.listening_minutes, audio_seconds)
++        clock = runtime.start_section_seconds(row, "listening", seconds)
++        db.session.commit()
++    return clock
++
++
++def close_audio(row):
++    with _writing("not_saved"):
++        row = sitting.locked(row)
++        if row.listening_submitted_at:
++            raise Refused("section_already_submitted")
++        if row.current_section != "listening" or not row.listening_started_at:
++            raise Refused("section_not_active")
++        deadline = runtime.close_listening_to_review_window(row)
++        db.session.commit()
++    return deadline
++
++
++def _active(row, section):
++    row = sitting.locked(row)
++    if getattr(row, f"{section}_submitted_at"):
++        raise Refused("section_already_submitted")
++    if not getattr(row, f"{section}_started_at") or row.current_section != section:
++        raise Refused("section_not_active")
++    return row
++
++
++def collect_expired(row, section, library, now=None):
++    """Take what was saved in time. True when the section is, or already was, handed in."""
++    if not runtime.deadline_expired(row, section, now):
++        return False
++    with _writing("not_saved"):
++        row = sitting.locked(row)
++        paper = papers.marking(row, section, library)
++        runtime.finalize_expired_section(row, row.exam, section, paper, now)
++        _finish(row)
++    return True
++
++
++def _finish(row):
++    if row.status == MockExamSession.STATUS_SUBMITTED:
++        workflow.ensure_review_draft(row)
++    db.session.commit()
++
++
++def save_draft(row, section, answers, library):
++    """(row, saved). An expired section is handed in instead. ValueError for unusable answers."""
++    with _writing("not_saved"):
++        row = _active(row, section)
++        if saved := runtime.save_draft(row, section, answers):
++            db.session.commit()
++        else:
++            db.session.rollback()
++    if not saved:
++        collect_expired(row, section, library)
++    return row, saved
++
++
++def submit_objective(row, section, answers, seconds, library):
++    """Mark the answers, or keep them for a teacher when the paper cannot be proven."""
++    with _writing("not_saved"):
++        row = sitting.locked(row)
++        if getattr(row, f"{section}_submitted_at"):
++            db.session.rollback()
++            return {"already_submitted": True}
++        row = _active(row, section)
++        answers, late = runtime.submission_answers(row, section, answers)
++        paper = papers.marking(row, section, library)
++        grade = runtime.grade_objective_section(paper, answers, section) if paper else {}
++        runtime.persist_section_grade(
++            row, section, grade, answers, seconds, late, has_writing=bool(row.exam.writing_test_id)
++        )
++        _finish(row)
++    return {"result": grade, "auto_submitted": late, "pending_check": not paper}
++
++
++def save_writing(row, essays):
++    with _writing("not_saved"):
++        row = sitting.locked(row)
++        if row.writing_submitted_at:
++            db.session.rollback()
++            return {"already_submitted": True}
++        counts = writing.apply_writing_draft(_active(row, "writing"), *essays)
++        db.session.commit()
++    return counts
++
++
++def submit_writing(row, essays, seconds):
++    """The essays are not marked here: a teacher reviews them."""
++    with _writing("not_saved"):
++        row = sitting.locked(row)
++        if row.writing_submitted_at:
++            db.session.rollback()
++            return {"already_submitted": True}
++        row, now = _active(row, "writing"), datetime.utcnow()
++        late = writing.is_auto_submitted(row.writing_deadline_at, now)
++        counts = writing.finalize_writing_submission(row, *essays, seconds, late, now=now)
++        row.current_section = MockExamSession.SECTION_FINISHED
++        row.status = MockExamSession.STATUS_SUBMITTED
++        row.finished_at = now
++        _finish(row)
++    return {"result": counts, "auto_submitted": late}
+diff --git a/templates/admin/_mock_exam_paper_checks.html b/templates/admin/_mock_exam_paper_checks.html
+new file mode 100644
+index 00000000..64a9402e
+--- /dev/null
++++ b/templates/admin/_mock_exam_paper_checks.html
+@@ -0,0 +1,54 @@
++{% if media_replaced or media_missing %}
++<div class="card" role="note">
++  <strong>本场的媒体文件和开考时不一致，或已经缺失。</strong>
++  {% if media_replaced %}<p>开考后，同一路径换成了别的文件：{% for url in media_replaced %}<code>{{ url }}</code> {% endfor %}</p>{% endif %}
++  {% if media_missing %}<p>文件缺失：{% for url in media_missing %}<code>{{ url }}</code> {% endfor %}</p>{% endif %}
++  <p>学生的答案和已有成绩没有改动。请结合学生听到或看到的内容判断是否需要处理。</p>
++</div>
++{% endif %}
++{% for check in paper_checks %}
++<div class="card" data-paper-check="{{ check.section }}">
++  {% set label = '听力' if check.section == 'listening' else '阅读' %}
++  <strong>{{ label }}已交卷，还没有判分。</strong>
++  {% if check.version %}
++  <p>本场没有可以证实的开考试卷。请先对照题库，确认现行试卷就是学生考的那一份，再判分。</p>
++  {% else %}
++  <p>开考时的试卷无法读取，现行题库也不是同一版。请先在题库恢复原来的试卷，再回到这里核对。</p>
++  {% endif %}
++  <details>
++    <summary>学生已保存的答案（{{ check.answers|length }} 条）</summary>
++    <p>{% for id, value in check.answers.items() %}<span><strong>{{ id }}</strong> {{ value or '（空）' }}　</span>{% else %}没有保存任何答案。{% endfor %}</p>
++  </details>
++  {% if check.version %}
++  <button type="button" class="btn btn-primary btn-sm js-confirm-paper" data-version="{{ check.version }}"
++          data-url="{{ url_for('mock_exam_admin.confirm_section_paper', exam_id=exam.id, session_id=session.id, section=check.section) }}">确认试卷并判分</button>
++  <small aria-live="polite"></small>
++  {% endif %}
++</div>
++{% endfor %}
++{% if paper_checks|selectattr('version')|list %}
++<script>
++document.querySelectorAll('.js-confirm-paper').forEach((button) => {
++  const message = button.nextElementSibling;
++  button.addEventListener('click', async () => {
++    if (!window.confirm('确认现行试卷就是学生考的那一份？判分后成绩会显示给学生。')) return;
++    button.disabled = true;
++    message.textContent = '判分中…';
++    try {
++      const response = await fetch(button.dataset.url, {
++        method: 'POST',
++        credentials: 'same-origin',
++        headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ version: button.dataset.version })
++      });
++      const data = await response.json();
++      if (!response.ok || !data.ok) throw new Error(data.error);
++      window.location.reload();
++    } catch (error) {
++      message.textContent = error.message || '判分失败，请重试。';
++      button.disabled = false;
++    }
++  });
++});
++</script>
++{% endif %}
+diff --git a/templates/admin/mock_exam_review_editor.html b/templates/admin/mock_exam_review_editor.html
+index a5901efd..28d1ce2b 100644
+--- a/templates/admin/mock_exam_review_editor.html
++++ b/templates/admin/mock_exam_review_editor.html
+@@ -44,11 +44,19 @@
+       <p>以下听力 / 阅读逐题结果来自交卷快照，不在批改器中重新判分。</p>
+     </div>
+     <div class="review-objective-grid">
+-      <div><strong>Listening</strong><span>{{ mock_session.listening_correct or 0 }}/{{ mock_session.listening_total or 0 }} · Band {{ mock_session.listening_ielts_score if mock_session.listening_ielts_score is not none else '—' }}</span></div>
+-      <div><strong>Reading</strong><span>{{ mock_session.reading_correct or 0 }}/{{ mock_session.reading_total or 0 }} · Band {{ mock_session.reading_ielts_score if mock_session.reading_ielts_score is not none else '—' }}</span></div>
++      <div><strong>Listening</strong><span>{% if mock_session.listening_submitted_at and mock_session.listening_total is none %}待核对判分{% else %}{{ mock_session.listening_correct or 0 }}/{{ mock_session.listening_total or 0 }} · Band {{ mock_session.listening_ielts_score if mock_session.listening_ielts_score is not none else '—' }}{% endif %}</span></div>
++      <div><strong>Reading</strong><span>{% if mock_session.reading_submitted_at and mock_session.reading_total is none %}待核对判分{% else %}{{ mock_session.reading_correct or 0 }}/{{ mock_session.reading_total or 0 }} · Band {{ mock_session.reading_ielts_score if mock_session.reading_ielts_score is not none else '—' }}{% endif %}</span></div>
+     </div>
+   </section>
+ 
++  {% if prompt_version and not review_payload.read_only %}
++  <section class="card review-prompt-check" role="note">
++    <strong>请先核对写作题目</strong>
++    <p>{{ '题库中找不到本场的写作题目，也没有开考时的记录。请向学生核实题目后再批改。' if prompt_version == 'missing' else '本场没有开考时的题目记录。下面的题目取自现行题库，可能和学生考试时不同。请对照学生作文核实后再批改。' }}核对完成前不能发布。</p>
++    <label><input type="checkbox" id="promptConfirmed" value="{{ prompt_version }}"> 我已核对，学生作文对应的就是{{ '核实后的' if prompt_version == 'missing' else '下面的' }}题目</label>
++  </section>
++  {% endif %}
++
+   <section class="review-essay-grid">
+     {% for index in [0, 1] %}
+     {% set key = 'task' ~ (index + 1) %}
+@@ -215,6 +223,7 @@
+   const statusBar = document.getElementById('reviewStatus');
+   const statusLabel = document.getElementById('reviewStatusLabel');
+   const publishBtn = document.getElementById('publishBtn');
++  const promptConfirmed = document.getElementById('promptConfirmed');
+   let version = {{ review_payload.version|tojson }};
+   let readOnly = {{ review_payload.read_only|tojson }};
+   let saveTimer = null;
+@@ -345,7 +354,7 @@
+         method: 'POST',
+         credentials: 'same-origin',
+         headers: { 'Content-Type': 'application/json' },
+-        body: JSON.stringify({ version: requestVersion, fields: requestFields })
++        body: JSON.stringify({ version: requestVersion, fields: requestFields, prompt_confirmed: promptConfirmed?.checked ? promptConfirmed.value : null })
+       });
+       const data = await response.json();
+       if (!response.ok || !data.ok) {
+@@ -356,6 +365,12 @@
+           publishBtn.disabled = false;
+           setEditorLocked(false);
+           setState('版本冲突：请刷新页面后确认最新内容。', true);
++        } else if (data.error === 'prompt_unverified') {
++          publishQueued = false;
++          publishStarted = false;
++          publishBtn.disabled = false;
++          setEditorLocked(false);
++          setState('写作题目还没有核对，或题目有更新。请刷新页面后重新核对。', true);
+         } else if (data.errors) {
+           publishQueued = false;
+           queuedSave = false;
+@@ -442,6 +457,11 @@
+   });
+ 
+   publishBtn.addEventListener('click', function () {
++    if (promptConfirmed && !promptConfirmed.checked) {
++      setState('请先核对写作题目，再发布。', true);
++      promptConfirmed.focus();
++      return;
++    }
+     clearTimeout(saveTimer);
+     enqueueSave('publish');
+   });
+diff --git a/templates/admin/mock_exam_session_detail.html b/templates/admin/mock_exam_session_detail.html
+index d4f70c62..b7177f2f 100644
+--- a/templates/admin/mock_exam_session_detail.html
++++ b/templates/admin/mock_exam_session_detail.html
+@@ -55,11 +55,13 @@
+   </div>
+   {% endif %}
+ 
+-  {{ review_block('Listening', listening_units, summary.listening) }}
+-  {{ review_block('Reading', reading_units, summary.reading) }}
++  {% include "admin/_mock_exam_paper_checks.html" %}
++
++  {{ review_block('Listening', listening_units, summary.listening, paper_notes.listening) }}
++  {{ review_block('Reading', reading_units, summary.reading, paper_notes.reading) }}
+ 
+   {% if has_writing %}
+-  {{ writing_block(writing_tasks, summary, session) }}
++  {{ writing_block(writing_tasks, summary, session, paper_notes.writing) }}
+   {% endif %}
+ </div>
+ 
+diff --git a/templates/admin/mock_exam_sessions.html b/templates/admin/mock_exam_sessions.html
+index 46049a06..88f357bb 100644
+--- a/templates/admin/mock_exam_sessions.html
++++ b/templates/admin/mock_exam_sessions.html
+@@ -45,7 +45,9 @@
+             {% endif %}
+           </td>
+           <td>
+-            {% if row.listening.submitted %}
++            {% if row.listening.awaits_check %}
++              <span class="badge badge-warning">待核对判分</span>
++            {% elif row.listening.submitted %}
+               {{ row.listening.correct }}/{{ row.listening.total }}
+               （{{ '%.1f'|format(row.listening.accuracy or 0) }}%）
+               {% if row.listening.band is not none %}<br><small>Band {{ row.listening.band }}</small>{% endif %}
+@@ -53,7 +55,9 @@
+             {% else %}<span style="color:#999;">—</span>{% endif %}
+           </td>
+           <td>
+-            {% if row.reading.submitted %}
++            {% if row.reading.awaits_check %}
++              <span class="badge badge-warning">待核对判分</span>
++            {% elif row.reading.submitted %}
+               {{ row.reading.correct }}/{{ row.reading.total }}
+               （{{ '%.1f'|format(row.reading.accuracy or 0) }}%）
+               {% if row.reading.band is not none %}<br><small>Band {{ row.reading.band }}</small>{% endif %}
+diff --git a/templates/exam/_review_assets.html b/templates/exam/_review_assets.html
+index b2f67c25..198274ad 100644
+--- a/templates/exam/_review_assets.html
++++ b/templates/exam/_review_assets.html
+@@ -8,6 +8,7 @@
+   .review-card__head h2 { margin: 0 0 4px; font-size: 20px; }
+   .review-card__meta { color: #667; font-size: 13px; }
+   .review-muted, .review-empty { color: #78828d; }
++  .review-paper-note { margin: 0 0 12px; padding: 9px 12px; border-left: 3px solid #d59b2d; background: #fff9ec; color: #5c4a1f; line-height: 1.6; }
+   .review-empty { padding: 8px 0; }
+   .review-flag { color: #c0392b; font-weight: 600; }
+   .review-unit { margin-bottom: 18px; }
+diff --git a/templates/exam/_review_components.html b/templates/exam/_review_components.html
+index 4b960ead..fd5793de 100644
+--- a/templates/exam/_review_components.html
++++ b/templates/exam/_review_components.html
+@@ -2,12 +2,18 @@
+ <figure class="review-source-figure"><img src="{{ image.src }}" alt="{{ image.alt }}" loading="lazy"></figure>
+ {%- endmacro %}
+ 
+-{% macro review_block(title, units, section) -%}
++{% macro paper_note(note) -%}
++{% if note %}<p class="review-paper-note" role="note">{{ note }}</p>{% endif %}
++{%- endmacro %}
++
++{% macro review_block(title, units, section, note='') -%}
+ <div class="card review-card">
+   <div class="review-card__head">
+     <h2>{{ title }}</h2>
+     <div class="review-card__meta">
+-      {% if section.submitted %}
++      {% if section.awaits_check %}
++        已交卷，待核对判分 · 用时 {{ section.duration_text }} · 交卷 {{ section.submitted_at_text }}
++      {% elif section.submitted %}
+         原始分 <strong>{{ section.correct }}/{{ section.total }}</strong> ·
+         正确率 {{ '%.1f'|format(section.accuracy or 0) }}% ·
+         Band {{ section.band if section.band is not none else '—' }} ·
+@@ -20,6 +26,7 @@
+     </div>
+   </div>
+ 
++  {{ paper_note(note) }}
+   {% if units %}
+     {% for unit in units %}
+     <div class="review-unit">
+@@ -124,7 +131,7 @@
+ </div>
+ {%- endmacro %}
+ 
+-{% macro writing_block(writing_tasks, summary, session) -%}
++{% macro writing_block(writing_tasks, summary, session, note='') -%}
+ <div class="card review-card">
+   <div class="review-card__head">
+     <h2>Writing</h2>
+@@ -138,6 +145,7 @@
+       {% endif %}
+     </div>
+   </div>
++  {{ paper_note(note) }}
+   {% for index in [0, 1] %}
+   <div class="review-essay">
+     <h3>Task {{ index + 1 }}（{{ summary.writing.task1_words if index == 0 else summary.writing.task2_words }} 词）</h3>
+diff --git a/templates/exam/_review_papers.html b/templates/exam/_review_papers.html
+index d1880b6a..b4c88331 100644
+--- a/templates/exam/_review_papers.html
++++ b/templates/exam/_review_papers.html
+@@ -1,4 +1,8 @@
+-{% macro review_paper(title, subject, source, section) -%}
++{% from "exam/_review_components.html" import paper_note, review_block %}
++{% macro review_paper(title, subject, source, section, units=[], note='') -%}
++{% if section.submitted and not source %}
++{{ review_block(title, units, section, note) }}
++{% else %}
+ <section class="card review-card mock-review-paper" data-review-subject="{{ subject }}">
+   <header class="review-card__head">
+     <h2>{{ title }}</h2>
+@@ -15,6 +19,7 @@
+       {% endif %}
+     </div>
+   </header>
++  {{ paper_note(note if source else '') }}
+   {% if source %}
+     <p class="mock-review-paper__status" data-review-paper-status role="status">正在加载{{ '听力' if subject == 'listening' else '阅读' }}复盘…</p>
+     <iframe class="mock-review-paper__frame" data-review-paper="{{ subject }}" data-mock-review-paper data-subject="{{ subject }}" src="{{ source }}" title="{{ title }} 原题、作答与解析" referrerpolicy="no-referrer"></iframe>
+@@ -22,4 +27,5 @@
+     <p class="review-empty">本项尚未提交。</p>
+   {% endif %}
+ </section>
++{% endif %}
+ {%- endmacro %}
+diff --git a/templates/exam/paper_unavailable.html b/templates/exam/paper_unavailable.html
+new file mode 100644
+index 00000000..f366f1ed
+--- /dev/null
++++ b/templates/exam/paper_unavailable.html
+@@ -0,0 +1,21 @@
++<!doctype html>
++<html lang="zh">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>{{ exam.name }} · 模考</title>
++<link rel="stylesheet" href="{{ url_for('static', filename='css/exam.css') }}">
++</head>
++<body class="exam-app-bg">
++  <main class="exam-process">
++    <section class="exam-card">
++      <header class="exam-card__head"><h2>试卷暂时打不开</h2></header>
++      <div class="exam-card__body">
++        <p role="alert">{{ refusal.message }}</p>
++        <button type="button" class="exam-btn-dark" onclick="location.reload()">重新打开</button>
++        <a class="exam-btn-outline" href="{{ process_url }}">返回模考首页</a>
++      </div>
++    </section>
++  </main>
++</body>
++</html>
+diff --git a/templates/exam/process.html b/templates/exam/process.html
+index 97e7f289..6053e718 100644
+--- a/templates/exam/process.html
++++ b/templates/exam/process.html
+@@ -132,7 +132,7 @@ const WRITING_URL = {{ writing_url|tojson }};
+ const RESULT_URL = {{ result_url|tojson }};
+ 
+ function fmtScore(section) {
+-  if (section.correct == null || section.total == null) return '';
++  if (section.correct == null || section.total == null) return section.submitted_at ? '已交卷，成绩待老师核对' : '';
+   const band = section.ielts_score != null ? `，IELTS ${section.ielts_score}` : '';
+   const auto = section.auto_submitted ? '（到时自动提交）' : '';
+   return `已完成：${section.correct}/${section.total}${band}${auto}`;
+diff --git a/templates/exam/result.html b/templates/exam/result.html
+index 6eee2d63..ac59ea55 100644
+--- a/templates/exam/result.html
++++ b/templates/exam/result.html
+@@ -45,7 +45,9 @@
+         <span class="exam-card__status is-ok">Submitted</span>
+       </header>
+       <div class="exam-card__body">
+-        {% if session.listening_total %}
++        {% if session.listening_submitted_at and session.listening_total is none %}
++          <p>已交卷，答案已保存。开考时的试卷需要老师核对，核对后会显示成绩。</p>
++        {% elif session.listening_total %}
+           <p>原始分：<strong>{{ session.listening_correct }}/{{ session.listening_total }}</strong>，正确率 {{ '%.1f'|format(session.listening_accuracy or 0) }}%</p>
+           <p>IELTS Listening：<strong>{{ session.listening_ielts_score if session.listening_ielts_score is not none else '—' }}</strong></p>
+           <p>用时：{{ session.listening_duration_seconds // 60 }} 分 {{ session.listening_duration_seconds % 60 }} 秒{% if session.listening_auto_submitted %}（到时自动提交）{% endif %}</p>
+@@ -64,7 +66,9 @@
+         <span class="exam-card__status is-ok">Submitted</span>
+       </header>
+       <div class="exam-card__body">
+-        {% if session.reading_total %}
++        {% if session.reading_submitted_at and session.reading_total is none %}
++          <p>已交卷，答案已保存。开考时的试卷需要老师核对，核对后会显示成绩。</p>
++        {% elif session.reading_total %}
+           <p>原始分：<strong>{{ session.reading_correct }}/{{ session.reading_total }}</strong>，正确率 {{ '%.1f'|format(session.reading_accuracy or 0) }}%</p>
+           <p>IELTS Reading：<strong>{{ session.reading_ielts_score if session.reading_ielts_score is not none else '—' }}</strong></p>
+           <p>用时：{{ session.reading_duration_seconds // 60 }} 分 {{ session.reading_duration_seconds % 60 }} 秒{% if session.reading_auto_submitted %}（到时自动提交）{% endif %}</p>
+@@ -90,6 +94,7 @@
+         {% if session.writing_submitted_at %}
+           <p>用时：{{ (session.writing_duration_seconds or 0) // 60 }} 分 {{ (session.writing_duration_seconds or 0) % 60 }} 秒{% if session.writing_auto_submitted %}（到时自动提交）{% endif %}</p>
+           <p style="color:var(--exam-muted); font-weight:600;">写作不自动判分，等待老师人工评分。</p>
++          {% if writing_note %}<p role="note" style="color:var(--exam-muted);">{{ writing_note }}</p>{% endif %}
+ 
+           <div class="exam-essay">
+             <h3 style="margin:8px 0;">Task 1（{{ session.writing_task1_words or 0 }} 词）</h3>
+diff --git a/templates/exam/review.html b/templates/exam/review.html
+index 4f9dd756..39dcc97c 100644
+--- a/templates/exam/review.html
++++ b/templates/exam/review.html
+@@ -45,10 +45,10 @@
+       </div>
+     </section>
+ 
+-    {{ review_paper('Listening', 'listening', review_paper_urls.listening, summary.listening) }}
+-    {{ review_paper('Reading', 'reading', review_paper_urls.reading, summary.reading) }}
++    {{ review_paper('Listening', 'listening', review_paper_urls.listening, summary.listening, listening_units, paper_notes.listening) }}
++    {{ review_paper('Reading', 'reading', review_paper_urls.reading, summary.reading, reading_units, paper_notes.reading) }}
+     {% if has_writing %}
+-      {{ writing_block(writing_tasks, summary, session) }}
++      {{ writing_block(writing_tasks, summary, session, paper_notes.writing) }}
+     {% endif %}
+     {% if teacher_review %}
+       {{ teacher_review_block(teacher_review, session) }}
+diff --git a/templates/listening/test_practice.html b/templates/listening/test_practice.html
+index a5f5549d..ad70d6dd 100644
+--- a/templates/listening/test_practice.html
++++ b/templates/listening/test_practice.html
+@@ -1892,7 +1892,7 @@ async function initializeSimulationAudio() {
+     startButton.textContent = examContext.started_at ? '恢复 Listening' : '开始 Listening';
+     startButton.onclick = beginSimulationPlayback;
+   } catch (error) {
+-    gateState.textContent = `音频检查失败：${error.message || error}。正式模拟尚未开始。`;
++    gateState.textContent = `音频检查失败：${error.message || error}。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上联系老师。' : '正式模拟尚未开始。'}`;
+     startButton.disabled = false;
+     startButton.textContent = '重新检查';
+     startButton.onclick = initializeSimulationAudio;
+diff --git a/templates/practice/mock_exam_review.html b/templates/practice/mock_exam_review.html
+index c2257e97..3d8057d6 100644
+--- a/templates/practice/mock_exam_review.html
++++ b/templates/practice/mock_exam_review.html
+@@ -26,10 +26,10 @@
+     </label>
+   </section>
+ 
+-  {{ review_paper('Listening', 'listening', review_paper_urls.listening, summary.listening) }}
+-  {{ review_paper('Reading', 'reading', review_paper_urls.reading, summary.reading) }}
++  {{ review_paper('Listening', 'listening', review_paper_urls.listening, summary.listening, listening_units, paper_notes.listening) }}
++  {{ review_paper('Reading', 'reading', review_paper_urls.reading, summary.reading, reading_units, paper_notes.reading) }}
+   {% if has_writing %}
+-    {{ writing_block(writing_tasks, summary, session) }}
++    {{ writing_block(writing_tasks, summary, session, paper_notes.writing) }}
+   {% endif %}
+ 
+   {% if teacher_review %}
+diff --git a/tests/exam_integrity_e2e_support.py b/tests/exam_integrity_e2e_support.py
+index d7d272a2..18136a45 100644
+--- a/tests/exam_integrity_e2e_support.py
++++ b/tests/exam_integrity_e2e_support.py
+@@ -4,6 +4,9 @@ from __future__ import annotations
+ 
+ import argparse
+ import importlib.util
++import json
++import os
++import re
+ import secrets
+ import sys
+ import tempfile
+@@ -72,7 +75,7 @@ def exam_payload(kind):
+ 
+ 
+ class IntegritySandbox:
+-    def __init__(self, create_integrity=True):
++    def __init__(self, create_integrity=True, library=False):
+         self.stack = ExitStack()
+         self.directory = self.stack.enter_context(
+             tempfile.TemporaryDirectory(prefix="integrity-e2e-")
+@@ -84,6 +87,9 @@ class IntegritySandbox:
+                 side_effect=AssertionError("No external network"),
+             )
+         )
++        self.stack.enter_context(
++            patch.dict(os.environ, {"EXAM_SPRINT_STATE_DIR": str(self.root / "state")})
++        )
+         config = types.ModuleType("config")
+         config.Config = type(
+             "IntegrityFixtureConfig",
+@@ -114,17 +120,19 @@ class IntegritySandbox:
+         self.app.template_folder = str(ROOT / "templates")
+         self.app.static_folder = str(ROOT / "static")
+         for kind in ("listening", "reading", "writing"):
+-            self.stack.enter_context(
+-                patch.object(
+-                    self.module,
+-                    f"_load_{kind}_test_payload",
+-                    lambda _id, kind=kind: (exam_payload(kind), None, "synthetic-" + kind),
++            if library:  # real loaders on files which a test may edit
++                self.paper(kind).parent.mkdir(parents=True)
++                self.paper(kind).write_text(json.dumps(exam_payload(kind)))
++                name, value = f"_{kind}_test_root", lambda kind=kind: self.paper(kind).parent
++            else:
++                name = f"_load_{kind}_test_payload"
++                value = lambda _id, kind=kind: (  # noqa: E731
++                    exam_payload(kind),
++                    None,
++                    "synthetic-" + kind,
+                 )
+-            )
+-        for module in ("api.mock_exam_student", "api.mock_exam_review"):
+-            self.stack.enter_context(
+-                patch(module + "._load_payload", side_effect=lambda kind, _id: exam_payload(kind))
+-            )
++            self.stack.enter_context(patch.object(self.module, name, value))
++
+         with self.app.app_context():
+             tables = [
+                 table
+@@ -152,6 +160,9 @@ class IntegritySandbox:
+             self.exam_id, self.teacher_id = exam.id, self.teacher.id
+         self.client = self.app.test_client()
+ 
++    def paper(self, kind):
++        return self.root / "library" / kind / f"synthetic-{kind}.json"
++
+     def close(self):
+         with self.app.app_context():
+             db.session.remove()
+@@ -171,6 +182,23 @@ class IntegritySandbox:
+             self.session_id = MockExamSession.query.filter_by(access_token=self.token).one().id
+         return self.process_url
+ 
++    def listening_context(self, client=None):
++        """What the open listening page knows, its start address included."""
++        page = (client or self.client).get(self.process_url + "/listening")
++        assert page.status_code == 200, page.data
++        found = re.search(r"const examContext = (.+);", page.get_data(as_text=True))
++        return json.loads(found[1])
++
++    def start_listening(self, client=None, url=None, **data):
++        url = url or self.listening_context(client)["start_url"]
++        return (client or self.client).post(url, json=data)
++
++    def teacher_client(self):
++        client = self.app.test_client()
++        with client.session_transaction() as session:
++            session.update(_user_id=str(self.teacher_id), _fresh=True)
++        return client
++
+     def expire(self, section, seconds=-1):
+         with self.app.app_context():
+             row = db.session.get(MockExamSession, self.session_id)
+diff --git a/tests/test_exam_integrity_e2e.py b/tests/test_exam_integrity_e2e.py
+index dbf92f65..7bd164f1 100644
+--- a/tests/test_exam_integrity_e2e.py
++++ b/tests/test_exam_integrity_e2e.py
+@@ -18,6 +18,26 @@ BASELINE_SHA = {
+ }
+ 
+ 
++# D1.12 paper record: wording only, no request, timer or monitoring line. A section handed in
++# without a proven paper has no score yet, and a failed audio check after the start must not
++# say that the exam has not begun.
++D1_12_PAPER_RECORD = {
++    "exam/process.html": [
++        (
++            "return section.submitted_at ? '已交卷，成绩待老师核对' : '';",
++            "return '';",
++        )
++    ],
++    "listening/test_practice.html": [
++        (
++            "。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上联系老师。'"
++            " : '正式模拟尚未开始。'}`;",
++            "。正式模拟尚未开始。`;",
++        )
++    ],
++}
++
++
+ class ExamIntegrityRealFlowTest(unittest.TestCase):
+     def make_sandbox(self, tables=True):
+         sandbox = IntegritySandbox(create_integrity=tables)
+@@ -34,7 +54,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
+     def objective(self, s, section, locked=False, expired=False):
+         self.assert_page(s, s.process_url + "/" + section, guard=locked)
+         if section == "listening":
+-            response = s.client.post(s.api_url + "/start-listening", json={})
++            response = s.start_listening()
+             self.assertTrue(response.get_json()["ok"])
+         if locked:
+             with s.app.app_context():
+@@ -196,6 +216,12 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
+                 for snippet, count in [(motion_head, 1), (scroll, 2), (award, 1)]:
+                     self.assertEqual(source.count(snippet), count)
+                     source = source.replace(snippet, "")
++            served = response.get_data(as_text=True)
++            for reviewed, approved in D1_12_PAPER_RECORD.get(template_name, []):
++                self.assertEqual(source.count(reviewed), 1)
++                self.assertEqual(served.count(reviewed), 1)
++                source = source.replace(reviewed, approved)
++                served = served.replace(reviewed, approved)
+             # Reviewed upstream sources keep this test usable in shallow CI clones.
+             # Listening/reading track the reviewed 2026-11-27 batch1 integration
+             # (exit/save state and analysis readiness); integrity includes are
+@@ -205,7 +231,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
+             )
+             with s.app.test_request_context(s.process_url + suffix):
+                 baseline = s.app.jinja_env.from_string(source).render(captured[-1])
+-            self.assertEqual(response.get_data(as_text=True), baseline, template_name)
++            self.assertEqual(served, baseline, template_name)
+             if suffix in {"/listening", "/reading"}:
+                 # Both pages must still display the note on assigned practice.
+                 note = "老师布置 · 7 天有效 · 12月20日 03:00 截止"
+diff --git a/tests/test_mock_exam_paper_copy.py b/tests/test_mock_exam_paper_copy.py
+new file mode 100644
+index 00000000..491dd6a0
+--- /dev/null
++++ b/tests/test_mock_exam_paper_copy.py
+@@ -0,0 +1,459 @@
++"""Editing the library around a web mock exam: real routes and loaders, synthetic papers."""
++
++import json
++import threading
++import unittest
++from unittest.mock import patch
++
++from sqlalchemy.exc import OperationalError
++
++from models import (
++    MockExam,
++    MockExamBinding,
++    MockExamPaperCopy,
++    MockExamSession,
++    StudentProfile,
++    db,
++)
++from services import cambridge_answer_corrections as corrections
++from services import mock_exam_paper_copy as papers
++from services.ielts_practice_scoring import grade_listening_test_answers
++from tests.exam_integrity_e2e_support import IntegritySandbox, exam_payload
++
++STEM = "A quiet room helps students."
++HOW = ("manual", "late submit", "late page", "late draft")
++
++
++class WebPaperTest(unittest.TestCase):
++    def setUp(self):
++        self.s = IntegritySandbox(library=True)
++        self.addCleanup(self.s.close)
++        self.s.login()
++
++    def page(self, section, status=200, client=None):
++        response = (client or self.s.client).get(f"{self.s.process_url}/{section}")
++        self.assertEqual(response.status_code, status)
++        return response.get_data(as_text=True)
++
++    def post(self, path, status=200, **data):
++        response = self.s.client.post(f"{self.s.api_url}/{path}", json=data)
++        self.assertEqual(response.status_code, status, response.data)
++        return response.get_json()
++
++    def submit(self, section, status=200):
++        return self.post("submit-" + section, status, answers={"1": "TRUE"})
++
++    def start(self, url=None, status=200, client=None):
++        response = self.s.start_listening(client, url)
++        self.assertEqual(response.status_code, status, response.data)
++        return response.get_json()
++
++    def begin(self, section):
++        self.assertIn(STEM, self.page("listening"))
++        self.start()
++        if section == "reading":
++            self.submit("listening")
++            self.assertIn(STEM, self.page("reading"))
++
++    def draft(self, section, answers):
++        url = f"{self.s.api_url}/draft/{section}"
++        return self.s.client.put(url, json={"answers": answers}).status_code
++
++    def edit(self, section, title="EDITED"):
++        """Another question and another answer."""
++        path = self.s.paper(section)
++        paper = json.loads(path.read_text())
++        if section == "writing":
++            paper["tasks"][0]["prompt"] = title
++        else:
++            unit = paper["sections" if section == "listening" else "passages"][0]
++            unit["groups"][0]["questions"][0].update(title=title, answer="FALSE")
++        path.write_text(json.dumps(paper))
++
++    def restore(self, section):
++        self.s.paper(section).write_text(json.dumps(exam_payload(section)))
++
++    def row(self):
++        db.session.expire_all()
++        return db.session.get(MockExamSession, self.s.session_id)
++
++    def change(self, action):
++        with self.s.app.app_context():
++            action(self.row())
++            db.session.commit()
++
++    def lose_record(self):
++        self.change(lambda row: db.session.delete(db.session.get(MockExamBinding, row.id)))
++
++    def damage_copy(self, section):
++        def damage(row):
++            kept = db.session.get(MockExamPaperCopy, papers.versions(row)[section])
++            kept.content = "{}"
++
++        self.change(damage)
++
++    def score(self, section):
++        with self.s.app.app_context():
++            row = self.row()
++            self.assertIsNotNone(getattr(row, section + "_submitted_at"))
++            return getattr(row, section + "_correct"), getattr(row, section + "_total")
++
++    def clock(self, section="listening"):
++        with self.s.app.app_context():
++            row = self.row()
++            return getattr(row, section + "_started_at"), getattr(row, section + "_deadline_at")
++
++    def fresh_sitting(self):
++        with self.s.app.app_context():
++            MockExamSession.query.delete()
++            db.session.commit()
++        for section in papers.SECTIONS:
++            self.restore(section)
++        self.s.login()
++
++    def collect(self, section, how):
++        if how != "manual":
++            self.s.expire(section)
++        if how == "late page":
++            self.page(section, 302)
++        elif how == "late draft":
++            self.assertEqual(self.draft(section, {"1": "FALSE"}), 409)
++        else:
++            self.submit(section)
++
++
++class FixedPaperTest(WebPaperTest):
++    def test_edited_or_deleted_paper_is_marked_with_the_original_answers(self):
++        for section in ("listening", "reading"):
++            for deleted in (False, True):
++                for how in HOW:
++                    with self.subTest(section=section, deleted=deleted, how=how):
++                        self.fresh_sitting()
++                        self.begin(section)
++                        self.assertEqual(self.draft(section, {"1": "TRUE"}), 200)
++                        self.edit(section)
++                        if deleted:
++                            self.s.paper(section).unlink()
++                        reloaded = self.page(section)
++                        self.assertIn(STEM, reloaded)
++                        self.assertNotIn("EDITED", reloaded)
++                        self.collect(section, how)
++                        self.assertEqual(self.score(section), (1, 1))
++
++    def test_all_papers_stay_once_listening_begins(self):
++        self.begin("listening")
++        self.edit("reading")
++        self.edit("writing")
++        self.submit("listening")
++        self.assertIn(STEM, self.page("reading"))
++        self.submit("reading")
++        self.assertEqual(self.score("reading"), (1, 1))
++        self.assertNotIn("EDITED", self.page("writing"))
++        self.s.paper("writing").unlink()
++        self.assertIn("quiet room", self.page("writing"))
++
++    def test_next_student_gets_the_edited_paper(self):
++        self.begin("listening")
++        self.edit("listening")
++        with self.s.app.app_context():
++            db.session.add(StudentProfile(full_name="Second Student"))
++            exam = db.session.get(MockExam, self.s.exam_id)
++            login = {"name": "Second Student", "pincode": exam.pincode}
++            db.session.commit()
++        url = self.s.client.post(f"/api/exam/{self.s.exam_id}/start", json=login).get_json()
++        page = self.s.client.get(url["session_url"] + "/listening").get_data(as_text=True)
++        self.assertIn("EDITED", page)
++        self.submit("listening")
++        self.assertEqual(self.score("listening"), (1, 1))
++
++    def test_record_names_no_student_or_token(self):
++        self.begin("listening")
++        with self.s.app.app_context():
++            record = db.session.get(MockExamBinding, self.s.session_id)
++            stored = " ".join(str(getattr(record, c.name)) for c in record.__table__.columns)
++            stored += " ".join(kept.content for kept in MockExamPaperCopy.query)
++            self.assertEqual(MockExamPaperCopy.query.count(), 3)
++        self.assertNotIn(self.s.token, stored)
++        self.assertNotIn("Synthetic Student", stored)
++
++    def test_reused_row_id_does_not_inherit_a_record(self):
++        self.begin("listening")
++        self.fresh_sitting()  # SQLite hands out the same id again
++        self.edit("listening")
++        with self.s.app.app_context():
++            self.assertIsNotNone(db.session.get(MockExamBinding, self.s.session_id))
++            self.assertEqual(papers.versions(self.row()), {})
++        self.assertIn("EDITED", self.page("listening"))
++        self.start()
++        self.submit("listening")
++        self.assertEqual(self.score("listening"), (0, 1))
++
++    def test_handing_in_needs_a_started_section(self):
++        self.assertEqual(self.submit("listening", 409)["code"], "section_not_active")
++        self.begin("listening")
++        self.assertEqual(self.submit("reading", 409)["code"], "section_not_active")
++        self.submit("listening")
++        self.assertTrue(self.submit("listening")["already_submitted"])
++
++
++class UnprovenPaperTest(WebPaperTest):
++    """W1: whatever is lost, answers are never marked against a paper which may be another one."""
++
++    def test_answers_without_a_record_wait_for_a_teacher(self):
++        for section in ("listening", "reading"):
++            for how in HOW:
++                with self.subTest(section=section, how=how):
++                    self.fresh_sitting()
++                    self.begin(section)
++                    self.assertEqual(self.draft(section, {"1": "TRUE"}), 200)
++                    self.lose_record()
++                    self.edit(section)
++                    self.collect(section, how)
++                    self.assertEqual(self.score(section), (None, None))
++                    with self.s.app.app_context():
++                        kept = json.loads(getattr(self.row(), section + "_answers_json"))
++                    self.assertEqual(kept, {"1": "TRUE"})
++                    # The exam goes on.
++                    self.page("reading" if section == "listening" else "writing")
++
++    def test_lost_copy(self):
++        for section in ("listening", "reading"):
++            with self.subTest(section=section):
++                self.fresh_sitting()
++                self.begin(section)
++                self.damage_copy(section)
++                self.assertIn(STEM, self.page(section))  # the library still has this revision
++                started = self.clock(section)
++                self.edit(section)
++                self.assertIn("已保存的答案和截止时间不变", self.page(section, 503))
++                self.assertEqual(self.draft(section, {"1": "TRUE"}), 200)
++                self.assertEqual(self.clock(section), started)
++                self.assertTrue(self.submit(section)["pending_check"])
++                self.assertEqual(self.score(section), (None, None))
++
++    def test_lost_copy_is_still_marked_while_the_library_has_the_same_revision(self):
++        self.begin("listening")
++        self.damage_copy("listening")
++        self.submit("listening")
++        self.assertEqual(self.score("listening"), (1, 1))
++
++    def test_clock_does_not_start_when_the_papers_cannot_be_recorded(self):
++        busy = OperationalError("INSERT", {}, Exception("database is locked"))
++        for name, failure in (
++            ("write", patch("services.mock_exam_paper_copy.bind", side_effect=busy)),
++            ("binding", None),
++            ("copies", None),
++        ):
++            with self.subTest(name):
++                table = {"binding": MockExamBinding, "copies": MockExamPaperCopy}.get(name)
++                url = self.s.listening_context()["start_url"]
++                if table:
++                    with self.s.app.app_context():
++                        table.__table__.drop(db.engine)
++                with failure or patch("builtins.id", id), self.assertLogs(level="ERROR"):
++                    self.assertEqual(self.start(url, 503)["code"], "paper_not_kept")
++                self.assertEqual(self.clock(), (None, None))
++                with self.s.app.app_context():
++                    self.assertEqual(self.row().current_section, "intro")
++                    if table:
++                        table.__table__.create(db.engine)
++        self.start()
++        self.edit("listening")
++        self.submit("listening")
++        self.assertEqual(self.score("listening"), (1, 1))
++
++    def test_reading_clock_waits_for_its_record_too(self):
++        self.begin("listening")
++        self.submit("listening")
++        self.lose_record()
++        busy = OperationalError("INSERT", {}, Exception("database is locked"))
++        with patch("services.mock_exam_paper_copy.bind", side_effect=busy):
++            with self.assertLogs(level="ERROR"):
++                self.assertIn("还没有开始计时", self.page("reading", 503))
++        self.assertEqual(self.clock("reading"), (None, None))
++        self.assertIn(STEM, self.page("reading"))
++        self.edit("reading")
++        self.submit("reading")
++        self.assertEqual(self.score("reading"), (1, 1))
++
++    def test_busy_database_is_not_taken_for_a_sitting_without_a_record(self):
++        self.begin("listening")
++        busy = OperationalError("SELECT", {}, Exception("database is locked"))
++        with patch("services.mock_exam_paper_copy.binding", side_effect=busy):
++            with self.assertLogs(level="ERROR"):
++                self.assertEqual(self.submit("listening", 503)["code"], "not_saved")
++        self.submit("listening")
++        self.assertEqual(self.score("listening"), (1, 1))
++
++    def test_teacher_checks_the_paper_and_marks_the_kept_answers(self):
++        self.begin("reading")
++        self.lose_record()
++        self.submit("reading")
++        teacher = self.s.teacher_client()
++        detail = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
++        url = detail + "/papers/reading/confirm"
++        shown = teacher.get(detail).get_data(as_text=True)
++        self.assertIn("阅读已交卷，还没有判分", shown)
++        version = shown.split('data-version="')[1].split('"')[0]
++        self.assertEqual(self.s.client.post(url, json={"version": version}).status_code, 302)
++        self.edit("reading")  # not what the teacher looked at
++        self.assertEqual(teacher.post(url, json={"version": version}).status_code, 409)
++        self.assertEqual(self.score("reading"), (None, None))
++        self.restore("reading")
++        result = teacher.post(url, json={"version": version})
++        self.assertEqual(result.get_json(), {"ok": True, "correct": 1, "total": 1})
++        self.assertEqual(teacher.post(url, json={"version": version}).status_code, 409)
++        self.edit("reading")
++        shown = teacher.get(detail).get_data(as_text=True)
++        self.assertIn(STEM, shown)
++        self.assertNotIn("EDITED", shown)
++        self.assertNotIn("还没有判分", shown)
++
++    def test_teacher_is_not_offered_a_known_other_revision(self):
++        self.begin("reading")
++        self.damage_copy("reading")
++        self.edit("reading")
++        self.submit("reading")
++        teacher = self.s.teacher_client()
++        detail = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
++        shown = teacher.get(detail).get_data(as_text=True)
++        self.assertIn("请先在题库恢复原来的试卷", shown)
++        self.assertNotIn("js-confirm-paper", shown)
++        with self.s.app.app_context():
++            wrong = papers.digest(json.loads(self.s.paper("reading").read_text()))
++        url = detail + "/papers/reading/confirm"
++        self.assertEqual(teacher.post(url, json={"version": wrong}).status_code, 409)
++        self.restore("reading")
++        self.assertIn("js-confirm-paper", teacher.get(detail).get_data(as_text=True))
++
++
++class StartVersionTest(WebPaperTest):
++    """W2 and W5: the clock starts for exactly the papers which the page displays."""
++
++    def test_page_of_an_older_paper_cannot_start(self):
++        for section in papers.SECTIONS:
++            with self.subTest(section):
++                self.fresh_sitting()
++                url = self.s.listening_context()["start_url"]
++                self.edit(section)
++                refusal = self.start(url, 409)
++                self.assertEqual(refusal["code"], "paper_changed")
++                self.assertIn("还没有开始计时", refusal["error"])
++                self.assertEqual(self.clock(), (None, None))
++                self.start()
++                self.submit("listening")
++                self.assertEqual(self.score("listening"), (int(section != "listening"), 1))
++
++    def test_start_without_a_version_is_refused(self):
++        self.page("listening")
++        self.assertEqual(self.post("start-listening", 409)["code"], "paper_changed")
++        self.assertEqual(self.clock(), (None, None))
++
++    def test_edit_before_listening_begins_is_used(self):
++        self.page("listening")
++        self.edit("listening")
++        self.edit("reading")
++        self.assertIn("EDITED", self.page("listening"))
++        self.start()
++        self.submit("listening")
++        self.assertEqual(self.score("listening"), (0, 1))
++        self.assertIn("EDITED", self.page("reading"))
++
++    def test_second_page_of_another_version_does_not_change_a_started_sitting(self):
++        older = self.s.listening_context()["start_url"]
++        self.edit("listening")
++        newer = self.s.listening_context()["start_url"]
++        self.start(newer)
++        clock = self.clock()
++        self.assertEqual(self.start(older, 409)["code"], "page_outdated")
++        self.start(newer)
++        self.assertEqual(self.clock(), clock)
++        self.submit("listening")
++        self.assertEqual(self.score("listening"), (0, 1))
++
++    def test_preview_that_finishes_late_changes_nothing(self):
++        """Its request began before another page started the sitting with newer papers."""
++        load, late = self.s.module._load_listening_test_payload, self.s.app.test_client()
++        done = []
++
++        def slow(test_id):
++            paper = load(test_id)
++            if not done:
++                done.append(True)
++                self.edit("listening")
++                self.start()
++            return paper
++
++        with patch.object(self.s.module, "_load_listening_test_payload", side_effect=slow):
++            self.assertIn(STEM, self.page("listening", client=late))
++        self.submit("listening")
++        self.assertEqual(self.score("listening"), (0, 1))
++
++    def test_simultaneous_starts_fix_the_papers_once(self):
++        url, results = self.s.listening_context()["start_url"], []
++        gate = threading.Barrier(4)
++
++        def run():
++            client = self.s.app.test_client()
++            gate.wait()
++            results.append(client.post(url, json={}))
++
++        threads = [threading.Thread(target=run) for _ in range(4)]
++        for thread in threads:
++            thread.start()
++        for thread in threads:
++            thread.join()
++        self.assertEqual({r.status_code for r in results}, {200})
++        self.assertEqual(len({r.get_json()["deadline_at"] for r in results}), 1)
++        with self.s.app.app_context():
++            self.assertEqual(MockExamBinding.query.count(), 1)
++
++    def test_paper_withdrawn_after_the_preview(self):
++        for section in papers.SECTIONS:
++            with self.subTest(section):
++                self.fresh_sitting()
++                url = self.s.listening_context()["start_url"]
++                self.s.paper(section).unlink()
++                self.assertNotIn(STEM, self.page("listening", 404))
++                self.assertEqual(self.start(url, 404)["code"], "paper_unavailable")
++                self.assertEqual(self.clock(), (None, None))
++
++
++class AnswerCorrectionTest(WebPaperTest):
++    """W3: the corrections of the day are part of the paper, once and for all."""
++
++    @staticmethod
++    def corrected(answer):
++        rules = {"synthetic-listening": {"questions": {"1": {"answer": answer}}}} if answer else {}
++        return patch.object(corrections, "_load_answer_corrections", return_value=rules)
++
++    def test_later_corrections_do_not_change_a_started_sitting(self):
++        for before, after, expected in ((None, "FALSE", 1), ("FALSE", None, 0)):
++            for how in HOW:
++                with self.subTest(before=before, how=how):
++                    self.fresh_sitting()
++                    with self.corrected(before):
++                        self.begin("listening")
++                        self.draft("listening", {"1": "TRUE"})
++                    with self.corrected(after):
++                        self.collect("listening", how)
++                        self.assertEqual(self.score("listening"), (expected, 1))
++
++    def test_correction_between_page_and_start(self):
++        with self.corrected(None):
++            url = self.s.listening_context()["start_url"]
++        with self.corrected("FALSE"):
++            self.assertEqual(self.start(url, 409)["code"], "paper_changed")
++
++    def test_ordinary_practice_uses_the_current_corrections(self):
++        paper = exam_payload("listening")
++        for answer, expected in ((None, 1), ("FALSE", 0)):
++            with self.corrected(answer):
++                self.assertEqual(
++                    grade_listening_test_answers(paper, {"1": "TRUE"})["correct"], expected
++                )
++        self.assertEqual(paper, exam_payload("listening"))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_mock_exam_review_versions.py b/tests/test_mock_exam_review_versions.py
+new file mode 100644
+index 00000000..3fd596a6
+--- /dev/null
++++ b/tests/test_mock_exam_review_versions.py
+@@ -0,0 +1,280 @@
++"""Reviews of web mock exams after the library was edited: real pages, synthetic papers."""
++
++import json
++import sqlite3
++import tempfile
++import unittest
++from contextlib import closing
++from pathlib import Path
++from unittest.mock import patch
++
++from models import MockExamBinding, MockExamPaperCopy, MockExamReview, db
++from scripts.create_mock_exam_paper_tables import create_tables, report
++from services import mock_exam_media as media
++from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
++
++PROMPT = "Write about learning in a quiet room."
++
++
++class ReviewTest(WebPaperTest):
++    def setUp(self):
++        super().setUp()
++        self.teacher = self.s.teacher_client()
++        self.detail = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
++
++    def finish(self):
++        self.begin("reading")
++        self.submit("reading")
++        self.page("writing")
++        self.post("submit-writing", essay_task1="First essay.", essay_task2="Second essay.")
++        with self.s.app.app_context():
++            self.review_id = MockExamReview.query.one().id
++
++    def edit_all(self):
++        for section in ("listening", "reading", "writing"):
++            self.edit(section)
++
++    def read(self, url, client=None, status=200):
++        response = (client or self.s.client).get(url, follow_redirects=True)
++        self.assertEqual(response.status_code, status, url)
++        return response.get_data(as_text=True)
++
++    def views(self):
++        url = self.s.process_url
++        return {
++            "result": self.read(url + "/result"),
++            "review": self.read(url + "/review"),
++            "listening": self.read(url + "/review/listening?embed=1"),
++            "reading": self.read(url + "/review/reading?embed=1"),
++            "admin": self.read(self.detail, self.teacher),
++            "editor": self.read(self.detail + "/review/open", self.teacher),
++        }
++
++    def publish(self, status=200, **data):
++        self.read(self.detail + "/review/open", self.teacher)
++        fields = {"reviewer_name": "Synthetic teacher", "overall_feedback": "Good."}
++        fields |= {f"task1_{k}": "6" for k in ("ta", "cc", "lr", "gra")}
++        fields |= {f"task2_{k}": "6" for k in ("tr", "cc", "lr", "gra")}
++        response = self.teacher.post(
++            f"/mock-review/{self.review_id}/publish", json={"version": 1, "fields": fields, **data}
++        )
++        self.assertEqual(response.status_code, status, response.data)
++        return response.get_json()
++
++    def scores(self):
++        return self.score("listening"), self.score("reading")
++
++
++class RecordedReviewTest(ReviewTest):
++    def test_every_view_shows_the_papers_of_the_sitting(self):
++        self.finish()
++        before = self.views()
++        self.edit_all()
++        after = self.views()
++        for name in before:
++            with self.subTest(name):
++                self.assertNotIn("EDITED", after[name])
++                self.assertNotIn("没有开考时", after[name])
++        for name in ("listening", "reading", "admin"):
++            self.assertIn(STEM, after[name])
++        for name in ("result", "review", "admin", "editor"):
++            self.assertIn(PROMPT, after[name])
++        for section in ("listening", "reading", "writing"):
++            self.s.paper(section).unlink()
++        for name, page in self.views().items():
++            with self.subTest(name, deleted=True):
++                self.assertTrue(STEM in page or PROMPT in page)
++        self.assertEqual(self.scores(), ((1, 1), (1, 1)))
++
++    def test_publishing_needs_no_extra_step(self):
++        self.finish()
++        self.edit_all()
++        self.assertNotIn('id="promptConfirmed"', self.views()["editor"])
++        self.assertIn(PROMPT, json.dumps(self.publish()))
++        published = self.views()["review"]
++        self.assertIn("Good.", published)
++        self.assertNotIn("EDITED", published)
++
++    def test_unreadable_papers_leave_the_saved_results(self):
++        self.finish()
++        for section in ("listening", "reading", "writing"):
++            self.damage_copy(section)
++        self.assertNotIn("暂时无法读取", self.views()["admin"])  # the library has the same revision
++        self.edit_all()
++        for name in ("result", "review", "admin", "editor"):
++            with self.subTest(name):
++                page = self.views_without_papers()[name]
++                self.assertNotIn("EDITED", page)
++                if name != "editor":
++                    self.assertIn("开考时的试卷暂时无法读取", page)
++        self.assertEqual(self.scores(), ((1, 1), (1, 1)))
++        self.assertEqual(self.publish(409)["error"], "prompt_unverified")
++
++    def views_without_papers(self):
++        url = self.s.process_url
++        self.read(url + "/review/reading", status=404)
++        return {
++            "result": self.read(url + "/result"),
++            "review": self.read(url + "/review"),
++            "admin": self.read(self.detail, self.teacher),
++            "editor": self.read(self.detail + "/review/open", self.teacher),
++        }
++
++
++class OlderReviewTest(ReviewTest):
++    """Sittings from before papers were recorded."""
++
++    def setUp(self):
++        super().setUp()
++        self.finish()
++        self.lose_record()
++
++    def test_unchanged_library_is_shown_with_a_note(self):
++        views = self.views()
++        self.assertIn("现行题库，与已保存的结果相符", views["admin"])
++        self.assertIn("现行题库，与已保存的结果相符", views["review"])
++        self.assertIn(STEM, views["reading"])
++
++    def test_changed_library_is_not_shown(self):
++        self.edit_all()
++        url = self.s.process_url
++        for page in (self.read(url + "/review"), self.read(self.detail, self.teacher)):
++            self.assertIn("现行题库也和已保存的结果不符", page)
++            self.assertIn("可能和考试时不同", page)
++            self.assertIn("TRUE", page)  # the saved answer
++        for section in ("listening", "reading"):
++            self.read(f"{url}/review/{section}", status=404)
++        self.assertEqual(self.scores(), ((1, 1), (1, 1)))
++
++    def test_teacher_checks_the_prompts_before_publishing(self):
++        self.edit("writing")
++        editor = self.views()["editor"]
++        version = editor.split('id="promptConfirmed" value="')[1].split('"')[0]
++        self.assertEqual(self.publish(409)["prompt_version"], version)
++        self.edit("writing", "EDITED AGAIN")
++        self.assertEqual(self.publish(409, prompt_confirmed=version)["error"], "prompt_unverified")
++        with self.s.app.app_context():
++            self.assertEqual(MockExamReview.query.one().status, MockExamReview.STATUS_DRAFT)
++        self.edit("writing")
++        self.publish(prompt_confirmed=version)
++        self.edit("writing", "EDITED AGAIN")  # the confirmed prompts are kept from now on
++        self.assertNotIn("EDITED AGAIN", self.read(self.s.process_url + "/review"))
++
++    def test_older_results_are_only_corrected_with_the_same_paper(self):
++        paper = json.loads(self.s.paper("reading").read_text())
++        question = paper["passages"][0]["groups"][0]["questions"][0]
++        question["answer"] = "NOT GIVEN"
++        self.s.paper("reading").write_text(json.dumps(paper))
++
++        def misgraded(row):
++            result = json.loads(row.reading_results_json)[0]
++            result.update(answer="NOT GIVEN", value="NOT", awarded=0)
++            row.reading_answers_json = json.dumps({"1": "NOT"})
++            row.reading_results_json = json.dumps([result])
++            row.reading_correct = 0
++
++        self.change(misgraded)
++        self.read(self.detail, self.teacher)
++        self.assertEqual(self.score("reading"), (1, 1))
++        self.change(misgraded)
++        question["id"] = "2"
++        self.s.paper("reading").write_text(json.dumps(paper))
++        self.read(self.detail, self.teacher)
++        self.read(self.s.process_url + "/review")
++        self.assertEqual(self.score("reading"), (0, 1))
++
++
++class WaitingReviewTest(ReviewTest):
++    def test_unmarked_sections_are_not_called_unsubmitted(self):
++        self.begin("reading")
++        self.lose_record()
++        self.submit("reading")
++        self.page("writing")
++        self.post("submit-writing", essay_task1="First.", essay_task2="Second.")
++        sessions = f"/admin/mock-exams/{self.s.exam_id}/sessions"
++        self.assertIn("待核对判分", self.read(sessions, self.teacher))
++        self.assertIn("待核对判分", self.read(self.detail + "/review/open", self.teacher))
++        self.assertIn("开考时的试卷需要老师核对", self.read(self.s.process_url + "/result"))
++        review = self.read(self.s.process_url + "/review")
++        self.assertIn("等老师核对后判分", review)
++        self.assertNotIn("尚未提交", review)
++
++
++class MediaTest(ReviewTest):
++    """Files are not copied with a paper. A teacher is told when one is replaced or missing."""
++
++    def test_replaced_and_missing_files(self):
++        with tempfile.TemporaryDirectory() as folder:
++            static = Path(folder)
++            names = ("listening/part.wav", "charts/map.png", "writing_tests/images/task.png")
++            for name in names:
++                (static / name).parent.mkdir(parents=True, exist_ok=True)
++                (static / name).write_bytes(b"original")
++            for section, change in (
++                ("listening", lambda p: p["sections"][0].update(audio="part.wav")),
++                ("reading", lambda p: p["passages"][0].update(img_url="/static/charts/map.png")),
++                ("writing", lambda p: p["tasks"][0].update(image="images/task.png")),
++            ):
++                paper = json.loads(self.s.paper(section).read_text())
++                change(paper)
++                self.s.paper(section).write_text(json.dumps(paper))
++            with patch.object(self.s.app, "_static_folder", folder):
++                self.begin("reading")
++                self.draft("reading", {"1": "TRUE"})
++                self.assertNotIn("本场的媒体文件", self.read(self.detail, self.teacher))
++                (static / names[0]).write_bytes(b"replaced")  # same length, same path
++                (static / names[1]).unlink()
++                self.submit("reading")  # the answers are safe whatever happens to the files
++                with self.s.app.app_context():
++                    known = db.session.get(MockExamBinding, self.s.session_id).media_json
++                    self.assertEqual(len(json.loads(known)), 3)
++                    changed = media.differences(known)
++                self.assertEqual(
++                    changed, (["/static/listening/part.wav"], ["/static/charts/map.png"])
++                )
++                detail = self.read(self.detail, self.teacher)
++                self.assertIn("同一路径换成了别的文件", detail)
++                self.assertIn("文件缺失", detail)
++        self.assertEqual(self.scores(), ((1, 1), (1, 1)))
++
++
++class PaperTableTest(ReviewTest):
++    def database(self):
++        return self.s.root / "synthetic.db"
++
++    def test_script_creates_the_model_tables_and_leaves_others_alone(self):
++        path = Path(self.s.directory) / "older.db"
++        self.assertTrue(create_tables(path, dry_run=True))
++        self.assertFalse(path.exists())
++        with self.assertRaises(ValueError):
++            create_tables(path)
++        with closing(sqlite3.connect(path)) as old, old:
++            old.execute("CREATE TABLE mock_exam_session (id INTEGER)")
++        create_tables(path)
++        create_tables(path)
++        with (
++            closing(sqlite3.connect(path)) as scripted,
++            closing(sqlite3.connect(self.database())) as modeled,
++        ):
++            for model in (MockExamBinding, MockExamPaperCopy):
++                query = f"PRAGMA table_info({model.__tablename__})"
++                self.assertEqual(
++                    scripted.execute(query).fetchall(), modeled.execute(query).fetchall()
++                )
++            count = "SELECT count(*) FROM sqlite_master WHERE type = 'table'"
++            self.assertEqual(scripted.execute(count).fetchone(), (3,))
++
++    def test_report_counts_what_is_still_needed(self):
++        self.finish()
++        rows = report(self.database())
++        self.assertEqual(
++            {row[1]: row[3:] for row in rows},
++            dict.fromkeys(("listening", "reading", "writing"), (1, 1)),
++        )
++        self.assertTrue(all(row[2] > 10 for row in rows))
++        self.publish()
++        self.assertEqual({row[3:] for row in report(self.database())}, {(1, 0)})
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_mock_exam_review_workflow.py b/tests/test_mock_exam_review_workflow.py
+index 5e598321..7c008e76 100644
+--- a/tests/test_mock_exam_review_workflow.py
++++ b/tests/test_mock_exam_review_workflow.py
+@@ -326,9 +326,13 @@ class MockExamReviewWorkflowTest(unittest.TestCase):
+         self.assertEqual(conflict.status_code, 409)
+         self.assertEqual(conflict.get_json()["error"], "version_conflict")
+ 
++        # This older sitting has no record of its writing prompts: a teacher checks them first.
++        unchecked = self.client.post(clean_url + "/publish", json={"version": 2, "fields": fields})
++        self.assertEqual(unchecked.status_code, 409)
++        self.assertEqual(unchecked.get_json()["error"], "prompt_unverified")
+         published = self.client.post(
+             clean_url + "/publish",
+-            json={"version": 2, "fields": fields},
++            json={"version": 2, "fields": fields, "prompt_confirmed": "missing"},
+         )
+         self.assertEqual(published.status_code, 200)
+         self.assertEqual(published.get_json()["review"]["status"], "published")
+@@ -494,7 +498,10 @@ class MockExamReviewWorkflowTest(unittest.TestCase):
+             "task2_tr": "6", "task2_cc": "6", "task2_lr": "6", "task2_gra": "6",
+             "overall_feedback": "Published feedback.",
+         }
+-        response = self.client.post(clean_url + "/publish", json={"version": 1, "fields": fields})
++        response = self.client.post(
++            clean_url + "/publish",
++            json={"version": 1, "fields": fields, "prompt_confirmed": "missing"},
++        )
+         self.assertEqual(response.status_code, 200)
+ 
+         self._login(self.student_id)
+diff --git a/tests/test_mock_exam_runtime_routes.py b/tests/test_mock_exam_runtime_routes.py
+index edd887cb..e8d3fd58 100644
+--- a/tests/test_mock_exam_runtime_routes.py
++++ b/tests/test_mock_exam_runtime_routes.py
+@@ -1,9 +1,16 @@
+ import unittest
++from unittest.mock import patch
+ 
+ from flask import Flask
+ 
+ from api.mock_exam_student import mock_exam_student_bp
+ from models import MockExam, MockExamSession, db
++from services import mock_exam_paper_copy as papers
++
++PAPERS = {
++    "listening": {"id": "listening-test", "sections": []},
++    "reading": {"id": "reading-test", "passages": []},
++}
+ 
+ 
+ class MockExamRuntimeRouteTest(unittest.TestCase):
+@@ -44,6 +51,11 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
+             db.session.commit()
+             self.exam_id = exam.id
+         self.client = self.app.test_client()
++        self.enterContext(
++            patch("api.mock_exam_student._load_payload", side_effect=lambda kind, _id: PAPERS[kind])
++        )
++        displayed = papers.set_version({k: papers.freeze(k, v) for k, v in PAPERS.items()})
++        self.start = f"start-listening?paper={displayed}"
+ 
+     def tearDown(self):
+         with self.app.app_context():
+@@ -51,7 +63,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
+             db.drop_all()
+ 
+     def test_preflight_start_is_idempotent_and_server_owned(self):
+-        url = f"/api/exam/{self.exam_id}/session/runtime-token/start-listening"
++        url = f"/api/exam/{self.exam_id}/session/runtime-token/{self.start}"
+         first = self.client.post(url, json={}).get_json()
+         second = self.client.post(url, json={}).get_json()
+         self.assertTrue(first["ok"])
+@@ -67,7 +79,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
+             )
+ 
+     def test_verified_audio_duration_sets_runtime_and_completion_is_idempotent(self):
+-        start_url = f"/api/exam/{self.exam_id}/session/runtime-token/start-listening"
++        start_url = f"/api/exam/{self.exam_id}/session/runtime-token/{self.start}"
+         complete_url = f"/api/exam/{self.exam_id}/session/runtime-token/complete-listening-audio"
+         started = self.client.post(start_url, json={"audio_duration_seconds": 1519.2}).get_json()
+         self.assertTrue(started["ok"])
+@@ -84,7 +96,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
+         self.assertEqual(first["deadline_at"], second["deadline_at"])
+ 
+     def test_draft_round_trip_returns_only_student_answers_and_clock(self):
+-        start_url = f"/api/exam/{self.exam_id}/session/runtime-token/start-listening"
++        start_url = f"/api/exam/{self.exam_id}/session/runtime-token/{self.start}"
+         draft_url = f"/api/exam/{self.exam_id}/session/runtime-token/draft/listening"
+         self.client.post(start_url, json={})
+         saved = self.client.put(draft_url, json={"answers": {"1": "alpha"}})
+diff --git a/tests/test_mock_exam_student_review.py b/tests/test_mock_exam_student_review.py
+index 544e1b22..71b8a8ba 100644
+--- a/tests/test_mock_exam_student_review.py
++++ b/tests/test_mock_exam_student_review.py
+@@ -132,7 +132,9 @@ class MockExamStudentReviewRouteTest(unittest.TestCase):
+                         "groups": [
+                             {
+                                 "desc": "Write ONE WORD ONLY.",
+-                                "questions": [{"id": 1, "number": 1, "start": 1, "end": 3}],
++                                "questions": [
++                                    {"id": 1, "number": 1, "start": 1, "end": 3, "answer": "alpha"}
++                                ],
+                             }
+                         ],
+                     }
+@@ -154,6 +156,7 @@ class MockExamStudentReviewRouteTest(unittest.TestCase):
+                                         "id": 2,
+                                         "number": 2,
+                                         "title": "Question stem.",
++                                        "answer": "NG",
+                                         "central_sentences": {"sentences": ["Source sentence."]},
+                                     }
+                                 ],
