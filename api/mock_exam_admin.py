@@ -88,12 +88,12 @@ def exam_session_detail(exam_id, session_id):
 
 
 def _paper_checks(sess):
-    """交了卷但没有判分的科目，连同老师要核对的试卷版本。"""
+    """交了卷但没有判分的科目，连同老师要核对的试卷版本，或作答和现行试卷对不上的地方。"""
     return [
         {
             "section": section,
             "answers": runtime.parse_draft(sess, section),
-            "version": review_papers.candidate(sess, section, _load_payload)[1],
+            "paper": review_papers.candidate(sess, section, _load_payload),
         }
         for section in runtime.OBJECTIVE_SECTIONS
         if runtime.awaits_check(sess, section)

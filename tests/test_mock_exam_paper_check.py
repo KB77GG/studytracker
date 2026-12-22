@@ -461,6 +461,86 @@ NODE = shutil.which("node")
 
 
 @unittest.skipUnless(NODE or os.environ.get("CI"), "needs Node")
+class SavedAnswersTest(unittest.TestCase):
+    """Kept answers fit a paper only if its page can have sent each of them."""
+
+    def fits(self, section, answers, **asked):
+        questions = asked.pop("questions", [{}])
+        paper = exam_payload(section)
+        PageTest.ask(section, paper, questions, **asked)
+        return check.differences(section, paper, answers)
+
+    def test_what_the_page_can_send(self):
+        pair = {"title": "From 【 】 to 【 】", "answer": "one to two"}
+        two = [{"answer": "A,C"}, {"answer": "A,C"}]
+        together = {"questions": two, "bank": "ABCD", "response_layout": "combined_multi"}
+        many = {"options": "ABCD", "response_kind": "multiple_choice_multiple", "answer": "A,C"}
+        many["max_selections"] = 2
+        for section in ("listening", "reading"):
+            for name, answers, asked in (
+                ("text", {"1": "any words"}, {}),
+                ("nothing", {}, {}),
+                ("left out", {"1": ""}, {}),
+                ("cleared", {"1": None}, {}),
+                ("letter", {"1": "B"}, {"questions": [{"options": "ABC", "answer": "B"}]}),
+                ("letters", {"1": "A,D"}, {"questions": [many]}),
+                ("letter of a bank", {"1": "D", "2": "D"}, {"questions": two, "bank": "ABCD"}),
+                (
+                    "two gaps",
+                    {"1": "one to two"},
+                    {"questions": [pair], "type": 5, "collect": "$1$"},
+                ),
+            ):
+                with self.subTest(section=section, name=name):
+                    self.assertEqual(self.fits(section, answers, **asked)[0], [])
+        self.assertEqual(self.fits("listening", {"1,2": "A,C"}, **together), ([], ""))
+
+    def test_what_it_cannot_send(self):
+        letters = {"questions": [{"options": "ABC", "answer": "B"}]}
+        two = [{"answer": "A,C"}, {"answer": "A,C"}]
+        together = {"questions": two, "bank": "ABCD", "response_layout": "combined_multi"}
+        gone = "作答「%s」存在题目标识「%s」下，现行试卷没有这个标识"
+        other = "第 %s 题的作答「%s」不在现行试卷的选项里"
+        for section in ("listening", "reading"):
+            for name, answers, asked, expected in (
+                ("another id", {"q1": "TRUE"}, {}, ([gone % ("TRUE", "q1")], "第 1 题")),
+                (
+                    "not answered under another id",
+                    {"q1": ""},
+                    {},
+                    (["题目标识「q1」（未作答）在现行试卷里没有"], "第 1 题"),
+                ),
+                (
+                    "one more question",
+                    {"1": "B", "2": "x"},
+                    letters,
+                    ([gone % ("x", "2")], ""),
+                ),
+                ("a word for a letter", {"1": "TRUE"}, letters, ([other % ("1", "TRUE")], "")),
+                ("another letter", {"1": "D"}, letters, ([other % ("1", "D")], "")),
+                ("two letters for one", {"1": "A,B"}, letters, ([other % ("1", "A,B")], "")),
+            ):
+                with self.subTest(section=section, name=name):
+                    self.assertEqual(self.fits(section, answers, **asked), expected)
+        for name, answers, asked, expected in (
+            (
+                "two questions made one",
+                {"1": "A", "2": "C"},
+                together,
+                ([gone % ("A", "1"), gone % ("C", "2")], "第 1、2 题"),
+            ),
+            (
+                "one question made two",
+                {"1,2": "A,C"},
+                {"questions": two, "bank": "ABCD"},
+                ([gone % ("A,C", "1,2")], "第 1、2 题"),
+            ),
+            ("more than allowed", {"1,2": "A,B,C"}, together, ([other % ("1、2", "A,B,C")], "")),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.fits("listening", answers, **asked), expected)
+
+
 class PageTest(unittest.TestCase):
     """The check expects the very controls which the pages show, with what they can send."""
 
@@ -561,8 +641,9 @@ class PageTest(unittest.TestCase):
             rows.append((name, "desktop", {"groups": groups}))
         return self.compare(rows, lambda _section, _part, asked: desktop.controls(asked))
 
-    def unit(self, section, questions=({},), bank=(), **data):
-        paper = exam_payload(section)
+    @staticmethod
+    def ask(section, paper, questions=({},), bank=(), **data):
+        """Replace the questions of the paper's first group."""
         asked = group(paper)
         asked.update({"title": "Questions", "desc": "Answer.", "collect": ""} | data)
         asked["questions"] = [
@@ -573,6 +654,10 @@ class PageTest(unittest.TestCase):
         ]
         if bank:
             asked["collect_option"] = {"list": options_of(section, *bank)}
+
+    def unit(self, section, *args, **data):
+        paper = exam_payload(section)
+        self.ask(section, paper, *args, **data)
         shown = build_simulation_payload(paper, section)[check.UNITS[section]][0]
         return shown, unit(paper)
 

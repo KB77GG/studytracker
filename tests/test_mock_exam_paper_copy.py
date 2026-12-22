@@ -492,6 +492,40 @@ class UnprovenPaperTest(WebPaperTest):
         self.assertNotIn("EDITED", shown)
         self.assertNotIn("还没有判分", shown)
 
+    def rename(self, section, name):
+        """The same question under another id, as after a new import of the paper."""
+        path = self.s.paper(section)
+        paper = json.loads(path.read_text())
+        unit = paper["sections" if section == "listening" else "passages"][0]
+        unit["groups"][0]["questions"][0]["id"] = name
+        path.write_text(json.dumps(paper))
+        return papers.digest(paper)
+
+    def test_answers_under_another_name_are_not_taken_for_blank_ones(self):
+        """The right answer used to be marked as an empty one: 0/1."""
+        for section in ("listening", "reading"):
+            with self.subTest(section=section):
+                self.fresh_sitting()
+                self.begin(section)
+                self.lose_record()
+                renamed = self.rename(section, "q1")
+                self.submit(section)
+                page = self.detail()
+                self.assertNotIn("js-confirm-paper", page)
+                self.assertIn("学生的 1 条作答记录里，有 1 条和现行试卷对不上", page)
+                self.assertIn("作答「TRUE」存在题目标识「1」下，现行试卷没有这个标识", page)
+                self.assertIn("现行试卷里没有作答记录的题：第 1 题", page)
+                detail = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
+                url, teacher = f"{detail}/papers/{section}/confirm", self.s.teacher_client()
+                self.assertEqual(teacher.post(url, json={"version": renamed}).status_code, 409)
+                self.assertEqual(self.score(section), (None, None))
+                self.restore(section)
+                page = self.detail()
+                self.assertNotIn("对不上", page)
+                version = page.split('data-version="')[1].split('"')[0]
+                reply = teacher.post(url, json={"version": version}).get_json()
+                self.assertEqual(reply, {"ok": True, "correct": 1, "total": 1})
+
     def test_teacher_is_not_offered_a_known_other_revision(self):
         self.begin("reading")
         self.damage_copy("reading")

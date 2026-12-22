@@ -64,6 +64,37 @@ def opens(section, paper):
         return False
 
 
+def differences(section, paper, answers):
+    """(the answers which this paper cannot have led to, its questions without one), in words.
+
+    Marking would take such an answer for a wrong or a missing one. The number of a question does
+    not say which one it was in another revision, so nothing is matched by it.
+    """
+    controls, numbers, found = {}, {}, []
+    for unit in build_simulation_payload(paper, section)[UNITS[section]]:
+        for group in unit["groups"]:
+            controls |= page.controls(section, unit, group)
+            numbers |= {page.key(section, q): str(q["number"]) for q in group["questions"]}
+
+    def where(names):
+        return (
+            "第 " + "、".join(numbers[part] for name in names for part in name.split(",")) + " 题"
+        )
+
+    unknown = [name for name in answers if name not in controls]
+    for name, value in answers.items():
+        value = "" if value is None else str(value).strip()
+        if name not in unknown:
+            if value and not controls[name].sends(value):
+                found.append(f"{where([name])}的作答「{value}」不在现行试卷的选项里")
+        elif value:
+            found.append(f"作答「{value}」存在题目标识「{name}」下，现行试卷没有这个标识")
+        else:
+            found.append(f"题目标识「{name}」（未作答）在现行试卷里没有")
+    silent = [name for name in controls if name not in answers]
+    return found, where(silent) if silent else ""
+
+
 def usable(name):
     """Whether the page can send an answer under this id."""
     return type(name) in (str, int) and bool(NAME.fullmatch(str(name)))

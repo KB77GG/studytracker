@@ -40,6 +40,13 @@ class Control:
     def values(self):
         return [value for value, _words in self.options]
 
+    def sends(self, answer):
+        """Whether a student can have given this answer with it. Words may be any."""
+        if not self.options:
+            return True
+        chosen = [answer] if self.kind == "one" else answer.split(",")
+        return set(chosen) <= set(self.values) and len(chosen) <= max(self.limit, 1)
+
 
 def _string(value):
     return "" if value is None else str(value)

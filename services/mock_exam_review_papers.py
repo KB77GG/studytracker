@@ -96,21 +96,33 @@ def objective(row, library):
 # ---- A teacher vouches for a paper ----
 
 
-def candidate(row, section, library):
-    """What a teacher is asked to confirm: (paper, version). A known other revision never counts.
+class Candidate(NamedTuple):
+    """The paper which a teacher may confirm. Without a version there is none."""
 
-    Neither does a paper which cannot mark every question: right answers would count as wrong.
+    paper: dict | None = None
+    version: str | None = None
+    unfit: list = ()  # kept answers which cannot have been given on the paper of the library
+    silent: str = ""  # its questions without a kept answer
+
+
+def candidate(row, section, library):
+    """A known other revision never counts, nor does one which cannot mark every question.
+
+    Neither does a paper which the kept answers do not fit: right ones would count as wrong.
     """
     paper = papers.load(row, section, library).content
     if not paper or check.problem(section, paper, getattr(row.exam, f"{section}_test_id")):
-        return None, None
-    return paper, papers.digest(paper)
+        return Candidate()
+    unfit, silent = check.differences(section, paper, runtime.parse_draft(row, section))
+    if unfit:
+        return Candidate(unfit=unfit, silent=silent)
+    return Candidate(paper, papers.digest(paper))
 
 
 def confirm_objective(row, section, version, who, library):
     """Mark kept answers with the paper which the teacher looked at. None when it changed."""
     row = sitting.locked(row)
-    paper, current = candidate(row, section, library)
+    paper, current, *_unfit = candidate(row, section, library)
     if not runtime.awaits_check(row, section) or not paper or current != version:
         db.session.rollback()
         return None

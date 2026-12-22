@@ -23,8 +23,17 @@
 <div class="card" data-paper-check="{{ check.section }}">
   {% set label = '听力' if check.section == 'listening' else '阅读' %}
   <strong>{{ label }}已交卷，还没有判分。</strong>
-  {% if check.version %}
+  {% if check.paper.version %}
   <p>本场没有可以证实的开考试卷。请先对照题库，确认现行试卷就是学生考的那一份，再判分。</p>
+  {% elif check.paper.unfit %}
+  <p>学生的 {{ check.answers|length }} 条作答记录里，有 {{ check.paper.unfit|length }} 条和现行试卷对不上，学生考的不是这一版。为避免把答对的题判错，现在不能判分。请先在题库恢复原来的试卷，再回到这里核对。</p>
+  <details>
+    <summary>对不上的地方</summary>
+    <ul>
+      {% for answer in check.paper.unfit %}<li>{{ answer }}</li>{% endfor %}
+      {% if check.paper.silent %}<li>现行试卷里没有作答记录的题：{{ check.paper.silent }}</li>{% endif %}
+    </ul>
+  </details>
   {% else %}
   <p>开考时的试卷无法读取，现行题库不是同一版，或缺题、缺答案。请先在题库恢复原来的试卷，再回到这里核对。</p>
   {% endif %}
@@ -32,14 +41,14 @@
     <summary>学生已保存的答案（{{ check.answers|length }} 条）</summary>
     <p>{% for id, value in check.answers.items() %}<span><strong>{{ id }}</strong> {{ value or '（空）' }}　</span>{% else %}没有保存任何答案。{% endfor %}</p>
   </details>
-  {% if check.version %}
-  <button type="button" class="btn btn-primary btn-sm js-confirm-paper" data-version="{{ check.version }}"
+  {% if check.paper.version %}
+  <button type="button" class="btn btn-primary btn-sm js-confirm-paper" data-version="{{ check.paper.version }}"
           data-url="{{ url_for('mock_exam_admin.confirm_section_paper', exam_id=exam.id, session_id=session.id, section=check.section) }}">确认试卷并判分</button>
   <small aria-live="polite"></small>
   {% endif %}
 </div>
 {% endfor %}
-{% if paper_checks|selectattr('version')|list %}
+{% if paper_checks|selectattr('paper.version')|list %}
 <script>
 document.querySelectorAll('.js-confirm-paper').forEach((button) => {
   const message = button.nextElementSibling;
