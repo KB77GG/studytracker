@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from contextlib import suppress
 from datetime import datetime, timedelta
 
 from flask import current_app
@@ -197,6 +198,13 @@ def _acceptable(answers, paper):
     return known and all(isinstance(v, str) and len(v) <= 1024 for v in answers.values())
 
 
+def listen_through(row, section):
+    """Decode the recordings ahead of the writer slot. The result is remembered for ``act``."""
+    if section == "listening" == stage(row) and not row.listening_started_at:
+        with suppress(papers.Unavailable):  # ``act`` finds the same and answers in its turn
+            papers.load(row.exam, section, version=integrity.pinned(row, section))
+
+
 def act(row, section, action, data, device):
     now = datetime.utcnow()
     current = stage(row)
@@ -231,7 +239,9 @@ def act(row, section, action, data, device):
         return info
     version = integrity.pinned(row, section)
     try:
-        paper = papers.load(row.exam, section, media=action != "save", version=version)
+        paper = papers.load(
+            row.exam, section, media=action != "save", version=version, running=active
+        )
     except papers.Unavailable:
         # Nothing to show, but what was written counts. A listening hand-in needs the length of
         # the recording, so it waits for the deadline.

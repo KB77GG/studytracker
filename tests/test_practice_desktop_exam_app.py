@@ -3,8 +3,12 @@
 import html
 import json
 import re
+import shutil
+import subprocess
+import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from unittest.mock import patch
 
@@ -25,6 +29,7 @@ from models import (
 )
 from services import desktop_exam_guard as guard
 from services import exam_integrity as service
+from services import mock_exam_media as media
 from services import mock_exam_paper_copy as copies
 from tests import desktop_exam_fixture as fixture
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB, _DesktopCase
@@ -352,6 +357,110 @@ class Exam(_DesktopCase):
         self.assertEqual(self.post("submit", answers={"q1": "April"})["next"], "finished")
         self.assertEqual(self.reading_score(), 1)
 
+    def figure(self, where="figure"):
+        """The reading paper needs one image, in its text or in a question group."""
+        folder = Path(self.app.static_folder) / "reading_tests"
+        asset = folder / "images" / "synthetic.png"
+        asset.parent.mkdir(exist_ok=True)
+        self.addCleanup(asset.unlink, missing_ok=True)
+        asset.write_bytes(b"synthetic-only-asset")
+        passage, name = self.r["passages"][0], "reading_tests/images/synthetic.png"
+        if where == "figure":
+            passage["content"]["images"] = [dict(url=name, after_paragraph=0)]
+        else:
+            passage["groups"][0]["img_local"] = name
+        (folder / (self.r["id"] + ".json")).write_text(json.dumps(self.r))
+        return asset
+
+    def reading_waits(self, action="prepare", **body):
+        reply = self.post(action, 409, **body)
+        self.assertEqual(reply["error"], "material_unavailable")
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            self.assertEqual((row.reading_started_at, row.reading_deadline_at), (None, None))
+
+    def test_every_section_looks_for_its_resources_before_its_first_start(self):
+        """P1-4: listening fixed both papers, and an image of the second one is gone since."""
+        for where in ("figure", "group"):
+            with self.subTest(where):
+                asset = self.figure(where)
+                self.start()
+                self.finish_audio()
+                self.post("submit", answers={})
+                self.section = "reading"
+                whole = asset.read_bytes()
+                asset.unlink()
+                pledge = {"pledge": True, "sound": False}
+                self.reading_waits(**pledge)
+                asset.write_bytes(b"")
+                self.reading_waits(**pledge)
+                asset.write_bytes(whole)
+                proof = self.prepare()["proof"]
+                asset.unlink()
+                self.reading_waits("start", proof=proof)
+                asset.write_bytes(whole)
+                self.post("start", proof=proof)
+                response = self.read(self.client, self.path + "/reading/image/1", 200, self.headers)
+                response.close()
+                # From here on the clock runs, and nothing may hold back the answers.
+                asset.unlink()
+                self.post("resume")
+                self.post("submit", answers={"q1": "April"})
+                self.assertEqual(self.reading_score(), 1)
+                self.again()
+
+    def again(self):
+        self.clean_exam()
+        with self.app.app_context():
+            student = StudentProfile.query.filter_by(user_id=self.ids["both"]).one()
+            self.exam, self.sid = fixture.seed(student.id)
+        self.l, self.r = fixture.papers(Path(self.app.static_folder))
+        self.path = "/practice/desktop/exams/" + str(self.sid)
+        self.section = "listening"
+
+    def test_kept_paper_which_cannot_be_marked_does_not_start(self):
+        self.start()
+        self.finish_audio()
+        self.post("submit", answers={})
+        self.section = "reading"
+        broken = json.loads(json.dumps(self.r))
+        broken["passages"][2]["groups"][0]["questions"][0]["title"] = ""
+        broken["passages"][2]["groups"][0].update(collect="", table=None)
+        with self.app.app_context():  # as fixed before papers were inspected
+            version = copies.keep("reading", broken)
+            db.session.get(MockExamBinding, self.sid).reading_version = version
+            db.session.commit()
+        self.reading_waits(pledge=True, sound=False)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    def test_recording_which_ends_early_does_not_start_but_goes_on(self):
+        folder = Path(self.app.static_folder)
+        song = folder / "listening/synth-4.mp3"
+        self.addCleanup(song.unlink, missing_ok=True)
+        tone = ["-f", "lavfi", "-i", "sine=frequency=440:duration=12"]
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", *tone, str(song)], check=True)
+        self.l["sections"][3]["audio"] = song.name
+        (folder / "listening_tests" / (self.l["id"] + ".json")).write_text(json.dumps(self.l))
+        whole = song.read_bytes()
+        song.write_bytes(whole[: len(whole) // 2])
+        self.assertEqual(self.prepare(status=409)["error"], "material_unavailable")
+        song.write_bytes(whole)
+        started = self.start()
+        song.write_bytes(whole[: len(whole) // 2])
+        self.assertEqual(self.post("resume")["durations"], started["durations"])
+
+    def test_recordings_are_decoded_before_the_writer_slot(self):
+        """Every other student who saves an answer waits for that slot."""
+        decode, held = media._decoded.__wrapped__, []
+
+        def slow(*file):
+            held.append(db.session.connection().connection.driver_connection.in_transaction)
+            return decode(*file)
+
+        with patch.object(media, "_decoded", lru_cache(slow)):
+            self.start()
+        self.assertEqual(held, [False] * 4)
+
     def edit_reading(self, answer="different"):
         """The library file after a teacher edits it: another first question and answer."""
         question = self.r["passages"][0]["groups"][0]["questions"][0]
@@ -457,12 +566,7 @@ class Exam(_DesktopCase):
     def test_next_sitting_gets_the_edited_paper(self):
         self.reading()
         self.post("submit", answers={"q1": "April"})
-        self.clean_exam()
-        with self.app.app_context():
-            student = StudentProfile.query.filter_by(user_id=self.ids["both"]).one()
-            self.exam, self.sid = fixture.seed(student.id)
-        self.path = "/practice/desktop/exams/" + str(self.sid)
-        self.section = "listening"
+        self.again()
         self.edit_reading()
         self.assertIn("An edited question", json.dumps(self.reading()["units"]))
         self.post("submit", answers={"q1": "different"})

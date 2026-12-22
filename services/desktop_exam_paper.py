@@ -10,6 +10,7 @@ from flask import current_app
 
 from practice_tables import normalize_practice_table
 from services import mock_exam_media as media_files
+from services import mock_exam_paper_check as check
 from services import mock_exam_paper_copy as copies
 from services.exam_sprint import _asset_digest, state_directory
 from services.ielts_exam_payload import build_simulation_payload
@@ -129,10 +130,15 @@ class Paper:
     version: str
 
 
-def load(exam, section, *, media=True, version=None):
-    """The current paper, or exactly the given revision."""
+def load(exam, section, *, media=True, version=None, running=False):
+    """The current paper, or exactly the given revision.
+
+    Until the clock of the section runs, everything which it takes has to be there: each question
+    can be answered and marked, each image exists, each recording plays to its end. Once it is
+    ``running``, an image which got lost must not hold back the answers.
+    """
     try:
-        return _load(exam, section, media, version)
+        return _load(exam, section, media, version, running)
     except (
         AttributeError,
         LookupError,
@@ -146,7 +152,7 @@ def load(exam, section, *, media=True, version=None):
         raise Unavailable from exc
 
 
-def _load(exam, section, media, version):
+def _load(exam, section, media, version, running):
     ref = getattr(exam, section + "_test_id")
     raw = version and copies.read(version)
     kept = bool(raw)
@@ -163,6 +169,7 @@ def _load(exam, section, media, version):
         or raw.get("id") != ref
         or len(raw[container]) != (4 if listening else 3)
         or raw.get("subject", section) != section
+        or (not running and check.problem(section, raw, ref))
     ):
         raise Unavailable
 
@@ -170,9 +177,9 @@ def _load(exam, section, media, version):
         try:
             return _file(image)
         except Unavailable:
-            if not kept:
+            if not running:
                 raise
-            return None  # an image removed since the start must not hold back the answers
+            return None
 
     safe = build_simulation_payload(raw, section)
     clips, images, units, keys, durations = [], [], [], [], []
@@ -187,7 +194,8 @@ def _load(exam, section, media, version):
         if listening and media:
             path = _file(unit["audio"], True)
             stat = path.stat()
-            durations.append(media_files.duration(path, stat.st_size, stat.st_mtime_ns))
+            seconds = media_files.duration if running else media_files.playable
+            durations.append(seconds(path, stat.st_size, stat.st_mtime_ns))
             clips.append(path)
         elif not listening:
             content = unit["content"]

@@ -180,6 +180,8 @@ def post(sid, section, action):
     if not _valid(section, action, data):
         return access.deny("invalid_request", 400)
     try:
+        if action in {"prepare", "start"} and (row := _resolve(sid)):
+            exam.listen_through(row, section)
         row = _resolve(sid, True)
         if not row:
             db.session.rollback()
@@ -227,7 +229,7 @@ def asset(sid, section, kind, number):
     ):
         return access.deny()
     try:
-        paper = papers.load(row.exam, section, version=guard.pinned(row, section))
+        paper = papers.load(row.exam, section, version=guard.pinned(row, section), running=True)
         i = int(number) - 1
         if kind == "audio":
             if section != "listening" or i >= len(paper.clips):
