@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from datetime import datetime, timedelta
 
 from flask import current_app
@@ -11,11 +12,15 @@ from sqlalchemy import select
 from models import MockExam, MockExamSession, db
 from services import desktop_exam_guard as integrity
 from services import desktop_exam_paper as papers
+from services import mock_exam_library as library
 from services import mock_exam_paper_copy as copies
 from services import mock_exam_review as review
 from services import mock_exam_review_workflow as workflow
 from services import mock_exam_runtime as runtime
 from services.exam_integrity_rules import timestamp
+
+LISTENING_END = ("submit", "listening")
+ANSWER_KEY = re.compile(r"[\w.,-]{1,256}")
 
 
 def stage(row):
@@ -100,6 +105,13 @@ def receipt(row):
     return result
 
 
+def _set(row, section, paper):
+    """What starting this section fixes: listening takes the reading paper along."""
+    if section == "listening":
+        return {section: paper.raw, "reading": papers.load(row.exam, "reading").raw}
+    return {section: paper.raw}
+
+
 def _proof(row, section, guard, paper):
     snapshot = [
         row.id,
@@ -108,15 +120,13 @@ def _proof(row, section, guard, paper):
         guard.page,
         guard.state.device_hash,
         timestamp(guard.state.acked_at),
-        paper.version,
+        copies.set_version(_set(row, section, paper)),
         paper.durations,
     ]
     return hashlib.sha256(json.dumps(snapshot).encode()).hexdigest()
 
 
 def _prepare(row, section, guard, paper):
-    if section == "listening":
-        papers.load(row.exam, "reading")
     return {
         "proof": URLSafeTimedSerializer(current_app.secret_key, salt="desktop-exam").dumps(
             _proof(row, section, guard, paper)
@@ -133,10 +143,8 @@ def _start(row, section, guard, paper, proof):
         return False
     if value != _proof(row, section, guard, paper):
         return False
-    bound = {section: paper.raw}
-    if section == "listening":
-        bound["reading"] = papers.load(row.exam, "reading").raw
-    copies.fix(row, bound)
+    if section not in copies.versions(row):
+        copies.bind(row, _set(row, section, paper), guard.now)
     if section == "listening":
         seconds = runtime.listening_runtime_seconds(
             row.exam.listening_minutes, sum(paper.durations)
@@ -155,15 +163,21 @@ def _start(row, section, guard, paper, proof):
 
 
 def _finish(row, section, paper, now, answers=None):
+    """``paper`` is the proven raw paper. Without one the answers are kept for a teacher."""
     if runtime.deadline_expired(row, section, now):
-        runtime.finalize_expired_section(row, row.exam, section, paper.raw, now)
+        runtime.finalize_expired_section(row, row.exam, section, paper, now)
     else:
-        grade = runtime.grade_objective_section(paper.raw, answers, section)
+        grade = runtime.grade_objective_section(paper, answers, section) if paper else {}
         elapsed = (now - getattr(row, section + "_started_at")).total_seconds()
         runtime.persist_section_grade(row, section, grade, answers, int(elapsed), False, now=now)
     if row.status == "submitted":
         workflow.ensure_review_draft(row)
     return {"next": stage(row), "auto": getattr(row, section + "_auto_submitted")}
+
+
+def _acceptable(answers, paper):
+    known = answers.keys() <= paper.keys if paper else all(ANSWER_KEY.fullmatch(k) for k in answers)
+    return known and all(isinstance(v, str) and len(v) <= 1024 for v in answers.values())
 
 
 def act(row, section, action, data, device):
@@ -183,9 +197,7 @@ def act(row, section, action, data, device):
         if policy["mode"] == "enforce":
             guard = integrity.Guard(row, section, data["page"], device, policy, now)
             guard.at_deadline(action, data)
-        version = integrity.pinned(row, section)
-        paper = papers.load(row.exam, section, media=False, version=version)
-        return _finish(row, section, paper, now)
+        return _finish(row, section, copies.marking(row, section, library.load), now)
     if action == "expire":
         return dict(clock(row, section, now), error="not_expired")
     if not active and action not in {"prepare", "start"}:
@@ -201,7 +213,14 @@ def act(row, section, action, data, device):
     if action == "event":
         return info
     version = integrity.pinned(row, section)
-    paper = papers.load(row.exam, section, media=action != "save", version=version)
+    try:
+        paper = papers.load(row.exam, section, media=action != "save", version=version)
+    except papers.Unavailable:
+        # Nothing to show, but what was written counts. A listening hand-in needs the length of
+        # the recording, so it waits for the deadline.
+        if not active or action not in {"save", "submit"} or (action, section) == LISTENING_END:
+            raise
+        paper = None
     if (
         section == "listening"
         and action in {"submit", "complete"}
@@ -225,14 +244,12 @@ def act(row, section, action, data, device):
             answers=runtime.parse_draft(row, section),
         )
     answers = data["answers"]
-    if not answers.keys() <= paper.keys or not all(
-        isinstance(v, str) and len(v) <= 1024 for v in answers.values()
-    ):
+    if not _acceptable(answers, paper):
         return dict(info, error="invalid_answers")
     try:
         saved = runtime.save_draft(row, section, answers, now)
     except ValueError:
         return dict(info, error="invalid_answers")
     if not saved or action == "submit":
-        return _finish(row, section, paper, now, answers)
+        return _finish(row, section, paper.raw if paper and version else None, now, answers)
     return dict(info, saved=timestamp(now))

@@ -196,7 +196,7 @@ def _load(exam, section, media, version):
             Path(current_app.static_folder) / "reading_jijing"
         ):
             raise Unavailable
-        raw = current_app.extensions["practice_loaders"][section](ref)[0]
+        raw = copies.freeze(section, current_app.extensions["practice_loaders"][section](ref)[0])
     listening = section == "listening"
     container = "sections" if listening else "passages"
     if (

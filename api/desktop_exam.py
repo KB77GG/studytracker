@@ -21,6 +21,7 @@ from services import (
 from services import (
     practice_access as access,
 )
+from services.mock_exam_sitting import begin_write
 
 BASE = "/exams/<sid>"
 PATH = BASE + "/<section>"
@@ -56,12 +57,8 @@ def _resolve(sid, write=False):
     ):
         return None
     if write:
-        # SQLite in this project uses legacy transactions. Get the writer slot
-        # before reading either exam or integrity state, even across processes.
-        conn = db.session.connection()
-        if conn.dialect.name == "sqlite":
-            conn.exec_driver_sql("BEGIN IMMEDIATE")
-        db.session.expire_all()
+        # Before reading either exam or integrity state, even across processes.
+        begin_write()
         if hasattr(request, "paper_profile"):
             del request.paper_profile
         if practice_channel.denial():

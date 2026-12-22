@@ -102,7 +102,8 @@
     const sections = ['listening','reading'];
     const summary = sections.map((k,i)=>{
       const s=scores[k];
-      return `<button type="button" data-check="${k}"><span><b>${i?'阅读':'听力'}</b>　${esc(s.correct)} / ${esc(s.total)}　·　${s.auto?'到时收卷':'手动交卷'}</span>
+      const score = s.total==null ? '待老师核对' : `${esc(s.correct)} / ${esc(s.total)}`;
+      return `<button type="button" data-check="${k}"><span><b>${i?'阅读':'听力'}</b>　${score}　·　${s.auto?'到时收卷':'手动交卷'}</span>
         <strong>${esc(band(s.band))}</strong><small>核对答案 ↓</small></button>`;
     }).join('');
     return `<small>IELTS　/　听读模考</small><h1>已交卷 · 两科综合 ${esc(band(scores.overall))}</h1><div class="scores">${summary}</div>` +

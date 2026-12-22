@@ -9,12 +9,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sqlalchemy import event
+from sqlalchemy.exc import OperationalError
 
 from models import (
     ExamIntegrityEvent,
     ExamIntegrityPolicy,
     ExamIntegrityState,
     MockExam,
+    MockExamBinding,
+    MockExamPaperCopy,
     MockExamReview,
     MockExamSession,
     StudentProfile,
@@ -53,6 +56,7 @@ class Exam(_DesktopCase):
             for model in (ExamIntegrityEvent, ExamIntegrityState, ExamIntegrityPolicy):
                 model.query.filter_by(exam_ref=str(self.exam)).delete()
             MockExamReview.query.filter_by(session_id=self.sid).delete()
+            MockExamBinding.query.filter_by(session_id=self.sid).delete()
             MockExamSession.query.filter_by(id=self.sid).delete()
             MockExam.query.filter_by(id=self.exam).delete()
             db.session.commit()
@@ -304,8 +308,6 @@ class Exam(_DesktopCase):
         self.assertIn(b"April", self.read(self.client, self.path, 200, self.headers).data)
 
     def test_disable_missing_tables_and_temporary_failure(self):
-        from sqlalchemy.exc import OperationalError
-
         with patch.dict("os.environ", EXAM_INTEGRITY_DISABLED="1"):
             self.assertEqual(self.prepare(status=409)["error"], "off")
         with patch(
@@ -425,9 +427,14 @@ class Exam(_DesktopCase):
         self.assertEqual(response.status_code, status, response.data[:300])
         return response.get_data(as_text=True)
 
+    def start_in_browser(self):
+        page = self.web("listening")
+        context = json.loads(re.search(r"const examContext = (.+);", page)[1])
+        response = self.client.post(context["start_url"], json={})
+        self.assertEqual(response.status_code, 200, response.data)
+
     def test_sitting_begun_in_the_browser_keeps_its_paper_on_the_desktop(self):
-        self.web("listening")
-        self.web("start-listening")
+        self.start_in_browser()
         self.edit_reading()
         self.web("submit-listening", answers={"q11": "Monday"})
         self.section = "reading"
@@ -464,21 +471,42 @@ class Exam(_DesktopCase):
     def test_lost_copy_never_falls_back_to_an_edited_paper(self):
         self.reading()
         self.post("save", answers={"q1": "April"})
+        for damage in (lambda kept: setattr(kept, "content", "{}"), db.session.delete):
+            with self.app.app_context():
+                row = db.session.get(MockExamSession, self.sid)
+                damage(db.session.get(MockExamPaperCopy, guard.pinned(row, "reading")))
+                db.session.commit()
+            self.post("save", answers={"q1": "April"})  # same revision in the library
+        self.edit_reading()
+        self.post("resume", 409)  # nothing to show
+        self.post("save", answers={"q1": "April"})
+        self.assertEqual(self.post("submit", answers={"q1": "April"})["next"], "finished")
+        self.assertIsNone(self.reading_score())  # kept, and left to a teacher
         with self.app.app_context():
             row = db.session.get(MockExamSession, self.sid)
-            copy = copies._copy(guard.pinned(row, "reading"))
-        copy.unlink()
-        self.post("save", answers={"q1": "April"})  # same revision in the library
-        self.edit_reading()
-        self.post("save", 409, answers={})
-        self.post("submit", 409, answers={})
-        copy.write_text("{}")
-        self.post("resume", 409)
-        copy.unlink()
+            self.assertEqual(json.loads(row.reading_answers_json), {"q1": "April"})
+        page = self.read(self.client, self.path, 200, self.headers)
+        self.assertIsNone(
+            json.loads(html.unescape(page.text.split("data-exam='")[1].split("'")[0]))["receipt"][
+                "reading"
+            ]["total"]
+        )
+
+    def test_both_channels_use_the_one_record_of_the_sitting(self):
+        """Without the record neither channel knows the paper: no older trace may decide."""
+        self.reading()
+        with self.app.app_context():
+            db.session.delete(db.session.get(MockExamBinding, self.sid))
+            db.session.commit()
+            row = db.session.get(MockExamSession, self.sid)
+            self.assertIsNone(guard.pinned(row, "reading"))
+        self.post("submit", answers={"q1": "April"})
+        self.assertIsNone(self.reading_score())
 
     def test_exam_does_not_start_without_a_kept_paper(self):
         proof = self.prepare()["proof"]
-        with patch.object(copies, "_write", side_effect=OSError):
+        error = OperationalError("disk I/O error", {}, Exception("disk I/O error"))
+        with patch.object(copies, "bind", side_effect=error):
             self.assertEqual(self.post("start", 503, proof=proof)["error"], "integrity_unavailable")
         with self.app.app_context():
             self.assertIsNone(db.session.get(MockExamSession, self.sid).listening_started_at)

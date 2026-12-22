@@ -243,8 +243,8 @@ class Guard:
         return None
 
     def pin(self, version):
-        # No answer or device content. A stable paper digest guards against
-        # grading a different revision on refresh or deadline collection.
+        # For the record only, without answers or device content. The papers themselves are
+        # fixed in the sitting's own record, which the web exam uses as well.
         db.session.add(
             ExamIntegrityEvent(
                 state_id=self.state.id,
@@ -259,16 +259,5 @@ class Guard:
 
 
 def pinned(row, section):
-    """The paper revision this sitting is bound to, in either channel."""
-    state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
-    started = state and db.session.scalar(
-        select(ExamIntegrityEvent.question_ref)
-        .filter_by(state_id=state.id, section=section, type="desktop_start")
-        .limit(1)
-    )
-    if started:
-        return started
-    # Reading before it starts, or a sitting which began in the browser. Before listening
-    # begins there is only what a page last displayed: the newest paper counts then.
-    begun = row.listening_started_at or row.listening_submitted_at
-    return copies.versions(row).get(section) if begun else None
+    """The one paper revision of this sitting, whichever channel it started in."""
+    return copies.versions(row).get(section)
