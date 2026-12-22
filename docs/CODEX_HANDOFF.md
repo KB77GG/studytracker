@@ -1,5 +1,12 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-22 — Sage Path 跨机交接，D1.11 供复盘，D1.12 待 Claude 实施
+
+- [请从这里开始](reviews/student-practice-w6-20261218/d1-12/README.md) · [复盘计划、D1.12 开发范围及验收表](reviews/student-practice-w6-20261218/d1-12/CLAUDE_REVIEW_AND_D1_12.md) · [逐阶段清单](reviews/student-practice-w6-20261218/d1-12/stages.json)。使用 `codex/sage-path-claude-review-20261222` 的独立检出，根目录以 `git rev-parse --show-toplevel` 获取。继承已推送基线 a7c7c85c，11 个本机阶段快照的最后产品提交是 93d57d1cff00。后续交接提交只增补文档、历史证据和合成复测工具。无需其他工作树。以下原开发记录按各自日期阅读。
+- 新交接树从干净基线创建。11 个源工作树均是 a7c7c85c 上的本机改动。按阶段合计 283 项变更，最终 159 份产品、测试与渠道说明逐文件 SHA-256 一致。阶段资料已去除原机路径，含 170 张合成截图和 3 个本地对照页面。原机 PWA-2H 旧树已缺失，其单独环境和五份界面素材未带入。旧版测试驱动与旧文件索引仅供追溯。
+- 在干净检出执行 `R=docs/reviews/student-practice-w6-20261218/d1-12`、`python3 -IB "$R/verify.py" --history`、`bash "$R/portable/run.sh" units`、`for m in reading listening exam; do bash "$R/portable/smoke.sh" "$m"; done`、`bash "$R/portable/node.sh"`、`node --test "$R/../d1-11/states.test.cjs"`。参数与环境见[测试说明](reviews/student-practice-w6-20261218/d1-12/portable/USAGE.md)。交接验证得到 HISTORY_OK 11 283、D111_BASELINE_OK 159，Python 280 通过、5 跳过，另排除需真实写作库的 1 项。三场启动检查均 200，Node 210 项及状态 13 项通过，事件序列 3912 组。未运行依赖真题的配对数据测试。新验证不覆盖完整学生作答、实体前台、休眠、锁屏、Windows、iPad 或完整模考。
+- 先独立审阅并留存 D1.11 修改前报告，再按 T01–T11 实现及验证 D1.12。没有交付 D1.12 功能。用户仅授权本次交接分支提交推送，不包括合并主线、部署、生产数据、外部系统变更、打包、签名或小程序上传、提审、发布。
+
 ## 2026-12-19 — PWA-1.2 验收工具补修（Claude 云端会话，已授权提交推送 `891526e8`，提交后正式复跑通过，待 Codex Mac 验收）
 
 - **基线**：Codex 交接分支 `codex/pwa-1-2-handoff-20261219@00ab4dea`（完整 SHA 已核对；父 `eb746972`，其父 `17f419af`）。新建分支 `claude/pwa-1-2-fixes`，2026-12-20 经负责人授权提交：修复提交 `891526e81596c51ca96dbfffed89a1d3d8e272dc`（工具、正式回归与报告），其后一个纯文档提交（本文件与 WORKLOG），已推送到 `claude/pwa-1-2-fixes`。没有合并 main，没有部署。先读 [PWA-1.2 报告](reviews/student-practice-pwa1-20261219/PWA_1_2_REPORT.md)。

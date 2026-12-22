@@ -1,0 +1,1113 @@
+{
+  "phase": "D1.8",
+  "formalFullRunIncluded": false,
+  "initialLargeWavWithOriginalStrictAssertion": {
+    "exit": 1,
+    "errorCallbacks": [
+      {
+        "route": "media",
+        "part": 1,
+        "method": "GET",
+        "resource": "media",
+        "sent": 2004,
+        "plannedSend": false,
+        "response": 2011,
+        "status": 206,
+        "at": 2013,
+        "planned": false,
+        "error": "ERR_FAILED",
+        "playback": {
+          "part": 0,
+          "position": 2,
+          "ms": 1660,
+          "ended": null,
+          "mediaError": 0
+        }
+      },
+      {
+        "route": "media",
+        "part": 2,
+        "method": "GET",
+        "resource": "media",
+        "sent": 12039,
+        "plannedSend": false,
+        "response": 12051,
+        "status": 206,
+        "at": 12054,
+        "planned": false,
+        "error": "ERR_FAILED",
+        "playback": {
+          "part": 1,
+          "position": 0,
+          "ms": 11703,
+          "ended": 11678,
+          "mediaError": 0
+        }
+      },
+      {
+        "route": "media",
+        "part": 3,
+        "method": "GET",
+        "resource": "media",
+        "sent": 22138,
+        "plannedSend": false,
+        "response": 22155,
+        "status": 206,
+        "at": 22158,
+        "planned": false,
+        "error": "ERR_FAILED",
+        "playback": {
+          "part": 2,
+          "position": 0,
+          "ms": 21806,
+          "ended": 21777,
+          "mediaError": 0
+        }
+      },
+      {
+        "route": "media",
+        "part": 4,
+        "method": "GET",
+        "resource": "media",
+        "sent": 32242,
+        "plannedSend": false,
+        "response": 32256,
+        "status": 206,
+        "at": 32259,
+        "planned": false,
+        "error": "ERR_FAILED",
+        "playback": {
+          "part": 3,
+          "position": 0,
+          "ms": 31907,
+          "ended": 31882,
+          "mediaError": 0
+        }
+      },
+      {
+        "route": "reading-event",
+        "method": "POST",
+        "resource": "xhr",
+        "sent": 69858,
+        "plannedSend": true,
+        "at": 69858,
+        "status": null,
+        "planned": true,
+        "error": "ERR_CONNECTION_REFUSED",
+        "playback": null
+      },
+      {
+        "route": "reading-event",
+        "method": "POST",
+        "resource": "xhr",
+        "sent": 71671,
+        "plannedSend": true,
+        "at": 71672,
+        "status": null,
+        "planned": true,
+        "error": "ERR_CONNECTION_REFUSED",
+        "playback": null
+      },
+      {
+        "route": "reading-event",
+        "method": "POST",
+        "resource": "xhr",
+        "sent": 73063,
+        "plannedSend": true,
+        "at": 73063,
+        "status": null,
+        "planned": true,
+        "error": "ERR_CONNECTION_REFUSED",
+        "playback": null
+      }
+    ],
+    "tracks": [
+      {
+        "part": 1,
+        "first": 2,
+        "last": 10000,
+        "started": 1661,
+        "duration": 10,
+        "updates": 38,
+        "rateChanges": 0,
+        "midpoint": 5022,
+        "ended": 11678
+      },
+      {
+        "part": 2,
+        "first": 0,
+        "last": 10000,
+        "started": 11703,
+        "duration": 10,
+        "updates": 38,
+        "rateChanges": 0,
+        "midpoint": 5253,
+        "ended": 21777
+      },
+      {
+        "part": 3,
+        "first": 0,
+        "last": 10000,
+        "started": 21807,
+        "duration": 10,
+        "updates": 38,
+        "rateChanges": 0,
+        "midpoint": 5259,
+        "ended": 31882
+      },
+      {
+        "part": 4,
+        "first": 0,
+        "last": 10000,
+        "started": 31907,
+        "duration": 10,
+        "updates": 38,
+        "rateChanges": 0,
+        "midpoint": 5009,
+        "ended": 41961
+      }
+    ],
+    "mediaErrors": [],
+    "receipt": true
+  },
+  "runs": [
+    {
+      "exit": 0,
+      "cleanExit": true,
+      "report": {
+        "mode": "bulk",
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.8 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 5,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": [
+          "enforce",
+          3,
+          60
+        ],
+        "trackSeconds": 10,
+        "listeningLimit": 60,
+        "readingLimit": 60,
+        "serviceLimit": 420,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "a525a2f12b327a1935cd033c1b5607acb046a8b1a6d18c132a0feb9ac4f6e192",
+          "desktop/test/exam-visibility.test.cjs": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+        },
+        "productFiles": 465,
+        "worktreeDigest": "acf65cd5faaaa64af0131fc1f68180d582a3a279545e525dc4419d1cde87beaa",
+        "disjointDesktopAndPwaStudents": true,
+        "controlledClose": true,
+        "beforeReconnect": {
+          "leaves": 2,
+          "closedIntervals": 3,
+          "locks": 0
+        },
+        "afterReconnect": {
+          "leaves": 3,
+          "closedIntervals": 4,
+          "locks": 1
+        },
+        "firstLock": {
+          "leaves": 3,
+          "seconds": 8.109,
+          "reason": "count"
+        },
+        "wallSeconds": 128.09,
+        "client": {
+          "native": false,
+          "focus": 0,
+          "windows": 1,
+          "signals": [
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show"
+          ],
+          "ranges": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "acceptedEvents": {
+            "listening": 23,
+            "reading": 31
+          },
+          "offlineFailures": 3,
+          "saves": 3,
+          "manualRequests": 0,
+          "lockedWritesDenied": 3,
+          "errors": [],
+          "network": [
+            {
+              "route": "listening-start",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 1974,
+              "plannedSend": false,
+              "response": 1988,
+              "status": 200,
+              "at": 1988,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "media",
+              "part": 1,
+              "method": "GET",
+              "resource": "media",
+              "sent": 1999,
+              "plannedSend": false,
+              "response": 2005,
+              "status": 206,
+              "at": 2008,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 1,
+                "part": 0,
+                "position": 2,
+                "ms": 1660,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 1,
+              "method": "GET",
+              "resource": "media",
+              "sent": 2017,
+              "plannedSend": false,
+              "response": 2022,
+              "status": 206,
+              "at": 2027,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 1,
+                "part": 1,
+                "position": 11,
+                "ms": 1679,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 2,
+              "method": "GET",
+              "resource": "media",
+              "sent": 12033,
+              "plannedSend": false,
+              "response": 12039,
+              "status": 206,
+              "at": 12043,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 2,
+                "part": 1,
+                "position": 0,
+                "ms": 11695,
+                "ended": 11677,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 2,
+              "method": "GET",
+              "resource": "media",
+              "sent": 12046,
+              "plannedSend": false,
+              "response": 12054,
+              "status": 206,
+              "at": 12057,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 2,
+                "part": 2,
+                "position": 13,
+                "ms": 11709,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 3,
+              "method": "GET",
+              "resource": "media",
+              "sent": 22115,
+              "plannedSend": false,
+              "response": 22129,
+              "status": 206,
+              "at": 22131,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 3,
+                "part": 2,
+                "position": 0,
+                "ms": 21783,
+                "ended": 21757,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 3,
+              "method": "GET",
+              "resource": "media",
+              "sent": 22133,
+              "plannedSend": false,
+              "response": 22141,
+              "status": 206,
+              "at": 22144,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 3,
+                "part": 3,
+                "position": 13,
+                "ms": 21796,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 4,
+              "method": "GET",
+              "resource": "media",
+              "sent": 32193,
+              "plannedSend": false,
+              "response": 32210,
+              "status": 206,
+              "at": 32214,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 4,
+                "part": 3,
+                "position": 0,
+                "ms": 31866,
+                "ended": 31838,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 4,
+              "method": "GET",
+              "resource": "media",
+              "sent": 32216,
+              "plannedSend": false,
+              "response": 32226,
+              "status": 206,
+              "at": 32229,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 4,
+                "part": 4,
+                "position": 15,
+                "ms": 31881,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "listening-complete",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 42271,
+              "plannedSend": false,
+              "response": 42287,
+              "status": 200,
+              "at": 42287,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "listening-expire",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 64620,
+              "plannedSend": false,
+              "response": 64640,
+              "status": 200,
+              "at": 64640,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-start",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 65085,
+              "plannedSend": false,
+              "response": 65101,
+              "status": 200,
+              "at": 65101,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 69862,
+              "plannedSend": true,
+              "at": 69963,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_RESET",
+              "playback": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 71416,
+              "plannedSend": true,
+              "at": 71417,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 73067,
+              "plannedSend": true,
+              "at": 73068,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 74627,
+              "plannedSend": false,
+              "response": 74631,
+              "status": 409,
+              "at": 74631,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-resume",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 76873,
+              "plannedSend": false,
+              "response": 76879,
+              "status": 409,
+              "at": 76879,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 76957,
+              "plannedSend": false,
+              "response": 76963,
+              "status": 409,
+              "at": 76963,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 82767,
+              "plannedSend": false,
+              "response": 82776,
+              "status": 409,
+              "at": 82776,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-expire",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 127378,
+              "plannedSend": false,
+              "response": 127402,
+              "status": 200,
+              "at": 127402,
+              "planned": false,
+              "error": null
+            }
+          ],
+          "warningProgress": 2.54,
+          "tracks": [
+            {
+              "part": 1,
+              "first": 2,
+              "last": 10000,
+              "started": 1661,
+              "duration": 10,
+              "updates": 38,
+              "rateChanges": 0,
+              "midpoint": 5024,
+              "ended": 11677
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 10000,
+              "started": 11696,
+              "duration": 10,
+              "updates": 38,
+              "rateChanges": 0,
+              "midpoint": 5259,
+              "ended": 21757
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 10000,
+              "started": 21784,
+              "duration": 10,
+              "updates": 38,
+              "rateChanges": 0,
+              "midpoint": 5008,
+              "ended": 31838
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 10000,
+              "started": 31866,
+              "duration": 10,
+              "updates": 38,
+              "rateChanges": 0,
+              "midpoint": 5007,
+              "ended": 41916
+            }
+          ],
+          "mediaErrors": [],
+          "checkClock": "00:20",
+          "offlineClockDrop": 5,
+          "reloadingLock": false,
+          "testingLock": false,
+          "lockedClockDrop": 2,
+          "receipt": true,
+          "handovers": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        "events": {
+          "ack": 2,
+          "blur": 5,
+          "desktop_start": 2,
+          "hello": 6,
+          "hidden": 5,
+          "leave": 4,
+          "locked": 2,
+          "unlock": 1,
+          "visible": 5
+        },
+        "leavesSeconds": [
+          2.454,
+          2.453,
+          3.202,
+          2.507
+        ],
+        "reviews": 1,
+        "listening": {
+          "limit": 60,
+          "delay": 2.648,
+          "duration": 62,
+          "correct": 30,
+          "total": 40,
+          "band": 7,
+          "auto": true
+        },
+        "reading": {
+          "limit": 60,
+          "delay": 2.295,
+          "duration": 62,
+          "correct": 35,
+          "total": 40,
+          "band": 8,
+          "auto": true
+        },
+        "heartbeatLowerBound": {
+          "listening": 19,
+          "reading": 18
+        },
+        "lastSeenBeforeReceipt": 3.25
+      }
+    },
+    {
+      "exit": 0,
+      "cleanExit": true,
+      "report": {
+        "mode": "short",
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.8 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 5,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": [
+          "enforce",
+          3,
+          60
+        ],
+        "trackSeconds": 5,
+        "listeningLimit": 60,
+        "readingLimit": 60,
+        "serviceLimit": 420,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "a525a2f12b327a1935cd033c1b5607acb046a8b1a6d18c132a0feb9ac4f6e192",
+          "desktop/test/exam-visibility.test.cjs": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+        },
+        "productFiles": 465,
+        "worktreeDigest": "acf65cd5faaaa64af0131fc1f68180d582a3a279545e525dc4419d1cde87beaa",
+        "disjointDesktopAndPwaStudents": true,
+        "beforeReconnect": {
+          "leaves": 2,
+          "closedIntervals": 3,
+          "locks": 0
+        },
+        "afterReconnect": {
+          "leaves": 3,
+          "closedIntervals": 4,
+          "locks": 1
+        },
+        "firstLock": {
+          "leaves": 3,
+          "seconds": 8.11,
+          "reason": "count"
+        },
+        "wallSeconds": 125.738,
+        "client": {
+          "native": false,
+          "focus": 0,
+          "windows": 1,
+          "signals": [
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show"
+          ],
+          "ranges": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "acceptedEvents": {
+            "listening": 22,
+            "reading": 31
+          },
+          "offlineFailures": 3,
+          "saves": 2,
+          "manualRequests": 0,
+          "lockedWritesDenied": 3,
+          "errors": [],
+          "network": [
+            {
+              "route": "listening-start",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 1972,
+              "plannedSend": false,
+              "response": 1990,
+              "status": 200,
+              "at": 1990,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "media",
+              "part": 1,
+              "method": "GET",
+              "resource": "media",
+              "sent": 2002,
+              "plannedSend": false,
+              "response": 2009,
+              "status": 206,
+              "at": 2009,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 1,
+                "part": 0,
+                "position": 0,
+                "ms": 1661,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 2,
+              "method": "GET",
+              "resource": "media",
+              "sent": 7038,
+              "plannedSend": false,
+              "response": 7051,
+              "status": 206,
+              "at": 7052,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 2,
+                "part": 1,
+                "position": 0,
+                "ms": 6704,
+                "ended": 6687,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 3,
+              "method": "GET",
+              "resource": "media",
+              "sent": 12126,
+              "plannedSend": false,
+              "response": 12139,
+              "status": 206,
+              "at": 12139,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 3,
+                "part": 2,
+                "position": 0,
+                "ms": 11792,
+                "ended": 11775,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 4,
+              "method": "GET",
+              "resource": "media",
+              "sent": 17216,
+              "plannedSend": false,
+              "response": 17228,
+              "status": 206,
+              "at": 17228,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 4,
+                "part": 3,
+                "position": 0,
+                "ms": 16881,
+                "ended": 16864,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "listening-complete",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 22304,
+              "plannedSend": false,
+              "response": 22318,
+              "status": 200,
+              "at": 22319,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "listening-expire",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 62122,
+              "plannedSend": false,
+              "response": 62141,
+              "status": 200,
+              "at": 62141,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-start",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 62612,
+              "plannedSend": false,
+              "response": 62627,
+              "status": 200,
+              "at": 62627,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 67460,
+              "plannedSend": true,
+              "at": 67460,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 68668,
+              "plannedSend": true,
+              "at": 68669,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 70665,
+              "plannedSend": true,
+              "at": 70666,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 72061,
+              "plannedSend": false,
+              "response": 72063,
+              "status": 409,
+              "at": 72063,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-resume",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 74307,
+              "plannedSend": false,
+              "response": 74312,
+              "status": 409,
+              "at": 74312,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 74390,
+              "plannedSend": false,
+              "response": 74396,
+              "status": 409,
+              "at": 74396,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 80440,
+              "plannedSend": false,
+              "response": 80451,
+              "status": 409,
+              "at": 80452,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-expire",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 125311,
+              "plannedSend": false,
+              "response": 125334,
+              "status": 200,
+              "at": 125334,
+              "planned": false,
+              "error": null
+            }
+          ],
+          "warningProgress": 2.54,
+          "tracks": [
+            {
+              "part": 1,
+              "first": 2,
+              "last": 5000,
+              "started": 1663,
+              "duration": 5,
+              "updates": 19,
+              "rateChanges": 0,
+              "midpoint": 2649,
+              "ended": 6687
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 5000,
+              "started": 6707,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2604,
+              "ended": 11775
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 5000,
+              "started": 11794,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2610,
+              "ended": 16864
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 5000,
+              "started": 16884,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2597,
+              "ended": 21954
+            }
+          ],
+          "mediaErrors": [],
+          "checkClock": "00:40",
+          "offlineClockDrop": 5,
+          "reloadingLock": false,
+          "testingLock": false,
+          "lockedClockDrop": 2,
+          "receipt": true,
+          "handovers": []
+        },
+        "events": {
+          "ack": 2,
+          "blur": 5,
+          "desktop_start": 2,
+          "hello": 6,
+          "hidden": 5,
+          "leave": 4,
+          "locked": 2,
+          "unlock": 1,
+          "visible": 5
+        },
+        "leavesSeconds": [
+          2.456,
+          2.454,
+          3.201,
+          2.507
+        ],
+        "reviews": 1,
+        "listening": {
+          "limit": 60,
+          "delay": 0.152,
+          "duration": 60,
+          "correct": 30,
+          "total": 40,
+          "band": 7,
+          "auto": true
+        },
+        "reading": {
+          "limit": 60,
+          "delay": 2.699,
+          "duration": 62,
+          "correct": 35,
+          "total": 40,
+          "band": 8,
+          "auto": true
+        },
+        "heartbeatLowerBound": {
+          "listening": 18,
+          "reading": 18
+        },
+        "lastSeenBeforeReceipt": 3.25
+      }
+    }
+  ]
+}

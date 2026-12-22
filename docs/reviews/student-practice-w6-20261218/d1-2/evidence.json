@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-21",
+  "workspace": "/ORIGINAL_TREE/d1-2",
+  "branch": "codex/sage-d12-entry-20261221",
+  "runtime": {
+    "platform": "darwin",
+    "node": "25.6.1",
+    "python": "3.13.3",
+    "packageLockSha256": "567f603bcfb6d50349b168cd351510c128f9d36c59e08cad393408290a629801"
+  },
+  "capabilities": [
+    "entry",
+    "eligibility"
+  ],
+  "privateRunner": {
+    "tests": 157,
+    "passed": 152,
+    "failures": 0,
+    "errors": 0,
+    "deferred": {
+      "pause": 1,
+      "min_version": 1,
+      "qr": 2,
+      "dual_list": 1
+    },
+    "oldDesktopSpecsPassed": 4,
+    "desktopReadOnly": {
+      "fullReadCycles": 2,
+      "writeStatements": 0,
+      "issuedCredentials": 0,
+      "newReviewDrafts": 0,
+      "ordinaryWebIssuesBothLinks": true,
+      "ordinaryWebCreatesOneDraft": true
+    },
+    "phoneAuthWithoutCredentials": {
+      "scan": 401,
+      "confirm": 401,
+      "cancel": 401
+    },
+    "desktopCreate": 404,
+    "networkCalls": 0,
+    "cleanup": true
+  },
+  "rollout": {
+    "profiles": 4,
+    "states": 13,
+    "simulatedMiniReads": 208,
+    "networkCalls": 0,
+    "cleanup": true
+  },
+  "node": {
+    "webPassed": 73,
+    "desktopPassed": 7,
+    "failed": 0,
+    "skipped": 0
+  },
+  "electronMatchingConsecutiveRuns": 2,
+  "outerTempRemoved": true,
+  "electronAcceptance": {
+    "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+    "cleanup": {
+      "lab": {
+        "snapshot": "D1.2 worktree@a7c7c85c",
+        "temp_root_removed": true,
+        "ports_closed": true,
+        "leftover_processes": [],
+        "repo_state_changed": [],
+        "non_loopback_attempts": 0,
+        "wechat_mock_calls": 0,
+        "wechat_token_requests": 0,
+        "children": 4,
+        "children_with_missing_report": 0,
+        "ok": true
+      }
+    },
+    "architecture": "arm64",
+    "electron": "45.8.2",
+    "productFiles": 444,
+    "worktreeDigest": "d899ecd3a0c6abd377c1d594f4f886db6a0d4e61aa6d64443ccf51d7b99195b2",
+    "temporaryUiAssets": 5,
+    "disjointDesktopAndPwaStudents": true,
+    "startupRejected": [
+      "missing-approval",
+      "non-loopback",
+      "unrelated-launcher"
+    ],
+    "journey": [
+      "native-lock",
+      "real-login-hidden-sandbox",
+      "popup-denied",
+      "navigation-denied",
+      "requests-denied",
+      "permission-denied",
+      "download-canceled",
+      "synthetic-login-desk-v2-own-task-and-identity",
+      "aligned-header-read-only-home",
+      "marker-overwrite-five-reads-no-store",
+      "native-second-instance",
+      "mac-close-activate-session",
+      "native-reopen-with-no-window",
+      "logout-and-reopen-anonymous",
+      "marker-only-approved-source",
+      "no-focus-or-http-errors"
+    ],
+    "refused": [
+      "native-lock",
+      "pwa-only-student-refused-no-data",
+      "closed-page-logout",
+      "marker-only-approved-source",
+      "no-focus-or-http-errors"
+    ],
+    "redirect": [
+      "native-lock",
+      "redirect-denied",
+      "marker-only-approved-source",
+      "no-focus-or-http-errors"
+    ],
+    "coldOffline": [
+      "native-lock",
+      "server-offline",
+      "manual-retry-login",
+      "marker-only-approved-source",
+      "no-focus-or-http-errors"
+    ],
+    "relaunch": [
+      "native-lock",
+      "cold-restart-empty-partition",
+      "server-offline",
+      "manual-retry-login",
+      "marker-only-approved-source",
+      "no-focus-or-http-errors"
+    ],
+    "submissions": 0,
+    "mockSessions": 0,
+    "qrRows": 0,
+    "otherPortConnections": 0,
+    "downloadFiles": 0
+  },
+  "runD0": "reserved for independent review",
+  "published": false
+}

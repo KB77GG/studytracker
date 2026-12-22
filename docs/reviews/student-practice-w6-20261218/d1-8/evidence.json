@@ -1,0 +1,926 @@
+{
+  "phase": "D1.8",
+  "formalFullRunIncluded": false,
+  "runs": [
+    {
+      "exit": 0,
+      "cleanExit": true,
+      "report": {
+        "mode": "native",
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.8 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 5,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": [
+          "enforce",
+          3,
+          60
+        ],
+        "trackSeconds": 5,
+        "listeningLimit": 60,
+        "readingLimit": 60,
+        "serviceLimit": 420,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "a525a2f12b327a1935cd033c1b5607acb046a8b1a6d18c132a0feb9ac4f6e192",
+          "desktop/test/exam-visibility.test.cjs": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+        },
+        "productFiles": 465,
+        "worktreeDigest": "acf65cd5faaaa64af0131fc1f68180d582a3a279545e525dc4419d1cde87beaa",
+        "disjointDesktopAndPwaStudents": true,
+        "firstLock": {
+          "leaves": 3,
+          "seconds": 8.633,
+          "reason": "count"
+        },
+        "wallSeconds": 125.624,
+        "client": {
+          "native": true,
+          "focus": 0,
+          "windows": 1,
+          "signals": [
+            "minimize",
+            "restore"
+          ],
+          "ranges": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "acceptedEvents": {
+            "listening": 22,
+            "reading": 31
+          },
+          "offlineFailures": 3,
+          "saves": 2,
+          "manualRequests": 0,
+          "lockedWritesDenied": 3,
+          "errors": [],
+          "nativeTrace": [
+            {
+              "ms": 0,
+              "event": "initial",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2382,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2837,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2839,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 5290,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 5292,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 63468,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 63922,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 63924,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 64164,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 64166,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65271,
+              "event": "call-minimize",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65835,
+              "event": "minimize",
+              "visible": false,
+              "minimized": true,
+              "focused": false
+            },
+            {
+              "ms": 65840,
+              "event": "away",
+              "visible": false,
+              "minimized": true,
+              "focused": false
+            },
+            {
+              "ms": 68292,
+              "event": "call-restore",
+              "visible": false,
+              "minimized": true,
+              "focused": false
+            },
+            {
+              "ms": 68840,
+              "event": "restore",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 68843,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 69756,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 69757,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 72957,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 72959,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 81011,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 81463,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 81464,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 83967,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 83969,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            }
+          ],
+          "renderer": [
+            [
+              {
+                "ms": 496,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 2931,
+                "source": "preload",
+                "away": false
+              }
+            ],
+            [
+              {
+                "ms": 534,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 838,
+                "source": "preload",
+                "away": false
+              },
+              {
+                "ms": 2368,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 5373,
+                "source": "preload",
+                "away": false
+              },
+              {
+                "ms": 6441,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 9634,
+                "source": "preload",
+                "away": false
+              }
+            ],
+            [
+              {
+                "ms": 597,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 3030,
+                "source": "preload",
+                "away": false
+              }
+            ]
+          ],
+          "warningProgress": 2.96,
+          "tracks": [
+            {
+              "part": 1,
+              "first": 1,
+              "last": 5000,
+              "started": 1643,
+              "duration": 5,
+              "updates": 19,
+              "rateChanges": 0,
+              "ended": 6666
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 5000,
+              "started": 6686,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "ended": 11757
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 5000,
+              "started": 11777,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "ended": 16826
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 5000,
+              "started": 16846,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "ended": 21915
+            }
+          ],
+          "checkClock": "00:40",
+          "offlineClockDrop": 6,
+          "lockedClockDrop": 2
+        },
+        "events": {
+          "ack": 2,
+          "blur": 5,
+          "desktop_start": 2,
+          "hello": 6,
+          "hidden": 5,
+          "leave": 4,
+          "locked": 2,
+          "unlock": 1,
+          "visible": 5
+        },
+        "leavesSeconds": [
+          2.437,
+          3.005,
+          3.191,
+          2.433
+        ],
+        "reviews": 1,
+        "listening": {
+          "limit": 60,
+          "delay": 0.906,
+          "duration": 60,
+          "correct": 30,
+          "total": 40,
+          "band": 7,
+          "auto": true
+        },
+        "reading": {
+          "limit": 60,
+          "delay": 1.925,
+          "duration": 61,
+          "correct": 35,
+          "total": 40,
+          "band": 8,
+          "auto": true
+        },
+        "lastSeenBeforeReceipt": 3.247
+      }
+    },
+    {
+      "exit": 0,
+      "cleanExit": true,
+      "report": {
+        "mode": "seconds",
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.8 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 4,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": [
+          "enforce",
+          3,
+          60
+        ],
+        "trackSeconds": 5,
+        "listeningLimit": 60,
+        "readingLimit": 120,
+        "serviceLimit": 420,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "a525a2f12b327a1935cd033c1b5607acb046a8b1a6d18c132a0feb9ac4f6e192",
+          "desktop/test/exam-visibility.test.cjs": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+        },
+        "productFiles": 465,
+        "worktreeDigest": "acf65cd5faaaa64af0131fc1f68180d582a3a279545e525dc4419d1cde87beaa",
+        "disjointDesktopAndPwaStudents": true,
+        "firstLock": {
+          "leaves": 2,
+          "seconds": 63.373,
+          "reason": "duration"
+        },
+        "wallSeconds": 189.23,
+        "client": {
+          "native": true,
+          "focus": 0,
+          "windows": 1,
+          "signals": [],
+          "ranges": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "acceptedEvents": {
+            "listening": 23,
+            "reading": 49
+          },
+          "offlineFailures": 0,
+          "saves": 2,
+          "manualRequests": 0,
+          "lockedWritesDenied": 3,
+          "errors": [],
+          "nativeTrace": [
+            {
+              "ms": 0,
+              "event": "initial",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2388,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2842,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2845,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 5297,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 5300,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65279,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65732,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65733,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65976,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65978,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 67086,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 67087,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 128088,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 128090,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 134143,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 134595,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 134598,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 137100,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 137102,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            }
+          ],
+          "renderer": [
+            [
+              {
+                "ms": 497,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 2933,
+                "source": "preload",
+                "away": false
+              }
+            ],
+            [
+              {
+                "ms": 562,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 713,
+                "source": "preload",
+                "away": false
+              },
+              {
+                "ms": 1931,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 62864,
+                "source": "preload",
+                "away": false
+              }
+            ],
+            [
+              {
+                "ms": 533,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 2969,
+                "source": "preload",
+                "away": false
+              }
+            ]
+          ],
+          "warningProgress": 2.96,
+          "tracks": [
+            {
+              "part": 1,
+              "first": 2,
+              "last": 5000,
+              "started": 1659,
+              "duration": 5,
+              "updates": 19,
+              "rateChanges": 0,
+              "midpoint": 2655,
+              "ended": 6684
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 5000,
+              "started": 6703,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2629,
+              "ended": 11755
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 5000,
+              "started": 11776,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2601,
+              "ended": 16845
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 5000,
+              "started": 16865,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2601,
+              "ended": 21939
+            }
+          ],
+          "checkClock": "00:40",
+          "lockedClockDrop": 2
+        },
+        "events": {
+          "ack": 2,
+          "blur": 4,
+          "desktop_start": 2,
+          "hello": 6,
+          "hidden": 4,
+          "leave": 3,
+          "locked": 2,
+          "unlock": 1,
+          "visible": 4
+        },
+        "leavesSeconds": [
+          2.437,
+          60.936,
+          2.435
+        ],
+        "reviews": 1,
+        "listening": {
+          "limit": 60,
+          "delay": 2.649,
+          "duration": 62,
+          "correct": 30,
+          "total": 40,
+          "band": 7,
+          "auto": true
+        },
+        "reading": {
+          "limit": 120,
+          "delay": 3.25,
+          "duration": 123,
+          "correct": 35,
+          "total": 40,
+          "band": 8,
+          "auto": true
+        },
+        "heartbeatLowerBound": {
+          "listening": 19,
+          "reading": 39
+        },
+        "lastSeenBeforeReceipt": 3.251
+      }
+    },
+    {
+      "exit": 0,
+      "cleanExit": true,
+      "report": {
+        "mode": "short",
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.8 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 5,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": [
+          "enforce",
+          3,
+          60
+        ],
+        "trackSeconds": 5,
+        "listeningLimit": 60,
+        "readingLimit": 60,
+        "serviceLimit": 420,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "a525a2f12b327a1935cd033c1b5607acb046a8b1a6d18c132a0feb9ac4f6e192",
+          "desktop/test/exam-visibility.test.cjs": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+        },
+        "productFiles": 465,
+        "worktreeDigest": "acf65cd5faaaa64af0131fc1f68180d582a3a279545e525dc4419d1cde87beaa",
+        "disjointDesktopAndPwaStudents": true,
+        "firstLock": {
+          "leaves": 3,
+          "seconds": 8.112,
+          "reason": "count"
+        },
+        "wallSeconds": 127.724,
+        "client": {
+          "native": false,
+          "focus": 0,
+          "windows": 1,
+          "signals": [
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show"
+          ],
+          "ranges": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "acceptedEvents": {
+            "listening": 23,
+            "reading": 31
+          },
+          "offlineFailures": 3,
+          "saves": 2,
+          "manualRequests": 0,
+          "lockedWritesDenied": 3,
+          "errors": [],
+          "warningProgress": 2.54,
+          "tracks": [
+            {
+              "part": 1,
+              "first": 2,
+              "last": 5000,
+              "started": 1659,
+              "duration": 5,
+              "updates": 19,
+              "rateChanges": 0,
+              "midpoint": 2658,
+              "ended": 6683
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 5000,
+              "started": 6703,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2599,
+              "ended": 11771
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 5000,
+              "started": 11788,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2625,
+              "ended": 16838
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 5000,
+              "started": 16858,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2599,
+              "ended": 21927
+            }
+          ],
+          "checkClock": "00:40",
+          "offlineClockDrop": 5,
+          "lockedClockDrop": 2
+        },
+        "events": {
+          "ack": 2,
+          "blur": 5,
+          "desktop_start": 2,
+          "hello": 6,
+          "hidden": 5,
+          "leave": 4,
+          "locked": 2,
+          "unlock": 1,
+          "visible": 5
+        },
+        "leavesSeconds": [
+          2.456,
+          2.454,
+          3.201,
+          2.509
+        ],
+        "reviews": 1,
+        "listening": {
+          "limit": 60,
+          "delay": 2.902,
+          "duration": 62,
+          "correct": 30,
+          "total": 40,
+          "band": 7,
+          "auto": true
+        },
+        "reading": {
+          "limit": 60,
+          "delay": 2.195,
+          "duration": 62,
+          "correct": 35,
+          "total": 40,
+          "band": 8,
+          "auto": true
+        },
+        "heartbeatLowerBound": {
+          "listening": 19,
+          "reading": 18
+        },
+        "lastSeenBeforeReceipt": 3.251
+      }
+    }
+  ]
+}

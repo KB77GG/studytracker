@@ -1,0 +1,2274 @@
+{
+  "phase": "Sage Path D1.8",
+  "environment": "Local isolated Mac arm64, synthetic only. UTC for clocks and observations.",
+  "head": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+  "overlaySHA256": "f44a36880937d0d5c0134eec5a14c6c67f6b6aeee93f28b9a719e92dd9c13909",
+  "beforeRequestDiagnostics": {
+    "check.py": "f89389b95ddefc9add0647d228b8933ba2abf67ace1d28bd746862eae9ffb10c",
+    "driver.cjs": "0082431587ea7202f4aeb108761db9634257907d569facf54c8edc633366d91f",
+    "lab.py": "2f6a6bed523b1b8331e1bc963229e6b0f6f1a2d067074cecc97ff0eff8bd9d87",
+    "manifest.py": "9be603c37a355b46ebbf84eda07f94fd152defa4064ae1c990548a7d0e3de337",
+    "native.cjs": "a3d92db298a0a42ee09e93136292a2469934ce35e02734b5c423899ea62adff7",
+    "pair.py": "cc058529e5da06a549a7844b2122f36785a10e9d44235e6295f9a45430421990",
+    "run.sh": "2981a999c92e34d1f07e2b5be016de5d5d98c94c7e4c4af5b5ba6057b6ea5434",
+    "signals.cjs": "65a0d2aa62e6be52c457afa7a0f9f11b78ff7da421b05d7654d3843725c89ed1"
+  },
+  "notes": [
+    "native, seconds, fullFirst used the listed earlier harness. bulk and full used the version in files.json. Product overlay unchanged throughout.",
+    "fullFirst failed. No driver pass or clean exit marker. Its network error labels lack per-request attribution.",
+    "observer.clocks.*.submission = UTC, delay seconds, persisted duration, auto, correct, total, band. lastSeenSamples measures observed changes, not total heartbeats.",
+    "super = driver exit, observer exit, clean exit seen, pass seen, temp root gone, elapsed seconds.",
+    "Samples are periodic extracts. Null means not supplied. Raw network rows, when present, are retained once per run in driver.client.network.",
+    "wire.media = part, completed responses, failed responses, retry delay in ms. wire.outages = error, route, sent ms, failed ms."
+  ],
+  "columns": ["elapsed","section","reviews","leaves","locked","lastSeenAgo","listeningSaved","readingSaved","acceptedListening","acceptedReading","latestTrack","latestPositionMs","records","errors"],
+  "runs": {
+    "native": {
+      "exit": 0,
+      "super": "D18_SUPERVISED 0 0 True True True 133.258",
+      "observer": {
+        "busy": 0,
+        "clocks": {
+          "listening": {
+            "duration": 60,
+            "end": "2026-12-21 09:37:32.464373",
+            "start": "2026-12-21 09:36:32.464373",
+            "submission": ["2026-12-21 09:37:35.620156",3.1558,63,1,30,40,7]
+          },
+          "reading": {
+            "duration": 60,
+            "end": "2026-12-21 09:38:36.184622",
+            "start": "2026-12-21 09:37:36.184622",
+            "submission": ["2026-12-21 09:38:38.361162",2.1765,62,1,35,40,8]
+          }
+        },
+        "counts": {
+          "listening": 92,
+          "reading": 90
+        },
+        "events": [
+          ["desktop_start","listening",1],
+          ["desktop_start","reading",1],
+          ["leave","listening",1],
+          ["leave","reading",3],
+          ["locked","reading",2],
+          ["unlock","reading",1]
+        ],
+        "examSeconds": 125.896789,
+        "lastSeenSamples": 46,
+        "lockSamples": {
+          "0": [
+            3,
+            "离开次数达到上限"
+          ],
+          "1": [
+            4,
+            "离开次数达到上限"
+          ]
+        },
+        "maxDrift": 0,
+        "maxSeenAge": 5.787,
+        "reviews": 1,
+        "transitionSeconds": 0.564466,
+        "watchSeconds": 128.07
+      },
+      "observations": ["OBS 2026-12-21T09:36:32Z listening in_progress 0 0 0 remaining 59.8 lastSeenSamples 1 maxAge 0.09 reviews 0","OBS 2026-12-21T09:36:36Z listening in_progress 1 0 0 remaining 55.7 lastSeenSamples 3 maxAge 2.01 reviews 0","OBS 2026-12-21T09:37:07Z listening in_progress 1 0 0 remaining 25.3 lastSeenSamples 12 maxAge 3.23 reviews 0","OBS 2026-12-21T09:37:35Z reading in_progress 1 0 0 remaining 0 lastSeenSamples 21 maxAge 3.28 reviews 0","OBS 2026-12-21T09:37:42Z reading in_progress 2 0 0 remaining 53.8 lastSeenSamples 28 maxAge 3.61 reviews 0","OBS 2026-12-21T09:37:49Z reading in_progress 3 1 0 remaining 46.7 lastSeenSamples 30 maxAge 5.79 reviews 0","OBS 2026-12-21T09:37:52Z reading in_progress 3 0 1 remaining 43.7 lastSeenSamples 32 maxAge 5.79 reviews 0","OBS 2026-12-21T09:37:58Z reading in_progress 4 1 1 remaining 37.6 lastSeenSamples 34 maxAge 5.79 reviews 0","OBS 2026-12-21T09:38:28Z reading in_progress 4 1 1 remaining 7.2 lastSeenSamples 43 maxAge 5.79 reviews 0","OBS 2026-12-21T09:38:38Z finished submitted 4 1 1 remaining 0 lastSeenSamples 46 maxAge 5.79 reviews 1"],
+      "samples": [
+        [15.16,"listening",0,1,false,0.38,40,null,6,0,2,2864,null,null],
+        [35.37,"listening",0,1,false,1.591,40,null,12,0,4,5000,null,null],
+        [55.38,"listening",0,1,false,2.604,40,null,19,0,4,5000,null,null],
+        [75.43,"reading",0,2,false,3.1,40,40,23,7,4,5000,null,null],
+        [95.55,"reading",0,4,true,1.527,40,40,23,19,4,5000,null,null],
+        [115.56,"reading",0,4,true,2.54,40,40,23,26,4,5000,null,null]
+      ],
+      "driver": {
+        "mode": "native",
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.8 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 5,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": ["enforce",3,60],
+        "trackSeconds": 5,
+        "listeningLimit": 60,
+        "readingLimit": 60,
+        "serviceLimit": 420,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "a525a2f12b327a1935cd033c1b5607acb046a8b1a6d18c132a0feb9ac4f6e192",
+          "desktop/test/exam-visibility.test.cjs": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+        },
+        "productFiles": 465,
+        "worktreeDigest": "acf65cd5faaaa64af0131fc1f68180d582a3a279545e525dc4419d1cde87beaa",
+        "disjointDesktopAndPwaStudents": true,
+        "firstLock": {
+          "leaves": 3,
+          "seconds": 8.64,
+          "reason": "count"
+        },
+        "wallSeconds": 128.417,
+        "client": {
+          "native": true,
+          "focus": 0,
+          "windows": 1,
+          "signals": ["minimize","restore"],
+          "ranges": [1,2,3,4],
+          "acceptedEvents": {
+            "listening": 23,
+            "reading": 31
+          },
+          "offlineFailures": 3,
+          "saves": 2,
+          "manualRequests": 0,
+          "lockedWritesDenied": 3,
+          "errors": [],
+          "nativeTrace": [
+            {
+              "ms": 0,
+              "event": "initial",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2382,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2835,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2837,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 5290,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 5293,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65851,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 66304,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 66306,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 66548,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 66551,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 67657,
+              "event": "call-minimize",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 68213,
+              "event": "minimize",
+              "visible": false,
+              "minimized": true,
+              "focused": false
+            },
+            {
+              "ms": 68215,
+              "event": "away",
+              "visible": false,
+              "minimized": true,
+              "focused": false
+            },
+            {
+              "ms": 70666,
+              "event": "call-restore",
+              "visible": false,
+              "minimized": true,
+              "focused": false
+            },
+            {
+              "ms": 71226,
+              "event": "restore",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 71228,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 72307,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 72308,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 75509,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 75511,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 83807,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 84259,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 84261,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 86762,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 86764,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            }
+          ],
+          "renderer": [
+            [
+              {
+                "ms": 500,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 2930,
+                "source": "preload",
+                "away": false
+              }
+            ],
+            [
+              {
+                "ms": 590,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 742,
+                "source": "preload",
+                "away": false
+              },
+              {
+                "ms": 2363,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 5376,
+                "source": "preload",
+                "away": false
+              },
+              {
+                "ms": 6594,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 9784,
+                "source": "preload",
+                "away": false
+              }
+            ],
+            [
+              {
+                "ms": 493,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 3078,
+                "source": "preload",
+                "away": false
+              }
+            ]
+          ],
+          "warningProgress": 2.96,
+          "tracks": [
+            {
+              "part": 1,
+              "first": 1,
+              "last": 5000,
+              "started": 1644,
+              "duration": 5,
+              "updates": 19,
+              "rateChanges": 0,
+              "midpoint": 2648,
+              "ended": 6669
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 5000,
+              "started": 6688,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2599,
+              "ended": 11763
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 5000,
+              "started": 11782,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2620,
+              "ended": 16834
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 5000,
+              "started": 16854,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2607,
+              "ended": 21926
+            }
+          ],
+          "checkClock": "00:40",
+          "offlineClockDrop": 6,
+          "lockedClockDrop": 2
+        },
+        "events": {
+          "ack": 2,
+          "blur": 5,
+          "desktop_start": 2,
+          "hello": 6,
+          "hidden": 5,
+          "leave": 4,
+          "locked": 2,
+          "unlock": 1,
+          "visible": 5
+        },
+        "leavesSeconds": [2.432,3.019,3.189,2.588],
+        "reviews": 1,
+        "listening": {
+          "limit": 60,
+          "delay": 3.156,
+          "duration": 63,
+          "correct": 30,
+          "total": 40,
+          "band": 7,
+          "auto": true
+        },
+        "reading": {
+          "limit": 60,
+          "delay": 2.177,
+          "duration": 62,
+          "correct": 35,
+          "total": 40,
+          "band": 8,
+          "auto": true
+        },
+        "heartbeatLowerBound": {
+          "listening": 19,
+          "reading": 18
+        },
+        "lastSeenBeforeReceipt": 3
+      },
+      "reviewIssues": []
+    },
+    "seconds": {
+      "exit": 0,
+      "super": "D18_SUPERVISED 0 0 True True True 193.811",
+      "observer": {
+        "busy": 0,
+        "clocks": {
+          "listening": {
+            "duration": 60,
+            "end": "2026-12-21 09:39:46.119547",
+            "start": "2026-12-21 09:38:46.119547",
+            "submission": ["2026-12-21 09:39:49.023592",2.904,62,1,30,40,7]
+          },
+          "reading": {
+            "duration": 120,
+            "end": "2026-12-21 09:41:49.332135",
+            "start": "2026-12-21 09:39:49.332135",
+            "submission": ["2026-12-21 09:41:52.080227",2.7481,122,1,35,40,8]
+          }
+        },
+        "counts": {
+          "listening": 91,
+          "reading": 150
+        },
+        "events": [
+          ["desktop_start","listening",1],
+          ["desktop_start","reading",1],
+          ["leave","listening",1],
+          ["leave","reading",2],
+          ["locked","reading",2],
+          ["unlock","reading",1]
+        ],
+        "examSeconds": 185.96068,
+        "lastSeenSamples": 63,
+        "lockSamples": {
+          "0": [
+            2,
+            "累计离开时间达到上限"
+          ],
+          "1": [
+            3,
+            "离开次数达到上限"
+          ]
+        },
+        "maxDrift": 0,
+        "maxSeenAge": 3.239,
+        "reviews": 1,
+        "transitionSeconds": 0.308543,
+        "watchSeconds": 188.229
+      },
+      "observations": ["OBS 2026-12-21T09:38:46Z listening in_progress 0 0 0 remaining 59.8 lastSeenSamples 1 maxAge 0.1 reviews 0","OBS 2026-12-21T09:38:50Z listening in_progress 1 0 0 remaining 55.7 lastSeenSamples 3 maxAge 2.06 reviews 0","OBS 2026-12-21T09:39:20Z listening in_progress 1 0 0 remaining 25.3 lastSeenSamples 12 maxAge 3.12 reviews 0","OBS 2026-12-21T09:39:49Z reading in_progress 1 0 0 remaining 0 lastSeenSamples 21 maxAge 3.17 reviews 0","OBS 2026-12-21T09:40:19Z reading in_progress 1 0 0 remaining 89.6 lastSeenSamples 34 maxAge 3.17 reviews 0","OBS 2026-12-21T09:40:50Z reading in_progress 1 0 0 remaining 59.2 lastSeenSamples 44 maxAge 3.2 reviews 0","OBS 2026-12-21T09:40:53Z reading in_progress 2 1 0 remaining 56.2 lastSeenSamples 45 maxAge 3.2 reviews 0","OBS 2026-12-21T09:40:57Z reading in_progress 2 0 1 remaining 52.1 lastSeenSamples 46 maxAge 3.2 reviews 0","OBS 2026-12-21T09:41:02Z reading in_progress 3 1 1 remaining 47.1 lastSeenSamples 48 maxAge 3.2 reviews 0","OBS 2026-12-21T09:41:32Z reading in_progress 3 1 1 remaining 16.7 lastSeenSamples 57 maxAge 3.24 reviews 0","OBS 2026-12-21T09:41:52Z finished submitted 3 1 1 remaining 0 lastSeenSamples 63 maxAge 3.24 reviews 1"],
+      "samples": [
+        [15.16,"listening",0,1,false,3.131,40,null,6,0,2,2866,null,null],
+        [35.17,"listening",0,1,false,1.138,40,null,12,0,4,5000,null,null],
+        [55.19,"listening",0,1,false,2.653,40,null,19,0,4,5000,null,null],
+        [75.2,"reading",0,1,false,0.121,40,40,23,7,4,5000,null,null],
+        [95.21,"reading",0,1,false,1.381,40,40,23,13,4,5000,null,null],
+        [115.22,"reading",0,1,false,2.643,40,40,23,20,4,5000,null,null],
+        [135.35,"reading",0,2,false,0.197,40,40,23,27,4,5000,null,null],
+        [155.37,"reading",0,3,true,2.275,40,40,23,37,4,5000,null,null],
+        [175.57,"reading",0,3,true,0.478,40,40,23,43,4,5000,null,null]
+      ],
+      "driver": {
+        "mode": "seconds",
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.8 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 4,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": ["enforce",3,60],
+        "trackSeconds": 5,
+        "listeningLimit": 60,
+        "readingLimit": 120,
+        "serviceLimit": 420,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "a525a2f12b327a1935cd033c1b5607acb046a8b1a6d18c132a0feb9ac4f6e192",
+          "desktop/test/exam-visibility.test.cjs": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+        },
+        "productFiles": 465,
+        "worktreeDigest": "acf65cd5faaaa64af0131fc1f68180d582a3a279545e525dc4419d1cde87beaa",
+        "disjointDesktopAndPwaStudents": true,
+        "firstLock": {
+          "leaves": 2,
+          "seconds": 63.516,
+          "reason": "duration"
+        },
+        "wallSeconds": 188.749,
+        "client": {
+          "native": true,
+          "focus": 0,
+          "windows": 1,
+          "signals": [],
+          "ranges": [1,2,3,4],
+          "acceptedEvents": {
+            "listening": 23,
+            "reading": 48
+          },
+          "offlineFailures": 0,
+          "saves": 2,
+          "manualRequests": 0,
+          "lockedWritesDenied": 3,
+          "errors": [],
+          "nativeTrace": [
+            {
+              "ms": 0,
+              "event": "initial",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2389,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2843,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 2846,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 5297,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 5300,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65269,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65721,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65723,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65964,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 65966,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 67074,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 67075,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 128078,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 128080,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 134143,
+              "event": "shown",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 134596,
+              "event": "call-hide",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 134598,
+              "event": "away",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 137100,
+              "event": "call-showInactive",
+              "visible": false,
+              "minimized": false,
+              "focused": false
+            },
+            {
+              "ms": 137101,
+              "event": "returned",
+              "visible": true,
+              "minimized": false,
+              "focused": false
+            }
+          ],
+          "renderer": [
+            [
+              {
+                "ms": 468,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 3051,
+                "source": "preload",
+                "away": false
+              }
+            ],
+            [
+              {
+                "ms": 540,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 843,
+                "source": "preload",
+                "away": false
+              },
+              {
+                "ms": 1906,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 62836,
+                "source": "preload",
+                "away": false
+              }
+            ],
+            [
+              {
+                "ms": 497,
+                "source": "preload",
+                "away": true
+              },
+              {
+                "ms": 3081,
+                "source": "preload",
+                "away": false
+              }
+            ]
+          ],
+          "warningProgress": 2.96,
+          "tracks": [
+            {
+              "part": 1,
+              "first": 1,
+              "last": 5000,
+              "started": 1649,
+              "duration": 5,
+              "updates": 19,
+              "rateChanges": 0,
+              "midpoint": 2648,
+              "ended": 6672
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 5000,
+              "started": 6692,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2601,
+              "ended": 11766
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 5000,
+              "started": 11785,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2628,
+              "ended": 16832
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 5000,
+              "started": 16853,
+              "duration": 5,
+              "updates": 20,
+              "rateChanges": 0,
+              "midpoint": 2600,
+              "ended": 21922
+            }
+          ],
+          "checkClock": "00:40",
+          "lockedClockDrop": 2
+        },
+        "events": {
+          "ack": 2,
+          "blur": 4,
+          "desktop_start": 2,
+          "hello": 6,
+          "hidden": 4,
+          "leave": 3,
+          "locked": 2,
+          "unlock": 1,
+          "visible": 4
+        },
+        "leavesSeconds": [2.584,60.931,2.586],
+        "reviews": 1,
+        "listening": {
+          "limit": 60,
+          "delay": 2.904,
+          "duration": 62,
+          "correct": 30,
+          "total": 40,
+          "band": 7,
+          "auto": true
+        },
+        "reading": {
+          "limit": 120,
+          "delay": 2.748,
+          "duration": 122,
+          "correct": 35,
+          "total": 40,
+          "band": 8,
+          "auto": true
+        },
+        "heartbeatLowerBound": {
+          "listening": 19,
+          "reading": 38
+        },
+        "lastSeenBeforeReceipt": 3.248
+      },
+      "reviewIssues": []
+    },
+    "fullFirst": {
+      "exit": 1,
+      "super": "D18_SUPERVISED 1 0 False False True 5530.383",
+      "observer": {
+        "busy": 0,
+        "clocks": {
+          "listening": {
+            "duration": 1920,
+            "end": "2026-12-21 10:14:00.336769",
+            "start": "2026-12-21 09:42:00.336769",
+            "submission": ["2026-12-21 10:14:02.491522",2.1548,1922,1,30,40,7]
+          },
+          "reading": {
+            "duration": 3600,
+            "end": "2026-12-21 11:14:02.638714",
+            "start": "2026-12-21 10:14:02.638714",
+            "submission": ["2026-12-21 11:14:03.247643",0.6089,3600,1,35,40,8]
+          }
+        },
+        "counts": {
+          "listening": 278,
+          "reading": 437
+        },
+        "events": [
+          ["desktop_start","listening",1],
+          ["desktop_start","reading",1],
+          ["leave","listening",1],
+          ["leave","reading",3],
+          ["locked","reading",2],
+          ["unlock","reading",1]
+        ],
+        "examSeconds": 5522.910874,
+        "lastSeenSamples": 582,
+        "lockSamples": {
+          "0": [
+            3,
+            "离开次数达到上限"
+          ],
+          "1": [
+            4,
+            "离开次数达到上限"
+          ]
+        },
+        "maxDrift": 0.014,
+        "maxSeenAge": 6.697,
+        "reviews": 1,
+        "transitionSeconds": 0.147192,
+        "watchSeconds": 5525.123
+      },
+      "observations": [
+        "OBS 2026-12-21T09:42:00Z listening in_progress 0 0 0 remaining 1919.7 lastSeenSamples 1 maxAge 0.11 reviews 0",
+        "OBS 2026-12-21T09:42:10Z listening in_progress 1 0 0 remaining 1909.7 lastSeenSamples 2 maxAge 0.87 reviews 0",
+        "OBS 2026-12-21T09:47:15Z listening in_progress 1 0 0 remaining 1604.6 lastSeenSamples 47 maxAge 3.23 reviews 0",
+        "OBS 2026-12-21T09:52:16Z listening in_progress 1 0 0 remaining 1304.3 lastSeenSamples 77 maxAge 3.23 reviews 0",
+        "OBS 2026-12-21T09:57:16Z listening in_progress 1 0 0 remaining 1003.9 lastSeenSamples 107 maxAge 3.23 reviews 0",
+        "OBS 2026-12-21T10:02:16Z listening in_progress 1 0 0 remaining 703.5 lastSeenSamples 137 maxAge 3.23 reviews 0",
+        "OBS 2026-12-21T10:07:17Z listening in_progress 1 0 0 remaining 403.1 lastSeenSamples 167 maxAge 3.25 reviews 0",
+        "OBS 2026-12-21T10:12:17Z listening in_progress 1 0 0 remaining 102.7 lastSeenSamples 197 maxAge 3.25 reviews 0",
+        "OBS 2026-12-21T10:14:02Z reading in_progress 1 0 0 remaining 0 lastSeenSamples 208 maxAge 3.28 reviews 0",
+        "OBS 2026-12-21T10:19:03Z reading in_progress 1 0 0 remaining 3299.6 lastSeenSamples 239 maxAge 3.28 reviews 0",
+        "OBS 2026-12-21T10:24:03Z reading in_progress 1 0 0 remaining 2999.2 lastSeenSamples 269 maxAge 3.28 reviews 0",
+        "OBS 2026-12-21T10:29:03Z reading in_progress 1 0 0 remaining 2698.8 lastSeenSamples 299 maxAge 3.28 reviews 0",
+        "OBS 2026-12-21T10:34:04Z reading in_progress 1 0 0 remaining 2398.4 lastSeenSamples 329 maxAge 3.28 reviews 0",
+        "OBS 2026-12-21T10:39:04Z reading in_progress 1 0 0 remaining 2098.1 lastSeenSamples 359 maxAge 3.28 reviews 0",
+        "OBS 2026-12-21T10:43:47Z reading in_progress 2 0 0 remaining 1815.6 lastSeenSamples 390 maxAge 3.28 reviews 0",
+        "OBS 2026-12-21T10:43:54Z reading in_progress 3 1 0 remaining 1808.5 lastSeenSamples 391 maxAge 6.7 reviews 0",
+        "OBS 2026-12-21T10:43:57Z reading in_progress 3 0 1 remaining 1805.5 lastSeenSamples 392 maxAge 6.7 reviews 0",
+        "OBS 2026-12-21T10:44:02Z reading in_progress 4 1 1 remaining 1800.4 lastSeenSamples 394 maxAge 6.7 reviews 0",
+        "OBS 2026-12-21T10:49:08Z reading in_progress 4 1 1 remaining 1494.6 lastSeenSamples 432 maxAge 6.7 reviews 0",
+        "OBS 2026-12-21T10:54:08Z reading in_progress 4 1 1 remaining 1194.2 lastSeenSamples 462 maxAge 6.7 reviews 0",
+        "OBS 2026-12-21T10:59:08Z reading in_progress 4 1 1 remaining 893.8 lastSeenSamples 492 maxAge 6.7 reviews 0",
+        "OBS 2026-12-21T11:04:09Z reading in_progress 4 1 1 remaining 593.4 lastSeenSamples 522 maxAge 6.7 reviews 0",
+        "OBS 2026-12-21T11:09:09Z reading in_progress 4 1 1 remaining 293.0 lastSeenSamples 552 maxAge 6.7 reviews 0",
+        "OBS 2026-12-21T11:14:03Z finished submitted 4 1 1 remaining 0 lastSeenSamples 582 maxAge 6.7 reviews 1"
+      ],
+      "samples": [
+        [120.21,"listening",0,1,false,2.181,40,null,38,0,1,107310,null,null],
+        [240.24,"listening",0,1,false,1.716,40,null,76,0,1,227372,null,null],
+        [360.44,"listening",0,1,false,2.67,40,null,114,0,1,347700,null,null],
+        [480.46,"listening",0,1,false,0.434,40,null,152,0,2,17779,null,null],
+        [600.5,"listening",0,1,false,2.222,40,null,191,0,2,137842,null,null],
+        [720.7,"listening",0,1,false,0.425,40,null,233,0,2,267997,null,null],
+        [840.71,"listening",0,1,false,1.186,40,null,271,0,2,388060,null,null],
+        [960.91,"listening",0,1,false,0.139,40,null,309,0,3,58141,null,null],
+        [1081.12,"listening",0,1,false,3.098,40,null,347,0,3,176344,null,null],
+        [1201.28,"listening",0,1,false,0.503,40,null,385,0,3,296672,null,null],
+        [1321.31,"listening",0,1,false,1.785,40,null,424,0,3,416734,null,null],
+        [1441.51,"listening",0,1,false,2.241,40,null,462,0,4,86849,null,null],
+        [1561.54,"listening",0,1,false,0.268,40,null,500,0,4,206911,null,null],
+        [1681.74,"listening",0,1,false,0.72,40,null,538,0,4,326974,null,null],
+        [1801.75,"listening",0,1,false,1.725,40,null,577,0,4,447300,null,null],
+        [1921.96,"listening",0,1,false,0.931,40,null,615,0,4,450000,null,null],
+        [2041.98,"reading",0,1,false,3.157,40,40,616,38,4,450000,null,null],
+        [2162,"reading",0,1,false,1.43,40,40,616,77,4,450000,null,null],
+        [2282.21,"reading",0,1,false,1.885,40,40,616,115,4,450000,null,null],
+        [2402.23,"reading",0,1,false,1.91,40,40,616,153,4,450000,null,null],
+        [2522.26,"reading",0,1,false,2.443,40,40,616,191,4,450000,null,null],
+        [2642.29,"reading",0,1,false,2.718,40,40,616,229,4,450000,null,null],
+        [2762.31,"reading",0,1,false,3.236,40,40,616,267,4,450000,null,null],
+        [2882.52,"reading",0,1,false,0.944,40,40,616,305,4,450000,null,null],
+        [3002.54,"reading",0,1,false,2.723,40,40,616,344,4,450000,null,null],
+        [3122.75,"reading",0,1,false,1.43,40,40,616,382,4,450000,null,null],
+        [3242.78,"reading",0,1,false,2.212,40,40,616,421,4,450000,null,null],
+        [3362.81,"reading",0,1,false,0.493,40,40,616,459,4,450000,null,null],
+        [3482.84,"reading",0,1,false,0.514,40,40,616,497,4,450000,null,null],
+        [3602.88,"reading",0,1,false,1.558,40,40,616,535,4,450000,null,null],
+        [3722.9,"reading",0,3,false,2.089,40,40,616,583,4,450000,null,null],
+        [3842.94,"reading",0,4,true,0.173,40,40,616,622,4,450000,null,null],
+        [3962.98,"reading",0,4,true,0.455,40,40,616,660,4,450000,null,null],
+        [4082.99,"reading",0,4,true,2.222,40,40,616,699,4,450000,null,null],
+        [4203.01,"reading",0,4,true,2.237,40,40,616,737,4,450000,null,null],
+        [4323.02,"reading",0,4,true,0.746,40,40,616,775,4,450000,null,null],
+        [4443.04,"reading",0,4,true,1.269,40,40,616,813,4,450000,null,null],
+        [4563.07,"reading",0,4,true,2.294,40,40,616,852,4,450000,null,null],
+        [4683.09,"reading",0,4,true,2.819,40,40,616,890,4,450000,null,null],
+        [4803.13,"reading",0,4,true,1.606,40,40,616,928,4,450000,null,null],
+        [4923.14,"reading",0,4,true,2.87,40,40,616,967,4,450000,null,null],
+        [5043.16,"reading",0,4,true,0.138,40,40,616,1005,4,450000,null,null],
+        [5163.19,"reading",0,4,true,1.671,40,40,616,1043,4,450000,null,null],
+        [5283.21,"reading",0,4,true,1.689,40,40,616,1082,4,450000,null,null],
+        [5403.24,"reading",0,4,true,0.217,40,40,616,1120,4,450000,null,null],
+        [5523.28,"reading",0,4,true,1.513,40,40,616,1158,4,450000,null,null],
+        [5525.47,"finished",1,4,true,3.701,40,40,616,1158,4,450000,null,null]
+      ],
+      "driver": null,
+      "checks": [
+        "D18_STEP listening",
+        "D18_STEP reading",
+        "D18_STEP offline",
+        "D18_STEP restart",
+        "D18_STEP unlock",
+        "D18_STEP relocked",
+        "D18_CLIENT_FAILURE 1 denied False",
+        "CHECK listening",
+        "CHECK all-answers-persisted",
+        "CHECK ended-1",
+        "CHECK ended-2",
+        "CHECK ended-3",
+        "CHECK ended-4",
+        "CHECK four-tracks-check-period",
+        "CHECK reading",
+        "CHECK all-answers-persisted",
+        "CHECK transient",
+        "CHECK first-lock",
+        "CHECK reload-locked",
+        "CHECK second-lock",
+        "CHECK line-264",
+        "CHECK line-292",
+        "CHECK failed-AssertionError",
+        "CHECK events-hide-minimize-restore-show-hide-minimize-restore-show-hide-minimize-restore-show-hide-minimize-restore-show-hide-minimize-restore-show",
+        "CHECK errors-ERR_FAILED-ERR_FAILED-ERR_FAILED-ERR_CONNECTION_RESET"
+      ],
+      "finalSample": {
+        "elapsed": 5525.47,
+        "section": "finished",
+        "reviews": 1,
+        "leaves": 4,
+        "locked": true,
+        "lastSeenAgo": 3.701,
+        "listening": {
+          "limit": 1920,
+          "elapsed": 1922.155,
+          "saved": 40,
+          "auto": true
+        },
+        "reading": {
+          "limit": 3600,
+          "elapsed": 3600.609,
+          "saved": 40,
+          "auto": true
+        },
+        "client": {
+          "tracks": [
+            {
+              "part": 1,
+              "first": 2,
+              "last": 450000,
+              "started": 1659,
+              "duration": 450,
+              "updates": 1695,
+              "rateChanges": 0,
+              "midpoint": 225247,
+              "ended": 451677
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 450000,
+              "started": 451706,
+              "duration": 450,
+              "updates": 1695,
+              "rateChanges": 0,
+              "midpoint": 225232,
+              "ended": 901737
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 450000,
+              "started": 901760,
+              "duration": 450,
+              "updates": 1695,
+              "rateChanges": 0,
+              "midpoint": 225219,
+              "ended": 1351797
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 450000,
+              "started": 1351826,
+              "duration": 450,
+              "updates": 1695,
+              "rateChanges": 0,
+              "midpoint": 225239,
+              "ended": 1801855
+            }
+          ],
+          "acceptedEvents": {
+            "listening": 616,
+            "reading": 1158
+          }
+        }
+      }
+    },
+    "bulk": {
+      "exit": 0,
+      "super": "D18_SUPERVISED 0 0 True True True 132.74",
+      "observer": {
+        "busy": 0,
+        "clocks": {
+          "listening": {
+            "duration": 60,
+            "end": "2026-12-21 11:24:38.798003",
+            "start": "2026-12-21 11:23:38.798003",
+            "submission": ["2026-12-21 11:24:41.457521",2.6595,62,1,30,40,7]
+          },
+          "reading": {
+            "duration": 60,
+            "end": "2026-12-21 11:25:41.897921",
+            "start": "2026-12-21 11:24:41.897921",
+            "submission": ["2026-12-21 11:25:43.932561",2.0346,62,1,35,40,8]
+          }
+        },
+        "counts": {
+          "listening": 89,
+          "reading": 89
+        },
+        "events": [
+          ["desktop_start","listening",1],
+          ["desktop_start","reading",1],
+          ["leave","listening",1],
+          ["leave","reading",3],
+          ["locked","reading",2],
+          ["unlock","reading",1]
+        ],
+        "examSeconds": 125.134558,
+        "lastSeenSamples": 44,
+        "lockSamples": {
+          "0": [
+            3,
+            "离开次数达到上限"
+          ],
+          "1": [
+            4,
+            "离开次数达到上限"
+          ]
+        },
+        "maxDrift": 0,
+        "maxSeenAge": 5.491,
+        "reviews": 1,
+        "transitionSeconds": 0.4404,
+        "watchSeconds": 127.39
+      },
+      "observations": ["OBS 2026-12-21T11:23:39Z listening in_progress 0 0 0 remaining 59.8 lastSeenSamples 1 maxAge 0.09 reviews 0","OBS 2026-12-21T11:23:42Z listening in_progress 1 0 0 remaining 56.7 lastSeenSamples 3 maxAge 1.51 reviews 0","OBS 2026-12-21T11:24:12Z listening in_progress 1 0 0 remaining 26.4 lastSeenSamples 12 maxAge 3.11 reviews 0","OBS 2026-12-21T11:24:41Z reading in_progress 1 0 0 remaining 0 lastSeenSamples 21 maxAge 3.29 reviews 0","OBS 2026-12-21T11:24:46Z reading in_progress 2 0 0 remaining 55.9 lastSeenSamples 26 maxAge 3.61 reviews 0","OBS 2026-12-21T11:24:52Z reading in_progress 3 1 0 remaining 49.8 lastSeenSamples 27 maxAge 5.49 reviews 0","OBS 2026-12-21T11:24:55Z reading in_progress 3 0 1 remaining 46.8 lastSeenSamples 28 maxAge 5.49 reviews 0","OBS 2026-12-21T11:25:00Z reading in_progress 4 1 1 remaining 41.7 lastSeenSamples 30 maxAge 5.49 reviews 0","OBS 2026-12-21T11:25:30Z reading in_progress 4 1 1 remaining 11.3 lastSeenSamples 40 maxAge 5.49 reviews 0","OBS 2026-12-21T11:25:44Z finished submitted 4 1 1 remaining 0 lastSeenSamples 44 maxAge 5.49 reviews 1"],
+      "samples": [
+        [2.84,"listening",0,0,false,0.575,40,null,0,0,null,null,3,1],
+        [15.17,"listening",0,1,false,0.647,40,null,7,0,1,9807,5,2],
+        [35.19,"listening",0,1,false,2.164,40,null,13,0,3,10000,9,4],
+        [55.19,"listening",0,1,false,2.921,40,null,19,0,4,10000,10,4],
+        [65.51,"reading",0,1,false,0.196,40,40,23,0,4,10000,12,4],
+        [70.02,"reading",0,2,false,1.097,40,40,23,8,4,10000,13,5],
+        [74.09,"reading",0,2,false,5.171,40,40,23,8,4,10000,15,7],
+        [75.3,"reading",0,3,true,0.609,40,40,23,12,4,10000,16,7],
+        [78.22,"reading",0,3,false,0.973,40,40,23,12,4,10000,18,7],
+        [83.28,"reading",0,4,true,0.232,40,40,23,17,4,10000,19,7],
+        [95.41,"reading",0,4,true,2.408,40,40,23,20,4,10000,19,7],
+        [115.43,"reading",0,4,true,0.673,40,40,23,26,4,10000,19,7]
+      ],
+      "driver": {
+        "mode": "bulk",
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.8 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 5,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": ["enforce",3,60],
+        "trackSeconds": 10,
+        "listeningLimit": 60,
+        "readingLimit": 60,
+        "serviceLimit": 420,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "a525a2f12b327a1935cd033c1b5607acb046a8b1a6d18c132a0feb9ac4f6e192",
+          "desktop/test/exam-visibility.test.cjs": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+        },
+        "productFiles": 465,
+        "worktreeDigest": "acf65cd5faaaa64af0131fc1f68180d582a3a279545e525dc4419d1cde87beaa",
+        "disjointDesktopAndPwaStudents": true,
+        "controlledClose": true,
+        "beforeReconnect": {
+          "leaves": 2,
+          "closedIntervals": 3,
+          "locks": 0
+        },
+        "afterReconnect": {
+          "leaves": 3,
+          "closedIntervals": 4,
+          "locks": 1
+        },
+        "firstLock": {
+          "leaves": 3,
+          "seconds": 8.106,
+          "reason": "count"
+        },
+        "wallSeconds": 127.714,
+        "client": {
+          "native": false,
+          "focus": 0,
+          "windows": 1,
+          "signals": [
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show"
+          ],
+          "ranges": [1,2,3,4],
+          "acceptedEvents": {
+            "listening": 23,
+            "reading": 31
+          },
+          "offlineFailures": 3,
+          "saves": 2,
+          "manualRequests": 0,
+          "lockedWritesDenied": 3,
+          "errors": [],
+          "network": [
+            {
+              "route": "listening-start",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 1965,
+              "plannedSend": false,
+              "response": 1975,
+              "status": 200,
+              "at": 1975,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "media",
+              "part": 1,
+              "method": "GET",
+              "resource": "media",
+              "sent": 1983,
+              "plannedSend": false,
+              "response": 1989,
+              "status": 206,
+              "at": 1992,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 1,
+                "part": 0,
+                "position": 2,
+                "ms": 1645,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 1,
+              "method": "GET",
+              "resource": "media",
+              "sent": 2005,
+              "plannedSend": false,
+              "response": 2010,
+              "status": 206,
+              "at": 2013,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 1,
+                "part": 1,
+                "position": 11,
+                "ms": 1666,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 2,
+              "method": "GET",
+              "resource": "media",
+              "sent": 12012,
+              "plannedSend": false,
+              "response": 12018,
+              "status": 206,
+              "at": 12021,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 2,
+                "part": 1,
+                "position": 0,
+                "ms": 11674,
+                "ended": 11663,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 2,
+              "method": "GET",
+              "resource": "media",
+              "sent": 12024,
+              "plannedSend": false,
+              "response": 12028,
+              "status": 206,
+              "at": 12031,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 2,
+                "part": 2,
+                "position": 0,
+                "ms": 11684,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 3,
+              "method": "GET",
+              "resource": "media",
+              "sent": 22119,
+              "plannedSend": false,
+              "response": 22136,
+              "status": 206,
+              "at": 22139,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 3,
+                "part": 2,
+                "position": 0,
+                "ms": 21793,
+                "ended": 21764,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 3,
+              "method": "GET",
+              "resource": "media",
+              "sent": 22147,
+              "plannedSend": false,
+              "response": 22153,
+              "status": 206,
+              "at": 22156,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 3,
+                "part": 3,
+                "position": 0,
+                "ms": 21809,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 4,
+              "method": "GET",
+              "resource": "media",
+              "sent": 32220,
+              "plannedSend": false,
+              "response": 32233,
+              "status": 206,
+              "at": 32235,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 4,
+                "part": 3,
+                "position": 0,
+                "ms": 31889,
+                "ended": 31865,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 4,
+              "method": "GET",
+              "resource": "media",
+              "sent": 32241,
+              "plannedSend": false,
+              "response": 32247,
+              "status": 206,
+              "at": 32250,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 4,
+                "part": 4,
+                "position": 0,
+                "ms": 31903,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "listening-complete",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 42320,
+              "plannedSend": false,
+              "response": 42329,
+              "status": 200,
+              "at": 42329,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "listening-expire",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 64619,
+              "plannedSend": false,
+              "response": 64638,
+              "status": 200,
+              "at": 64638,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-start",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 65063,
+              "plannedSend": false,
+              "response": 65077,
+              "status": 200,
+              "at": 65077,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 69749,
+              "plannedSend": true,
+              "at": 69860,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_RESET",
+              "playback": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 71412,
+              "plannedSend": true,
+              "at": 71414,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 72953,
+              "plannedSend": true,
+              "at": 72954,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 74599,
+              "plannedSend": false,
+              "response": 74603,
+              "status": 409,
+              "at": 74603,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-resume",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 76842,
+              "plannedSend": false,
+              "response": 76848,
+              "status": 409,
+              "at": 76848,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 76926,
+              "plannedSend": false,
+              "response": 76933,
+              "status": 409,
+              "at": 76933,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 82980,
+              "plannedSend": false,
+              "response": 82990,
+              "status": 409,
+              "at": 82990,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-expire",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 127096,
+              "plannedSend": false,
+              "response": 127120,
+              "status": 200,
+              "at": 127120,
+              "planned": false,
+              "error": null
+            }
+          ],
+          "warningProgress": 2.54,
+          "tracks": [
+            {
+              "part": 1,
+              "first": 2,
+              "last": 10000,
+              "started": 1646,
+              "duration": 10,
+              "updates": 38,
+              "rateChanges": 0,
+              "midpoint": 5025,
+              "ended": 11663
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 10000,
+              "started": 11675,
+              "duration": 10,
+              "updates": 38,
+              "rateChanges": 0,
+              "midpoint": 5239,
+              "ended": 21764
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 10000,
+              "started": 21794,
+              "duration": 10,
+              "updates": 38,
+              "rateChanges": 0,
+              "midpoint": 5248,
+              "ended": 31865
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 10000,
+              "started": 31890,
+              "duration": 10,
+              "updates": 38,
+              "rateChanges": 0,
+              "midpoint": 5259,
+              "ended": 41965
+            }
+          ],
+          "mediaErrors": [],
+          "checkClock": "00:20",
+          "offlineClockDrop": 5,
+          "reloadingLock": false,
+          "testingLock": false,
+          "lockedClockDrop": 2,
+          "receipt": true,
+          "handovers": [1,2,3,4]
+        },
+        "events": {
+          "ack": 2,
+          "blur": 5,
+          "desktop_start": 2,
+          "hello": 6,
+          "hidden": 5,
+          "leave": 4,
+          "locked": 2,
+          "unlock": 1,
+          "visible": 5
+        },
+        "leavesSeconds": [2.451,2.453,3.201,2.505],
+        "reviews": 1,
+        "listening": {
+          "limit": 60,
+          "delay": 2.66,
+          "duration": 62,
+          "correct": 30,
+          "total": 40,
+          "band": 7,
+          "auto": true
+        },
+        "reading": {
+          "limit": 60,
+          "delay": 2.035,
+          "duration": 62,
+          "correct": 35,
+          "total": 40,
+          "band": 8,
+          "auto": true
+        },
+        "heartbeatLowerBound": {
+          "listening": 19,
+          "reading": 18
+        },
+        "lastSeenBeforeReceipt": 3.25
+      },
+      "reviewIssues": [],
+      "wire": {
+        "media": [
+          [1,1,1,13],
+          [2,1,1,3],
+          [3,1,1,8],
+          [4,1,1,6]
+        ],
+        "outages": [
+          ["ERR_CONNECTION_RESET","reading-event",69749,69860],
+          ["ERR_CONNECTION_REFUSED","reading-event",71412,71414],
+          ["ERR_CONNECTION_REFUSED","reading-event",72953,72954]
+        ],
+        "conflicts": ["reading-save","reading-resume","reading-save","reading-save"],
+        "issues": []
+      }
+    },
+    "full": {
+      "exit": 0,
+      "super": "D18_SUPERVISED 0 0 True True True 5529.202",
+      "observer": {
+        "busy": 0,
+        "clocks": {
+          "listening": {
+            "duration": 1920,
+            "end": "2026-12-21 11:57:58.735920",
+            "start": "2026-12-21 11:25:58.735920",
+            "submission": ["2026-12-21 11:57:59.641517",0.9056,1920,1,30,40,7]
+          },
+          "reading": {
+            "duration": 3600,
+            "end": "2026-12-21 12:57:59.787386",
+            "start": "2026-12-21 11:57:59.787386",
+            "submission": ["2026-12-21 12:58:00.581753",0.7944,3600,1,35,40,8]
+          }
+        },
+        "counts": {
+          "listening": 272,
+          "reading": 438
+        },
+        "events": [
+          ["desktop_start","listening",1],
+          ["desktop_start","reading",1],
+          ["leave","listening",1],
+          ["leave","reading",3],
+          ["locked","reading",2],
+          ["unlock","reading",1]
+        ],
+        "examSeconds": 5521.845833,
+        "lastSeenSamples": 587,
+        "lockSamples": {
+          "0": [
+            3,
+            "离开次数达到上限"
+          ],
+          "1": [
+            4,
+            "离开次数达到上限"
+          ]
+        },
+        "maxDrift": 0.015,
+        "maxSeenAge": 4.782,
+        "reviews": 1,
+        "transitionSeconds": 0.145869,
+        "watchSeconds": 5524.076
+      },
+      "observations": [
+        "OBS 2026-12-21T11:25:58Z listening in_progress 0 0 0 remaining 1919.8 lastSeenSamples 1 maxAge 0.1 reviews 0",
+        "OBS 2026-12-21T11:26:08Z listening in_progress 1 0 0 remaining 1909.7 lastSeenSamples 2 maxAge 0.61 reviews 0",
+        "OBS 2026-12-21T11:31:13Z listening in_progress 1 0 0 remaining 1604.8 lastSeenSamples 47 maxAge 3.1 reviews 0",
+        "OBS 2026-12-21T11:36:14Z listening in_progress 1 0 0 remaining 1304.4 lastSeenSamples 77 maxAge 3.1 reviews 0",
+        "OBS 2026-12-21T11:41:14Z listening in_progress 1 0 0 remaining 1004.0 lastSeenSamples 107 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T11:46:15Z listening in_progress 1 0 0 remaining 703.6 lastSeenSamples 137 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T11:51:15Z listening in_progress 1 0 0 remaining 403.2 lastSeenSamples 167 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T11:56:15Z listening in_progress 1 0 0 remaining 102.9 lastSeenSamples 197 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T11:57:59Z reading in_progress 1 0 0 remaining 0 lastSeenSamples 209 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T12:03:00Z reading in_progress 1 0 0 remaining 3299.5 lastSeenSamples 240 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T12:08:00Z reading in_progress 1 0 0 remaining 2999.2 lastSeenSamples 270 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T12:13:01Z reading in_progress 1 0 0 remaining 2698.8 lastSeenSamples 300 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T12:18:01Z reading in_progress 1 0 0 remaining 2398.4 lastSeenSamples 330 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T12:23:01Z reading in_progress 1 0 0 remaining 2098.0 lastSeenSamples 360 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T12:27:44Z reading in_progress 2 0 0 remaining 1815.5 lastSeenSamples 393 maxAge 3.22 reviews 0",
+        "OBS 2026-12-21T12:27:49Z reading in_progress 3 1 0 remaining 1810.4 lastSeenSamples 394 maxAge 4.78 reviews 0",
+        "OBS 2026-12-21T12:27:53Z reading in_progress 3 0 1 remaining 1806.4 lastSeenSamples 396 maxAge 4.78 reviews 0",
+        "OBS 2026-12-21T12:27:57Z reading in_progress 4 1 1 remaining 1802.3 lastSeenSamples 398 maxAge 4.78 reviews 0",
+        "OBS 2026-12-21T12:33:05Z reading in_progress 4 1 1 remaining 1494.5 lastSeenSamples 437 maxAge 4.78 reviews 0",
+        "OBS 2026-12-21T12:38:05Z reading in_progress 4 1 1 remaining 1194.1 lastSeenSamples 467 maxAge 4.78 reviews 0",
+        "OBS 2026-12-21T12:43:05Z reading in_progress 4 1 1 remaining 893.8 lastSeenSamples 497 maxAge 4.78 reviews 0",
+        "OBS 2026-12-21T12:48:06Z reading in_progress 4 1 1 remaining 593.4 lastSeenSamples 527 maxAge 4.78 reviews 0",
+        "OBS 2026-12-21T12:53:06Z reading in_progress 4 1 1 remaining 293.0 lastSeenSamples 557 maxAge 4.78 reviews 0",
+        "OBS 2026-12-21T12:58:00Z finished submitted 4 1 1 remaining 0 lastSeenSamples 587 maxAge 4.78 reviews 1"
+      ],
+      "samples": [
+        [2.84,"listening",0,0,false,0.558,40,null,0,0,null,null,3,1],
+        [120.01,"listening",0,1,false,1.97,40,null,38,0,1,107307,3,1],
+        [240.02,"listening",0,1,false,2.981,40,null,76,0,1,227368,3,1],
+        [360.03,"listening",0,1,false,0.49,40,null,115,0,1,347696,3,1],
+        [480.22,"listening",0,1,false,2.687,40,null,153,0,2,17761,4,1],
+        [600.43,"listening",0,1,false,0.144,40,null,192,0,2,137824,4,1],
+        [720.64,"listening",0,1,false,1.1,40,null,230,0,2,258150,4,1],
+        [840.84,"listening",0,1,false,2.306,40,null,271,0,2,388305,4,1],
+        [960.85,"listening",0,1,false,0.816,40,null,310,0,3,56275,6,2],
+        [1081.06,"listening",0,1,false,1.023,40,null,348,0,3,176603,6,2],
+        [1201.25,"listening",0,1,false,2.965,40,null,386,0,3,296665,6,2],
+        [1321.26,"listening",0,1,false,0.224,40,null,424,0,3,416993,6,2],
+        [1441.46,"listening",0,1,false,1.432,40,null,463,0,4,87104,8,3],
+        [1561.47,"listening",0,1,false,1.936,40,null,501,0,4,207165,8,3],
+        [1681.5,"listening",0,1,false,0.464,40,null,539,0,4,327229,8,3],
+        [1801.7,"listening",0,1,false,1.413,40,null,578,0,4,447557,8,3],
+        [1921.74,"listening",0,1,false,1.95,40,null,616,0,4,450000,9,3],
+        [1923.56,"reading",0,1,false,0.232,40,40,616,0,4,450000,11,3],
+        [2041.76,"reading",0,1,false,2.673,40,40,616,38,4,450000,11,3],
+        [2161.78,"reading",0,1,false,1.444,40,40,616,77,4,450000,11,3],
+        [2281.79,"reading",0,1,false,1.21,40,40,616,116,4,450000,11,3],
+        [2401.82,"reading",0,1,false,2.24,40,40,616,154,4,450000,11,3],
+        [2521.83,"reading",0,1,false,0.497,40,40,616,192,4,450000,11,3],
+        [2641.84,"reading",0,1,false,2.257,40,40,616,231,4,450000,11,3],
+        [2761.86,"reading",0,1,false,1.023,40,40,616,270,4,450000,11,3],
+        [2881.88,"reading",0,1,false,0.291,40,40,616,308,4,450000,11,3],
+        [3001.91,"reading",0,1,false,1.08,40,40,616,347,4,450000,11,3],
+        [3121.93,"reading",0,1,false,3.092,40,40,616,385,4,450000,11,3],
+        [3241.95,"reading",0,1,false,0.862,40,40,616,423,4,450000,11,3],
+        [3361.98,"reading",0,1,false,1.898,40,40,616,462,4,450000,11,3],
+        [3481.99,"reading",0,1,false,1.408,40,40,616,501,4,450000,11,3],
+        [3602,"reading",0,1,false,2.921,40,40,616,539,4,450000,11,3],
+        [3707.67,"reading",0,2,false,0.7,40,40,616,571,4,450000,11,3],
+        [3711.91,"reading",0,2,false,4.94,40,40,616,579,4,450000,14,6],
+        [3716.06,"reading",0,3,false,1.096,40,40,616,583,4,450000,17,6],
+        [3720.91,"reading",0,4,true,0.146,40,40,616,588,4,450000,18,6],
+        [3722.13,"reading",0,4,true,0.663,40,40,616,588,4,450000,18,6],
+        [3842.14,"reading",0,4,true,1.923,40,40,616,627,4,450000,18,6],
+        [3962.34,"reading",0,4,true,0.125,40,40,616,665,4,450000,18,6],
+        [4082.35,"reading",0,4,true,2.633,40,40,616,704,4,450000,18,6],
+        [4202.37,"reading",0,4,true,0.91,40,40,616,742,4,450000,18,6],
+        [4322.41,"reading",0,4,true,2.941,40,40,616,781,4,450000,18,6],
+        [4442.44,"reading",0,4,true,1.228,40,40,616,820,4,450000,18,6],
+        [4562.47,"reading",0,4,true,1.004,40,40,616,858,4,450000,18,6],
+        [4682.67,"reading",0,4,true,1.457,40,40,616,897,4,450000,18,6],
+        [4802.69,"reading",0,4,true,2.726,40,40,616,935,4,450000,18,6],
+        [4922.72,"reading",0,4,true,0.758,40,40,616,973,4,450000,18,6],
+        [5042.74,"reading",0,4,true,2.777,40,40,616,1012,4,450000,18,6],
+        [5162.77,"reading",0,4,true,1.301,40,40,616,1050,4,450000,18,6],
+        [5282.8,"reading",0,4,true,2.833,40,40,616,1089,4,450000,18,6],
+        [5402.83,"reading",0,4,true,1.367,40,40,616,1128,4,450000,18,6],
+        [5522.86,"reading",0,4,true,2.15,40,40,616,1166,4,450000,18,6]
+      ],
+      "driver": {
+        "mode": "full",
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.8 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 5,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": ["enforce",3,60],
+        "trackSeconds": 450,
+        "listeningLimit": 1920,
+        "readingLimit": 3600,
+        "serviceLimit": 6300,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "a525a2f12b327a1935cd033c1b5607acb046a8b1a6d18c132a0feb9ac4f6e192",
+          "desktop/test/exam-visibility.test.cjs": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+        },
+        "productFiles": 465,
+        "worktreeDigest": "acf65cd5faaaa64af0131fc1f68180d582a3a279545e525dc4419d1cde87beaa",
+        "disjointDesktopAndPwaStudents": true,
+        "beforeReconnect": {
+          "leaves": 2,
+          "closedIntervals": 3,
+          "locks": 0
+        },
+        "afterReconnect": {
+          "leaves": 3,
+          "closedIntervals": 4,
+          "locks": 1
+        },
+        "firstLock": {
+          "leaves": 3,
+          "seconds": 8.108,
+          "reason": "count"
+        },
+        "wallSeconds": 5524.312,
+        "client": {
+          "native": false,
+          "focus": 0,
+          "windows": 1,
+          "signals": [
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show",
+            "hide",
+            "minimize",
+            "restore",
+            "show"
+          ],
+          "ranges": [1,2,3,4],
+          "acceptedEvents": {
+            "listening": 616,
+            "reading": 1166
+          },
+          "offlineFailures": 3,
+          "saves": 2,
+          "manualRequests": 0,
+          "lockedWritesDenied": 3,
+          "errors": [],
+          "network": [
+            {
+              "route": "listening-start",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 1976,
+              "plannedSend": false,
+              "response": 1986,
+              "status": 200,
+              "at": 1986,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "media",
+              "part": 1,
+              "method": "GET",
+              "resource": "media",
+              "sent": 1995,
+              "plannedSend": false,
+              "response": 2000,
+              "status": 206,
+              "at": 2002,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 1,
+                "part": 0,
+                "position": 2,
+                "ms": 1651,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 1,
+              "method": "GET",
+              "resource": "media",
+              "sent": 2006,
+              "plannedSend": false,
+              "response": 2015,
+              "status": 206,
+              "at": 2017,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 1,
+                "part": 1,
+                "position": 13,
+                "ms": 1666,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 2,
+              "method": "GET",
+              "resource": "media",
+              "sent": 452029,
+              "plannedSend": false,
+              "response": 452040,
+              "status": 206,
+              "at": 452049,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 2,
+                "part": 2,
+                "position": 7,
+                "ms": 451698,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 3,
+              "method": "GET",
+              "resource": "media",
+              "sent": 902089,
+              "plannedSend": false,
+              "response": 902105,
+              "status": 206,
+              "at": 902107,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 3,
+                "part": 2,
+                "position": 0,
+                "ms": 901756,
+                "ended": 901731,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 3,
+              "method": "GET",
+              "resource": "media",
+              "sent": 902113,
+              "plannedSend": false,
+              "response": 902118,
+              "status": 206,
+              "at": 902121,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 3,
+                "part": 3,
+                "position": 0,
+                "ms": 901770,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 4,
+              "method": "GET",
+              "resource": "media",
+              "sent": 1352170,
+              "plannedSend": false,
+              "response": 1352182,
+              "status": 206,
+              "at": 1352183,
+              "planned": false,
+              "error": "ERR_FAILED",
+              "playback": {
+                "source": 4,
+                "part": 3,
+                "position": 0,
+                "ms": 1351832,
+                "ended": 1351811,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "media",
+              "part": 4,
+              "method": "GET",
+              "resource": "media",
+              "sent": 1352185,
+              "plannedSend": false,
+              "response": 1352193,
+              "status": 206,
+              "at": 1352198,
+              "planned": false,
+              "error": null,
+              "playback": {
+                "source": 4,
+                "part": 4,
+                "position": 14,
+                "ms": 1351847,
+                "ended": null,
+                "mediaError": 0
+              }
+            },
+            {
+              "route": "listening-complete",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 1802229,
+              "plannedSend": false,
+              "response": 1802240,
+              "status": 200,
+              "at": 1802240,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "listening-expire",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 1922873,
+              "plannedSend": false,
+              "response": 1922892,
+              "status": 200,
+              "at": 1922892,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-start",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 1923023,
+              "plannedSend": false,
+              "response": 1923032,
+              "status": 200,
+              "at": 1923032,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 3707541,
+              "plannedSend": true,
+              "at": 3707542,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 3708920,
+              "plannedSend": true,
+              "at": 3708921,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-event",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 3710746,
+              "plannedSend": true,
+              "at": 3710747,
+              "status": null,
+              "planned": true,
+              "error": "ERR_CONNECTION_REFUSED",
+              "playback": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 3712306,
+              "plannedSend": false,
+              "response": 3712310,
+              "status": 409,
+              "at": 3712310,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-resume",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 3714548,
+              "plannedSend": false,
+              "response": 3714553,
+              "status": 409,
+              "at": 3714553,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 3714633,
+              "plannedSend": false,
+              "response": 3714641,
+              "status": 409,
+              "at": 3714641,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-save",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 3720687,
+              "plannedSend": false,
+              "response": 3720696,
+              "status": 409,
+              "at": 3720696,
+              "planned": false,
+              "error": null
+            },
+            {
+              "route": "reading-expire",
+              "method": "POST",
+              "resource": "xhr",
+              "sent": 5523804,
+              "plannedSend": false,
+              "response": 5523829,
+              "status": 200,
+              "at": 5523829,
+              "planned": false,
+              "error": null
+            }
+          ],
+          "warningProgress": 2.54,
+          "tracks": [
+            {
+              "part": 1,
+              "first": 2,
+              "last": 450000,
+              "started": 1652,
+              "duration": 450,
+              "updates": 1695,
+              "rateChanges": 0,
+              "midpoint": 225245,
+              "ended": 451670
+            },
+            {
+              "part": 2,
+              "first": 0,
+              "last": 450000,
+              "started": 451691,
+              "duration": 450,
+              "updates": 1695,
+              "rateChanges": 0,
+              "midpoint": 225212,
+              "ended": 901731
+            },
+            {
+              "part": 3,
+              "first": 0,
+              "last": 450000,
+              "started": 901756,
+              "duration": 450,
+              "updates": 1695,
+              "rateChanges": 0,
+              "midpoint": 225212,
+              "ended": 1351811
+            },
+            {
+              "part": 4,
+              "first": 0,
+              "last": 450000,
+              "started": 1351833,
+              "duration": 450,
+              "updates": 1695,
+              "rateChanges": 0,
+              "midpoint": 225229,
+              "ended": 1801872
+            }
+          ],
+          "mediaErrors": [],
+          "checkClock": "01:59",
+          "reviewSeconds": 119,
+          "offlineClockDrop": 5,
+          "reloadingLock": false,
+          "testingLock": false,
+          "lockedClockDrop": 2,
+          "receipt": true,
+          "handovers": [1,3,4]
+        },
+        "events": {
+          "ack": 2,
+          "blur": 5,
+          "desktop_start": 2,
+          "hello": 6,
+          "hidden": 5,
+          "leave": 4,
+          "locked": 2,
+          "unlock": 1,
+          "visible": 5
+        },
+        "leavesSeconds": [2.456,2.453,3.199,2.504],
+        "reviews": 1,
+        "listening": {
+          "limit": 1920,
+          "delay": 0.906,
+          "duration": 1920,
+          "correct": 30,
+          "total": 40,
+          "band": 7,
+          "auto": true
+        },
+        "reading": {
+          "limit": 3600,
+          "delay": 0.794,
+          "duration": 3600,
+          "correct": 35,
+          "total": 40,
+          "band": 8,
+          "auto": true
+        },
+        "heartbeatLowerBound": {
+          "listening": 612,
+          "reading": 1153
+        },
+        "lastSeenBeforeReceipt": 3.252
+      },
+      "reviewIssues": [],
+      "wire": {
+        "media": [
+          [1,1,1,4],
+          [2,1,0,null],
+          [3,1,1,6],
+          [4,1,1,2]
+        ],
+        "outages": [
+          ["ERR_CONNECTION_REFUSED","reading-event",3707541,3707542],
+          ["ERR_CONNECTION_REFUSED","reading-event",3708920,3708921],
+          ["ERR_CONNECTION_REFUSED","reading-event",3710746,3710747]
+        ],
+        "conflicts": ["reading-save","reading-resume","reading-save","reading-save"],
+        "issues": []
+      }
+    }
+  }
+}

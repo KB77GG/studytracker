@@ -1,0 +1,342 @@
+{
+  "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+  "cleanup": {
+    "lab": {
+      "snapshot": "D1.11 worktree@a7c7c85c",
+      "temp_root_removed": true,
+      "ports_closed": true,
+      "leftover_processes": [],
+      "repo_state_changed": [],
+      "non_loopback_attempts": 0,
+      "wechat_mock_calls": 0,
+      "wechat_token_requests": 0,
+      "children": 3,
+      "children_with_missing_report": 0,
+      "ok": true
+    }
+  },
+  "mode": "desk",
+  "unlocks": 0,
+  "outages": [],
+  "trackSeconds": 4,
+  "serviceLimit": 150,
+  "events": {},
+  "desktopPatch": {
+    "services/desktop_listening_template.py": "c110290541220e0a7a075d898d466df602bf75990fe92736a1cf74cd6ed0115c",
+    "services/desktop_reading_template.py": "049df2ebdd3911335d345f96e3bdaf6dd19bed03151f9c49b946f556b18f9ccf",
+    "static/brand/desktop-ridge.svg": "efb92b498c29d33e7fc1bc4f8fd4ee44250ab7412d7018799c74b0acb8bfebfa",
+    "static/css/desktop_desk.css": "68641cdabc74f955f15f1d724bd7abd7ec5783bef307a3002a043ce0f969298f",
+    "static/css/desktop_review.css": "05a869544d5293f15addea6bb2240faf99c3a0b880265fba382ee38e1dea50e0",
+    "static/css/desktop_word_view.css": "18fbecf3c4a01e26acccd118e9998d5e69f646309bf1029a10f511d55325c279",
+    "static/js/desk.js": "a2de5e18f45ef2b64065cad76fad7f3f2149b02609c4c5187460cb6c64616eaa",
+    "static/js/desk_v2.js": "b6d15aef0d9b34f356e66956d9f7bf2f80f417fa5070852c724a456c759a8de2",
+    "static/js/desktop_desk.js": "53b8683f5c3b58d1e2f08fc74a73432d0b75492e8957daed90e8fc09c6ee09e0",
+    "static/js/desktop_review.js": "ebbae1c0a7aef9f3d73398c57b4b888397ea1bcca536edadc8d847f22a6adfd8",
+    "static/js/desktop_word_view.js": "3b3926f4a06e178a9dc1062bcbe4986c45eba50da3207ee325d3b8eba8ae3858",
+    "static/js/practice_vocabulary_page.js": "c25c671983f83f437ab06a7b120d16566110b81af79a1ef25b5ac600bad18578",
+    "static/js/practice_vocabulary_recovery.js": "cb24834b784e51fa55149a7467b129eee5d244c9f7e8a0b2149fe2d466097dd5",
+    "static/js/practice_vocabulary_render.js": "b0da0fa34fca1286e37d1807f4929ae351dcf19d92af50871be3d64ff27e037a",
+    "static/js/review_pairs.js": "b6d27a1b104cc8bbda0000f00704d492bd2b85521a5a6fa959dfe899c986826c",
+    "static/js/review_reading.js": "c95ffb3354bdf3903397eadcc2228610491e881f4107f37e9c7982c86d21d7f8",
+    "static/js/word_study_v2.js": "51ba707fa4c905fd7967086624544bf655fc6b8e966893dbbf6c205391354733",
+    "templates/practice/desk.html": "adbfbac9ca229d77ae854a3adfe6ebd29ad31c89f8ce5ea26983020199866163",
+    "templates/practice/vocabulary_task.html": "b849c3663709984af8dd3a8ad33b1f4bec10c212bf08ed73e0eb53ee84d1f088"
+  },
+  "productFiles": 473,
+  "worktreeDigest": "65bee773cebac1e7a6eadad76e5a330efed14fcdf63aa178d02fcea62fd92d59",
+  "disjointDesktopAndPwaStudents": true,
+  "client": {
+    "focus": 0,
+    "windows": 1,
+    "manualRequests": 0,
+    "errors": [],
+    "writes": {},
+    "checks": [
+      {
+        "step": "desk",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1024,
+        "height": 668,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 225,
+        "edge": [
+          853,
+          133,
+          964,
+          173
+        ],
+        "overflow": [],
+        "radius": "9px",
+        "ink": "rgb(0, 85, 79)",
+        "background": "rgb(226, 244, 239)",
+        "outline": "rgb(0, 85, 79) none 3px",
+        "actionHeight": 40
+      },
+      {
+        "step": "desk",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1280,
+        "height": 808,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 85,
+        "edge": [
+          1105,
+          133,
+          1216,
+          173
+        ],
+        "overflow": [],
+        "radius": "9px",
+        "ink": "rgb(0, 85, 79)",
+        "background": "rgb(226, 244, 239)",
+        "outline": "rgb(0, 85, 79) none 3px",
+        "actionHeight": 40
+      },
+      {
+        "step": "empty",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1024,
+        "height": 668,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 0,
+        "edge": [
+          119,
+          225,
+          191,
+          252
+        ],
+        "overflow": [],
+        "radius": "0px",
+        "ink": "rgb(21, 33, 55)",
+        "background": "rgba(0, 0, 0, 0)",
+        "outline": "rgb(21, 33, 55) none 3px",
+        "actionHeight": 27
+      },
+      {
+        "step": "empty",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1280,
+        "height": 808,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 0,
+        "edge": [
+          283,
+          225,
+          355,
+          252
+        ],
+        "overflow": [],
+        "radius": "0px",
+        "ink": "rgb(21, 33, 55)",
+        "background": "rgba(0, 0, 0, 0)",
+        "outline": "rgb(21, 33, 55) none 3px",
+        "actionHeight": 27
+      },
+      {
+        "step": "status",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1024,
+        "height": 668,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 20,
+        "edge": [
+          492,
+          227,
+          682,
+          249
+        ],
+        "overflow": [],
+        "radius": "0px",
+        "ink": "rgb(82, 96, 115)",
+        "background": "rgba(0, 0, 0, 0)",
+        "outline": "rgb(82, 96, 115) none 3px",
+        "actionHeight": 22.5
+      },
+      {
+        "step": "status",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1280,
+        "height": 808,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 0,
+        "edge": [
+          728,
+          227,
+          918,
+          249
+        ],
+        "overflow": [],
+        "radius": "0px",
+        "ink": "rgb(82, 96, 115)",
+        "background": "rgba(0, 0, 0, 0)",
+        "outline": "rgb(82, 96, 115) none 3px",
+        "actionHeight": 22.5
+      },
+      {
+        "step": "sessions",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1024,
+        "height": 668,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 0,
+        "edge": [
+          868,
+          206,
+          979,
+          246
+        ],
+        "overflow": [],
+        "radius": "9px",
+        "ink": "rgb(255, 255, 255)",
+        "background": "rgb(0, 110, 103)",
+        "outline": "rgb(255, 255, 255) none 3px",
+        "actionHeight": 40
+      },
+      {
+        "step": "sessions",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1280,
+        "height": 808,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 0,
+        "edge": [
+          1120,
+          206,
+          1231,
+          246
+        ],
+        "overflow": [],
+        "radius": "9px",
+        "ink": "rgb(255, 255, 255)",
+        "background": "rgb(0, 110, 103)",
+        "outline": "rgb(255, 255, 255) none 3px",
+        "actionHeight": 40
+      },
+      {
+        "step": "long",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1024,
+        "height": 668,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 327,
+        "edge": [
+          127,
+          418,
+          263,
+          458
+        ],
+        "overflow": [],
+        "radius": "9px",
+        "ink": "rgb(255, 255, 255)",
+        "background": "rgb(0, 110, 103)",
+        "outline": "rgb(255, 255, 255) none 3px",
+        "actionHeight": 40
+      },
+      {
+        "step": "long",
+        "reduce": true,
+        "motion": false,
+        "collision": false,
+        "width": 1280,
+        "height": 808,
+        "token": "#006e67",
+        "scrollX": 0,
+        "scrollY": 187,
+        "edge": [
+          291,
+          418,
+          427,
+          458
+        ],
+        "overflow": [],
+        "radius": "9px",
+        "ink": "rgb(255, 255, 255)",
+        "background": "rgb(0, 110, 103)",
+        "outline": "rgb(255, 255, 255) none 3px",
+        "actionHeight": 40
+      }
+    ],
+    "boundaries": {
+      "empty": {
+        "progress": null,
+        "main": 0,
+        "labels": [],
+        "names": []
+      },
+      "status": {
+        "progress": [
+          1,
+          4
+        ],
+        "main": 0,
+        "labels": [],
+        "names": [
+          "桌面端暂不支持",
+          "已提交，待批改",
+          "需在其他端听音",
+          "桌面端暂不支持",
+          "已完成"
+        ]
+      },
+      "sessions": {
+        "progress": null,
+        "main": 1,
+        "labels": [
+          "考前检查",
+          "继续模考",
+          "查看成绩",
+          "继续模考"
+        ],
+        "names": []
+      },
+      "long": {
+        "progress": [
+          1,
+          4
+        ],
+        "main": 1,
+        "labels": [
+          "考前检查"
+        ],
+        "names": [
+          "继续阅读",
+          "已提交，待批改",
+          "需在其他端听音",
+          "桌面端暂不支持",
+          "已完成"
+        ]
+      }
+    },
+    "elapsed": 5.564579333
+  },
+  "wallSeconds": 5.564579333,
+  "variant": "reduced",
+  "removed": true
+}

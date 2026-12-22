@@ -1,0 +1,137 @@
+"""Export the isolated server and run selected tests against synthetic data only."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from isolated import D as ROOT, checked, inputs, sha  # noqa: E402
+
+
+def export(tree):
+    assert tree.resolve().is_relative_to(Path(os.environ["TMPDIR"])) and not tree.exists()
+    digests = inputs(ROOT)
+    # Selected tests inspect the tracked defaults in a fresh directory only.
+    # Never copy a local config or load it as the running application config.
+    for n, h in digests.items():
+        dst = tree / n
+        dst.parent.mkdir(exist_ok=True, parents=True)
+        contents = checked(ROOT / n)
+        assert sha(contents) == h
+        dst.write_bytes(contents)
+    defaults = subprocess.check_output(["git", "show", "HEAD:config.py"], cwd=ROOT)
+    (tree / "config.py").write_bytes(defaults)
+    digests["config.py"] = sha(defaults)
+    print("SYNTHETIC_EXPORT", len(digests), sha(json.dumps(digests, sort_keys=True).encode()))
+
+
+def main():
+    assert __debug__ and sys.flags.isolated and sys.dont_write_bytecode
+    runner = "docs/reviews/practice-web-batch1-20261126/run_tests.py"
+    tmp = Path(os.environ["TMPDIR"]).resolve()
+    assert tmp.parent.parent == Path("/tmp").resolve() and tmp.parent.name.startswith("sage-qa.")
+    with tempfile.TemporaryDirectory(dir=tmp) as folder:
+        tree = Path(folder) / "candidate"
+        export(tree)
+        for n in [
+            runner,
+            "scripts/create_exam_integrity_tables.py",
+            *[
+                f
+                for f in subprocess.check_output(
+                    ["git", "ls-files", "-z", "tests"], cwd=ROOT, text=True
+                ).split("\0")
+                if f.endswith(".py") and Path(f).parent == Path("tests")
+            ],
+        ]:
+            assert (ROOT / n).resolve() == ROOT / n
+            (tree / n).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / n, tree / n)
+        import runpy
+
+        runpy.run_path(str(tree / "tests/desktop_exam_fixture.py"))["corrections"](tree)
+        assert not any((tree / k).exists() for k in (".env", "app.db", "instance"))
+        shutil.copyfile(HERE / "boundaries.py", tree / "tests/test_d111_boundaries.py")
+        selected = [
+            "tests.test_" + name
+            for name in (
+                "d111_boundaries",
+                "practice_desktop_exam_app",
+                "practice_desktop_reading_app",
+                "practice_desktop_listening_app",
+                "practice_desktop_words_app",
+                "practice_reading_v2",
+                "practice_listening_v2",
+                "word_study_v2_app",
+                "exam_integrity_service",
+                "exam_integrity_routes",
+                "mock_exam_runtime",
+                "mock_exam_runtime_routes",
+                "mock_exam_review_workflow",
+                "mock_exam_student_review",
+                "mock_exam_template_isolation",
+                "practice_desk_v2",
+                "practice_history",
+                "study_desk_recent",
+                "practice_review_v2",
+                "practice_channel_isolation_app",
+                "practice_desktop_readonly_app",
+            )
+        ]
+        import ast
+
+        daily = ast.parse((tree / "tests/test_task_daily_desk.py").read_text())
+        skip = "test_intensive_zero_based_sentences_and_writing_roundtrip"
+        (group,) = [
+            k for k in daily.body if isinstance(k, ast.ClassDef) and k.name == "DailyDeskTest"
+        ]
+        names = [
+            m.name
+            for m in group.body
+            if isinstance(m, ast.FunctionDef) and m.name.startswith("test_")
+        ]
+        assert skip in names
+        print("EXCLUDED_REQUIRES_WRITING_LIBRARY", skip)
+        selected.extend("tests.test_task_daily_desk.DailyDeskTest." + k for k in names if k != skip)
+        result = subprocess.run(
+            [sys.executable, "-IB", runner, *selected],
+            cwd=tree,
+            text=True,
+            capture_output=True,
+            timeout=120,
+        )
+        for line in (result.stdout + "\n" + result.stderr).splitlines():
+            if "... skipped " in line:
+                print(line[:155])
+            if line.startswith(
+                (
+                    "Ran ",
+                    "OK",
+                    "FAIL",
+                    "ERROR",
+                    "PRIVATE_CONFIG_OK",
+                    "  File ",
+                    "AssertionError",
+                    "TypeError",
+                    "ImportError",
+                    "ModuleNotFoundError",
+                    "NameError",
+                    "AttributeError",
+                    "KeyError",
+                    "ValueError",
+                    "FileNotFoundError",
+                )
+            ):
+                print(line[:170])
+        assert "network calls=0" in result.stdout and "Ran 0 tests" not in result.stderr
+        assert not result.returncode
+    assert not tree.exists()
+
+
+if __name__ == "__main__":
+    main()

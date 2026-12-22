@@ -1,0 +1,218 @@
+"""Hidden Mac acceptance. Only fixed status names cross into the evidence."""
+
+import fcntl
+import json
+import os
+import re
+import select
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from contextlib import closing, contextmanager
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+from socketserver import TCPServer
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from candidate import BASE, candidate  # noqa: E402
+
+DESKTOP = HERE.parents[3] / "desktop"
+ELECTRON = DESKTOP / "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+HOME = Path(os.environ["HOME"])
+LAB = HOME.parent
+TICKET = LAB / "approved-origin"
+
+
+@contextmanager
+def redirect_only(port, target):
+    class Redirect(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(302)
+            self.send_header("Location", target + "/practice/app/")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    class LocalServer(TCPServer):
+        allow_reuse_address = True
+
+    with LocalServer(("127.0.0.1", port), Redirect) as site:
+        thread = threading.Thread(target=site.serve_forever, args=(0.05,), daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            site.shutdown()
+            thread.join(5)
+            assert not thread.is_alive()
+
+
+@contextmanager
+def process(entry):
+    cmd = [
+        ELECTRON,
+        "--lab-hidden",
+        "--no-activate",
+        "--use-mock-keychain",
+        "--disable-background-networking",
+        "--mute-audio",
+        f"--user-data-dir={HOME / 'profile'}",
+        entry,
+    ]
+    child = subprocess.Popen(
+        cmd,
+        cwd=DESKTOP,
+        env={k: os.environ[k] for k in ("PATH", "LANG", "HOME", "TMPDIR")},
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        yield child
+    finally:
+        if child.poll() is None:
+            os.killpg(child.pid, signal.SIGTERM)
+            try:
+                child.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(child.pid, signal.SIGKILL)
+                child.communicate(timeout=5)
+
+
+def standalone(expected):
+    with process(DESKTOP) as child:
+        _, err = child.communicate(timeout=15)
+        assert child.returncode == expected and ("LAB_START_DENIED" in err) == (expected == 2)
+
+
+def drive(payload, server, steps):
+    with process(HERE / "driver.cjs") as child:
+        request = LAB / "request"
+        deadline = time.monotonic() + 80
+        data = json.dumps(payload)
+        while True:
+            try:
+                out, err = child.communicate(data, timeout=0.1)
+                break
+            except subprocess.TimeoutExpired:
+                data = None
+                assert time.monotonic() < deadline, "Electron timed out"
+            if request.exists():
+                step = request.read_text()
+                request.unlink()
+                assert steps and step == steps.pop(0)
+                if step == "second":
+                    standalone(0)
+                elif step == "offline":
+                    server.stop()
+                    assert server.run.stops[-1]["exit"] == 0 and not server.run.stops[-1]["forced"]
+                elif step == "restart":
+                    server.start("F6", duration=180)
+                else:
+                    raise AssertionError("unexpected command")
+                (LAB / "ack").touch()
+        if child.returncode or "LAB_PASS" not in out.splitlines():
+            safe = [
+                line
+                for line in out.splitlines()
+                if line.startswith("CHECK ") and all(c.isalnum() or c in " -_" for c in line)
+            ]
+            print("Last checks", safe[-5:], child.returncode, "denied", "LAB_START_DENIED" in err)
+            raise AssertionError("Electron acceptance failed")
+        assert not steps
+        return [line[6:] for line in out.splitlines() if line.startswith("CHECK ")]
+
+
+def verify(report):
+    with candidate(report) as (case, server, env), socket.socket() as trap:
+        trap.bind(("127.0.0.1", 0))
+        trap.listen()
+        other = f"http://127.0.0.1:{trap.getsockname()[1]}"
+        print("CANDIDATE_READY", flush=True)
+        standalone(2)
+        TICKET.write_text(json.dumps({"parent": os.getpid(), "origin": "https://example.invalid"}))
+        standalone(2)
+        TICKET.write_text(json.dumps({"parent": -1, "origin": other}))
+        standalone(2)
+        TICKET.write_text(json.dumps({"parent": os.getpid(), "origin": server.origin}))
+        report["startupRejected"] = ["missing-approval", "non-loopback", "unrelated-launcher"]
+        manifest = case.seed_manifest
+        user = manifest["pwa1"]["users"]["b"]
+        tasks = manifest["pwa1"]["tasks"]["b"]
+        report["journey"] = drive(
+            {
+                "origin": server.origin,
+                "other": other,
+                "mode": "journey",
+                "username": user["username"],
+                "password": manifest["password"],
+                "name": user["name"],
+                "task": tasks["vocabulary"]["id"],
+            },
+            server,
+            ["second", "second"],
+        )
+        print("JOURNEY_OK", flush=True)
+        assert server.stop() == 0 and not case.stops[-1]["forced"]
+        # Same approved port, only an empty 302. No credentials sent to the redirect fixture.
+        with redirect_only(server.port, other):
+            report["redirect"] = drive(
+                {"mode": "redirect", "origin": server.origin, "other": other}, server, []
+            )
+        print("REDIRECT_OK", flush=True)
+        assert env.wait_port_closed(server.port)
+        report["coldOffline"] = drive(
+            {"mode": "coldOffline", "origin": server.origin}, server, ["restart"]
+        )
+        report["relaunch"] = drive(
+            {"mode": "relaunch", "origin": server.origin}, server, ["offline", "restart"]
+        )
+        assert not select.select([trap], [], [], 0)[0], "request reached another port"
+        assert server.child.poll() is None
+        assert server.stop() == 0 and not case.stops[-1]["forced"]
+        db = case.data / "app.sqlite"
+        assert env.inside(db, case.data) and not db.is_symlink()
+        with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+            for table in ("practice_submission_attempt", "mock_exam_session"):
+                assert conn.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
+        report["submissions"] = 0
+        report["otherPortConnections"] = 0
+        assert not any(value in json.dumps(report) for value in case.secrets())
+        assert not env.leftover(str(HOME / "profile"))
+        assert not any((HOME / "downloads").iterdir())
+        report["downloadFiles"] = 0
+
+
+def main():
+    if not (__debug__ and sys.flags.isolated and sys.dont_write_bytecode):
+        raise SystemExit("Use run.sh with Python -I -B")
+    assert re.fullmatch(r"/private/tmp/spd11\.[a-zA-Z0-9]+", str(LAB))
+    assert HOME == LAB / "home" and Path(os.environ["TMPDIR"]) == LAB / "temp"
+    assert not os.path.lexists(TICKET) and LAB.resolve() == LAB
+    assert ELECTRON.is_file() and (DESKTOP / "dist/main/index.js").is_file()
+    report = {
+        "base": BASE,
+        "productFiles": 56,
+        "cleanup": {},
+        "architecture": os.uname().machine,
+        "electron": (DESKTOP / "node_modules/electron/dist/version").read_text().strip(),
+    }
+    pkg = json.loads((DESKTOP / "package.json").read_bytes())
+    assert report["electron"] == pkg["devDependencies"]["electron"]
+    # Bound independent launches as well as Electron's per-profile native lock.
+    with Path(__file__).open() as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        verify(report)
+    print("D11_PASS", json.dumps(report, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

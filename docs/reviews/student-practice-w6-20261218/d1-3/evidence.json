@@ -1,0 +1,267 @@
+{
+  "date": "2026-12-21",
+  "branch": "codex/sage-d13-reading-20261221",
+  "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+  "backend": {
+    "script": "backend.sh",
+    "tests": 180,
+    "passed": 175,
+    "skipped": 5,
+    "failed": 0,
+    "deferred": [
+      "test_admission_pause_closes_desktop_channel_only",
+      "test_client_below_minimum_version_gets_upgrade_answer_only",
+      "test_each_list_keeps_its_own_surface",
+      "test_mini_program_capability_is_any_channel",
+      "test_qr_started_on_desktop_needs_a_desktop_listed_phone_and_the_same_channel"
+    ],
+    "privateSQLite": true,
+    "networkCalls": 0,
+    "templateBaseline": "test_default_off_four_templates_are_byte_identical_to_plan_baseline",
+    "desktopReading": 8
+  },
+  "channels": {
+    "script": "backend.sh",
+    "localReference": "675e9426",
+    "states": 13,
+    "profiles": 4,
+    "miniReads": 208,
+    "externalCalls": 0
+  },
+  "node": {
+    "script": "node.sh",
+    "webPassed": 189,
+    "desktopPassed": 8,
+    "failed": 0
+  },
+  "mac": {
+    "runs": [
+      "npm run test:mac",
+      "bash run.sh --online",
+      "bash run.sh",
+      "bash run.sh --online"
+    ],
+    "exitCodes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "sameReportsForRepeatedModes": true,
+    "cleanExits": 4,
+    "offlineRetry": {
+      "online": false,
+      "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+      "cleanup": {
+        "lab": {
+          "snapshot": "D1.3 worktree@a7c7c85c",
+          "temp_root_removed": true,
+          "ports_closed": true,
+          "leftover_processes": [],
+          "repo_state_changed": [],
+          "non_loopback_attempts": 0,
+          "wechat_mock_calls": 0,
+          "wechat_token_requests": 0,
+          "children": 5,
+          "children_with_missing_report": 0,
+          "ok": true
+        }
+      },
+      "architecture": "arm64",
+      "electron": "45.8.2",
+      "productFiles": 446,
+      "worktreeDigest": "8ac2b756961fc905fb0bfb1d388fe6ea8adbcdccb0fb83ce3284baba37d87354",
+      "temporaryUiAssets": 5,
+      "disjointDesktopAndPwaStudents": true,
+      "startupRejected": [
+        "missing-approval",
+        "non-loopback",
+        "unrelated-launcher"
+      ],
+      "journey": [
+        "native-lock",
+        "real-login-hidden-sandbox",
+        "popup-denied",
+        "navigation-denied",
+        "requests-denied",
+        "permission-denied",
+        "download-canceled",
+        "synthetic-login-desk-v2-own-task-and-identity",
+        "aligned-header-read-only-home",
+        "own-second-assignment-redacted-one-passage",
+        "reload-restored-one-answer",
+        "sibling-has-no-draft",
+        "latest-draft-hero-and-real-confirmation",
+        "offline-submit-kept-snapshot",
+        "service-restarted",
+        "retry-clicked",
+        "score-visible",
+        "server-receipt-one-right-one-wrong",
+        "short-sentence-and-translation-visible-1024x700",
+        "wrong-question-two-evidence-sentences-understanding-translation-answer-analysis",
+        "score-visible",
+        "same-task-readonly-reopen-and-return",
+        "marker-overwrite-five-reads-no-store",
+        "native-second-instance",
+        "mac-close-activate-session",
+        "native-reopen-with-no-window",
+        "logout-and-reopen-anonymous",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "refused": [
+        "native-lock",
+        "pwa-only-student-refused-no-data",
+        "closed-page-logout",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "redirect": [
+        "native-lock",
+        "redirect-denied",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "coldOffline": [
+        "native-lock",
+        "server-offline",
+        "manual-retry-login",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "relaunch": [
+        "native-lock",
+        "cold-restart-empty-partition",
+        "server-offline",
+        "manual-retry-login",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "reading": {
+        "rounds": 1,
+        "attempts": 1,
+        "submissions": 1,
+        "scoreRecords": 1,
+        "accuracy": 50,
+        "correct": 1,
+        "total": 2,
+        "wrong": [
+          4
+        ],
+        "sameOwnerTaskPassageAndReceipt": true,
+        "generatedTokens": 0,
+        "savedWords": 0
+      },
+      "mockSessions": 0,
+      "qrRows": 0,
+      "otherPortConnections": 0,
+      "downloadFiles": 0
+    },
+    "online": {
+      "online": true,
+      "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+      "cleanup": {
+        "lab": {
+          "snapshot": "D1.3 worktree@a7c7c85c",
+          "temp_root_removed": true,
+          "ports_closed": true,
+          "leftover_processes": [],
+          "repo_state_changed": [],
+          "non_loopback_attempts": 0,
+          "wechat_mock_calls": 0,
+          "wechat_token_requests": 0,
+          "children": 4,
+          "children_with_missing_report": 0,
+          "ok": true
+        }
+      },
+      "architecture": "arm64",
+      "electron": "45.8.2",
+      "productFiles": 446,
+      "worktreeDigest": "8ac2b756961fc905fb0bfb1d388fe6ea8adbcdccb0fb83ce3284baba37d87354",
+      "temporaryUiAssets": 5,
+      "disjointDesktopAndPwaStudents": true,
+      "startupRejected": [
+        "missing-approval",
+        "non-loopback",
+        "unrelated-launcher"
+      ],
+      "journey": [
+        "native-lock",
+        "real-login-hidden-sandbox",
+        "popup-denied",
+        "navigation-denied",
+        "requests-denied",
+        "permission-denied",
+        "download-canceled",
+        "synthetic-login-desk-v2-own-task-and-identity",
+        "aligned-header-read-only-home",
+        "own-second-assignment-redacted-one-passage",
+        "reload-restored-one-answer",
+        "sibling-has-no-draft",
+        "latest-draft-hero-and-real-confirmation",
+        "online-confirmed",
+        "score-visible",
+        "server-receipt-one-right-one-wrong",
+        "short-sentence-and-translation-visible-1024x700",
+        "wrong-question-two-evidence-sentences-understanding-translation-answer-analysis",
+        "score-visible",
+        "same-task-readonly-reopen-and-return",
+        "marker-overwrite-five-reads-no-store",
+        "native-second-instance",
+        "mac-close-activate-session",
+        "native-reopen-with-no-window",
+        "logout-and-reopen-anonymous",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "refused": [
+        "native-lock",
+        "pwa-only-student-refused-no-data",
+        "closed-page-logout",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "redirect": [
+        "native-lock",
+        "redirect-denied",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "coldOffline": [
+        "native-lock",
+        "server-offline",
+        "manual-retry-login",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "relaunch": [
+        "native-lock",
+        "cold-restart-empty-partition",
+        "server-offline",
+        "manual-retry-login",
+        "marker-only-approved-source",
+        "no-focus-or-http-errors"
+      ],
+      "reading": {
+        "rounds": 1,
+        "attempts": 1,
+        "submissions": 1,
+        "scoreRecords": 1,
+        "accuracy": 50,
+        "correct": 1,
+        "total": 2,
+        "wrong": [
+          4
+        ],
+        "sameOwnerTaskPassageAndReceipt": true,
+        "generatedTokens": 0,
+        "savedWords": 0
+      },
+      "mockSessions": 0,
+      "qrRows": 0,
+      "otherPortConnections": 0,
+      "downloadFiles": 0
+    }
+  }
+}

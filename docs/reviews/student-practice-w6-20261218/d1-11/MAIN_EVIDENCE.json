@@ -1,0 +1,438 @@
+{
+  "baseline": "D1.10",
+  "candidate": "D1.11",
+  "pins": "44dc1cc8d43b44581295fe7aa5f3dc2ef743b95feec409c673b958dfb5b3fdf5",
+  "tools": {
+    "approved.json": "7f657c306c55cefd848797d7d6a75f59f91041c8fc4212389181355d176eb90a",
+    "audio.sh": "3fd3eb0071130ec9bd4fa80c7691488a8b6ac05bf9da2f3dff1742ea53dd6186",
+    "candidate_main.py": "83419f46cecb7049ff91ee5acb3a6b06fe4283cdf4b404bbd63adc2a354ba88b",
+    "cases.cjs": "b6ed018df889d6f48ab46c0e2ddc782c2445617051d9e5bdd0bcd8575fe6add8",
+    "check-index.sh": "dda27ede49f855b9315f5144bacd1503ffedc11e488e401b5e63c0331cb5d379",
+    "collect.py": "76193cb1e2b35241d8b4133fbd215bb230d2554fddfa60a9570801c3baa06472",
+    "edge.py": "66197fe028b244fe80fa1945deefe310425b3b38c76481fb7e447e9dcc270e7d",
+    "edge.sh": "a34b6dd3bb33849de6d92b0ade876f2d0ef0f4709f99d5486d6d9176992d64fb",
+    "grid.sh": "5dec4263aa427a3660278ce931be604688f812e15b9ef15190549e42ba24afe4",
+    "guard.py": "ca3cb73ffbba25b3df5d435ec81ce73ec124a845f8303de92e76c9c2cb555651",
+    "lifecycle.test.cjs": "a0e5b525aa64634d2f3a70dee24616e2c69388ca8bb72067340bece5a19d5a29",
+    "make.py": "33ee4406bc111d9ef14cb9893b85d658b1e0310cb785505a813f8065f910f70e",
+    "node.sh": "dbc31175369b35a07034ea2539e55ebe922dbaac3c11480d2e5b3a5b313f60c6",
+    "observe.py": "74dbfd320fa97c78802f91e93fefc619b1110bc9e7d4822057417a2ebfc7eb27",
+    "orders.cjs": "6316d9150a66e83287570aec6b6dc1616f6c3239fc5bb597c2b728caae3ac354",
+    "recheck.sh": "b719ceab934feb1c6b6c81d709dc36953da77d185dc54dba58e85146a272ae8e",
+    "reduced.py": "1de1a24db231c4232ecaa83179e7c589410cd4f6d5a6bab63d0b6902dd1eae3b",
+    "reduced.sh": "a5073d693da7ffe62372902b89c2668ab3e6000f78bd8e0590974dfcfffc19f9",
+    "refresh.cjs": "8ba4af1bd9f3f6b388d119c6fc7de102455cd7b6c89602e7b96229f014c057b8",
+    "refresh.py": "c814056e245326ca2b681ffc85443fae5fa700f50de84eccefb74fba5c409882",
+    "refresh.sh": "b30006d34d2d117ae4eca546904142c5e1c178e5aed6b77d5ee69975d9fae809",
+    "run.sh": "4d8b818580ffd7a625a587ff0b79cf4422453da9df1a0e080cd393fedd4b8edb",
+    "scenes.json": "cbe5b93204bf2a7487f35d4ae4c437046689f015a0c622827be58d2baa3c8493",
+    "show.sh": "9bd8314c60852e6b8cd14f6fd7ff226cb2b3b71747a4608dcb4c78d29eb7dfe5",
+    "status.cjs": "7050b27aac600073ac0d4b70ac53295036cb6d00d9d32c367c84d7c543e02a01",
+    "threshold.py": "811c83c8a58de084a8b88c06a184da54190d8a93ad962568ed4231d4f510b6f6",
+    "ui.cjs": "85fe0941ef5992eeb9b2d2220243d0a36602f377e52b13ae330c8a3aa88b1d4f",
+    "ui.py": "5b5b2083e648393b18445be37590d4c265b2c3cab1498344b0dc5393a8234063",
+    "ui.sh": "d7efb712fb7cdb781503c8a0bccee65d7521830cded0ce40c903f1a0b9bf6a1a",
+    "viewer.html": "7c82a89471e1f5e7793ac7bebf09382439f4dca14e65e896849c79ad68aeff80"
+  },
+  "sourceFolder": "/ORIGINAL_MAC/visuals/d111",
+  "counts": {
+    "node": 210,
+    "pythonPassed": 238,
+    "skipped": 5,
+    "compiled": 8,
+    "orders": 3912,
+    "wordNotice": 35,
+    "controlSamples": 480
+  },
+  "wake": {
+    "worktreeDigest": "65bee773cebac1e7a6eadad76e5a330efed14fcdf63aa178d02fcea62fd92d59",
+    "policy": [
+      "enforce",
+      3,
+      60
+    ],
+    "events": {
+      "ack": 2,
+      "blur": 5,
+      "desktop_start": 2,
+      "hello": 11,
+      "hidden": 5,
+      "leave": 4,
+      "locked": 1,
+      "unlock": 1,
+      "visible": 5
+    },
+    "leavesSeconds": [
+      7.571,
+      2.354,
+      2.352,
+      2.404
+    ],
+    "reviews": 1,
+    "electron": "45.8.2",
+    "listening": {
+      "limit": 60.0,
+      "delay": -31.532,
+      "duration": 28,
+      "correct": 30,
+      "total": 40,
+      "band": 7.0,
+      "auto": false
+    },
+    "reading": {
+      "limit": 60.0,
+      "delay": -48.715,
+      "duration": 11,
+      "correct": 35,
+      "total": 40,
+      "band": 8.0,
+      "auto": false
+    },
+    "denied": 1,
+    "receipt": {
+      "count": 80,
+      "scores": true,
+      "auto": 0
+    },
+    "samples": {
+      "listening": 320,
+      "reading": 134
+    },
+    "clean": true
+  },
+  "motion": {
+    "words": [
+      8,
+      60
+    ],
+    "reading": [
+      12,
+      140
+    ],
+    "listening": [
+      10,
+      240
+    ],
+    "exam": [
+      8,
+      40
+    ]
+  },
+  "desk": {
+    "desk": {
+      "count": [
+        1,
+        5
+      ],
+      "done": 1,
+      "waiting": "已提交，待批改",
+      "allowWords": false,
+      "link": true,
+      "records": true
+    },
+    "accountFocus": true,
+    "rail1024": {
+      "dock": "closed",
+      "inert": false,
+      "inside": true,
+      "titleHeight": 73,
+      "image": true,
+      "overflow": 0
+    },
+    "rail1280": {
+      "dock": "open",
+      "inert": false,
+      "inside": true,
+      "titleHeight": 73,
+      "image": true,
+      "overflow": 0
+    },
+    "rail1140": {
+      "dock": "closed",
+      "inert": false,
+      "inside": true,
+      "titleHeight": 73,
+      "image": true,
+      "overflow": 0
+    },
+    "rail1181": {
+      "dock": "open",
+      "inert": false,
+      "inside": true,
+      "titleHeight": 73,
+      "image": true,
+      "overflow": 0
+    },
+    "rail1180": {
+      "dock": "closed",
+      "inert": false,
+      "inside": true,
+      "titleHeight": 73,
+      "image": true,
+      "overflow": 0
+    },
+    "rail1400": {
+      "dock": "open",
+      "inert": false,
+      "inside": true,
+      "titleHeight": 73,
+      "image": true,
+      "overflow": 0
+    },
+    "draft": true,
+    "resumed": true
+  },
+  "correctionReload": {
+    "old": [
+      "◦ 待提交",
+      "◦ 已同步"
+    ],
+    "new": [
+      "◦ 待提交",
+      "◦ 待提交"
+    ]
+  },
+  "interface": {
+    "runs": {
+      "old": {
+        "words": {
+          "digest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+          "evidence": {
+            "wrong": true,
+            "nextWord": true
+          }
+        },
+        "reading": {
+          "digest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+          "evidence": {
+            "size": "17.92px",
+            "tones": [
+              [
+                "saving",
+                "rgb(140, 71, 11)"
+              ],
+              [
+                "saved",
+                "rgb(0, 85, 79)"
+              ]
+            ],
+            "changed": "23.296px",
+            "focus": true,
+            "pressed": "true",
+            "endDisabled": true,
+            "noteRetained": true,
+            "returnFocus": true,
+            "emptyAgain": true
+          }
+        },
+        "listening": {
+          "digest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+          "evidence": {
+            "tones": [
+              [
+                "saving",
+                "rgb(140, 71, 11)"
+              ],
+              [
+                "saved",
+                "rgb(0, 85, 79)"
+              ]
+            ],
+            "playing": true,
+            "focus": true,
+            "pressed": "true",
+            "manual": "请根据上下文自行判断两种说法是否表达了同一层意思。",
+            "reset": true,
+            "returnFocus": true,
+            "emptyAgain": true
+          }
+        },
+        "exam": {
+          "digest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+          "evidence": {
+            "reviews": 1,
+            "leaves": [],
+            "receipt": {
+              "count": 80,
+              "scores": true,
+              "auto": 0
+            }
+          }
+        }
+      },
+      "new": {
+        "words": {
+          "digest": "65bee773cebac1e7a6eadad76e5a330efed14fcdf63aa178d02fcea62fd92d59",
+          "evidence": {
+            "before": {
+              "label": "1\n关键的\n已选",
+              "text": "忘了\n方向键选择，Enter 提交\n提交答案\n↵"
+            },
+            "after": {
+              "label": "×\n首答错误 · 已记录\n复习首答",
+              "text": "对照两个答案，下一步订正\n继续订正\n↵"
+            },
+            "wrong": true,
+            "notice": "订正成功，首答成绩不变",
+            "nextWord": true
+          }
+        },
+        "reading": {
+          "digest": "65bee773cebac1e7a6eadad76e5a330efed14fcdf63aa178d02fcea62fd92d59",
+          "evidence": {
+            "size": "17.92px",
+            "tones": [
+              [
+                "saving",
+                "rgb(140, 71, 11)"
+              ],
+              [
+                "saved",
+                "rgb(0, 85, 79)"
+              ]
+            ],
+            "changed": "23.296px",
+            "focus": true,
+            "pressed": "true",
+            "roving": 1,
+            "referenceFocus": true,
+            "atEndFocus": "BUTTON-true",
+            "endDisabled": true,
+            "noteRetained": true,
+            "returnFocus": true,
+            "emptyAgain": true
+          }
+        },
+        "listening": {
+          "digest": "65bee773cebac1e7a6eadad76e5a330efed14fcdf63aa178d02fcea62fd92d59",
+          "evidence": {
+            "tones": [
+              [
+                "saving",
+                "rgb(140, 71, 11)"
+              ],
+              [
+                "saved",
+                "rgb(0, 85, 79)"
+              ]
+            ],
+            "playing": true,
+            "focus": true,
+            "pressed": "true",
+            "roving": [
+              "1",
+              1
+            ],
+            "selected": [
+              "已选 2 / 2",
+              "1 / 3 行",
+              2
+            ],
+            "manual": "请根据上下文自行判断两种说法是否表达了同一层意思。",
+            "compareFocus": true,
+            "reset": true,
+            "resetFocus": true,
+            "same": [
+              "same",
+              4,
+              "两边是同一个表达。试试找出意思相近、用词不同的说法。"
+            ],
+            "returnFocus": true,
+            "emptyAgain": true
+          }
+        },
+        "exam": {
+          "digest": "65bee773cebac1e7a6eadad76e5a330efed14fcdf63aa178d02fcea62fd92d59",
+          "evidence": {
+            "reviews": 1,
+            "leaves": [],
+            "receipt": {
+              "count": 80,
+              "scores": true,
+              "auto": 0
+            }
+          }
+        }
+      }
+    },
+    "html": "674805d1730183b60cab4858c7385c07a637c9375eaca0f8465f05d60f56fb71",
+    "shots": {
+      "olddesk-1024": "dc2d0ccbc879e344a44e96556e619930c34756cec8cd7bf749a53244421c8805",
+      "olddesk-1280": "f0323515605f4043a56c5eb65343ad446d5f38b36096ce1e9a95db44d954515a",
+      "oldschedule-1024": "81e7b13f28a657d176bb255d48d684acb433a5e87f80ced04e99afd860d68834",
+      "oldschedule-1280": "69577516554d5758a9b17fdae470e51d72e9bd473e074cb74f116e6b455568fe",
+      "oldreading-1024": "fb75343bc5a8f07d7382d1e53e294c7f43cbd4b7d85d7e34ed6e3857ebd9941b",
+      "oldreading-1280": "5ad5dbde15acae21d1dc7ca7146dec8e2f347a9766f47269482d74994764f240",
+      "oldlarge-1024": "15c456c20d6192fea80ec73fca5b908814536132969ba11211764221b1a25a7c",
+      "oldlarge-1280": "69a789bab6cea039148126a257b657b7a53ceebda6334e1399725aa9eb08af61",
+      "oldreading-review-1024": "79ce085d2c91eaeb6c2f988d915dc71c7fe61d90597cc0ba012f5bf640b58aaa",
+      "oldreading-review-1280": "86f514189468a76117f12d9620cbd14e961fcfd388cb1463fee78a1ef82fe3b9",
+      "olddeep-1024": "2087df2e569b19d288e182ab3f46195f0b4b45a37627227305f24e0278a8ac0b",
+      "olddeep-1280": "9c82edaf23562ba0a6573ff0df599cb43f33b4327b237bdcb62aaa3085dd1c8a",
+      "oldreference-1024": "1d2647a6035c893282f117f66b99b0c423e87ebd2f4365c87fe2d229a31d2991",
+      "oldreference-1280": "6abfc6249184673cc32d08a54eadf575c47f699080c67d55f7bb88e038227810",
+      "oldlistening-1024": "e9c0a6be0e4def1cf6a22cc7aaf5b4a97a7df3d07356698f9b4e04ccd1f91751",
+      "oldlistening-1280": "29fabe38d07d683c34053eac5a2e344c427d5739e654999aaf97b59b3892636f",
+      "oldlistening-review-1024": "3070c8f187f63d51edc19275bc619364b8ad2fd5fb3b78762d7919834c44902c",
+      "oldlistening-review-1280": "b79c202387a0ad490f89e3142aa585ebb3e42436713851735fd2c7b452dd4386",
+      "oldpairs-1024": "44a82eaff1970e7e3bf804bcf35ffb2fb385fe2fe2fd39f79f025918638e529a",
+      "oldpairs-1280": "f3fa5af2d30a648a2f9a538b3535f57a4e799910ab5a3360ffda209387d9a07c",
+      "oldselection-1024": "7d33e439d74f7282b64e59cb285ff55930ad806aaa690aa4804ed109f02c8c14",
+      "oldselection-1280": "c526730ef5fc48f258d40a8b1c58302e86133f4052494db751a637d1e3abfad5",
+      "oldcompare-1024": "53fc5b260f0c228d4b178c43f0434c5f81124568fd880e1e400df950f5663982",
+      "oldcompare-1280": "e232ee8d353d8cf35a3d97c677cbb8571cde4755069eb796bd99f9b9c95c4b74",
+      "oldwords-1024": "b297017204ad9d156fe318802f131b90ec05c586499dae217c6794c80c961e4c",
+      "oldwords-1280": "0d791142b63cbdedbd39e2bcc729a051ebe00503d6bba18d8cac1a09c714484f",
+      "oldfeedback-1024": "5fd2febc74309277d2910fb0c7d42ae2c93eea9a3962b81d89845b3f6a914fb6",
+      "oldfeedback-1280": "f5d99e82963da9db335725baaaa1c17876b0b7c2aab96f1ea2b4873528f8a8d7",
+      "oldcorrection-1024": "7607d62c338a7c7b656ee7dcb69140716dc5899ffa7de96b6c91571eb76a1ef0",
+      "oldcorrection-1280": "c1351f65ab6e3a63dd9b7fa4b3425ddf0514c4b9456557415a26b2c1ecc13fa5",
+      "oldstudy-1024": "71358b2ef51a624f9173090c30c2213415677bd1b4b5fc558d4b3e8ed888332d",
+      "oldstudy-1280": "c86f9bc11b1d73b9ba32106c1bd03bae747c505f1a4645c4f17ef3dfe47e49c2",
+      "oldpreflight-1024": "e41e38885343d475849373a24e65284d029ee4dbb3951813fca8a542cca25e60",
+      "oldpreflight-1280": "5c8bdd50471a9cd80af98af3a34597a8178daebc31e1425633b71ac145028590",
+      "oldexam-1024": "1bf03be322f287ce5677f569c8b9b18b6472f51624ef646bc6dfadc2fe87c3ee",
+      "oldexam-1280": "8b1f40bb305959939ce0368b64145609945e817603a7ca748db3219cffd55463",
+      "oldreceipt-1024": "ef2fed42f4d81d5fcab7757113f5ecd6fd2c99a75fce567f154f1d155d96281e",
+      "oldreceipt-1280": "c839cd1689ba7338588a8a2de8740277cef0248e06cd82e815c5d8ea7c162cff",
+      "newdesk-1024": "4b1cb63599514e4affbd9f7c0c79c70cff7e322c94f37703a0e8140b39eeb5ad",
+      "newdesk-1280": "ee8af6b62ef7d610e9a4f3127368e9d6403333a65bf7726d22de6084a743d7ca",
+      "newschedule-1024": "c0cfb43fb6d1b1c7fcd5792a5b0879b1d46fc25f5a2ff2991f51e824eb2ec5f1",
+      "newschedule-1280": "804684c48437864e39c1f4f517aa0fcae288ce733d2f8d35e704c43dc060cda7",
+      "newreading-1024": "ddb3697f0650705f0de016772d54f3a7ab1c56e1e6656d6cc68920c56dc5ccdb",
+      "newreading-1280": "b12bf6e8a377c67d1b9b2bd290ba2bf24a42087072d831fd54afc722ec57a527",
+      "newlarge-1024": "cdc04e6ea1aab1edfd8c0da5da6956cdfbfdc61283f55ccd2dda9e7139dfc4b2",
+      "newlarge-1280": "2ce264d1c26880fc4f59abf7ff9ef2536fb64d27cba27dee21b131a1eb0d493b",
+      "newreading-review-1024": "79ce085d2c91eaeb6c2f988d915dc71c7fe61d90597cc0ba012f5bf640b58aaa",
+      "newreading-review-1280": "86f514189468a76117f12d9620cbd14e961fcfd388cb1463fee78a1ef82fe3b9",
+      "newdeep-1024": "53f1e2968d6055724cf0485aef88c84e1675b94c9820e9b8bf340e18ece9701e",
+      "newdeep-1280": "d4439928583b35e9e57f278012fabedf282342426ea9a79e6adf43944ac4a489",
+      "newreference-1024": "799577c89f415a0771b2787df405335629150c0393c2a8519f297c097c0ad637",
+      "newreference-1280": "59e78844f7e9725c242ad0c20d2db82e21ac472433e667bbf35924221a79dd5f",
+      "newlistening-1024": "889d04cc82b61fb4ca48439702bfe24b3169104cac5761092292500e9f9e6507",
+      "newlistening-1280": "5828719c80b438015961ee58eeac721f7f444c70762eb6a48b11f0cac1fa28e4",
+      "newlistening-review-1024": "3070c8f187f63d51edc19275bc619364b8ad2fd5fb3b78762d7919834c44902c",
+      "newlistening-review-1280": "b79c202387a0ad490f89e3142aa585ebb3e42436713851735fd2c7b452dd4386",
+      "newpairs-1024": "735a9ab37217692fdcc11580cdef782a9ece1899c89dbc81127edcaa328fc875",
+      "newpairs-1280": "61cac5a0f574f2b605e7a10090262b66680abc65f67de0eeebdeb95dd64e8dc3",
+      "newselection-1024": "75831f57ed851db77b99fc0e062d4c6754c72c9801c1d0a0c7a8572374bd82ba",
+      "newselection-1280": "eaecbec8054fe8236779983e86254a1876d1c6a0cb9cc9931238ba723b7994e2",
+      "newcompare-1024": "6a35142b4f0bfeebab117b0a879d058520d7b14a8c3bab7d6971ae96a7b73b11",
+      "newcompare-1280": "92810c7e98163b47cf73d8490d212cf9bf4b43cc93059dab706ca7938a82f52c",
+      "newwords-1024": "a7003b4c19b02192d14d20130d0cbecbb50d279aaa54fe0bd0fd85c1208914f3",
+      "newwords-1280": "06642a07e06f5904f470307356638f3f9a20affd356cbcbbb61e3c11890f5159",
+      "newfeedback-1024": "624b73064543fc4212b6a9d72a1af437e7128f2ca9bd6f158179513928cff5e8",
+      "newfeedback-1280": "15817be2454d95d65c86c78b29a6f786d9c34bd1169161ecf24fd6220cfb5c34",
+      "newcorrection-1024": "bdc4ffa7edb47a162ae53a30ff4b29c6ebcbf9dd984d2ec4c67469606a19176e",
+      "newcorrection-1280": "1594f6bc8b2cecb9d096d18378e200f21e8c8cb9421c4e0a7edab5fc070a1034",
+      "newstudy-1024": "147cef66177249e15ed3816f22441119186afa63bd090f58249c25732a5de344",
+      "newstudy-1280": "445551149dba861adc5d689cb4cb7d4c8bf08f4dbe82a57ed81198a60bfd0819",
+      "newpreflight-1024": "e41e38885343d475849373a24e65284d029ee4dbb3951813fca8a542cca25e60",
+      "newpreflight-1280": "5c8bdd50471a9cd80af98af3a34597a8178daebc31e1425633b71ac145028590",
+      "newexam-1024": "41526bc4e08702513eaf19c6ae837be7cb6916a77a05a0eb673b4459c7500113",
+      "newexam-1280": "79a0642854cd996c7e79d5410e81864a3f6355e1d5253591eaf5eda4ef05cccb",
+      "newreceipt-1024": "ef2fed42f4d81d5fcab7757113f5ecd6fd2c99a75fce567f154f1d155d96281e",
+      "newreceipt-1280": "c839cd1689ba7338588a8a2de8740277cef0248e06cd82e815c5d8ea7c162cff"
+    }
+  }
+}

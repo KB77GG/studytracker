@@ -1,0 +1,66 @@
+'use strict';
+const assert=require('node:assert/strict');
+
+module.exports=async({input,wait,node,run,click,key,wc,inspect,result,mark})=>{
+  const stage=name=>wait(node('#pv-stage')+'?.dataset.studyState==="'+name+'" && !document.querySelector("#pv-bar [aria-busy=true]")');
+  const primary='#pv-bar [data-action=primary]';
+  const interactions=result.interactions=[];
+  const choose=async correct=>{
+    const index=await run(`[...document.querySelectorAll('.pv-option-label')].findIndex(el=>(el.textContent.trim()==='得到')===${correct})`);
+    assert(index>=0);
+    await click('[data-option="'+index+'"]');
+    assert.equal(await run(node('[aria-checked=true] .mark')+'.textContent'),'已选');
+  };
+  await stage('review_gate');
+  await click(primary);
+  await stage('review_question');
+  await key('ArrowDown');
+  assert(await run('document.activeElement.matches(".pv-opt[aria-checked=true]")'));
+  await choose(input.correct);
+  const pre=input.correct?'chosen':'choice';
+  await inspect(pre,'.pv-opt[aria-checked=true]');
+  assert(!result.writes.answers);
+  await key('Enter');
+  await stage('review_feedback');
+  const verdict=input.correct?'.pv-verdict--ok':'.pv-verdict--bad';
+  assert(await run('!!'+node(verdict)+' && '+node('#pv-save')+".dataset.tone==='saved'"));
+  await inspect(input.correct?'right':'feedback',primary);
+  assert.equal(result.writes.answers,1);
+  interactions.push('arrow','select-only','submit-once','verdict-stable');
+  await click(primary);
+  if (!input.correct) {
+    await stage('review_correction');
+    assert(await run(node('.pv-qkind')+".textContent.includes('订正')"));
+    await choose(false);
+    await inspect('correction',primary);
+    mark('draft-reload');
+    const loaded=new Promise(resolve=>wc.once('did-finish-load',resolve));
+    wc.reload();
+    await loaded;
+    await stage('review_correction');
+    assert.notEqual(await run(node('[aria-checked=true] .pv-option-label')+'.textContent'),'得到');
+    if(await run(node('#pv-save')+".textContent.includes('已同步')")) mark('incorrectly-synced');
+    assert(await run(node('#pv-save')+".textContent.endsWith('待提交')"));
+    assert(!result.writes.corrections);
+    await inspect('restored',primary);
+    await click(primary);
+    await wait('!!document.querySelector(".dv-again")');
+    await stage('review_correction');
+    assert.equal(result.writes.corrections,1);
+    assert(!await run('!!'+node('.dv-corrected')));
+    await inspect('again',primary);
+    await choose(true);
+    await click(primary);
+    interactions.push('restored-pending','correction-retry','second-correction-correct');
+  }
+  await stage('familiarity');
+  assert.equal(await run('!!'+node('.dv-corrected')),!input.correct);
+  assert.equal(result.writes.corrections||0,input.correct?0:2);
+  assert.equal(result.writes.settle,1);
+  await inspect(input.correct?'after-right':'study',primary);
+  await click(primary);
+  await wait(node('.pv-headword')+"?.textContent==='benefit'");
+  assert(!await run('!!'+node('.dv-corrected')));
+  assert.equal(result.writes.familiarity,1);
+  interactions.push('settle-once','next-word','notice-cleared');
+};

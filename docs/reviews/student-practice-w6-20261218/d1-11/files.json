@@ -1,0 +1,1508 @@
+{
+  "worktree": "/ORIGINAL_TREE/d1-11",
+  "branch": "codex/sage-d111-desk-20261221",
+  "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+  "selfExcluded": "docs/reviews/student-practice-w6-20261218/d1-11/files.json",
+  "files": {
+    "api/__init__.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "ed4100aed820c8cffe2405453f8b6f1270255ccd917c004c30df0affdb0b03bb"
+    },
+    "api/desktop_exam.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "23c9aa00e84a37d2a76716889b548754164315a024ab5bba579e68f7d1c8ae92"
+    },
+    "api/desktop_listening.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "8513a4409a13c71373765140bc9e31cb20ba19ac1f9f69ff2335c6801a3414e6"
+    },
+    "api/desktop_reading.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "71acac8628bd07d286806936d147e8fcc83fccbf21f21c3f0ef6949f93e4388c"
+    },
+    "api/desktop_words.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "404e3fb17533cc792141b69303ac3e4735be7e91ca94af1d51ca526326feeeb9"
+    },
+    "api/dictation.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "e01b6b29ed8d6d3d2ef1533b3498d5ad235afebeca1b779d237253ca32725b0d"
+    },
+    "api/mock_exam_review.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "5aebab7ca2db2a6d9152460625535c351390f0effb7920366e92c58f376d3963"
+    },
+    "api/practice_desktop.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "2a9b83977a96e34934cd32e6ee11f03c5ec6363cacde6a6fc1cdc1284cbd708f"
+    },
+    "api/practice_history.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "4b695cfcd71ce348f0e1d60d348968fe14c702c0d3d5c4429d0d9435a22cba52"
+    },
+    "api/practice_install.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "7a3768c78e2b852fbc297b303b107b1f85cdde9c0eec34a596e2e02d6b7592fb"
+    },
+    "api/practice_vocabulary.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "40ffad5d0b138dd93e4be5f67078dc30790a170f2c7bce4ff97390378ff5d1a7"
+    },
+    "api/practice_vocabulary_review.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "c61b30432b0ec126ab1582f4c14895549500b6e615be4de2e0359717c1b3192d"
+    },
+    "api/study_desk.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "5ab06071e158e2ddb8f11bf9d81dbf0f5cf79c1eae907a1f024d803c5dd20a92"
+    },
+    "api/toefl_mock.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "f048ee5707db67f819cf0a3b9b234e64b8ae2bb16713ba6699f759b9bcf528ee"
+    },
+    "app.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "15b823a80ff0ee6c2c6f48bc2661537477a9bf62a0d0852439aad98ed1954d36"
+    },
+    "config.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "0460ab94ce7600c5f09de3e7912c9073abc375f04025deb30d5e1493ad38db4e"
+    },
+    "desktop/.gitignore": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "9a1eb4a65ed0488f267a37e598e662782f440bd35b72e255df961734fb1e5bac"
+    },
+    "desktop/forge.config.cjs": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "3b1ac8dca00652ba62d81ea1e76d54f4208f069ddb5450651e8077493519d3ae"
+    },
+    "desktop/package-lock.json": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "db45ed9a27113b48f2472de80c4ce62345e705293c681a41c1d79f524ee006f4"
+    },
+    "desktop/package.json": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "b9232fd9789106d222987e6fc7921c40434df1bd9cfedbd39c4c014eb495a173"
+    },
+    "desktop/src/main/exam-journal.ts": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "a44338d4cf9aede4910f5c0997cce57eaabb63bd0476471c5fb688959cc23089"
+    },
+    "desktop/src/main/exam.ts": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "35b8c6cf2a8141827ec36e5b58686606498b2289e51e6ad9d10a0dcb19729a9d"
+    },
+    "desktop/src/main/index.ts": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "53d7ddf0fd46c16b385fdcc41068c990ec0affea79d54f70100130aa3e2ecf3e"
+    },
+    "desktop/src/main/offline.ts": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "82d32edc21c279d87726900a635e13070d033761ef3260424b52c4e030368b3a"
+    },
+    "desktop/src/main/policy.ts": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "637de04e4e9dd657eefa8fa0126d330f6b5a030d571eaad1a0e00d2aae9ace43"
+    },
+    "desktop/src/main/preload.ts": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "ce471647c9b6ebfde2cb8db2053e2883e6a040081ae3259c17208238d7c208bb"
+    },
+    "desktop/src/main/session.ts": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "52a2babe8322c315645af56166c62e7c3c38665f87a5e2c97801dcf026eaf79a"
+    },
+    "desktop/src/main/window.ts": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "f9348488720f4417653b8e4dda8ef564217a3ac669389f4a395a39c2543eb3b9"
+    },
+    "desktop/test/exam-journal.test.cjs": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "5f083933171b5bb246089869d1e76eb9a1d6871a5a0e3f81bb6e96300a3a27a9"
+    },
+    "desktop/test/exam-visibility.test.cjs": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "913299179dd935feef971641fc48df6c29741440f24d0d2e99f695bf1afe1049"
+    },
+    "desktop/test/policy.test.cjs": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "deed6f73a304d6675f686408f4c9fc82c76454f58dd9e58729af0528c8ce40a5"
+    },
+    "desktop/tsconfig.json": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "desktop",
+      "sha256": "4b58d3fc57912cae3298092388965cfd4d71a2342c7be5b28a4fa4dc4cbd025d"
+    },
+    "docs/CODEX_HANDOFF.md": {
+      "status": " M",
+      "origin": "D1.11",
+      "role": "design-or-handoff",
+      "sha256": "5b4c3c21ca2588ad716d2d02f66a2d10b149f2355a16a56d570fd21c8a747163"
+    },
+    "docs/WORKLOG.md": {
+      "status": " M",
+      "origin": "D1.11",
+      "role": "design-or-handoff",
+      "sha256": "f80dd7130793591167a5394a1c203744608bfe9cf12e3fd8ebdd80fc3c2937d2"
+    },
+    "docs/reviews/student-practice-w6-20261218/d0/CHANNEL_ISOLATION.md": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "design-or-handoff",
+      "sha256": "edb0b9fe1f3f10f084b243beda4f26203265941482fb7203d18ab050b26f92f7"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/MAIN_EVIDENCE.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "d7f539087aa5ffc1b9c08f0615f21f82c247a9ce6863f4bcded020c8f3fa5069"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/MAIN_REVIEW.md": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "c4085e30643b6525d09788637b544a438ba3b3fceedc40074722e951fd587843"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/README.md": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "570cb4fd290d4fc68f8f66315b42f44b3269e31c4e8f4ed21bcdf9546776805c"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/UI_AUDIT.md": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "f81563db959910ee9c7a9bd92827acd2e2fd71b0f54cfc849e79a202b968afce"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/VISUAL_SPEC.md": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "d82edc24579b57c18ae9fe6165551487a7c839f9836a1941275fb68f7ba3d4c9"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/boundaries.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "80714a8f062bfe11933f47d50ccf385984c998875edfd628a2e477f7c3c8c6bb"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/check.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "731021c874700f4d2e8b86eae945750e2f50c578b457c9554ca57b786960397f"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/delta.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "60d4279438c6203995798fcf28f5ae7a442183951ad5c9d2c136a6a242d46548"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/desk.cjs": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "ca874464cfc571ffd33641e284010989a4ef7bcd0e8ba682ad5cd106afe2305a"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/driver.cjs": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "4ca14a925b63b41cbca6b7a7eaa2a829c9448a53bce3314afe5f1ce18dd13c67"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/evidence-desk-reduced.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "44e32f58d1d53a1e4bceb4a27ad73ad8b3a9f07bd914566b28a26542c09711bf"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/evidence-desk.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "e174703bb840da086e2453b58df3085e142b5fe96410d3e025cc0439e5b12bbe"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/evidence-listening-reduced.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "50dec46707a61c9b53dfa2fb09494e95c9644db64f9c4288aefc1ae98e61f46c"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/evidence-listening.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "4d74cc8bc5c314caea9cdfdf1b99acf2442432c66a115650818eb4500e557c00"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/evidence-reading-reduced.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "9fee28d7417f00a7cb55867f086c9c77ff997385d798b54d818cf5409633c6ff"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/evidence-reading.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "ad2b4dfefb0307b85545d001bdf4a67c616f53bd3bc10ee1dff6bdd43642897f"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/evidence-words-correct.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "45572086c20748199f9e41f32d0a4dfc3c46083e9f7273a6d0274702d5f9306d"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/evidence-words-reduced.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "a0d27d166adfca8b5157c6d40a77a06879e1148ae33860b13d792db84434336c"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/evidence-words.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "f059b777dd0dfbe4a6c56c9b748dede8cc7ea5259b6714faf97f70c00aca61d7"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/inherited.json": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "handoff",
+      "sha256": "8b0f6f1a1359af7e7acb81a58a5bd64f2eaa52351ea8ae190417c0346bf47b3e"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/lab.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "15e73560c9a5ed9a6d092ec9e1a3b4f45d01114de3e2629c903c04dbad0856c4"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/manifest.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "d3e3485faa98230e6f23a86aa69fe4316e9d54545347920ce444f209b69cc530"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/pair.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "d57b9ff702d678ed694f7421483b77a7121e17addd38159d08944564ae253a3b"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/pin.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "c67fa616ef09462d232091c360f80a54d34eda3a43e165fac97f54fab8ebef66"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/pins.json": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "handoff",
+      "sha256": "44dc1cc8d43b44581295fe7aa5f3dc2ef743b95feec409c673b958dfb5b3fdf5"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/practice.cjs": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "bdb159584ea232464238e11e2926b136d889259de86ec203568e0dfc964baaaa"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/practice.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "c53fcdf43ffad571f69ca326571fe5bfd9689b4cae4435564f513f1bd8f3117b"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/record.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "45c41404c2317e99496d5c853aaec16fc939bb75110ed653bfd3b001027d50fa"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/review.cjs": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "291e05ac058ee122aaa744bc17dc2a4a9ae90bc0ba69aacff25da769ea68e789"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/run.sh": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "90066dc04dc1d3a2f6a4c6070a5038b43af82d33f1a06b62a50b77df9cb2afec"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/desk-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "dd57cb40ad2cfa935219a7b7d14c87638cd82074d6791089fd18b6d6e350b2a5"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/desk-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "804684c48437864e39c1f4f517aa0fcae288ce733d2f8d35e704c43dc060cda7"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/empty-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "3eedac475e920d8a8c0f82828eac533e90aa967ecefbd988be3f47866ceef3b1"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/empty-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "a896bee0a52edeb9d46cd6cb241ca8455822d2ed5ae8fec6e6c491d832f3ea4e"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/long-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "ff9556323ed228c00e72e0da529f868999033d45cf031e94c0ce62e4861acba0"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/long-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "99c7786d3d2790614a0e23fdcf404c2a1d94be4b7a6fc8ef0393cfb076dd8bac"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/sessions-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "d2aeb8d32d916bc48639230e1b65cce4208f7a0658a0cf04bc578d60bf34ee27"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/sessions-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "2ccca3bf2891be204575065a38001b9f396a3c35620bea813be93989ac028a44"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/status-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "3ef8dced838919437a9e629fa00418043e9ea758abdbd85a306880a3b0ff2e54"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/desk/status-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "7c27faf06786d328bc1d8b8eb9c22ce6bc0545ae46d1e7e3ae850fa45df907b6"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/compare-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "205026d2fbf6d368a9d43558b5953ec88c89661f95897e3bade7b81a3eb4729d"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/compare-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "d36b2fecd66f7614c577dfa0c900acff228ec1814da7661c0cc30aaa78c661b4"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/cue-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "ae972e8081cfb1410aaa9e0ce869a75311bf31d6f906bf4d6c008e266969fff2"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/cue-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "0652e357f7ecb8063695d818739ccd84dda01e9c49b12815ef01c174d7744778"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/detail-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "735a9ab37217692fdcc11580cdef782a9ece1899c89dbc81127edcaa328fc875"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/detail-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "61cac5a0f574f2b605e7a10090262b66680abc65f67de0eeebdeb95dd64e8dc3"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/paired-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "f562ca6f1ed0bb058e3fce6d9471d64e15bbb4640a33ce391c24f356fb01a942"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/paired-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "1a40e0d9a79938a32865431dee55aaab5735cd80a88a142e498e66dff3917521"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/paper-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "4c465a191fc46539b772ac7e24110533d70ffd953a44134b9cf5c8f37bb1f99c"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/paper-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "ee571f1ccbad0f623a3c38e7cc64439ee4d9f4c12d3a3073c4d4e25cca0c9058"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/review-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "daf3ebf5a5c963467a339a08bc58ff172538397c1975368e8987f1514589e1d7"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/review-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "65552a919e365fc0b10e28527f2e7032da0570f026417638298961d4aff67cd3"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/same-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "43d2d099d8dbba45575309baa01ff6a2a060aa377885b4a146d4e14862656581"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/listening/same-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "2e9b5d6af81e9f2a14800286d1d3522efcf88f23e86681711b559e378260bf91"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/compare-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "669bb4a25b6f27e40a3e04e29f387986f5e0359b208fece605403287256e81cb"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/compare-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "d44e7e6ad98e819943eff73546a075c5abc3fab5352c573390dbf07e798d928d"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/detail-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "99157880a42154267ce1819d0af20003c37ee3809bd11b846ed9f4bd03fb98c0"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/detail-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "f7d7b86bb9236ca12d64621ac25fbf1d8b0ffc7622452fb04bee095241dd15b2"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/home-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "4b1cb63599514e4affbd9f7c0c79c70cff7e322c94f37703a0e8140b39eeb5ad"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/home-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "ee8af6b62ef7d610e9a4f3127368e9d6403333a65bf7726d22de6084a743d7ca"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/next-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "6e3fdf92b3e5cc62565a128e09059ee9f7cf39150f8b43e253fff78d58e5c5ba"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/next-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "b088e8713c8a0658af25c5dcc87b78dde773ae17eda3ef9261526cd0946bb679"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/paper-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "5f540765a0005bd67a9004ab43e01731579a92a949af3ac4dd6e9b59e90ae11c"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/paper-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "7e259b0cb7f1bc4aec76e66a021d3ed1d9e8871459a935941d67023db358e15f"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/review-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "0bb15cce65f89c8b3d21cf0341366a40fc8c77ba0db529a589b36d156d16b125"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/reading/review-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "7d949e09f85479fc08fba0e9bc0d49b71e443c17103a35f84237c3cf24b83dc4"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/after-right-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "8d346443b36645c243649463c25fdce4ec6fa7b6e24398be06474d12f9f4e07c"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/after-right-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "69a8829dfa959263e0fda3219b1c8c171cbc400b0a8e0a2176674d0ad194694a"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/again-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "53a3e9b611ca7b89ed08e4a3bb7a78c5671e479999f4f5e842583a69c12d983e"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/again-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "a7f283a9a70cd934fc233d971552738a43246e14aa28a1a49893c990b86466d7"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/choice-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "a7003b4c19b02192d14d20130d0cbecbb50d279aaa54fe0bd0fd85c1208914f3"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/choice-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "06642a07e06f5904f470307356638f3f9a20affd356cbcbbb61e3c11890f5159"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/chosen-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "f957602fdb5ca8de6a460bfc0ecddd9f987d44f4ac9ed79bab1bffc334e7c234"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/chosen-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "48029de315a3cd75508468e8b3142b80cccc40d5fa96ddb8273f640e586b5566"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/correction-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "32f9ce71cd80591acac8c12bbd446f73cb10a3d604a08c8230409984a4c1f350"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/correction-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "6453d54692509bbeca88cf2a3716441f1bc0c5a516926e77786eb3a31128ec3e"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/feedback-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "624b73064543fc4212b6a9d72a1af437e7128f2ca9bd6f158179513928cff5e8"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/feedback-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "15817be2454d95d65c86c78b29a6f786d9c34bd1169161ecf24fd6220cfb5c34"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/restored-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "0f12cff74fe3af6148bac7e2d47061e3f4994b791bdf096c0fae4360cb26cc50"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/restored-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "a01acc7b9194d646ffc3858fdb93b5dea4e50718bf52ff3fd7f1ed10e4e51632"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/right-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "6ab7ef9089ebe1eb0b2d0a8bcb128e31f8717246a639e193ea5acb6af056a025"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/right-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "fa70ff484bf8845c2a120a15221ca07df967199b3d9bddcc355cc907356e5a90"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/study-1024.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "147cef66177249e15ed3816f22441119186afa63bd090f58249c25732a5de344"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/screens/words/study-1280.png": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "synthetic-ui",
+      "sha256": "445551149dba861adc5d689cb4cb7d4c8bf08f4dbe82a57ed81198a60bfd0819"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/seed_practice.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "758683ea7ada9e40a5caac3ae99bdd82904fc6fbc7bcae69b4b5f3efb1991504"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/states.test.cjs": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "2d5028080b84b9c31d0c16853d3541df05099fac9ac54b14537c489fd407dc48"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/unit.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "76fd73859ab4cbaa2ffcd0eb727355eb36793c5894c24b52825aaca8dc362f89"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/verify.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "4c9d6c003ccfdfe90085a85751d849e7756e940805de4994f88eb3d5c2bab341"
+    },
+    "docs/reviews/student-practice-w6-20261218/d1-11/words.cjs": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "acceptance",
+      "sha256": "752e0b6686ce9d871a9a9d1feefe3955f9b9699936441bfa8454f91fa7a8362e"
+    },
+    "services/desktop_exam.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "1073654259d3d8cf8157dec2520d733e8c3362952197f29507c652d409492d31"
+    },
+    "services/desktop_exam_guard.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "2856acb99d7c850eef9badb6130fc6fa32ec1d776a8f0a852cd990dc466ba437"
+    },
+    "services/desktop_exam_paper.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "5c6d7c8893039e6e212284ce6395e0623f2b3ee709dd5eef87fc9dfb8442a8c6"
+    },
+    "services/desktop_listening.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "4a00aee7f5f7accc379c87b027a867e1a61093bfaae04035c0038c4346376f16"
+    },
+    "services/desktop_listening_template.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "server",
+      "sha256": "c110290541220e0a7a075d898d466df602bf75990fe92736a1cf74cd6ed0115c"
+    },
+    "services/desktop_paper.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "3615e62c3da962634e085e41b3f25c0f87815f46ab08a49227ad6896628a84a8"
+    },
+    "services/desktop_reading_template.py": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "server",
+      "sha256": "049df2ebdd3911335d345f96e3bdaf6dd19bed03151f9c49b946f556b18f9ccf"
+    },
+    "services/desktop_word_audio.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "983a026984e894b9976401cfaf397daaddd4040780153f6ff771c13b37671766"
+    },
+    "services/desktop_word_media.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "393cdf3ae43874e0477251b53646b921aa0c8d25327d372d5ba62d4bb1fd606f"
+    },
+    "services/desktop_words.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "206473e56364ca2acedd32e02d4371fd07ef16cb640f83f1834cd83e72404ed3"
+    },
+    "services/mock_exam_paper_access.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "5277a0e71ed55bd93d320366ed73316fa21dc745687f2137fbeb5d195b20c228"
+    },
+    "services/practice_access.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "2b72dd304eb56cc102b13597a1640199561e808939efe07812465db349cf4bc5"
+    },
+    "services/practice_channel.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "d39b4c4b374d12675968d724fce7c15a29fe6024796f562973e788efdb5686ab"
+    },
+    "services/practice_feedback.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "c2eac3f8ca9f5fc634b07e9098d4ee4db8fd703e11802f75b8af019d99f8c203"
+    },
+    "services/practice_rounds.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "9c473e9c22ca335d2ec70b1f191842ec78b0257a13048861e3c3ad0b5aa44941"
+    },
+    "services/practice_word_history.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "3870c43a79bdc4dc8ff0667176c34e4ddf0eb7d8803c20458c961beca52d5a53"
+    },
+    "services/practice_words_v2.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "server",
+      "sha256": "358340637a69002e9ed8a4911ef43bd08198da442af54ac7a0303aa5f1113d72"
+    },
+    "static/brand/desktop-ridge.svg": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "efb92b498c29d33e7fc1bc4f8fd4ee44250ab7412d7018799c74b0acb8bfebfa"
+    },
+    "static/css/desk_v2.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "50a8cbdfc83033c43c6edd6194e5e810c729cc07811e4529d287157d1b6414fd"
+    },
+    "static/css/desk_v2_library.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "16684323fc23a1d791f6e4deb7c81c444e238854fd5042ee2294158f5da6afb1"
+    },
+    "static/css/desk_v2_review.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "dec57a29270562b88a5b1fc4ef3728079032dd48ef4217bd7dadfa900d6d503e"
+    },
+    "static/css/desk_v2_word_history.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "d6ec608777eb4b20603247da544f2a9b994f8be3415a13d74646526514baa539"
+    },
+    "static/css/desk_v2_words.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "72994a68409f712fd1b43917b9f98fd181f1d22c5230df8b26bcf95498e8a70e"
+    },
+    "static/css/desktop_desk.css": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "68641cdabc74f955f15f1d724bd7abd7ec5783bef307a3002a043ce0f969298f"
+    },
+    "static/css/desktop_exam.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "7c664101df95d446df9062d3f96569640e18d7b7087e34a7ede6829b6fd58f2e"
+    },
+    "static/css/desktop_review.css": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "05a869544d5293f15addea6bb2240faf99c3a0b880265fba382ee38e1dea50e0"
+    },
+    "static/css/desktop_theme.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "197b06dd8393edd5f3eff7555086ae05b07a64ab11ae4047ddf641be529d33ab"
+    },
+    "static/css/desktop_word_view.css": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "18fbecf3c4a01e26acccd118e9998d5e69f646309bf1029a10f511d55325c279"
+    },
+    "static/css/listening_v2.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "712610be49d9e397fa46f31b49e3f511464d29a27088cb0897665a79717e30e8"
+    },
+    "static/css/reading_v2.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "4630a04f3f19b5354bc8ce44918faece3bb8c7216fccbda55a8f384ef565323b"
+    },
+    "static/css/review_listening.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "6d09ae92ad1a9b229bb8e3373e62b4b2cf084ffa5fb0f4cf277122238eead692"
+    },
+    "static/css/review_pairs.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "3ff7ec073bab363b99cb1cb3d25bd9caadb449e32ad7a97dceef2d4252f27910"
+    },
+    "static/css/review_reading.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "51fa9a5288d3959b7c6c326c6555899ed66728013a2b43203f6c82a0febae472"
+    },
+    "static/css/review_words.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "44cb1be40be5c45496e4636a73a4bbe490630dbeec0fc5aec654d608ad9cefe5"
+    },
+    "static/css/word_study_v2.css": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "598bb33f3119120d4967f06c87f5fea2a96f6a0ba2c1c21cde4ee42bfc33d5c5"
+    },
+    "static/js/desk.js": {
+      "status": " M",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "a2de5e18f45ef2b64065cad76fad7f3f2149b02609c4c5187460cb6c64616eaa"
+    },
+    "static/js/desk_v2.js": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "b6d15aef0d9b34f356e66956d9f7bf2f80f417fa5070852c724a456c759a8de2"
+    },
+    "static/js/desk_v2_library.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "df5b69fca09fbd0e40a22d039edcdac7fedd2f10c705097b50ce0e6b633cd571"
+    },
+    "static/js/desk_v2_rail.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "5eecde1fcc2741642310bc84f1b17a59971ecc6721d3285727a8e89457c39ae6"
+    },
+    "static/js/desk_v2_review.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "e0a5fd6181c19e94b71c002cb9510b7ac36ce405f610b803d91f94532e77a766"
+    },
+    "static/js/desk_v2_word_history.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "61c7e9d127b085b42d2a90298faf330bc7964831154f976c9cb973779a1efaab"
+    },
+    "static/js/desk_v2_words.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "eb9469eca5e418b52f4213decb8a889ec65a8b2e328dfe1b34c12b4d100008c4"
+    },
+    "static/js/desktop_desk.js": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "53b8683f5c3b58d1e2f08fc74a73432d0b75492e8957daed90e8fc09c6ee09e0"
+    },
+    "static/js/desktop_exam.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "a94a820e40773d0057df6149890ccaa34b698d13f31e1de060c2e5039e0e26fc"
+    },
+    "static/js/desktop_exam_guard.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "8488e222aa6f38edaf3ec2b5b0b6dda5e3cb377446679086535a2787f4d3fb92"
+    },
+    "static/js/desktop_exam_paper.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "04273f218f90ec2e98d3010abc83c71967c7078eb7107f2dcc7bae438e26b22b"
+    },
+    "static/js/desktop_listening.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "687c12881d6717bd349901236fd51b706d095ee6c9c7a6756b99422b2608b574"
+    },
+    "static/js/desktop_review.js": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "ebbae1c0a7aef9f3d73398c57b4b888397ea1bcca536edadc8d847f22a6adfd8"
+    },
+    "static/js/desktop_word_view.js": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "3b3926f4a06e178a9dc1062bcbe4986c45eba50da3207ee325d3b8eba8ae3858"
+    },
+    "static/js/desktop_words.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "0200324c9fccd8e69996fb18d4e576a067402290fde2922f239bc885e27b2ea6"
+    },
+    "static/js/exam_guard.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "ed48ed0da6e30d27354968330257b5dda36930505960085d7209ef891712e96e"
+    },
+    "static/js/listening_v2.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "1854f7002f2de93807bf241c7e9bedc65e18d2f67c2e77323a27f9e0623acdde"
+    },
+    "static/js/login-atlas.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "8b5498c8c4b8a0b2dbb09d5136fec4063507342efbaa23fd09931d7edab36880"
+    },
+    "static/js/paper.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "26adbf9620105a8b3f61322643b5c9725914ad711ecd05d8cac1d86f36f04e5d"
+    },
+    "static/js/practice_account.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "c7df102a11e671cee72fb58392d5055442247bdcf3488b4a6774b884d1ab38c7"
+    },
+    "static/js/practice_delivery.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "fb622ac29105a3fe5eef066bff7b41573d129c22c395f94a60dc5243b1251482"
+    },
+    "static/js/practice_vocabulary_core.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "4239abb8ccbad572c1aa08d81899f68ca273c7995ca952067930e58748c2e112"
+    },
+    "static/js/practice_vocabulary_page.js": {
+      "status": " M",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "c25c671983f83f437ab06a7b120d16566110b81af79a1ef25b5ac600bad18578"
+    },
+    "static/js/practice_vocabulary_recovery.js": {
+      "status": " M",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "cb24834b784e51fa55149a7467b129eee5d244c9f7e8a0b2149fe2d466097dd5"
+    },
+    "static/js/practice_vocabulary_render.js": {
+      "status": " M",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "b0da0fa34fca1286e37d1807f4929ae351dcf19d92af50871be3d64ff27e037a"
+    },
+    "static/js/practice_vocabulary_render_details.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "bd7487ad78b4858b7948bb9d3c263ee478cf411681f3d45e8f7b5ace0fce5b97"
+    },
+    "static/js/practice_vocabulary_transport.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "d2c23ddd5b966b3f6335c60d17f7b8e200414f7d749517fa31dd64cdd7a92cea"
+    },
+    "static/js/reading_v2.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "801b71d0704d18b5e2f4d20fb138c5dff586336afb6376bec1dfc0859985c596"
+    },
+    "static/js/review_jijing.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "2e223b268e1c12f383780b1987d704109dd5e031f52fea7a894b3eefd4305659"
+    },
+    "static/js/review_listening.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "cca61361a09ee383d03d5b8f4c988c8cc2973350f5f1e4a5ca3af88b3c329baa"
+    },
+    "static/js/review_pair_data.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "85dde5dc5e33445c80876902d25e48e096c4e93dd0a88ad0990de7ae2a142a4b"
+    },
+    "static/js/review_pairs.js": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "b6d27a1b104cc8bbda0000f00704d492bd2b85521a5a6fa959dfe899c986826c"
+    },
+    "static/js/review_reading.js": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "c95ffb3354bdf3903397eadcc2228610491e881f4107f37e9c7982c86d21d7f8"
+    },
+    "static/js/review_words.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "00933afd66dffb20b8d4e197b9cdb0500bd20217ac41366d23d2db7523c8d34e"
+    },
+    "static/js/simulation_audio.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "362279e10dae6d048ca7d810bef10c96c8b846c34b88132470066fbb81ac9ec7"
+    },
+    "static/js/word_study_v2.js": {
+      "status": "??",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "51ba707fa4c905fd7967086624544bf655fc6b8e966893dbbf6c205391354733"
+    },
+    "templates/exam/_integrity_guard.html": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "4137d948e6fde4a576d1be07b1dbcfe86c16e651c26f74c03c53acdacad7bf7e"
+    },
+    "templates/listening/jijing_index.html": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "294938f4b3ef331bb8b856702f8c87d9f8f6817721272dde38bf37a6599bca79"
+    },
+    "templates/listening/jijing_part.html": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "9fee603e6888753b8f809774eaa224d984dd8ab4598d1be5c355d86740354d02"
+    },
+    "templates/listening/test_practice.html": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "3130ed8a05bf593407f0e0368442ba863a6328156b17bbd8c043128a2de97f4e"
+    },
+    "templates/login.html": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "01885d4ddf5b8342c8daa5ed32f850d954b2802b0ee2faebbd8d91621c59157d"
+    },
+    "templates/practice/_desk_v2_rail.html": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "3184e3af5e7d25931ed70066d59efcef26979de6b4d212260b4833099c4a72ba"
+    },
+    "templates/practice/desk.html": {
+      "status": " M",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "adbfbac9ca229d77ae854a3adfe6ebd29ad31c89f8ce5ea26983020199866163"
+    },
+    "templates/practice/desktop_closed.html": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "00004d597934800d781eeef71c501737126eed3d96b4eab9d4304bd218ea5848"
+    },
+    "templates/practice/desktop_exam.html": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "2d04130f06655d41809216e425d492f867b69f62b807edd0dd0b45039153bb91"
+    },
+    "templates/practice/vocabulary_task.html": {
+      "status": " M",
+      "origin": "D1.11",
+      "role": "web-ui",
+      "sha256": "b849c3663709984af8dd3a8ad33b1f4bec10c212bf08ed73e0eb53ee84d1f088"
+    },
+    "templates/reading/test_practice.html": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "37d7dd4ab5dc50c8af69c63c562f1b7d1cdb95531a42df6f7dc6629eaa60c485"
+    },
+    "templates/toefl/_desk_catalog.html": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "c13c797bc4d994f2a3bd0a4324ddf903879afbf7fc1c2ad61ff99dcb21fc2d54"
+    },
+    "templates/toefl/mock_index.html": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "web-ui",
+      "sha256": "370ddfad846dab0e13251a845592a8dc87d1e6460bbca6a30070a0fefa01db90"
+    },
+    "tests/desktop_exam_fixture.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "b5b9eb0955e66c7be32257b965059744ad0d504655f1158230688b31eb993bee"
+    },
+    "tests/desktop_listening_fixture.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "471eaf3880747bb63035811ce0ee5c3026ab7a090693a8897f656b3c2efebadc"
+    },
+    "tests/desktop_reading_fixture.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "8b011069da13c31ca668c0cc40a4cd886837a05d8cd08ba755d65417bf86dc8c"
+    },
+    "tests/test_exam_guard.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "0d91c3f383e24444de0315b6b5132a92551af14634cbda1ed517ff24d7244079"
+    },
+    "tests/test_exam_integrity_e2e.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "5d95206ec78eec3c518849c528e8798037660adad6ed1f08d8fde8b3c0686013"
+    },
+    "tests/test_exam_reading_restore.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "3a5306a5525e34ab1b209fff9be2e7bc2ae447df776b0ba0698b2771630448db"
+    },
+    "tests/test_listening_jijing_index_workspace.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "72fb6fbd128c7b14840c5f97e42cd5664a3fdcb2ef786b60a62f5afc30561ecf"
+    },
+    "tests/test_practice_channel_isolation_app.py": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "c7864377a2f8f6efc6bc40f3a68fdae560890230a9d5cb086ec7dddbef73cff9"
+    },
+    "tests/test_practice_desk_v2.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "809c6e6f60386ed6328d4063e6284e7a63d9fc39169edceba2bda347799bbfc4"
+    },
+    "tests/test_practice_desktop_exam.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "f0acc9869bf566f5e755a7519e446f3c7c7fbed33ee1f07002b506a6279b8b40"
+    },
+    "tests/test_practice_desktop_exam_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "f1895adf13d112ffbda9ceb150f7dedcd5e8915ade3996794fc84b2b475b90b0"
+    },
+    "tests/test_practice_desktop_home.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "d20bbd6768d3b36ef37062fbb50bb6f8354367e59c154196de58722ebc13a3a7"
+    },
+    "tests/test_practice_desktop_listening_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "c0883298a9f9b4f49dea21405a95354afa1bdf1405019fdde69c24ced6c24f29"
+    },
+    "tests/test_practice_desktop_reading_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "65decc2e8fa79feff50f0688f1b33eafb252f5af15c699cd5e06fa0afce53698"
+    },
+    "tests/test_practice_desktop_readonly_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "b9f509ae75bc3f66f58bfe46767319ebc80c40a178f7e66d2f031ae387e208e6"
+    },
+    "tests/test_practice_desktop_words.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "6998870760e4cc9976ca3f48c49f0c9d44c1195954b69a22dcc944b7e446c0eb"
+    },
+    "tests/test_practice_desktop_words_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "9f4ce3862e4ceaee3a0d9c3a30c570cafc03fce17773732aa82bf1f58def765a"
+    },
+    "tests/test_practice_library_v2.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "1c40536182b69c49986060f7f3f958802acc155a9d92d4a9f5845d8ae0ee8add"
+    },
+    "tests/test_practice_listening_review_v2.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "d34306a705bc0b458d74cf3dfbadc447c1daf37198c8c778af4efde1f65e801f"
+    },
+    "tests/test_practice_listening_v2.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "98adcb914b153c8a0c9d823371a927e427ee387a7134b38649443ce0037db284"
+    },
+    "tests/test_practice_listening_v2.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "80a58a3a033e53464bf636d4b5790b32c6d9bdceadb04b14d0182316bfc62f17"
+    },
+    "tests/test_practice_reading_v2.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "f6e9528535e1c5c8628a6b1634a30d86a382f8b2344923ed67bcc000e011390c"
+    },
+    "tests/test_practice_reading_v2.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "ec21a7469b622a13334b2e775fc8f618eade8648b4f3d576ed5c7e5a704cde93"
+    },
+    "tests/test_practice_review_v2.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "4c3a8997649223cd929ffc07891ec4834df166c09fb89fba99676f8a56d0da7a"
+    },
+    "tests/test_practice_review_v2.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "850b42a06357c29e56a9071515659aea13c15e3daa279edfadf9db436aa16112"
+    },
+    "tests/test_practice_standalone_scope_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "c8d85e9199cb129ecafc62c32dd868257712cef49be0649066ad7a08323ea191"
+    },
+    "tests/test_practice_toefl_return_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "1863afdbf8f10e66f621ce5998999f4cb10f54cd18d3c23c972d3865fbcd4518"
+    },
+    "tests/test_practice_words_v2.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "1e3c71a874916d68db606e747d9ef6bcc8d0a553e0a79ec8cc5d0b61cfb14bfc"
+    },
+    "tests/test_practice_words_v2_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "231968de3b5135efbc707e79508f3e02720d18dd975d11038fe5370a7fce45c5"
+    },
+    "tests/test_pwa2g_isolation_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "252f016246b29aae26379476feb65f02a21e95f259bbf099cfde6a9e8aa08c8b"
+    },
+    "tests/test_review_jijing.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "24cbb09c15532626e540188f060a70b6b7a5f515f9ac1a6caab3ced7698f308f"
+    },
+    "tests/test_review_jijing.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "d47441418384ab23ccd8062cd5cdc8f92ee3cb897a00e7b017f1fdcf11df8853"
+    },
+    "tests/test_review_listening.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "151e5e4e6d64ef18077e9f8130902091d3a002782cdac46aa752cd621304248d"
+    },
+    "tests/test_review_pair_data.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "684ab5f364662c13a10ce99789100b0b6178cf28993ae7f551483bf753d6c6fc"
+    },
+    "tests/test_review_pairs.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "e5d57d67e10c5022471f8357c05a094d2db7d41e3f1a85c4c713d618370687bd"
+    },
+    "tests/test_review_reading.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "309ad44b2f81876c598456cf3b0f9ea40f6ef0daf4fda198db7581b5a63bdf77"
+    },
+    "tests/test_review_words.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "5cd2c2d24dd41f1149c5437885568877208ab253ab4592b59b944efbce6d52f4"
+    },
+    "tests/test_simulation_audio.js": {
+      "status": " M",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "efaa92853b63999a7eed5e5974d3ac97481c13f1e82908bc233ea4d2f7a88d9d"
+    },
+    "tests/test_word_history.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "f9a74d28aa9b07c7ab0f4a1b3fc59eb2552fb94bad317246275c5cebe479e534"
+    },
+    "tests/test_word_history_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "2504a413d0e391ce667d45982f12900514df5310faa738398b9fbdbc5fa8d1da"
+    },
+    "tests/test_word_study_v2.js": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "443b4f2203ed25b9729fab236d3950414704809c35c596900ee6e0542b8c9ac2"
+    },
+    "tests/test_word_study_v2_app.py": {
+      "status": "??",
+      "origin": "D1.10",
+      "role": "regression",
+      "sha256": "e9603a7b3a366882cd1531d0425a24327ef3a6d064b448ba8e76b6c9ed971450"
+    }
+  }
+}

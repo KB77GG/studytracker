@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-21",
+  "platform": "darwin",
+  "channel": "temporary PWA entry, no desktop grant",
+  "node": "25.6.1",
+  "python": "3.13.3",
+  "nodeTestsPassed": 6,
+  "forgeConfigRead": true,
+  "packageBuilt": false,
+  "matchingConsecutiveRuns": 2,
+  "outerTempRemoved": true,
+  "packageLockSha256": "4ef2e90e29cbfa6c1e59326c13788d070864cb9cb1327a6b6f9e3789521e8910",
+  "electronAcceptance": {
+    "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+    "productFiles": 56,
+    "cleanup": {
+      "lab": {
+        "snapshot": "a7c7c85c",
+        "temp_root_removed": true,
+        "ports_closed": true,
+        "leftover_processes": [],
+        "repo_state_changed": [],
+        "non_loopback_attempts": 0,
+        "wechat_mock_calls": 0,
+        "wechat_token_requests": 0,
+        "children": 4,
+        "children_with_missing_report": 0,
+        "ok": true
+      }
+    },
+    "architecture": "arm64",
+    "electron": "45.8.2",
+    "startupRejected": [
+      "missing-approval",
+      "non-loopback",
+      "unrelated-launcher"
+    ],
+    "journey": [
+      "native-lock",
+      "real-login-hidden-sandbox",
+      "popup-denied",
+      "navigation-denied",
+      "requests-denied",
+      "permission-denied",
+      "download-canceled",
+      "synthetic-login-desk-v2-and-task",
+      "native-second-instance",
+      "mac-close-activate-session",
+      "native-reopen-with-no-window",
+      "logout-and-reopen-anonymous",
+      "no-focus-or-http-errors"
+    ],
+    "redirect": [
+      "native-lock",
+      "redirect-denied",
+      "no-focus-or-http-errors"
+    ],
+    "coldOffline": [
+      "native-lock",
+      "server-offline",
+      "manual-retry-login",
+      "no-focus-or-http-errors"
+    ],
+    "relaunch": [
+      "native-lock",
+      "cold-restart-empty-partition",
+      "server-offline",
+      "manual-retry-login",
+      "no-focus-or-http-errors"
+    ],
+    "submissions": 0,
+    "otherPortConnections": 0,
+    "downloadFiles": 0
+  }
+}

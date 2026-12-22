@@ -1,0 +1,2335 @@
+{
+  "summary": "Mac, synthetic fixtures, no physical power or foreground interaction",
+  "digest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+  "runs": {
+    "cutoff": {
+      "observer": {
+        "busy": 0,
+        "clocks": {
+          "listening": {
+            "duration": 60.0,
+            "end": "2026-12-21 14:20:24.559094",
+            "start": "2026-12-21 14:19:24.559094",
+            "submission": [
+              "2026-12-21 14:20:29.572713",
+              5.0136,
+              65,
+              1,
+              30,
+              40,
+              7.0
+            ]
+          },
+          "reading": {
+            "duration": 60.0,
+            "end": "2026-12-21 14:21:29.767397",
+            "start": "2026-12-21 14:20:29.767397",
+            "submission": [
+              "2026-12-21 14:21:34.977386",
+              5.21,
+              65,
+              1,
+              35,
+              40,
+              8.0
+            ]
+          }
+        },
+        "counts": {
+          "listening": 720,
+          "reading": 720
+        },
+        "events": [
+          [
+            "desktop_start",
+            "listening",
+            1
+          ],
+          [
+            "desktop_start",
+            "reading",
+            1
+          ],
+          [
+            "heartbeat_gap",
+            "reading",
+            1
+          ],
+          [
+            "leave",
+            "listening",
+            1
+          ],
+          [
+            "leave",
+            "reading",
+            1
+          ],
+          [
+            "locked",
+            "reading",
+            1
+          ]
+        ],
+        "examSeconds": 130.418292,
+        "lastSeenSamples": 12,
+        "lockSamples": {
+          "0": [
+            2,
+            "累计离开时间达到上限"
+          ]
+        },
+        "maxDrift": 0.0,
+        "maxSeenAge": 65.056,
+        "reviews": 1,
+        "transitionSeconds": 0.194684,
+        "watchSeconds": 132.725
+      },
+      "report": {
+        "mode": "cutoff",
+        "visual": false,
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.10 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 5,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": [
+          "enforce",
+          3,
+          60
+        ],
+        "clients": [
+          {
+            "native": false,
+            "focus": 0,
+            "windows": 1,
+            "signals": [],
+            "ranges": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "acceptedEvents": {
+              "listening": 6,
+              "reading": 1
+            },
+            "offlineFailures": 6,
+            "saves": 3,
+            "manualRequests": 0,
+            "lockedWritesDenied": 0,
+            "errors": [],
+            "network": [
+              {
+                "route": "listening-start",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 2127,
+                "plannedSend": false,
+                "response": 2138,
+                "status": 200,
+                "at": 2138,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "media",
+                "part": 1,
+                "method": "GET",
+                "resource": "media",
+                "sent": 2147,
+                "plannedSend": false,
+                "response": 2154,
+                "status": 206,
+                "at": 2155,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 2,
+                "method": "GET",
+                "resource": "media",
+                "sent": 6157,
+                "plannedSend": false,
+                "response": 6164,
+                "status": 206,
+                "at": 6164,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 3,
+                "method": "GET",
+                "resource": "media",
+                "sent": 10205,
+                "plannedSend": false,
+                "response": 10211,
+                "status": 206,
+                "at": 10211,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 4,
+                "method": "GET",
+                "resource": "media",
+                "sent": 14184,
+                "plannedSend": false,
+                "response": 14196,
+                "status": 206,
+                "at": 14196,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "listening-complete",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 18226,
+                "plannedSend": false,
+                "response": 18234,
+                "status": 200,
+                "at": 18235,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "listening-save",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 19827,
+                "plannedSend": true,
+                "at": 19829,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 19844,
+                "plannedSend": true,
+                "at": 19845,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-expire",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 63857,
+                "plannedSend": true,
+                "at": 63858,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-expire",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 67033,
+                "plannedSend": false,
+                "response": 67153,
+                "status": 200,
+                "at": 67153,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-start",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 67335,
+                "plannedSend": false,
+                "response": 67344,
+                "status": 200,
+                "at": 67344,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-save",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 69164,
+                "plannedSend": true,
+                "at": 69165,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 69181,
+                "plannedSend": true,
+                "at": 69182,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-expire",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 129189,
+                "plannedSend": true,
+                "at": 129190,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-expire",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 132427,
+                "plannedSend": false,
+                "response": 132560,
+                "status": 200,
+                "at": 132560,
+                "planned": false,
+                "error": null
+              }
+            ],
+            "lifecycle": [
+              "suspend",
+              "lock-screen",
+              {
+                "rendererPausedMs": 44000
+              },
+              "resume",
+              "unlock-screen",
+              "suspend",
+              "lock-screen",
+              {
+                "rendererPausedMs": 60000
+              },
+              "resume",
+              "unlock-screen"
+            ],
+            "freezes": 2,
+            "receipt": {
+              "count": 80,
+              "scores": true,
+              "auto": 2
+            }
+          }
+        ],
+        "outages": [
+          44.959,
+          61.077
+        ],
+        "kills": 0,
+        "unlocks": 0,
+        "trackSeconds": 4,
+        "listeningLimit": 60,
+        "readingLimit": 60,
+        "serviceLimit": 330,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "35b8c6cf2a8141827ec36e5b58686606498b2289e51e6ad9d10a0dcb19729a9d",
+          "desktop/src/main/preload.ts": "ce471647c9b6ebfde2cb8db2053e2883e6a040081ae3259c17208238d7c208bb",
+          "services/desktop_listening_template.py": "049e2d53615417c2df130666562109284d67ebf07e87f7d119302061ef9a4652",
+          "services/desktop_reading_template.py": "5318c179fff6140b774b9a5f2309f00f4f1e52ae9ca19d3652c0b105343c3b45",
+          "static/css/desktop_exam.css": "7c664101df95d446df9062d3f96569640e18d7b7087e34a7ede6829b6fd58f2e",
+          "static/css/desktop_theme.css": "197b06dd8393edd5f3eff7555086ae05b07a64ab11ae4047ddf641be529d33ab",
+          "static/js/desktop_exam.js": "a94a820e40773d0057df6149890ccaa34b698d13f31e1de060c2e5039e0e26fc",
+          "static/js/desktop_exam_guard.js": "8488e222aa6f38edaf3ec2b5b0b6dda5e3cb377446679086535a2787f4d3fb92",
+          "static/js/paper.js": "26adbf9620105a8b3f61322643b5c9725914ad711ecd05d8cac1d86f36f04e5d",
+          "static/js/simulation_audio.js": "362279e10dae6d048ca7d810bef10c96c8b846c34b88132470066fbb81ac9ec7",
+          "templates/practice/desk.html": "07de47b3d8ffb9a9ec8e1831f2607118e616a6faf9e630a452cdec025d712050",
+          "templates/practice/desktop_exam.html": "2d04130f06655d41809216e425d492f867b69f62b807edd0dd0b45039153bb91",
+          "templates/practice/vocabulary_task.html": "edb06735593a5ad13bab2f74fd87a50a8d88875f3a03ad8adadad41489b24398",
+          "tests/test_simulation_audio.js": "efaa92853b63999a7eed5e5974d3ac97481c13f1e82908bc233ea4d2f7a88d9d"
+        },
+        "productFiles": 466,
+        "worktreeDigest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+        "disjointDesktopAndPwaStudents": true,
+        "wallSeconds": 133.008,
+        "events": {
+          "ack": 2,
+          "blur": 2,
+          "desktop_start": 2,
+          "heartbeat_gap": 1,
+          "hello": 4,
+          "hidden": 2,
+          "leave": 2,
+          "locked": 1
+        },
+        "leavesSeconds": [
+          42.177,
+          58.038
+        ],
+        "reviews": 1,
+        "listening": {
+          "limit": 60.0,
+          "delay": 5.014,
+          "duration": 65,
+          "correct": 30,
+          "total": 40,
+          "band": 7.0,
+          "auto": true
+        },
+        "reading": {
+          "limit": 60.0,
+          "delay": 5.21,
+          "duration": 65,
+          "correct": 35,
+          "total": 40,
+          "band": 8.0,
+          "auto": true
+        },
+        "cutoff": {
+          "expectedSeconds": [
+            42.294,
+            58.164
+          ],
+          "totalSeconds": 100.215392,
+          "lockAtReadingDeadline": true,
+          "onlyConfirmedDraft": true
+        }
+      }
+    },
+    "wake": {
+      "observer": {
+        "busy": 0,
+        "clocks": {
+          "listening": {
+            "duration": 60.0,
+            "end": "2026-12-21 14:22:43.003431",
+            "start": "2026-12-21 14:21:43.003431",
+            "submission": [
+              "2026-12-21 14:22:11.417624",
+              -31.5858,
+              28,
+              0,
+              30,
+              40,
+              7.0
+            ]
+          },
+          "reading": {
+            "duration": 60.0,
+            "end": "2026-12-21 14:23:12.005603",
+            "start": "2026-12-21 14:22:12.005603",
+            "submission": [
+              "2026-12-21 14:22:23.067998",
+              -48.9376,
+              11,
+              0,
+              35,
+              40,
+              8.0
+            ]
+          }
+        },
+        "counts": {
+          "listening": 314,
+          "reading": 129
+        },
+        "events": [
+          [
+            "desktop_start",
+            "listening",
+            1
+          ],
+          [
+            "desktop_start",
+            "reading",
+            1
+          ],
+          [
+            "leave",
+            "listening",
+            3
+          ],
+          [
+            "leave",
+            "reading",
+            1
+          ],
+          [
+            "locked",
+            "reading",
+            1
+          ],
+          [
+            "unlock",
+            "reading",
+            1
+          ]
+        ],
+        "examSeconds": 40.064567,
+        "lastSeenSamples": 23,
+        "lockSamples": {
+          "0": [
+            4,
+            "离开次数达到上限"
+          ]
+        },
+        "maxDrift": 0.0,
+        "maxSeenAge": 11.815,
+        "reviews": 1,
+        "transitionSeconds": 0.587979,
+        "watchSeconds": 42.359
+      },
+      "report": {
+        "mode": "wake",
+        "visual": false,
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.10 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 5,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": [
+          "enforce",
+          3,
+          60
+        ],
+        "clients": [
+          {
+            "native": false,
+            "focus": 0,
+            "windows": 1,
+            "signals": [
+              "blur",
+              "minimize",
+              "hide",
+              "restore",
+              "show",
+              "focus",
+              "blur",
+              "focus",
+              "blur",
+              "focus",
+              "blur",
+              "focus"
+            ],
+            "ranges": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "acceptedEvents": {
+              "listening": 10,
+              "reading": 5
+            },
+            "offlineFailures": 4,
+            "saves": 2,
+            "manualRequests": 2,
+            "lockedWritesDenied": 1,
+            "errors": [],
+            "network": [
+              {
+                "route": "listening-start",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 2056,
+                "plannedSend": false,
+                "response": 2073,
+                "status": 200,
+                "at": 2073,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "media",
+                "part": 1,
+                "method": "GET",
+                "resource": "media",
+                "sent": 2078,
+                "plannedSend": false,
+                "response": 2085,
+                "status": 206,
+                "at": 2085,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "listening-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 3638,
+                "plannedSend": true,
+                "at": 3639,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 10827,
+                "plannedSend": true,
+                "at": 10829,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 11216,
+                "plannedSend": true,
+                "at": 11217,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-resume",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 11296,
+                "plannedSend": true,
+                "at": 11297,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 2,
+                "method": "GET",
+                "resource": "media",
+                "sent": 14075,
+                "plannedSend": false,
+                "response": 14085,
+                "status": 206,
+                "at": 14085,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 3,
+                "method": "GET",
+                "resource": "media",
+                "sent": 16782,
+                "plannedSend": false,
+                "response": 16788,
+                "status": 206,
+                "at": 16788,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 4,
+                "method": "GET",
+                "resource": "media",
+                "sent": 23106,
+                "plannedSend": false,
+                "response": 23124,
+                "status": 206,
+                "at": 23125,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "listening-complete",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 30100,
+                "plannedSend": false,
+                "response": 30116,
+                "status": 200,
+                "at": 30116,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-start",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 31060,
+                "plannedSend": false,
+                "response": 31073,
+                "status": 200,
+                "at": 31073,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-save",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 38578,
+                "plannedSend": false,
+                "response": 38585,
+                "status": 409,
+                "at": 38585,
+                "planned": false,
+                "error": null
+              }
+            ],
+            "lifecycle": [
+              "blur",
+              "minimize",
+              "hide",
+              "lock-screen",
+              "suspend",
+              {
+                "rendererPausedMs": 7100
+              },
+              "resume",
+              "resume",
+              "restore",
+              "show",
+              "unlock-screen",
+              "focus",
+              {
+                "initial": {
+                  "part": 1,
+                  "offset": 0.818612,
+                  "rate": 1,
+                  "paused": false
+                },
+                "before": 60,
+                "after": {
+                  "part": 2,
+                  "offset": 5.093572,
+                  "rate": 1,
+                  "paused": false
+                },
+                "left": 49
+              },
+              "resume",
+              "suspend",
+              "resume",
+              "blur",
+              "focus",
+              "blur",
+              "focus",
+              {
+                "rendererPausedMs": 4500
+              },
+              "lock-screen",
+              "blur",
+              "suspend",
+              "unlock-screen",
+              "focus",
+              "resume"
+            ],
+            "testingLock": false,
+            "receipt": {
+              "count": 80,
+              "scores": true,
+              "auto": 0
+            }
+          }
+        ],
+        "outages": [
+          7.752
+        ],
+        "kills": 0,
+        "unlocks": 1,
+        "trackSeconds": 7,
+        "listeningLimit": 60,
+        "readingLimit": 60,
+        "serviceLimit": 330,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "35b8c6cf2a8141827ec36e5b58686606498b2289e51e6ad9d10a0dcb19729a9d",
+          "desktop/src/main/preload.ts": "ce471647c9b6ebfde2cb8db2053e2883e6a040081ae3259c17208238d7c208bb",
+          "services/desktop_listening_template.py": "049e2d53615417c2df130666562109284d67ebf07e87f7d119302061ef9a4652",
+          "services/desktop_reading_template.py": "5318c179fff6140b774b9a5f2309f00f4f1e52ae9ca19d3652c0b105343c3b45",
+          "static/css/desktop_exam.css": "7c664101df95d446df9062d3f96569640e18d7b7087e34a7ede6829b6fd58f2e",
+          "static/css/desktop_theme.css": "197b06dd8393edd5f3eff7555086ae05b07a64ab11ae4047ddf641be529d33ab",
+          "static/js/desktop_exam.js": "a94a820e40773d0057df6149890ccaa34b698d13f31e1de060c2e5039e0e26fc",
+          "static/js/desktop_exam_guard.js": "8488e222aa6f38edaf3ec2b5b0b6dda5e3cb377446679086535a2787f4d3fb92",
+          "static/js/paper.js": "26adbf9620105a8b3f61322643b5c9725914ad711ecd05d8cac1d86f36f04e5d",
+          "static/js/simulation_audio.js": "362279e10dae6d048ca7d810bef10c96c8b846c34b88132470066fbb81ac9ec7",
+          "templates/practice/desk.html": "07de47b3d8ffb9a9ec8e1831f2607118e616a6faf9e630a452cdec025d712050",
+          "templates/practice/desktop_exam.html": "2d04130f06655d41809216e425d492f867b69f62b807edd0dd0b45039153bb91",
+          "templates/practice/vocabulary_task.html": "edb06735593a5ad13bab2f74fd87a50a8d88875f3a03ad8adadad41489b24398",
+          "tests/test_simulation_audio.js": "efaa92853b63999a7eed5e5974d3ac97481c13f1e82908bc233ea4d2f7a88d9d"
+        },
+        "productFiles": 466,
+        "worktreeDigest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+        "disjointDesktopAndPwaStudents": true,
+        "wallSeconds": 42.591,
+        "events": {
+          "ack": 2,
+          "blur": 5,
+          "desktop_start": 2,
+          "hello": 11,
+          "hidden": 5,
+          "leave": 4,
+          "locked": 1,
+          "unlock": 1,
+          "visible": 5
+        },
+        "leavesSeconds": [
+          7.574,
+          2.354,
+          2.352,
+          2.405
+        ],
+        "reviews": 1,
+        "listening": {
+          "limit": 60.0,
+          "delay": -31.586,
+          "duration": 28,
+          "correct": 30,
+          "total": 40,
+          "band": 7.0,
+          "auto": false
+        },
+        "reading": {
+          "limit": 60.0,
+          "delay": -48.938,
+          "duration": 11,
+          "correct": 35,
+          "total": 40,
+          "band": 8.0,
+          "auto": false
+        }
+      }
+    },
+    "crash": {
+      "observer": {
+        "busy": 0,
+        "clocks": {
+          "listening": {
+            "duration": 60.0,
+            "end": "2026-12-21 14:26:38.784889",
+            "start": "2026-12-21 14:25:38.784889",
+            "submission": [
+              "2026-12-21 14:26:19.272505",
+              -19.5124,
+              40,
+              0,
+              30,
+              40,
+              7.0
+            ]
+          },
+          "reading": {
+            "duration": 60.0,
+            "end": "2026-12-21 14:27:19.866024",
+            "start": "2026-12-21 14:26:19.866024",
+            "submission": [
+              "2026-12-21 14:26:29.597476",
+              -50.2685,
+              9,
+              0,
+              35,
+              40,
+              8.0
+            ]
+          }
+        },
+        "counts": {
+          "listening": 444,
+          "reading": 115
+        },
+        "events": [
+          [
+            "desktop_start",
+            "listening",
+            1
+          ],
+          [
+            "desktop_start",
+            "reading",
+            1
+          ],
+          [
+            "leave",
+            "listening",
+            2
+          ],
+          [
+            "leave",
+            "reading",
+            1
+          ],
+          [
+            "locked",
+            "reading",
+            1
+          ],
+          [
+            "unlock",
+            "reading",
+            1
+          ]
+        ],
+        "examSeconds": 50.812587,
+        "lastSeenSamples": 22,
+        "lockSamples": {
+          "0": [
+            3,
+            "离开次数达到上限"
+          ]
+        },
+        "maxDrift": 0.0,
+        "maxSeenAge": 8.696,
+        "reviews": 1,
+        "transitionSeconds": 0.593519,
+        "watchSeconds": 52.984
+      },
+      "report": {
+        "mode": "crash",
+        "visual": false,
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.10 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 6,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": [
+          "enforce",
+          3,
+          60
+        ],
+        "clients": [
+          {
+            "native": false,
+            "focus": 0,
+            "windows": 1,
+            "signals": [
+              "hide",
+              "minimize",
+              "restore",
+              "show",
+              "hide",
+              "minimize",
+              "restore",
+              "show"
+            ],
+            "ranges": [
+              1
+            ],
+            "acceptedEvents": {
+              "listening": 3,
+              "reading": 0
+            },
+            "offlineFailures": 5,
+            "saves": 1,
+            "manualRequests": 0,
+            "lockedWritesDenied": 0,
+            "errors": [],
+            "network": [
+              {
+                "route": "listening-start",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 1979,
+                "plannedSend": false,
+                "response": 1990,
+                "status": 200,
+                "at": 1990,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "media",
+                "part": 1,
+                "method": "GET",
+                "resource": "media",
+                "sent": 1993,
+                "plannedSend": false,
+                "response": 2000,
+                "status": 206,
+                "at": 2000,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "listening-save",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 6645,
+                "plannedSend": true,
+                "at": 6646,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 6654,
+                "plannedSend": true,
+                "at": 6655,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 8131,
+                "plannedSend": true,
+                "at": 8132,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 9206,
+                "plannedSend": true,
+                "at": 9207,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "listening-resume",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 9288,
+                "plannedSend": true,
+                "at": 9289,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              }
+            ],
+            "lifecycle": [],
+            "beforeKill": {
+              "part": 1,
+              "offset": 7.19715,
+              "rate": 1,
+              "paused": true
+            }
+          },
+          {
+            "native": false,
+            "focus": 0,
+            "windows": 1,
+            "signals": [
+              "hide",
+              "minimize",
+              "restore",
+              "show"
+            ],
+            "ranges": [
+              2,
+              3,
+              4
+            ],
+            "acceptedEvents": {
+              "listening": 10,
+              "reading": 1
+            },
+            "offlineFailures": 5,
+            "saves": 1,
+            "manualRequests": 1,
+            "lockedWritesDenied": 0,
+            "errors": [],
+            "network": [
+              {
+                "route": "media",
+                "part": 2,
+                "method": "GET",
+                "resource": "media",
+                "sent": 295,
+                "plannedSend": false,
+                "response": 299,
+                "status": 206,
+                "at": 299,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 3,
+                "method": "GET",
+                "resource": "media",
+                "sent": 8583,
+                "plannedSend": false,
+                "response": 8592,
+                "status": 206,
+                "at": 8592,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 4,
+                "method": "GET",
+                "resource": "media",
+                "sent": 18476,
+                "plannedSend": false,
+                "response": 18487,
+                "status": 206,
+                "at": 18487,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "listening-complete",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 28503,
+                "plannedSend": false,
+                "response": 28516,
+                "status": 200,
+                "at": 28516,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-start",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 29434,
+                "plannedSend": false,
+                "response": 29449,
+                "status": 200,
+                "at": 29449,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-save",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 30764,
+                "plannedSend": true,
+                "at": 30765,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 30784,
+                "plannedSend": true,
+                "at": 30784,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 32632,
+                "plannedSend": true,
+                "at": 32633,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 33378,
+                "plannedSend": true,
+                "at": 33379,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-resume",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 33460,
+                "plannedSend": true,
+                "at": 33460,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              }
+            ],
+            "lifecycle": [],
+            "reauthenticated": true,
+            "restarted": {
+              "part": 2,
+              "offset": 1.9341,
+              "rate": 1,
+              "paused": false
+            }
+          },
+          {
+            "native": false,
+            "focus": 0,
+            "windows": 1,
+            "signals": [],
+            "ranges": [],
+            "acceptedEvents": {
+              "listening": 0,
+              "reading": 0
+            },
+            "offlineFailures": 0,
+            "saves": 0,
+            "manualRequests": 0,
+            "lockedWritesDenied": 1,
+            "errors": [],
+            "network": [
+              {
+                "route": "reading-resume",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 277,
+                "plannedSend": false,
+                "response": 286,
+                "status": 409,
+                "at": 286,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-save",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 354,
+                "plannedSend": false,
+                "response": 358,
+                "status": 409,
+                "at": 358,
+                "planned": false,
+                "error": null
+              }
+            ],
+            "lifecycle": [],
+            "reauthenticated": true,
+            "testingLock": false
+          },
+          {
+            "native": false,
+            "focus": 0,
+            "windows": 1,
+            "signals": [],
+            "ranges": [],
+            "acceptedEvents": {
+              "listening": 0,
+              "reading": 2
+            },
+            "offlineFailures": 0,
+            "saves": 0,
+            "manualRequests": 1,
+            "lockedWritesDenied": 1,
+            "errors": [],
+            "network": [
+              {
+                "route": "reading-resume",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 251,
+                "plannedSend": false,
+                "response": 256,
+                "status": 409,
+                "at": 256,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-save",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 261,
+                "plannedSend": false,
+                "response": 264,
+                "status": 409,
+                "at": 264,
+                "planned": false,
+                "error": null
+              }
+            ],
+            "lifecycle": [],
+            "reauthenticated": true,
+            "testingLock": false,
+            "receipt": {
+              "count": 80,
+              "scores": true,
+              "auto": 0
+            }
+          }
+        ],
+        "outages": [
+          6.364,
+          3.369
+        ],
+        "kills": 3,
+        "unlocks": 1,
+        "trackSeconds": 10,
+        "listeningLimit": 60,
+        "readingLimit": 60,
+        "serviceLimit": 330,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "35b8c6cf2a8141827ec36e5b58686606498b2289e51e6ad9d10a0dcb19729a9d",
+          "desktop/src/main/preload.ts": "ce471647c9b6ebfde2cb8db2053e2883e6a040081ae3259c17208238d7c208bb",
+          "services/desktop_listening_template.py": "049e2d53615417c2df130666562109284d67ebf07e87f7d119302061ef9a4652",
+          "services/desktop_reading_template.py": "5318c179fff6140b774b9a5f2309f00f4f1e52ae9ca19d3652c0b105343c3b45",
+          "static/css/desktop_exam.css": "7c664101df95d446df9062d3f96569640e18d7b7087e34a7ede6829b6fd58f2e",
+          "static/css/desktop_theme.css": "197b06dd8393edd5f3eff7555086ae05b07a64ab11ae4047ddf641be529d33ab",
+          "static/js/desktop_exam.js": "a94a820e40773d0057df6149890ccaa34b698d13f31e1de060c2e5039e0e26fc",
+          "static/js/desktop_exam_guard.js": "8488e222aa6f38edaf3ec2b5b0b6dda5e3cb377446679086535a2787f4d3fb92",
+          "static/js/paper.js": "26adbf9620105a8b3f61322643b5c9725914ad711ecd05d8cac1d86f36f04e5d",
+          "static/js/simulation_audio.js": "362279e10dae6d048ca7d810bef10c96c8b846c34b88132470066fbb81ac9ec7",
+          "templates/practice/desk.html": "07de47b3d8ffb9a9ec8e1831f2607118e616a6faf9e630a452cdec025d712050",
+          "templates/practice/desktop_exam.html": "2d04130f06655d41809216e425d492f867b69f62b807edd0dd0b45039153bb91",
+          "templates/practice/vocabulary_task.html": "edb06735593a5ad13bab2f74fd87a50a8d88875f3a03ad8adadad41489b24398",
+          "tests/test_simulation_audio.js": "efaa92853b63999a7eed5e5974d3ac97481c13f1e82908bc233ea4d2f7a88d9d"
+        },
+        "productFiles": 466,
+        "worktreeDigest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+        "disjointDesktopAndPwaStudents": true,
+        "wallSeconds": 53.228,
+        "events": {
+          "ack": 2,
+          "blur": 3,
+          "desktop_start": 2,
+          "hello": 9,
+          "hidden": 3,
+          "leave": 3,
+          "locked": 1,
+          "unlock": 1,
+          "visible": 3
+        },
+        "leavesSeconds": [
+          2.351,
+          2.551,
+          2.601
+        ],
+        "reviews": 1,
+        "listening": {
+          "limit": 60.0,
+          "delay": -19.512,
+          "duration": 40,
+          "correct": 30,
+          "total": 40,
+          "band": 7.0,
+          "auto": false
+        },
+        "reading": {
+          "limit": 60.0,
+          "delay": -50.269,
+          "duration": 9,
+          "correct": 35,
+          "total": 40,
+          "band": 8.0,
+          "auto": false
+        }
+      }
+    },
+    "long": {
+      "observer": {
+        "busy": 0,
+        "clocks": {
+          "listening": {
+            "duration": 60.0,
+            "end": "2026-12-21 14:27:36.943527",
+            "start": "2026-12-21 14:26:36.943527",
+            "submission": [
+              "2026-12-21 14:26:53.359783",
+              -43.5837,
+              16,
+              0,
+              30,
+              40,
+              7.0
+            ]
+          },
+          "reading": {
+            "duration": 120.0,
+            "end": "2026-12-21 14:28:53.953302",
+            "start": "2026-12-21 14:26:53.953302",
+            "submission": [
+              "2026-12-21 14:28:00.260251",
+              -53.6931,
+              66,
+              0,
+              34,
+              40,
+              7.5
+            ]
+          }
+        },
+        "counts": {
+          "listening": 178,
+          "reading": 729
+        },
+        "events": [
+          [
+            "desktop_start",
+            "listening",
+            1
+          ],
+          [
+            "desktop_start",
+            "reading",
+            1
+          ],
+          [
+            "heartbeat_gap",
+            "reading",
+            1
+          ]
+        ],
+        "examSeconds": 83.316724,
+        "lastSeenSamples": 10,
+        "lockSamples": {},
+        "maxDrift": 0.0,
+        "maxSeenAge": 65.856,
+        "reviews": 1,
+        "transitionSeconds": 0.593519,
+        "watchSeconds": 85.531
+      },
+      "report": {
+        "mode": "long",
+        "visual": false,
+        "base": "a7c7c85cb1694abe76dfc997925aad37da07b1cd",
+        "cleanup": {
+          "lab": {
+            "snapshot": "D1.10 worktree@a7c7c85c",
+            "temp_root_removed": true,
+            "ports_closed": true,
+            "leftover_processes": [],
+            "repo_state_changed": [],
+            "non_loopback_attempts": 0,
+            "wechat_mock_calls": 0,
+            "wechat_token_requests": 0,
+            "children": 4,
+            "children_with_missing_report": 0,
+            "ok": true
+          }
+        },
+        "policy": [
+          "enforce",
+          3,
+          60
+        ],
+        "clients": [
+          {
+            "native": false,
+            "focus": 0,
+            "windows": 1,
+            "signals": [],
+            "ranges": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "acceptedEvents": {
+              "listening": 6,
+              "reading": 2
+            },
+            "offlineFailures": 21,
+            "saves": 3,
+            "manualRequests": 2,
+            "lockedWritesDenied": 0,
+            "errors": [],
+            "network": [
+              {
+                "route": "listening-start",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 1967,
+                "plannedSend": false,
+                "response": 1985,
+                "status": 200,
+                "at": 1985,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "media",
+                "part": 1,
+                "method": "GET",
+                "resource": "media",
+                "sent": 1997,
+                "plannedSend": false,
+                "response": 2004,
+                "status": 206,
+                "at": 2004,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 2,
+                "method": "GET",
+                "resource": "media",
+                "sent": 6008,
+                "plannedSend": false,
+                "response": 6018,
+                "status": 206,
+                "at": 6018,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 3,
+                "method": "GET",
+                "resource": "media",
+                "sent": 10052,
+                "plannedSend": false,
+                "response": 10065,
+                "status": 206,
+                "at": 10066,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "media",
+                "part": 4,
+                "method": "GET",
+                "resource": "media",
+                "sent": 14032,
+                "plannedSend": false,
+                "response": 14043,
+                "status": 206,
+                "at": 14043,
+                "planned": false,
+                "error": null,
+                "playback": null
+              },
+              {
+                "route": "listening-complete",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 18011,
+                "plannedSend": false,
+                "response": 18025,
+                "status": 200,
+                "at": 18025,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-start",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 18978,
+                "plannedSend": false,
+                "response": 18994,
+                "status": 200,
+                "at": 18994,
+                "planned": false,
+                "error": null
+              },
+              {
+                "route": "reading-save",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 20475,
+                "plannedSend": true,
+                "at": 20476,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 22179,
+                "plannedSend": true,
+                "at": 22181,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 25180,
+                "plannedSend": true,
+                "at": 25181,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 28429,
+                "plannedSend": true,
+                "at": 28430,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 31678,
+                "plannedSend": true,
+                "at": 31678,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 34679,
+                "plannedSend": true,
+                "at": 34681,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 37679,
+                "plannedSend": true,
+                "at": 37680,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 40680,
+                "plannedSend": true,
+                "at": 40681,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 43930,
+                "plannedSend": true,
+                "at": 43931,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 47179,
+                "plannedSend": true,
+                "at": 47180,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 50430,
+                "plannedSend": true,
+                "at": 50431,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 53430,
+                "plannedSend": true,
+                "at": 53431,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 56679,
+                "plannedSend": true,
+                "at": 56680,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 59928,
+                "plannedSend": true,
+                "at": 59929,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 63179,
+                "plannedSend": true,
+                "at": 63180,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 66430,
+                "plannedSend": true,
+                "at": 66431,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 69430,
+                "plannedSend": true,
+                "at": 69431,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 72678,
+                "plannedSend": true,
+                "at": 72678,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 75679,
+                "plannedSend": true,
+                "at": 75680,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 78680,
+                "plannedSend": true,
+                "at": 78681,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              },
+              {
+                "route": "reading-event",
+                "method": "POST",
+                "resource": "xhr",
+                "sent": 81929,
+                "plannedSend": true,
+                "at": 81930,
+                "status": null,
+                "planned": true,
+                "error": "ERR_CONNECTION_REFUSED",
+                "playback": null
+              }
+            ],
+            "lifecycle": [],
+            "receipt": {
+              "count": 80,
+              "scores": true,
+              "auto": 0
+            }
+          }
+        ],
+        "outages": [
+          63.029
+        ],
+        "kills": 0,
+        "unlocks": 0,
+        "trackSeconds": 4,
+        "listeningLimit": 60,
+        "readingLimit": 120,
+        "serviceLimit": 330,
+        "electron": "45.8.2",
+        "desktopPatch": {
+          "desktop/src/main/exam.ts": "35b8c6cf2a8141827ec36e5b58686606498b2289e51e6ad9d10a0dcb19729a9d",
+          "desktop/src/main/preload.ts": "ce471647c9b6ebfde2cb8db2053e2883e6a040081ae3259c17208238d7c208bb",
+          "services/desktop_listening_template.py": "049e2d53615417c2df130666562109284d67ebf07e87f7d119302061ef9a4652",
+          "services/desktop_reading_template.py": "5318c179fff6140b774b9a5f2309f00f4f1e52ae9ca19d3652c0b105343c3b45",
+          "static/css/desktop_exam.css": "7c664101df95d446df9062d3f96569640e18d7b7087e34a7ede6829b6fd58f2e",
+          "static/css/desktop_theme.css": "197b06dd8393edd5f3eff7555086ae05b07a64ab11ae4047ddf641be529d33ab",
+          "static/js/desktop_exam.js": "a94a820e40773d0057df6149890ccaa34b698d13f31e1de060c2e5039e0e26fc",
+          "static/js/desktop_exam_guard.js": "8488e222aa6f38edaf3ec2b5b0b6dda5e3cb377446679086535a2787f4d3fb92",
+          "static/js/paper.js": "26adbf9620105a8b3f61322643b5c9725914ad711ecd05d8cac1d86f36f04e5d",
+          "static/js/simulation_audio.js": "362279e10dae6d048ca7d810bef10c96c8b846c34b88132470066fbb81ac9ec7",
+          "templates/practice/desk.html": "07de47b3d8ffb9a9ec8e1831f2607118e616a6faf9e630a452cdec025d712050",
+          "templates/practice/desktop_exam.html": "2d04130f06655d41809216e425d492f867b69f62b807edd0dd0b45039153bb91",
+          "templates/practice/vocabulary_task.html": "edb06735593a5ad13bab2f74fd87a50a8d88875f3a03ad8adadad41489b24398",
+          "tests/test_simulation_audio.js": "efaa92853b63999a7eed5e5974d3ac97481c13f1e82908bc233ea4d2f7a88d9d"
+        },
+        "productFiles": 466,
+        "worktreeDigest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+        "disjointDesktopAndPwaStudents": true,
+        "wallSeconds": 85.742,
+        "events": {
+          "ack": 2,
+          "desktop_start": 2,
+          "heartbeat_gap": 1,
+          "hello": 4
+        },
+        "leavesSeconds": [],
+        "reviews": 1,
+        "listening": {
+          "limit": 60.0,
+          "delay": -43.584,
+          "duration": 16,
+          "correct": 30,
+          "total": 40,
+          "band": 7.0,
+          "auto": false
+        },
+        "reading": {
+          "limit": 120.0,
+          "delay": -53.693,
+          "duration": 66,
+          "correct": 34,
+          "total": 40,
+          "band": 7.5,
+          "auto": false
+        }
+      }
+    }
+  },
+  "independent": {
+    "audio": {
+      "initial": {
+        "part": 1,
+        "ms": 743,
+        "error": 9
+      },
+      "restored": {
+        "part": 2,
+        "ms": 1586,
+        "error": 24
+      }
+    },
+    "focus": 0,
+    "observations": {
+      "listening": {
+        "leaves": [],
+        "hidden": false
+      },
+      "still-locked": {
+        "leaves": [],
+        "hidden": true
+      },
+      "restored": {
+        "leaves": [
+          6.692
+        ],
+        "hidden": false
+      },
+      "brief": {
+        "leaves": [
+          6.692
+        ],
+        "hidden": false
+      },
+      "second": {
+        "leaves": [
+          6.692,
+          2.309
+        ],
+        "hidden": false
+      },
+      "reading": {
+        "leaves": [
+          6.692,
+          2.309
+        ],
+        "hidden": false
+      },
+      "orphan": {
+        "leaves": [
+          6.692,
+          2.309
+        ],
+        "hidden": false
+      },
+      "late": {
+        "leaves": [
+          6.692,
+          2.309
+        ],
+        "hidden": false
+      }
+    },
+    "receipt": {
+      "count": 80,
+      "scores": true,
+      "auto": 0
+    },
+    "reviews": 1,
+    "leaves": [
+      6.692,
+      2.309
+    ],
+    "events": {
+      "ack": 2,
+      "blur": 4,
+      "desktop_start": 2,
+      "hello": 9,
+      "hidden": 4,
+      "leave": 2,
+      "visible": 4
+    },
+    "wall": 30.98,
+    "worktreeDigest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+    "cleanup": {
+      "lab": {
+        "snapshot": "D1.10 worktree@a7c7c85c",
+        "temp_root_removed": true,
+        "ports_closed": true,
+        "leftover_processes": [],
+        "repo_state_changed": [],
+        "non_loopback_attempts": 0,
+        "wechat_mock_calls": 0,
+        "wechat_token_requests": 0,
+        "children": 3,
+        "children_with_missing_report": 0,
+        "ok": true
+      }
+    }
+  },
+  "interface": {
+    "runs": {
+      "old": {
+        "words": {
+          "digest": "06b9e103534c279afb695d322b14cca18d1e8adaa62c0eb2d204ad77ae71c5c0",
+          "evidence": {
+            "wrong": true
+          }
+        },
+        "reading": {
+          "digest": "06b9e103534c279afb695d322b14cca18d1e8adaa62c0eb2d204ad77ae71c5c0",
+          "evidence": {
+            "size": "17.92px",
+            "tones": [
+              [
+                "saving",
+                "rgb(0, 110, 103)"
+              ],
+              [
+                "saved",
+                "rgb(0, 110, 103)"
+              ]
+            ],
+            "changed": "23.296px",
+            "focus": false,
+            "pressed": null,
+            "returnFocus": true
+          }
+        },
+        "listening": {
+          "digest": "06b9e103534c279afb695d322b14cca18d1e8adaa62c0eb2d204ad77ae71c5c0",
+          "evidence": {
+            "tones": [
+              [
+                "saving",
+                "rgb(0, 110, 103)"
+              ],
+              [
+                "saved",
+                "rgb(0, 110, 103)"
+              ]
+            ],
+            "playing": true,
+            "focus": false,
+            "pressed": null,
+            "returnFocus": true
+          }
+        },
+        "exam": {
+          "digest": "06b9e103534c279afb695d322b14cca18d1e8adaa62c0eb2d204ad77ae71c5c0",
+          "evidence": {
+            "reviews": 1,
+            "leaves": [],
+            "receipt": {
+              "count": 80,
+              "scores": true,
+              "auto": 0
+            }
+          }
+        }
+      },
+      "new": {
+        "words": {
+          "digest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+          "evidence": {
+            "wrong": true
+          }
+        },
+        "reading": {
+          "digest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+          "evidence": {
+            "size": "17.92px",
+            "tones": [
+              [
+                "saving",
+                "rgb(140, 71, 11)"
+              ],
+              [
+                "saved",
+                "rgb(0, 85, 79)"
+              ]
+            ],
+            "changed": "23.296px",
+            "focus": true,
+            "pressed": "true",
+            "returnFocus": true
+          }
+        },
+        "listening": {
+          "digest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+          "evidence": {
+            "tones": [
+              [
+                "saving",
+                "rgb(140, 71, 11)"
+              ],
+              [
+                "saved",
+                "rgb(0, 85, 79)"
+              ]
+            ],
+            "playing": true,
+            "focus": true,
+            "pressed": "true",
+            "returnFocus": true
+          }
+        },
+        "exam": {
+          "digest": "5f5fa913cb6a6e0d9d79c2ffa91b5b4626d544cdd95e4d86f31339f35523b1a0",
+          "evidence": {
+            "reviews": 1,
+            "leaves": [],
+            "receipt": {
+              "count": 80,
+              "scores": true,
+              "auto": 0
+            }
+          }
+        }
+      }
+    },
+    "html": "1f388ffc15cdfbfdce514be4e0ad68ef59d46b2821c8b37016c9879bd9f5c8c2",
+    "shots": {
+      "oldreading-review-1024": "eca398f28919bf3b4ee6a5a2fba97f447d9ebfe7a00ced2a22686f9801a94328",
+      "oldreading-review-1280": "c7c249da2a4614fd38102462b096f9b3144e7d1f4a26c84c49af44e2d834b3a8",
+      "olddesk-1024": "59dba66074eb54ab70223bde7feaad66bd09a4e52fa3b45acddc46d583b7624e",
+      "olddesk-1280": "f91485fa0bdcfcfecb545b9698904a3fe3863170752f52533e16e9212a236f19",
+      "oldreading-1024": "77ffaa6b9f9a9a0c32785f91dead989d2d111ebfba6bed75cc0b692c4cf3d08d",
+      "oldreading-1280": "fbbaddbc45050396a9edfc8e07949d9b491a3589be0714cb79b83b4539201a69",
+      "oldlarge-1024": "f3b9aa324f4cae104013f46de5b89c282ff258719ca13c466cbf42687aec972f",
+      "oldlarge-1280": "d004a57f3098bc9a878bc7fd15d20c3d0af6512f775d20f91586855a498dd6e8",
+      "olddeep-1024": "4cdeb3add55f79fa9b6ae924e15c0572857e3d34b484d5d12e98ff9a7d24c793",
+      "olddeep-1280": "b7a807c55919aa50b31fef145a7e458cfde1b2bbe655f71b336ac6a267ccb1ed",
+      "oldlistening-1024": "d20b8b7c43a849c96cdd3d3d9127c07afd5779282a66f66af3ef2b93ecdf37d2",
+      "oldlistening-1280": "73093c8d280f6a250873c8759368e45f324545f7162f95c4d56f24811456007f",
+      "oldlistening-review-1024": "a3a99d42329f97f75e6c94d1ce9c8a389f2901a3277d6b771d7052ca8d559c9e",
+      "oldlistening-review-1280": "92f45f22fb7445a93588721b8f72510795b52345b72715b0cf7cd2e4c0921a20",
+      "oldpairs-1024": "176cab491b34b34ac3ed44932a6c20ace1cdc3d6515d405b026e9e35bf3268b2",
+      "oldpairs-1280": "f9b987cb437544dc063484c17bafe6a97f6128be560eea9a6ec9e0a98656f52c",
+      "oldwords-1024": "23da7d12c1b2761ca1b34bd4b5f0bf016b8b4524e94fc92fe1b2660ccef03baf",
+      "oldwords-1280": "a0a65e055aadc430e6b96298553a1875dc6ce2a7cb12a368d2cbd311caf6d34a",
+      "oldfeedback-1024": "165a3c0cbfe94812ab7084cc894c24e539510b1fad76b349604583ee298511c5",
+      "oldfeedback-1280": "40240120a5bccf83190edcc8c027057e2bde2d2a178b5d74077362dcb9a55736",
+      "oldpreflight-1024": "a156704bda86ef303e1b6ece08ad3e40c0b1b845c0e1a83ca3facadf69b4be7b",
+      "oldpreflight-1280": "eccd802210dfc204cf17c61e39ef70bd98354bf11700d9d039fe357fe92dcc5c",
+      "oldexam-1024": "414e3b29881b95ff0e5c910d555394d05a1bd2a8c762e73bf29757941d3aec00",
+      "oldexam-1280": "390fe3a6e5225096800be085fdfadef59491a1fc7722bda9cf03b8bb814c9457",
+      "oldreceipt-1024": "725fb302cc2706233179e8eae29a639d055ccbbda60fe168fa16c83f5d099e1a",
+      "oldreceipt-1280": "1937c41a4ffd64f542fdbd90623410cdf913dca3028c1ce17af24bb183e922d9",
+      "newreading-review-1024": "79ce085d2c91eaeb6c2f988d915dc71c7fe61d90597cc0ba012f5bf640b58aaa",
+      "newreading-review-1280": "86f514189468a76117f12d9620cbd14e961fcfd388cb1463fee78a1ef82fe3b9",
+      "newdesk-1024": "021045dba877746f71cae46b5a658354a57e6cdbc7031617800898779630c42c",
+      "newdesk-1280": "f0323515605f4043a56c5eb65343ad446d5f38b36096ce1e9a95db44d954515a",
+      "newreading-1024": "91b1c002efcbb9e7812cc1fdc16800262585a85f844023a79238758eaf219b0c",
+      "newreading-1280": "391360c679d59575ad0b51e35fcd2be0387fa1735f10294a5abbc9dad4438f59",
+      "newlarge-1024": "07e098ba5e0ffc565bdee45006d7772eb023ef7d05eb2ac13be832d564685fa5",
+      "newlarge-1280": "ef8c1dd86a3c455e5a793de29ca57f34f745c2f0f15896df905833c3c50b4347",
+      "newdeep-1024": "2087df2e569b19d288e182ab3f46195f0b4b45a37627227305f24e0278a8ac0b",
+      "newdeep-1280": "9c82edaf23562ba0a6573ff0df599cb43f33b4327b237bdcb62aaa3085dd1c8a",
+      "newlistening-1024": "d24ae37d1091788b252a3b6690cc6c44d5e4bf08b816ce08f1dd9a91a9ac9e10",
+      "newlistening-1280": "d4442aa2f12a7bd3a7db194ab03f714faf94331bffcfa95416cb66298c2ec6cf",
+      "newlistening-review-1024": "3070c8f187f63d51edc19275bc619364b8ad2fd5fb3b78762d7919834c44902c",
+      "newlistening-review-1280": "b79c202387a0ad490f89e3142aa585ebb3e42436713851735fd2c7b452dd4386",
+      "newpairs-1024": "44a82eaff1970e7e3bf804bcf35ffb2fb385fe2fe2fd39f79f025918638e529a",
+      "newpairs-1280": "f3fa5af2d30a648a2f9a538b3535f57a4e799910ab5a3360ffda209387d9a07c",
+      "newwords-1024": "b297017204ad9d156fe318802f131b90ec05c586499dae217c6794c80c961e4c",
+      "newwords-1280": "0d791142b63cbdedbd39e2bcc729a051ebe00503d6bba18d8cac1a09c714484f",
+      "newfeedback-1024": "5fd2febc74309277d2910fb0c7d42ae2c93eea9a3962b81d89845b3f6a914fb6",
+      "newfeedback-1280": "f5d99e82963da9db335725baaaa1c17876b0b7c2aab96f1ea2b4873528f8a8d7",
+      "newpreflight-1024": "e41e38885343d475849373a24e65284d029ee4dbb3951813fca8a542cca25e60",
+      "newpreflight-1280": "5c8bdd50471a9cd80af98af3a34597a8178daebc31e1425633b71ac145028590",
+      "newexam-1024": "456734ccaa8f3e540c8b375189b4e8b4c9932093828d64dcb178a442e586d50a",
+      "newexam-1280": "73e2e79ec63df9eea5b5f7b8d9b05eb7ede2ced12f8c6b362975b35e74a80579",
+      "newreceipt-1024": "ef2fed42f4d81d5fcab7757113f5ecd6fd2c99a75fce567f154f1d155d96281e",
+      "newreceipt-1280": "c839cd1689ba7338588a8a2de8740277cef0248e06cd82e815c5d8ea7c162cff"
+    }
+  },
+  "motion": {
+    "motion-exam": {
+      "preflight-1024": [
+        true,
+        3,
+        0
+      ],
+      "preflight-1280": [
+        true,
+        3,
+        0
+      ],
+      "exam-1024": [
+        true,
+        5,
+        0
+      ],
+      "exam-1280": [
+        true,
+        5,
+        0
+      ],
+      "receipt-1024": [
+        true,
+        3,
+        0
+      ],
+      "receipt-1280": [
+        true,
+        3,
+        0
+      ]
+    },
+    "motion-listening": {
+      "listening-1024": [
+        true,
+        11,
+        0
+      ],
+      "listening-1280": [
+        true,
+        11,
+        0
+      ],
+      "listening-review-1024": [
+        true,
+        11,
+        0
+      ],
+      "listening-review-1280": [
+        true,
+        11,
+        0
+      ],
+      "pairs-1024": [
+        true,
+        11,
+        0
+      ],
+      "pairs-1280": [
+        true,
+        11,
+        0
+      ]
+    },
+    "motion-reading": {
+      "desk-1024": [
+        true,
+        1,
+        0
+      ],
+      "desk-1280": [
+        true,
+        1,
+        0
+      ],
+      "reading-1024": [
+        true,
+        10,
+        0
+      ],
+      "reading-1280": [
+        true,
+        10,
+        0
+      ],
+      "large-1024": [
+        true,
+        10,
+        0
+      ],
+      "large-1280": [
+        true,
+        10,
+        0
+      ],
+      "reading-review-1024": [
+        true,
+        9,
+        0
+      ],
+      "reading-review-1280": [
+        true,
+        9,
+        0
+      ],
+      "deep-1024": [
+        true,
+        9,
+        0
+      ],
+      "deep-1280": [
+        true,
+        9,
+        0
+      ]
+    },
+    "motion-words": {
+      "words-1024": [
+        true,
+        6,
+        0
+      ],
+      "words-1280": [
+        true,
+        6,
+        0
+      ],
+      "feedback-1024": [
+        true,
+        1,
+        0
+      ],
+      "feedback-1280": [
+        true,
+        1,
+        0
+      ]
+    }
+  }
+}
