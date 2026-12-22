@@ -106,6 +106,8 @@
       if (data.review) this.apply({ ...data, stage: 'review' }, true);
       else if (kind.startsWith('review/')) await this.claimReview();
       else await this.sync();
+      if (this.boot.desktop && !this.lastFailed && feedback.correction_is_correct === true)
+        root.DesktopWordView?.corrected(this.view, this.model);
       if (this.model.state.endsWith('correction') && wrong) {
         this.model.correctionError = true;
         this.show(this.model.state);

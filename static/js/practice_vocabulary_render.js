@@ -147,7 +147,7 @@
       item.append(
         el('kbd', '', index + 1),
         el('span', 'pv-option-label', option.label),
-        el('span', 'mark', model.selected === index ? '✓' : ''),
+        el('span', 'mark', model.selected === index ? (model.data.desktop ? '已选' : '✓') : ''),
       );
       list.append(item);
     });

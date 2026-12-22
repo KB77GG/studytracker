@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 416 204" fill="none">
+  <defs>
+    <linearGradient id="mist">
+      <stop stop-color="#edf8f4"/><stop offset=".31" stop-color="#edf8f4" stop-opacity="0"/>
+    </linearGradient>
+    <path id="fir" d="M0 0l-5 12h3l-5 9h4l-6 10h7v5h4v-5h7l-6-10h4l-5-9h3z"/>
+    <path id="wind" d="M57 68h65m-17-8h56m-48 16h24M329 34h35m-24 6h49"/>
+  </defs>
+  <circle cx="248" cy="66" r="37" fill="#f7dfac"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <use href="#wind" stroke="#a6cfc4"/>
+    <path d="M0 124l63-13 32-23 18 6 33-12 30-19 27 18 29 11 25-7 26 10 48-34 14 6 32-11 39 28v120H0Z" fill="#cde8de"/>
+    <path d="M56 131l80-39 8 3 33-26 18 16 13 2 26 13m62 0 37-32 14 8 23-8" stroke="#99cbbd"/>
+    <path d="M66 149l74-24 22-9 45-9 35-19 22-5 25-22 25 19 31 5 25-15 22-3 24-19v156H0Z" fill="#9fd1c1"/>
+    <path d="M173 120l69-23 23-7 23-21m7 6 16 13 25 3m46-12 33-19" stroke="#72b5a7"/>
+    <path d="M0 123q58 2 98-10t113 5q83 27 205 9v77H0Z" fill="#78b8aa"/>
+    <path d="M0 155q101-40 207-18t209-29v96H0Z" fill="#52a197"/>
+    <path d="M0 204q75-47 186-56t230-67v123Z" fill="#34877e"/>
+    <path d="M0 186q43-28 114-35t140-18m2 34q92-18 160-61m-134 63q76-18 134-53m-90 51q65-16 90-40" stroke="#8dc7b6"/>
+    <path d="M414 146q-40 6-94 25t-120 33h216v-58Z" fill="#146962"/>
+    <g fill="#166b61">
+      <use href="#fir" transform="translate(364 91) scale(.6)"/>
+      <use href="#fir" transform="translate(376 75) scale(.9)"/>
+      <use href="#fir" transform="translate(387 79) scale(.67)"/>
+      <use href="#fir" transform="translate(125 134) scale(.6)"/>
+      <use href="#fir" transform="translate(137 119)"/>
+      <use href="#fir" transform="translate(149 132) scale(.65)"/>
+    </g>
+    <path d="M105 204c37-30 156-30 152-44-4-12-88-5-84-18 4-12 94-8 106-32-6 27-99 26-99 32 0 7 86 0 91 18 5 20-103 23-126 44Z" fill="#f9f4dc"/>
+    <path d="M285 103l-6 8-7-8a8 8 0 1 1 13 0" fill="#006e67" stroke="white" stroke-width="1.4"/>
+    <circle cx="279" cy="98" r="3" fill="white"/>
+    <path d="M190 40q6 0 8 5 2-5 8-5m-41 6q4 0 6 4 2-4 6-4" stroke="#34877e" stroke-width="1.5"/>
+  </g>
+  <path fill="url(#mist)" d="M0 0h416v204H0z"/>
+</svg>

@@ -1,0 +1,72 @@
+/* Only /practice/desktop/ loads this sheet. The rail retains its keyboard and overlay modes. */
+body[data-desktop-home] {
+  &, #rail {transition:none}
+  .rail-top {height:78px}
+  .brand {gap:8px}
+  .brand span,.desk-name {font:700 23px/1.2 var(--sage-reader); color:var(--sage-saved); letter-spacing:-.04em}
+  .desk-name {display:none}
+  &[data-rail=closed] .desk-name {display:block; flex:none; padding-right:20px; border-right:1px solid var(--line)}
+  #desk .sp-app-header {min-height:78px; padding:16px 0; gap:20px}
+  #desk h1 {font-size:20px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  #desk time {font-size:14px}
+  #desk .sp-hero {
+    grid-template-columns:minmax(0,1fr); padding:20px 39% 20px 26px; min-height:198px;
+    background:#edf8f4 url("../brand/desktop-ridge.svg") no-repeat right bottom / 39% auto;
+    border:1px solid #cce5db; border-radius:var(--sage-card-radius);
+  }
+  #desk .sp-hero.empty {min-height:116px; background-size:25% auto}
+  .kicker {font-size:var(--sage-caption); gap:6px}
+  #heroTitle {
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    font:650 var(--sage-title)/1.3 var(--sage-ui); margin:7px 0 4px; letter-spacing:-.02em;
+  }
+  .empty #heroTitle {font-size:var(--sage-heading)}
+  .meta,.sp-meter {font-size:14px}
+  .sp-meter {margin:12px 0 0; max-width:320px}
+  .actions {margin-top:16px}
+  #examSchedule {margin:0 0 var(--sage-4)}
+  #examSchedule .section-h {min-height:36px; align-items:start}
+  #examSchedule .task {margin-top:6px; padding:9px 16px}
+  #examSchedule .tt b {overflow:hidden}
+  #examSchedule .exam-action {min-height:var(--sage-control-min)}
+  #examSchedule .main-action {color:white; background:var(--sage-action)}
+  #examSchedule a:hover .main-action {background:var(--sage-action-hover)}
+  .home-grid {
+    margin-top:var(--sage-4); gap:var(--sage-4);
+    grid-template-columns:minmax(0,1fr) clamp(264px,30%,328px);
+  }
+  .home-grid section {padding:0 18px 6px; border-radius:var(--sage-card-radius)}
+  .section-h {min-height:54px; gap:8px; flex-wrap:wrap}
+  .section-h h2 {font-size:18px}
+  .day-count {display:flex; align-items:center; gap:7px; color:var(--sage-subtle); font-size:var(--sage-caption)}
+  .day-count b {font-size:15px; color:var(--sage-saved)}
+  .day-count progress {appearance:none; width:92px; height:7px}
+  progress::-webkit-progress-bar {background:#e4eee9; border-radius:4px}
+  progress::-webkit-progress-value {background:var(--sage-action); border-radius:4px}
+  .practice-task {gap:12px; min-height:60px}
+  .practice-task i {font-style:normal}
+  .practice-task:has(use[href$="#Headphones"]) i {color:#305b80; background:#e7f1fa}
+  .practice-task:has(use[href$="#BookText"]) i {color:#73561c; background:#fbf1dc}
+  .practice-task .tt b {
+    white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  }
+  div.practice-task .tt b {color:var(--sage-subtle); font-weight:500}
+  div.practice-task .badge:not(.done) {background:var(--sage-disabled-bg); color:var(--sage-disabled)}
+  .practice-task .badge {font-size:var(--sage-caption); border-radius:var(--sage-status-radius); max-width:190px}
+  a.practice-task .badge {color:var(--sage-action); background:none; padding:0}
+  a.practice-task:hover {background:#f5faf8}
+  a.practice-task:focus-visible {outline-offset:1px}
+  .review-row {padding-block:12px; gap:10px}
+  .review-row .badge {padding:2px 7px}
+  .review-row .wrong {color:var(--sage-error); background:var(--sage-error-bg)}
+  .empty-state {padding-block:16px}
+  .empty-state b {font-size:14px; font-weight:400; color:var(--sage-subtle)}
+  #practiceHistory {margin-top:12px}
+}
+@media (max-width:920px) {
+  body[data-desktop-home] .home-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px) {
+  body[data-desktop-home] #desk .sp-hero {padding:18px; background-image:none}
+  body[data-desktop-home] #desk .sp-app-header {display:flex; flex-wrap:wrap}
+}

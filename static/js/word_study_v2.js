@@ -96,6 +96,8 @@
       // The original generic autosave hint is misleading on summaries and failures.
       hint.textContent = '';
     }
+    if (document.body.hasAttribute('data-desktop-words'))
+      window.DesktopWordView?.decorate(stage, hint, model);
     const notice = stage.querySelector('.ws-resume') ||
       stage.querySelector('.pv-verdict, .pv-inter h2, .ws-round, .pv-eyebrow');
     document.getElementById('pv-announcement').textContent = notice?.textContent || '';

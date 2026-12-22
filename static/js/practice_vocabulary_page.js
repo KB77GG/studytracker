@@ -129,6 +129,7 @@
       }
     }
     handleError(error) {
+      if (this.boot.desktop) root.DesktopWordView?.cancel(this.view);
       if (error.code === 'request_busy' || error.code === 'stale_response') return;
       if (this.boot.desktop && root.DesktopWords.blocked(this, error)) return;
       if (C.BLOCKED.has(error.code) || error.status === 401) {
@@ -251,7 +252,8 @@
         : C.audioUrl(this.model.q, state, this.model.feedback, familiar);
       this.view.show(this.model);
       if (this.boot.desktop) root.DesktopWords.prepareAudio(this);
-      if (state.endsWith('question') && (this.model.draft || this.model.selected >= 0)) {
+      const editable = state.endsWith('question') || (this.boot.desktop && state.endsWith('correction'));
+      if (editable && (this.model.draft || this.model.selected >= 0)) {
         this.view.status('待提交', '');
       }
       if (
@@ -329,7 +331,7 @@
         const selected = Number(node.dataset.option) === index;
         node.setAttribute('aria-checked', String(selected));
         node.tabIndex = selected ? 0 : -1;
-        node.querySelector('.mark').textContent = selected ? '✓' : '';
+        node.querySelector('.mark').textContent = selected ? (this.boot.desktop ? '已选' : '✓') : '';
         if (selected) node.focus({ preventScroll: true });
       });
     }

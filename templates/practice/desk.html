@@ -64,7 +64,12 @@
 <script defer src="/static/js/desk_v2_rail.js{% if library_v2 %}?v=pwa2b{% endif %}"></script>
 <script defer src="/static/js/desk_v2.js{% if library_v2 %}?v=pwa2b{% endif %}"></script>
 {% endif -%}
-<script defer src="/static/js/desk.js{% if desk_v2 %}?v=pwa2g{% elif install_offer %}?v=w5-2{% endif %}"></script>{% if desktop_home == '/practice/desktop/' %}<link rel="stylesheet" href="/static/css/desktop_theme.css">{% endif %}
+{% if desktop_home == '/practice/desktop/' %}
+<link rel="stylesheet" href="/static/css/desktop_theme.css">
+<link rel="stylesheet" href="/static/css/desktop_desk.css">
+<script defer src="/static/js/desktop_desk.js"></script>
+{% endif %}
+<script defer src="/static/js/desk.js{% if desk_v2 %}?v=pwa2g{% elif install_offer %}?v=w5-2{% endif %}"></script>
 </head>
 {% macro icon(name) -%}<svg aria-hidden="true" class="sp-icon"><use href="/static/vendor/lucide/desk.svg#{{ name }}"/></svg>{%- endmacro %}
 {% set home = desktop_home or ('/practice/app/' if app_window else '/practice') %}
@@ -93,7 +98,8 @@
 </nav>
 {% else %}
 <header{% if install_offer or desktop_home %} class="sp-app-header"{% endif %}>
-  <h1>{{ greeting }}，{{ paper_name }}</h1>
+  {% if desktop_home %}<span class="desk-name">Sage Path</span>{% endif %}
+  <h1{% if desktop_home %} title="{{ greeting }}，{{ paper_name }}"{% endif %}>{{ greeting }}，{{ paper_name }}</h1>
   <time>{{ icon('Calendar') }}{{ calendar }}</time>
   {% if library_v2 -%}
   <div id="libraryTools" hidden>

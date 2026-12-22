@@ -23,7 +23,11 @@ def _replace(source, start, stop, value):
 
 def _layout(source):
     source = _once(
-        source, "</head>", '<link rel="stylesheet" href="/static/css/desktop_theme.css"></head>'
+        source,
+        "</head>",
+        '<link rel="stylesheet" href="/static/css/desktop_theme.css">'
+        '<link rel="stylesheet" href="/static/css/desktop_review.css">'
+        '<script defer src="/static/js/desktop_review.js"></script></head>',
     )
     source = _replace(
         source,

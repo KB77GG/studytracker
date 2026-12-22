@@ -68,6 +68,8 @@
     const custom = !words(prompt).length;
     const manualHint = pairs.length ? null : quotedLine(lines,analysis);
     const selected = {cue:null, phrase:null};
+    const desktop = document.body.hasAttribute('data-desktop-listening')
+      ? window.DesktopReview?.listening(dialog, selected, feedback) : null;
     let index = 0;
     function update() {
       $('cue').textContent = selected.cue?.value || (custom?'输入题目关键词':'点选题目中的表达');
@@ -76,6 +78,7 @@
       feedback.hidden = true;
       feedback.replaceChildren();
       $('check').textContent = pairs.length ? '核对表达' : analysis ? '对照解析' : '自主核对';
+      desktop?.progress();
       $('clear').disabled = !selected.cue && !selected.phrase;
     }
     function paint(key, item) {
@@ -141,6 +144,7 @@
       });
       empty.hidden=transcripts.some(el=>!el.hidden);
       list.scrollTop=0;
+      desktop?.results(transcripts, term);
     }
     function locate(line) {
       $('search').value='';
@@ -148,6 +152,7 @@
       const node = transcripts[lines.indexOf(line)];
       if(!node)return;
       node.classList.add('pp-hint');
+      desktop?.locate(node);
       node.scrollIntoView({block:'center',behavior:'instant'});
     }
     function reset(){
@@ -215,16 +220,21 @@
         } else feedback.append(make('p','这道题暂无文字解析。'));
         addWords?.(feedback,phrase);
       }
-      feedback.scrollIntoView({block:'nearest'});
+      if (desktop) desktop.compare(result);
+      else feedback.scrollIntoView({block:'nearest'});
     }
     $('search').oninput=search;
     $('hint').onclick=()=>locate(pairs[index]?.line||manualHint);
-    $('clear').onclick=()=>{if(custom)$('keyword').value='';paint('cue',null);paint('phrase',null);};
-    $('next').onclick=()=>{index=(index+1)%pairs.length;reset();};
+    $('clear').onclick=()=>{if(custom)$('keyword').value='';paint('cue',null);paint('phrase',null);desktop?.restart();};
+    $('next').onclick=()=>{index=(index+1)%pairs.length;reset();desktop?.restart();};
     $('check').onclick=compare;
     $('close').onclick=()=>dialog.close();
     const dispose=()=>{if(dialog.open)dialog.close();dialog.remove();};
-    dialog.addEventListener('close',dispose,{once:true});
+    dialog.addEventListener('close',()=>{
+      dispose();
+      if (desktop && options.entry?.isConnected && !document.querySelector('dialog[open]'))
+        options.entry.focus();
+    },{once:true});
     document.body.append(dialog);
     dialog.showModal();
     reset();
@@ -253,7 +263,7 @@
         let verified;
         try{ verified=await window.SagePairData.buildVerified?.(input); }catch(_){}
         if(!entry.isConnected || window.PracticeAccount?.stale)return;
-        dispose=open({...options,lines},verified || {prompt:model.prompt,pairs:[]});
+        dispose=open({...options,lines,entry},verified || {prompt:model.prompt,pairs:[]});
       }finally{ entry.disabled=false; }
     };
     box.append(entry);
