@@ -14,6 +14,7 @@ from flask import current_app
 
 from practice_tables import normalize_practice_table
 from services.exam_sprint import _asset_digest, state_directory
+from services.exam_sprint_store import _immutable_bytes
 from services.ielts_exam_payload import build_simulation_payload
 from services.ielts_practice_scoring import _reading_shared_expected
 from services.practice_library_offline import load_offline_test_ids
@@ -125,11 +126,11 @@ def _options(items):
     return [_fields(option, "key title text content") for option in items or []]
 
 
-def _group(group, images, shared):
+def _group(group, images, shared, find):
     row = _fields(group, "type title desc question_title collect response_layout max_selections")
     image = group.get("img_local") or group.get("img_url")
     if image and not re.fullmatch(r"https?://[\w.-]+\.aliyuncs\.com/?", image):
-        images.append(_file(image))
+        images.append(find(image))
         row["image"] = len(images)
     if group.get("table"):
         layout = normalize_practice_table(group["table"])["render"]
@@ -170,9 +171,33 @@ class Paper:
     version: str
 
 
-def load(exam, section, *, media=True):
+def _canonical(raw):
+    return json.dumps(raw, sort_keys=True).encode()
+
+
+def _copy(version):
+    return state_directory(current_app.root_path) / "started" / f"{version}.json"
+
+
+def keep(paper):
+    """Store the revision a sitting starts with. Later edits are for later sittings."""
+    _immutable_bytes(_copy(paper.version), _canonical(paper.raw))
+
+
+def _kept(version):
     try:
-        return _load(exam, section, media)
+        data = _copy(version).read_bytes()
+    except FileNotFoundError:
+        return None
+    if hashlib.sha256(data).hexdigest() != version:
+        raise Unavailable
+    return json.loads(data)
+
+
+def load(exam, section, *, media=True, version=None):
+    """The current paper, or exactly the given revision."""
+    try:
+        return _load(exam, section, media, version)
     except (
         AttributeError,
         LookupError,
@@ -186,13 +211,16 @@ def load(exam, section, *, media=True):
         raise Unavailable from exc
 
 
-def _load(exam, section, media):
+def _load(exam, section, media, version):
     ref = getattr(exam, section + "_test_id")
-    if ref.startswith("reading_jijing_") and ref in load_offline_test_ids(
-        Path(current_app.static_folder) / "reading_jijing"
-    ):
-        raise Unavailable
-    raw = current_app.extensions["practice_loaders"][section](ref)[0]
+    raw = version and _kept(version)
+    kept = bool(raw)
+    if not kept:
+        if ref.startswith("reading_jijing_") and ref in load_offline_test_ids(
+            Path(current_app.static_folder) / "reading_jijing"
+        ):
+            raise Unavailable
+        raw = current_app.extensions["practice_loaders"][section](ref)[0]
     listening = section == "listening"
     container = "sections" if listening else "passages"
     if (
@@ -202,6 +230,15 @@ def _load(exam, section, media):
         or raw.get("subject", section) != section
     ):
         raise Unavailable
+
+    def find(image):
+        try:
+            return _file(image)
+        except Unavailable:
+            if not kept:
+                raise
+            return None  # an image removed since the start must not hold back the answers
+
     safe = build_simulation_payload(raw, section)
     clips, images, units, keys, durations = [], [], [], [], []
     for index, unit in enumerate(safe[container], 1):
@@ -222,7 +259,7 @@ def _load(exam, section, media):
             item.update(_fields(content, "title"))
             item["figures"] = []
             for figure in content.get("images") or []:
-                images.append(_file(figure["url"]))
+                images.append(find(figure["url"]))
                 item["figures"].append(
                     dict(index=len(images), **_fields(figure, "after_paragraph"))
                 )
@@ -234,7 +271,9 @@ def _load(exam, section, media):
             original = source["groups"][i]
             if not all(str(q.get("answer") or "").strip() for q in original["questions"]):
                 raise Unavailable
-            projected = _group(group, images, not listening and _reading_shared_expected(original))
+            projected = _group(
+                group, images, not listening and _reading_shared_expected(original), find
+            )
             if (
                 not listening
                 and not projected["bank"]
@@ -261,5 +300,7 @@ def _load(exam, section, media):
         units.append(item)
     if not keys or len(keys) != len(set(keys)):
         raise Unavailable
-    version = hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()
-    return Paper(raw, units, set(keys), clips, durations, images, version)
+    digest = version if kept else hashlib.sha256(_canonical(raw)).hexdigest()
+    if version and digest != version:
+        raise Unavailable
+    return Paper(raw, units, set(keys), clips, durations, images, digest)

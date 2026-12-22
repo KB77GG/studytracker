@@ -183,9 +183,7 @@ def asset(sid, section, kind, number):
     ):
         return access.deny()
     try:
-        paper = papers.load(row.exam, section)
-        if not guard.unchanged(row, section, paper.version):
-            return access.deny()
+        paper = papers.load(row.exam, section, version=guard.pinned(row, section))
         i = int(number) - 1
         if kind == "audio":
             if section != "listening" or i >= len(paper.clips):
@@ -196,6 +194,8 @@ def asset(sid, section, kind, number):
             path = paper.clips[i]
         else:
             path = paper.images[i]
+            if not path:
+                return access.deny()
         response = send_file(path, conditional=True, etag=False, download_name=kind + path.suffix)
         response.headers["Accept-Ranges"] = "bytes"
         response.headers.pop("Last-Modified", None)

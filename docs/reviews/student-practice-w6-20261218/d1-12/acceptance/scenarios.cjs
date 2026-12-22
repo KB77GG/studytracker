@@ -44,6 +44,41 @@ exports.close = async t => {
   assert.equal(out.quit, true);
   return out;
 };
+// The library file is edited, then deleted, while the student is reading.
+exports.edited = async t => {
+  const fs = require('node:fs'), {assert} = t, out = {};
+  await enterReading(t);
+  const original = JSON.parse(fs.readFileSync(t.extra.paper, 'utf8'));
+  const [first, second] = original.passages[0].groups[0].questions;
+  const type = (q, value) => t.call((id, v) => {
+    const field = document.querySelector('#desk [data-answer="' + id + '"]');
+    field.value = v;
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+  }, String(q.id), value);
+  const saved = () => t.sleep(500).then(() => t.until(async () => /已保存/.test(await t.text('#save')), 'saved'));
+  await type(first, first.answer);
+  await saved();
+  const edited = structuredClone(original);
+  Object.assign(edited.passages[0].groups[0].questions[0], {title: 'EDITED QUESTION', answer: 'different'});
+  fs.writeFileSync(t.extra.paper, JSON.stringify(edited));
+  await type(second, second.answer);
+  await saved();
+  fs.unlinkSync(t.extra.paper);
+  t.win.destroy();
+  t.reopen();
+  await t.focus();
+  await t.until(() => t.run("location.pathname.includes('/exams/')"), 'back');
+  await t.see('#desk', 20000);
+  out.edited = await t.run("document.querySelector('#desk').textContent.includes('EDITED QUESTION')");
+  assert.equal(out.edited, false);
+  await t.shot('edited-resumed');
+  await t.click('#manual');
+  await t.click('#submit');
+  await t.see('#receipt', 20000);
+  out.receipt = (await t.text('#receipt')).replace(/\s+/g, ' ').slice(0, 300);
+  await t.shot('edited-receipt');
+  return out;
+};
 // Page time stays correct across a reopened page and an absence without network.
 exports.clock = async t => {
   const {assert, sleep} = t, real = Date.now, hour = 3600000, out = {};

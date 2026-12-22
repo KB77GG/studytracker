@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Same private environment as portable/run.sh, for the review probes and the D1.12 acceptance.
+# Same private environment as portable/run.sh, for the D1.12 acceptance.
 set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd -P)

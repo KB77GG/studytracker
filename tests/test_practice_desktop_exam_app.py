@@ -20,6 +20,8 @@ from models import (
     StudentProfile,
     db,
 )
+from services import desktop_exam_guard as guard
+from services import desktop_exam_paper as papers
 from services import exam_integrity as service
 from tests import desktop_exam_fixture as fixture
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB, _DesktopCase
@@ -337,11 +339,116 @@ class Exam(_DesktopCase):
         response = self.read(self.client, self.path + "/reading/image/1", 200, self.headers)
         self.assertEqual(response.data, asset.read_bytes())
         response.close()
-        self.r["passages"][0]["groups"][0]["questions"][0]["answer"] = "different"
+        # A later edit, even one which drops the figure, never reaches this sitting.
+        asset.unlink()
+        self.edit_reading()
+        self.read(self.client, self.path + "/reading/image/1", 403, self.headers)
+        self.post("save", answers={"q1": "April"})
+        resumed = self.post("resume")
+        self.assertEqual(resumed["units"], data["units"])
+        self.assertEqual(resumed["answers"], {"q1": "April"})
+        self.assertEqual(self.post("submit", answers={"q1": "April"})["next"], "finished")
+        self.assertEqual(self.reading_score(), 1)
+
+    def edit_reading(self, answer="different"):
+        """The library file after a teacher edits it: another first question and answer."""
+        question = self.r["passages"][0]["groups"][0]["questions"][0]
+        question.update(answer=answer, title="An edited question ______")
+        self.r["passages"][0]["content"].pop("images", None)
+        path = Path(self.app.static_folder) / "reading_tests" / (self.r["id"] + ".json")
         path.write_text(json.dumps(self.r))
+        return path
+
+    def reading_score(self):
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            self.assertEqual(row.status, "submitted")
+            return row.reading_correct
+
+    def pass_deadline(self):
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            row.reading_started_at = datetime.utcnow() - timedelta(minutes=61)
+            row.reading_deadline_at = datetime.utcnow() - timedelta(seconds=1)
+            db.session.commit()
+
+    def test_edited_paper_is_collected_at_the_deadline(self, deleted=False):
+        self.reading()
+        self.post("save", answers={"q1": "April"})
+        path = self.edit_reading()
+        if deleted:
+            path.unlink()
+        self.pass_deadline()
+        self.assertTrue(self.post("expire")["auto"])
+        self.assertEqual(self.reading_score(), 1)
+
+    def test_deleted_paper_is_collected_at_the_deadline(self):
+        self.test_edited_paper_is_collected_at_the_deadline(deleted=True)
+
+    def test_listening_is_collected_after_its_paper_and_audio_are_gone(self):
+        self.start()
+        self.post("save", answers={"q11": "Monday"})
+        static = Path(self.app.static_folder)
+        for unit in self.l["sections"]:
+            (static / "listening" / unit["audio"]).unlink()
+        (static / "listening_tests" / (self.l["id"] + ".json")).unlink()
+        self.post("save", answers={"q11": "Monday"})
+        self.post("resume", 409)  # nothing to play, but the answers are safe
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            row.listening_started_at = datetime.utcnow() - timedelta(minutes=33)
+            row.listening_deadline_at = datetime.utcnow() - timedelta(seconds=1)
+            db.session.commit()
+        self.assertEqual(self.post("expire"), dict(ok=True, next="reading", auto=True))
+        with self.app.app_context():
+            self.assertEqual(db.session.get(MockExamSession, self.sid).listening_correct, 1)
+
+    def test_both_papers_are_fixed_when_listening_starts(self):
+        self.start()
+        self.edit_reading()
+        self.finish_audio()
+        self.post("submit", answers={"q11": "Monday"})
+        self.section = "reading"
+        self.assertNotIn("An edited question", json.dumps(self.start()["units"]))
+        self.post("submit", answers={"q1": "April"})
+        self.assertEqual(self.reading_score(), 1)
+
+    def test_next_sitting_gets_the_edited_paper(self):
+        self.reading()
+        self.post("submit", answers={"q1": "April"})
+        self.clean_exam()
+        with self.app.app_context():
+            student = StudentProfile.query.filter_by(user_id=self.ids["both"]).one()
+            self.exam, self.sid = fixture.seed(student.id)
+        self.path = "/practice/desktop/exams/" + str(self.sid)
+        self.section = "listening"
+        self.edit_reading()
+        self.assertIn("An edited question", json.dumps(self.reading()["units"]))
+        self.post("submit", answers={"q1": "different"})
+        self.assertEqual(self.reading_score(), 1)
+
+    def test_lost_copy_never_falls_back_to_an_edited_paper(self):
+        self.reading()
+        self.post("save", answers={"q1": "April"})
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            copy = papers._copy(guard.pinned(row, "reading"))
+        copy.unlink()
+        self.post("save", answers={"q1": "April"})  # same revision in the library
+        self.edit_reading()
         self.post("save", 409, answers={})
         self.post("submit", 409, answers={})
+        copy.write_text("{}")
         self.post("resume", 409)
+        copy.unlink()
+
+    def test_exam_does_not_start_without_a_kept_paper(self):
+        proof = self.prepare()["proof"]
+        with patch.object(papers, "_immutable_bytes", side_effect=OSError):
+            self.assertEqual(self.post("start", 503, proof=proof)["error"], "integrity_unavailable")
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(MockExamSession, self.sid).listening_started_at)
+        self.post("start", proof=proof)
 
     def offline(self, elapsed, late=0):
         with self.app.app_context():

@@ -1,5 +1,6 @@
 """Desktop writes must decide integrity AND answers in one database transaction."""
 
+import json
 import os
 import re
 from datetime import timedelta
@@ -241,9 +242,10 @@ class Guard:
             return "away"
         return None
 
-    def pin(self, version):
+    def pin(self, version, later=None):
         # No answer or device content. A stable paper digest guards against
         # grading a different revision on refresh or deadline collection.
+        # Listening also fixes the revisions of the sections still to come.
         db.session.add(
             ExamIntegrityEvent(
                 state_id=self.state.id,
@@ -252,18 +254,23 @@ class Guard:
                 type="desktop_start",
                 section=self.section,
                 question_ref=version,
+                detail_json=json.dumps(later or {}),
                 created_at=self.now,
             )
         )
 
 
-def unchanged(row, section, version):
+def pinned(row, section):
+    """The paper revision this sitting is bound to, once it has started here."""
     state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
     if not state:
-        return True
-    saved = db.session.scalar(
-        select(ExamIntegrityEvent.question_ref)
-        .filter_by(state_id=state.id, section=section, type="desktop_start")
-        .limit(1)
-    )
-    return saved is None or version == saved
+        return None
+    versions = {}
+    for event in db.session.scalars(
+        select(ExamIntegrityEvent)
+        .filter_by(state_id=state.id, type="desktop_start")
+        .order_by(ExamIntegrityEvent.id)
+    ):
+        versions.update(json.loads(event.detail_json or "{}"))
+        versions[event.section] = event.question_ref
+    return versions.get(section)

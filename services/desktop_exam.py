@@ -132,7 +132,12 @@ def _start(row, section, guard, paper, proof):
         return False
     if value != _proof(row, section, guard, paper):
         return False
+    papers.keep(paper)
+    later = {}
     if section == "listening":
+        reading = papers.load(row.exam, "reading")
+        papers.keep(reading)
+        later["reading"] = reading.version
         seconds = runtime.listening_runtime_seconds(
             row.exam.listening_minutes, sum(paper.durations)
         )
@@ -144,14 +149,12 @@ def _start(row, section, guard, paper, proof):
         )
     else:
         runtime.start_section(row, section, row.exam.reading_minutes, guard.now)
-    guard.pin(paper.version)
+    guard.pin(paper.version, later)
     guard.record("hello")
     return True
 
 
 def _finish(row, section, paper, now, answers=None):
-    if not integrity.unchanged(row, section, paper.version):
-        raise papers.Unavailable
     if runtime.deadline_expired(row, section, now):
         runtime.finalize_expired_section(row, row.exam, section, paper.raw, now)
     else:
@@ -180,7 +183,9 @@ def act(row, section, action, data, device):
         if policy["mode"] == "enforce":
             guard = integrity.Guard(row, section, data["page"], device, policy, now)
             guard.at_deadline(action, data)
-        return _finish(row, section, papers.load(row.exam, section, media=False), now)
+        version = integrity.pinned(row, section)
+        paper = papers.load(row.exam, section, media=False, version=version)
+        return _finish(row, section, paper, now)
     if action == "expire":
         return dict(clock(row, section, now), error="not_expired")
     if not active and action not in {"prepare", "start"}:
@@ -195,9 +200,8 @@ def act(row, section, action, data, device):
         return dict(info, error=error)
     if action == "event":
         return info
-    paper = papers.load(row.exam, section, media=action != "save")
-    if active and not integrity.unchanged(row, section, paper.version):
-        raise papers.Unavailable
+    version = integrity.pinned(row, section)
+    paper = papers.load(row.exam, section, media=action != "save", version=version)
     if (
         section == "listening"
         and action in {"submit", "complete"}

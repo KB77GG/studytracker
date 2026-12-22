@@ -1,6 +1,6 @@
-# 监考修复说明（R1、R2、R7）
+# 模考修复说明（R1、R2、R3、R7）
 
-2026-12-22。处理 [开工前复盘](REVIEW_BEFORE_D112.md) 的两个 P0 和一个待决定项。R3（考试中试卷文件被改后无法收卷）没有处理。
+2026-12-22。处理 [开工前复盘](REVIEW_BEFORE_D112.md) 的两个 P0、试卷被改后无法收卷（R3）和一个待决定项（R7）。
 
 ## 改动
 
@@ -8,9 +8,19 @@
 |---|---|---|
 | R1 | 考试进行中窗口不能关闭，页面提示“考试进行中不能关闭窗口”。交卷后恢复正常。退出应用不受影响 | `desktop/src/main/exam.ts`、`preload.ts`、`static/js/desktop_exam.js` |
 | R2 | 页面重新打开或断网后，事件的先后和时长保持正确，重复投递仍只记一次 | `static/js/desktop_exam_guard.js`、`services/desktop_exam_guard.py`、`api/desktop_exam.py` |
+| R3 | 听力开考时，听力和阅读两份试卷按内容各存一份只读副本。之后的作答、续考、交卷和到点收卷都用副本，题库里的修改只影响之后开考的场次 | `services/desktop_exam_paper.py`、`desktop_exam_guard.py`、`desktop_exam.py`、`api/desktop_exam.py` |
 | R7 | 学生端超过 60 秒没有联系，监考页把该生标红并显示“中断待确认”和时长，老师核实后点“已核实中断”。不计离开，不锁卷。已经计为离开的时段不重复提示 | `services/exam_integrity.py`、`api/exam_integrity.py`、`templates/admin/mock_exam_integrity.html` |
 
 R7 只对桌面端的中断提示；网页端考试的记录和页面显示不变。没有改表结构。
+
+### R3 的规则
+
+- 副本存在 `instance/exam_sprint/started/`（设置了 `EXAM_SPRINT_STATE_DIR` 时在该目录下），与冲刺模考的固定试卷同级，不进 Git，也不对外提供。同一版试卷只存一份，文件名就是内容摘要，读取时核对。
+- 副本写不进去就不开考，提示稍后重试，计时不会开始。
+- 副本丢失时，题库文件仍是同一版才继续使用；已改过就拒绝，绝不用新版答案判分。
+- 只固定题目和答案。录音和图片文件不复制：图片被删只影响那张图；录音被删后不能续播或提前交听力卷，已保存的答案到点照常收卷。
+- 如果中途改卷是为了纠正错误答案，已开考的学生仍按原答案判分，需要老师人工处理。
+- 老师批阅页的学生答案、正确答案和得分是交卷时存下的，题干和解析仍取题库当前版本。这是原有做法，网页端相同，本次未改。
 
 ## 验证
 
@@ -19,12 +29,14 @@ R7 只对桌面端的中断提示；网页端考试的记录和页面显示不�
 | Electron 场景 `close`：关窗、提示、退出应用 | 失败 | 通过 |
 | Electron 场景 `clock`：重开后离开 6 秒，再断网离开 6 秒 | 失败，记 0 次 | 通过，记 2 次、共 12.008 秒 |
 | Electron 场景 `hide`：隐藏 12 秒 | 1 次、12.001 秒 | 1 次、12.003 秒 |
-| `test_practice_desktop_exam_app`，21 项 | 新增 5 项中 4 项失败 | 全部通过 |
+| Electron 场景 `edited`：阅读中改题、再删文件，重开窗口后交卷 | 失败，改题后不能保存 | 通过，原卷和草稿都在，按原答案得 2 分 |
+| `test_practice_desktop_exam_app`，R1、R2、R7 新增 5 项 | 4 项失败 | 全部通过 |
+| 同一文件，R3 新增 7 项、改写 1 项 | 7 项失败，另 1 项是对照 | 全部通过，合计 28 项 |
 | 监考页：一名中断、一名正常，点“已核实中断” | 无此功能 | 标红、提示、确认后恢复 |
 
 重复、迟到事件不重复计数的原有用例和新增用例均通过。监考页的界面检查用真实接口输出和合成学生，没有登录真实后台。
 
-截图：[关窗提示](evidence/after/close-1280x840.png)、[监考页](evidence/after/gap.png)。
+截图：[关窗提示](evidence/after/close-1280x840.png)、[监考页](evidence/after/gap.png)、[改卷后重开](evidence/after/edited-resumed-1280x840.png)。
 
 ## 请在 Mac 上复验
 

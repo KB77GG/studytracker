@@ -18,6 +18,20 @@ def exam_seed(con, case, root):
     return {"exam": sid}
 
 
+def edited_seed(con, case, root):
+    test = con.execute("SELECT reading_test_id FROM mock_exam").fetchone()[0]
+    paper = case.tree / "static/reading_tests" / (test + ".json")
+    return dict(exam_seed(con, case, root), paper=str(paper))
+
+
+def edited_check(con, extra):
+    row = con.execute(
+        "SELECT status,reading_correct,reading_answers_json FROM mock_exam_session"
+    ).fetchone()
+    print("SESSION", tuple(row))
+    assert tuple(row)[:2] == ("submitted", 2)
+
+
 def exam_check(con, extra):
     state = con.execute(
         "SELECT leave_count,hidden_seconds,is_locked FROM exam_integrity_state"
@@ -37,6 +51,7 @@ def clock_check(con, extra):
 PLANS = {
     "clock": dict(mode="exam", seed=exam_seed, check=clock_check),
     "close": dict(mode="exam", seed=exam_seed, check=exam_check),
+    "edited": dict(mode="exam", seed=edited_seed, check=edited_check),
     "hide": dict(mode="exam", seed=exam_seed, check=exam_check),
 }
 

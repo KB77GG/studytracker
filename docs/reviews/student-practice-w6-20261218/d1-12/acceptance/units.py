@@ -1,7 +1,7 @@
-"""Run named test files from this folder (or tests/) in the portable synthetic export.
+"""Run named tests in the portable synthetic export.
 
 Unlike portable/units.py this also exports product files which Git does not track yet.
-Usage: run.sh units probes.py [more.py ...] | run.sh units tests.test_name
+Usage: run.sh units tests.test_name [tests.test_other ...]
 """
 
 import os
@@ -51,14 +51,8 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
         runpy.run_path(str(tree / "tests/desktop_exam_fixture.py"))["corrections"](tree)
-        modules = []
-        for name in sys.argv[1:]:
-            if name.endswith(".py"):
-                shutil.copyfile(HERE / name, tree / "tests" / ("test_d112_" + name))
-                name = "tests.test_d112_" + name[:-3]
-            modules.append(name)
         return subprocess.run(
-            [sys.executable, "-IB", RUNNER, *modules], cwd=tree, timeout=170
+            [sys.executable, "-IB", RUNNER, *sys.argv[1:]], cwd=tree, timeout=170
         ).returncode
 
 

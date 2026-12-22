@@ -16,13 +16,14 @@
 | `api/desktop_reading.py` | 修改 | 摘要按当前材料版本核对回执 |
 | `api/desktop_listening.py` | 修改 | 同上，含音频版本 |
 
-## 监考修复（R1、R2、R7）
+## 模考修复（R1、R2、R3、R7）
 
 | 文件 | 状态 | 用途 |
 |---|---|---|
 | `desktop/src/main/exam.ts`、`desktop/src/main/preload.ts` | 修改 | 考试中保留窗口并通知页面 |
 | `static/js/desktop_exam_guard.js`、`static/js/desktop_exam.js` | 修改 | 事件时间校正；关窗提示 |
-| `services/desktop_exam_guard.py`、`api/desktop_exam.py` | 修改 | 续接页面时间；标记需核实的中断 |
+| `services/desktop_exam_guard.py`、`api/desktop_exam.py` | 修改 | 续接页面时间；标记需核实的中断；记录本场试卷版本 |
+| `services/desktop_exam_paper.py`、`services/desktop_exam.py` | 修改 | 开考时保存试卷副本，之后都用副本 |
 | `services/exam_integrity.py`、`api/exam_integrity.py` | 修改 | 汇总待核实中断；新增“已核实中断”操作 |
 | `templates/admin/mock_exam_integrity.html` | 修改 | 监考页提示与按钮 |
 
@@ -40,7 +41,7 @@
 | `tests/test_practice_desktop_tasks.js` | 新增 | 9 项：分类、搜索、筛选、重名、复盘对应、返回状态、列表 |
 | `tests/test_practice_desktop_reading_app.py` | 修改 | 回执编号、换版标记 |
 | `tests/test_practice_desktop_listening_app.py` | 修改 | 回执编号、音频变更标记 |
-| `tests/test_practice_desktop_exam.js`、`tests/test_practice_desktop_exam_app.py` | 修改 | 页面时间、重复投递、中断核实 |
+| `tests/test_practice_desktop_exam.js`、`tests/test_practice_desktop_exam_app.py` | 修改 | 页面时间、重复投递、中断核实、开考后改卷 |
 | `tests/test_exam_integrity_routes.py` | 修改 | 中断核实接口，网页端不受影响 |
 | `tests/test_exam_integrity_e2e.py` | 修改 | 四个模考页的输出不含精听内容；对应新的模板文件 |
 | `tests/test_exam_guard.js` | 修改 | 网页端离开记录的先后顺序 |
@@ -52,8 +53,8 @@
 |---|---|---|
 | `reviews/…/d1-12/REVIEW_BEFORE_D112.md` | 新增 | 开工前复盘 |
 | `reviews/…/d1-12/REVIEW_AFTER_D112.md` | 新增 | T01–T11 验收与实现说明 |
-| `reviews/…/d1-12/EXAM_FIX_D112.md` | 新增 | 监考修复说明与 Mac 复验步骤 |
+| `reviews/…/d1-12/EXAM_FIX_D112.md` | 新增 | 模考修复说明与 Mac 复验步骤 |
 | `reviews/…/d1-12/CHANGED_FILES_D112.md` | 新增 | 本清单 |
-| `reviews/…/d1-12/acceptance/` | 新增 | Electron 场景、R3 探针、运行脚本 |
+| `reviews/…/d1-12/acceptance/` | 新增 | Electron 场景、运行脚本 |
 | `reviews/…/d1-12/evidence/` | 新增 | 合成截图与数值：`before`、`compare`、`after` |
 | `CODEX_HANDOFF.md`、`WORKLOG.md` | 修改 | 交接 |
