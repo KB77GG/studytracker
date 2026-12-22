@@ -63,15 +63,6 @@ def load(row, section, library):
     return ReviewPaper(None, "changed")
 
 
-def repair_legacy_grade(row, library):
-    """The one historical correction, for sittings which were marked before papers were recorded."""
-    saved = review.parse_json_list(row.reading_results_json)
-    if papers.versions(row).get("reading") or not review.has_legacy_not_given_misgrade(saved):
-        return False
-    paper = library("reading", row.exam.reading_test_id)
-    return review.repair_legacy_not_given_grade(row, paper)
-
-
 def objective(row, library):
     """{section: (paper, units)} for the two marked sections."""
     result = {}
@@ -111,14 +102,27 @@ def confirm_objective(row, section, version, who, library):
     return grade
 
 
-def prompt_check(row, library):
-    """The version a teacher must confirm before publishing, or None when the prompts are proven."""
-    if not row.exam.writing_test_id or papers.confirmed(row, "writing"):
-        return None
-    if load(row, "writing", library).state == "recorded":
-        return None
-    return candidate(row, "writing", library)[1] or "missing"
+class Prompts(NamedTuple):
+    """The writing paper, read once: what is shown, checked and kept is this very object."""
+
+    content: dict | None
+    check: str | None  # the version a teacher must confirm before publishing, or "missing"
+
+    @property
+    def tasks(self):
+        return (self.content or {}).get("tasks") or []
 
 
-def confirm_prompts(row, who, library):
-    papers.confirm(row, "writing", candidate(row, "writing", library)[0], who)
+def prompts(row, library):
+    paper = load(row, "writing", library)
+    if (
+        not row.exam.writing_test_id
+        or paper.state == "recorded"
+        or papers.confirmed(row, "writing")
+    ):
+        return Prompts(paper.content, None)
+    return Prompts(paper.content, papers.digest(paper.content) if paper.content else "missing")
+
+
+def confirm_prompts(row, who, found):
+    papers.confirm(row, "writing", found.content, who)

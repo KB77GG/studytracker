@@ -24,6 +24,7 @@ REFUSALS = {
     "paper_changed": (409, "试卷刚刚更新，还没有开始计时。请刷新页面，看到新试卷后再开始。"),
     "page_outdated": (409, "本场已经在别处开始，这个页面的试卷已过期。请刷新页面继续作答。"),
     "paper_not_kept": (503, "本场试卷暂时无法保存，还没有开始计时。请稍后重试。"),
+    "paper_damaged": (503, "本场试卷暂时无法读取，这一科还没有开始计时。请联系老师。"),
     "paper_unreadable": (
         503,
         "本场试卷暂时无法读取。已保存的答案和截止时间不变，请联系老师。",
@@ -104,6 +105,7 @@ def _begin(row, section, library, now):
         if not getattr(row, f"{section}_started_at"):
             if section not in papers.versions(row):
                 papers.bind(row, papers.current(row.exam, library, [section]), now)
+            papers.secure(row, section, library)
             if section == "writing":
                 row.writing_started_at = now
                 row.writing_deadline_at = now + timedelta(minutes=row.exam.writing_minutes)

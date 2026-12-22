@@ -170,12 +170,8 @@ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dic
     review_row = None
     if mock_session.status == MockExamSession.STATUS_SUBMITTED:
         review_row = mock_session.review
-        review_created = False
         if review_row is None:
             review_row = review_workflow.ensure_review_draft(mock_session)
-            review_created = review_row is not None
-        repaired = review_papers.repair_legacy_grade(mock_session, _load_payload)
-        if review_created or repaired:
             db.session.commit()
 
     from services.practice_materials import mock_assets

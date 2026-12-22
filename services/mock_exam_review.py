@@ -1,8 +1,7 @@
 """模考复盘（教师后台）的纯逻辑 helper（不依赖 Flask 请求上下文）。
 
-交卷时已经把逐题判分结果写进 ``MockExamSession.*_results_json``。正常复盘只还原这份快照；
-另提供一个窄范围检测器，供路由幂等修复旧版 ``NOT``/``NOT GIVEN`` 控件值造成的历史误判。
-除此之外不重新判分。
+交卷时已经把逐题判分结果写进 ``MockExamSession.*_results_json``。复盘只还原这份快照，
+不重新判分。旧版 ``NOT``/``NOT GIVEN`` 控件值造成的历史误判只数出题数，提示老师核对。
 """
 
 from __future__ import annotations
@@ -15,7 +14,6 @@ from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-from services.ielts_practice_scoring import grade_reading_test_answers
 from services.question_type_review import reading_evidence
 
 UTC = timezone.utc  # noqa: UP017 - Python 3.10-compatible replacement.
@@ -268,8 +266,9 @@ def build_writing_review_tasks(payload: dict | None) -> list[dict]:
     return tasks
 
 
-def has_legacy_not_given_misgrade(results: list) -> bool:
-    """识别题库 key=NOT/text=GIVEN 造成的历史误判，不触碰其他历史成绩。"""
+def legacy_not_given_misgrades(results: list) -> int:
+    """旧系统把 key=NOT / text=GIVEN 的选项判错的题数。只供提示，不据此改成绩。"""
+    count = 0
     for result in results:
         if not isinstance(result, dict):
             continue
@@ -280,44 +279,8 @@ def has_legacy_not_given_misgrade(results: list) -> bool:
             marks = int(result.get("marks") or 1)
         except (TypeError, ValueError):
             continue
-        if answer in {"NG", "NOTGIVEN"} and value == "NOT" and awarded < marks:
-            return True
-    return False
-
-
-def _changes_only_not_given(saved: list, regraded: list) -> bool:
-    """除 NOT/NOT GIVEN 误判的题外，题号和得分都要与已保存结果一致。"""
-    if len(saved) != len(regraded):
-        return False
-    return all(
-        isinstance(old, dict)
-        and [str(i) for i in old.get("ids") or []] == [str(i) for i in new.get("ids") or []]
-        and (
-            has_legacy_not_given_misgrade([old])
-            or int(old.get("awarded") or 0) == int(new.get("awarded") or 0)
-        )
-        for old, new in zip(saved, regraded, strict=True)
-    )
-
-
-def repair_legacy_not_given_grade(session, reading_payload: dict | None) -> bool:
-    """按保存答案幂等修复旧版 ``NOT``/``NOT GIVEN`` 误判。"""
-    saved_results = parse_json_list(session.reading_results_json)
-    if not reading_payload or not has_legacy_not_given_misgrade(saved_results):
-        return False
-    answers = parse_json_dict(session.reading_answers_json)
-    if not answers:
-        return False
-    grade = grade_reading_test_answers(reading_payload, answers)
-    if not _changes_only_not_given(saved_results, grade["results"]):
-        return False  # 现行试卷已经不是当时那份，不能拿来重判
-    session.reading_correct = grade["correct"]
-    session.reading_total = grade["total"]
-    session.reading_accuracy = grade["accuracy"]
-    session.reading_ielts_score = grade["ielts_score"]
-    session.reading_results_json = json.dumps(grade["results"], ensure_ascii=False)
-    session.reading_wrong_numbers_json = json.dumps(grade["wrong_numbers"], ensure_ascii=False)
-    return True
+        count += answer in {"NG", "NOTGIVEN"} and value == "NOT" and awarded < marks
+    return count
 
 
 def local_time_text(value: datetime | None, fmt: str = "%Y-%m-%d %H:%M") -> str:
@@ -761,7 +724,12 @@ def summarize_session(sess) -> dict:
         "started_at_text": local_time_text(sess.started_at),
         "finished_at_text": local_time_text(sess.finished_at),
         "listening": listening,
-        "reading": reading,
+        "reading": {
+            **reading,
+            "legacy_misgrades": legacy_not_given_misgrades(
+                parse_json_list(getattr(sess, "reading_results_json", None))
+            ),
+        },
         "writing": {
             "submitted": bool(sess.writing_submitted_at),
             "submitted_at_text": local_time_text(sess.writing_submitted_at),

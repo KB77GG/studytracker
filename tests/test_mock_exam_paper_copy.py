@@ -196,6 +196,50 @@ class FixedPaperTest(WebPaperTest):
         self.assertTrue(self.submit("listening")["already_submitted"])
 
 
+class UnreadablePaperTest(WebPaperTest):
+    """A section starts with a paper which can be shown, or its clock does not run."""
+
+    def before(self, section):
+        self.begin("listening")
+        self.submit("listening")
+        if section == "writing":
+            self.page("reading")
+            self.submit("reading")
+
+    def test_clock_waits_for_a_readable_paper(self):
+        for section in ("reading", "writing"):
+            with self.subTest(section):
+                self.fresh_sitting()
+                self.before(section)
+                self.damage_copy(section)
+                self.edit(section)
+                for _ in range(2):
+                    self.assertIn("还没有开始计时", self.page(section, 503))
+                    self.assertEqual(self.clock(section), (None, None))
+                self.s.client.get(self.s.process_url)
+                with self.s.app.app_context():
+                    self.assertIsNone(getattr(self.row(), section + "_submitted_at"))
+                self.restore(section)
+                self.assertIn("quiet room", self.page(section))
+                self.assertIsNotNone(self.clock(section)[0])
+
+    def test_copy_is_whole_again_once_the_section_starts(self):
+        self.before("reading")
+        self.damage_copy("reading")
+        self.assertIn(STEM, self.page("reading"))  # the library still has this revision
+        self.edit("reading")
+        self.assertIn(STEM, self.page("reading"))
+        self.submit("reading")
+        self.assertEqual(self.score("reading"), (1, 1))
+
+    def test_failed_start_of_reading_keeps_no_clock(self):
+        self.before("reading")
+        with patch.object(db.session, "commit", side_effect=OperationalError("", {}, Exception())):
+            self.page("reading", 503)
+        self.assertEqual(self.clock("reading"), (None, None))
+        self.page("reading")
+
+
 class UnprovenPaperTest(WebPaperTest):
     """W1: whatever is lost, answers are never marked against a paper which may be another one."""
 

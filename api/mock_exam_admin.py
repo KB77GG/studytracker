@@ -1,8 +1,8 @@
 """模考成绩 / 逐题复盘（教师后台）。
 
 配卷和学生答题流程在 app.py 的模考路由里；这里只加教师侧的"看谁考了、逐题看错在哪"，
-判分结果直接读交卷时写入的 ``*_results_json``，题目取自本场开考时固定的试卷。例外有两种：
-没有试卷记录的旧场次里可明确识别的 ``NOT``/``NOT GIVEN`` 误判，会按已保存答案重算一次；
+判分结果直接读交卷时写入的 ``*_results_json``，题目取自本场开考时固定的试卷。
+查看只读，不改任何成绩：旧场次里疑似的 ``NOT``/``NOT GIVEN`` 误判只作提示。
 无法证实试卷的科目先不判分，由老师核对后再判。
 """
 
@@ -42,9 +42,6 @@ def exam_sessions(exam_id):
         .order_by(MockExamSession.started_at.desc())
         .all()
     )
-    # 换卷作废的场次只读留存，不再改动它的判分。
-    if [sess for sess in sessions if _repaired(sess)]:
-        db.session.commit()
     from api.mock_exam_replacement import describe
 
     return render_template(
@@ -53,10 +50,6 @@ def exam_sessions(exam_id):
         rows=describe([review.summarize_session(sess) for sess in sessions], sessions),
         replacing=arrangement.enabled(),
     )
-
-
-def _repaired(sess):
-    return not arrangement.replaced(sess) and review_papers.repair_legacy_grade(sess, _load_payload)
 
 
 @mock_exam_admin_bp.route("/<int:exam_id>/sessions/<int:session_id>")
@@ -68,8 +61,6 @@ def exam_session_detail(exam_id, session_id):
     exam = MockExam.query.get_or_404(exam_id)
     sess = MockExamSession.query.filter_by(id=session_id, exam_id=exam.id).first_or_404()
 
-    if _repaired(sess):
-        db.session.commit()
     from api.mock_exam_replacement import describe
 
     objective = review_papers.objective(sess, _load_payload)

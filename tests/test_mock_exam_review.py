@@ -339,22 +339,19 @@ class ReviewUnitsTest(unittest.TestCase):
         self.assertEqual(review.parse_json_dict("[]"), {})
         self.assertEqual(review.parse_json_dict("{not json"), {})
 
-    def test_only_legacy_split_not_given_misgrade_is_detected(self):
-        self.assertTrue(
-            review.has_legacy_not_given_misgrade(
-                [{"answer": "NG", "value": "NOT", "marks": 1, "awarded": 0}]
-            )
-        )
-        self.assertFalse(
-            review.has_legacy_not_given_misgrade(
-                [{"answer": "NG", "value": "NOT", "marks": 1, "awarded": 1}]
-            )
-        )
-        self.assertFalse(
-            review.has_legacy_not_given_misgrade(
-                [{"answer": "N", "value": "YES", "marks": 1, "awarded": 0}]
-            )
-        )
+    def test_only_legacy_split_not_given_misgrades_are_counted(self):
+        def result(answer, value, awarded):
+            return {"answer": answer, "value": value, "marks": 1, "awarded": awarded}
+
+        found = [
+            result("NG", "NOT", 0),
+            result("NOT GIVEN", "not", 0),
+            result("NG", "NOT", 1),
+            result("N", "YES", 0),
+            result("NG", "NO", 0),
+            "damaged",
+        ]
+        self.assertEqual(review.legacy_not_given_misgrades(found), 2)
 
 
 class SummaryTest(unittest.TestCase):
@@ -416,40 +413,6 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual(summary["reading"]["duration_text"], "60 分 0 秒")
         self.assertFalse(summary["writing"]["submitted"])
         self.assertEqual(summary["writing"]["task1_words"], 0)
-
-
-class LegacyReadingRepairTest(unittest.TestCase):
-    def test_split_not_given_misgrade_is_regraded_from_saved_answers(self):
-        payload = {
-            "passages": [
-                {
-                    "groups": [
-                        {
-                            "desc": "Write TRUE, FALSE or NOT GIVEN.",
-                            "questions": [{"id": 10, "number": 10, "answer": "NG"}],
-                        }
-                    ]
-                }
-            ]
-        }
-        sess = SimpleNamespace(
-            reading_answers_json='{"10": "NOT"}',
-            reading_results_json=(
-                '[{"ids":["10"],"numbers":[10],"q":"10","answer":"NG",'
-                '"value":"NOT","marks":1,"awarded":0}]'
-            ),
-            reading_correct=0,
-            reading_total=1,
-            reading_accuracy=0.0,
-            reading_ielts_score=None,
-            reading_wrong_numbers_json="[10]",
-        )
-
-        self.assertTrue(review.repair_legacy_not_given_grade(sess, payload))
-        self.assertEqual(sess.reading_correct, 1)
-        self.assertEqual(sess.reading_accuracy, 100.0)
-        self.assertEqual(sess.reading_wrong_numbers_json, "[]")
-        self.assertFalse(review.repair_legacy_not_given_grade(sess, payload))
 
 
 if __name__ == "__main__":

@@ -153,7 +153,9 @@ def _start(row, section, guard, paper, proof):
         return False
     if value != _proof(row, section, guard, paper):
         return False
-    if section not in copies.versions(row):
+    if section in copies.versions(row):
+        copies.keep(section, paper.raw)
+    else:
         copies.bind(row, _set(row, section, paper), guard.now)
     if section == "listening":
         seconds = runtime.listening_runtime_seconds(

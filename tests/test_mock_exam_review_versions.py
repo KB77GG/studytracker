@@ -10,7 +10,9 @@ from unittest.mock import patch
 
 from models import MockExamBinding, MockExamPaperCopy, MockExamReview, db
 from scripts.create_mock_exam_paper_tables import create_tables, report
+from services import mock_exam_library as library
 from services import mock_exam_media as media
+from services import mock_exam_paper_copy as papers
 from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
 
 PROMPT = "Write about learning in a quiet room."
@@ -52,6 +54,9 @@ class ReviewTest(WebPaperTest):
 
     def publish(self, status=200, **data):
         self.read(self.detail + "/review/open", self.teacher)
+        return self.send(status, **data)
+
+    def send(self, status, **data):
         fields = {"reviewer_name": "Synthetic teacher", "overall_feedback": "Good."}
         fields |= {f"task1_{k}": "6" for k in ("ta", "cc", "lr", "gra")}
         fields |= {f"task2_{k}": "6" for k in ("tr", "cc", "lr", "gra")}
@@ -160,28 +165,92 @@ class OlderReviewTest(ReviewTest):
         self.edit("writing", "EDITED AGAIN")  # the confirmed prompts are kept from now on
         self.assertNotIn("EDITED AGAIN", self.read(self.s.process_url + "/review"))
 
-    def test_older_results_are_only_corrected_with_the_same_paper(self):
+    def test_confirmed_prompts_are_the_published_ones(self):
+        """The library changes between the check and the save, or while the page is built."""
+
+        def task(prompt):
+            return {"id": "synthetic-writing", "title": "", "tasks": [{"prompt": prompt}] * 2}
+
+        def changing():
+            """The paper changes after the check, which used to read it twice."""
+            found = iter([task("PROMPT A")] * 2)
+
+            def load(section, test_id):
+                if section != "writing":
+                    return library.load(section, test_id)
+                return next(found, None) or task("PROMPT B")
+
+            return patch("api.mock_exam_review._load_payload", load)
+
+        with changing():
+            editor = self.read(self.detail + "/review/open", self.teacher)
+        version = editor.split('id="promptConfirmed" value="')[1].split('"')[0]
+        shown = [prompt for prompt in ("PROMPT A", "PROMPT B") if prompt in editor]
+        self.assertEqual([papers.digest(task(prompt)) for prompt in shown], [version])
+
+        confirmed = papers.digest(task("PROMPT A"))
+        with changing():
+            self.send(200, prompt_confirmed=confirmed)
+        with self.s.app.app_context():
+            self.assertEqual(papers.versions(self.row()), {"writing": confirmed})
+            self.assertEqual(papers.read(confirmed), task("PROMPT A"))
+        self.assertIn("PROMPT A", self.read(self.s.process_url + "/review"))
+
+    def test_prompts_which_appear_later_are_not_bound(self):
+        """Confirmed without a paper: whatever the library then finds was not looked at."""
+        self.s.paper("writing").unlink()
+        self.read(self.detail + "/review/open", self.teacher)
+        answers = iter([None, None])
+        with patch(
+            "api.mock_exam_review._load_payload",
+            lambda section, _id: next(answers, {"id": "late", "tasks": [{"prompt": "LATE"}]}),
+        ):
+            self.send(200, prompt_confirmed="missing")
+        with self.s.app.app_context():
+            self.assertEqual(papers.versions(self.row()), {})
+            self.assertTrue(papers.confirmed(self.row(), "writing"))
+
+    def test_reading_a_result_never_changes_it(self):
+        """An answer NOT used to be marked wrong against NOT GIVEN. Nobody is regraded by looking."""
         paper = json.loads(self.s.paper("reading").read_text())
-        question = paper["passages"][0]["groups"][0]["questions"][0]
-        question["answer"] = "NOT GIVEN"
+        questions = paper["passages"][0]["groups"][0]["questions"]
+        questions[0]["answer"] = "NOT GIVEN"
+        questions.append({**questions[0], "id": "2", "number": 2, "answer": "REVISED ANSWER"})
         self.s.paper("reading").write_text(json.dumps(paper))
 
         def misgraded(row):
-            result = json.loads(row.reading_results_json)[0]
-            result.update(answer="NOT GIVEN", value="NOT", awarded=0)
-            row.reading_answers_json = json.dumps({"1": "NOT"})
-            row.reading_results_json = json.dumps([result])
-            row.reading_correct = 0
+            first = json.loads(row.reading_results_json)[0]
+            first.update(answer="NOT GIVEN", value="NOT", awarded=0, correct=False)
+            second = {**first, "ids": ["2"], "numbers": [2], "q": "2"}
+            second.update(answer="ORIGINAL ANSWER", value="wrong")
+            row.reading_answers_json = json.dumps({"1": "NOT", "2": "wrong"})
+            row.reading_results_json = json.dumps([first, second])
+            row.reading_wrong_numbers_json = "[1, 2]"
+            row.reading_correct, row.reading_total = 0, 2
+
+        def stored():
+            with self.s.app.app_context():
+                row = self.row()
+                return {c.name: getattr(row, c.name) for c in row.__table__.columns}
 
         self.change(misgraded)
-        self.read(self.detail, self.teacher)
-        self.assertEqual(self.score("reading"), (1, 1))
-        self.change(misgraded)
-        question["id"] = "2"
-        self.s.paper("reading").write_text(json.dumps(paper))
-        self.read(self.detail, self.teacher)
-        self.read(self.s.process_url + "/review")
-        self.assertEqual(self.score("reading"), (0, 1))
+        before = stored()
+        sessions = f"/admin/mock-exams/{self.s.exam_id}/sessions"
+        pages = {**self.views_of_results(), "list": self.read(sessions, self.teacher)}
+        self.assertEqual(stored(), before)
+        self.assertIn("ORIGINAL ANSWER", pages["admin"])
+        for page in pages.values():
+            self.assertNotIn("REVISED ANSWER", page)
+        for name in ("admin", "list"):
+            self.assertIn("NOT GIVEN 旧误判", pages[name])
+        self.assertNotIn("NOT GIVEN 旧误判", pages["review"])
+
+    def views_of_results(self):
+        return {
+            "review": self.read(self.s.process_url + "/review"),
+            "result": self.read(self.s.process_url + "/result"),
+            "admin": self.read(self.detail, self.teacher),
+        }
 
 
 class WaitingReviewTest(ReviewTest):

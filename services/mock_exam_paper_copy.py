@@ -92,6 +92,15 @@ def read(version):
     return paper if isinstance(paper, dict) and digest(paper) == version else None
 
 
+def keep(section, paper):
+    """The revision of this paper, stored whole. A missing or damaged copy is written again."""
+    version = digest(paper)
+    if read(version) is None:
+        content = json.dumps(paper, ensure_ascii=False)
+        db.session.merge(MockExamPaperCopy(version=version, section=section, content=content))
+    return version
+
+
 def configured(exam):
     return [k for k in SECTIONS if getattr(exam, f"{k}_test_id")]
 
@@ -119,11 +128,7 @@ def bind(row, papers, now=None):
     for section, paper in papers.items():
         if getattr(record, f"{section}_version"):
             raise Unavailable("paper_already_fixed")
-        version = digest(paper)
-        if read(version) is None:
-            content = json.dumps(paper, ensure_ascii=False)
-            db.session.merge(MockExamPaperCopy(version=version, section=section, content=content))
-        setattr(record, f"{section}_version", version)
+        setattr(record, f"{section}_version", keep(section, paper))
     known = json.loads(record.media_json or "{}")
     record.media_json = json.dumps({**known, **media.fingerprint(papers.values())})
     db.session.flush()
@@ -144,6 +149,14 @@ def load(row, section, library):
     if not version:
         return Paper(paper, False)
     return Paper(paper, True) if paper and digest(paper) == version else Paper(None, False)
+
+
+def secure(row, section, library):
+    """Before the clock of a fixed section starts: its paper can be shown, now and later on."""
+    paper = load(row, section, library)
+    if not paper.proven:
+        raise Unavailable("paper_damaged")
+    keep(section, paper.content)
 
 
 def marking(row, section, library):
