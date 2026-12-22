@@ -6,7 +6,8 @@
   const key = 'practice-owner-v2';
   let stale = false;
   window.PracticeAccount = {owner, scope: document.currentScript.dataset.scope, get stale() { return stale; }};
-  const desktop = location.pathname === '/practice/desktop/' || location.pathname?.startsWith('/practice/desktop/reading/');
+  const desktop = location.pathname === '/practice/desktop/' || location.pathname?.startsWith('/practice/desktop/reading/') ||
+    location.pathname?.startsWith('/practice/desktop/listening/');
   const appEntry = desktop || location.pathname === '/practice/app/';
   // The pilot check and identity refresh can finish in either order. Leave once.
   if (appEntry) window.PracticeAccount.leaveDesk = leave;

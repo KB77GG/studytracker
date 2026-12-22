@@ -26,7 +26,8 @@ export function labSession(origin: string) {
     const nonce = Object.entries(responseHeaders ?? {}).find(
       ([name]) => name.toLowerCase() === 'x-desktop-script-nonce'
     )?.[1]?.[0];
-    const inline = url.startsWith(origin + '/practice/desktop/reading/') && nonce && /^[a-f0-9]{48}$/.test(nonce)
+    const assigned = ['reading', 'listening'].some(kind => url.startsWith(origin + '/practice/desktop/' + kind + '/'));
+    const inline = assigned && nonce && /^[a-f0-9]{48}$/.test(nonce)
       ? "'nonce-" + nonce + "'" : "'sha256-SPVHouqg7LYw18uOOV5UnItRKGAnc8e3GsVTnLx3H8o='";
     answer({
       responseHeaders: {

@@ -262,7 +262,7 @@
     }
     addEventListener('pagehide', stop);
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-    $('#resetBtn').addEventListener('click', stop, true);
+    $('#resetBtn')?.addEventListener('click', stop, true);
     update();
     return update;
   }
@@ -330,9 +330,12 @@
       tab.textContent = name;
       tab.dataset.number = name[0] + test.sections[i].section;
     }
-    back.title = pageParams.get('practice_return').includes('#library-listening') ? '返回题库' : '返回学习桌';
+    back.title = pageParams.get('practice_return')?.includes('#library-listening') ? '返回题库' : '返回学习桌';
     back.setAttribute('aria-label', back.title);
     $('#practiceExitDialog p').textContent = '答案、待回看标记和播放进度保存在本机。使用同一账号和浏览器重新打开，可继续答题。';
+    if (document.body.hasAttribute('data-desktop-listening')) {
+      $('#practiceExitDialog p').textContent = '本次运行期间会保留答案、待回看标记和播放进度。完全退出应用后会清除草稿。';
+    }
     $('#spProgress').append($('#spActions'));
     $('#spActions').prepend('本机');
     $('#spProgress').insertAdjacentHTML('afterend',

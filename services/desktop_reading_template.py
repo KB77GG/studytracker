@@ -9,13 +9,13 @@ from flask import current_app
 
 def _once(source, old, new, expected=1):
     if source.count(old) != expected:
-        raise RuntimeError("Desktop reading template hook changed")
+        raise RuntimeError("Desktop paper template hook changed")
     return source.replace(old, new)
 
 
 def _replace(source, start, stop, value):
     if source.count(start) != 1 or source.count(stop) != 1:
-        raise RuntimeError("Desktop reading template boundary changed")
+        raise RuntimeError("Desktop paper template boundary changed")
     left = source.index(start)
     right = source.index(stop, left + len(start))
     return source[:left] + value + source[right:]

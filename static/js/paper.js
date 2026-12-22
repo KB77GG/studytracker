@@ -8,7 +8,7 @@
   }
   const read = document.currentScript.dataset.subject === 'reading';
   // Keep group scores available if the separate listening controls fail to load.
-  const desktopReading = document.body.hasAttribute('data-desktop-reading');
+  const desktopPaper = document.body.hasAttribute('data-desktop-reading') || document.body.hasAttribute('data-desktop-listening');
   const reviewEnabled = document.body.hasAttribute('data-review-v2');
   const groupedListening = !read && (reviewEnabled || document.body.hasAttribute('data-listening-v2'));
   const material = read ? testData : test;
@@ -89,7 +89,7 @@
   function applySize(){document.body.style.setProperty('--sp-scale',sizes[size]||1);}
   applySize();
   $('#spSize').onclick=()=>{size=(size+1)%sizes.length;store(':size',size);applySize();locate($('.sp-active'));};
-  if (desktopReading) $('#spExpand').remove();
+  if (desktopPaper) $('#spExpand').remove();
   else $('#spExpand').onclick=async()=>{
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -97,7 +97,7 @@
       else document.body.classList.toggle('sp-compact');
     } catch {document.body.classList.toggle('sp-compact');}
   };
-  if (!desktopReading) document.addEventListener('fullscreenchange',()=>{$('#spExpand').innerHTML=icon(document.fullscreenElement?'Minimize':'Maximize');});
+  if (!desktopPaper) document.addEventListener('fullscreenchange',()=>{$('#spExpand').innerHTML=icon(document.fullscreenElement?'Minimize':'Maximize');});
   if(read) $('#spPause').onclick=()=>{
     const dialog=document.createElement('dialog');
     dialog.className='sp-dialog';
@@ -306,7 +306,7 @@
     const score=read ? serverResult?.correct : latestResults?.reduce((n,r)=>n+Number(r.awarded||0),0);
     const credit=groupedListening ? reviewModel(items, selected) : null;
     $('#spGrade').innerHTML=`<span>${credit?'得分':'答对'} <b>${score??count('right')}</b> / ${items.length}</span><span>错题 <b>${wrong}</b></span>${blank?'<span>未答 '+blank+'</span>':''}`;
-    if(desktopReading && document.body.dataset.receipt) {
+    if(desktopPaper && document.body.dataset.receipt) {
       const receipt=document.createElement('span');
       receipt.textContent='已收卷 · 回执 #' + document.body.dataset.receipt;
       $('#spGrade').append(receipt);
@@ -316,7 +316,7 @@
     const index=filtered.indexOf(byGroup?credit.currentLead:selected);
     if(index<0&&filtered.length){jump(filtered[0]);return;}
     const label={all:'全部',wrong:'错题',blank:'未答',marked:'标记',saved:'收藏',partial:credit?'部分得分':'部分正确'};
-    const modes=['all','wrong',...(blank?['blank']:[]),...(partial?['partial']:[]),...(count('marked')?['marked']:[]),...(!desktopReading && count('saved')?['saved']:[])];
+    const modes=['all','wrong',...(blank?['blank']:[]),...(partial?['partial']:[]),...(count('marked')?['marked']:[]),...(!desktopPaper && count('saved')?['saved']:[])];
     $('#spPosition').textContent=byGroup?`第 ${index+1} / ${filtered.length} 组`:label[filter]+' '+(index+1)+' / '+filtered.length;
     const next=$('#nextQuestion');
     next.innerHTML=(byGroup?'下一组':filter==='wrong'?'下一道错题':'下一题')+' '+icon('ArrowRight');
@@ -330,7 +330,7 @@
     const title=q.title || group?.title || group?.question_title || group?.desc || '';
     const sentencePicker=reviewEnabled && window.SageReviewWords &&
       (read ? window.SageReadingReview : window.SageListeningPairs);
-    const word=desktopReading || sentencePicker ? null : (String(solve).match(/\b[a-zA-Z][a-zA-Z'-]{2,}\b/) || String(title).match(/\b[a-zA-Z]{5,}\b/)||[])[0];
+    const word=desktopPaper || sentencePicker ? null : (String(solve).match(/\b[a-zA-Z][a-zA-Z'-]{2,}\b/) || String(title).match(/\b[a-zA-Z]{5,}\b/)||[])[0];
     const mark=':bookmark:'+id;
     const bank=(q.options?.length?q.options:group?.collect_option?.list)||[];
     const answer=choice=>bank.map(o=>String(o.key||o.title)===String(choice)?(o.text||o.content):null).find(Boolean);
@@ -349,7 +349,7 @@
     panel.scrollTop=0;
     panel.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{filter=b.dataset.mode;previous='';refresh();});
     if(!filtered.length)return;
-    if (desktopReading) $('#spBookmark').remove();
+    if (desktopPaper) $('#spBookmark').remove();
     else $('#spBookmark').onclick=e=>{
       const pressed=e.currentTarget.getAttribute('aria-pressed')!=='true';
       if(!store(mark,pressed?'1':''))return;
@@ -494,7 +494,7 @@
     previous='';
   },true);
   function paint(){
-    flag.innerHTML=icon("Bookmark");
+    if (!desktopPaper || !flag.querySelector("svg")) flag.innerHTML=icon("Bookmark");
     decorate();
     const unit=activeUnit();
     const m=material.id.match(/^ielts(\d+)_test(\d+)/);

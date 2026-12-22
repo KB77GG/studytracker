@@ -21,9 +21,12 @@ function parse(raw: string, origin: string): URL | undefined {
 }
 
 const passage = '/practice/desktop/reading/[1-9][0-9]{0,14}/ielts[1-9][0-9]?_test[1-4]_reading/[1-3]';
-const paper = new RegExp('^' + passage + '$');
-const submit = new RegExp('^' + passage + '/submit$');
-const receipt = new RegExp('^' + passage + '/submission$');
+const section = '/practice/desktop/listening/[1-9][0-9]{0,14}/ielts[1-9][0-9]?_test[1-4]/[1-4]';
+const audio = new RegExp('^' + section + '/audio/[a-f0-9]{64}$');
+const assignment = '(?:' + passage + '|' + section + ')';
+const paper = new RegExp('^' + assignment + '$');
+const submit = new RegExp('^' + assignment + '/submit$');
+const receipt = new RegExp('^' + assignment + '/submission$');
 
 export function pageAllowed(raw: string, origin: string): boolean {
   const url = parse(raw, origin);
@@ -48,6 +51,7 @@ export function allowRequest(origin: string, raw: string, method: string, type: 
   if (receipt.test(url.pathname)) return type === 'xhr' && method === 'GET' &&
     (!url.search || /^\?round_id=[a-zA-Z0-9_-]{1,96}$/.test(url.search));
   if (method !== 'GET' && method !== 'HEAD') return false;
+  if (audio.test(url.pathname)) return type === 'media' && !url.search;
   if (api.has(url.pathname)) return type === 'xhr' && (!url.search ||
     (url.pathname === '/api/practice/history' && url.search === '?limit=10'));
   return assets.test(url.pathname) && (!url.search || /^\?v=[a-zA-Z0-9_.-]+$/.test(url.search));

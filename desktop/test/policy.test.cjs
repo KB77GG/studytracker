@@ -92,7 +92,7 @@ test('temporary identity, lockfile and Forge payload', () => {
 
 test('channel marker replaces any renderer values only on approved requests', () => {
   const { version } = require('../package.json');
-  assert.match(version, /^0\.1\.0-d13\.0$/);
+  assert.match(version, /^0\.1\.0-d14\.0$/);
   const headers = { 'x-studytracker-client': 'untrusted', 'X-STUDYTRACKER-CLIENT': 'duplicate', Accept: 'text/html' };
   for (const [path, method, type] of [
     [entry, 'GET', 'mainFrame'], ['/login', 'POST', 'mainFrame'],
@@ -130,4 +130,28 @@ test('assigned desktop passage, submission and round receipt have distinct metho
   assert(!allowRequest(origin, page + '/submit','GET','xhr'));
   assert(!allowRequest(origin, page + '/submit','POST','mainFrame'));
   assert(!allowRequest(origin, page + '/submit','POST','subFrame'));
+});
+
+test('desktop listening allows one section page, its receipt and versioned media', () => {
+  const page = origin + entry + 'listening/31/ielts18_test3/2';
+  const media = page + '/audio/' + 'a'.repeat(64);
+  assert(allowRequest(origin, page, 'GET', 'mainFrame'));
+  assert(allowRequest(origin, page + '/submit', 'POST', 'xhr'));
+  assert(allowRequest(origin, page + '/submission?round_id=r-1', 'GET', 'xhr'));
+  for (const method of ['GET','HEAD']) assert(allowRequest(origin, media, method, 'media'));
+  for (const url of [media, page, page + '/submission', page + '/submit']) {
+    for (const type of ['mainFrame','xhr','media','image','subFrame','script']) {
+      for (const method of ['GET','POST','HEAD','PUT']) {
+        const expected = url === media ? type === 'media' && ['GET','HEAD'].includes(method) :
+          url === page ? type === 'mainFrame' && method === 'GET' :
+          type === 'xhr' && method === (url.endsWith('/submit') ? 'POST' : 'GET');
+        assert.equal(allowRequest(origin, url, method, type), expected);
+        for (const bad of [url+'?token=x', url+'#other', url.replace('/31/', '/031/'), url.replace('test3/2','test3/5'),
+          url.replace('ielts','jfdr'), url.replace('ielts','%69elts'), media+'x', media.slice(0,-1),
+          page+'/submission?round_id=r&round_id=r', origin+'/static/listening/example.wav']) {
+          assert(!allowRequest(origin, bad, method, type));
+        }
+      }
+    }
+  }
 });

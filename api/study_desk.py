@@ -34,7 +34,9 @@ def task_summary(payload, task):
         "id", "category", "source_label", "title", "date", "status", "status_label",
         "availability_label", "can_start", "display_status", "note",
     )
-    from api.desktop_reading import summary
+    from api import desktop_listening, desktop_reading
+
+    summary = desktop_listening.summary if task.listening_exercise_id else desktop_reading.summary
 
     return {key: payload[key] for key in fields if key in payload} | summary(task)
 

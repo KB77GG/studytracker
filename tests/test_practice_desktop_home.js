@@ -61,3 +61,18 @@ test('desktop opens the most recent eligible assignment draft even with identica
   context.desktop = false;
   assert.equal(select().next.url, '/mock');
 });
+
+test('desktop counts printed listening slots per task without enabling the PWA library', () => {
+  const desk = readFileSync(require.resolve('../static/js/desk.js'), 'utf8');
+  const fn = desk.slice(desk.indexOf('function draft('), desk.indexOf('function heading('));
+  for (const [answer, count] of [['',1],['B',2],['A,C',3],['A,B,C',3]]) {
+    const context = {
+      library: null, appView: true, owner: 'demo',
+      read: key => !key.includes(':102:2') ? {} : key.endsWith(':progress') ? {total:3} :
+        key.endsWith(':answers') ? {'q1,q2':answer, q3:'some, text'} : {id:'round'}
+    };
+    const load = id => runInNewContext(fn + "draft('listening','ielts18_test3'," + id + ",2,true)",context);
+    assert.equal(load(102).count,count);
+    assert.equal(load(101),null);
+  }
+});

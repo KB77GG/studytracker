@@ -17,7 +17,13 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   const meta = item => join(subject(item), item.scope && part(item.kind, item.scope), item.date);
   const action = running ? '继续模考' : !next ? '去题库' : continuing ? '继续' : '开始';
 
-  function readingLink(t) {
+  function assignmentLink(t) {
+    if (readOnly && t?.desktop_listening && !t.desktop_reading) {
+      const {material, scope} = t.desktop_listening;
+      if (!Number.isSafeInteger(t.id) || t.id < 1 || !/^ielts[1-9][0-9]?_test[1-4]$/.test(material) ||
+          ![1,2,3,4].includes(scope) || !(t.can_start || t.status === 'done')) return '';
+      return '/practice/desktop/listening/' + t.id + '/' + material + '/' + scope;
+    }
     const paper = t?.desktop_reading;
     if (!readOnly || !paper || !Number.isSafeInteger(t.id) || t.id < 1 ||
         !/^ielts[1-9][0-9]?_test[1-4]_reading$/.test(paper.material) ||
@@ -89,9 +95,9 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
       <div><p class="kicker">${running ? icon('Monitor') : next ? itemIcon(next) : icon('BookOpen')}${label}</p>
       <h2 id="heroTitle">${html(title)}</h2><p class="meta">${description}</p>
       ${draft ? `<div class="sp-meter">${bar()}<span id="heroCount">${count}</span></div>` : ''}
-      ${readOnly ? readingLink(next)
-        ? `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${readingLink(next)}">${continuing ? '继续阅读' : '开始阅读'}${icon('ArrowRight')}</a></div>`
-        : '<p class="meta">单篇剑雅阅读可在这里作答，完成后可回看原文和解析。</p>' : `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${href}">${button}${icon('ArrowRight')}</a>
+      ${readOnly ? assignmentLink(next)
+        ? `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${assignmentLink(next)}">${(continuing ? '继续' : '开始') + subject(next)}${icon('ArrowRight')}</a></div>`
+        : '<p class="meta">可在这里完成单篇剑雅阅读和单节听力，交卷后回看原文和解析。</p>' : `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${href}">${button}${icon('ArrowRight')}</a>
       ${next ? `<a class="sp-btn quiet" href="${library}">查看题库</a>` : ''}</div>`}</div>
       ${draft ? progressSummary() : ''}</section>`;
   }
@@ -106,6 +112,16 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
       <figcaption>已答 ${count} · 未答 ${total - count}</figcaption></figure>`;
   }
 
+  function assignmentBadge(t, active) {
+    const paper = t.desktop_listening || t.desktop_reading;
+    if (t.status !== 'done') {
+      return (active || t.status === 'in_progress' ? '继续' : '开始') + subject(t);
+    }
+    const score = paper.correct + '/' + paper.total;
+    if (t.desktop_listening) return '得分 ' + score + (paper.score_only ? ' · 查看回执' : ' · 听力复盘');
+    return '答对 ' + score + ' · 精读复盘';
+  }
+
   function taskRow(t) {
     const done = t.status === 'done';
     const link = (t.can_start || done) && (readOnly || (t.url && track(t.url)));
@@ -116,13 +132,11 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
       : t.status_label || (link && t.status === 'in_progress' ? '进行中' : t.availability_label || '暂不可用');
     const name = t.title || heading(t) || t.category;
     const sub = join(t.source_label || subject(t), t.date, t.note);
-    const passage = readingLink(t);
-    const badge = !passage ? status : done
-      ? '答对 ' + t.desktop_reading.correct + '/' + t.desktop_reading.total + ' · 精读复盘'
-      : active || t.status === 'in_progress' ? '继续阅读' : '开始阅读';
-    const tag = passage || (link && !readOnly) ? 'a' : 'div';
+    const assignment = assignmentLink(t);
+    const badge = assignment ? assignmentBadge(t, active) : status;
+    const tag = assignment || (link && !readOnly) ? 'a' : 'div';
     return `<${tag} class="practice-task task" data-task-id="${html(t.id)}" data-status="${html(t.status)}"
-        ${passage ? 'href="' + passage + '"' : readOnly ? 'role="group"' : link ? 'href="' + link + '"' : 'aria-disabled="true" role="group"'}>
+        ${assignment ? 'href="' + assignment + '"' : readOnly ? 'role="group"' : link ? 'href="' + link + '"' : 'aria-disabled="true" role="group"'}>
       <i>${itemIcon(t)}</i><span class="tt"><b title="${html(name)}">${html(name)}</b>
       <small title="${html(sub)}">${html(sub)}</small></span>
       <span class="badge ${state}">${done ? icon('Check') : !link ? icon('Clock') : ''}${html(badge)}</span></${tag}>`;

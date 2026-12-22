@@ -24,7 +24,8 @@
     }
   }
   function close() { document.getElementById('paperDelivery')?.remove(); }
-  const desktop = globalThis.location?.pathname?.startsWith('/practice/desktop/reading/');
+  const desktop = globalThis.location?.pathname?.startsWith('/practice/desktop/reading/') ||
+    globalThis.location?.pathname?.startsWith('/practice/desktop/listening/');
   const home = desktop ? ['返回学习桌', () => location.replace('/practice/desktop/')] : ['返回练习', () => location.replace('/practice')];
   async function timed(url, options) {
     const controller = new AbortController();

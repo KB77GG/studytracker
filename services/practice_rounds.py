@@ -181,6 +181,11 @@ def bind_task(task, kind, payload, scope):
     profile = access.account_profile()
     if g.paper_task is not None:
         db.session.refresh(task)
+    if request.endpoint == "practice_desktop.listening_submit":
+        from services import desktop_listening, desktop_paper
+
+        if desktop_listening.scope(task) != scope or not desktop_paper.eligible(task, profile, None):
+            return access.deny("task_changed", 409)
     material = task.reading_test_id if kind == "reading" else task.listening_exercise_id
     if (
         not access.owns(task, profile)
@@ -238,9 +243,10 @@ def submission(kind):
             if not isinstance(body, dict):
                 return access.deny("invalid_request", 400)
             profile = access.account_profile()
-            if request.endpoint == "practice_desktop.reading_submit":
-                task = g.desktop_reading_task
-                if kind != "reading" or task.id != body.get("task_id") or task.reading_test_id != test_id:
+            if request.endpoint == f"practice_desktop.{kind}_submit":
+                item = g.desktop_assignment
+                task = item.task
+                if item.kind != kind or task.id != body.get("task_id") or item.material != test_id:
                     return access.deny()
             else:
                 task, error = access.assigned_task(kind, test_id, body, write=True)
