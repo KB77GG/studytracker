@@ -1,0 +1,535 @@
+'use strict';
+
+async function enterReading(t) {
+  await t.shot('desk');
+  await t.click('#examSchedule a');
+  for (const listening of [true, false]) {
+    await t.see('#pledge');
+    if (listening) { await t.click('#sound'); await t.until(() => t.run("!document.querySelector('#heard').disabled"), 'sound'); await t.click('#heard'); }
+    await t.click('#pledge');
+    await t.click('#prepare');
+    await t.click('#start');
+    await t.see('#desk', 20000);
+    if (listening) { await t.see('#manual', 40000); await t.click('#manual'); await t.click('#submit');
+      await t.until(() => t.run("document.querySelector('#mode')&&!document.querySelector('#intro').hidden"), 'reading intro', 20000); }
+  }
+  return t.run(() => ({focus: document.hasFocus(), hidden: document.hidden, guard: document.querySelector('#guard').textContent}));
+}
+async function absence(t, leave) {
+  const before = await enterReading(t);
+  before.focused = t.win.isFocused();
+  await t.sleep(1500);
+  await leave();
+  await t.see('#desk', 20000);
+  await t.sleep(4000);
+  return {before, guard: await t.text('#guard'), blocked: await t.run("!document.querySelector('#blocked').hidden")};
+}
+// An exam window stays open. Quitting the app still works.
+exports.close = async t => {
+  const {app} = require('electron'), {assert} = t;
+  await enterReading(t);
+  const page = t.wc.getURL();
+  t.win.close();
+  await t.sleep(1500);
+  assert.equal(t.win.isDestroyed(), false);
+  assert.equal(t.win.isVisible(), true);
+  assert.equal(t.wc.getURL(), page);
+  const out = {warning: await t.text('#warning'), guard: await t.text('#guard')};
+  assert.match(out.warning, /考试进行中不能关闭窗口/);
+  await t.shot('close');
+  out.quit = await new Promise(done => {
+    app.once('will-quit', e => { e.preventDefault(); done(t.win.isDestroyed()); });
+    app.quit();
+  });
+  assert.equal(out.quit, true);
+  return out;
+};
+// Page time stays correct across a reopened page and an absence without network.
+exports.clock = async t => {
+  const {assert, sleep} = t, real = Date.now, hour = 3600000, out = {};
+  let moved = 0;
+  Date.now = () => real() - moved;
+  const patch = () => '(() => { const real = Date.realNow || (Date.realNow = Date.now); Date.now = () => real() - ' + moved + '; })()';
+  const away = async ms => { t.win.hide(); await sleep(ms); };
+  const back = async () => { t.win.show(); await t.focus(); await t.see('#desk', 20000); await sleep(3500); };
+  await enterReading(t);
+  await away(600);
+  await back();
+  out.flap = await t.text('#guard');
+  t.win.destroy();
+  moved = hour;
+  t.reopen();
+  t.wc.debugger.attach();
+  const cdp = (m, p) => t.wc.debugger.sendCommand(m, p);
+  await cdp('Page.enable');
+  await cdp('Page.addScriptToEvaluateOnNewDocument', {source: patch()});
+  await t.focus();
+  await t.until(() => t.run("location.pathname.includes('/exams/')"), 'back');
+  await t.see('#desk', 20000);
+  out.moved = await t.run('Math.round((Date.realNow() - Date.now()) / 1000)');
+  assert.equal(out.moved, 3600);
+  await sleep(1500);
+  await away(6000);
+  await back();
+  out.reopened = await t.text('#guard');
+  assert.match(out.reopened, /离开 1 次/);
+  let lose = true;
+  t.wc.debugger.on('message', (_e, method, p) => {
+    if (method === 'Fetch.requestPaused') cdp(lose ? 'Fetch.failRequest' : 'Fetch.continueRequest', {requestId: p.requestId, ...(lose && {errorReason: 'InternetDisconnected'})}).catch(() => {});
+  });
+  await cdp('Fetch.enable', {patterns: [{urlPattern: '*'}]});
+  await away(3000);
+  moved = 2 * hour;
+  await t.run(patch());
+  await sleep(3000);
+  t.win.show();
+  await t.focus();
+  await sleep(1000);
+  lose = false;
+  await sleep(5000);
+  await t.see('#desk', 20000);
+  out.offline = await t.text('#guard');
+  assert.match(out.offline, /离开 2 次/);
+  Date.now = real;
+  return out;
+};
+exports.hide = t => absence(t, async () => { t.win.hide(); await t.sleep(12000); t.win.show(); await t.focus(); });
+
+const HOME = "location.pathname==='/practice/desktop/'&&document.querySelector('#content')?.getAttribute('aria-busy')==='false'";
+const row = id => '#practiceAssignedTasks [data-task-id="' + id + '"]';
+async function toDesk(t, how) { await how(); await t.until(() => t.run(HOME), 'desk'); await t.sleep(150); }
+const measure = t => t.run(async () => {
+  const from = performance.now();
+  const response = await fetch('/api/practice/tasks', {cache: 'no-store', headers: {'X-Practice-Owner': PracticeAccount.owner}});
+  const text = await response.text();
+  return {ms: Math.round(performance.now() - from), bytes: text.length,
+    rows: document.querySelectorAll('.practice-task').length, unique: new Set([...document.querySelectorAll('.practice-task')].map(e => e.dataset.taskId)).size,
+    height: document.documentElement.scrollHeight, overflow: document.documentElement.scrollWidth > innerWidth};
+});
+const reviews = t => t.run(() => [...document.querySelectorAll('.review-row')].map(e => [e.tagName, e.getAttribute('href'), e.textContent.replace(/\s+/g, ' ').trim()]));
+exports.HOME = HOME;
+exports.baseline100 = async t => { await t.shot('home'); return measure(t); };
+exports.baseline = async t => {
+  const first = await measure(t);
+  await t.shot('home');
+  await t.click(row(t.extra.twinA));
+  await t.until(() => t.run("location.pathname.includes('/reading/')"), 'paper');
+  await t.sleep(1500);
+  await t.shot('paper');
+  return {first, reviews: await reviews(t), controls: await t.run(() => [...document.querySelectorAll('button,input,a[href]')].filter(e => e.getClientRects().length).map(e => [e.tagName, e.id, e.name, e.dataset.qid, e.textContent.trim().slice(0, 14)]))};
+};
+// Answers by typing into the paper's own controls and using its own hand-in button.
+async function fill(t, answers) {
+  for (const [name, value] of Object.entries(answers)) {
+    await t.run('document.querySelector(' + JSON.stringify('input[data-qid="' + name + '"]') + ').focus()');
+    await t.type(value);
+  }
+  await t.sleep(500);
+}
+async function handIn(t) {
+  await t.click('#submitBtn');
+  await t.sleep(300);
+  await t.run("document.querySelector('#spConfirm')?.click()");
+  await t.until(() => t.run("document.body.dataset.receipt||document.querySelector('#spReview')?.getClientRects().length>0&&/复盘|答对|得分/.test(document.querySelector('#spReview').textContent)"), 'receipt', 12000);
+  await t.sleep(400);
+}
+const goHome = t => toDesk(t, () => t.run("location.assign('/practice/desktop/')"));
+const readRow = (t, id) => t.run('(e=>e&&[e.tagName,e.getAttribute("href"),e.textContent.replace(/\\s+/g," ").trim()])(document.querySelector(\'.practice-task[data-task-id="' + id + '"]\'))');
+exports.twins = async t => {
+  const {twinA, twinB, listen, tree} = t.extra, seen = {};
+  for (const [id, a, b] of [[twinA, 'April', 'steel'], [twinB, 'May', 'iron']]) {
+    await t.click(row(id));
+    await t.see('input[data-qid="q3"]');
+    await fill(t, {q3: a, q4: b});
+    await handIn(t);
+    seen[id] = await t.run("[location.pathname, document.body.dataset.receipt]");
+    await goHome(t);
+  }
+  seen.reviews = await reviews(t);
+  await t.click(row(listen));
+  await t.see('#submitBtn');
+  await t.until(() => t.run("!!document.querySelector('#practiceView input:not([type=range])')"), 'listening inputs');
+  await handIn(t);
+  await t.shot('listening-review');
+  await goHome(t);
+  seen.afterListening = await reviews(t);
+  seen.row = await readRow(t, listen);
+  await t.shot('twins');
+  // The same id now holds a different paper.
+  const fs = require('node:fs'), file = tree + '/static/listening_tests/ielts17_test1.json';
+  const paper = JSON.parse(fs.readFileSync(file));
+  paper.sections[1].groups[0].questions[0].title = 'A changed question';
+  fs.writeFileSync(file, JSON.stringify(paper));
+  await goHome(t);
+  seen.changedRow = await readRow(t, listen);
+  await t.click(row(listen));
+  await t.until(() => t.run("location.pathname.includes('/listening/')"), 'changed page');
+  await t.sleep(300);
+  seen.changedPage = (await t.text('main') || await t.text('body')).slice(0, 80);
+  return seen;
+};
+
+// --- D1.12 -----------------------------------------------------------------------------------
+const flat = 's => s.replace(/\\s+/g, " ").trim()';
+const board = t => t.run(`(() => { const f = ${flat}, $ = s => document.querySelector(s); return {
+  count: f($('#taskCount')?.textContent || ''), filter: $('[data-filter][aria-pressed=true]')?.dataset.filter,
+  query: $('#taskSearch')?.value, ids: [...document.querySelectorAll('#taskResults [data-task-id]:not([hidden])')].map(e => +e.dataset.taskId),
+  clear: !$('#taskClear')?.hidden, moved: $('#taskMoved')?.hidden ? '' : f($('#taskMoved')?.textContent || ''),
+  empty: f($('#practiceAssignedTasks .empty-state:not([hidden])')?.textContent || ''), progress: f($('.day-count')?.textContent || ''),
+  hero: $('#heroGo')?.getAttribute('href') || null, exam: f($('#examSchedule')?.textContent || ''),
+  focus: document.activeElement.id || document.activeElement.dataset.filter || document.activeElement.dataset.taskId || document.activeElement.tagName,
+  scroll: Math.round(scrollY), overflow: document.documentElement.scrollWidth > innerWidth}; })()`);
+const setQuery = (t, value) => t.call(v => { const e = document.querySelector('#taskSearch'); e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); }, value);
+const pick = (t, name) => t.click('[data-filter="' + name + '"]');
+const focused = t => t.run("(e=>{const r=e.getBoundingClientRect(),b=document.querySelector('#taskTools').getBoundingClientRect();return {tag:e.tagName,id:e.id||e.dataset.taskId||e.dataset.filter,clear:r.top>=(e.closest('#taskResults')?b.bottom-1:0)&&r.bottom<=innerHeight,ring:getComputedStyle(e).outlineStyle}})(document.activeElement)");
+const apiRequests = t => t.requests.filter(r => r[1].startsWith('/')).length;
+
+exports.empty = async t => { const state = await board(t); await t.shot('empty'); t.assert.equal(state.count, ''); t.assert.equal(state.empty, '暂无待办任务');
+  t.assert.equal(state.overflow, false); return state; };
+exports.single = async t => { const state = await board(t); await t.shot('single'); t.assert.equal(state.ids.length, 1); return state; };
+
+// T01, T02, T03, T11: find rows in a long list with the mouse, the keyboard and an input method.
+exports.list = async t => {
+  const {assert} = t, out = {}, all = t.extra.all;
+  out.first = await board(t);
+  out.size = await measure(t);
+  await t.shot('list');
+  assert.deepEqual([...out.first.ids].sort((a, b) => a - b), [...all].sort((a, b) => a - b), 'each task exactly once');
+  assert.equal(out.first.overflow, false);
+  const before = apiRequests(t);
+  const steady = s => { for (const k of ['progress', 'hero', 'exam']) assert.equal(s[k], out.first[k], k); assert.equal(s.overflow, false); };
+  out.filters = {};
+  for (const name of ['ready', 'resume', 'done', 'waiting', 'other']) {
+    await pick(t, name);
+    const s = await board(t);
+    steady(s);
+    const shown = await t.run("+document.querySelector('[data-filter][aria-pressed=true] small').textContent");
+    assert.equal(s.ids.length, shown);
+    out.filters[name] = [s.count, s.ids.length];
+    for (const q of ['阅读', 'TEST 1', '剑雅17', '第 2 周', '.*', '<img>']) {
+      await setQuery(t, q);
+      const both = await board(t);
+      steady(both);
+      assert.ok(both.ids.every(id => s.ids.includes(id)));
+      assert.equal(both.count, `显示 ${both.ids.length} / ${all.length} 项`);
+      out.filters[name].push(both.ids.length);
+    }
+    await setQuery(t, '');
+  }
+  assert.equal(Object.values(out.filters).reduce((n, f) => n + f[1], 0), all.length);
+  await setQuery(t, '没有这份作业');
+  out.none = await board(t);
+  assert.equal(out.none.empty, '没有符合条件的任务');
+  await t.shot('none');
+  await t.click('#taskClear');
+  const cleared = await board(t);
+  assert.deepEqual([cleared.ids, cleared.count, cleared.focus, cleared.filter], [out.first.ids, out.first.count, 'taskSearch', 'all']);
+
+  // Composition: the list must wait until the word is committed.
+  t.wc.debugger.attach();
+  const cdp = (m, p) => t.wc.debugger.sendCommand(m, p);
+  await cdp('Input.imeSetComposition', {text: 'ting', selectionStart: 4, selectionEnd: 4});
+  await t.sleep(100);
+  const composing = await board(t);
+  assert.equal(composing.query, 'ting');
+  assert.deepEqual(composing.ids, out.first.ids);
+  await cdp('Input.insertText', {text: '听力'});
+  await t.sleep(100);
+  out.composed = await board(t);
+  assert.equal(out.composed.query, '听力');
+  assert.ok(out.composed.ids.length && out.composed.ids.length < all.length);
+  assert.equal(out.composed.focus, 'taskSearch');
+  await t.key('Enter');
+  assert.deepEqual((await board(t)).ids, out.composed.ids);
+  assert.equal(await t.run('location.pathname'), '/practice/desktop/');
+  t.wc.debugger.detach();
+  await t.shot('search');
+
+  // Keyboard only: search box → clear → filters → first row.
+  out.keys = [];
+  for (let i = 0; i < 9; i++) { await t.key('Tab'); out.keys.push(await focused(t)); }
+  const ids = out.keys.map(k => k.id);
+  assert.deepEqual(ids.slice(0, 7), ['taskClear', 'all', 'ready', 'resume', 'done', 'waiting', 'other'], ids.join());
+  assert.ok(/^\d+$/.test(ids[7]));
+  assert.ok(out.keys.every(k => k.clear && k.ring !== 'none'), JSON.stringify(out.keys));
+  await t.run("document.querySelector('[data-filter=ready]').focus()");
+  await t.key('Space');
+  assert.equal((await board(t)).filter, 'ready');
+  assert.equal((await board(t)).focus, 'ready');
+  await t.click('#taskClear');
+
+  // Far down the list the toolbar stays in reach and new results start at the top.
+  await t.run("[...document.querySelectorAll('#taskResults>.practice-task')].at(-1).scrollIntoView({block:'center'})");
+  await t.sleep(100);
+  out.sticky = await t.run("(r=>({top:Math.round(r.top),height:Math.round(r.height),scroll:Math.round(scrollY)}))(document.querySelector('#taskTools').getBoundingClientRect())");
+  await t.shot('scrolled');
+  if (all.length > 20) { assert.ok(out.sticky.scroll > 300); assert.equal(out.sticky.top, 0); }
+  await pick(t, 'waiting');
+  out.afterScroll = await t.run("(r=>({tools:Math.round(document.querySelector('#taskTools').getBoundingClientRect().bottom),row:Math.round(r.top)}))(document.querySelector('#taskResults [data-task-id]:not([hidden])').getBoundingClientRect())");
+  assert.ok(out.afterScroll.row >= out.afterScroll.tools - 1 && out.afterScroll.row < t.input.size.split('x')[1]);
+  assert.equal(apiRequests(t), before, 'searching must not ask the server');
+  out.stored = await t.run("JSON.stringify([Object.keys(sessionStorage),location.search,Object.keys(localStorage).filter(k=>/听力|desk-return/.test(k))])");
+  assert.equal(out.stored, '[[],"",[]]');
+  return out;
+};
+exports.list100 = exports.list;
+
+const back = async (t, wait = true) => {
+  await t.click('[data-practice-back]');
+  await t.sleep(250);
+  await t.run("document.querySelector('#practiceExitDialog')?.open&&document.querySelector('[data-practice-exit-confirm]').click()");
+  if (wait) { await t.until(() => t.run(HOME), 'desk'); await t.sleep(250); }
+};
+const open = (t, css, path) => t.click(css).then(() => t.until(() => t.run("location.pathname===" + JSON.stringify(path) + "&&document.readyState==='complete'"), path)).then(() => t.sleep(500));
+const inList = id => '#taskResults a[data-task-id="' + id + '"]';
+const inReview = id => '#deskReviews a[data-task-id="' + id + '"]';
+const readPath = (id, n = 2) => '/practice/desktop/reading/' + id + '/ielts11_test1_reading/' + n;
+const hearPath = id => '/practice/desktop/listening/' + id + '/ielts17_test1/2';
+
+// T04 and T08: two assignments of one paper, a draft only in the second, then back and forth.
+exports.resume = async t => {
+  const {assert} = t, {twinA, twinB} = t.extra, out = {};
+  await t.run(() => { // drafts which belong to nobody here
+    for (const [who, task] of [[PracticeAccount.owner, 'free'], ['someone-else', String(document.querySelector('#taskResults a').dataset.taskId)]]) {
+      const key = ['paper-v2', who, 'reading', 'ielts11_test1_reading', task, 2].join(':');
+      localStorage.setItem(key, '{"id":"x"}');
+      localStorage.setItem(key + ':x:progress', '{"total":2,"updated":9999999999999}');
+      localStorage.setItem(key + ':x:answers', '{"q3":"foreign"}');
+    }
+  });
+  await goHome(t);
+  assert.equal(await t.run("+document.querySelector('[data-filter=resume] small').textContent"), 0);
+  await open(t, inList(twinA), readPath(twinA)); // opened, nothing typed
+  await back(t);
+  out.emptyDraft = await t.run("+document.querySelector('[data-filter=resume] small').textContent");
+  assert.equal(out.emptyDraft, 0);
+  await open(t, inList(twinB), readPath(twinB));
+  await fill(t, {q3: 'iron'});
+  await back(t);
+  await pick(t, 'resume');
+  await setQuery(t, '限时');
+  out.resume = await board(t);
+  assert.deepEqual(out.resume.ids, [twinB]);
+  assert.equal(out.resume.hero, readPath(twinB));
+  await t.shot('resume');
+  await open(t, inList(twinB), readPath(twinB));
+  assert.equal(await t.run("document.querySelector('input[data-qid=q3]').value"), 'iron');
+  assert.equal(await t.run('location.search'), '');
+  await back(t);
+  out.returned = await board(t);
+  assert.deepEqual([out.returned.filter, out.returned.query, out.returned.ids, out.returned.focus], ['resume', '限时', [twinB], String(twinB)]);
+  assert.equal(await t.run("sessionStorage.getItem('desk-return')"), null);
+  // Hand in while the filter still says 继续做.
+  await open(t, inList(twinB), readPath(twinB));
+  await fill(t, {q4: 'steel'});
+  await handIn(t);
+  await back(t);
+  out.moved = await board(t);
+  assert.match(out.moved.moved, /现在是“已完成”/);
+  assert.deepEqual(out.moved.ids, []);
+  await t.shot('moved');
+  await t.click('#taskMoved button');
+  out.shown = await board(t);
+  assert.deepEqual([out.shown.filter, out.shown.focus], ['all', String(twinB)]);
+  // Scroll position and focus deep in the list.
+  const deep = await t.run("[...document.querySelectorAll('#taskResults>a.practice-task')].at(-1).dataset.taskId");
+  await t.run("document.querySelector('#taskResults a[data-task-id=\"" + deep + "\"]').scrollIntoView({block:'center'})");
+  const y = await t.run('Math.round(scrollY)'), height = await t.run('document.documentElement.scrollHeight');
+  await t.click(inList(deep));
+  await t.until(() => t.run("location.pathname.includes('/" + deep + "/')&&document.readyState==='complete'"), 'deep');
+  await t.sleep(500);
+  await back(t);
+  out.deep = {y, height, now: await t.run('document.documentElement.scrollHeight'), ...(await focused(t)), scroll: await t.run('Math.round(scrollY)')};
+  assert.equal(out.deep.id, deep);
+  assert.ok(out.deep.clear && Math.abs(out.deep.scroll - y) < 4, JSON.stringify(out.deep));
+  // A reload and a new sign-in both start from the plain list.
+  await pick(t, 'done');
+  t.wc.reload();
+  await t.sleep(300);
+  await t.until(() => t.run(HOME), 'reload');
+  assert.equal((await board(t)).filter, 'all');
+  await pick(t, 'done');
+  await open(t, inList(twinB), readPath(twinB));
+  assert.ok(await t.run("sessionStorage.getItem('desk-return')"));
+  await t.run("location.assign('/practice/desktop/logout')");
+  await t.login();
+  await t.sleep(200);
+  out.again = await board(t);
+  assert.deepEqual([out.again.filter, out.again.query, out.again.moved], ['all', '', '']);
+  assert.equal(await t.run("sessionStorage.getItem('desk-return')"), null);
+  return out;
+};
+
+// T05, T06 and T07: both twins and one listening section, opened from the review area and the list.
+exports.reviews = async t => {
+  const {assert} = t, {twinA, twinB, listen, tree} = t.extra, out = {};
+  for (const [id, a, b] of [[twinA, 'April', 'steel'], [twinB, 'May', 'iron']]) {
+    await open(t, inList(id), readPath(id));
+    await fill(t, {q3: a, q4: b});
+    await handIn(t);
+    await back(t);
+  }
+  await open(t, inList(listen), hearPath(listen));
+  await handIn(t);
+  await back(t);
+  const writes = () => t.requests.filter(r => r[0] !== 'GET').length;
+  const before = writes();
+  out.rows = await t.run(`[...document.querySelectorAll('#deskReviews .review-row')].map(e => [e.tagName, +e.dataset.taskId || null, e.getAttribute('href'), (${flat})(e.textContent)])`);
+  await t.shot('reviews');
+  const link = id => out.rows.filter(r => r[1] === id);
+  for (const id of [twinA, twinB]) assert.deepEqual(link(id).map(r => r[2]), [readPath(id)]);
+  assert.match(link(twinA)[0][3], /1 \/ 2.*精读复盘/);
+  assert.match(link(twinB)[0][3], /0 \/ 2.*精读复盘/);
+  assert.match(link(listen)[0][3], /听力复盘/);
+  const loose = out.rows.filter(r => r[0] === 'DIV');
+  assert.equal(loose.length, 1);
+  assert.match(loose[0][3], /旧记录/);
+  out.opened = [];
+  for (const [id, path] of [[twinA, readPath(twinA)], [twinB, readPath(twinB)], [listen, hearPath(listen)]])
+    for (const area of ['review', 'list']) {
+      if (area === 'list') await pick(t, 'done');
+      await open(t, (area === 'review' ? inReview : inList)(id), path);
+      await t.see('#spReview');
+      const page = await t.run(`({receipt: document.body.dataset.receipt, wrong: !!document.querySelector('#spReview [data-mode=wrong]'),
+        deep: !!document.querySelector('#spReadDeep,.sp-pairs-open'), text: (${flat})(document.querySelector('#spReview').textContent).slice(0, 90)})`);
+      out.opened.push([id, area, page]);
+      assert.ok(page.receipt && page.wrong && page.deep, JSON.stringify(page));
+      if (id === twinA && area === 'review') {
+        await t.shot('reading-review');
+        await t.click('#spReadDeep');
+        await t.see('.sr-scroll');
+        await t.key('Escape');
+      }
+      await back(t);
+      const state = await board(t);
+      assert.equal(state.focus, String(id));
+      assert.equal(await t.run("!!document.activeElement.closest('" + (area === 'review' ? '#deskReviews' : '#taskResults') + "')"), true);
+    }
+  for (let i = 0; i < 6; i += 2) assert.equal(out.opened[i][2].receipt, out.opened[i + 1][2].receipt);
+  assert.equal(new Set(out.opened.map(o => o[2].receipt)).size, 3);
+  assert.equal(writes(), before, 'opening a review must not write');
+
+  const fs = require('node:fs'), changes = [];
+  const look = async name => {
+    await goHome(t);
+    const row = await t.run(`(e => e && (${flat})(e.textContent))(document.querySelector('${inReview(listen)}'))`);
+    const badge = await t.run(`(${flat})(document.querySelector('${inList(listen)} .badge').textContent)`);
+    await open(t, inReview(listen), hearPath(listen));
+    const page = await t.run(`({text: (${flat})(document.body.innerText).slice(0, 60), audio: !!document.querySelector('audio')})`);
+    changes.push([name, row, badge, page]);
+    assert.match(row, /查看回执/);
+    assert.match(badge, /查看回执/);
+    assert.match(page.text, /原版材料不可用/);
+    assert.equal(page.audio, false);
+  };
+  const audio = tree + '/static/listening/' + JSON.parse(fs.readFileSync(tree + '/static/listening_tests/ielts17_test1.json')).sections[1].audio;
+  const clip = fs.readFileSync(audio);
+  fs.unlinkSync(audio);
+  await look('missing audio');
+  await t.shot('receipt-only');
+  fs.writeFileSync(audio, clip);
+  const file = tree + '/static/listening_tests/ielts17_test1.json', paper = JSON.parse(fs.readFileSync(file));
+  paper.sections[1].groups[0].questions[0].title = 'A changed question';
+  fs.writeFileSync(file, JSON.stringify(paper));
+  await look('new version');
+  const book = tree + '/static/reading_tests/ielts11_test1_reading.json', text = JSON.parse(fs.readFileSync(book));
+  text.title = 'A revised paper';
+  fs.writeFileSync(book, JSON.stringify(text));
+  await goHome(t);
+  await t.shot('changed');
+  for (const id of [twinA, twinB]) assert.match(await t.run(`(${flat})(document.querySelector('${inReview(id)}').textContent)`), /查看回执/);
+  await open(t, inReview(twinA), readPath(twinA));
+  await t.until(() => t.run("/原版材料不可用/.test(document.body.innerText)"), 'reading receipt');
+  out.changes = changes;
+  return out;
+};
+
+// T08: the teacher withdraws a task while the desk is open; the network drops during a hand-in.
+exports.withdrawn = async t => {
+  const {assert} = t, {twinA, twinB, db} = t.extra, out = {};
+  const {DatabaseSync} = require('node:sqlite');
+  const sql = text => { const c = new DatabaseSync(db); c.exec(text); c.close(); };
+  await setQuery(t, '剑雅11');
+  sql("UPDATE task SET cancelled_at='2026-01-01 00:00:00' WHERE id=" + Number(twinA));
+  await t.click(inList(twinA));
+  await t.until(() => t.run("/当前无法打开/.test(document.body.innerText)"), 'refused');
+  out.page = await t.text('main');
+  await t.shot('refused');
+  await toDesk(t, () => t.click('main a'));
+  await t.sleep(200);
+  out.back = await board(t);
+  assert.equal(out.back.moved, '刚才的作业已不在清单中。');
+  assert.ok(!out.back.ids.includes(twinA));
+  await open(t, inList(twinB), readPath(twinB));
+  await fill(t, {q3: 'April'});
+  // The session's own offline switch does not cover loopback, so requests are failed through CDP.
+  let lose = '', lost = 0;
+  t.wc.debugger.attach();
+  const cdp = (m, p) => t.wc.debugger.sendCommand(m, p);
+  t.wc.debugger.on('message', (_e, method, p) => {
+    if (method !== 'Fetch.requestPaused') return;
+    const answered = 'responseStatusCode' in p || 'responseErrorReason' in p;
+    const fail = lose === 'request' ? !answered : lose === 'response' && answered && p.request.url.endsWith('/submit');
+    if (fail && lose === 'response') lost++;
+    cdp(fail ? 'Fetch.failRequest' : 'Fetch.continueRequest', {requestId: p.requestId, ...(fail && {errorReason: 'InternetDisconnected'})}).catch(() => {});
+  });
+  await cdp('Fetch.enable', {patterns: [{urlPattern: '*', requestStage: 'Request'}, {urlPattern: '*/submit', requestStage: 'Response'}]});
+  const press = name => t.run("[...document.querySelectorAll('button')].find(b=>b.getClientRects().length&&b.textContent.trim()===" + JSON.stringify(name) + ").click()");
+  const says = (words, limit) => t.until(() => t.run(`(${flat})(document.body.innerText).includes(${JSON.stringify(words)})`), words, limit);
+  const sendOnce = async () => {
+    await t.click('#submitBtn');
+    await t.sleep(300);
+    await t.run("document.querySelector('#spConfirm')?.click()");
+    await says('交卷结果待确认', 20000);
+    assert.equal(await t.run('document.body.dataset.receipt'), undefined);
+  };
+  lose = 'request';
+  assert.equal(await t.run("fetch('/api/practice/identity',{cache:'no-store'}).then(()=>true,()=>false)"), false, 'the network must really be down');
+  await sendOnce();
+  await t.shot('offline');
+  lose = '';
+  await press('核对回执');
+  await says('重试本次交卷');
+  await press('重试本次交卷');
+  await t.until(() => t.run('!!document.body.dataset.receipt'), 'receipt', 20000);
+  out.receipt = await t.run('document.body.dataset.receipt');
+  assert.ok(out.receipt);
+  await back(t);
+  out.done = await t.run(`(${flat})(document.querySelector('${inList(twinB)}')?.textContent || '')`);
+  // The server records this one, but its answer never arrives.
+  const {listen} = t.extra;
+  await t.click('#taskClear');
+  await open(t, inList(listen), hearPath(listen));
+  lose = 'response';
+  const submits = () => t.requests.filter(r => r[0] === 'POST' && r[1].endsWith('/submit')).length;
+  const reads = () => t.requests.filter(r => r[0] === 'GET' && r[1].includes('/submission?round_id=')).length;
+  const posts = submits(), looked = reads();
+  await t.click('#submitBtn');
+  await t.sleep(300);
+  await t.run("document.querySelector('#spConfirm')?.click()");
+  await t.until(() => t.run('!!document.body.dataset.receipt'), 'recovered receipt', 20000);
+  out.recovered = await t.run('document.body.dataset.receipt');
+  assert.ok(lost === 1 && reads() > looked && submits() - posts <= 1, 'the receipt is read, not sent again');
+  await back(t);
+  out.heard = await t.run(`(${flat})(document.querySelector('${inList(listen)}')?.textContent || '')`);
+  assert.match(out.heard, /听力复盘/);
+  return out;
+};
+
+// Word tasks keep their own receipt and never show a paper review. The return state works for them too.
+exports.words = async t => {
+  const {assert} = t, id = t.extra.words, out = {};
+  await setQuery(t, '单词');
+  out.found = await board(t);
+  assert.deepEqual(out.found.ids, [id]);
+  out.badge = await t.run(`(${flat})(document.querySelector('${inList(id)} .badge').textContent)`);
+  assert.equal(out.badge, '开始单词');
+  await t.shot('words');
+  await open(t, inList(id), '/practice/desktop/words/tasks/' + id);
+  await toDesk(t, () => t.click('[data-practice-back]'));
+  await t.sleep(200);
+  out.back = await board(t);
+  assert.deepEqual([out.back.query, out.back.ids, out.back.focus], ['单词', [id], String(id)]);
+  assert.equal(await t.run("document.querySelector('#dailyWords').getAttribute('href')"), '/practice/desktop/words/review');
+  return out;
+};

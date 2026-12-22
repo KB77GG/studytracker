@@ -1,5 +1,16 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-22 — Sage Path D1.1–D1.11 复盘、D1.12 与监考修复（Claude 云端会话，已授权推送分支）
+
+- **先读**：[复盘报告](reviews/student-practice-w6-20261218/d1-12/REVIEW_BEFORE_D112.md) · [D1.12 验收](reviews/student-practice-w6-20261218/d1-12/REVIEW_AFTER_D112.md) · [监考修复与 Mac 复验步骤](reviews/student-practice-w6-20261218/d1-12/EXAM_FIX_D112.md) · [文件清单](reviews/student-practice-w6-20261218/d1-12/CHANGED_FILES_D112.md)。
+- **Git**：经负责人授权，推送到 `claude/laughing-pasteur-il1c9z`，父提交为 `3d71d563`（`codex/sage-path-claude-review-20261222`）。原 Codex 分支未改。
+- **D1.12**：学习桌任务搜索、六个筛选、续做与返回位置恢复、听读复盘按作答记录编号直达。
+- **监考**：两个 P0（R1、R2）已修；桌面端超过 60 秒无联系，监考页提示人工核实（R7），不计离开、不锁卷。没有表结构变更。
+- **验证**：便携回归 291 项（286 通过、5 跳过），模考与监考组 165 项、学习桌组 106 项（跳过 5）无失败，Node 223 项通过；T01–T11 与监考场景在 Linux 真实 Electron 窗口用合成数据执行。T09 全端对照与 T08 换号只有部分覆盖。
+- **未完成**：Mac 上的关窗与退出复验（步骤见修复说明），通过前不应开放正式模考；R3 考试中改卷后无法收卷，未处理。
+- **部署状态**：没有合并 main、部署、打包、签名、上传小程序，没有接触生产、真实账号或真题。
+- **注意**：仓库公开，监考问题的触发方法不写入文档，细节在负责人手上。
+
 ## 2026-12-22 — Sage Path 跨机交接，D1.11 供复盘，D1.12 待 Claude 实施
 
 - [请从这里开始](reviews/student-practice-w6-20261218/d1-12/README.md) · [复盘计划、D1.12 开发范围及验收表](reviews/student-practice-w6-20261218/d1-12/CLAUDE_REVIEW_AND_D1_12.md) · [逐阶段清单](reviews/student-practice-w6-20261218/d1-12/stages.json)。使用 `codex/sage-path-claude-review-20261222` 的独立检出，根目录以 `git rev-parse --show-toplevel` 获取。继承已推送基线 a7c7c85c，11 个本机阶段快照的最后产品提交是 93d57d1cff00。后续交接提交只增补文档、历史证据和合成复测工具。无需其他工作树。以下原开发记录按各自日期阅读。

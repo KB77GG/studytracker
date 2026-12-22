@@ -1,0 +1,117 @@
+"""Serve the synthetic desktop and drive a real Electron window on a virtual X display.
+
+Usage: run.sh desk SCENARIO [WIDTHxHEIGHT] [--reduced]
+D112_ELECTRON: absolute path of an Electron 45.8.2 binary (checksum from the npm package).
+D112_OUT: optional directory for screenshots and result.json.
+"""
+
+import json
+import os
+import shutil
+import signal
+import sqlite3
+import subprocess
+import sys
+from contextlib import closing
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "portable"))
+sys.path.insert(1, str(HERE))
+import isolated  # noqa: E402
+
+ROOT = isolated.D
+TEMP = Path(os.environ["TMPDIR"])
+tracked = isolated.inputs
+
+
+def inputs(root):
+    names = subprocess.check_output(
+        ["git", "ls-files", "--others", "--exclude-standard", "-z"], cwd=ROOT, text=True
+    ).split("\0")
+    files = tracked(root)
+    files.update(
+        (n, isolated.sha(isolated.checked(root / n)))
+        for n in names
+        if isolated.SOURCES.fullmatch(n)
+    )
+    return files
+
+
+isolated.inputs = inputs
+
+
+def build():
+    """Compile the unchanged main process to the private folder."""
+    app = TEMP / "app"
+    app.mkdir()
+    shutil.copyfile(ROOT / "desktop/package.json", app / "package.json")
+    subprocess.run(
+        ["node", "desktop/node_modules/typescript/bin/tsc", "-p", "desktop/tsconfig.json",
+         "--outDir", str(app / "dist")], cwd=ROOT, check=True, timeout=60,
+    )
+    return app
+
+
+def drive(app, scenario, size, reduced, data, limit):
+    home = TEMP / "electron-home"
+    (home / "profile").mkdir(parents=True)
+    out = TEMP / "out"
+    out.mkdir()
+    ticket = TEMP / "input.json"
+    ticket.write_text(json.dumps(dict(data, out=str(out), size=size, build=str(app))))
+    env = {
+        **{k: v for k, v in os.environ.items() if not k.startswith("D112")},
+        "HOME": str(home), "D112_INPUT": str(ticket), "XDG_RUNTIME_DIR": str(home), "TZ": "Asia/Shanghai",
+    }
+    args = ["xvfb-run", "-a", "-s", "-screen 0 1600x1100x24",
+            "bash", str(HERE / "window.sh"), os.environ["D112_ELECTRON"],
+            "--no-sandbox", "--mute-audio", "--disable-gpu", f"--user-data-dir={home / 'profile'}"]
+    if reduced:
+        args.append("--force-prefers-reduced-motion")
+    args += [str(HERE / "driver.cjs"), scenario]
+    child = subprocess.Popen(args, cwd=TEMP, env=env, start_new_session=True, text=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        stdout, stderr = child.communicate(timeout=limit)
+    except subprocess.TimeoutExpired:
+        os.killpg(child.pid, signal.SIGKILL)
+        stdout, stderr = child.communicate()
+    print(stdout, end="")
+    if child.returncode:
+        print(stderr[-1500:])
+    target = os.environ.get("D112_OUT")
+    if target:
+        Path(target).mkdir(parents=True, exist_ok=True)
+        for f in out.iterdir():
+            shutil.copyfile(f, Path(target) / f.name)
+    return child.returncode
+
+
+def main():
+    import scenarios
+
+    scenario = sys.argv[1]
+    size = next((a for a in sys.argv[2:] if "x" in a and a[0].isdigit()), "1280x840")
+    plan = scenarios.PLANS[scenario]
+    report = dict(mode=plan["mode"], cleanup={}, serviceLimit=240, outages=[], unlocks=0, trackSeconds=4)
+    app = build()
+    with isolated.candidate(report) as (case, server, env):
+        user = case.seed_manifest["pwa1"]["users"]
+        path = case.data / "app.sqlite"
+        with closing(sqlite3.connect(path)) as con:
+            con.row_factory = sqlite3.Row
+            extra = plan["seed"](con, case, ROOT) or {}
+            con.commit()
+        code = drive(app, scenario, size, "--reduced" in sys.argv, dict(
+            origin=f"http://127.0.0.1:{server.port}", username=user["b"]["username"],
+            password=case.seed_manifest["password"], extra=extra), plan.get("limit", 110))
+        with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as con:
+            con.row_factory = sqlite3.Row
+            plan["check"](con, extra)
+    assert not code, code
+    print("LAB_OK", scenario, size, json.dumps(report["cleanup"]["lab"])[:260])
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-22 — Sage Path 复盘、D1.12 与监考修复（Claude，已授权推送分支）
+
+完成 [D1.1–D1.11 复盘](reviews/student-practice-w6-20261218/d1-12/REVIEW_BEFORE_D112.md)、[D1.12 学习桌任务管理与复盘直达](reviews/student-practice-w6-20261218/d1-12/REVIEW_AFTER_D112.md)，并[修复两个监考 P0、增加中断人工核实](reviews/student-practice-w6-20261218/d1-12/EXAM_FIX_D112.md)。Python、Node 回归和 Linux Electron 场景通过，Mac 待验。推送到 `claude/laughing-pasteur-il1c9z`，没有合并、部署或发布。
+
 ## 2026-12-22 — Sage Path 异地审阅分支
 
 已整理 D1.1 至 D1.11 的 11 个阶段快照、合成证据和[跨机复测入口](reviews/student-practice-w6-20261218/d1-12/README.md)。[下一步为 Claude 复盘并开发 D1.12](reviews/student-practice-w6-20261218/d1-12/CLAUDE_REVIEW_AND_D1_12.md)。仅交接分支获授权，未合入主线、部署或发布。
