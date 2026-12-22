@@ -699,7 +699,7 @@ class Exam(_DesktopCase):
         self.reading()
         self.offline(59)
         self.post("resume")
-        self.assertEqual(self.review(), {"count": 0, "seconds": 0})
+        self.assertEqual(self.review(), {"count": 0, "seconds": 0, "through": None})
         self.offline(600)
         guard = self.post("resume")["guard"]
         self.assertEqual((guard["leave_count"], guard["is_locked"]), (0, False))
@@ -709,7 +709,9 @@ class Exam(_DesktopCase):
         self.assertAlmostEqual(pending["seconds"], 600, delta=2)
         with self.app.app_context():
             for _ in range(2):
-                service.admin_action(self.exam, self.sid, "confirm-gap", actor=1)
+                service.admin_action(
+                    self.exam, self.sid, "confirm-gap", actor=1, through=pending["through"]
+                )
             self.assertFalse(self.integrity_state().exempt)
             query = ExamIntegrityEvent.query.filter_by(exam_ref=str(self.exam), type="confirm-gap")
             self.assertEqual(query.count(), 1)
@@ -731,3 +733,85 @@ class Exam(_DesktopCase):
         before = self.review()["count"]
         self.assertTrue(self.send("visible", 300_000)["is_locked"])
         self.assertEqual(self.review()["count"], before)
+
+    def silences(self):
+        with self.app.app_context():
+            events = service.event_timeline(self.sid)
+            return [e["silence"] for e in events if e["type"] == "heartbeat_gap"]
+
+    AWAY = [
+        dict(type="hidden", client_ts=2, queued_ms=295_000),
+        dict(type="visible", client_ts=3, queued_ms=5_000),
+    ]
+
+    def assert_explained_as_departure(self):
+        guard = self.post("resume", 409, trail=self.AWAY)["guard"]
+        self.assertEqual((guard["leave_count"], guard["is_locked"]), (1, True))
+        self.assertEqual(self.review()["count"], 0)
+        self.assertEqual(self.silences(), ["explained"])
+
+    def test_departure_reported_with_the_silence_is_its_only_explanation(self):
+        self.default_policy()
+        self.reading()
+        self.offline(300)
+        self.assert_explained_as_departure()
+
+    def test_departure_reported_after_the_silence_is_its_only_explanation(self):
+        self.default_policy()
+        self.reading()
+        self.offline(300)
+        self.post("event", type="heartbeat", client_ts=1, queued_ms=0)
+        self.assertEqual(self.review()["count"], 1)
+        self.assert_explained_as_departure()
+
+    def test_only_the_rest_of_a_silence_is_left_to_a_person(self):
+        self.default_policy()
+        self.reading()
+        self.offline(600)
+        away = [
+            dict(type="hidden", client_ts=2, queued_ms=590_000),
+            dict(type="visible", client_ts=3, queued_ms=500_000),
+        ]
+        self.assertTrue(self.post("resume", 409, trail=away)["guard"]["is_locked"])
+        pending = self.review()
+        self.assertEqual(pending["count"], 1)
+        self.assertAlmostEqual(pending["seconds"], 500, delta=2)
+        self.assertEqual(self.silences(), ["pending"])
+
+    def silence_beyond_deadline(self, within):
+        self.default_policy()
+        self.reading()
+        self.offline(900)
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            seen = self.integrity_state().last_seen_at
+            row.reading_deadline_at = seen + timedelta(seconds=within)
+            db.session.commit()
+        self.assertEqual(self.post("expire")["next"], "finished")
+        return self.review()
+
+    def test_silence_ends_with_the_exam_time(self):
+        pending = self.silence_beyond_deadline(200)
+        self.assertEqual(pending["count"], 1)
+        self.assertAlmostEqual(pending["seconds"], 200, delta=1)
+
+    def test_silence_after_the_exam_time_does_not_count(self):
+        self.assertEqual(self.silence_beyond_deadline(59)["count"], 0)
+
+    def test_confirmation_covers_what_the_teacher_saw(self):
+        self.default_policy()
+        self.reading()
+        self.offline(100)
+        self.post("resume")
+        seen = self.review()["through"]
+        self.offline(200)
+        self.post("resume")
+        with self.app.app_context():
+            with self.assertRaises(service.StaleView):
+                service.admin_action(self.exam, self.sid, "confirm-gap", through=seen)
+        latest = self.review()
+        self.assertEqual(latest["count"], 2)
+        with self.app.app_context():
+            service.admin_action(self.exam, self.sid, "confirm-gap", through=latest["through"])
+        self.assertEqual(self.review()["count"], 0)
+        self.assertEqual(self.silences(), ["confirmed", "confirmed"])

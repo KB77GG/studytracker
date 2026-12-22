@@ -6,12 +6,14 @@ uses Flask-SQLAlchemy's request-scoped db.session.
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import weakref
 from contextlib import contextmanager
+from datetime import datetime, timedelta
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from models import ExamIntegrityEvent, ExamIntegrityPolicy, ExamIntegrityState, db
@@ -27,7 +29,8 @@ KIND = "ielts_mock"
 ADMIN_ACTIONS = {"unlock", "reset-device", "exempt", "confirm-gap"}
 MAX_EVENTS = 2000
 BUSY_TIMEOUT_MS = 500
-GAP_REVIEW = '{"review":true}'  # marks a silence that a proctor should look at
+GAP_REVIEW = '{"review": true}'  # marks a silence that a proctor should look at
+SILENCE_SECONDS = 60  # shorter ones are ordinary network trouble
 _CRITICAL_EVENTS = {"leave", "locked", "unlock", "device_conflict", "confirm-gap"}
 _TABLES = (ExamIntegrityPolicy, ExamIntegrityState, ExamIntegrityEvent)
 _SCHEMA_READY = weakref.WeakSet()
@@ -154,7 +157,9 @@ def _append_events(session, state, logs, now):
     for log in logs:
         if log["type"] == "heartbeat":
             continue
-        critical = log["type"] in _CRITICAL_EVENTS or log.get("detail_json") == GAP_REVIEW
+        critical = log["type"] in _CRITICAL_EVENTS or is_review_gap(
+            log["type"], log.get("detail_json")
+        )
         if count >= MAX_EVENTS and not critical:
             continue
         session.add(
@@ -285,42 +290,101 @@ def emergency_off(exam_ref, actor=None, now=None):
         }
 
 
-def _pending_gaps(session, states):
-    """Silences since the last confirmation. For people to judge, never a leave or a lock."""
-    result = {state.id: {"count": 0, "seconds": 0} for state in states}
-    events = session.execute(
-        select(
-            ExamIntegrityEvent.state_id,
-            ExamIntegrityEvent.type,
-            ExamIntegrityEvent.duration_seconds,
-        )
+class StaleView(ValueError):
+    """The teacher decided on records which have changed since."""
+
+
+def interval(start, end, **detail):
+    """Detail of an event which is about a stretch of time, not only about its length."""
+    return json.dumps({**detail, "from": start.isoformat(), "to": end.isoformat()})
+
+
+def _detail(event):
+    try:
+        detail = json.loads(event.detail_json or "{}")
+    except ValueError:
+        return {}
+    return detail if isinstance(detail, dict) else {}
+
+
+def _stretch(event):
+    detail = _detail(event)
+    try:
+        return datetime.fromisoformat(detail["from"]), datetime.fromisoformat(detail["to"])
+    except (KeyError, TypeError, ValueError):  # recorded with its length only
+        return event.created_at - timedelta(seconds=event.duration_seconds or 0), event.created_at
+
+
+def is_review_gap(kind, detail_json):
+    return kind == "heartbeat_gap" and (detail_json or "").startswith('{"review":')
+
+
+def _unexplained(start, end, departures):
+    """Seconds of a silence which no departure covers, short remains left out."""
+    seconds = 0
+    for left, back in [*sorted(departures), (end, end)]:
+        rest = (min(left, end) - start).total_seconds()
+        seconds += rest if rest > SILENCE_SECONDS else 0
+        start = max(start, back)
+    return seconds
+
+
+def _gap_ledger(session, states):
+    """{state id: {event id: [seconds without an explanation, confirmed]}}.
+
+    A departure may be reported after the silence it explains, so this is worked out on reading.
+    """
+    ledger, departures, gaps = {}, {}, []
+    for state in states:
+        ledger[state.id] = {}
+        departures[state.id] = [(state.hidden_at, datetime.max)] if state.hidden_at else []
+    for event in session.scalars(
+        select(ExamIntegrityEvent)
         .where(
-            ExamIntegrityEvent.state_id.in_(result),
-            or_(
-                ExamIntegrityEvent.type == "confirm-gap",
-                and_(
-                    ExamIntegrityEvent.type == "heartbeat_gap",
-                    ExamIntegrityEvent.detail_json == GAP_REVIEW,
-                ),
-            ),
+            ExamIntegrityEvent.state_id.in_(ledger),
+            ExamIntegrityEvent.type.in_(("leave", "heartbeat_gap", "confirm-gap")),
         )
         .order_by(ExamIntegrityEvent.id)
-    )
-    for state_id, kind, seconds in events:
-        gap = result[state_id]
-        confirmed = kind == "confirm-gap"
-        gap["count"] = 0 if confirmed else gap["count"] + 1
-        gap["seconds"] = 0 if confirmed else gap["seconds"] + (seconds or 0)
+    ):
+        if event.type == "leave":
+            departures[event.state_id].append(_stretch(event))
+        elif event.type == "confirm-gap":
+            through = _detail(event).get("through", event.id)
+            for number, gap in ledger[event.state_id].items():
+                gap[1] = gap[1] or number <= through
+        elif is_review_gap(event.type, event.detail_json):
+            ledger[event.state_id][event.id] = [0, False]
+            gaps.append(event)
+    for event in gaps:
+        seconds = _unexplained(*_stretch(event), departures[event.state_id])
+        ledger[event.state_id][event.id][0] = seconds
+    return ledger
+
+
+def _pending_gaps(session, states):
+    """Silences since the last confirmation. For people to judge, never a leave or a lock."""
+    result = {}
+    for state_id, gaps in _gap_ledger(session, states).items():
+        open_gaps = {
+            n: seconds for n, (seconds, confirmed) in gaps.items() if seconds and not confirmed
+        }
+        result[state_id] = {
+            "count": len(open_gaps),
+            "seconds": sum(open_gaps.values()),
+            "through": max(open_gaps, default=None),
+        }
     return result
 
 
-def admin_action(exam_ref, session_ref, action, actor=None, exempt=True, now=None):
+def admin_action(exam_ref, session_ref, action, actor=None, exempt=True, now=None, through=None):
+    """``through`` is the newest silence on the page of the teacher who confirms."""
     if action not in ADMIN_ACTIONS:
         raise ValueError("invalid_action")
     now = as_utc(now)
     policy = read_policy(exam_ref, strict=True)
     with _session(write=True) as session:
         state = _get_or_create(session, exam_ref, session_ref)
+        detail = {"actor": actor or 0}
         if action == "unlock":
             if not state.is_locked:
                 # Repeated clicks on a healthy student must not lower their limit.
@@ -339,8 +403,12 @@ def admin_action(exam_ref, session_ref, action, actor=None, exempt=True, now=Non
             clear_hidden(state, discard=True)
             state.current_page_id = None
         elif action == "confirm-gap":
-            if not _pending_gaps(session, [state])[state.id]["count"]:
+            pending = _pending_gaps(session, [state])[state.id]
+            if not pending["count"]:
                 return serialize(state, policy, now=now)
+            if through != pending["through"]:
+                raise StaleView("stale_view")
+            detail["through"] = through
         else:
             state.exempt, state.exempt_by = bool(exempt), actor
             if exempt:
@@ -354,7 +422,7 @@ def admin_action(exam_ref, session_ref, action, actor=None, exempt=True, now=Non
                 {
                     "type": action,
                     "section": state.current_section,
-                    "detail_json": '{"actor":%s}' % (actor or 0),
+                    "detail_json": json.dumps(detail, separators=(",", ":")),
                 }
             ],
             now,
@@ -388,6 +456,13 @@ def admin_states(exam_ref, session_refs, now=None):
         return result
 
 
+def _silence(entry):
+    if entry is None:
+        return None
+    seconds, confirmed = entry
+    return "confirmed" if confirmed else "pending" if seconds else "explained"
+
+
 def event_timeline(session_ref, limit=200):
     with _session() as session:
         state = session.scalar(
@@ -404,9 +479,11 @@ def event_timeline(session_ref, limit=200):
             .order_by(ExamIntegrityEvent.id.desc())
             .limit(min(2000, max(1, int(limit))))
         )
+        silences = _gap_ledger(session, [state])[state.id]
         return [
             {
                 "id": event.id,
+                "silence": _silence(silences.get(event.id)),
                 "type": event.type,
                 "section": event.section,
                 "question_ref": event.question_ref,

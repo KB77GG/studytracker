@@ -150,6 +150,11 @@ class Guard:
             current_section=self.row.current_section,
             active_sections=[self.section] if active else [],
         )
+        back = self.now - timedelta(milliseconds=data["queued_ms"] if kind == "visible" else 0)
+        for log in logs:
+            if log["type"] == "leave":
+                left = back - timedelta(seconds=log["duration_seconds"])
+                log["detail_json"] = integrity.interval(left, back)
         integrity._append_events(db.session, state, logs, self.now)
         db.session.flush()
 
@@ -162,19 +167,27 @@ class Guard:
             state.hidden_client_ts = None
 
     def _gap(self):
-        # hello, blur and visible also advance last_seen_at. Check the gap first.
+        """Note a long silence within the exam time of this section, for a person to look at.
+
+        hello, blur and visible also advance last_seen_at, so this comes first. What the page
+        reports next may explain it as a departure: see ``integrity._gap_ledger``.
+        """
         seen = self.state.last_seen_at
-        if seen and (self.now - seen).total_seconds() > 60:
+        if not seen or (self.now - seen).total_seconds() <= integrity.SILENCE_SECONDS:
+            return
+        start = max(seen, getattr(self.row, self.section + "_started_at"))
+        end = min(self.now, getattr(self.row, self.section + "_deadline_at"))
+        seconds = (end - start).total_seconds()
+        if seconds > integrity.SILENCE_SECONDS:
             gap = dict(
                 type="heartbeat_gap",
                 section=self.section,
-                duration_seconds=(self.now - seen).total_seconds(),
+                duration_seconds=seconds,
+                detail_json=integrity.interval(start, end, review=True),
             )
-            if not self.state.hidden_at:  # otherwise the return counts it as a leave
-                gap["detail_json"] = integrity.GAP_REVIEW
             integrity._append_events(db.session, self.state, [gap], self.now)
-            self.state.last_seen_at = self.now
-            db.session.flush()
+        self.state.last_seen_at = self.now
+        db.session.flush()
 
     def replay(self, action, data):
         start = getattr(self.row, self.section + "_started_at")
@@ -210,7 +223,14 @@ class Guard:
             end = getattr(self.row, self.section + "_deadline_at")
             duration = rules._finish_hidden(state, end, 2, self.section)
             if duration >= 2:
-                logs = [dict(type="leave", section=self.section, duration_seconds=duration)]
+                logs = [
+                    dict(
+                        type="leave",
+                        section=self.section,
+                        duration_seconds=duration,
+                        detail_json=integrity.interval(end - timedelta(seconds=duration), end),
+                    )
+                ]
                 if rules.maybe_lock(state, self.policy, self.section, end):
                     logs.append(dict(type="locked", section=self.section))
                 integrity._append_events(db.session, state, logs, self.now)

@@ -580,7 +580,7 @@ class ExamIntegrityRouteTest(unittest.TestCase):
             db.session.commit()
         self.event("heartbeat")
         # The web channel keeps logging silences without asking anyone.
-        self.assertEqual(data()["gap_review"], {"count": 0, "seconds": 0})
+        self.assertEqual(data()["gap_review"], {"count": 0, "seconds": 0, "through": None})
         with self.app.app_context():
             state = ExamIntegrityState.query.one()
             for seconds in (75, 600):
@@ -597,10 +597,18 @@ class ExamIntegrityRouteTest(unittest.TestCase):
                 )
             db.session.commit()
         row = data()
+        through = row["gap_review"].pop("through")
         self.assertEqual(row["gap_review"], {"count": 2, "seconds": 675})
         self.assertEqual((row["leave_count"], row["is_locked"]), (0, False))
         path = self.base + f"/sessions/{self.session_id}/confirm-gap"
-        self.assertTrue(self.client.post(path, json={}).get_json()["ok"])
+        for stale in ({}, {"through": through - 1}, {"through": through + 1}, {"through": "x"}):
+            refused = self.client.post(path, json=stale)
+            self.assertEqual((refused.status_code, refused.get_json()["error"]), (409, "stale_view"))
+        self.assertEqual(data()["gap_review"]["count"], 2)
+        for _ in range(2):
+            self.assertTrue(self.client.post(path, json={"through": through}).get_json()["ok"])
+        with self.app.app_context():
+            self.assertEqual(ExamIntegrityEvent.query.filter_by(type="confirm-gap").count(), 1)
         row = data()
         self.assertEqual((row["gap_review"]["count"], row["exempt"]), (0, False))
         self.assertIn("已核实中断", self.client.get(self.base + "/").get_data(as_text=True))

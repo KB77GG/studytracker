@@ -410,8 +410,15 @@ def session_action(exam_id, session_id, action):
         abort(400)
     try:
         state = integrity.admin_action(
-            exam_id, session_id, action, actor=current_user.id, exempt=exempt
+            exam_id,
+            session_id,
+            action,
+            actor=current_user.id,
+            exempt=exempt,
+            through=data.get("through"),
         )
         return _json({"ok": True, **state})
+    except integrity.StaleView:
+        return _json({"ok": False, "error": "stale_view"}, 409)
     except Exception:
         return _json({"ok": False, "error": "integrity_unavailable"}, 503)
