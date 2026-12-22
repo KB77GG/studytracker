@@ -1,5 +1,14 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-22 — 第二轮复审 7 项 P1 与体验问题补修（Claude 云端会话，已推送开发分支）
+
+- **从[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)开始审阅。** 分支 `claude/laughing-pasteur-il1c9z`，基线 `9eb46600`，用 `git log --stat 9eb46600..HEAD` 看改动。
+- **已修**：网页模考 3 项（先验卷再计时、旧成绩只读、作文题目不可变）；单人换卷 4 项（先核对监考、取得写入权后重查时间、新卷先验完整和录音、按学生档案认场次）；体验与兼容 6 项。桌面换卷 13 项测试已进 CI。
+- **网页补丁已重新生成**：[web-on-main.patch](reviews/student-practice-w6-20261218/d1-12/web-on-main.patch)，基于 `main@675e9426`，单独套用通过。main 有新提交时要重新核对。
+- **启用换卷多一个前提**：服务器能运行 `ffprobe`。没有它时换卷会拒绝并保留原场，普通考试不受影响。
+- **下一步**：Codex 再次独立审阅；在 Mac 上点验原生全屏的红色按钮，并用新代码复跑一次换卷；网页修复上线、建表、启用换卷都另行授权。
+- 没有合并 main、部署、动生产库，也没有开启正式模考或换卷。没有新增表或迁移。线上仍有 W1–W5，修复上线前，有人在网页模考时不要向主线推送试卷变更。
+
 ## 2026-12-22 — 审阅问题修复与单人换卷（Claude 云端会话，三个阶段均已完成）
 
 - 分支 `claude/laughing-pasteur-il1c9z`，基线 `96cab0ee`。任务见[接手说明](reviews/student-practice-w6-20261218/d1-12/CLAUDE_NEXT.md)。

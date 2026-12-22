@@ -129,6 +129,8 @@ class ReceiptCases:
         receipt = self.send()
         score = self.summary()[self.task][self.info]
         for path, other in damaged(whole):
+            if len(path) > 2 and path[1] != 1:  # both assignments are the second part
+                continue
             self.file.write_text(json.dumps(replaced(whole, path, other)))
             with self.subTest(path=path, other=other), self.readonly():
                 library = "/api/practice/library/" + self.kind

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -102,14 +103,22 @@ def main():
         assert skip in names
         print("EXCLUDED_REQUIRES_WRITING_LIBRARY", skip)
         selected.extend("tests.test_task_daily_desk.DailyDeskTest." + k for k in names if k != skip)
-        result = subprocess.run(
-            [sys.executable, "-IB", runner, *selected],
-            cwd=tree,
-            text=True,
-            capture_output=True,
-            timeout=120,
-        )
-        for line in (result.stdout + "\n" + result.stderr).splitlines():
+        # Each part has its own process, database and folder. Two at once keep the wait short.
+        apps = [n for n in selected if n.endswith(("_app", "boundaries"))]
+        rest = [n for n in selected if n not in apps]
+
+        def run(names):
+            return subprocess.run(
+                [sys.executable, "-IB", runner, *names],
+                cwd=tree,
+                text=True,
+                capture_output=True,
+                timeout=240,
+            )
+
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(run, (rest, apps)))
+        for line in "\n".join(r.stdout + "\n" + r.stderr for r in results).splitlines():
             if "... skipped " in line:
                 print(line[:155])
             if line.startswith(
@@ -132,8 +141,9 @@ def main():
                 )
             ):
                 print(line[:170])
-        assert "network calls=0" in result.stdout and "Ran 0 tests" not in result.stderr
-        assert not result.returncode
+        for result in results:
+            assert "network calls=0" in result.stdout and "Ran 0 tests" not in result.stderr
+            assert not result.returncode
     assert not tree.exists()
 
 

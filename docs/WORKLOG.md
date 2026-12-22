@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-22 — 第二轮复审 7 项 P1 与体验问题补修（Claude）
+
+分三个阶段修复并推送到 `claude/laughing-pasteur-il1c9z`，每项先补失败用例，见[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)。网页补丁已重新生成，桌面换卷测试进 CI。待办：Mac 原生全屏红色按钮点验。没有合并、部署或动生产库，换卷和正式模考仍关闭。
+
 ## 2026-12-22 — 老师单人换卷并推送，阶段三与复验（Claude）
 
 S01–S11 用合成数据在网页和 Linux 真实 Electron 窗口通过，见[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE3_REPLACEMENT.md)和[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)。新增一张表，功能默认关闭。推送到 `claude/laughing-pasteur-il1c9z`，没有合并、部署或动生产库。

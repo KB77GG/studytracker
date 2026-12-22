@@ -1,6 +1,6 @@
 # Sage Path · 异地审阅入口
 
-> **最新成果**　审阅问题修复与单人换卷已完成，请从[复验报告](REVERIFICATION.md)开始。
+> **最新成果**　第二轮复审的 7 项 P1 和体验问题已补修，请从[复验报告](REVERIFICATION.md)开始。
 
 > **上一次交接**　Claude 请从 [CLAUDE_NEXT.md](CLAUDE_NEXT.md) 接手，查看[独立审阅结论](CODEX_REVIEW_RESULTS.md)和[教师单人换卷方案](EXAM_REPLACEMENT_PLAN.md)。下方拉取命令对应上一次交接，当前分支请按最新入口获取。
 
