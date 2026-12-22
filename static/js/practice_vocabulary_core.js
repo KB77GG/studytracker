@@ -259,6 +259,8 @@
           'group_done',
           'review_gate',
           'review_home',
+          'ready_to_settle',
+          'pending_write',
           'not_started',
           'save_failed',
           'settle_failed',

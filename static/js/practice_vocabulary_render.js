@@ -255,9 +255,15 @@
       case 'review_settling':
         return inter('正在提交结果…', '作答记录已保存，请稍候。');
       case 'save_failed':
+        if (model.data.desktop && model.readFailed)
+          return inter('进度读取失败', '请检查连接后重试读取。');
         if (model.data.review_only && !model.q)
           return inter('复习状态读取失败', '暂时无法确认待复习数量，请重试。');
         return inter('保存失败', '网络暂时不可用，输入已保留。请重试；重试不会重复记分。');
+      case 'ready_to_settle':
+        return inter('作答已保存', '完成结算后可以查看成绩。');
+      case 'pending_write':
+        return inter('上次保存中断', '继续后将核对已保存的进度，再重试未完成的操作。');
       case 'not_started':
         return inter('准备开始', '先熟悉本组材料，再凭记忆完成练习。学习进度会随作答保存。');
       default:
@@ -353,9 +359,11 @@
           : model.recall.index + 1 < model.recall.cards.length ? '下一个' : '完成本批复习',
         retry_intro: '开始再测',
         group_done: '开始下一组',
+        ready_to_settle: '完成结算',
+        pending_write: '核对并继续',
         not_started: '开始学习',
         review_gate: '开始复习',
-        save_failed: model.data.review_only && !model.q ? '重试读取' : '重试保存',
+        save_failed: model.readFailed || (model.data.review_only && !model.q) ? '重试读取' : '重试保存',
         settle_failed: '重试结算',
       };
       if (labels[model.state]) {

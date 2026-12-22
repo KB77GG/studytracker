@@ -92,7 +92,7 @@ test('temporary identity, lockfile and Forge payload', () => {
 
 test('channel marker replaces any renderer values only on approved requests', () => {
   const { version } = require('../package.json');
-  assert.match(version, /^0\.1\.0-d14\.0$/);
+  assert.match(version, /^0\.1\.0-d15\.0$/);
   const headers = { 'x-studytracker-client': 'untrusted', 'X-STUDYTRACKER-CLIENT': 'duplicate', Accept: 'text/html' };
   for (const [path, method, type] of [
     [entry, 'GET', 'mainFrame'], ['/login', 'POST', 'mainFrame'],
@@ -150,6 +150,33 @@ test('desktop listening allows one section page, its receipt and versioned media
           url.replace('ielts','jfdr'), url.replace('ielts','%69elts'), media+'x', media.slice(0,-1),
           page+'/submission?round_id=r&round_id=r', origin+'/static/listening/example.wav']) {
           assert(!allowRequest(origin, bad, method, type));
+        }
+      }
+    }
+  }
+});
+
+test('word workbench separates assigned tasks, daily review, and same-origin writes', () => {
+  const root = origin + entry + 'words/';
+  const task = root + 'tasks/15', daily = root + 'review';
+  for (const base of [task,daily]) {
+    const writes = ['sync','recover','review/claim','review/answers','review/corrections','review/settle',
+      ...(base === task ? ['familiarity','answers','corrections','settle'] : ['review/continue'])];
+    for (const suffix of ['', '/state', ...writes.map(action => '/' + action)]) {
+      const url = base + suffix;
+      assert.equal(pageAllowed(url, origin), !suffix);
+      for (const type of ['mainFrame','xhr','media','script','subFrame']) {
+        for (const method of ['GET','POST','HEAD','OPTIONS']) {
+          const expected = type === (suffix ? 'xhr' : 'mainFrame') &&
+            method === (!suffix || suffix === '/state' ? 'GET' : 'POST');
+          assert.equal(allowRequest(origin, url, method, type), expected);
+          for (const bad of [url+'?token=x',url+'#x',url+'/',url.replace('words','vocabulary'),
+            url.replace('/desktop/','/'), root+'tasks/01'+suffix, root+'tasks/0'+suffix,
+            root+'tasks/1.0'+suffix, root+'tasks/1000000000000000'+suffix,
+            task+'/review/continue',daily+'/answers',daily+'/settle',daily+'/summary',
+            origin+'/dictation/words/15/tts',origin+'/api/practice/vocabulary/review/state']) {
+            assert(!allowRequest(origin,bad,method,type));
+          }
         }
       }
     }

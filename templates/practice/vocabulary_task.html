@@ -24,7 +24,7 @@
     </div>
     <div class="pv-headright">
       {% if not boot_data.get('review_only') %}
-      <a class="pv-review-link" href="/practice/vocabulary/review?return_to={{ ('/practice/vocabulary/tasks/' ~ boot_data.task_id) | urlencode }}" data-vocabulary-review>今日错词复习</a>
+      <a class="pv-review-link" href="{% if boot_data.desktop %}{{ boot_data.review_url }}{% else %}/practice/vocabulary/review?return_to={{ ('/practice/vocabulary/tasks/' ~ boot_data.task_id) | urlencode }}{% endif %}" data-vocabulary-review>今日错词复习</a>
       {% endif %}
       <span class="pv-save" id="pv-save" role="status" aria-live="polite">同步中</span>
       <button class="pv-kbdbtn" type="button" id="pv-help" aria-controls="pv-help-dialog" aria-label="键盘操作">
@@ -46,12 +46,12 @@
   <div class="pv-sr" id="pv-announcement" aria-live="polite"></div>
   <dialog class="pv-card pv-pop" id="pv-help-dialog" aria-labelledby="pv-help-title">
     <h3 id="pv-help-title">键盘操作</h3>
-    <dl><dt>Enter</dt><dd>提交 / 继续。先松开，再进入下一步。</dd><dt>1–4、方向键</dt><dd>选择题选项；文本题正常输入。</dd><dt>← / →</dt><dd>熟悉材料时回看 / 下一词。</dd><dt>Alt + R</dt><dd>当前题允许时重播音频。</dd><dt>Tab</dt><dd>切换控件；“忘了”需选中按钮再操作。</dd><dt>Esc</dt><dd>关闭帮助。</dd></dl>
+    <dl><dt>Enter</dt><dd>提交 / 继续。先松开，再进入下一步。</dd><dt>1–4、方向键</dt><dd>选择题选项；文本题正常输入。</dd><dt>← / →</dt><dd>熟悉材料时回看 / 下一词。</dd>{% if not boot_data.desktop %}<dt>Alt + R</dt><dd>当前题允许时重播音频。</dd>{% endif %}<dt>Tab</dt><dd>切换控件；“忘了”需选中按钮再操作。</dd><dt>Esc</dt><dd>关闭帮助。</dd></dl>
     <button class="pv-btn pv-btn--secondary" type="button" data-help-close>知道了</button>
   </dialog>
-  <noscript>请启用 JavaScript 后继续背单词。<a href="/practice">返回练习中心</a></noscript>
+  <noscript>请启用 JavaScript 后继续背单词。{% if boot_data.desktop %}<a href="{{ boot_data.return_url }}">返回学习桌</a>{% else %}<a href="/practice">返回练习中心</a>{% endif %}</noscript>
   <script id="pv-boot" type="application/json">{{ boot_data | tojson }}</script>
-  <script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
+  {% if boot_data.desktop %}<script src="{{ url_for('static', filename='js/desktop_words.js') }}"></script>{% else %}<script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>{% endif %}
   {% for name in ['core', 'transport', 'timing', 'render_details', 'review', 'render', 'events', 'recovery', 'page'] %}{% if study_v2 and name == 'page' %}
   <script src="{{ url_for('static', filename='js/word_study_v2.js') }}" defer></script>
   {% endif %}

@@ -20,6 +20,20 @@ function parse(raw: string, origin: string): URL | undefined {
   } catch { /* malformed URLs are denied */ }
 }
 
+const words = entry + 'words/';
+const taskWords = words + 'tasks/[1-9][0-9]{0,14}';
+const dailyWords = words + 'review';
+const wordPage = new RegExp('^(?:' + taskWords + '|' + dailyWords + ')$');
+const wordAction = /^(sync|recover|review\/(?:claim|answers|corrections|settle))$/;
+function allowWords(path: string, method: string): boolean {
+  const match = path.match(/^(.*?\/words\/(?:tasks\/[0-9]+|review))\/(.+)$/);
+  if (!match?.[1] || !match[2] || !wordPage.test(match[1])) return false;
+  const action = match[2];
+  if (method === 'GET') return action === 'state';
+  return method === 'POST' && (wordAction.test(action) || (match[1] === dailyWords
+    ? action === 'review/continue' : /^(familiarity|answers|corrections|settle)$/.test(action)));
+}
+
 const passage = '/practice/desktop/reading/[1-9][0-9]{0,14}/ielts[1-9][0-9]?_test[1-4]_reading/[1-3]';
 const section = '/practice/desktop/listening/[1-9][0-9]{0,14}/ielts[1-9][0-9]?_test[1-4]/[1-4]';
 const audio = new RegExp('^' + section + '/audio/[a-f0-9]{64}$');
@@ -32,7 +46,7 @@ export function pageAllowed(raw: string, origin: string): boolean {
   const url = parse(raw, origin);
   if (!url) return false;
   return raw === origin + url.pathname &&
-    (url.pathname === entry || url.pathname === entry + 'logout' || url.pathname === '/login' || paper.test(url.pathname));
+    (url.pathname === entry || url.pathname === entry + 'logout' || url.pathname === '/login' || wordPage.test(url.pathname) || paper.test(url.pathname));
 }
 
 const api = new Set(['tasks', 'recent', 'mock-exams', 'history', 'identity'].map(name => '/api/practice/' + name));
@@ -47,6 +61,9 @@ export function allowRequest(origin: string, raw: string, method: string, type: 
   }
   if (type === 'subFrame' || raw !== origin + url.pathname + url.search + url.hash) return false;
   if (url.hash && (!url.pathname.endsWith('.svg') || !/^#[a-zA-Z0-9_-]+$/.test(url.hash))) return false;
+  if (url.pathname.startsWith(words)) {
+    return type === 'xhr' && !url.search && allowWords(url.pathname, method);
+  }
   if (submit.test(url.pathname)) return type === 'xhr' && method === 'POST' && !url.search;
   if (receipt.test(url.pathname)) return type === 'xhr' && method === 'GET' &&
     (!url.search || /^\?round_id=[a-zA-Z0-9_-]{1,96}$/.test(url.search));

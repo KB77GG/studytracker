@@ -4,11 +4,12 @@ import re
 
 from flask import Blueprint, g, make_response, redirect, render_template, request
 
-from api import desktop_listening, desktop_reading, study_desk
+from api import desktop_listening, desktop_reading, desktop_words, study_desk
 from services import practice_access, practice_channel, web_session
 
 HOME = "/practice/desktop/"
 desktop = Blueprint("practice_desktop", __name__, url_prefix=HOME)
+desktop_words.register(desktop)
 for kind, routes in (("reading", desktop_reading), ("listening", desktop_listening)):
     desktop.add_url_rule(routes.PATH, kind, routes.page)
     desktop.add_url_rule(routes.PATH + "/submission", kind + "_submission", routes.submission)
@@ -69,10 +70,18 @@ def dedicated_server():
         )
     ):
         return practice_access.deny("invalid_parameters", 400)
-    if endpoint in {"practice_desktop.reading_submit", "practice_desktop.listening_submit"}:
+    if endpoint in {
+        "practice_desktop.words_post",
+        "practice_desktop.reading_submit",
+        "practice_desktop.listening_submit",
+    }:
         if request.method != "POST":
             return "", 405
-    elif endpoint in {"practice_desktop.listening", "practice_desktop.listening_submission"}:
+    elif endpoint in {
+        "practice_desktop.words_get",
+        "practice_desktop.listening",
+        "practice_desktop.listening_submission",
+    }:
         if request.method != "GET":
             return "", 405
     elif request.method not in {"GET", "HEAD"}:
@@ -84,7 +93,9 @@ def dedicated_server():
             if error == "login_required":
                 return render_template("login.html", next_url=HOME, desktop_home=HOME)
             return render_template("practice/desktop_closed.html", reason=error), 403
-        if endpoint in {"practice_desktop.reading", "practice_desktop.listening"}:
+        if endpoint in {"practice_desktop.reading", "practice_desktop.listening"} or (
+            endpoint == "practice_desktop.words_get" and not request.view_args["op"]
+        ):
             return redirect(HOME)
         return practice_access.deny(error, 401 if error == "login_required" else 403)
     request.desktop_admitted = True

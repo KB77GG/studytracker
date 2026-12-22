@@ -1,6 +1,6 @@
 'use strict';
 // Render one snapshot of the existing desk. No additional requests or saved state.
-window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, track, html, icon, symbol, heading, part, readOnly = false}) {
+window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, track, html, icon, symbol, heading, part, readOnly = false, desktopWords = false}) {
   const {next, current, available, running, free} = selection;
   const draft = next?.draft;
   const library = readOnly ? '' : document.querySelector('[data-route="library"]').getAttribute('href');
@@ -18,6 +18,9 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   const action = running ? '继续模考' : !next ? '去题库' : continuing ? '继续' : '开始';
 
   function assignmentLink(t) {
+    if (readOnly && desktopWords && t?.desktop_words === true && !t.desktop_reading && !t.desktop_listening &&
+        t.category === '词汇' && Number.isSafeInteger(t.id) && t.id > 0 && t.id < 1e15 &&
+        (t.can_start || t.status === 'done')) return '/practice/desktop/words/tasks/' + t.id;
     if (readOnly && t?.desktop_listening && !t.desktop_reading) {
       const {material, scope} = t.desktop_listening;
       if (!Number.isSafeInteger(t.id) || t.id < 1 || !/^ielts[1-9][0-9]?_test[1-4]$/.test(material) ||
@@ -117,6 +120,7 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
     if (t.status !== 'done') {
       return (active || t.status === 'in_progress' ? '继续' : '开始') + subject(t);
     }
+    if (t.desktop_words) return '查看学习回执';
     const score = paper.correct + '/' + paper.total;
     if (t.desktop_listening) return '得分 ' + score + (paper.score_only ? ' · 查看回执' : ' · 听力复盘');
     return '答对 ' + score + ' · 精读复盘';
@@ -133,7 +137,8 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
     const name = t.title || heading(t) || t.category;
     const sub = join(t.source_label || subject(t), t.date, t.note);
     const assignment = assignmentLink(t);
-    const badge = assignment ? assignmentBadge(t, active) : status;
+    const badge = assignment ? assignmentBadge(t, active)
+      : readOnly && t.desktop_audio_required ? '需在其他端听音' : status;
     const tag = assignment || (link && !readOnly) ? 'a' : 'div';
     return `<${tag} class="practice-task task" data-task-id="${html(t.id)}" data-status="${html(t.status)}"
         ${assignment ? 'href="' + assignment + '"' : readOnly ? 'role="group"' : link ? 'href="' + link + '"' : 'aria-disabled="true" role="group"'}>
@@ -161,7 +166,8 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
         ${(readOnly ? shown : shown.slice(0, 6)).map(taskRow).join('') || `<div class="empty-state" id="tasksEmpty"><b>今天没有待办任务</b>
           ${nav(`<a class="sp-btn sm" href="${library}">打开题库</a>`)}</div>`}</section>
       <section aria-labelledby="reviewTitle">
-        <div class="section-h"><h2 id="reviewTitle">待复盘</h2>${nav(`<a href="#review">去复盘${icon('ArrowRight')}</a>`)}</div>
+        <div class="section-h"><h2 id="reviewTitle">待复盘</h2>${readOnly && desktopWords
+          ? '<a id="dailyWords" href="/practice/desktop/words/review">今日错词复习' + icon('ArrowRight') + '</a>' : ''}${nav(`<a href="#review">去复盘${icon('ArrowRight')}</a>`)}</div>
         ${pending.slice(0, 3).map(reviewRow).join('') || '<div class="empty-state"><b>暂无待复盘记录</b></div>'}</section>
       </div>${completed.length ? `<details id="practiceHistory"><summary>已完成任务</summary>
         <div id="practiceHistoryTasks">${completed.map(taskRow).join('')}</div></details>` : ''}`;

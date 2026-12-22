@@ -112,6 +112,7 @@
       }
     }
     async retry() {
+      if (this.boot.desktop && this.lastFailed?.readOnly) return this.start();
       const pending = this.storage.get('pending') || this.recoveryPending || this.lastFailed;
       if (!pending) {
         await this.sync();
@@ -133,6 +134,14 @@
         );
     }
     async recover(pending) {
+      if (this.boot.desktop && pending.kind === 'settle') {
+        const state = await this.request('state', {}, true);
+        if (!state) return;
+        if (state.stage === 'result') {
+          this.discardRecoveredPending(pending);
+          return this.apply(state);
+        }
+      }
       const review = pending.kind.startsWith('review/');
       if (pending.kind.endsWith('corrections')) {
         this.recoveryPending = pending;
@@ -233,6 +242,7 @@
       )
         return;
       this.saveDraft();
+      if (this.boot.desktop) return this.start();
       this.stale = true;
       if (this.model.data.stage === 'review') await this.claimReview();
       else await this.sync();

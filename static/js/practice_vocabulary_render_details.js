@@ -210,7 +210,7 @@
     );
     if (!data.review_only && data.task_id) {
       const next = el('a', 'pv-review-link', '查看今日错词复习');
-      next.href = '/practice/vocabulary/review?return_to=' + encodeURIComponent('/practice/vocabulary/tasks/' + data.task_id);
+      next.href = data.desktop ? data.review_url : '/practice/vocabulary/review?return_to=' + encodeURIComponent('/practice/vocabulary/tasks/' + data.task_id);
       next.setAttribute('data-vocabulary-review', '');
       card.append(el('p', 'note', '今天新答错的词明天进入复习；之前到期的错词现在可以复习。'), next);
     }

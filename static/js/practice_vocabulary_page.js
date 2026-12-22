@@ -61,6 +61,7 @@
         this.apply(state);
         return;
       }
+      if (this.boot.desktop) return root.DesktopWords.restore(this, state, pending);
       if (this.boot.review_only && pending && ['sync', 'review/claim', 'review/continue'].includes(pending.kind)) {
         this.storage.remove('pending');
         this.apply(state);
@@ -128,6 +129,7 @@
     }
     handleError(error) {
       if (error.code === 'request_busy' || error.code === 'stale_response') return;
+      if (this.boot.desktop && root.DesktopWords.blocked(this, error)) return;
       if (C.BLOCKED.has(error.code) || error.status === 401) {
         this.model.error = error.code;
         this.model.message = '';
@@ -135,6 +137,10 @@
         this.storage.remove('feedback');
         this.storage.remove('correction-draft');
         this.show('blocked');
+        return;
+      }
+      if (this.boot.desktop && this.lastFailed?.readOnly && error.status === 409) {
+        this.show('save_failed');
         return;
       }
       if (this.boot.review_only && ['task_expired', 'review_other_mode_active', 'review_policy_changed', 'review_claim_changed'].includes(error.code)) {
@@ -225,6 +231,8 @@
       if (this.stale && oldPosition !== C.position(f, review))
         this.view.toast('进度已在其他窗口或设备更新，已同步到最新位置');
       this.stale = false;
+      if (this.boot.desktop && deferAutomatic && ['settling', 'review_settling'].includes(state))
+        state = 'ready_to_settle';
       this.restoreCorrectionDraft(state);
       this.show(state);
       if (!deferAutomatic && state === 'settling') this.settle(false);
@@ -235,8 +243,9 @@
       this.events.transition();
       this.player.stop();
       this.model.state = state;
+      this.model.readFailed = this.boot.desktop && this.lastFailed?.readOnly;
       const familiar = ((this.model.data.flow || {}).familiarity || [])[this.model.familiarIndex];
-      this.model.audioUrl = C.audioUrl(this.model.q, state, this.model.feedback, familiar);
+      this.model.audioUrl = this.boot.desktop ? '' : C.audioUrl(this.model.q, state, this.model.feedback, familiar);
       this.view.show(this.model);
       if (state.endsWith('question') && (this.model.draft || this.model.selected >= 0)) {
         this.view.status('待提交', '');
@@ -253,7 +262,7 @@
       if (reviewAction !== undefined && reviewAction !== false) return reviewAction;
       if (action === 'back') {
         this.saveDraft();
-        if (this.boot.review_only) location.assign(this.boot.return_url || '/practice#practiceAssignedTasks');
+        if (this.boot.review_only || this.boot.desktop) location.assign(this.boot.return_url || '/practice#practiceAssignedTasks');
         else if (this.shell) this.shell.leave('back');
         else location.assign('/practice#practiceAssignedTasks');
         return;
@@ -280,6 +289,8 @@
       }
       if (action !== 'primary') return;
       const state = this.model.state;
+      if (this.boot.desktop && state === 'ready_to_settle') return this.settle(this.model.data.stage === 'review');
+      if (this.boot.desktop && state === 'pending_write') return this.recover(this.storage.get('pending'));
       if (state === 'review_recall') {
         const recall = this.model.recall;
         if (recall.revealed) recall.index++;

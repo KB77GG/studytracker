@@ -132,7 +132,7 @@
   }
   function selection() {
     const available=tasks.filter(t=>t.can_start && t.status!=='done' && (desktop || t.url));
-    const supported=t=>t.desktop_reading || t.desktop_listening;
+    const supported=t=>t.desktop_reading || t.desktop_listening || t.desktop_words;
     const current=available.filter(t=>t.draft && (!desktop || (supported(t) && t.draft.count > 0))).sort((a,b)=>b.draft.updated-a.draft.updated)[0];
     const running=mocks.find(r=>r.status==='in_progress' && (desktop || r.continue_url));
     const free=!desktop && (appView || (!running && !available.length)) ? freeDrafts().sort((a,b)=>b.updated-a.updated) : [];
@@ -171,7 +171,7 @@
     document.querySelectorAll('[data-route]').forEach(a=>a.classList.toggle('on',a.dataset.route===name || (a.dataset.route==='home' && ['tasks','practiceAssignedTasks'].includes(name))));
     if (subject) return catalog();
     const selected = appView && selection();
-    const view = appView && appView({tasks,recent,history,today,selection:selected,track,html,icon,symbol,heading,part,readOnly:desktop});
+    const view = appView && appView({tasks,recent,history,today,selection:selected,track,html,icon,symbol,heading,part,readOnly:desktop,desktopWords:desktop && document.body.hasAttribute("data-desktop-words")});
     if (desktop) {
       root.innerHTML = view.home();
       return;

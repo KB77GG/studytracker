@@ -117,7 +117,9 @@
                 'X-CSRF-Token': this.boot.csrf_token,
                 'X-Practice-Identity': this.boot.identity_key,
               },
-          body: readOnly ? undefined : JSON.stringify(payload || {}),
+          body: readOnly ? undefined : JSON.stringify(
+            this.boot.desktop ? root.DesktopWords.body(kind, payload) : (payload || {}),
+          ),
         });
         let data;
         try {

@@ -67,7 +67,7 @@
 <script defer src="/static/js/desk.js{% if desk_v2 %}?v=pwa2g{% elif install_offer %}?v=w5-2{% endif %}"></script></head>
 {% macro icon(name) -%}<svg aria-hidden="true" class="sp-icon"><use href="/static/vendor/lucide/desk.svg#{{ name }}"/></svg>{%- endmacro %}
 {% set home = desktop_home or ('/practice/app/' if app_window else '/practice') %}
-<body class="sp-desk"{% if desktop_home %} data-desktop-home="{{ desktop_home }}"{% endif %}{% if app_window %} data-app-window{% endif %}{% if desk_v2 %} data-desk-v2{% endif %}{% if library_v2 %} data-library-v2{% endif %}{% if listening_count_v2 %} data-listening-count-v2{% endif %}{% if review_v2 %} data-review-v2{% endif %}{% if words_v2 %} data-words-v2{% if config.get('PRACTICE_VOCABULARY_WEB_ENABLED') %} data-words-tasks{% endif %}{% endif %}{% if word_history_v2 %} data-word-history-v2{% endif %} data-subject="{{ subject }}" data-today="{{ today }}">
+<body class="sp-desk"{% if desktop_home %} data-desktop-home="{{ desktop_home }}"{% if config.get("PRACTICE_VOCABULARY_WEB_ENABLED") is sameas true %} data-desktop-words{% endif %}{% endif %}{% if app_window %} data-app-window{% endif %}{% if desk_v2 %} data-desk-v2{% endif %}{% if library_v2 %} data-library-v2{% endif %}{% if listening_count_v2 %} data-listening-count-v2{% endif %}{% if review_v2 %} data-review-v2{% endif %}{% if words_v2 %} data-words-v2{% if config.get('PRACTICE_VOCABULARY_WEB_ENABLED') %} data-words-tasks{% endif %}{% endif %}{% if word_history_v2 %} data-word-history-v2{% endif %} data-subject="{{ subject }}" data-today="{{ today }}">
 {% if desk_v2 -%}
 {% include 'practice/_desk_v2_rail.html' %}
 {% else -%}

@@ -20,6 +20,10 @@
     <h1>成绩已保留 · 原版材料不可用</h1>
     <p>得分 {{ attempt.correct_count }} / {{ attempt.total_count }} · 回执 #{{ attempt.id }}</p>
     <a href="/practice/desktop/">返回学习桌</a>
+    {% elif reason == 'words_unavailable' %}
+    <h1>当前无法进入词汇练习</h1>
+    <p>{{ '这份任务需要听音，请在支持发音的设备上完成。' if audio_required else '请返回学习桌刷新任务，核对开放时间和完成状态。' }}</p>
+    <a href="/practice/desktop/">返回学习桌</a>
     {% elif reason in ('reading_unavailable', 'listening_unavailable') %}
     <h1>当前无法打开{{ '这篇阅读' if reason == 'reading_unavailable' else '这节听力' }}</h1>
     <p>请返回学习桌刷新任务，核对开放时间和完成状态。</p>

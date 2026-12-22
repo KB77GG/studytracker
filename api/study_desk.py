@@ -35,9 +35,11 @@ def task_summary(payload, task):
         "availability_label", "can_start", "display_status", "note",
     )
     from api import desktop_listening, desktop_reading
+    from services import desktop_words
 
     summary = desktop_listening.summary if task.listening_exercise_id else desktop_reading.summary
-
+    if payload.get("category") == "词汇":
+        summary = desktop_words.summary
     return {key: payload[key] for key in fields if key in payload} | summary(task)
 
 

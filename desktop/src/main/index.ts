@@ -11,7 +11,7 @@ function approval() {
   const home = process.env.HOME ?? '';
   const profile = app.commandLine.getSwitchValue('user-data-dir');
   if (app.isPackaged || process.platform !== 'darwin' ||
-      !/^\/private\/tmp\/spd14\.[a-zA-Z0-9]+\/home$/.test(home) ||
+      !/^\/private\/tmp\/spd15\.[a-zA-Z0-9]+\/home$/.test(home) ||
       profile !== join(home, 'profile') || realpathSync(profile) !== profile) throw new Error();
   const ticket = join(dirname(home), 'approved-origin');
   for (const path of [dirname(home), home, profile, ticket]) {
