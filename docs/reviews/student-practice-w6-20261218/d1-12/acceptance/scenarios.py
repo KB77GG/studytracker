@@ -65,6 +65,24 @@ def replaced_seed(con, case, root):
     return dict(extra, shared=exam["id"], spare=SPARE, old=old)
 
 
+def lost_seed(con, case, root):
+    extra = replaced_seed(con, case, root)
+    paper = json.loads(
+        (case.tree / f"static/listening_tests/{SPARE['listening']}.json").read_text()
+    )
+    return dict(
+        extra, recording=str(case.tree / "static/listening" / paper["sections"][0]["audio"])
+    )
+
+
+def lost_check(con, extra):
+    rows = con.execute(
+        "SELECT status,listening_started_at IS NOT NULL FROM mock_exam_session ORDER BY id"
+    ).fetchall()
+    print("SITTINGS", json.dumps([tuple(r) for r in rows]))
+    assert [tuple(r) for r in rows] == [("replaced", 0), ("in_progress", 1)]
+
+
 def replaced_check(con, extra):
     rows = con.execute(
         "SELECT id,exam_id,status,current_section,listening_started_at IS NOT NULL started,"
@@ -91,6 +109,12 @@ PLANS = {
         seed=replaced_seed,
         check=replaced_check,
         track=20,
+        flags=["MOCK_EXAM_REPLACEMENT_ENABLED=1"],
+    ),
+    "lost": dict(
+        mode="exam",
+        seed=lost_seed,
+        check=lost_check,
         flags=["MOCK_EXAM_REPLACEMENT_ENABLED=1"],
     ),
     "clock": dict(mode="exam", seed=exam_seed, check=clock_check),

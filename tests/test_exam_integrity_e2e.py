@@ -48,6 +48,71 @@ W4_2_STAFF_RECORD = {
 # D1.12 paper record: wording only, no request, timer or monitoring line. A section handed in
 # without a proven paper has no score yet, and a failed audio check after the start must not
 # say that the exam has not begun.
+# The check of the recordings before listening: as reviewed now, and as approved before.
+RECORDING_MAY_COME_BACK = r"""let simulationAudioCheck = 0;
+let simulationAudioRetry = 0;
+
+function simulationAudioLater() {
+  clearTimeout(simulationAudioRetry);
+  simulationAudioRetry = setTimeout(() => initializeSimulationAudio(true), 10000);
+}
+
+/* A recording which is missing may come back. The page then goes on by itself, up to the button. */
+async function initializeSimulationAudio(quiet) {
+  if (!examContext) return;
+  const gate = document.getElementById('simulationAudioGate');
+  const gateState = document.getElementById('simulationAudioGateState');
+  const startButton = document.getElementById('simulationAudioStart');
+  const check = ++simulationAudioCheck;
+  clearTimeout(simulationAudioRetry);
+  if (quiet !== true) {
+    gate.hidden = false;
+    gateState.textContent = `正在检查 ${simulationResourceRows().length} 个 Part 的音频资源…`;
+    startButton.disabled = true;
+    startButton.textContent = '请稍候';
+  }
+  try {
+    const resources = await SimulationAudio.preflightResources(simulationResourceRows());
+    if (check !== simulationAudioCheck) return;
+    simulationAudioResources = resources;
+    const seconds = simulationAudioResources.reduce((sum, row) => sum + row.duration, 0);
+    gateState.textContent = `音频已准备：${simulationAudioResources.length} 个 Part，共 ${formatClock(seconds)}。`;
+    startButton.disabled = false;
+    startButton.textContent = examContext.started_at ? '恢复 Listening' : '开始 Listening';
+    startButton.onclick = beginSimulationPlayback;
+  } catch (error) {
+    if (check !== simulationAudioCheck) return;
+    console.warn('Listening recording is not available', error);
+    gateState.textContent = `录音暂时不能播放，正在自动重试。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上告诉老师。' : '还没有开始计时，请告诉老师。'}`;
+    startButton.disabled = false;
+    startButton.textContent = '重新检查';
+    startButton.onclick = initializeSimulationAudio;
+    simulationAudioLater();
+  }
+}"""
+RECORDING_CHECKED_ONCE = r"""async function initializeSimulationAudio() {
+  if (!examContext) return;
+  const gate = document.getElementById('simulationAudioGate');
+  const gateState = document.getElementById('simulationAudioGateState');
+  const startButton = document.getElementById('simulationAudioStart');
+  gate.hidden = false;
+  gateState.textContent = `正在检查 ${simulationResourceRows().length} 个 Part 的音频资源…`;
+  startButton.disabled = true;
+  startButton.textContent = '请稍候';
+  try {
+    simulationAudioResources = await SimulationAudio.preflightResources(simulationResourceRows());
+    const seconds = simulationAudioResources.reduce((sum, row) => sum + row.duration, 0);
+    gateState.textContent = `音频已准备：${simulationAudioResources.length} 个 Part，共 ${formatClock(seconds)}。`;
+    startButton.disabled = false;
+    startButton.textContent = examContext.started_at ? '恢复 Listening' : '开始 Listening';
+    startButton.onclick = beginSimulationPlayback;
+  } catch (error) {
+    gateState.textContent = `音频检查失败：${error.message || error}。正式模拟尚未开始。`;
+    startButton.disabled = false;
+    startButton.textContent = '重新检查';
+    startButton.onclick = initializeSimulationAudio;
+  }
+}"""
 D1_12_PAPER_RECORD = {
     "exam/process.html": [
         (
@@ -56,11 +121,8 @@ D1_12_PAPER_RECORD = {
         )
     ],
     "listening/test_practice.html": [
-        (
-            "。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上联系老师。'"
-            " : '正式模拟尚未开始。'}`;",
-            "。正式模拟尚未开始。`;",
-        )
+        (RECORDING_MAY_COME_BACK, RECORDING_CHECKED_ONCE),
+        ("    simulationAudioLater();\n  }\n}\n", "  }\n}\n"),
     ],
 }
 

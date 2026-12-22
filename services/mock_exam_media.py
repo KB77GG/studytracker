@@ -99,6 +99,17 @@ def lost_image(section, paper):
     return None
 
 
+def lost_sound(paper):
+    """The number of the first part whose recording is gone from here, or None."""
+    for number, section in enumerate(paper.get("sections") or [], 1):
+        value = section.get("audio")
+        url = _url("audio", value) if isinstance(value, str) else None
+        path = url and _path(url)
+        if path and not (path.is_file() and path.stat().st_size):
+            return number
+    return None
+
+
 def _probe(path, entries, timeout):
     """What ffprobe tells about the sound of a local file. Demuxer and protocol are restricted."""
     fmt = {".mp3": "mp3", ".ogg": "ogg", ".m4a": "mov"}[path.suffix.lower()]
@@ -139,18 +150,24 @@ def playable(path, size, modified):
     starts together waits for one decoder instead of running one each.
     """
     with _DECODER:
-        return _decoded(path, size, modified)
+        seconds, whole = _decoded(path, size, modified)
+    if not whole:
+        raise ValueError("less sound than announced")
+    return seconds
 
 
 @lru_cache(maxsize=128)
 def _decoded(path, size, modified):
+    """(announced length, whether all of it is there). Open pages ask again until it is."""
     seconds = duration(path, size, modified)
-    if path.suffix.lower() != ".wav":  # plain samples, counted above
+    if path.suffix.lower() == ".wav":  # plain samples, counted above
+        return seconds, True
+    try:
         info = _probe(path, "stream=sample_rate:frame=nb_samples", 30)
-        samples = sum(frame.get("nb_samples", 0) for frame in info["frames"])
-        if samples / int(info["streams"][0]["sample_rate"]) < seconds - LOST:
-            raise ValueError("less sound than announced")
-    return seconds
+    except subprocess.CalledProcessError:
+        return seconds, False
+    samples = sum(frame.get("nb_samples", 0) for frame in info["frames"])
+    return seconds, samples / int(info["streams"][0]["sample_rate"]) >= seconds - LOST
 
 
 def _plays(section):

@@ -41,7 +41,8 @@ def serve(port):
         audio.writeframes(b"\x00\x01" * 8000 * 120)
     # A new paper needs its recording as a file, not only an address which answers.
     (Path.cwd() / "static/listening").mkdir(exist_ok=True)  # of the export
-    (Path.cwd() / "static/listening/web-acceptance.wav").write_bytes(sound.getvalue())
+    recording = Path.cwd() / "static/listening/web-acceptance.wav"
+    recording.write_bytes(sound.getvalue())
     for kind in ("listening", "reading"):
         paper = exam_payload(kind)
         paper.update(id="other-" + kind, title="Spare " + kind)
@@ -101,6 +102,12 @@ def serve(port):
             rows=[{name: str(getattr(row, name)) for name in columns} for row in rows],
             links=[[link.old_session_id, link.new_session_id, link.sent_count] for link in links],
         )
+
+    @app.get("/__t/recording/<state>")
+    def lab_recording(state):
+        away = recording.with_suffix(".away")
+        recording.rename(away) if state == "gone" else away.rename(recording)
+        return jsonify(ok=True)
 
     @app.get("/__t/queries")
     def lab_queries():

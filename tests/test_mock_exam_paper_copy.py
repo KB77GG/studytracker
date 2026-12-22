@@ -296,6 +296,30 @@ class UnreadablePaperTest(WebPaperTest):
                 self.assertIn("quiet room", self.page(section))
                 self.assertIsNotNone(self.clock(section)[0])
 
+    def test_listening_waits_for_its_recording(self):
+        """The page looked at the recordings before. They may be gone when it starts."""
+        self.s.app.static_folder = str(self.s.root / "static")
+        sound = self.s.root / "static/listening/part-1.mp3"
+        sound.parent.mkdir(parents=True)
+        path = self.s.paper("listening")
+        paper = json.loads(path.read_text())
+        paper["sections"][0]["audio"] = sound.name
+        path.write_text(json.dumps(paper))
+        sound.write_bytes(b"sound")
+        url = self.s.listening_context()["start_url"]
+        for damage in (sound.unlink, lambda: sound.write_bytes(b"")):
+            damage()
+            reply = self.start(url, 503)
+            self.assertEqual(reply["code"], "recording_missing")
+            self.assertIn("还没有开始计时", reply["error"])
+            self.assertEqual(self.clock(), (None, None))
+            with self.s.app.app_context():
+                self.assertEqual(papers.versions(self.row()), {})
+            sound.write_bytes(b"sound")
+        self.start(url)  # the page which waited goes on
+        sound.unlink()
+        self.start(url)  # a running section never stops for it
+
     def test_copy_is_whole_again_once_the_section_starts(self):
         self.before("reading")
         self.damage_copy("reading")

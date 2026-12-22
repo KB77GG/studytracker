@@ -38,6 +38,7 @@
   let edits=0, saved=0, answers={}, mounted=false, saving, playlist, flushing=false, recovery=false;
   let offline=false, frozen=false, failed=false, writing=false;
   let epoch=0, verifying=false, wakeTimer;
+  let lacking=0;  // before the start: when to look again for a paper or recording which is gone
   const now = ()=>server+performance.now()-anchor;
   const due = ()=>active && now()>=end;
   function checkpoint() {
@@ -89,10 +90,12 @@
     $('blocked').hidden=false;
     $('blocked').classList.toggle('locked',reason==='locked');
     if (frozen) return stoppedAtDeadline();
+    lacking=reason==='material_unavailable' && !active ? performance.now()+8000 : 0;
     $('reason').textContent=messages[reason] || '无法确认考试状态';
     $('help').textContent=(reason==='locked' ? state.locked_reason+'。请联系监考人员解锁。' :
       reason==='device_conflict' ? '请使用原设备，或联系监考人员重置设备登记。' :
-      reason==='login_required' ? '请在原设备重新打开应用，用原账号登录后继续。' : '请稍后重试或联系监考人员。')+
+      reason==='login_required' ? '请在原设备重新打开应用，用原账号登录后继续。' :
+      lacking ? '还没有开始计时。请告诉监考人员，试卷和录音恢复后这里会自动继续。' : '请稍后重试或联系监考人员。')+
       (active?'考试仍在计时，到时按服务器已保存的答案收卷。':'');
     if (reason==='locked') {
       warn('');
@@ -344,7 +347,7 @@
     } catch { notice('试听失败，请检查耳机后重试'); }
     $('sound').disabled=false;
   };
-  $('prepare').onclick=async ()=>{
+  async function prepare() {
     busy=true; guardStart();
     const ok=await post('prepare',{pledge:$('pledge').checked,sound:listening && $('heard').checked});
     busy=false;
@@ -354,9 +357,16 @@
       $('prepare').hidden=true;
       $('start').hidden=false;
       $('start').textContent=listening?'开始听力并计时':'开始阅读并计时';
+      if (lacking) {
+        lacking=0;
+        $('blocked').hidden=true;
+        $('intro').hidden=false;
+        notice('试卷和录音已恢复，可以开始了。');
+      }
     }
     guardStart();
-  };
+  }
+  $('prepare').onclick=prepare;
   $('start').onclick=async ()=>{
     busy=true; guardStart();
     const ok=await post('start',{proof});
@@ -520,7 +530,13 @@
       wakeTimer=setTimeout(()=>void resume(),80);
     }
   }
-  $('retry').onclick=()=>active ? resume() : location.reload();
+  $('retry').onclick=async ()=>{
+    if (active) return resume();
+    if (!lacking) return location.reload();
+    if (busy) return;
+    await prepare();
+    if (lacking && !offline) notice('还没有恢复，稍后会自动再试。');
+  };
   checkpoint();
   report(state);
   if (failed) stop('integrity_unavailable');
@@ -538,6 +554,10 @@
     finally { polling=false; }
   }
   setInterval(async ()=>{
+    if (!active && !done && lacking && lacking<performance.now() && !busy && !document.hidden) {
+      lacking=performance.now()+8000;
+      return await prepare();
+    }
     if (!active && !done && config.watch) return await waiting();
     if (!active || done) return;
     checkGap();

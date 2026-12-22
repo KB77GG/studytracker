@@ -94,6 +94,11 @@ def delivery(link):
     }
 
 
+def _delivery(link):
+    """``delivery`` for the one sitting on the panel, with what keeps it from starting."""
+    return delivery(link) | {"trouble": replacement.trouble(link, library)} if link else None
+
+
 def describe(rows, sessions):
     """Add to each summary of a list what replaced the sitting and what it replaces."""
     links = arrangement.links(sessions)
@@ -166,7 +171,7 @@ def panel(exam_id, session_id):
     row = _sitting(exam_id, session_id)
     link = arrangement.after(row)
     code = None if link else replacement.obstacle(row)
-    context = {"row": row, "exam": row.exam, "link": delivery(link) if link else None}
+    context = {"row": row, "exam": row.exam, "link": _delivery(link)}
     context["refusal"] = replacement.explain(row, code) if code else None
     if link or code or not arrangement.enabled():
         return render_template("admin/_mock_exam_replace.html", **context, choices=None)
@@ -252,7 +257,7 @@ def replace(exam_id, session_id):
             template=template,
         )
         link = replacement.replace(row, order, library)
-    return jsonify(ok=True, replacement=delivery(link))
+    return jsonify(ok=True, replacement=_delivery(link))
 
 
 @mock_exam_replacement_bp.get(_ADMIN + "/replacement")
@@ -260,7 +265,7 @@ def replace(exam_id, session_id):
 def status(exam_id, session_id):
     """Also the answer to "did my request arrive?" after a timeout."""
     link = arrangement.after(_sitting(exam_id, session_id))
-    return jsonify(ok=True, replacement=delivery(link) if link else None)
+    return jsonify(ok=True, replacement=_delivery(link))
 
 
 @mock_exam_replacement_bp.post(_ADMIN + "/replacement/resend")
@@ -270,7 +275,7 @@ def resend(exam_id, session_id):
     _admin_json()
     if not arrangement.resend(row):
         return jsonify(ok=False, error="学生已经收到，或安排刚刚有变化。请刷新后查看。"), 409
-    return jsonify(ok=True, replacement=delivery(arrangement.after(row)))
+    return jsonify(ok=True, replacement=_delivery(arrangement.after(row)))
 
 
 # ---- Student ----

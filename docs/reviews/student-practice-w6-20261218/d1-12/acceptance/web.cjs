@@ -148,8 +148,35 @@ async function main() {
   const online = Date.now();
   await c.context().setOffline(false);
   report.reconnect = await notice(c, online);
-  await arrive(c, urlC);
+  const newC = await arrive(c, urlC);
   await delivery(teacher, '学生已收到');
+
+  // The new recording gets lost before the start. No clock runs, and the page goes on by itself.
+  const gate = pattern => c.waitForFunction(p => new RegExp(p).test(document.querySelector('#simulationAudioGateState').textContent), pattern, {timeout: 14000});
+  const row = async () => (await get('/__t/state')).rows.find(r => newC.endsWith(r.access_token));
+  await get('/__t/recording/gone');
+  await teacher.waitForSelector('[data-replace-status] .replace-alert');
+  assert.match(await teacher.innerText('[data-replace-status] .replace-alert'), /新卷现在不能开考：听力第 1 部分的录音缺失.*学生还没有开始计时/);
+  await shot(teacher, 'teacher-recording-lost');
+  await c.goto(newC + '/listening');
+  await gate('录音暂时不能播放，正在自动重试。还没有开始计时，请告诉老师。');
+  await shot(c, 'student-recording-lost');
+  assert.equal((await row()).listening_started_at, 'None');
+  await get('/__t/recording/back');
+  const back = Date.now();
+  await gate('音频已准备');
+  report.recording = Date.now() - back;
+  await teacher.waitForSelector('[data-replace-status] .replace-alert', {state: 'detached'});
+  // Lost once more, after the page has looked at it: the server does not start the clock.
+  await get('/__t/recording/gone');
+  await c.click('#simulationAudioStart');
+  await gate('无法开始：听力录音暂时不能播放，还没有开始计时');
+  assert.equal((await row()).listening_started_at, 'None');
+  await get('/__t/recording/back');
+  await gate('音频已准备');
+  await c.click('#simulationAudioStart');
+  await c.waitForFunction(() => document.querySelector('#simulationAudioGate').hidden);
+  assert.notEqual((await row()).listening_started_at, 'None');
 
   // The study desk of an account, and the proctoring page of the teacher on a phone.
   await d.goto(base + '/exam/1');

@@ -206,6 +206,48 @@ exports.replaced = async t => {
   assert.deepEqual(out.failures, []);
   return out;
 };
+// The new recording is lost before the start: no clock, and the page goes on once it is back.
+exports.lost = async t => {
+  const fs = require('node:fs'), {assert, extra} = t, out = {}, staff = teacher(t), away = extra.recording + '.away';
+  const lost = () => t.until(() => t.run("!document.querySelector('#blocked').hidden&&document.querySelector('#intro').hidden"), 'blocked');
+  const back = () => t.until(() => t.run("document.querySelector('#blocked').hidden&&!document.querySelector('#start').hidden&&!document.querySelector('#start').disabled"), 'recovered', 14000);
+  await staff.login();
+  await t.click('#examSchedule a');
+  await t.see('#pledge');
+  const link = await staff.replace(extra.shared, extra.exam, extra.spare);
+  await t.until(() => t.run(onExam(link.session_id)), 'new preparation page', 15000);
+  await t.click('#sound');
+  await t.until(() => t.run("!document.querySelector('#heard').disabled"), 'sound');
+  await t.click('#heard'); await t.click('#pledge');
+  fs.renameSync(extra.recording, away);
+  await t.click('#prepare');
+  await lost();
+  assert.match(await t.text('#blocked'), /试卷或录音暂不可用.*还没有开始计时。请告诉监考人员，试卷和录音恢复后这里会自动继续。/s);
+  assert.match((await staff.status(extra.shared, extra.exam)).trouble, /录音缺失或不能完整播放.*学生还没有开始计时/);
+  await t.shot('lost-waiting');
+  await t.click('#retry');
+  await t.until(async () => /还没有恢复，稍后会自动再试/.test(await t.text('#notice')), 'answer to a try by hand');
+  fs.renameSync(away, extra.recording);
+  const from = Date.now();
+  await back();
+  out.recovered = Date.now() - from;
+  assert.match(await t.text('#notice'), /试卷和录音已恢复，可以开始了。/);
+  await t.shot('lost-recovered');
+  assert.equal((await staff.status(extra.shared, extra.exam)).trouble, null);
+  // Once more, between the check and the start.
+  fs.renameSync(extra.recording, away);
+  await t.click('#start');
+  await lost();
+  assert.equal(await t.text('#clock'), '');
+  fs.renameSync(away, extra.recording);
+  await back();
+  await t.click('#start');
+  await t.see('#desk', 20000);
+  await t.until(() => t.run("!document.querySelector('#audio').paused"), 'playing');
+  out.failures = t.failures.filter(([, path, code]) => path.includes('/exams/') && code !== 409);
+  assert.deepEqual(out.failures, []);
+  return out;
+};
 exports.hide = t => absence(t, async () => { t.win.hide(); await t.sleep(12000); t.win.show(); await t.focus(); });
 
 const HOME = "location.pathname==='/practice/desktop/'&&document.querySelector('#content')?.getAttribute('aria-busy')==='false'";

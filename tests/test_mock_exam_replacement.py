@@ -764,6 +764,35 @@ class StudentTest(ReplacementTest):
         self.assertEqual(self.s.client.post(start, json={}).status_code, 200)
         self.assertEqual(self.status()["text"], "已开始")
 
+    def test_teacher_sees_that_the_new_paper_cannot_start(self):
+        """The recording was there when the paper was replaced, and is lost before the start."""
+        self.assertIsNone(self.replace()["trouble"])
+        self.assertIsNone(self.status()["trouble"])
+        whole = self.recording.read_bytes()
+        for damage in (self.recording.unlink, lambda: self.recording.write_bytes(whole[:99])):
+            damage()
+            trouble = self.status()["trouble"]
+            self.assertIn("听力第 1 部分的录音缺失或不能完整播放", trouble)
+            self.assertIn("还没有开始计时", trouble)
+            self.assertIn(json.dumps(trouble), self.panel())
+            self.recording.write_bytes(whole)
+        self.assertIsNone(self.status()["trouble"])
+        path = self.s.paper("listening").with_name("other-listening.json")
+        text = path.read_text()
+        path.unlink()
+        self.assertIn("还没有开始计时", self.status()["trouble"])
+        path.write_text(text)
+        process = self.follow()[0]
+        page = self.s.client.get(process + "/listening").get_data(as_text=True)
+        start = json.loads(re.search(r"const examContext = (.+);", page)[1])["start_url"]
+        self.recording.unlink()
+        reply = self.s.client.post(start, json={})
+        self.assertEqual((reply.status_code, reply.json["code"]), (503, "recording_missing"))
+        self.recording.write_bytes(whole)
+        self.assertEqual(self.s.client.post(start, json={}).status_code, 200)
+        self.recording.unlink()
+        self.assertIsNone(self.status()["trouble"])  # it runs, and the proctoring page takes over
+
     def test_knowing_the_old_address_or_the_class_passcode_is_not_enough(self):
         self.begin("listening")
         link = self.replace()

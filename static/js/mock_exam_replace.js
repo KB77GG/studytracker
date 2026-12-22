@@ -101,6 +101,7 @@
         if (link.received_at) times.push('收到 ' + link.received_at);
         if (link.started_at) times.push('开始 ' + link.started_at);
         status.replaceChildren(element('p', link.text, { class: 'replace-state' }), element('p', times.join(' · ')));
+        if (link.trouble) status.append(element('p', link.trouble, { class: 'replace-alert', role: 'alert' }));
         if (link.state === 'waiting') {
           status.append(element('p', '学生打开的考试页或学习桌会自动进入新卷准备页。已离线的学生重新打开后先看到新安排。'));
           const again = element('button', '重发通知', { type: 'button', class: 'btn btn-outline' });

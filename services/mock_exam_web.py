@@ -14,6 +14,7 @@ from flask import current_app
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import MockExamSession, db
+from services import mock_exam_media as media
 from services import mock_exam_paper_check as check
 from services import mock_exam_paper_copy as papers
 from services import mock_exam_review_workflow as workflow
@@ -26,6 +27,10 @@ REFUSALS = {
     "paper_unavailable": (404, "本场试卷目前不完整，还没有开始计时。请联系老师。"),
     "paper_changed": (409, "试卷刚刚更新，还没有开始计时。请刷新页面，看到新试卷后再开始。"),
     "page_outdated": (409, "本场已经在别处开始，这个页面的试卷已过期。请刷新页面继续作答。"),
+    "recording_missing": (
+        503,
+        "听力录音暂时不能播放，还没有开始计时。请告诉老师，恢复后再点重新检查。",
+    ),
     "paper_not_kept": (503, "本场试卷暂时无法保存，还没有开始计时。请稍后重试。"),
     "paper_damaged": (503, "本场试卷暂时无法读取，这一科还没有开始计时。请联系老师。"),
     "paper_unreadable": (
@@ -140,6 +145,8 @@ def start_listening(row, version, audio_seconds, library):
             newest = papers.current(row.exam, library)
             if version != papers.set_version(newest):
                 raise Refused("paper_changed")
+            if media.lost_sound(newest["listening"]):
+                raise Refused("recording_missing")
             papers.bind(row, newest)
         seconds = runtime.listening_runtime_seconds(row.exam.listening_minutes, audio_seconds)
         clock = runtime.start_section_seconds(row, "listening", seconds)
