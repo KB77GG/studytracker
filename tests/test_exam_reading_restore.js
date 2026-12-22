@@ -7,7 +7,9 @@ const test = require('node:test');
 const vm = require('node:vm');
 const {templateRuntime} = require('./helpers/practice_template_runtime');
 
+const PracticeShell = require('../static/js/practice_shell.js');
 const source = fs.readFileSync(path.join(__dirname, '../templates/reading/test_practice.html'), 'utf8');
+const script = source.slice(source.indexOf('async function persistExamDraft('), source.indexOf('function escapeHtml('));
 function declaration(name) {
   const match = source.match(new RegExp('(?:async )?function ' + name + '\\([\\s\\S]*?\\n\\}'));
   assert.ok(match, name);
@@ -30,56 +32,58 @@ function field(id, value = '') {
   return control;
 }
 
-function fixture(controls, saved = {}) {
+function fixture(controls, saved = {}, server = {}) {
   const panel = field('panel');
   panel.children = controls;
   const indicator = {};
   const finish = {};
-  const storage = {value: JSON.stringify(saved)};
+  const storage = {value: JSON.stringify(saved), server: JSON.stringify(server)};
+  const slot = key => key === 'exam:server' ? 'server' : 'value';
   const read = {};
   read.promise = new Promise((resolve, reject) => Object.assign(read, {resolve, reject}));
   const writes = [];
   const status = {dirty: false, syncs: 0};
   const examContext = {draft_url: '/draft/reading'};
   const testData = {passages: [{groups: [{questions: Array.from({length: 10}, (_, id) => ({id}))}]}]};
-  const context = templateRuntime('reading', testData, {
-    AbortController,
+  const document = {activeElement: null, visibilityState: 'visible', addEventListener() {}, getElementById(id) {
+    return {questionPanel: panel, examSavedIndicator: indicator, examFinishBtn: finish}[id];
+  }};
+  const localStorage = {
+    getItem: key => storage[slot(key)],
+    setItem(key, value) {
+      if (storage.blocked) throw Error('unavailable');
+      storage[slot(key)] = value;
+    },
+    removeItem(key) { storage[slot(key)] = null; }
+  };
+  const fetch = (url, options) => {
+    assert.equal(url, examContext.draft_url);
+    if (options.method !== 'PUT') {
+      options.signal?.addEventListener('abort', () => read.reject(Error('timeout')), {once:true});
+      return read.promise;
+    }
+    writes.push(JSON.parse(options.body).answers);
+    return {ok: true, json: async () => ({ok: true})};
+  };
+  const win = {
+    AbortController, document, localStorage, fetch,
     setTimeout(fn, ms) { read.alarm = fn; read.wait = ms; return 1; },
-    clearTimeout() { read.alarm = null; },
+    clearTimeout() { read.alarm = null; }
+  };
+  const context = templateRuntime('reading', testData, {
+    PracticeShell: {serverDraft: options => PracticeShell.serverDraft(options, win)},
     examContext, persistenceContext: examContext, historyAttemptId: '', examDraftStorageKey: 'exam',
     practiceRedo: {skipRestore: () => false, suppressDraftWrites: () => false},
     resultMode: false, practiceShellController: {
       markDirty() { status.dirty = true; }, markRestored() { return !status.dirty; }
     },
-    document: {activeElement: null, getElementById(id) {
-      return {questionPanel: panel, examSavedIndicator: indicator, examFinishBtn: finish}[id];
-    }},
-    localStorage: {
-      getItem: () => storage.value,
-      setItem(_key, value) {
-        if (storage.blocked) throw Error('unavailable');
-        storage.value = value;
-      }
-    },
-    updateSummary() {}, syncQuestionNav() { status.syncs++; },
-    renderPassage() { status.redrawn = true; },
-    fetch(url, options) {
-      assert.equal(url, examContext.draft_url);
-      if (options.method !== 'PUT') {
-        options.signal?.addEventListener('abort', () => read.reject(Error('timeout')), {once:true});
-        return read.promise;
-      }
-      writes.push(JSON.parse(options.body).answers);
-      return {ok: true, json: async () => ({ok: true})};
-    }
+    ...win, updateSummary() {}, syncQuestionNav() { status.syncs++; },
+    renderPassage() { status.redrawn = true; }
   });
-  for (const name of ['restoreExamDraft', 'persistExamDraft', 'updateExamSavedIndicator',
-    'allQuestions', 'fillReadingExamControl', 'mergeReadingExamDraft', 'restoreReadingExamDraft', 'ensureReadingExamDraft', 'saveReadingExamDraft']) {
-    vm.runInContext(declaration(name), context);
-  }
+  for (const name of ['updateExamSavedIndicator', 'allQuestions']) vm.runInContext(declaration(name), context);
+  vm.runInContext(script + 'this.serverDraft = serverDraft;', context);
   context.restoreExamDraft();
-  context.readingExamRestore = null;
-  const ready = context.ensureReadingExamDraft();
+  const ready = context.serverDraft.read();
   const reply = async answers => {
     read.resolve({ok: true, json: async () => ({ok: true, answers})});
     await ready;
@@ -115,7 +119,21 @@ test('typing and clearing win even with stale storage, other fields still restor
   await f.reply({6: 'late', 7: 'late', 8: 'remote'});
   assert.deepEqual(f.context.answers, {6: 'typed', 7: '', 8: 'remote'});
   assert.deepEqual([a.value, b.value, c.value], ['typed', '', 'remote']);
-  assert.equal(f.indicator.textContent, '保存失败');
+  assert.equal(await f.context.saveReadingExamDraft('debounce'), true, 'the server saves without the storage of the browser');
+  assert.deepEqual(f.writes, [{6: 'typed', 7: '', 8: 'remote'}]);
+  assert.equal(f.indicator.textContent, 'Saved');
+});
+
+test('an answer which was sent follows the server, one which was not stays', async () => {
+  const a = field(6), b = field(7), c = field(8);
+  const f = fixture([a, b, c], {6: 'window', 7: 'river', 8: ''}, {6: 'window', 7: 'lake', 8: 'old'});
+  await f.reply({6: 'door', 7: 'lake', 8: 'old', 9: 'stone'});
+  assert.deepEqual(f.context.answers, {6: 'door', 7: 'river', 8: '', 9: 'stone'});
+  assert.equal(a.value, 'door');
+  assert.deepEqual(JSON.parse(f.storage.value), f.context.answers);
+  assert.equal(await f.context.saveReadingExamDraft('debounce'), true);
+  assert.deepEqual(f.writes, [f.context.answers]);
+  assert.deepEqual(JSON.parse(f.storage.server), f.context.answers);
 });
 
 test('a remote-only answer restores to the focused field in place and survives immediate reload', async () => {
@@ -238,10 +256,10 @@ function handIn(f) {
       if (url !== '/hand-in') return fetchDraft(url, options);
       clock.posts.push(JSON.parse(options.body).answers);
       const ok = !clock.refused;
-      return {ok, status: ok ? 200 : 503, json: async () => ({ok, next_url: '/result'})};
+      const reply = {ok, status: ok ? 200 : 503, json: async () => ({ok, next_url: '/result'})};
+      return clock.answered ? clock.answered.then(() => reply) : reply;
     }
   });
-  f.context.localStorage.removeItem = () => { f.storage.value = null; };
   f.context.testData.passages[0].id = 'last';
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/js/mock_exam_hand_in.js'), 'utf8'), f.context);
   vm.runInContext(source.slice(start, source.indexOf('</script>', start)), f.context);
@@ -315,6 +333,8 @@ test('what was edited while a hand-in was on its way is saved once that hand-in 
   const f = fixture([a], {6: 'sent'});
   const clock = handIn(f);
   clock.refused = true;
+  let answer;
+  clock.answered = new Promise(resolve => { answer = resolve; });
   f.context.practiceShellController.flush = reason => f.context.saveReadingExamDraft(reason);
   await f.reply({});
   await f.finish.click();
@@ -322,6 +342,7 @@ test('what was edited while a hand-in was on its way is saved once that hand-in 
   f.edit(a, 'later');
   assert.equal(await f.context.saveReadingExamDraft('debounce'), false);
   assert.deepEqual(f.writes, []);
+  answer();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(f.finish.disabled, false);
   assert.deepEqual(f.writes, [{6: 'later'}]);

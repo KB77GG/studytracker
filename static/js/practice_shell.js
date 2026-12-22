@@ -727,6 +727,83 @@
     };
   }
 
+  /* The draft of a paper which the server keeps. Every save replaces all of it, and another
+     computer or tab may have saved as well. So the draft is read before anything is sent, and
+     again when the page comes back to the front.
+
+     ``merge(answers, known)`` shows what was read. An answer in the page which is not as the
+     server last had it (``known``) was not sent yet and stays. For the others the server is right.
+     ``skip`` says that there is nothing to read, as when a student starts over. */
+  function serverDraft({ url, key, skip, merge }, win = window) {
+    const name = `${key}:server`;
+    let known = readJson(win.localStorage, name) || {};
+    let receipts = 0;
+    let current = null; // the read under way, or the last one if it succeeded
+    let waiting = false;
+    let finished = false;
+
+    function keep(answers) {
+      known = answers;
+      if (!finished) writeJson(win.localStorage, name, answers);
+    }
+
+    async function load() {
+      if (finished || skip()) return true;
+      // A save which is confirmed while this read is under way may or may not be in it.
+      const before = known;
+      const confirmed = receipts;
+      const stop = new win.AbortController();
+      const timer = win.setTimeout(() => stop.abort(), 10000);
+      waiting = true;
+      try {
+        const response = await win.fetch(url, { credentials: "same-origin", signal: stop.signal });
+        if (response.status === 409) return true; // Handed in or void. The next save is told so.
+        const { ok, answers } = await response.json();
+        if (!response.ok || !ok || !answers || typeof answers !== "object" || Array.isArray(answers)) return false;
+        if (finished || skip()) return true;
+        merge(answers, before);
+        if (confirmed === receipts) keep(answers);
+        return true;
+      } catch (_error) {
+        return false;
+      } finally {
+        waiting = false;
+        win.clearTimeout(timer);
+      }
+    }
+
+    // Resolves to true once the draft has been read. After a failure the next caller tries again.
+    function read() {
+      current ||= load().then((done) => {
+        if (!done) current = null;
+        return done;
+      });
+      return current;
+    }
+
+    function refresh() {
+      if (!waiting) current = null;
+      return read();
+    }
+
+    win.document.addEventListener("visibilitychange", () => {
+      if (win.document.visibilityState === "visible") refresh();
+    });
+
+    return {
+      read,
+      refresh,
+      sent(answers) {
+        receipts += 1;
+        keep(answers);
+      },
+      forget() {
+        finished = true;
+        safeStorage(win.localStorage, "remove", name);
+      }
+    };
+  }
+
   return {
     CONTEXT_KEY,
     LIST_STATE_PREFIX,
@@ -742,6 +819,7 @@
     resolveContext,
     returnLabel,
     safeLocalUrl,
+    serverDraft,
     sourceModeForPath
   };
 }));

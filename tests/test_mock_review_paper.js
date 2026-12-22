@@ -137,7 +137,7 @@ for (const subject of ['listening', 'reading']) {
         practiceContext: { embed_review: embedded, read_only: true },
         persistenceContext: { exit_url: '/exam/1/session/test/review' },
         isMockExamReview: true, practiceShellController: null,
-        persistAnswers() {}, persistExamDraft() {},
+        persistAnswers() {}, persistExamDraft() {}, serverDraft: null,
         PracticeShell: { init() { historyCalls.push('replaceState', 'pushState', 'popstate'); return controller; } }
       };
       vm.runInNewContext(template.slice(start, end), context);

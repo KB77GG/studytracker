@@ -2154,19 +2154,20 @@ async function persistAnswers(reason = 'local') {
     return true;
   }
   if (practiceContext?.read_only || practiceRedo.suppressDraftWrites()) return true;
-  const snapshot = answerSnapshot();
   try {
     practiceRedo.resume?.capture();
-    localStorage.setItem(storageKey, JSON.stringify(snapshot));
     refreshAnsweredCount();
     syncQuestionNav(latestResults);
+    localStorage.setItem(storageKey, JSON.stringify(answerSnapshot()));
   } catch (_error) {
-    return false;
+    if (!serverDraft) return false;
   }
-  if (!persistenceContext?.draft_url || reason === 'local') return true;
+  if (!serverDraft || reason === 'local') return true;
   const indicator = document.getElementById('examSavedIndicator');
   if (indicator) indicator.textContent = 'Saving…';
   try {
+    if (!await serverDraft.read()) throw new Error('draft_not_read');
+    const snapshot = answerSnapshot();
     const response = await fetch(persistenceContext.draft_url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -2179,6 +2180,7 @@ async function persistAnswers(reason = 'local') {
       if (data.submitted && data.next_url) window.location.replace(data.next_url);
       throw new Error(data.error || 'draft_save_failed');
     }
+    serverDraft.sent(snapshot);
     if (indicator) indicator.textContent = 'Saved';
     return true;
   } catch (_error) {
@@ -2197,27 +2199,13 @@ function saveAnswers() {
 
 function applyAnswerRows(rows) {
   document.querySelectorAll('.answer-unit').forEach(unit => {
-    if (unit.dataset.kind === 'text-parts') {
-      PracticeRenderers.restoreMultiBlankValue(unit, '');
-    } else if (unit.dataset.kind === 'radio' || unit.dataset.kind === 'checkboxes' || unit.dataset.kind === 'checkbox-set') {
-      unit.querySelectorAll('input').forEach(input => { input.checked = false; });
-    } else {
-      unit.value = '';
-    }
-  });
-  document.querySelectorAll('.answer-unit').forEach(unit => {
-    const value = rows[unit.dataset.id];
-    if (!value) return;
+    const value = rows[unit.dataset.id] || '';
+    if (value === unitValue(unit)) return; // the student may be writing there
     if (unit.dataset.kind === 'text-parts') {
       PracticeRenderers.restoreMultiBlankValue(unit, value);
-    } else if (unit.dataset.kind === 'radio') {
-      const input = unit.querySelector(`input[value="${CSS.escape(value)}"]`);
-      if (input) input.checked = true;
-    } else if (unit.dataset.kind === 'checkboxes' || unit.dataset.kind === 'checkbox-set') {
-      splitLetters(value).forEach(letter => {
-        const input = unit.querySelector(`input[value="${CSS.escape(letter)}"]`);
-        if (input) input.checked = true;
-      });
+    } else if (['radio', 'checkboxes', 'checkbox-set'].includes(unit.dataset.kind)) {
+      const chosen = unit.dataset.kind === 'radio' ? [value] : splitLetters(value);
+      unit.querySelectorAll('input').forEach(input => { input.checked = chosen.includes(input.value); });
     } else {
       unit.value = value;
     }
@@ -2237,22 +2225,25 @@ function restoreAnswers() {
   }
 }
 
-async function restoreServerAnswers() {
-  if (!persistenceContext?.draft_url || historyAttemptId || practiceRedo.skipRestore()) return;
-  try {
-    const response = await fetch(persistenceContext.draft_url, { credentials: 'same-origin' });
-    const data = await response.json();
-    if (!response.ok || !data.ok || !data.answers || practiceRedo.skipRestore()) return;
-    const local = JSON.parse(localStorage.getItem(storageKey) || '{}') || {};
-    applyAnswerRows({ ...data.answers, ...local });
-    if (Object.values(data.answers).some(value => String(value || '').trim()) && practiceShellController?.markRestored?.()) {
-      const indicator = document.getElementById('examSavedIndicator');
-      if (indicator) indicator.textContent = 'Restored';
-    }
-  } catch (_error) {
-    // Local session draft remains available when server recovery is unreachable.
+// An unanswered question is '' here, which hides nothing unless an answer was taken away.
+function mergeServerAnswers(server, known) {
+  const shown = answerSnapshot();
+  const unsent = Object.entries(shown).filter(([id, value]) => value !== (known[id] || ''));
+  const rows = { ...server, ...Object.fromEntries(unsent) };
+  if (Object.keys(shown).every(id => shown[id] === (rows[id] || ''))) return;
+  applyAnswerRows(rows);
+  if (practiceShellController?.markRestored?.()) {
+    const indicator = document.getElementById('examSavedIndicator');
+    if (indicator) indicator.textContent = 'Restored';
   }
+  persistAnswers('local');
 }
+
+const serverDraft = persistenceContext?.draft_url ? PracticeShell.serverDraft({
+  url: persistenceContext.draft_url, key: storageKey,
+  skip: () => Boolean(historyAttemptId) || practiceRedo.skipRestore(),
+  merge: mergeServerAnswers
+}) : null;
 
 function resultHtml(correct, total, wrongLabels, syncedText = '') {
   const rate = total ? Math.round(correct / total * 100) : 0;
@@ -2298,6 +2289,7 @@ async function syncListeningTestSubmission(baseHtml) {
   resultBox.innerHTML = `${baseHtml}<br><span class="muted">正在同步后台成绩...</span>`;
   const sent = practiceShellController?.version?.();
   try {
+    if (serverDraft && !await serverDraft.refresh()) throw new Error('draft_not_read');
     const payload = {
       answers: answerSnapshot(),
       duration_seconds: Math.max(0, Math.round((practiceRedo.resume?.elapsed() ?? (Date.now() - practiceStartedAt)) / 1000)),
@@ -2812,7 +2804,7 @@ function render() {
   lockReadOnlyReviewControls();
   PracticeRenderers.initMapViewers(document, experienceCapabilities);
   restoreAnswers();
-  restoreServerAnswers();
+  serverDraft?.read();
   switchSection(0, false);
   paperResume?.restore(() => ({
     {% if listening_v2 %}playback: {muted: globalThis.SagePaper?.tabletVolume?.muted ?? audio.muted, rate: audio.defaultPlaybackRate},
@@ -2960,6 +2952,7 @@ window.EXAM_CONTEXT = examContext;
       duration_seconds: Math.max(0, Math.round((Date.now() - practiceStartedAt) / 1000))
     }),
     confirmed() {
+      serverDraft.forget();
       localStorage.removeItem(storageKey);
       localStorage.removeItem(noteStorageKey);
       localStorage.removeItem(flagStorageKey);
@@ -3010,12 +3003,25 @@ window.EXAM_CONTEXT = examContext;
     if (remaining <= 0) handIn.due();
   }
 
-  finishBtn.addEventListener('click', () => {
+  let checkingDraft = false;
+  finishBtn.addEventListener('click', async () => {
     if (handIn.begun()) return handIn.send();
     if (!isLastPart()) {
       switchSection(activeSectionIndex + 1);
       return;
     }
+    // Only the button waits. After the deadline the server takes what has been saved.
+    if (checkingDraft) return;
+    checkingDraft = true;
+    finishBtn.textContent = '正在核对草稿…';
+    const ready = await serverDraft.refresh();
+    checkingDraft = false;
+    if (handIn.begun() || !isLastPart()) return;
+    if (!ready) {
+      finishBtn.textContent = '草稿读取失败，点击重试';
+      return;
+    }
+    updateFinishBtn();
     if (!confirm(`确定提交并结束 ${sectionLabel}？提交后无法修改，进入下一科目。`)) return;
     handIn.send();
   });

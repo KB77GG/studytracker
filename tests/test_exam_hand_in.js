@@ -35,7 +35,9 @@ function element(id) {
 // ``wrong``: how many ms the clock of the student's computer is ahead of the real time.
 function open(kind, seconds = 60, { absent = [], wrong = 0 } = {}) {
   const start = Date.parse('2026-12-22T00:00:00Z')
-  const page = { kind, now: start, timers: [], requests: [], asked: 0, alerts: [], elements: {}, events: {} }
+  const page = {
+    kind, now: start, timers: [], requests: [], asked: 0, alerts: [], elements: {}, events: {}, draft: async () => true
+  }
   const get = id => absent.includes(id) ? null : (page.elements[id] ||= element(id))
   const context = {
     submit_url: `/submit-${kind}`, receipt_url: `/receipt/${kind}`, draft_url: `/draft/${kind}`,
@@ -69,7 +71,7 @@ function open(kind, seconds = 60, { absent = [], wrong = 0 } = {}) {
     history: { state: {}, replaceState() {}, pushState() {} },
     examContext: context, examDraftStorageKey: 'exam', storageKey: 'exam', noteStorageKey: 'notes', flagStorageKey: 'flags',
     testData: { passages: parts }, currentPassageId: 'p2', renderPassage() {}, answers: { 1: 'TRUE' }, startedAt: start,
-    ensureReadingExamDraft: async () => true, practiceShellController: { flush: async () => true },
+    serverDraft: { refresh: () => page.draft(), forget() { page.forgotten = true } }, practiceShellController: { flush: async () => true },
     test: { sections: parts }, activeSectionIndex: 1, answerSnapshot: () => ({ 1: 'TRUE' }), practiceStartedAt: start,
     __simulationAudioComplete: true
   }
@@ -142,6 +144,7 @@ for (const kind of Object.keys(PAPERS)) {
     assert.equal(page.asked, 1, 'the student has already confirmed')
     await page.reply(200, { ok: true, next_url: '/next' })
     assert.equal(page.gone(), '/next')
+    assert.equal(page.forgotten, kind === 'writing' ? undefined : true, 'and no draft comes back')
     await page.press()
     await page.pass(120)
     assert.equal(page.sent(), 2, 'confirmed is final')
@@ -203,6 +206,32 @@ for (const kind of Object.keys(PAPERS)) {
     await page.pass(300)
     assert.equal(page.sent(), 1)
     assert.match(page.note.textContent, /更换试卷/)
+  })
+}
+
+for (const kind of ['listening', 'reading']) {
+  test(`${kind}: the button waits for the answers saved on another computer, the deadline does not`, async () => {
+    const page = open(kind)
+    page.draft = async () => false
+    await page.press()
+    assert.deepEqual([page.asked, page.sent(), page.button.textContent], [0, 0, '草稿读取失败，点击重试'])
+    let read
+    page.draft = () => new Promise(resolve => { read = resolve })
+    await page.press()
+    await page.press()
+    assert.deepEqual([page.asked, page.sent(), page.button.textContent], [0, 0, '正在核对草稿…'])
+    read(true)
+    await settled()
+    assert.deepEqual([page.asked, page.sent()], [1, 1])
+
+    const late = open(kind, 3)
+    late.draft = () => new Promise(resolve => { read = resolve })
+    await late.press()
+    await late.pass(4)
+    assert.equal(late.sent(), 1)
+    read(true)
+    await settled()
+    assert.deepEqual([late.asked, late.sent()], [0, 1])
   })
 }
 

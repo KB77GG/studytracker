@@ -149,6 +149,54 @@ async function saving() {
   assert.equal(dialogs.splice(0).filter(text => /^confirm 确定提交/.test(text)).length, 2);
 }
 
+/* The student goes on at another computer, and later at the first one again. */
+async function moving() {
+  const one = await window(), two = await window(), url = await enter(one, 'Synthetic Mover');
+  await begin(one, url);
+  for (const [section, field] of [['listening', 'data-id'], ['reading', 'data-qid']]) {
+    const box = n => `[${field}="more${n}"]`, shown = (page, ...numbers) => Promise.all(numbers.map(n => page.inputValue(box(n))));
+    const open = async page => { await page.goto(url + '/' + section); if (section === 'listening') await page.click('text=恢复 Listening'); };
+    const write = async (page, n, value) => {
+      const saved = page.waitForResponse(reply => reply.request().method() === 'PUT' && reply.url().includes('/draft/' + section) && reply.ok());
+      await page.fill(box(n), value);
+      return (await saved).request().postDataJSON().answers;
+    };
+    step = section + ', one computer';
+    await open(one);
+    await write(one, 2, 'window');
+    await write(one, 3, 'river');
+    step = section + ', another computer';
+    const reads = [];
+    await two.route('**/draft/' + section + '*', async route => {
+      if (route.request().method() === 'PUT') return route.continue();
+      if (reads.push('GET') === 1) return route.fulfill({status: 502, body: 'restarting'});
+      await sleep(1200);
+      return route.continue();
+    });
+    await open(two);
+    let sent = await write(two, 4, 'orchard');
+    assert.deepEqual([sent.more2, sent.more3, sent.more4], ['window', 'river', 'orchard']);
+    assert.deepEqual(await shown(two, 2, 3, 4), ['window', 'river', 'orchard']);
+    await write(two, 3, '');
+    await write(two, 2, 'door');
+    const now = (page, n, value) => page.waitForFunction(([field, want]) => document.querySelector(field).value === want, [box(n), value]);
+    step = section + ', the page which was left open on the first computer';
+    await one.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await now(one, 4, 'orchard');
+    report[section] = [await shown(one, 2, 3, 4)];
+    step = section + ', the first computer after a reload';
+    await write(two, 2, 'gate');
+    await open(one);
+    await now(one, 2, 'gate');
+    report[section].push(await shown(one, 2, 3, 4));
+    sent = await write(one, 5, 'stone');
+    assert.deepEqual([sent.more2, sent.more3, sent.more4, sent.more5], ['gate', '', 'orchard', 'stone']);
+    await one.request.post(url.replace('/exam/', '/api/exam/') + '/submit-' + section, {data: {answers: sent}});
+  }
+  const seen = [['door', '', 'orchard'], ['gate', '', 'orchard']];
+  assert.deepEqual(report, {listening: seen, reading: seen});
+}
+
 async function replacement() {
   const teacher = await window(), a = await window(), b = await window(), c = await window(), d = await window();
 
@@ -400,7 +448,7 @@ async function clock() {
 async function main() {
   for (let i = 0; ; i += 1) { try { await get('/__t/state'); break; } catch (e) { if (i > 60) throw e; await sleep(200); } }
   browser = await chromium.launch({executablePath: process.env.D112_CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required']});
-  await {replacement, saving, duplicates, clock}[part]();
+  await {replacement, saving, moving, duplicates, clock}[part]();
   assert.deepEqual(dialogs, []);
 }
 const limit = new Promise((_done, fail) => setTimeout(() => fail(new Error('took too long after: ' + step)), 80000));

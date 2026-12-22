@@ -8,7 +8,7 @@ from flask import template_rendered
 
 from models import ExamIntegrityState, MockExamSession, db
 from services import exam_integrity
-from tests.approved_exam_hand_in import APPROVED
+from tests.approved_exam_scripts import APPROVED, PLACES
 from tests.exam_integrity_e2e_support import ROOT, IntegritySandbox
 
 BASELINE_SHA = {
@@ -119,12 +119,9 @@ SUBMITTED = "  const sent = practiceShellController?.version?.();\n"
 LEAVES = "      practiceShellController?.markSaved(sent);\n      window.location"
 STARTED = "      Date.parse(examContext.started_at),\n"
 NO_SUBMIT = "body.exam-mode .submit-btn { display: none; }\n"
-# A save which failed says so. "Not saved" is also what a page shows before anything is written.
-UNSAVED = "    if (indicator) indicator.textContent = {};\n"
-UNSAVED_READING = [
-    '    updateExamSavedIndicator("{}");\n    return false;\n  }}\n' + rest
-    for rest in ("  if (!persistenceContext", "}}\n\nfunction restoreExamDraft", "  if (document.")
-]
+# The page reads the draft on the server before it sends one, which would replace it.
+READ_FIRST = "  restoreAnswers();\n  serverDraft?.read();\n"
+READ_AGAIN = "    if (serverDraft && !await serverDraft.refresh()) throw new Error({});\n"
 D1_12_PAPER_RECORD = {
     "exam/process.html": [
         (
@@ -142,13 +139,14 @@ D1_12_PAPER_RECORD = {
         (NO_SUBMIT, NO_SUBMIT + "body.exam-mode .bottom-nav { padding-right: 220px; }\n"),
         # The recording starts by the server's time, not by the clock of the student's computer.
         (STARTED + "      examNow()\n", STARTED + "      Date.now()\n"),
-        (UNSAVED.format("'保存失败'"), UNSAVED.format("'Not saved'")),
+        (READ_FIRST, READ_FIRST.replace("serverDraft?.read", "restoreServerAnswers")),
+        (READ_AGAIN.format("'draft_not_read'"), ""),
     ],
     "reading/test_practice.html": [
         (SUBMITTED, ""),
         (LEAVES, LEAVES.replace("sent", "")),
         ("markSaved(sent);\n    syncQuestionNav();", "markSaved();\n    syncQuestionNav();"),
-        *((line.format("保存失败"), line.format("Not saved")) for line in UNSAVED_READING),
+        (READ_AGAIN.format('"草稿读取失败"'), ""),
     ],
 }
 
@@ -163,17 +161,19 @@ D1_12_TAGS = {
 
 
 # The script behind the hand-in button of each paper: an attempt which failed can be repeated,
-# and newer text is not taken for saved. The tests in test_exam_hand_in.js run it. Here the
-# approved one takes its place again, so that every byte around it still meets the SHA.
+# and newer text is not taken for saved. And the draft of a listening or reading paper: what another
+# computer saved is not replaced. The tests in test_exam_hand_in.js, test_listening_draft_restore.js
+# and test_exam_reading_restore.js run them. Here the approved ones take their place again, so that
+# every byte around still meets the SHA.
 HAND_IN = '{% include "exam/_hand_in.html" %}\n'
 
 
-def approved_hand_in(section, *texts):
-    """(script, the page with the approved script) for each text."""
-    for text in texts:
-        start = text.index("  const ctx = window.EXAM_CONTEXT;\n")
-        end = text.index("})();\n</script>", start)
-        yield text[start:end], text[:start] + APPROVED[section] + text[end:]
+def put_back(name, approved, text):
+    """(the present script, the page with the approved one)."""
+    [(first, after)] = [place for place in PLACES[name] if place[0] in text]
+    start = text.index(first)
+    end = text.index(after, start)
+    return text[start:end], text[:start] + approved + text[end:]
 
 
 class ExamIntegrityRealFlowTest(unittest.TestCase):
@@ -363,10 +363,14 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                     button_script = s.app.jinja_env.from_string(HAND_IN).render(captured[-1])
                     button_script += "\n"
                 self.assertEqual((source.count(HAND_IN), served.count(button_script)), (1, 1))
-                (script, source), (sent, served) = approved_hand_in(
-                    suffix[1:], source.replace(HAND_IN, ""), served.replace(button_script, "")
-                )
-                self.assertEqual(sent, script)
+                source, served = source.replace(HAND_IN, ""), served.replace(button_script, "")
+                for name, approved in APPROVED[suffix[1:]].items():
+                    with s.app.test_request_context(s.process_url + suffix):
+                        page = s.app.jinja_env.from_string
+                        script, source = put_back(name, approved, source)
+                        rendered = page(approved + "|").render(captured[-1])[:-1]
+                        sent, served = put_back(name, rendered, served)
+                        self.assertEqual(sent, page(script + "|").render(captured[-1])[:-1])
             for reviewed, approved in D1_12_TAGS.get(template_name, []):
                 self.assertEqual(source.count(reviewed), 1)
                 source = source.replace(reviewed, approved)

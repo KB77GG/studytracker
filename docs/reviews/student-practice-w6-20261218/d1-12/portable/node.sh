@@ -21,6 +21,7 @@ node --test "$D112_BUILD"/test/*.test.cjs "$here/lifecycle.test.cjs" \
   tests/test_practice_desktop_*.js tests/test_simulation_audio.js \
   tests/test_exam_guard.js tests/test_exam_reading_restore.js tests/test_practice_resume.js \
   tests/test_exam_hand_in.js tests/test_mock_exam_clock.js tests/test_practice_shell.js \
+  tests/test_listening_draft_restore.js tests/test_practice_server_draft.js \
   tests/test_mock_exam_{review_frames,arrival}.js tests/test_mock_review_paper.js \
   tests/test_practice_{library,listening,reading,review,words}_v2.js \
   tests/test_word_study_v2.js tests/test_review_{listening,pairs,reading,words}.js

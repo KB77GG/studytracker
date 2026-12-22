@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PARTS = ("replacement", "saving", "duplicates", "clock")
+PARTS = ("replacement", "saving", "moving", "duplicates", "clock")
 
 
 def serve(port):
@@ -33,7 +33,7 @@ def serve(port):
 
     from models import MockExam, MockExamReplacement, MockExamSession, StudentProfile, User, db
     from services import exam_integrity
-    from tests.desktop_exam_fixture import checked
+    from tests.desktop_exam_fixture import checked, complete
     from tests.exam_integrity_e2e_support import IntegritySandbox, exam_payload
 
     box = IntegritySandbox(library=True)
@@ -49,7 +49,8 @@ def serve(port):
     recording.write_bytes(sound.getvalue())
     checked(Path.cwd() / "static", recording.name)
     for kind in ("listening", "reading"):
-        paper = exam_payload(kind)
+        paper = complete(exam_payload(kind))
+        box.paper(kind).write_text(json.dumps(paper))
         paper.update(id="other-" + kind, title="Spare " + kind)
         unit = paper["sections" if kind == "listening" else "passages"][0]
         unit["audio"] = "web-acceptance.wav"
@@ -63,7 +64,16 @@ def serve(port):
         for kind in ("listening", "reading", "writing")
     }
     with app.app_context():
-        for name in ("Neighbour", "Offline", "Account", "Writer", "Twice", "Early", "Late"):
+        for name in (
+            "Neighbour",
+            "Offline",
+            "Account",
+            "Writer",
+            "Mover",
+            "Twice",
+            "Early",
+            "Late",
+        ):
             db.session.add(StudentProfile(full_name="Synthetic " + name))
         user = User(username="synthetic-account", role="student", password_hash="unused")
         db.session.add(user)

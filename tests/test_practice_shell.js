@@ -639,45 +639,62 @@ test('actual intensive guard distinguishes untouched, unsubmitted, pending and s
   assert.equal(before(), true)
 })
 
+// The part of a page about drafts, with its answers in ``context.answers``.
+const DRAFTS = {
+  listening: ['async function persistAnswers(', 'function resultHtml('],
+  reading: ['async function persistExamDraft(', 'function escapeHtml(']
+}
+
+function draftPage(subject, ui, extra) {
+  const template = fs.readFileSync(path.join(__dirname, `../templates/${subject}/test_practice.html`), 'utf8')
+  const [first, after] = DRAFTS[subject], start = template.indexOf(first)
+  const indicator = { textContent: 'Not saved' }
+  const context = {
+    practiceContext: null, practiceRedo: { skipRestore: () => false, suppressDraftWrites: () => false }, historyAttemptId: '',
+    persistenceContext: { draft_url: '/synthetic-draft' }, answers: {}, latestResults: null, flaggedQuestions: [],
+    storageKey: 'draft', examDraftStorageKey: 'draft', localStorage: ui.win.localStorage,
+    answerSnapshot: () => ({ ...context.answers }), refreshAnsweredCount() {}, syncQuestionNav() {}, updateSummary() {},
+    allQuestions: () => [{ id: 'q' }],
+    document: {
+      getElementById: id => id === 'examSavedIndicator' ? indicator
+        : id === 'questionPanel' ? { addEventListener() {}, querySelectorAll: () => [] } : null
+    },
+    updateExamSavedIndicator: (text = 'Saved') => { indicator.textContent = text },
+    PracticeShell: { serverDraft: options => shell.serverDraft(options, ui.win) }, ...extra
+  }
+  Object.assign(ui.win, { fetch: (...request) => context.fetch(...request), AbortController })
+  vm.createContext(context)
+  vm.runInContext(template.slice(start, template.indexOf(after, start)) + 'this.serverDraft = serverDraft', context)
+  context.applyAnswerRows = rows => Object.assign(context.answers, rows)
+  return { context, indicator }
+}
+
 for (const subject of ['listening', 'reading']) {
   test(`${subject} local/server restoration reports a read and preserves a newer dirty save state`, async () => {
-    const template = fs.readFileSync(path.join(__dirname, `../templates/${subject}/test_practice.html`), 'utf8')
-    const localName = subject === 'listening' ? 'restoreAnswers' : 'restoreExamDraft'
-    const serverName = subject === 'listening' ? 'restoreServerAnswers' : 'restoreServerExamDraft'
-    function extract(name) {
-      const at = template.indexOf(`function ${name}(`)
-      return template.slice(template.slice(at - 6, at) === 'async ' ? at - 6 : at, template.indexOf('\n}', at) + 2)
-    }
     const ui = interactiveWindow()
     const controller = shell.init({ confirmExit: ({ dirty, saving }) => dirty || saving }, ui.win)
-    const indicator = { textContent: 'Not saved' }
     let resolveFetch
-    const context = {
-      practiceContext: null, practiceRedo: { skipRestore: () => false }, historyAttemptId: '',
-      persistenceContext: { draft_url: '/synthetic-draft' },
-      storageKey: 'draft', examDraftStorageKey: 'draft', localStorage: ui.win.localStorage,
-      practiceShellController: controller, answers: {}, applyAnswerRows() {},
-      document: { getElementById: () => indicator },
-      renderPassage() {}, currentPassageId: 'p1', testData: { passages: [{ id: 'p1' }] },
-      updateExamSavedIndicator: text => { indicator.textContent = text },
-      fetch: () => new Promise(resolve => { resolveFetch = resolve })
-    }
-    vm.createContext(context)
-    vm.runInContext(extract(localName) + '\n' + extract(serverName), context)
+    const { context, indicator } = draftPage(subject, ui, {
+      practiceShellController: controller, fetch: () => new Promise(resolve => { resolveFetch = resolve })
+    })
+    const restore = subject === 'listening' ? context.restoreAnswers : context.restoreExamDraft
     context.localStorage.setItem('draft', JSON.stringify({ q: '' }))
-    context[localName]()
+    restore()
     assert.equal(ui.status.textContent, '尚未保存', 'empty draft does not imply prior work')
     context.localStorage.setItem('draft', JSON.stringify({ q: 'previous answer' }))
-    context[localName]()
+    context.localStorage.setItem('draft:server', JSON.stringify({ q: 'previous answer' }))
+    restore()
     assert.equal(ui.status.textContent, '已恢复草稿')
     assert.equal(indicator.textContent, 'Restored')
-    const pending = context[serverName]()
+    const page = draftPage(subject, ui, { practiceShellController: controller, fetch: context.fetch, answers: context.answers })
+    page.indicator.textContent = 'Saving…'
+    const pending = page.context.serverDraft.read()
     controller.markDirty()
-    indicator.textContent = 'Saving…'
     resolveFetch({ ok: true, json: async () => ({ ok: true, answers: { q: 'server answer' } }) })
-    await pending
+    assert.equal(await pending, true)
+    assert.equal(page.context.answers.q, 'server answer')
     assert.equal(ui.status.textContent, '保存中')
-    assert.equal(indicator.textContent, 'Saving…')
+    assert.equal(page.indicator.textContent, 'Saving…')
     ui.back.fire('click')
     assert.equal(ui.dialog.shown, 1, 'a late restore did not clear the newer dirty flag')
   })
@@ -685,26 +702,17 @@ for (const subject of ['listening', 'reading']) {
 
 for (const subject of ['listening', 'reading']) {
   test(`${subject} page: the last edit reaches the server although an older save is slow`, async () => {
-    const template = fs.readFileSync(path.join(__dirname, `../templates/${subject}/test_practice.html`), 'utf8')
-    const name = subject === 'listening' ? 'persistAnswers' : 'persistExamDraft'
-    const at = template.indexOf(`async function ${name}(`)
     const ui = interactiveWindow()
     const bodies = [], receipts = []
-    const context = {
-      practiceContext: null, practiceRedo: { suppressDraftWrites: () => false },
-      persistenceContext: { draft_url: '/synthetic-draft' }, answers: {},
-      storageKey: 'draft', examDraftStorageKey: 'draft', localStorage: ui.win.localStorage,
-      answerSnapshot: () => ({ ...context.answers }), refreshAnsweredCount() {}, syncQuestionNav() {},
-      updateExamSavedIndicator() {}, latestResults: null, flaggedQuestions: [],
-      document: { getElementById: () => null },
+    const { context } = draftPage(subject, ui, {
       fetch: (_url, init) => {
+        if (init.method !== 'PUT') return Promise.resolve({ ok: true, json: async () => ({ ok: true, answers: {} }) })
         bodies.push(JSON.parse(init.body).answers)
         return new Promise(resolve => receipts.push(() => resolve({ ok: true, json: async () => ({ ok: true }) })))
       }
-    }
-    vm.createContext(context)
-    vm.runInContext(template.slice(at, template.indexOf('\n}', at) + 2), context)
-    const controller = shell.init({ save: context[name] }, ui.win)
+    })
+    const controller = shell.init({ save: subject === 'listening' ? context.persistAnswers : context.saveReadingExamDraft }, ui.win)
+    await context.serverDraft.read()
     const pause = () => { for (const [id, run] of [...ui.timers]) { ui.timers.delete(id); run() } }
     for (const answer of ['old', 'latest']) {
       context.answers.q1 = answer
