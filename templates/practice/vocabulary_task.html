@@ -10,8 +10,9 @@
   {% include "practice/_motion.html" %}{% if study_v2 %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/word_study_v2.css') }}">
   {% endif %}
+{% if boot_data.desktop %}<link rel="stylesheet" href="/static/css/desktop_theme.css">{% endif %}
 </head>
-<body class="pv"{% if study_v2 %} data-word-study-v2{% endif %}>
+<body class="pv"{% if boot_data.desktop %} data-desktop-words{% endif %}{% if study_v2 %} data-word-study-v2{% endif %}>
   <header class="pv-head">
     <a class="pv-back" href="{{ boot_data.get('return_url', '/practice#practiceAssignedTasks') }}" data-practice-back>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>

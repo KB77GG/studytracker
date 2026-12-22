@@ -2,18 +2,31 @@
    Persist only delivery metadata for the current tab, never copied text. */
 (function(root) {
   'use strict';
-  function watch({win, doc, active, exempt, send, warn}) {
-    let nativeAway = false, invisible = false, away = false;
-    function update() {
-      if (!active() || away === (nativeAway || invisible)) return;
-      away = nativeAway || invisible;
-      if (away) send('blur');
-      send(away ? 'hidden' : 'visible');
+  function watch({win, doc, active, exempt, send, warn, protect=()=>{}}) {
+    let nativeAway=false, invisible=false, away=false, asleep=false;
+    function update(stamp, powerEdge=false) {
+      if (!active()) return;
+      const changed=away !== (nativeAway || invisible);
+      away=nativeAway || invisible;
+      if (changed || powerEdge || asleep) protect({away, asleep, powerEdge});
+      if (changed) {
+        if (away) send('blur',undefined,stamp);
+        send(away ? 'hidden' : 'visible',undefined,stamp);
+      }
     }
     win.addEventListener('exam-focus', e=>{
-      nativeAway = e.detail === true;
-      update();
+      const event=typeof e.detail==='boolean' ? {away:e.detail} : parse(e.detail);
+      if (!event) return;
+      nativeAway=event.away;
+      asleep=!!event.asleep;
+      update(event.stamp,event.powerEdge);
     });
+    function parse(raw) {
+      try {
+        const data=JSON.parse(raw);
+        if (typeof data.away==='boolean' && Number.isSafeInteger(data.stamp)) return data;
+      } catch { /* Ignore unrelated DOM events. */ }
+    }
     let navigating=false;
     win.addEventListener('pagehide',()=>{navigating=true;});
     win.addEventListener('pageshow',()=>{navigating=false;});
@@ -43,7 +56,17 @@
     for (const type of ['contextmenu','dragstart','dragover']) doc.addEventListener(type,e=>{
       if (active() && !exempt()) e.preventDefault();
     },true);
-    return {update,away:()=>away};
+    return {update,away:()=>away,asleep:()=>asleep};
   }
-  root.DesktopExamGuard = {watch};
+
+  // A long task / clock discontinuity warrants a check, never a leave.
+  function gapDetector(onGap, wall=Date.now, monotonic=()=>performance.now()) {
+    let w=wall(), m=monotonic();
+    return ()=>{
+      const a=wall(), b=monotonic(), elapsed=b-m, drift=Math.abs(a-w-elapsed);
+      w=a; m=b;
+      if (elapsed>4000 || drift>1200) onGap();
+    };
+  }
+  root.DesktopExamGuard = {watch,gapDetector};
 })(globalThis);

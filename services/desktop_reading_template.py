@@ -22,6 +22,9 @@ def _replace(source, start, stop, value):
 
 
 def _layout(source):
+    source = _once(
+        source, "</head>", '<link rel="stylesheet" href="/static/css/desktop_theme.css"></head>'
+    )
     source = _replace(
         source,
         "{%- set destination =",

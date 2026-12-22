@@ -91,3 +91,34 @@ test('locked playlist keeps one media node, rejects seeking and advances only on
   assert.deepEqual(sections, [0, 1])
   assert.equal(playlist.snapshot().mediaElementMounts, 1)
 })
+
+for (const stage of ['metadata', 'play', 'rejection', 'metadataError', 'pause']) {
+  test('destroy is final while awaiting ' + stage, async () => {
+    const audio = new FakeMedia()
+    audio.load = () => {}
+    const calls = []
+    const playlist = simulationAudio.createLockedPlaylist({
+      audio, resources:[{url:'/one'}],
+      onState: state => calls.push(state), onError: () => calls.push('failed'),
+      onSectionChange: () => calls.push('section')
+    })
+    let resolve, reject
+    const pending = () => new Promise((ok, fail) => { resolve = ok; reject = fail })
+    if (stage==='play' || stage==='rejection') audio.play = pending
+    const job = playlist.loadSection(0)
+    audio.emit(stage==='metadataError' ? 'error' : 'loadedmetadata')
+    if (stage==='pause') {
+      await job
+      audio.play = pending
+      audio.emit('pause')
+    } else if (stage==='play' || stage==='rejection') await Promise.resolve()
+    playlist.destroy()
+    calls.length=0
+    if (stage==='play') resolve()
+    if (stage==='rejection' || stage==='pause') reject(Error('cancelled'))
+    if (stage!=='pause') assert.equal(await job, false)
+    await Promise.resolve()
+    assert.deepEqual(calls, [])
+    if (stage==='metadata') assert.equal(audio.playCalls,0)
+  })
+}

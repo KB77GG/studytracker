@@ -276,7 +276,7 @@
     return {leads: rows.map(group => group.lead), currentLead: current?.lead, points: current?.points, note};
   }
 
-  let previous='',frame;
+  let previous='',frame,restoreMode;
   const status=q=>{
     const row=(read?serverResult?.results:latestResults)?.find(r=>resultIds(r).includes(idOf(q)));
     const value=read?answers[idOf(q)]:row?.value;
@@ -347,7 +347,26 @@
       ${word?`<div class="sp-word"><strong>${esc(word)}</strong><button id="spWord">${icon('Plus')}加入生词</button></div>`:''}
       ${reviewEnabled?'':'<div id="spEvidence"></div>'}<div id="spNotes"></div></div>`:`<p>没有${label[filter]}${blank&&filter==='wrong'?'，另有 '+blank+' 题未答':''}</p>`);
     panel.scrollTop=0;
-    panel.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{filter=b.dataset.mode;previous='';refresh();});
+    panel.querySelectorAll('[data-mode]').forEach(b=>{
+      if (desktopPaper) {
+        b.setAttribute('aria-pressed',String(filter===b.dataset.mode));
+        // A filter change can jump to a question and defer repaint by one frame.
+        if (restoreMode===b.dataset.mode) {
+          b.focus({preventScroll:true});
+          if (document.activeElement===b) {
+            b.dataset.restoredFocus='';
+            b.onblur=()=>delete b.dataset.restoredFocus;
+          }
+        }
+      }
+      b.onclick=event=>{
+        if (desktopPaper && event.detail===0 && document.activeElement===b) restoreMode=b.dataset.mode;
+        filter=b.dataset.mode;
+        previous='';
+        refresh();
+      };
+    });
+    restoreMode=undefined;
     if(!filtered.length)return;
     if (desktopPaper) $('#spBookmark').remove();
     else $('#spBookmark').onclick=e=>{

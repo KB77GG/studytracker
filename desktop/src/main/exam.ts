@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, type Session } from 'electron';
+import { app, powerMonitor, type BrowserWindow, type Session } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,24 +34,34 @@ export function withinExam(session: Session, origin: string, url: string, type: 
   // Reopened window or offline retry goes through a server-side redirect.
   if (type === 'mainFrame') return url === active || url === origin + entry;
   return url.startsWith(active + '/') || (url.startsWith(origin + '/') &&
-    /^[/]static[/](?:css[/]desktop_exam[.]css|js[/](?:practice_table|practice_renderers|simulation_audio|desktop_exam(?:_guard|_paper)?)[.]js)$/.test(new URL(url).pathname));
+    /^[/]static[/](?:css[/]desktop_(?:exam|theme)[.]css|js[/](?:practice_table|practice_renderers|simulation_audio|desktop_exam(?:_guard|_paper)?)[.]js)$/.test(new URL(url).pathname));
 }
 
-export function monitor(win: BrowserWindow, origin: string) {
+export function monitor(win: BrowserWindow, origin: string, power = powerMonitor) {
   const wc = win.webContents;
-  let blurred = false, hidden = false;
-  function notify() {
+  let blurred = false, hidden = false, minimized = false, sleeping = false, locked = false;
+  function notify(powerEdge = false) {
     if (wc.isDestroyed() || !wc.getURL().startsWith(origin + entry + 'exams/')) return;
-    wc.send('exam-focus', blurred || hidden);
+    // Timestamp before IPC. A sleeping renderer can receive both edges on wake.
+    wc.send('exam-focus', blurred || hidden || minimized || sleeping || locked,
+      Date.now(), sleeping || locked, powerEdge);
   }
   win.on('blur', () => { blurred = true; notify(); });
-  win.on('focus', () => { blurred = false; hidden = false; notify(); });
-  const hide = () => { hidden = true; notify(); };
-  const show = () => { hidden = false; notify(); };
-  win.on('hide', hide);
-  win.on('minimize', hide);
-  win.on('show', show);
-  win.on('restore', show);
+  win.on('focus', () => { blurred = false; notify(); });
+  win.on('hide', () => { hidden = true; notify(); });
+  win.on('show', () => { hidden = false; notify(); });
+  win.on('minimize', () => { minimized = true; notify(); });
+  win.on('restore', () => { minimized = false; notify(); });
+  // Resume and unlock can arrive independently, including without an observed
+  // suspend. Recheck the clock even when there is no new absence to report.
+  const suspend = () => { sleeping = true; notify(true); };
+  const resume = () => { sleeping = false; notify(true); };
+  const lock = () => { locked = true; notify(true); };
+  const unlock = () => { locked = false; notify(true); };
+  power?.on('suspend', suspend);
+  power?.on('resume', resume);
+  power?.on('lock-screen', lock);
+  power?.on('unlock-screen', unlock);
 
   // On macOS, hide()/showInactive() can change visibility without either
   // window events or a document visibilitychange. Only sample a running exam.
@@ -73,16 +83,25 @@ export function monitor(win: BrowserWindow, origin: string) {
     }
     if (!timer) timer = setInterval(reconcile, 150);
     if (wc.isLoadingMainFrame()) return;
-    const away = !win.isVisible() || win.isMinimized();
-    if (!away) displayed = true;
-    const changed = displayed && hidden !== away;
-    if (changed) hidden = away;
+    const visible = win.isVisible(), mini = win.isMinimized();
+    if (visible && !mini) displayed = true;
+    const before = hidden || minimized || blurred;
+    if (displayed) {
+      hidden = !visible;
+      minimized = mini;
+      if (visible && !mini && win.isFocusable?.()) blurred = !win.isFocused();
+    }
+    const changed = before !== (hidden || minimized || blurred);
     if (initial || changed) notify();
   }
   const refresh = () => reconcile();
   refreshMonitor.set(session, refresh);
   wc.on('did-finish-load', () => reconcile(true));
   function cleanup() {
+    power?.removeListener('suspend', suspend);
+    power?.removeListener('resume', resume);
+    power?.removeListener('lock-screen', lock);
+    power?.removeListener('unlock-screen', unlock);
     stop();
     if (refreshMonitor.get(session) === refresh) refreshMonitor.delete(session);
   }

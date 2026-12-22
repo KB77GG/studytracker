@@ -1,0 +1,110 @@
+/* Sage Path Desktop v1. Loaded last by the desktop renderers only.
+   Both the sheet and the root scope are required. No generic web fallbacks. */
+:root:has(> body:is([data-desktop-home],[data-desktop-reading],[data-desktop-listening],
+                    .pv[data-desktop-words],[data-desktop-exam])) {
+  /* Foundation */
+  --sage-ivory:#fffefa; --sage-navy:#152137; --sage-slate:#526073;
+  --sage-teal:#006e67; --sage-pine:#00554f; --sage-mint:#e2f4ef;
+  --sage-amber:#8c470b; --sage-sand:#fff3dc; --sage-red:#982929; --sage-rose:#fceae7;
+  --sage-ui:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB",sans-serif;
+  --sage-reader:Georgia,"Times New Roman",serif;
+  --sage-title:28px; --sage-heading:21px; --sage-body:16px; --sage-caption:13px;
+  --sage-ui-leading:1.55; --sage-question-leading:1.75; --sage-passage-leading:1.8;
+  --sage-1:4px; --sage-2:8px; --sage-3:12px; --sage-4:16px; --sage-6:24px;
+  --sage-r1:6px; --sage-r2:9px; --sage-r3:13px;
+
+  /* Semantics */
+  --sage-page:var(--sage-ivory); --sage-text:var(--sage-navy); --sage-subtle:var(--sage-slate);
+  --sage-action:var(--sage-teal); --sage-action-hover:var(--sage-pine);
+  --sage-selected:var(--sage-mint); --sage-border:#dfe4df;
+  --sage-saved:var(--sage-pine); --sage-pending:var(--sage-amber); --sage-notice:var(--sage-sand);
+  --sage-error:var(--sage-red); --sage-error-bg:var(--sage-rose);
+  --sage-disabled:#53615f; --sage-disabled-bg:#edf0ee;
+
+  /* Components */
+  --sage-button-radius:var(--sage-r2); --sage-card-radius:var(--sage-r3);
+  --sage-control-min:40px; --sage-ring:3px solid #b47311; --sage-ring-gap:3px;
+  --sage-status-padding:2px var(--sage-2); --sage-status-radius:var(--sage-r1);
+}
+body[data-desktop-home],body.sp-focus:is([data-desktop-reading],[data-desktop-listening]) {
+  --ink:var(--sage-text); --muted:var(--sage-subtle); --line:var(--sage-border);
+  --teal:var(--sage-action); --teal-strong:var(--sage-action-hover); --mint:var(--sage-selected);
+  --green:var(--sage-action); --paper:var(--sage-page); --serif:var(--sage-reader);
+  font-family:var(--sage-ui);
+}
+body.pv[data-desktop-words] {
+  --pv-canvas:var(--sage-page); --pv-ink:var(--sage-text); --pv-ink-muted:var(--sage-subtle);
+  --pv-primary:var(--sage-action); --pv-primary-strong:var(--sage-action-hover);
+  --pv-primary-soft:var(--sage-selected); --pv-border:var(--sage-border);
+  --pv-font-ui:var(--sage-ui); --pv-font-entry:var(--sage-reader);
+  --pv-danger-ink:var(--sage-error); --pv-danger-soft:var(--sage-error-bg);
+  --pv-warning-ink:var(--sage-pending); --pv-warning-soft:var(--sage-notice);
+  --ws-radius:var(--sage-card-radius);
+}
+body[data-desktop-home] .sp-btn.primary,
+body.pv[data-desktop-words] .pv-btn--primary,
+body:is([data-desktop-reading],[data-desktop-listening]) :is(#spTop #submitBtn,#spBottom #nextQuestion) {
+  min-height:var(--sage-control-min); border-radius:var(--sage-button-radius);
+}
+body.pv[data-desktop-words] .pv-btn:disabled,
+body:is([data-desktop-reading],[data-desktop-listening]) :is(#spTop #submitBtn,#spBottom #nextQuestion):disabled {
+  background:var(--sage-disabled-bg); color:var(--sage-disabled); opacity:1; cursor:not-allowed;
+}
+body:is([data-desktop-home],[data-desktop-reading],[data-desktop-listening],.pv[data-desktop-words],[data-desktop-exam])
+  :is(button,a,summary,input,select,textarea):focus-visible {
+  outline:var(--sage-ring); outline-offset:var(--sage-ring-gap);
+}
+body:is([data-desktop-reading],[data-desktop-listening]) #spReview [data-mode][data-restored-focus],
+body[data-desktop-home] #examSchedule a:focus-visible,
+body:is([data-desktop-reading],[data-desktop-listening]) :is(#spReview [data-mode],#questionNav .q-chip):focus-visible {
+  outline:var(--sage-ring); outline-offset:-3px;
+}
+body[data-desktop-home] #examSchedule .exam-action {
+  padding:var(--sage-1) var(--sage-3); color:var(--sage-saved);
+  background:var(--sage-selected); border-radius:var(--sage-button-radius);
+}
+body.pv[data-desktop-words] .pv-opt[aria-checked=true] {
+  background:var(--sage-selected); box-shadow:inset 3px 0 var(--sage-action);
+}
+body.pv[data-desktop-words] .pv-example {line-height:var(--sage-question-leading)}
+body.pv[data-desktop-words] .pv-save,
+body:is([data-desktop-reading],[data-desktop-listening]) #spProgress #spActions {
+  font-size:var(--sage-caption); font-variant-numeric:tabular-nums;
+}
+body:is([data-desktop-reading],[data-desktop-listening]) #spProgress #spActions {
+  gap:var(--sage-1); font-weight:600;
+}
+body:is([data-desktop-reading],[data-desktop-listening]) #spProgress #spActions [data-tone=saving] {color:var(--sage-pending)}
+body:is([data-desktop-reading],[data-desktop-listening]) #spProgress #spActions [data-tone=saved] {color:var(--sage-saved)}
+body:is([data-desktop-reading],[data-desktop-listening]) #spProgress #spActions [data-tone=error] {color:var(--sage-error)}
+body:is([data-desktop-reading],[data-desktop-listening]) #spReview nav [aria-pressed=true] {
+  background:var(--sage-selected); color:var(--sage-saved); border-color:var(--sage-action);
+}
+body:is([data-desktop-reading],[data-desktop-listening]) #spReview nav [data-mode] {
+  padding:var(--sage-2) var(--sage-3); border-radius:var(--sage-r1) var(--sage-r1) 0 0;
+}
+body:is([data-desktop-reading],[data-desktop-listening]) #spReview :is(.sp-prompt,.sp-analysis) {
+  line-height:var(--sage-question-leading);
+}
+body:is([data-desktop-reading],[data-desktop-listening]) #spReview .sp-answers .wrong {
+  background:var(--sage-error-bg); color:var(--sage-error);
+}
+body:is([data-desktop-reading],[data-desktop-listening]) #spReview .sp-answers .right {
+  background:var(--sage-selected); color:var(--sage-saved);
+}
+body[data-desktop-exam] #save:not(:empty) {
+  color:var(--sage-saved); background:var(--sage-selected);
+  border-radius:var(--sage-status-radius); padding:var(--sage-status-padding);
+}
+body[data-desktop-exam] #save.pending:not(:empty) {color:var(--sage-pending); background:var(--sage-notice)}
+body[data-desktop-exam] #blocked.locked #reason {color:var(--sage-error)}
+body[data-desktop-exam] #receipt tr:nth-child(odd) td {background:#f6f8f5}
+body[data-desktop-exam] #receipt td:first-child {font-weight:600; color:var(--sage-saved)}
+@media (prefers-reduced-motion:reduce) {
+  body[data-desktop-home],body[data-desktop-home] :is(.sp-btn,.sp-rail,a,button),
+  body.pv[data-desktop-words] :is(.pv-btn,.pv-opt,.pv-railbar span),
+  body:is([data-desktop-reading],[data-desktop-listening]) :is(#spTop,#spReview,#spBottom) button,
+  body[data-desktop-exam] :is(button,input,select,a,#save) {
+    transition:none; animation:none; transform:none; scroll-behavior:auto;
+  }
+}

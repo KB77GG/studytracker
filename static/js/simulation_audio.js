@@ -99,19 +99,29 @@
       audio.load?.();
       try {
         await waitForMetadata(audio, Number(options.timeoutMs || 15000));
+        if (destroyed) return false;
+        // Desktop can re-check the server timeline after a slow decode.
+        if (options.offsetAtMetadata) {
+          offsetSeconds = options.offsetAtMetadata(index);
+          if (destroyed) return false;
+          if (!Number.isFinite(offsetSeconds)) throw new Error("expired_audio_slot");
+        }
         const duration = finiteDuration(audio.duration);
         lastAllowedTime = Math.min(Math.max(0, Number(offsetSeconds || 0)), Math.max(0, duration - .05));
         audio.currentTime = lastAllowedTime;
         options.onSectionChange?.(index, resources[index]);
+        if (destroyed) return false;
         transition = false;
         started = true;
         await audio.play();
+        if (destroyed) return false;
         emitState("playing", { duration, resumedAt: lastAllowedTime });
         return true;
       } catch (error) {
+        if (destroyed) return false;
         transition = false;
         emitState("error", { error });
-        options.onError?.(error);
+        if (!destroyed) options.onError?.(error);
         return false;
       }
     }
@@ -135,7 +145,7 @@
 
     function onPause() {
       if (!started || transition || complete || destroyed || audio.ended) return;
-      Promise.resolve(audio.play()).catch((error) => options.onError?.(error));
+      Promise.resolve(audio.play()).catch((error) => { if (!destroyed) options.onError?.(error); });
     }
 
     function onEnded() {

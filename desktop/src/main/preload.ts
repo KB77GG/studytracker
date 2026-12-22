@@ -1,8 +1,10 @@
 import { ipcRenderer } from 'electron';
 
 if (process.isMainFrame && /^\/practice\/desktop\/exams\/[1-9]\d{0,14}$/.test(location.pathname)) {
-  ipcRenderer.on('exam-focus', (_event, away) => {
-    if (typeof away === 'boolean') window.dispatchEvent(new CustomEvent('exam-focus', { detail: away }));
+  ipcRenderer.on('exam-focus', (_event, away, stamp, asleep, powerEdge) => {
+    if (typeof away !== 'boolean' || !Number.isSafeInteger(stamp)) return;
+    const detail = JSON.stringify({away, stamp, asleep: !!asleep, powerEdge: !!powerEdge});
+    window.dispatchEvent(new CustomEvent('exam-focus', { detail }));
   });
   // No generic IPC or renderer API. Only the in-memory partition's fixed
   // delivery record is exchanged, synchronously before the network send.

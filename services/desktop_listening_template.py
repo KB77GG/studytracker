@@ -6,6 +6,9 @@ from services.desktop_reading_template import _once, _replace
 
 
 def _layout(source):
+    source = _once(
+        source, "</head>", '<link rel="stylesheet" href="/static/css/desktop_theme.css"></head>'
+    )
     source = _replace(
         source,
         "{%- set destination =",

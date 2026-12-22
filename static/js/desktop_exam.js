@@ -29,13 +29,14 @@
   const page = previous?.page || crypto.randomUUID().replaceAll('-','');
   sessionStorage.setItem(storage,page);
   const events = previous?.events || [];
-  let last = Math.max(Date.now(),events.at(-1)?.client_ts||0);
+  let last = events.at(-1)?.client_ts||0;
   let active = !!config.started, state=config.guard, proof='', busy=false, done=false;
   let pending = !!previous?.pending, interrupted=!!previous?.dirty;
   let server = Date.parse(config.server), anchor = performance.now(), end = Date.parse(config.deadline);
   let audioEnd=Infinity;
   let edits=0, saved=0, answers={}, mounted=false, saving, playlist, flushing=false, recovery=false;
   let offline=false, frozen=false, failed=false, writing=false;
+  let epoch=0, verifying=false, wakeTimer;
   const now = ()=>server+performance.now()-anchor;
   const due = ()=>active && now()>=end;
   function checkpoint() {
@@ -56,6 +57,10 @@
   function warn(text) { statusText('warning',text); }
   function notice(message='') {
     if (frozen) message='时间已到，已停止作答。'+(offline?'连接中断，恢复后核对收卷结果。':'正在核对收卷结果。');
+    else if (verifying && !state.is_locked && !$('desk').hidden) {
+      message=offline?'连接中断，联网核验前暂停作答。计时继续，到时只收服务器草稿。':
+        watcher.away()?'请返回考试窗口。计时继续，返回后将重新核验。':'正在核对服务器时间和监考状态，计时继续。';
+    }
     $('notice').classList.toggle('restored',message.startsWith('连接已恢复') || message.startsWith('已恢复'));
     statusText('notice',message);
     $('notice').hidden=!message;
@@ -111,22 +116,60 @@
     limit.textContent=state.unlock_count?'再次离开或累计再离开 30 秒':
       `${state.max_leaves} 次或 ${state.max_hidden_seconds} 秒`;
     if (state.exempt) $('limits').textContent='监考人员已设置本场豁免。';
-    else $('limits').replaceChildren(state.unlock_count?'解锁后':'听读两科累计离开 ',limit,
-      state.unlock_count?' 将重锁。':'，阅读时将锁定。','请联系监考人员解锁。禁止复制、剪切、粘贴和拖放。');
-    if (state.is_locked) stop('locked');
+    else $('limits').replaceChildren(state.unlock_count?'解锁后':'阅读时每次离开满 2 秒，返回或到时会检查。听读累计达 ',limit,
+      state.unlock_count?' 将重锁。':' 就会锁定。','请联系监考人员解锁。禁止复制、剪切、粘贴和拖放。');
+    if (state.is_locked) { verifying=false; clearTimeout(wakeTimer); stop('locked'); }
     else if (state.exempt || frozen || !active) warn('');
     else if (state.unlock_count && !listening) warn('已解锁，再次离开将重锁');
+    else if (verifying) warn('');
     else if (state.leave_count>0) warn(listening && now()<audioEnd &&
       $('retryAudio').hidden?'离开已记录，听力继续播放':'请保持在考试窗口');
   }
-  function enqueue(type,signal) {
-    if (failed || due() || done) return;
-    last=Math.max(Date.now(),last+1);
+  function enqueue(type,signal,stamp=Date.now()) {
+    if (failed || done || (due() && now()-(Date.now()-stamp)>=end)) return;
+    last=Math.max(Math.min(stamp,Date.now()),last+1);
     events.push({type,signal,client_ts:last});
     if (checkpoint()) void flush();
   }
   const watcher=DesktopExamGuard.watch({win:window,doc:document,active:()=>active&&!done,exempt:()=>state.exempt,
-    warn,send:enqueue});
+    warn,send:enqueue,protect});
+  const checkGap=DesktopExamGuard.gapDetector(()=>{
+    if (active && !done && !frozen) protect({away:watcher.away(),powerEdge:true});
+  });
+  function guarded(submitting=false) {
+    return verifying || watcher.away() || (pending && !submitting) || frozen || failed || done || due() || state.is_locked;
+  }
+  function protect({away,asleep,powerEdge}) {
+    if (done || failed || frozen) return;
+    epoch++;
+    clearTimeout(wakeTimer);
+    clearTimeout(saving);
+    $('confirm').close();
+    $('desk').inert=true;
+    // Ordinary focus loss does not stop the listening timeline. Sleep, lock,
+    // clock gaps and returns require a new server position before playback.
+    if (!powerEdge && !asleep && away && !verifying) return;
+    verifying=true;
+    haltAudio();
+    warn('');
+    notice();
+    if (!away && !state.is_locked) wakeTimer=setTimeout(()=>void resume(),80);
+  }
+  function intercept(event) {
+    if (!active) return;
+    checkGap();
+    if (guarded()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }
+  for (const type of ['keydown','pointerdown','click','beforeinput','input','change']) {
+    $('desk').addEventListener(type,intercept,true);
+  }
+  $('confirm').addEventListener('click',intercept,true);
+  window.addEventListener('online',()=>{
+    if (active && verifying && !watcher.away() && !state.is_locked) void resume();
+  });
   function stoppedAtDeadline() {
     $('reason').textContent='本卷时间已到';
     $('help').textContent='作答已结束。联网后自动核对收卷状态，以服务器最后保存的答案为准。';
@@ -147,10 +190,13 @@
   }
   let chain=Promise.resolve();
   function post(action,payload={}) {
+    const generation=epoch;
     async function run() {
-      if (done) return null;
+      checkGap();
+      const sent=performance.now();
+      if (done || (generation!==epoch && !['expire','event'].includes(action))) return null;
       if (['save','submit'].includes(action) &&
-          (failed || frozen || due() || state.is_locked || watcher.away() || events.length || $('desk').hidden)) return null;
+          (guarded(action==='submit') || events.length || $('desk').hidden)) return null;
       try {
         // Take the snapshot only once earlier requests have settled. Preserve
         // event identities across timeouts, reload, lost replies and relaunch.
@@ -176,7 +222,11 @@
           location.reload();
           return null;
         }
-        if (data.server) {
+        checkGap();
+        // A pre-sleep response can acknowledge delivered events, but cannot
+        // confirm the clock, unlock the desk or restart a discarded playlist.
+        const stale=generation!==epoch && active;
+        if (data.server && !stale) {
           const stamp=Date.parse(data.server);
           server=active?Math.max(now(),stamp):stamp;
           anchor=performance.now();
@@ -187,13 +237,21 @@
           events.splice(0,n);
           checkpoint();
         }
+        if (stale) return null;
+        if (action==='resume' && performance.now()-sent>1500 && data.ok) {
+          protect({away:watcher.away(),powerEdge:true});
+          return null;
+        }
         report(data.guard);
         if (!response.ok || !data.ok) {
           if (data.error==='audio_in_progress') { notice('听力尚未结束，请稍后再试'); return null; }
           if (data.error==='not_expired') return null;
           if (data.error==='away') notice('请返回窗口，正在重新核验');
           else if (data.error==='prepare_required') intro();
-          else stop(data.error);
+          else {
+            if (data.error==='locked') verifying=false;
+            stop(data.error);
+          }
           return null;
         }
         if (offline) {
@@ -272,7 +330,10 @@
     busy=true; guardStart();
     const ok=await post('start',{proof});
     busy=false; guardStart();
-    if (ok) open(ok);
+    if (ok) {
+      watcher.update();
+      if (!watcher.away() && !verifying) open(ok);
+    }
   };
   function audio(data) {
     haltAudio();
@@ -302,6 +363,11 @@
     $('retryAudio').onclick=()=>resume();
     const resources=data.durations.map((duration,i)=>({duration,url:base+'/audio/'+(i+1)}));
     const current=playlist=SimulationAudio.createLockedPlaylist({audio:media,resources,onError:fail,onComplete:complete,
+      offsetAtMetadata:i=>{
+        checkGap();
+        const cursor=SimulationAudio.timelinePosition(data.durations,start,now());
+        return !verifying && !due() && !cursor.complete && cursor.sectionIndex===i ? cursor.offsetSeconds : NaN;
+      },
       onSectionChange:i=>{
         $('playing').textContent='正在播放 Part '+(i+1);
         if (i!==0 || position.sectionIndex===0) $('tabs').children[i]?.click();
@@ -312,14 +378,15 @@
       // its slot. Stop it and require a fresh server position to recover.
       const part=Number(media.currentSrc.split('/').pop())-1;
       const cursor=start+1000*(data.durations.slice(0,part).reduce((a,b)=>a+b,0)+media.currentTime);
-      if (now()-cursor>1000 || playlist!==current) fail();
+      checkGap();
+      if (now()-cursor>1000 || playlist!==current || verifying || due()) fail();
     };
     $('volume').oninput=()=>playlist?.setVolume($('volume').value);
     $('volume').oninput();
     void playlist.loadSection(position.sectionIndex,position.offsetSeconds);
   }
   function open(data) {
-    if (state.is_locked || done || failed) return;
+    if (state.is_locked || done || failed || frozen || watcher.away() || verifying) return;
     if (due()) return freeze();
     $('desk').inert=false;
     $('blocked').hidden=$('intro').hidden=true;
@@ -327,27 +394,30 @@
     $('mode').textContent=listening?'听力':'阅读';
     $('manual').textContent=listening?'交听力卷':'交阅读卷';
     const keep=mounted && saved!==edits;
+    const unchanged=mounted && (keep || (Object.keys(data.answers).length===Object.keys(answers).length &&
+      Object.keys(answers).every(key=>data.answers[key]===answers[key])));
     mounted=true;
-    if (!keep) { edits=saved=0; answers=data.answers; }
+    if (!unchanged) { edits=saved=0; answers=data.answers; }
     $('mark').innerHTML='<span></span>'.repeat(16);
     for (const item of $('mark').children) item.textContent=config.mark;
     $('manual').hidden=listening;
     if (listening) audioEnd=Date.parse(data.started)+data.durations.reduce((a,b)=>a+b,0)*1000;
-    DesktopExamPaper.render(data.units,base,answers,()=>{
+    if (!unchanged) DesktopExamPaper.render(data.units,base,answers,()=>{
       if (edits++===saved) checkpoint();
       savedLabel(offline?'修改未确认，等待重连':'尚未保存',true);
       clearTimeout(saving);
       saving=setTimeout(save,400);
     });
     if (keep) savedLabel('保留未保存的输入，等待重试',true);
-    else savedLabel(Object.keys(answers).length?'已恢复服务器草稿':'作答后自动保存');
-    if (state.unlock_count) notice();
+    else savedLabel(Object.keys(answers).length?'已恢复服务器草稿':'作答后自动保存到服务器');
+    if (state.unlock_count && !verifying) notice();
     if (interrupted) {
       notice('已恢复服务器草稿，退出或锁定前未确认的修改请重新核对。');
       interrupted=false;
       checkpoint();
     }
     if (listening) audio(data);
+    report(state);
     watcher.update();
     reconcile();
     if (pending) {
@@ -363,17 +433,17 @@
     void flush();
   }
   async function save() {
-    if (writing || pending || failed || frozen || due() || done || busy || saved===edits || watcher.away() || events.length || $('desk').hidden) return;
+    if (writing || guarded() || busy || saved===edits || events.length || $('desk').hidden) return;
     writing=true;
     const revision=edits;
-    savedLabel('正在保存…',true);
+    savedLabel('正在保存到服务器…',true);
     const result=await post('save',{answers:{...answers}});
     writing=false;
     if (done || state.is_locked || frozen || !mounted) return;
     if (result?.saved && revision===edits && !pending) {
       saved=revision;
       checkpoint();
-      savedLabel('已保存 · '+new Date(result.saved).toLocaleTimeString('zh-CN',{hour12:false}));
+      savedLabel('已保存到服务器 · '+new Date(result.saved).toLocaleTimeString('zh-CN',{hour12:false}));
     } else if (!pending) savedLabel('尚未保存，等待重试',true);
   }
   $('manual').onclick=()=>{
@@ -383,11 +453,11 @@
   $('cancel').onclick=()=>$('confirm').close();
   $('submit').onclick=async ()=>{
     $('confirm').close();
-    if (busy || pending || due() || frozen || state.is_locked || watcher.away()) return;
+    if (busy || guarded()) return;
     busy=true;
     $('desk').inert=true;
     await flush();
-    if (!events.length && !state.is_locked) {
+    if (!events.length && !guarded()) {
       pending=true;
       checkpoint();
       savedLabel('交卷待确认',true);
@@ -395,18 +465,28 @@
     } else notice('请等待监考记录同步后再次交卷。');
     busy=false;
     if (!done) {
-      $('desk').inert=pending||frozen||due();
+      $('desk').inert=guarded();
     }
   };
   async function resume() {
-    if (recovery || done || failed || frozen) return;
+    if (recovery || done || failed || frozen || watcher.away() || busy) return;
+    clearTimeout(wakeTimer);
+    const generation=epoch;
     recovery=true;
     const data=await post('resume');
     recovery=false;
-    if (data) {
+    if (data && generation===epoch) {
       watcher.update();
       reconcile();
-      if (!state.hidden_at && !events.length) open(data);
+      if (generation!==epoch || state.hidden_at || events.length || watcher.away()) return;
+      const restored=verifying;
+      verifying=false;
+      if (restored) notice('已恢复作答，计时以服务器为准。');
+      open(data);
+      if (saved!==edits) void save();
+    } else if (verifying && generation!==epoch && !watcher.away()) {
+      clearTimeout(wakeTimer);
+      wakeTimer=setTimeout(()=>void resume(),80);
     }
   }
   $('retry').onclick=()=>active ? resume() : location.reload();
@@ -420,9 +500,10 @@
   let poll=0, polling=false;
   setInterval(async ()=>{
     if (!active || done) return;
+    checkGap();
     const left=Math.max(0,Math.ceil((end-now())/1000));
     $('clock').textContent=[Math.floor(left/60),left%60].map(v=>String(v).padStart(2,'0')).join(':');
-    if (listening && mounted && now()>=audioEnd) {
+    if (listening && mounted && !verifying && now()>=audioEnd) {
       $('manual').hidden=false;
       if (!$('retryAudio').hidden) {
         $('retryAudio').hidden=true;
@@ -439,6 +520,7 @@
         return;
       }
       if (!$('intro').hidden || recovery || busy) return;
+      if (verifying && !watcher.away() && !state.is_locked) return await resume();
       if (pending || (!mounted && !state.is_locked)) return await resume();
       await flush();
       if (events.length) return;

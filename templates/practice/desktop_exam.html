@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ data.name }} · Sage Path</title>
 <link rel="stylesheet" href="/static/css/desktop_exam.css">
+<link rel="stylesheet" href="/static/css/desktop_theme.css">
 </head>
-<body data-exam='{{ data|tojson }}'>
+<body data-desktop-exam data-exam='{{ data|tojson }}'>
 <header>
   <strong>Sage Path</strong><span>{{ data.name }}</span>
   <span id="mode">雅思听读模考</span>
@@ -27,7 +28,7 @@
     </ol>
     <dl>
       <dt>计时与交卷</dt><dd>每科单独计时，刷新、退出和锁定期间计时继续。到时只收服务器已保存的答案。交卷后不能返回，两科交齐后可核对答案。</dd>
-      <dt>窗口与监考</dt><dd>切出或隐藏窗口满 <strong>2 秒</strong> 计一次离开，短暂失焦不计次。{% if hearing %}听力只警告，不暂停。{% endif %}<span id="limits"></span></dd>
+      <dt>窗口与监考</dt><dd>切出、隐藏、锁屏或休眠连续满 <strong>2 秒</strong> 计一次离开，不足 2 秒不计。{% if hearing %}听力只警告，计时不停。{% endif %}<span id="limits"></span></dd>
       <dt>隐私</dt><dd>仅记录本窗口的活动状态和操作类型，不读取剪贴板内容或其他应用。</dd>
     </dl>
     <div class="equipment" {% if not hearing %}hidden{% endif %}>

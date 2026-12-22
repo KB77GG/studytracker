@@ -1,7 +1,8 @@
 :root {
-  --teal:#006e67; --deep:#00554f; --mint:#e2f4ef; --paper:#fffefa;
-  --ink:#152137; --muted:#526073; --line:#dfe4df; --amber:#8c470b; --red:#982929;
-  color:var(--ink); background:var(--paper); font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  --teal:var(--sage-action); --deep:var(--sage-action-hover); --mint:var(--sage-selected); --paper:var(--sage-page);
+  --ink:var(--sage-text); --muted:var(--sage-subtle); --line:var(--sage-border);
+  --amber:var(--sage-pending); --red:var(--sage-error);
+  color:var(--ink); background:var(--paper); font:var(--sage-body)/var(--sage-ui-leading) var(--sage-ui);
   font-variant-numeric:tabular-nums;
 }
 * {box-sizing:border-box}
@@ -19,16 +20,16 @@ main {max-width:1536px; margin:0 auto; width:94%; padding-bottom:18px}
 aside {font-size:14px; color:var(--muted); min-height:42px}
 #save {color:var(--teal); font-weight:600; transition:color 140ms}
 #warning,#notice,#save.pending {color:var(--amber); font-weight:600}
-#notice {font-size:14px; line-height:1.5; background:#fff3dc; border-radius:9px; padding:8px 14px; margin-bottom:6px}
+#notice {font-size:14px; line-height:1.5; background:var(--sage-notice); border-radius:var(--sage-button-radius); padding:8px 14px; margin-bottom:6px}
 #notice.restored {color:var(--deep); background:var(--mint)}
 .panel,dialog {background:#fff; padding:30px 36px; max-width:802px; margin:22px auto; border:1px solid var(--line); border-radius:18px; color:inherit}
-h1 {font-size:28px; margin:3px 0 16px}
-h2 {font-size:21px; line-height:1.45}
+h1 {font-size:var(--sage-title); margin:3px 0 16px}
+h2 {font-size:var(--sage-heading); line-height:1.45}
 h3 {font-size:17px}
 small,h3,dt {color:var(--teal); font-weight:600}
 small {letter-spacing:.055em}
 .subjects {padding:0; gap:10px; list-style:none}
-.subjects li {flex:1; justify-content:space-between; padding:10px 16px; font-size:14px; border-radius:9px; background:#f5f6f3; color:var(--muted)}
+.subjects li {flex:1; justify-content:space-between; padding:10px 16px; font-size:14px; border-radius:var(--sage-button-radius); background:#f5f6f3; color:var(--muted)}
 .subjects li[aria-current] {color:var(--deep); background:var(--mint); box-shadow:inset 3px 0 var(--teal)}
 .subjects b {font-size:16px}
 dl {display:grid; grid-template-columns:auto 1fr; gap:11px 18px; margin:22px 0; font-size:15px}
@@ -39,19 +40,19 @@ dd strong {color:var(--ink)}
 .pledge {display:block; margin-block:16px}
 .actions {border-top:1px solid var(--line); padding-top:18px; gap:12px}
 label {cursor:pointer}
-button,a {display:inline-flex; justify-content:center; align-items:center; min-height:40px; cursor:pointer; color:white; background:var(--teal); border:1px solid transparent; border-radius:9px; padding:8px 17px; line-height:1.35; font-family:inherit; font-weight:600; font-size:15px; text-decoration:none; white-space:nowrap}
+button,a {display:inline-flex; justify-content:center; align-items:center; min-height:40px; cursor:pointer; color:white; background:var(--teal); border:1px solid transparent; border-radius:var(--sage-button-radius); padding:8px 17px; line-height:1.35; font-family:inherit; font-weight:600; font-size:15px; text-decoration:none; white-space:nowrap}
 button,input,select,a {transition:color 150ms,background-color 150ms,border-color 150ms,box-shadow 150ms}
 button:not(:disabled):hover,a:hover {background:var(--deep)}
 .secondary,a,#sound.done {border-color:#c6ddd7; background:white; color:var(--deep)}
 .secondary:not(:disabled):hover,a:hover,#sound.done:hover {color:var(--deep); background:var(--mint); border-color:var(--teal)}
-button:disabled {background:#edf0ee; color:#63706e; cursor:default}
+button:disabled {background:var(--sage-disabled-bg); color:var(--sage-disabled); cursor:default}
 input,select,progress {accent-color:var(--teal); font:inherit; vertical-align:middle}
 input[type=text],select {border:1px solid #99b3ad; border-radius:7px; padding:5px 9px; max-width:100%; background:white; width:14em; color:inherit}
 input[type=text]:hover,select:hover {border-color:var(--teal)}
 [data-limit] label {display:flex; align-items:baseline; gap:2px; margin-block:5px; padding-block:5px; line-height:1.55}
 [data-limit] input[type=checkbox] {flex:none; align-self:flex-start; margin-top:3px}
 input[type=checkbox],input[type=radio] {width:18px; height:18px; margin:0 9px 2px 0}
-:focus-visible {outline:3px solid #b47311; outline-offset:3px}
+:focus-visible {outline:var(--sage-ring); outline-offset:3px}
 dialog {margin:auto; width:450px}
 dialog::backdrop {background:#15213759}
 dialog p,#help {margin:12px 0 22px; color:var(--muted)}
@@ -75,8 +76,8 @@ nav button[aria-pressed=true] {background:var(--teal); color:white}
 #units {min-height:0}
 .unit {display:grid; gap:16px; height:100%; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr)}
 .unit.split {grid-template-columns:1fr 1fr}
-.unit article {overflow:auto; min-height:0; background:white; padding:21px 26px 54px; border:1px solid var(--line); border-radius:13px; line-height:1.75; overflow-wrap:anywhere; scroll-padding:16px}
-.unit article p {margin:12px 0 18px; font:19px/1.8 Georgia,serif}
+.unit article {overflow:auto; min-height:0; background:white; padding:21px 26px 54px; border:1px solid var(--line); border-radius:var(--sage-card-radius); line-height:var(--sage-question-leading); overflow-wrap:anywhere; scroll-padding:16px}
+.unit article p {margin:12px 0 18px; font:19px/var(--sage-passage-leading) var(--sage-reader)}
 .unit:not(.split) article {width:100%; max-width:990px; margin-inline:auto}
 section.group+section.group {border-top:1px solid var(--line); padding-top:22px; margin-top:28px}
 .question {margin:16px 0}
