@@ -160,6 +160,26 @@ def load_objective_draft(exam_id: int, token: str, section: str):
     )
 
 
+@mock_exam_student_bp.get("/api/exam/<int:exam_id>/session/<token>/receipt/<section>")
+def section_receipt(exam_id: int, token: str, section: str):
+    """Whether a section has been handed in, for the page whose hand-in got no answer."""
+    exam, mock_session, error = _runtime_session(exam_id, token)
+    if error:
+        return jsonify({"ok": False, "error": error[0]}), error[1]
+    if section not in {*runtime.OBJECTIVE_SECTIONS, "writing"}:
+        return jsonify({"ok": False, "error": "unsupported_section"}), 404
+    if mock_session.status == MockExamSession.STATUS_REPLACED:
+        raise web.Refused("replaced")
+    page = "mock_exam_result" if section == "writing" else "mock_exam_process"
+    return jsonify(
+        {
+            "ok": True,
+            "submitted": bool(getattr(mock_session, f"{section}_submitted_at")),
+            "next_url": url_for(page, exam_id=exam.id, token=token, **_navigation_args()),
+        }
+    )
+
+
 @mock_exam_student_bp.after_request
 def _private_review_headers(response):
     return no_store(response)

@@ -1,6 +1,6 @@
 """One student of a web mock exam gets another paper, in real Chromium windows.
 
-Usage: NODE_PATH=... D112_CHROMIUM=/abs/chromium D112_OUT=/abs/dir run.sh web
+Usage: NODE_PATH=... D112_CHROMIUM=/abs/chromium D112_OUT=/abs/dir run.sh web [replacement|saving]
 Synthetic people, papers and sound on a random loopback port. Everything else is refused.
 """
 
@@ -58,7 +58,7 @@ def serve(port):
         for kind in ("listening", "reading", "writing")
     }
     with app.app_context():
-        for name in ("Neighbour", "Offline", "Account"):
+        for name in ("Neighbour", "Offline", "Account", "Writer"):
             db.session.add(StudentProfile(full_name="Synthetic " + name))
         user = User(username="synthetic-account", role="student", password_hash="unused")
         db.session.add(user)
@@ -142,7 +142,9 @@ def main():
             try:
                 env = os.environ | {"NODE_PATH": os.environ["D112_NODE_PATH"]}
                 return subprocess.run(
-                    ["node", str(HERE / "web.cjs"), str(port), str(out)], env=env, timeout=150
+                    ["node", str(HERE / "web.cjs"), str(port), str(out), *sys.argv[1:2]],
+                    env=env,
+                    timeout=150,
                 ).returncode
             finally:
                 server.terminate()

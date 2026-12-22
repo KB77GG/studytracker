@@ -55,9 +55,12 @@ class WebPaperTest(unittest.TestCase):
     def begin(self, section):
         self.assertIn(STEM, self.page("listening"))
         self.start()
-        if section == "reading":
+        if section != "listening":
             self.submit("listening")
             self.assertIn(STEM, self.page("reading"))
+        if section == "writing":
+            self.submit("reading")
+            self.page("writing")
 
     def draft(self, section, answers):
         url = f"{self.s.api_url}/draft/{section}"

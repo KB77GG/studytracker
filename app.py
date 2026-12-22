@@ -8745,6 +8745,12 @@ def _exam_section_context(exam, sess, section, paper_version=None):
             else None
         ),
         "submit_url": submit_path,
+        "receipt_url": _url_for_with_practice_navigation(
+            "mock_exam_student.section_receipt",
+            exam_id=exam.id,
+            token=sess.access_token,
+            section=section,
+        ),
         "next_url": _url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=sess.access_token),
         "exit_url": _url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=sess.access_token),
     }

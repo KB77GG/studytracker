@@ -272,6 +272,28 @@ class ArrivalTest(Race, WebPaperTest):
                 self.page("reading", 302)
                 self.assertEqual(self.kept("reading"), (IN_TIME, True))
 
+    def test_receipt_tells_what_became_of_a_hand_in(self):
+        def receipt(section, status=200):
+            reply = self.s.client.get(f"{self.s.api_url}/receipt/{section}")
+            self.assertEqual(reply.status_code, status)
+            return reply.get_json()
+
+        for section, after in (("listening", ""), ("reading", ""), ("writing", "/result")):
+            with self.subTest(section):
+                self.fresh_sitting()
+                self.begin(section)
+                self.busy(section, "submit", IN_TIME)
+                address = self.s.process_url + after
+                known = {"ok": True, "submitted": False, "next_url": address}
+                self.assertEqual(receipt(section), known)
+                self.assertEqual(self.send(section, "submit", IN_TIME)[0], 200)
+                self.assertEqual(receipt(section), {**known, "submitted": True})
+                again = {"ok": True, "already_submitted": True}
+                self.assertEqual(self.send(section, "submit", OLD), (200, again))
+        self.assertEqual(receipt("speaking", 404)["error"], "unsupported_section")
+        self.change(lambda row: setattr(row, "status", MockExamSession.STATUS_REPLACED))
+        self.assertEqual(receipt("writing", 409)["code"], "replaced")
+
     def test_unusable_answers_are_not_remembered(self):
         self.begun("reading")
         for answers in (["TRUE"], {"1": "x" * 200_000}, None):

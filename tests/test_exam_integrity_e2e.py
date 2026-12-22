@@ -8,6 +8,7 @@ from flask import template_rendered
 
 from models import ExamIntegrityState, MockExamSession, db
 from services import exam_integrity
+from tests.approved_exam_hand_in import APPROVED
 from tests.exam_integrity_e2e_support import ROOT, IntegritySandbox
 
 BASELINE_SHA = {
@@ -136,6 +137,20 @@ D1_12_PAPER_RECORD = {
         ("markSaved(sent);\n    syncQuestionNav();", "markSaved();\n    syncQuestionNav();"),
     ],
 }
+
+
+# The script behind the hand-in button of each paper: an attempt which failed can be repeated,
+# and newer text is not taken for saved. The tests in test_exam_hand_in.js run it. Here the
+# approved one takes its place again, so that every byte around it still meets the SHA.
+HAND_IN = '{% include "exam/_hand_in.html" %}\n'
+
+
+def approved_hand_in(section, *texts):
+    """(script, the page with the approved script) for each text."""
+    for text in texts:
+        start = text.index("  const ctx = window.EXAM_CONTEXT;\n")
+        end = text.index("})();\n</script>", start)
+        yield text[start:end], text[:start] + APPROVED[section] + text[end:]
 
 
 class ExamIntegrityRealFlowTest(unittest.TestCase):
@@ -320,6 +335,14 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             # The source check in test_exam_sprint_intensive_pipeline cannot follow includes.
             for name in ("listening_intensive", "intensiveData", "exam_sprint_intensive"):
                 self.assertNotIn(name, served)
+            if suffix:
+                with s.app.test_request_context(s.process_url + suffix):
+                    button_script = s.app.jinja_env.from_string(HAND_IN).render() + "\n"
+                self.assertEqual((source.count(HAND_IN), served.count(button_script)), (1, 1))
+                (script, source), (sent, served) = approved_hand_in(
+                    suffix[1:], source.replace(HAND_IN, ""), served.replace(button_script, "")
+                )
+                self.assertEqual(sent, script)
             for reviewed, approved in D1_12_PAPER_RECORD.get(template_name, []):
                 self.assertEqual(source.count(reviewed), 1)
                 self.assertEqual(served.count(reviewed), 1)

@@ -216,7 +216,7 @@ test('a queued save and a late GET cannot recreate a draft after hand-in', async
 function handIn(f) {
   const start = source.indexOf('window.EXAM_CONTEXT = examContext;');
   const clock = {now: 1000, confirms: 0, posts: []};
-  const countdown = {classList: {toggle() {}}};
+  const countdown = {classList: {toggle() {}}}, note = {};
   const button = f.finish;
   button.classList = {toggle() {}};
   button.addEventListener = (_, fn) => { button.click = fn; };
@@ -224,7 +224,7 @@ function handIn(f) {
     deadline_at: new Date(5000).toISOString(), submit_url: '/hand-in', section_label: 'reading'
   });
   const get = f.context.document.getElementById;
-  f.context.document.getElementById = id => id === 'examCountdown' ? countdown : get(id);
+  f.context.document.getElementById = id => ({examCountdown: countdown, examFinishNote: note})[id] || get(id);
   const fetchDraft = f.context.fetch;
   Object.assign(f.context, {
     currentPassageId: 'last', window: {location: {}}, startedAt: 1000,
@@ -234,11 +234,13 @@ function handIn(f) {
     fetch(url, options) {
       if (url !== '/hand-in') return fetchDraft(url, options);
       clock.posts.push(JSON.parse(options.body).answers);
-      return {ok: true, json: async () => ({ok: true, next_url: '/result'})};
+      const ok = !clock.refused;
+      return {ok, status: ok ? 200 : 503, json: async () => ({ok, next_url: '/result'})};
     }
   });
   f.context.localStorage.removeItem = () => { f.storage.value = null; };
   f.context.testData.passages[0].id = 'last';
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/js/mock_exam_hand_in.js'), 'utf8'), f.context);
   vm.runInContext(source.slice(start, source.indexOf('</script>', start)), f.context);
   return clock;
 }
@@ -301,5 +303,23 @@ test('a stalled GET releases manual hand-in for retry without overwriting the pa
   f.read.promise = Promise.resolve({ok: true, json: async () => ({ok: true, answers: {6: 'old', 7:'other'}})});
   await f.finish.click();
   assert.deepEqual(clock.posts, [{6:'live', 7:'other'}]);
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(f.read.alarm, null);
+});
+
+test('what was edited while a hand-in was on its way is saved once that hand-in has failed', async () => {
+  const a = field(6);
+  const f = fixture([a], {6: 'sent'});
+  const clock = handIn(f);
+  clock.refused = true;
+  f.context.practiceShellController.flush = reason => f.context.saveReadingExamDraft(reason);
+  await f.reply({});
+  await f.finish.click();
+  assert.deepEqual(clock.posts, [{6: 'sent'}]);
+  f.edit(a, 'later');
+  assert.equal(await f.context.saveReadingExamDraft('debounce'), false);
+  assert.deepEqual(f.writes, []);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.finish.disabled, false);
+  assert.deepEqual(f.writes, [{6: 'later'}]);
 });

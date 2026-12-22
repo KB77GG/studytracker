@@ -2946,6 +2946,7 @@ if (examContext) {
 
 {% if exam_context %}
 <button type="button" class="exam-finish-btn" id="examFinishBtn">下一部分 →</button>
+{% include "exam/_hand_in.html" %}
 <script>
 window.EXAM_CONTEXT = examContext;
 (function() {
@@ -2954,7 +2955,17 @@ window.EXAM_CONTEXT = examContext;
   const countdown = document.getElementById('examCountdown');
   const finishBtn = document.getElementById('examFinishBtn');
   const sectionLabel = ctx.section_label || '本部分';
-  let submitted = false;
+  const handIn = MockExamHandIn.create(ctx, {
+    payload: () => ({
+      answers: answerSnapshot(),
+      duration_seconds: Math.max(0, Math.round((Date.now() - practiceStartedAt) / 1000))
+    }),
+    confirmed() {
+      localStorage.removeItem(storageKey);
+      localStorage.removeItem(noteStorageKey);
+      localStorage.removeItem(flagStorageKey);
+    }
+  });
 
   function lastPartIndex() {
     return (typeof test !== 'undefined' && test.sections) ? test.sections.length - 1 : 0;
@@ -2963,7 +2974,7 @@ window.EXAM_CONTEXT = examContext;
     return (typeof activeSectionIndex === 'undefined') || activeSectionIndex >= lastPartIndex();
   }
   function updateFinishBtn() {
-    if (submitted) return;
+    if (handIn.begun()) return;
     if (ctx.section === 'listening' && !window.__simulationAudioComplete) {
       finishBtn.hidden = true;
       return;
@@ -2997,48 +3008,17 @@ window.EXAM_CONTEXT = examContext;
     countdown.textContent = fmt(remaining);
     countdown.classList.toggle('is-warning', remaining <= 10 * 60_000);
     countdown.classList.toggle('is-critical', remaining <= 5 * 60_000);
-    if (remaining <= 0 && !submitted) {
-      submitted = true;
-      forceSubmit();
-    }
-  }
-
-  async function forceSubmit() {
-    const finishBtn = document.getElementById('examFinishBtn');
-    if (finishBtn) { finishBtn.disabled = true; finishBtn.textContent = '提交中...'; }
-    const answers = (typeof answerSnapshot === 'function') ? answerSnapshot() : {};
-    const startedAt = (typeof practiceStartedAt !== 'undefined') ? practiceStartedAt : Date.now();
-    try {
-      const resp = await fetch(ctx.submit_url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
-          answers,
-          duration_seconds: Math.max(0, Math.round((Date.now() - startedAt) / 1000))
-        })
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'submit_failed');
-      localStorage.removeItem(storageKey);
-      localStorage.removeItem(noteStorageKey);
-      localStorage.removeItem(flagStorageKey);
-      window.location.href = data.next_url || ctx.next_url;
-    } catch (err) {
-      if (finishBtn) { finishBtn.disabled = false; finishBtn.textContent = 'Finish section'; }
-      alert('提交失败：' + (err.message || err) + '\n请检查网络后重试。');
-    }
+    if (remaining <= 0) handIn.due();
   }
 
   finishBtn.addEventListener('click', () => {
-    if (submitted) return;
+    if (handIn.begun()) return handIn.send();
     if (!isLastPart()) {
       switchSection(activeSectionIndex + 1);
       return;
     }
     if (!confirm(`确定提交并结束 ${sectionLabel}？提交后无法修改，进入下一科目。`)) return;
-    submitted = true;
-    forceSubmit();
+    handIn.send();
   });
 
   updateFinishBtn();

@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
-const [port, out] = process.argv.slice(2), base = 'http://127.0.0.1:' + port;
+const [port, out, only] = process.argv.slice(2), base = 'http://127.0.0.1:' + port;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const get = async path => (await fetch(base + path)).json();
 const report = {}, refused = new Set(), dialogs = [];
@@ -78,9 +78,62 @@ async function confirm(teacher) {
 }
 const delivery = (teacher, state) => teacher.waitForFunction(s => document.querySelector('.replace-state')?.textContent === s, state, {timeout: 9000});
 
-async function main() {
-  for (let i = 0; ; i += 1) { try { await get('/__t/state'); break; } catch (e) { if (i > 60) throw e; await sleep(200); } }
-  browser = await chromium.launch({executablePath: process.env.D112_CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required']});
+/* Slow saves, a hand-in which is refused and one whose answer is lost: nothing gets lost or sent twice. */
+async function saving() {
+  const page = await window(), url = await enter(page, 'Synthetic Writer'), api = url.replace('/exam/', '/api/exam/');
+  const row = async () => (await get('/__t/state')).rows.find(r => url.endsWith(r.access_token));
+  await begin(page, url);
+  await page.request.post(api + '/submit-listening', {data: {answers: {}}});
+  const saves = [], sent = [];
+  await page.route('**/draft/reading*', async route => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    saves.push(route.request().postDataJSON().answers['1']);
+    if (saves.length === 1) await sleep(1200);
+    return route.continue();
+  });
+  await page.route('**/submit-reading*', route => sent.push('reading') > 1 ? route.continue()
+    : route.fulfill({status: 503, json: {ok: false, code: 'not_saved', error: '暂时无法保存，答案还在这个页面上。请稍后重试。'}}));
+  await page.goto(url + '/reading');
+  await shot(page, 'student-reading');
+  const saved = () => page.waitForFunction(() => document.querySelector('#examSavedIndicator').textContent === 'Saved');
+  const note = async pattern => { await page.waitForSelector('#examFinishNote:not([hidden])'); assert.match(await page.innerText('#examFinishNote'), pattern); };
+  await page.fill('#questionPanel [data-qid="1"]', 'FALSE');
+  await sleep(700);                                          // the first save is under way
+  await page.fill('#questionPanel [data-qid="1"]', 'TRUE');
+  await sleep(700);
+  assert.deepEqual(saves, ['FALSE']);
+  await saved();
+  assert.deepEqual(saves, ['FALSE', 'TRUE']);
+  await page.click('#examFinishBtn');
+  await note(/^交卷没有成功：暂时无法保存，答案还在这个页面上。请稍后重试。$/);
+  report.covered = await page.evaluate(() => {
+    const box = document.querySelector('#nextQuestion').getBoundingClientRect();
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2).id;
+  });
+  await shot(page, 'student-hand-in-again');
+  await page.click('#examFinishBtn');
+  await page.waitForURL(address => address.pathname.endsWith(url.split('/').pop()));
+  assert.deepEqual([sent.length, (await row()).reading_correct], [2, '1']);
+
+  await page.goto(url + '/writing');
+  await page.fill('#essayTask2', 'A quiet room.');
+  await page.click('[data-practice-exam-exit]');
+  await page.waitForURL(address => address.pathname.endsWith(url.split('/').pop()));
+  assert.equal((await row()).writing_essay_task2, 'A quiet room.');
+  await page.goto(url + '/writing');
+  await page.fill('#essayTask2', 'A quiet room helps.');
+  await page.route('**/submit-writing*', async route => { sent.push('writing'); await route.fetch(); return route.abort('connectionreset'); });
+  await page.click('#examFinishBtn');                        // taken, but the answer got lost
+  await note(/^还没有收到交卷回执/);
+  await shot(page, 'student-writing-no-receipt');
+  await page.click('#examFinishBtn');
+  await page.waitForURL(address => address.pathname.endsWith('/result'));
+  assert.deepEqual(sent, ['reading', 'reading', 'writing']);
+  assert.equal((await row()).writing_essay_task2, 'A quiet room helps.');
+  assert.equal(dialogs.splice(0).filter(text => /^confirm 确定提交/.test(text)).length, 2);
+}
+
+async function replacement() {
   const teacher = await window(), a = await window(), b = await window(), c = await window(), d = await window();
 
   const urlA = await enter(a, 'Synthetic Student'), urlB = await enter(b, 'Synthetic Neighbour'), urlC = await enter(c, 'Synthetic Offline');
@@ -219,6 +272,12 @@ async function main() {
   report.queries = Object.fromEntries(Object.entries(await get('/__t/queries')).filter(([k]) => /replacement|student_mock_exams|exam_integrity.dashboard_data/.test(k)));
   report.refusedHosts = [...refused];
   report.dialogs = dialogs;
+  assert.deepEqual(dialogs, []);
+}
+async function main() {
+  for (let i = 0; ; i += 1) { try { await get('/__t/state'); break; } catch (e) { if (i > 60) throw e; await sleep(200); } }
+  browser = await chromium.launch({executablePath: process.env.D112_CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required']});
+  for (const part of [replacement, saving]) if (!only || only === part.name) await part();
   assert.deepEqual(dialogs, []);
 }
 const limit = new Promise((_done, fail) => setTimeout(() => fail(new Error('took too long after: ' + step)), 80000));
