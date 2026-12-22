@@ -28,6 +28,16 @@
 
 疑似误判不再自动更正，这是有意取舍：没有原卷版本，系统无法证明该改成什么。
 
+## 第三轮复审补修（基线 `60477021`）
+
+| 问题 | 修复前 | 修复后 |
+|---|---|---|
+| 试卷内容不完整 | 空题目、空作文、缺答案的试卷仍计时，之后报错或判错 | 首次计时前逐题检查结构、作答位置、标准答案和题图，由 `services/mock_exam_paper_check.py` 统一判断。老师新建模考时就能看到问题 |
+| 等待写入消耗考试时间 | 计时从排队前算起，准时的答案可能被判迟到 | 拿到写入权后才计时。答案按到达时间判断 |
+| 听力录音丢失 | 照样开始计时，页面显示英文错误码 | 不计时，页面自动重试，恢复后可以直接开始 |
+| 旧作文题目缺失 | 发布提示与实际情况不符 | 按缺失、只剩一题、刚变化、未核对分别提示 |
+| 试卷记录缺失后的其他科目 | 单独固定，老师不知道 | 成绩明细写明是哪几科 |
+
 ## 现在的规则
 
 - **一场考试只有一份试卷记录。** 它和开始计时写在同一个事务里，网页和桌面共用。先取得写入权再读状态，所以并发开考只固定一次。
@@ -42,11 +52,13 @@
 ## 审阅范围
 
 - 网页部分是提交 `a8158729`，桌面共用记录是紧随其后的 `539fd757`。本分支上两者要一起用。
-- 单独审阅网页请看 [web-on-main.patch](web-on-main.patch)。它是网页部分移植到 `main@675e9426`（2026-12-22 核对仍是最新主线）的完整差异，含上面的第二轮补修，已去掉桌面专用代码，CI 也已改好。`git apply` 可直接套用。主线之后若有新提交，需重新核对。
-- 新增文件：`services/mock_exam_{web,sitting,library,media,review_papers}.py`、`scripts/create_mock_exam_paper_tables.py`、`templates/exam/paper_unavailable.html`、`templates/admin/_mock_exam_paper_checks.html`。`app.py` 的三科页面和提交路由改为薄封装，净减约 150 行。
-- `exam/process.html` 与 `listening/test_practice.html` 各改一句提示文字，已在字节锁测试里逐字登记，没有改计时、请求或监考代码。
+- 单独审阅网页请看 [web-on-main.patch](web-on-main.patch)。它是网页部分移植到 `main@675e9426`（2026-12-22 核对仍是最新主线）的完整差异，含上面两轮补修，已去掉桌面专用代码，CI 也已改好。`git apply` 可直接套用。主线之后若有新提交，需重新核对。
+- 新增文件：`services/mock_exam_{web,sitting,library,media,paper_check,review_papers}.py`、`scripts/create_mock_exam_paper_tables.py`、`templates/exam/paper_unavailable.html`、`templates/admin/_mock_exam_paper_checks.html`。`app.py` 的三科页面和提交路由改为薄封装，净减约 150 行。
+- `exam/process.html` 改了一句提示文字，`listening/test_practice.html` 改了开考前的录音检查。都在字节锁测试里逐字登记，没有改计时和监考代码。
 
 ## 验证
+
+下表是阶段一交付时的结果，最新回归见[复验报告](REVERIFICATION.md)。
 
 | 命令（`D` 为本目录） | 结果 |
 |---|---|
@@ -55,7 +67,7 @@
 | `portable/run.sh units` | 302 项，297 通过，5 跳过 |
 | `portable/node.sh` | 224 通过 |
 | `portable/smoke.sh exam` | 退出码 0，非回环外呼 0 |
-| 套用补丁后的 `main@675e9426`（第二轮重跑） | 网页、复盘、监考四组共 205 项通过。其中新用例放到上一版补丁上会失败 |
+| 套用补丁后的 `main@675e9426`（第三轮重跑） | 网页、复盘、监考、配卷共 238 项通过。其中新用例放到上一版补丁上会失败 |
 
 没有验证：真实录音、真实题库的媒体路径、生产磁盘占用、真实学生设备。
 

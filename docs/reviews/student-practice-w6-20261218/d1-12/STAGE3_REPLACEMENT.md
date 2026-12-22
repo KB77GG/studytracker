@@ -67,9 +67,20 @@
 
 另外修正：桌面端打不开新场的监考模式时，不再显示「学生已收到」。
 
-**新的部署要求：服务器要装 `ffprobe`**（随 FFmpeg 提供），用来核对 MP3 录音能否播放。没有它时换卷会拒绝并保留原场，普通考试不受影响。
+**新的部署要求：服务器要装 `ffprobe`**（随 FFmpeg 提供），用来逐帧核对录音能否完整播放。没有它时换卷会拒绝并保留原场，普通考试不受影响。
 
 审阅方已在 Mac 的 Electron 45.8.2 上实测全屏阅读中换卷：约 4.3 秒收到回执，进入新听力准备页，学生点开始才计时，听力提交后新阅读为 0/40，旧草稿保留，新旧两场离开次数都是 0。
+
+## 第三轮复审补修（基线 `60477021`）
+
+| 问题 | 现在的做法 |
+|---|---|
+| 新卷题目、答案或题图有缺陷 | 作废原场之前逐题检查，拒绝时写明是哪一题 |
+| 录音只声明了时长 | 逐帧解码整段录音，少 1 秒以上就拒绝。结果会缓存，文件变了才重算 |
+| 同一档案有多个有效场次 | 取得写入权后再数一次。多于一个就拒绝，列出每场的姓名、编号和状态。成绩页也有标记。系统不删除任何记录 |
+| 换卷后新录音丢失 | 学生端不计时并自动重试，老师的换卷面板写明原因 |
+
+后台没有作废多余场次的按钮，目前要由技术人员核实后处理。
 
 ## 到达时间与请求量
 
@@ -89,9 +100,10 @@
 
 | 命令（`D` 为本目录） | 结果 |
 |---|---|
-| `acceptance/run.sh units tests.test_mock_exam_replacement tests.test_mock_exam_replacement_desktop` | 43 + 13 项通过 |
+| `acceptance/run.sh units tests.test_mock_exam_replacement tests.test_mock_exam_replacement_desktop` | 54 + 13 项通过 |
 | `acceptance/run.sh web` 真实 Chromium 全流程 | 通过，页面错误 0，弹窗 0，手机宽度无横向滚动 |
 | `acceptance/run.sh desk replaced 1280x840` 真实 Electron 窗口 | 通过 |
+| `acceptance/run.sh desk lost 1280x840` 新录音丢失再恢复 | 通过 |
 | 原有窗口场景 `edited close clock hide bound resume reviews withdrawn words list twins empty` | 12 项全部通过 |
 | 监考、批改、配卷、网页试卷固定、运行时各组 | 通过，项数见[复验报告](REVERIFICATION.md) |
 | `portable/run.sh units` | 329 项，324 通过，5 跳过 |

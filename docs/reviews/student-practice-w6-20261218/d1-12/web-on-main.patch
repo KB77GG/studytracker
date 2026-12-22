@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index 07779b97..951aa105 100644
+index 07779b97..f05aaeec 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
 @@ -174,7 +174,7 @@ jobs:
@@ -7,12 +7,12 @@ index 07779b97..951aa105 100644
          run: python -m unittest tests.test_teacher_homework_recipients tests.test_teacher_group_homework tests.test_teacher_practice_access -v
        - name: Test submitted mock paper review access and saved results
 -        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow -v
-+        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow tests.test_mock_exam_paper_copy tests.test_mock_exam_review_versions -v
++        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow tests.test_mock_exam_paper_copy tests.test_mock_exam_paper_check tests.test_mock_exam_review_versions -v
        - name: Test optional exam integrity and unchanged exam journeys
          run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes -v
        - name: Test recovery assistant and student journeys with isolated data
 diff --git a/api/mock_exam_admin.py b/api/mock_exam_admin.py
-index af2e092d..75facbec 100644
+index af2e092d..17938f2c 100644
 --- a/api/mock_exam_admin.py
 +++ b/api/mock_exam_admin.py
 @@ -1,17 +1,23 @@
@@ -81,7 +81,7 @@ index af2e092d..75facbec 100644
      return render_template(
          "admin/mock_exam_sessions.html",
          exam=exam,
-@@ -76,26 +57,57 @@ def exam_session_detail(exam_id, session_id):
+@@ -76,26 +57,58 @@ def exam_session_detail(exam_id, session_id):
      exam = MockExam.query.get_or_404(exam_id)
      sess = MockExamSession.query.filter_by(id=session_id, exam_id=exam.id).first_or_404()
  
@@ -117,6 +117,7 @@ index af2e092d..75facbec 100644
 +            "writing": prompts.note,
 +        },
 +        paper_checks=_paper_checks(sess),
++        fixed_apart=papers.fixed_apart(sess),
 +        media_replaced=replaced,
 +        media_missing=missing,
 +        writing_tasks=review.build_writing_review_tasks(prompts.content),
@@ -155,8 +156,61 @@ index af2e092d..75facbec 100644
 +        return jsonify(ok=False, error="页面已过期，试卷或成绩有变化。请刷新后重新核对。"), 409
 +    db.session.commit()
 +    return jsonify(ok=True, correct=grade["correct"], total=grade["total"])
+diff --git a/api/mock_exam_creation.py b/api/mock_exam_creation.py
+index 690a923d..e5a81f2a 100644
+--- a/api/mock_exam_creation.py
++++ b/api/mock_exam_creation.py
+@@ -4,6 +4,7 @@ from flask import current_app, flash, redirect, render_template, request, url_fo
+ from flask_login import current_user
+ 
+ from models import MockExam, db
++from services import mock_exam_paper_copy as copies
+ from services.exam_sprint_catalog import load_sprint_catalog
+ from services.exam_sprint_papers import SprintPaperError, compose_sprint_paper, save_sprint_paper
+ 
+@@ -15,6 +16,16 @@ def _minutes(name, default):
+         return default
+ 
+ 
++def _whole(section, paper, test_id):
++    """Tell the teacher now what would stop the students at the start of the exam."""
++    try:
++        copies.inspect_paper(section, copies.freeze(section, paper), test_id)
++    except copies.Unavailable as error:
++        raise SprintPaperError(
++            f"所选试卷不能使用：{error.reason}。请换一套，或先改正题库。"
++        ) from error
++
++
+ def _selected_papers(catalogs, loaders):
+     """Validate both subjects and writing before any files or exam are persisted."""
+     ids, papers = {}, {}
+@@ -25,16 +36,20 @@ def _selected_papers(catalogs, loaders):
+             papers[subject] = compose_sprint_paper(
+                 current_app.root_path, subject, selections, catalog=catalogs[subject]
+             )
++            _whole(subject, papers[subject], f"sprint_{subject}")
+         elif mode == "existing":
+             test_id = request.form.get(f"{subject}_test_id", "").strip()
+-            if not test_id or not loaders[subject](test_id)[0]:
++            if not test_id or not (paper := loaders[subject](test_id)[0]):
+                 raise SprintPaperError("请选择有效的听力和阅读题目。")
++            _whole(subject, paper, test_id)
+             ids[subject] = test_id
+         else:
+             raise SprintPaperError("请选择有效的题库来源。")
+     writing = request.form.get("writing_test_id", "").strip()
+-    if writing and not loaders["writing"](writing)[0]:
+-        raise SprintPaperError("所选写作题目不存在。")
++    if writing:
++        if not (paper := loaders["writing"](writing)[0]):
++            raise SprintPaperError("所选写作题目不存在。")
++        _whole("writing", paper, writing)
+     return ids, papers, writing
+ 
+ 
 diff --git a/api/mock_exam_review.py b/api/mock_exam_review.py
-index ef897949..729dffba 100644
+index ef897949..423da8e5 100644
 --- a/api/mock_exam_review.py
 +++ b/api/mock_exam_review.py
 @@ -8,8 +8,10 @@ from sqlalchemy.orm.exc import StaleDataError
@@ -283,7 +337,7 @@ index ef897949..729dffba 100644
 +                "payload": {
 +                    "ok": False,
 +                    "error": "prompt_unverified",
-+                    "message": "请先核对学生考试时的写作题目，再发布。",
++                    "message": prompts.hint(data.get("prompt_confirmed")),
 +                    "prompt_version": prompts.check,
 +                },
 +            }
@@ -1278,28 +1332,32 @@ index 00000000..fbc65481
 +    return loaders[section](test_id)[0] if test_id and section in loaders else None
 diff --git a/services/mock_exam_media.py b/services/mock_exam_media.py
 new file mode 100644
-index 00000000..6ad56c71
+index 00000000..b9548470
 --- /dev/null
 +++ b/services/mock_exam_media.py
-@@ -0,0 +1,92 @@
-+"""Which audio and images a sitting started with. Digests only: the files are not copied.
+@@ -0,0 +1,122 @@
++"""The audio and images of mock papers: whether they are there, and which a sitting started with.
 +
-+The library may later replace a file under the same path. A teacher then needs to know it, and
-+the answers stay as they are.
++Digests only: the files are not copied. The library may later replace a file under the same path.
++A teacher then needs to know it, and the answers stay as they are.
 +"""
 +
 +import json
 +import posixpath
++import re
 +from pathlib import Path
 +from urllib.parse import urlsplit
 +
 +from flask import current_app
 +
++from services import mock_exam_paper_check as check
 +from services.exam_sprint import _asset_digest, state_directory
 +
 +KEYS = {"audio", "img_url", "img_local", "local_path", "image", "image_src", "url"}
-+TYPES = (".mp3", ".wav", ".m4a", ".ogg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
++SOUND = (".mp3", ".wav", ".m4a", ".ogg")
++TYPES = (*SOUND, ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
 +ASSETS = "/practice/sprint/assets/"
++ASSET = re.compile(r"[a-f0-9]{64}\.(mp3|png|jpg|jpeg|webp|gif)")  # like its route
 +
 +
 +def _url(key, value):
@@ -1328,22 +1386,29 @@ index 00000000..6ad56c71
 +                _collect(value, found)
 +
 +
-+def _digest(url):
++def _path(url):
++    """The file which the site serves here, whether it exists or not. None for other addresses."""
++    if url.startswith("/static/"):
++        return Path(current_app.static_folder) / url[len("/static/") :]
 +    if url.startswith(ASSETS):
-+        root, name = state_directory(current_app.root_path) / "assets", url[len(ASSETS) :]
-+    elif url.startswith("/static/"):
-+        root, name = Path(current_app.static_folder), url[len("/static/") :]
-+    else:
++        return state_directory(current_app.root_path) / "assets" / url[len(ASSETS) :]
++    return None
++
++
++def _digest(url):
++    path = _path(url)
++    if path is None:
 +        return None
-+    path = (root / name).resolve()
-+    if not path.is_relative_to(root.resolve()) or not path.is_file():
++    if not path.is_file() or (url.startswith(ASSETS) and not ASSET.fullmatch(path.name)):
 +        return ""
 +    stat = path.stat()
++    if not stat.st_size:
++        return ""
 +    return _asset_digest(str(path), stat.st_size, stat.st_mtime_ns, stat.st_ino)
 +
 +
 +def fingerprint(papers):
-+    """{url: sha256} for every local file these papers name; empty for a missing file."""
++    """{url: sha256} for every local file these papers name; empty for a missing or empty file."""
 +    urls = set()
 +    _collect(list(papers), urls)
 +    found = {}
@@ -1355,6 +1420,25 @@ index 00000000..6ad56c71
 +        if digest is not None:
 +            found[url] = digest
 +    return found
++
++
++def lost_image(section, paper):
++    """What a teacher reads when an image of this paper is gone. Recordings are checked apart."""
++    gone = [url for url, digest in fingerprint([paper]).items() if not digest]
++    if any(not url.lower().endswith(SOUND) for url in gone):
++        return check.NAMES[section] + "有题图缺失"
++    return None
++
++
++def lost_sound(paper):
++    """The number of the first part whose recording is gone from here, or None."""
++    for number, section in enumerate(paper.get("sections") or [], 1):
++        value = section.get("audio")
++        url = _url("audio", value) if isinstance(value, str) else None
++        path = url and _path(url)
++        if path and not (path.is_file() and path.stat().st_size):
++            return number
++    return None
 +
 +
 +def differences(recorded):
@@ -1374,12 +1458,201 @@ index 00000000..6ad56c71
 +        elif now != digest:
 +            replaced.append(url)
 +    return replaced, missing
+diff --git a/services/mock_exam_paper_check.py b/services/mock_exam_paper_check.py
+new file mode 100644
+index 00000000..24905358
+--- /dev/null
++++ b/services/mock_exam_paper_check.py
+@@ -0,0 +1,183 @@
++"""Whether a mock paper can be sat and marked. Looked at before a clock starts, not after.
++
++A paper which merely loads can still lack its passages, a box to answer in, or an answer which the
++marking accepts. The rules follow the exam pages and the marking itself, and every full paper of
++the library is held against them in the tests.
++"""
++
++import re
++
++from services import ielts_practice_scoring as scoring
++from services.ielts_exam_payload import build_simulation_payload
++
++UNITS = {"listening": "sections", "reading": "passages"}
++NAMES = {"listening": "听力", "reading": "阅读", "writing": "写作"}
++FULL = {"listening": 4, "reading": 3}
++# The published papers are full tests. Any other id may name a shorter one.
++PUBLISHED = re.compile(r"(?:ielts|jfdr|reading_jijing_|sprint_)\w+")
++SLOT = re.compile(r"\$([^$\s]+)\$")
++IMAGE = re.compile(r"https?://[^/]+/[^/].*|[^:]+\.\w+")
++SPLIT = re.compile(r"\s*/\s*")
++
++
++class Problem(ValueError):
++    """What is wrong, as one phrase for a teacher."""
++
++
++def problem(section, paper, test_id=""):
++    """None for a paper which can be shown whole and marked."""
++    try:
++        _structure(section, paper, test_id)
++        if section in UNITS:
++            _questions(section, paper)
++    except Problem as error:
++        return NAMES[section] + str(error)
++    except (AttributeError, LookupError, TypeError, ValueError):
++        return NAMES[section] + "试卷内容无法识别"
++    return None
++
++
++def opens(section, paper):
++    """Whether the page of a section which is under way can be built at all.
++
++    A question without an answer, or an image which got lost, does not close a running exam.
++    """
++    try:
++        _structure(section, paper, "")
++        return section not in UNITS or bool(build_simulation_payload(paper, section))
++    except (AttributeError, LookupError, TypeError, ValueError):
++        return False
++
++
++def _text(value):
++    return value.strip() if isinstance(value, str) else ""
++
++
++def _rows(value, what):
++    if not isinstance(value, list) or not value or not all(isinstance(v, dict) for v in value):
++        raise Problem(what)
++    return value
++
++
++def _structure(section, paper, test_id):
++    if section == "writing":
++        tasks = _rows(paper.get("tasks"), "没有题目")
++        # The page has one box for each of the two tasks.
++        if sorted(task.get("task") for task in tasks) != [1, 2]:
++            raise Problem("缺少 Task 1 或 Task 2")
++        for task in tasks:
++            if not _text(task.get("prompt")):
++                raise Problem(f" Task {task['task']} 没有题目文字")
++        return
++    units = _rows(
++        paper.get(UNITS[section]), "没有" + ("录音部分" if section == "listening" else "文章")
++    )
++    if PUBLISHED.fullmatch(test_id or "") and len(units) != FULL[section]:
++        raise Problem(f"应有 {FULL[section]} 个部分，现有 {len(units)} 个")
++    for number, unit in enumerate(units, 1):
++        if str(unit.get("section" if section == "listening" else "passage", number)) != str(number):
++            raise Problem(f"第 {number} 部分的顺序不对")
++        if section == "listening" and not _text(unit.get("audio")):
++            raise Problem(f"第 {number} 部分没有录音")
++        if section == "reading":
++            lines = _rows(unit["content"].get("paragraphs"), f"第 {number} 篇没有正文")
++            if not any(_text(line.get("text")) for line in lines):
++                raise Problem(f"第 {number} 篇没有正文")
++        for group in _rows(unit.get("groups"), f"第 {number} 部分没有题目"):
++            _rows(group.get("questions"), f"第 {number} 部分有一组没有题目")
++
++
++def _questions(section, paper):
++    seen = set()
++    shown = build_simulation_payload(paper, section)  # as the page receives it
++    for unit, open_unit in zip(paper[UNITS[section]], shown[UNITS[section]], strict=True):
++        for group, open_group in zip(unit["groups"], open_unit["groups"], strict=True):
++            for question in group["questions"]:
++                key = str(question.get("id") or question.get("number") or "")
++                if not key or key in seen or question.get("number") in (None, ""):
++                    raise Problem("的题号重复或缺失")
++                seen.add(key)
++            _group(section, group, open_group)
++
++
++def _group(section, group, shown):
++    questions = group["questions"]
++    together = scoring._is_combined_multi(group) if section == "listening" else False
++    letters = scoring._reading_shared_expected(group) if section == "reading" else []
++    slots = set(SLOT.findall(_layout(group)))
++    for question, asked in zip(questions, shown["questions"], strict=True):
++        where = f"第 {question['number']} 题"
++        answer = question.get("answer")
++        if not scoring.split_alternatives(answer):
++            raise Problem(where + "没有标准答案")
++        if not _visible(section, group, question, slots, together or letters):
++            raise Problem(where + "没有题目文字或作答位置")
++        offered = _offered(group, question, asked, together)
++        if offered is not None and (not all(offered) or len(set(offered)) != len(offered)):
++            raise Problem(where + "的选项不完整")
++        if together or letters:
++            wanted = letters or scoring.split_letters(answer)
++            right = len(wanted) == len(questions) and set(wanted) <= set(offered or wanted)
++        else:
++            right = _markable(section, group, question, offered)
++        if not right:
++            raise Problem(where + "的标准答案不在选项里")
++
++
++def _layout(group):
++    """The text of the notes or the table in which the answers are filled in."""
++    table = group.get("table") or {}
++    cells = [cell for row in (table.get("content") or []) for cell in _flat(row)]
++    return " ".join([str(group.get("collect") or ""), *cells])
++
++
++def _flat(cell):
++    if isinstance(cell, list):
++        return [text for part in cell for text in _flat(part)]
++    return [str(cell)]
++
++
++def _visible(section, group, question, slots, together):
++    if together:
++        return any(_text(group.get(key)) for key in ("title", "question_title", "desc"))
++    if str(question.get("id")) in slots:
++        return True
++    kind = str(group.get("type") or "")
++    image = any(IMAGE.fullmatch(_text(group.get(key)) or "-") for key in ("img_local", "img_url"))
++    structured = bool(group.get("collect") or (group.get("table") or {}).get("content"))
++    bank = scoring._group_options(group)
++    boxes = (
++        not structured
++        or (kind == "5" and group.get("collect"))
++        or (section == "listening" and image and kind in ("6", "7"))
++        or (len(bank) >= 3 and (kind == "8" or len(group["questions"]) >= 3))
++    )
++    return bool(boxes and (_text(question.get("title")) or image))
++
++
++def _offered(group, question, asked, together):
++    """The keys which the student can choose from. None where the answer is typed."""
++    if asked["response_kind"] == "text" and not together:
++        return None
++    bank = together or asked.get("uses_group_options")
++    options = scoring._group_options(group) if bank else question.get("options") or []
++    return [scoring._option_key(option) for option in options]
++
++
++def _markable(section, group, question, offered):
++    """Whether some answer which the page can send gets the mark."""
++    answer = str(question["answer"])
++    if offered is None:
++        tries = [answer, *(part for part in SPLIT.split(answer) if part)]
++    else:
++        wanted = scoring.split_letters(answer)
++        tries = [*offered, ",".join(key for key in offered if key in wanted)]
++    alone = {**group, "questions": [question]}
++    key = str(question.get("id") or question.get("number"))
++    grade = (
++        scoring.grade_listening_test_answers
++        if section == "listening"
++        else scoring.grade_reading_test_answers
++    )
++    paper = {UNITS[section]: [{"groups": [alone]}]}
++    return any(grade(paper, {key: attempt})["correct"] for attempt in tries)
 diff --git a/services/mock_exam_paper_copy.py b/services/mock_exam_paper_copy.py
 new file mode 100644
-index 00000000..966c7fe1
+index 00000000..db0def4e
 --- /dev/null
 +++ b/services/mock_exam_paper_copy.py
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,215 @@
 +"""The papers a mock sitting started with, for the web and the desktop alike.
 +
 +One database row per sitting names the revision of each section. It is written in the same
@@ -1400,17 +1673,22 @@ index 00000000..966c7fe1
 +
 +from models import MockExamBinding, MockExamPaperCopy, db
 +from services import mock_exam_media as media
++from services import mock_exam_paper_check as check
 +from services.cambridge_answer_corrections import freeze_listening_answers
 +
 +SECTIONS = ("listening", "reading", "writing")
 +
 +
 +class Unavailable(ValueError):
-+    """The papers cannot be opened or kept. ``code`` tells the pages which message to show."""
++    """The papers cannot be opened or kept. ``code`` tells the pages which message to show.
 +
-+    def __init__(self, code="paper_unavailable"):
-+        super().__init__(code)
++    ``reason`` is for teachers and the log. Students only learn that the paper is not whole.
++    """
++
++    def __init__(self, code="paper_unavailable", reason=""):
++        super().__init__(f"{code}: {reason}" if reason else code)
 +        self.code = code
++        self.reason = reason
 +
 +
 +class Paper(NamedTuple):
@@ -1428,8 +1706,19 @@ index 00000000..966c7fe1
 +
 +
 +def freeze(section, paper):
-+    """The paper with the answers it will always be marked with."""
-+    return freeze_listening_answers(paper) if section == "listening" and paper else paper
++    """The paper with the answers it will always be marked with. None when it is no paper."""
++    if not isinstance(paper, dict):
++        return None
++    try:
++        return freeze_listening_answers(paper) if section == "listening" else paper
++    except (AttributeError, LookupError, TypeError, ValueError):
++        return paper  # damaged, and refused as such wherever that matters
++
++
++def inspect_paper(section, paper, test_id, code="paper_unavailable"):
++    """Before any clock: refuse a paper which cannot be shown whole or marked."""
++    if reason := check.problem(section, paper, test_id) or media.lost_image(section, paper):
++        raise Unavailable(code, reason)
 +
 +
 +def begun(row, section=None):
@@ -1491,9 +1780,11 @@ index 00000000..966c7fe1
 +    """The newest papers of the exam, whole or not at all. ``library(section, test_id)`` reads one."""
 +    papers = {}
 +    for section in sections or configured(exam):
-+        paper = freeze(section, library(section, getattr(exam, f"{section}_test_id")))
++        test_id = getattr(exam, f"{section}_test_id")
++        paper = freeze(section, library(section, test_id))
 +        if not paper:
 +            raise Unavailable
++        inspect_paper(section, paper, test_id)
 +        papers[section] = paper
 +    return papers
 +
@@ -1538,6 +1829,8 @@ index 00000000..966c7fe1
 +    paper = load(row, section, library)
 +    if not paper.proven:
 +        raise Unavailable("paper_damaged")
++    # A record made before papers were inspected may name one which cannot be sat.
++    inspect_paper(section, paper.content, getattr(row.exam, f"{section}_test_id"), "paper_damaged")
 +    keep(section, paper.content)
 +
 +
@@ -1562,6 +1855,19 @@ index 00000000..966c7fe1
 +def confirmed(row, section):
 +    record = binding(row)
 +    return bool(record and section in json.loads(record.confirmed_json or "{}"))
++
++
++def fixed_apart(row):
++    """Sections which fixed their own paper, because the record of the whole set had gone missing.
++
++    What was shown and marked is one and the same revision, but maybe not the one of the set.
++    """
++    record = binding(row)
++    starts = [getattr(row, f"{section}_started_at") for section in SECTIONS]
++    first = min(filter(None, starts), default=None)
++    if not record or not first or not record.bound_at or record.bound_at <= first:
++        return []
++    return [section for section in versions(row) if not confirmed(row, section)]
 diff --git a/services/mock_exam_review.py b/services/mock_exam_review.py
 index 2808b348..d4828463 100644
 --- a/services/mock_exam_review.py
@@ -1651,10 +1957,10 @@ index 2808b348..d4828463 100644
              "submitted_at_text": local_time_text(sess.writing_submitted_at),
 diff --git a/services/mock_exam_review_papers.py b/services/mock_exam_review_papers.py
 new file mode 100644
-index 00000000..81020c26
+index 00000000..c9a9b216
 --- /dev/null
 +++ b/services/mock_exam_review_papers.py
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,160 @@
 +"""The paper behind a sitting's review, editor, marking and export.
 +
 +A sitting with a record shows that revision. Older sittings have none: the library paper is then
@@ -1666,6 +1972,7 @@ index 00000000..81020c26
 +from typing import NamedTuple
 +
 +from models import db
++from services import mock_exam_paper_check as check
 +from services import mock_exam_paper_copy as papers
 +from services import mock_exam_review as review
 +from services import mock_exam_runtime as runtime
@@ -1677,8 +1984,14 @@ index 00000000..81020c26
 +    "changed": "本场没有开考时的试卷记录，现行题库也和已保存的结果不符。这里只显示已保存的作答和结果。",
 +    "missing": "开考时的试卷暂时无法读取。这里只显示已保存的作答和结果。",
 +    "prompt": "本场没有开考时的写作题目记录。下面的题目取自现行题库，可能和考试时不同。",
++    "partial": "本场没有开考时的写作题目记录，现行题库里的题目也不完整，可能和考试时不同。",
++    "no_prompt": "找不到本场的写作题目。这里只显示已提交的作文。",
++    "vouched": "找不到本场的写作题目，老师已核实题目后批改。这里只显示已提交的作文。",
 +    "waiting": "已交卷。开考时的试卷暂时无法证实，等老师核对后判分。",
 +}
++
++
++MISSING = "missing"
 +
 +
 +class ReviewPaper(NamedTuple):
@@ -1706,13 +2019,29 @@ index 00000000..81020c26
 +    return [key(r) for r in saved if isinstance(r, dict)] == [key(r) for r in graded]
 +
 +
++def _library_prompts(paper):
++    """An essay is marked against its prompt. A paper which lacks one must not pass for whole."""
++    tasks = (paper or {}).get("tasks")
++    shown = [
++        isinstance(task, dict) and bool(str(task.get("prompt") or "").strip())
++        for task in (tasks[:2] if isinstance(tasks, list) else [])
++    ]
++    if not any(shown):
++        return ReviewPaper(None, "no_prompt")
++    return ReviewPaper(paper, "prompt" if shown == [True, True] else "partial")
++
++
 +def load(row, section, library):
 +    version = papers.versions(row).get(section)
 +    paper = papers.load(row, section, library)
++    if version and paper.content:
++        return ReviewPaper(paper.content, "recorded")
++    if section == "writing" and papers.confirmed(row, section):
++        return ReviewPaper(None, "vouched")  # what the library finds later was not marked
 +    if version:
-+        return ReviewPaper(paper.content, "recorded" if paper.content else "missing")
++        return ReviewPaper(None, "missing")
 +    if section == "writing":
-+        return ReviewPaper(paper.content, "prompt" if paper.content else "missing")
++        return _library_prompts(paper.content)
 +    if runtime.awaits_check(row, section):
 +        return ReviewPaper(None, "waiting")
 +    if paper.content and _explains(row, section, paper.content):
@@ -1735,11 +2064,14 @@ index 00000000..81020c26
 +
 +
 +def candidate(row, section, library):
-+    """What a teacher is asked to confirm: (paper, version). A known other revision never counts."""
-+    paper = papers.load(row, section, library)
-+    if papers.versions(row).get(section) and not paper.content:
++    """What a teacher is asked to confirm: (paper, version). A known other revision never counts.
++
++    Neither does a paper which cannot mark every question: right answers would count as wrong.
++    """
++    paper = papers.load(row, section, library).content
++    if not paper or check.problem(section, paper, getattr(row.exam, f"{section}_test_id")):
 +        return None, None
-+    return paper.content, papers.digest(paper.content) if paper.content else None
++    return paper, papers.digest(paper)
 +
 +
 +def confirm_objective(row, section, version, who, library):
@@ -1763,26 +2095,32 @@ index 00000000..81020c26
 +    """The writing paper, read once: what is shown, checked and kept is this very object."""
 +
 +    content: dict | None
-+    check: str | None  # the version a teacher must confirm before publishing, or "missing"
++    check: str | None  # the version a teacher must confirm before publishing, or MISSING
 +
 +    @property
 +    def tasks(self):
 +        return (self.content or {}).get("tasks") or []
 +
++    def hint(self, confirmed):
++        """What is left to do before publishing."""
++        if confirmed:
++            return "写作题目刚刚有变化。请刷新页面，重新核对后再发布。已保存的批改不会丢。"
++        if self.check == MISSING:
++            return "找不到本场完整的写作题目。请先向学生核实题目并勾选确认，再发布。"
++        return "请先核对学生考试时的写作题目并勾选确认，再发布。"
++
 +
 +def prompts(row, library):
 +    paper = load(row, "writing", library)
-+    if (
-+        not row.exam.writing_test_id
-+        or paper.state == "recorded"
-+        or papers.confirmed(row, "writing")
-+    ):
++    if not row.exam.writing_test_id or paper.state in ("recorded", "vouched"):
 +        return Prompts(paper.content, None)
-+    return Prompts(paper.content, papers.digest(paper.content) if paper.content else "missing")
++    whole = paper.state == "prompt"
++    return Prompts(paper.content, papers.digest(paper.content) if whole else MISSING)
 +
 +
 +def confirm_prompts(row, who, found):
-+    papers.confirm(row, "writing", found.content, who)
++    """Only what the teacher saw whole is kept as the paper of this sitting."""
++    papers.confirm(row, "writing", None if found.check == MISSING else found.content, who)
 diff --git a/services/mock_exam_runtime.py b/services/mock_exam_runtime.py
 index c523bf5d..59dd393a 100644
 --- a/services/mock_exam_runtime.py
@@ -1855,14 +2193,17 @@ index 00000000..ae2b6f09
 +    return db.session.get(MockExamSession, row_id, with_for_update=True)
 diff --git a/services/mock_exam_web.py b/services/mock_exam_web.py
 new file mode 100644
-index 00000000..34a91783
+index 00000000..36ab2510
 --- /dev/null
 +++ b/services/mock_exam_web.py
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,248 @@
 +"""Opening, starting and handing in the sections of a web mock exam.
 +
 +Routes check who is asking and turn the outcome into a response. Every change of a sitting is
 +decided here on its row as it stands under the writer slot, see ``mock_exam_sitting``.
++
++Waiting for that slot is not the student's time: a clock starts once the slot is held, and what
++the student sends is late only when it arrived after the deadline.
 +"""
 +
 +from contextlib import contextmanager
@@ -1873,6 +2214,7 @@ index 00000000..34a91783
 +
 +from models import MockExamSession, db
 +from services import mock_exam_media as media
++from services import mock_exam_paper_check as check
 +from services import mock_exam_paper_copy as papers
 +from services import mock_exam_review_workflow as workflow
 +from services import mock_exam_runtime as runtime
@@ -1884,6 +2226,10 @@ index 00000000..34a91783
 +    "paper_unavailable": (404, "本场试卷目前不完整，还没有开始计时。请联系老师。"),
 +    "paper_changed": (409, "试卷刚刚更新，还没有开始计时。请刷新页面，看到新试卷后再开始。"),
 +    "page_outdated": (409, "本场已经在别处开始，这个页面的试卷已过期。请刷新页面继续作答。"),
++    "recording_missing": (
++        503,
++        "听力录音暂时不能播放，还没有开始计时。请告诉老师，恢复后再点重新检查。",
++    ),
 +    "paper_not_kept": (503, "本场试卷暂时无法保存，还没有开始计时。请稍后重试。"),
 +    "paper_damaged": (503, "本场试卷暂时无法读取，这一科还没有开始计时。请联系老师。"),
 +    "paper_unreadable": (
@@ -1907,6 +2253,12 @@ index 00000000..34a91783
 +        return {"ok": False, "error": self.message, "code": self.code}
 +
 +
++def _refused(refusal):
++    if reason := getattr(refusal, "reason", ""):
++        current_app.logger.warning("Mock exam paper cannot be used: %s", reason)
++    return Refused(refusal.code)
++
++
 +@contextmanager
 +def _writing(failure):
 +    """All or nothing. What the clock and the papers have in common is one transaction."""
@@ -1914,7 +2266,7 @@ index 00000000..34a91783
 +        yield
 +    except (papers.Unavailable, Refused) as refusal:
 +        db.session.rollback()
-+        raise Refused(refusal.code) from refusal
++        raise _refused(refusal) from refusal
 +    except ValueError:
 +        db.session.rollback()
 +        raise
@@ -1924,21 +2276,20 @@ index 00000000..34a91783
 +        raise Refused(failure) from error
 +
 +
-+def open_section(row, section, library, now=None):
++def open_section(row, section, library):
 +    """(paper, version of the set) to show, or (None, None) once the section has been collected.
 +
 +    Listening starts later, by its own request, so its page only displays a candidate. The other
 +    sections start their clock by opening.
 +    """
-+    now = now or datetime.utcnow()
 +    if not getattr(row, f"{section}_started_at"):
 +        if section == "listening" and not papers.begun(row):
 +            return _candidate(row, library)
-+        row = _begin(row, section, library, now)
-+    elif section in runtime.OBJECTIVE_SECTIONS and collect_expired(row, section, library, now):
++        row = _begin(row, section, library)
++    elif section in runtime.OBJECTIVE_SECTIONS and collect_expired(row, section, library):
 +        return None, None
 +    paper = papers.load(row, section, library).content
-+    if not paper:
++    if not paper or not check.opens(section, paper):
 +        raise Refused("paper_unreadable")
 +    return paper, None
 +
@@ -1947,18 +2298,18 @@ index 00000000..34a91783
 +    try:
 +        found = papers.current(row.exam, library)
 +    except papers.Unavailable as refusal:
-+        raise Refused(refusal.code) from refusal
-+    media.fingerprint(found.values())  # cached, so that starting stays quick
++        raise _refused(refusal) from refusal
 +    return found["listening"], papers.set_version(found)
 +
 +
-+def _begin(row, section, library, now):
++def _begin(row, section, library):
 +    with _writing("paper_not_kept"):
 +        row = sitting.locked(row)
 +        if not getattr(row, f"{section}_started_at"):
 +            if section not in papers.versions(row):
-+                papers.bind(row, papers.current(row.exam, library, [section]), now)
++                papers.bind(row, papers.current(row.exam, library, [section]))
 +            papers.secure(row, section, library)
++            now = datetime.utcnow()
 +            if section == "writing":
 +                row.writing_started_at = now
 +                row.writing_deadline_at = now + timedelta(minutes=row.exam.writing_minutes)
@@ -1985,6 +2336,8 @@ index 00000000..34a91783
 +            newest = papers.current(row.exam, library)
 +            if version != papers.set_version(newest):
 +                raise Refused("paper_changed")
++            if media.lost_sound(newest["listening"]):
++                raise Refused("recording_missing")
 +            papers.bind(row, newest)
 +        seconds = runtime.listening_runtime_seconds(row.exam.listening_minutes, audio_seconds)
 +        clock = runtime.start_section_seconds(row, "listening", seconds)
@@ -2013,14 +2366,14 @@ index 00000000..34a91783
 +    return row
 +
 +
-+def collect_expired(row, section, library, now=None):
++def collect_expired(row, section, library):
 +    """Take what was saved in time. True when the section is, or already was, handed in."""
-+    if not runtime.deadline_expired(row, section, now):
++    if not runtime.deadline_expired(row, section):
 +        return False
 +    with _writing("not_saved"):
 +        row = sitting.locked(row)
 +        paper = papers.marking(row, section, library)
-+        runtime.finalize_expired_section(row, row.exam, section, paper, now)
++        runtime.finalize_expired_section(row, row.exam, section, paper)
 +        _finish(row)
 +    return True
 +
@@ -2033,9 +2386,10 @@ index 00000000..34a91783
 +
 +def save_draft(row, section, answers, library):
 +    """(row, saved). An expired section is handed in instead. ValueError for unusable answers."""
++    arrived = datetime.utcnow()
 +    with _writing("not_saved"):
 +        row = _active(row, section)
-+        if saved := runtime.save_draft(row, section, answers):
++        if saved := runtime.save_draft(row, section, answers, arrived):
 +            db.session.commit()
 +        else:
 +            db.session.rollback()
@@ -2046,17 +2400,19 @@ index 00000000..34a91783
 +
 +def submit_objective(row, section, answers, seconds, library):
 +    """Mark the answers, or keep them for a teacher when the paper cannot be proven."""
++    arrived = datetime.utcnow()
 +    with _writing("not_saved"):
 +        row = sitting.locked(row)
 +        if getattr(row, f"{section}_submitted_at"):
 +            db.session.rollback()
 +            return {"already_submitted": True}
 +        row = _active(row, section)
-+        answers, late = runtime.submission_answers(row, section, answers)
++        answers, late = runtime.submission_answers(row, section, answers, arrived)
 +        paper = papers.marking(row, section, library)
 +        grade = runtime.grade_objective_section(paper, answers, section) if paper else {}
++        writes = bool(row.exam.writing_test_id)
 +        runtime.persist_section_grade(
-+            row, section, grade, answers, seconds, late, has_writing=bool(row.exam.writing_test_id)
++            row, section, grade, answers, seconds, late, has_writing=writes, now=arrived
 +        )
 +        _finish(row)
 +    return {"result": grade, "auto_submitted": late, "pending_check": not paper}
@@ -2075,12 +2431,13 @@ index 00000000..34a91783
 +
 +def submit_writing(row, essays, seconds):
 +    """The essays are not marked here: a teacher reviews them."""
++    now = datetime.utcnow()  # when they arrived
 +    with _writing("not_saved"):
 +        row = sitting.locked(row)
 +        if row.writing_submitted_at:
 +            db.session.rollback()
 +            return {"already_submitted": True}
-+        row, now = _active(row, "writing"), datetime.utcnow()
++        row = _active(row, "writing")
 +        late = writing.is_auto_submitted(row.writing_deadline_at, now)
 +        counts = writing.finalize_writing_submission(row, *essays, seconds, late, now=now)
 +        row.current_section = MockExamSession.SECTION_FINISHED
@@ -2090,14 +2447,21 @@ index 00000000..34a91783
 +    return {"result": counts, "auto_submitted": late}
 diff --git a/templates/admin/_mock_exam_paper_checks.html b/templates/admin/_mock_exam_paper_checks.html
 new file mode 100644
-index 00000000..cb517cd3
+index 00000000..fb69bb74
 --- /dev/null
 +++ b/templates/admin/_mock_exam_paper_checks.html
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,67 @@
 +{% if summary.reading.legacy_misgrades %}
 +<div class="card" role="note">
 +  <strong>阅读有 {{ summary.reading.legacy_misgrades }} 题疑似 NOT GIVEN 旧误判。</strong>
 +  <p>学生的作答存成了 NOT，标准答案是 NOT GIVEN，旧系统按错题计分。本场没有可证实的试卷版本，成绩没有自动改动，请老师核对。</p>
++</div>
++{% endif %}
++{% if fixed_apart %}
++{% set names = {'listening': '听力', 'reading': '阅读', 'writing': '写作'} %}
++<div class="card" role="note">
++  <strong>本场第一次开考时的整套试卷记录缺失。</strong>
++  <p>{% for section in fixed_apart %}{{ names[section] }}{% if not loop.last %}、{% endif %}{% endfor %}在学生开始那一科时，按当时的题库单独固定了试卷。展示和判分用的是同一版，之后不会再变；它可能和其他学生的版本不同。</p>
 +</div>
 +{% endif %}
 +{% if media_replaced or media_missing %}
@@ -2115,7 +2479,7 @@ index 00000000..cb517cd3
 +  {% if check.version %}
 +  <p>本场没有可以证实的开考试卷。请先对照题库，确认现行试卷就是学生考的那一份，再判分。</p>
 +  {% else %}
-+  <p>开考时的试卷无法读取，现行题库也不是同一版。请先在题库恢复原来的试卷，再回到这里核对。</p>
++  <p>开考时的试卷无法读取，现行题库不是同一版，或缺题、缺答案。请先在题库恢复原来的试卷，再回到这里核对。</p>
 +  {% endif %}
 +  <details>
 +    <summary>学生已保存的答案（{{ check.answers|length }} 条）</summary>
@@ -2155,7 +2519,7 @@ index 00000000..cb517cd3
 +</script>
 +{% endif %}
 diff --git a/templates/admin/mock_exam_review_editor.html b/templates/admin/mock_exam_review_editor.html
-index a5901efd..28d1ce2b 100644
+index a5901efd..7d409b65 100644
 --- a/templates/admin/mock_exam_review_editor.html
 +++ b/templates/admin/mock_exam_review_editor.html
 @@ -44,11 +44,19 @@
@@ -2172,7 +2536,7 @@ index a5901efd..28d1ce2b 100644
 +  {% if prompt_version and not review_payload.read_only %}
 +  <section class="card review-prompt-check" role="note">
 +    <strong>请先核对写作题目</strong>
-+    <p>{{ '题库中找不到本场的写作题目，也没有开考时的记录。请向学生核实题目后再批改。' if prompt_version == 'missing' else '本场没有开考时的题目记录。下面的题目取自现行题库，可能和学生考试时不同。请对照学生作文核实后再批改。' }}核对完成前不能发布。</p>
++    <p>{{ '找不到本场完整的写作题目：开考时的记录没有或已无法读取，题库里也没有或不完整。请向学生核实题目后再批改。' if prompt_version == 'missing' else '本场没有开考时的题目记录。下面的题目取自现行题库，可能和学生考试时不同。请对照学生作文核实后再批改。' }}核对完成前不能发布。</p>
 +    <label><input type="checkbox" id="promptConfirmed" value="{{ prompt_version }}"> 我已核对，学生作文对应的就是{{ '核实后的' if prompt_version == 'missing' else '下面的' }}题目</label>
 +  </section>
 +  {% endif %}
@@ -2206,7 +2570,7 @@ index a5901efd..28d1ce2b 100644
 +          publishStarted = false;
 +          publishBtn.disabled = false;
 +          setEditorLocked(false);
-+          setState('写作题目还没有核对，或题目有更新。请刷新页面后重新核对。', true);
++          setState(data.message, true);
          } else if (data.errors) {
            publishQueued = false;
            queuedSave = false;
@@ -2215,7 +2579,7 @@ index a5901efd..28d1ce2b 100644
  
    publishBtn.addEventListener('click', function () {
 +    if (promptConfirmed && !promptConfirmed.checked) {
-+      setState('请先核对写作题目，再发布。', true);
++      setState(promptConfirmed.value === 'missing' ? '请先向学生核实写作题目并勾选确认，再发布。' : '请先核对写作题目并勾选确认，再发布。', true);
 +      promptConfirmed.focus();
 +      return;
 +    }
@@ -2404,7 +2768,7 @@ index 97e7f289..6053e718 100644
    const auto = section.auto_submitted ? '（到时自动提交）' : '';
    return `已完成：${section.correct}/${section.total}${band}${auto}`;
 diff --git a/templates/exam/result.html b/templates/exam/result.html
-index 6eee2d63..ac59ea55 100644
+index 6eee2d63..eec4f6b3 100644
 --- a/templates/exam/result.html
 +++ b/templates/exam/result.html
 @@ -45,7 +45,9 @@
@@ -2429,6 +2793,15 @@ index 6eee2d63..ac59ea55 100644
            <p>原始分：<strong>{{ session.reading_correct }}/{{ session.reading_total }}</strong>，正确率 {{ '%.1f'|format(session.reading_accuracy or 0) }}%</p>
            <p>IELTS Reading：<strong>{{ session.reading_ielts_score if session.reading_ielts_score is not none else '—' }}</strong></p>
            <p>用时：{{ session.reading_duration_seconds // 60 }} 分 {{ session.reading_duration_seconds % 60 }} 秒{% if session.reading_auto_submitted %}（到时自动提交）{% endif %}</p>
+@@ -78,7 +82,7 @@
+     </section>
+ 
+     {% if has_writing %}
+-    {% set wt = writing_test.tasks if writing_test else [] %}
++    {% set wt = (writing_test.tasks or []) if writing_test else [] %}
+     <section class="exam-card">
+       <header class="exam-card__head">
+         <h2>Writing</h2>
 @@ -90,6 +94,7 @@
          {% if session.writing_submitted_at %}
            <p>用时：{{ (session.writing_duration_seconds or 0) // 60 }} 分 {{ (session.writing_duration_seconds or 0) % 60 }} 秒{% if session.writing_auto_submitted %}（到时自动提交）{% endif %}</p>
@@ -2437,6 +2810,15 @@ index 6eee2d63..ac59ea55 100644
  
            <div class="exam-essay">
              <h3 style="margin:8px 0;">Task 1（{{ session.writing_task1_words or 0 }} 词）</h3>
+@@ -107,7 +112,7 @@
+ 
+           <div class="exam-essay">
+             <h3 style="margin:8px 0;">Task 2（{{ session.writing_task2_words or 0 }} 词）</h3>
+-            {% if wt and wt[1].prompt %}<p class="exam-essay__prompt">{{ wt[1].prompt }}</p>{% endif %}
++            {% if wt|length > 1 and wt[1].prompt %}<p class="exam-essay__prompt">{{ wt[1].prompt }}</p>{% endif %}
+             <pre class="exam-essay__text">{{ session.writing_essay_task2 or '（未作答）' }}</pre>
+           </div>
+         {% else %}
 diff --git a/templates/exam/review.html b/templates/exam/review.html
 index 4f9dd756..39dcc97c 100644
 --- a/templates/exam/review.html
@@ -2456,18 +2838,66 @@ index 4f9dd756..39dcc97c 100644
      {% if teacher_review %}
        {{ teacher_review_block(teacher_review, session) }}
 diff --git a/templates/listening/test_practice.html b/templates/listening/test_practice.html
-index a5f5549d..ad70d6dd 100644
+index a5f5549d..ca4de49f 100644
 --- a/templates/listening/test_practice.html
 +++ b/templates/listening/test_practice.html
-@@ -1892,7 +1892,7 @@ async function initializeSimulationAudio() {
+@@ -1872,30 +1872,49 @@ async function beginSimulationPlayback() {
+     startButton.disabled = false;
+     startButton.textContent = '重新检查';
+     startButton.onclick = initializeSimulationAudio;
++    simulationAudioLater();
+   }
+ }
+ 
+-async function initializeSimulationAudio() {
++let simulationAudioCheck = 0;
++let simulationAudioRetry = 0;
++
++function simulationAudioLater() {
++  clearTimeout(simulationAudioRetry);
++  simulationAudioRetry = setTimeout(() => initializeSimulationAudio(true), 10000);
++}
++
++/* A recording which is missing may come back. The page then goes on by itself, up to the button. */
++async function initializeSimulationAudio(quiet) {
+   if (!examContext) return;
+   const gate = document.getElementById('simulationAudioGate');
+   const gateState = document.getElementById('simulationAudioGateState');
+   const startButton = document.getElementById('simulationAudioStart');
+-  gate.hidden = false;
+-  gateState.textContent = `正在检查 ${simulationResourceRows().length} 个 Part 的音频资源…`;
+-  startButton.disabled = true;
+-  startButton.textContent = '请稍候';
++  const check = ++simulationAudioCheck;
++  clearTimeout(simulationAudioRetry);
++  if (quiet !== true) {
++    gate.hidden = false;
++    gateState.textContent = `正在检查 ${simulationResourceRows().length} 个 Part 的音频资源…`;
++    startButton.disabled = true;
++    startButton.textContent = '请稍候';
++  }
+   try {
+-    simulationAudioResources = await SimulationAudio.preflightResources(simulationResourceRows());
++    const resources = await SimulationAudio.preflightResources(simulationResourceRows());
++    if (check !== simulationAudioCheck) return;
++    simulationAudioResources = resources;
+     const seconds = simulationAudioResources.reduce((sum, row) => sum + row.duration, 0);
+     gateState.textContent = `音频已准备：${simulationAudioResources.length} 个 Part，共 ${formatClock(seconds)}。`;
+     startButton.disabled = false;
      startButton.textContent = examContext.started_at ? '恢复 Listening' : '开始 Listening';
      startButton.onclick = beginSimulationPlayback;
    } catch (error) {
 -    gateState.textContent = `音频检查失败：${error.message || error}。正式模拟尚未开始。`;
-+    gateState.textContent = `音频检查失败：${error.message || error}。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上联系老师。' : '正式模拟尚未开始。'}`;
++    if (check !== simulationAudioCheck) return;
++    console.warn('Listening recording is not available', error);
++    gateState.textContent = `录音暂时不能播放，正在自动重试。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上告诉老师。' : '还没有开始计时，请告诉老师。'}`;
      startButton.disabled = false;
      startButton.textContent = '重新检查';
      startButton.onclick = initializeSimulationAudio;
++    simulationAudioLater();
+   }
+ }
+ 
 diff --git a/templates/practice/mock_exam_review.html b/templates/practice/mock_exam_review.html
 index c2257e97..3d8057d6 100644
 --- a/templates/practice/mock_exam_review.html
@@ -2584,16 +3014,81 @@ index d7d272a2..18136a45 100644
          with self.app.app_context():
              row = db.session.get(MockExamSession, self.session_id)
 diff --git a/tests/test_exam_integrity_e2e.py b/tests/test_exam_integrity_e2e.py
-index dbf92f65..7bd164f1 100644
+index dbf92f65..41595b99 100644
 --- a/tests/test_exam_integrity_e2e.py
 +++ b/tests/test_exam_integrity_e2e.py
-@@ -18,6 +18,26 @@ BASELINE_SHA = {
+@@ -18,6 +18,88 @@ BASELINE_SHA = {
  }
  
  
 +# D1.12 paper record: wording only, no request, timer or monitoring line. A section handed in
 +# without a proven paper has no score yet, and a failed audio check after the start must not
 +# say that the exam has not begun.
++# The check of the recordings before listening: as reviewed now, and as approved before.
++RECORDING_MAY_COME_BACK = r"""let simulationAudioCheck = 0;
++let simulationAudioRetry = 0;
++
++function simulationAudioLater() {
++  clearTimeout(simulationAudioRetry);
++  simulationAudioRetry = setTimeout(() => initializeSimulationAudio(true), 10000);
++}
++
++/* A recording which is missing may come back. The page then goes on by itself, up to the button. */
++async function initializeSimulationAudio(quiet) {
++  if (!examContext) return;
++  const gate = document.getElementById('simulationAudioGate');
++  const gateState = document.getElementById('simulationAudioGateState');
++  const startButton = document.getElementById('simulationAudioStart');
++  const check = ++simulationAudioCheck;
++  clearTimeout(simulationAudioRetry);
++  if (quiet !== true) {
++    gate.hidden = false;
++    gateState.textContent = `正在检查 ${simulationResourceRows().length} 个 Part 的音频资源…`;
++    startButton.disabled = true;
++    startButton.textContent = '请稍候';
++  }
++  try {
++    const resources = await SimulationAudio.preflightResources(simulationResourceRows());
++    if (check !== simulationAudioCheck) return;
++    simulationAudioResources = resources;
++    const seconds = simulationAudioResources.reduce((sum, row) => sum + row.duration, 0);
++    gateState.textContent = `音频已准备：${simulationAudioResources.length} 个 Part，共 ${formatClock(seconds)}。`;
++    startButton.disabled = false;
++    startButton.textContent = examContext.started_at ? '恢复 Listening' : '开始 Listening';
++    startButton.onclick = beginSimulationPlayback;
++  } catch (error) {
++    if (check !== simulationAudioCheck) return;
++    console.warn('Listening recording is not available', error);
++    gateState.textContent = `录音暂时不能播放，正在自动重试。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上告诉老师。' : '还没有开始计时，请告诉老师。'}`;
++    startButton.disabled = false;
++    startButton.textContent = '重新检查';
++    startButton.onclick = initializeSimulationAudio;
++    simulationAudioLater();
++  }
++}"""
++RECORDING_CHECKED_ONCE = r"""async function initializeSimulationAudio() {
++  if (!examContext) return;
++  const gate = document.getElementById('simulationAudioGate');
++  const gateState = document.getElementById('simulationAudioGateState');
++  const startButton = document.getElementById('simulationAudioStart');
++  gate.hidden = false;
++  gateState.textContent = `正在检查 ${simulationResourceRows().length} 个 Part 的音频资源…`;
++  startButton.disabled = true;
++  startButton.textContent = '请稍候';
++  try {
++    simulationAudioResources = await SimulationAudio.preflightResources(simulationResourceRows());
++    const seconds = simulationAudioResources.reduce((sum, row) => sum + row.duration, 0);
++    gateState.textContent = `音频已准备：${simulationAudioResources.length} 个 Part，共 ${formatClock(seconds)}。`;
++    startButton.disabled = false;
++    startButton.textContent = examContext.started_at ? '恢复 Listening' : '开始 Listening';
++    startButton.onclick = beginSimulationPlayback;
++  } catch (error) {
++    gateState.textContent = `音频检查失败：${error.message || error}。正式模拟尚未开始。`;
++    startButton.disabled = false;
++    startButton.textContent = '重新检查';
++    startButton.onclick = initializeSimulationAudio;
++  }
++}"""
 +D1_12_PAPER_RECORD = {
 +    "exam/process.html": [
 +        (
@@ -2602,11 +3097,8 @@ index dbf92f65..7bd164f1 100644
 +        )
 +    ],
 +    "listening/test_practice.html": [
-+        (
-+            "。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上联系老师。'"
-+            " : '正式模拟尚未开始。'}`;",
-+            "。正式模拟尚未开始。`;",
-+        )
++        (RECORDING_MAY_COME_BACK, RECORDING_CHECKED_ONCE),
++        ("    simulationAudioLater();\n  }\n}\n", "  }\n}\n"),
 +    ],
 +}
 +
@@ -2614,7 +3106,7 @@ index dbf92f65..7bd164f1 100644
  class ExamIntegrityRealFlowTest(unittest.TestCase):
      def make_sandbox(self, tables=True):
          sandbox = IntegritySandbox(create_integrity=tables)
-@@ -34,7 +54,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
+@@ -34,7 +116,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
      def objective(self, s, section, locked=False, expired=False):
          self.assert_page(s, s.process_url + "/" + section, guard=locked)
          if section == "listening":
@@ -2623,7 +3115,7 @@ index dbf92f65..7bd164f1 100644
              self.assertTrue(response.get_json()["ok"])
          if locked:
              with s.app.app_context():
-@@ -196,6 +216,12 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
+@@ -196,6 +278,12 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                  for snippet, count in [(motion_head, 1), (scroll, 2), (award, 1)]:
                      self.assertEqual(source.count(snippet), count)
                      source = source.replace(snippet, "")
@@ -2636,7 +3128,7 @@ index dbf92f65..7bd164f1 100644
              # Reviewed upstream sources keep this test usable in shallow CI clones.
              # Listening/reading track the reviewed 2026-11-27 batch1 integration
              # (exit/save state and analysis readiness); integrity includes are
-@@ -205,7 +231,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
+@@ -205,7 +293,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
              )
              with s.app.test_request_context(s.process_url + suffix):
                  baseline = s.app.jinja_env.from_string(source).render(captured[-1])
@@ -2645,17 +3137,300 @@ index dbf92f65..7bd164f1 100644
              if suffix in {"/listening", "/reading"}:
                  # Both pages must still display the note on assigned practice.
                  note = "老师布置 · 7 天有效 · 12月20日 03:00 截止"
+diff --git a/tests/test_exam_sprint_papers.py b/tests/test_exam_sprint_papers.py
+index 0ea277e3..3a897678 100644
+--- a/tests/test_exam_sprint_papers.py
++++ b/tests/test_exam_sprint_papers.py
+@@ -42,6 +42,7 @@ def fixture(subject, counts=None):
+             "items" if subject == "listening" else "questions": questions,
+         }
+         unit = {"groups": [group], "content": {"text": "Article with the year 1999."}, "passage": 1}
++        unit["content"]["paragraphs"] = [{"label": "A", "text": unit["content"]["text"]}]
+         if subject == "listening":
+             unit["audio"] = {"local_path": f"/practice/sprint/assets/{str(part)*64}.mp3"}
+             group["collect_options"] = {"list": []}
+diff --git a/tests/test_mock_exam_paper_check.py b/tests/test_mock_exam_paper_check.py
+new file mode 100644
+index 00000000..5166e3b3
+--- /dev/null
++++ b/tests/test_mock_exam_paper_check.py
+@@ -0,0 +1,261 @@
++"""A paper which cannot be shown whole or marked starts no clock and replaces nothing."""
++
++import json
++import unittest
++from copy import deepcopy
++from pathlib import Path
++
++from models import MockExamBinding, db
++from practice_tables import normalize_practice_tables
++from services import mock_exam_paper_check as check
++from services import mock_exam_paper_copy as papers
++from tests.exam_integrity_e2e_support import exam_payload
++from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
++
++STATIC = Path(__file__).resolve().parents[1] / "static"
++# Defects of the material itself, for the teachers to correct. Any other paper must pass.
++KNOWN = {"reading_jijing_92_test_58": "阅读第 30 题的标准答案不在选项里"}
++
++
++def unit(paper):
++    return (paper.get("sections") or paper.get("passages"))[0]
++
++
++def group(paper):
++    return unit(paper)["groups"][0]
++
++
++def question(paper):
++    return group(paper)["questions"][0]
++
++
++def twice(paper):
++    group(paper)["questions"].append(deepcopy(question(paper)))
++
++
++OBJECTIVE = {
++    "no groups": lambda p: unit(p).update(groups=[]),
++    "groups are null": lambda p: unit(p).update(groups=None),
++    "no questions": lambda p: group(p).update(questions=[]),
++    "no answer": lambda p: question(p).pop("answer"),
++    "blank answer": lambda p: question(p).update(answer=" . "),
++    "answer is not offered": lambda p: question(p).update(answer="MAYBE"),
++    "no stem": lambda p: question(p).update(title=""),
++    "no options left": lambda p: question(p).update(options=[{"key": ""}]),
++    "nowhere to answer": lambda p: group(p).update(collect="Notes without a gap"),
++    "same number twice": twice,
++    "missing image": lambda p: group(p).update(img_local="reading_tests/images/gone.png"),
++    "not a question": lambda p: group(p).update(questions=["1"]),
++}
++DAMAGE = {
++    "listening": OBJECTIVE
++    | {
++        "no sections": lambda p: p.update(sections=[]),
++        "sections are null": lambda p: p.update(sections=None),
++        "no recording": lambda p: unit(p).pop("audio"),
++    },
++    "reading": OBJECTIVE
++    | {
++        "no passages": lambda p: p.update(passages=[]),
++        "passages are null": lambda p: p.update(passages=None),
++        "no text": lambda p: unit(p)["content"].update(paragraphs=[]),
++    },
++    "writing": {
++        "tasks are null": lambda p: p.update(tasks=None),
++        "no tasks": lambda p: p.update(tasks=[]),
++        "one task": lambda p: p["tasks"].pop(),
++        "no prompt": lambda p: p["tasks"][1].update(prompt=" "),
++        "missing image": lambda p: p["tasks"][0].update(image="images/gone.png"),
++    },
++}
++CASES = [(section, name) for section, names in DAMAGE.items() for name in names]
++
++
++def damaged(section, name):
++    paper = exam_payload(section)
++    DAMAGE[section][name](paper)
++    return paper
++
++
++class ClockTest(WebPaperTest):
++    """P1-1, on the web: every section, whether its paper is fixed already or not."""
++
++    def damage(self, section, name):
++        self.s.paper(section).write_text(json.dumps(damaged(section, name)))
++
++    def upto(self, section):
++        self.fresh_sitting()
++        if section != "listening":
++            self.begin("listening")
++            self.submit("listening")
++        if section == "writing":
++            self.page("reading")
++            self.submit("reading")
++
++    def test_listening_starts_with_a_whole_set_only(self):
++        """The papers of all sections are fixed with it."""
++        for section, name in CASES:
++            with self.subTest(section=section, damage=name):
++                self.fresh_sitting()
++                url = self.s.listening_context()["start_url"]
++                self.damage(section, name)
++                self.assertEqual(self.start(url, 404)["code"], "paper_unavailable")
++                self.assertEqual(self.clock(), (None, None))
++                page = self.page("listening", 404)
++                self.assertIn("还没有开始计时", page)
++                self.assertNotIn(STEM, page)
++                with self.s.app.app_context():
++                    self.assertEqual(papers.versions(self.row()), {})
++
++    def test_paper_fixed_before_this_check_existed(self):
++        for section, name in CASES:
++            if section == "listening":
++                continue  # its clock starts together with its record
++            with self.subTest(section=section, damage=name):
++                self.upto(section)
++                self.swap(section, name)
++                self.assertIn("还没有开始计时", self.page(section, 503))
++                self.assertEqual(self.clock(section), (None, None))
++
++    def test_running_section_stays_open(self):
++        """Its clock cannot be taken back, so only a page which cannot be built is refused."""
++        for section, name in (("reading", "no answer"), ("reading", "missing image")):
++            with self.subTest(section=section, damage=name):
++                self.upto(section)
++                self.page(section)
++                self.swap(section, name)
++                self.assertIn(STEM, self.page(section))
++        self.upto("writing")
++        self.page("writing")
++        self.swap("writing", "tasks are null")
++        self.assertIn("已保存的答案和截止时间不变", self.page("writing", 503))
++        self.upto("reading")
++        self.page("reading")
++        self.swap("reading", "passages are null")
++        self.assertIn("已保存的答案和截止时间不变", self.page("reading", 503))
++
++    def swap(self, section, name):
++        with self.s.app.app_context():
++            version = papers.keep(section, damaged(section, name))
++            setattr(db.session.get(MockExamBinding, self.row().id), section + "_version", version)
++            db.session.commit()
++
++    def test_teacher_cannot_mark_with_a_paper_without_answers(self):
++        self.begin("reading")
++        self.lose_record()
++        self.submit("reading")
++        self.damage("reading", "no answer")
++        teacher = self.s.teacher_client()
++        detail = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
++        self.assertNotIn("js-confirm-paper", teacher.get(detail).get_data(as_text=True))
++        with self.s.app.app_context():
++            version = papers.digest(damaged("reading", "no answer"))
++        reply = teacher.post(detail + "/papers/reading/confirm", json={"version": version})
++        self.assertEqual(reply.status_code, 409)
++        self.assertEqual(self.score("reading"), (None, None))
++        self.restore("reading")
++        self.assertIn("js-confirm-paper", teacher.get(detail).get_data(as_text=True))
++
++
++class RuleTest(unittest.TestCase):
++    def accepts(self, section, **data):
++        paper = exam_payload(section)
++        group(paper).update(data)
++        self.assertIsNone(check.problem(section, paper))
++
++    def refuses(self, reason, section, **data):
++        paper = exam_payload(section)
++        group(paper).update(data)
++        self.assertIn(reason, check.problem(section, paper) or "")
++
++    def choice(self, number, answer, options=(), **data):
++        return {
++            "id": str(number),
++            "number": number,
++            "title": f"Statement {number}",
++            "answer": answer,
++            "options": [{"key": key, "title": key} for key in options],
++            **data,
++        }
++
++    def test_each_damage_is_named_and_an_intact_paper_passes(self):
++        for section, names in DAMAGE.items():
++            self.assertIsNone(check.problem(section, exam_payload(section)))
++            for name in set(names) - {"missing image"}:  # files are looked at elsewhere
++                with self.subTest(section=section, damage=name):
++                    self.assertTrue(check.problem(section, damaged(section, name)))
++            for nothing in (None, [], "paper", {}):
++                self.assertTrue(check.problem(section, nothing))
++
++    def test_published_papers_are_full_tests(self):
++        paper = exam_payload("reading")
++        self.assertIsNone(check.problem("reading", paper, "synthetic-reading"))
++        self.assertIn("应有 3 个", check.problem("reading", paper, "ielts10_test1_reading"))
++
++    def test_a_correct_answer_can_be_given(self):
++        letters = [{"title": key, "content": key} for key in "ABCDE"]
++        bank = {"list": letters}
++        two = [self.choice(n, "A,C") for n in (1, 2)]
++        for section in ("listening", "reading"):
++            self.accepts(section, type=2, questions=two, collect_option=bank)
++            self.refuses(
++                "不在选项里",
++                section,
++                type=2,
++                questions=[self.choice(n, "A,F") for n in (1, 2)],
++                collect_option=bank,
++            )
++            self.accepts(section, type=8, questions=[self.choice(1, "C")], collect_option=bank)
++            self.refuses(
++                "不在选项里",
++                section,
++                type=8,
++                questions=[self.choice(1, "F")],
++                collect_option=bank,
++            )
++            self.accepts(section, type=9, questions=[self.choice(1, "A,B", "ABC")])
++            self.refuses("不在选项里", section, type=9, questions=[self.choice(1, "A,D", "ABC")])
++            for typed in ("garden / the garden", "7.30", "NOT GIVEN", "B"):
++                self.accepts(section, type=3, questions=[self.choice(1, typed)])
++            self.refuses("没有标准答案", section, type=3, questions=[self.choice(1, " / ")])
++
++    def test_gaps_in_notes_and_tables(self):
++        blank = self.choice(1, "garden", title="")
++        for section in ("listening", "reading"):
++            self.accepts(section, type=4, questions=[blank], collect="They met in the $1$.")
++            self.accepts(
++                section, type=3, questions=[blank], table={"content": [["Place", "the $1$"]]}
++            )
++            self.refuses("作答位置", section, type=4, questions=[blank], collect="They met.")
++            self.refuses("题目文字", section, type=4, questions=[blank])
++        self.accepts("listening", type=7, questions=[blank], img_local="listening_tests/map.png")
++        nowhere = "https://example.aliyuncs.com"  # what the source puts where there is no image
++        self.refuses("题目文字", "listening", type=7, questions=[blank], img_url=nowhere)
++
++
++@unittest.skipUnless((STATIC / "reading_tests/catalog.json").exists(), "needs the library")
++class LibraryTest(unittest.TestCase):
++    """The check must not keep an existing paper from being used."""
++
++    def test_every_full_paper_passes(self):
++        found, count = {}, 0
++        for folder, section in {
++            "listening_tests": "listening",
++            "reading_tests": "reading",
++            "reading_jijing": "reading",
++            "writing_tests": "writing",
++        }.items():
++            for path in sorted((STATIC / folder).glob("*.json")):
++                paper = json.loads(path.read_text(encoding="utf-8"))
++                if not paper.keys() & {"sections", "passages", "tasks"}:
++                    continue
++                paper = papers.freeze(section, normalize_practice_tables(paper))
++                count += 1
++                if reason := check.problem(section, paper, path.stem):
++                    found[path.stem] = reason
++        self.assertGreater(count, 200)
++        self.assertLessEqual(found.items(), KNOWN.items())
++
++
++if __name__ == "__main__":
++    unittest.main()
 diff --git a/tests/test_mock_exam_paper_copy.py b/tests/test_mock_exam_paper_copy.py
 new file mode 100644
-index 00000000..24821221
+index 00000000..0564c23d
 --- /dev/null
 +++ b/tests/test_mock_exam_paper_copy.py
-@@ -0,0 +1,503 @@
+@@ -0,0 +1,639 @@
 +"""Editing the library around a web mock exam: real routes and loaders, synthetic papers."""
 +
 +import json
++import sqlite3
 +import threading
++import time
 +import unittest
++from contextlib import closing
++from datetime import datetime, timedelta
 +from unittest.mock import patch
 +
 +from sqlalchemy.exc import OperationalError
@@ -2849,6 +3624,75 @@ index 00000000..24821221
 +        self.assertTrue(self.submit("listening")["already_submitted"])
 +
 +
++class WaitingTest(WebPaperTest):
++    """Another request holds the writer slot. That time is not the student's."""
++
++    def while_busy(self, call, seconds=0.9):
++        """(result, when the slot was free again)."""
++        with self.s.app.app_context():
++            path, replies = db.engine.url.database, []
++        with closing(sqlite3.connect(path, isolation_level=None)) as other:
++            other.execute("BEGIN IMMEDIATE")
++            thread = threading.Thread(target=lambda: replies.append(call()))
++            thread.start()
++            time.sleep(seconds)
++            self.assertEqual(replies, [])
++            free = datetime.utcnow()
++            other.execute("ROLLBACK")
++        thread.join(30)
++        return replies[0], free
++
++    def test_no_clock_runs_before_the_page_can_open(self):
++        self.begin("listening")
++        self.submit("listening")
++        for section in ("reading", "writing"):
++            with self.subTest(section):
++                page, free = self.while_busy(lambda section=section: self.page(section))
++                self.assertIn(STEM if section == "reading" else "Task 1", page)
++                started, deadline = self.clock(section)
++                self.assertGreaterEqual(started, free)
++                self.assertEqual(deadline - started, timedelta(minutes=60))
++                if section == "reading":
++                    self.submit("reading")
++
++    def test_answers_which_arrived_in_time_count(self):
++        for section in ("listening", "reading"):
++            for how in ("submit", "save"):
++                with self.subTest(section, how=how):
++                    self.fresh_sitting()
++                    self.begin(section)
++                    self.assertEqual(self.draft(section, {"1": "FALSE"}), 200)
++                    self.s.expire(section, 0.5)
++                    if how == "submit":
++                        reply, _free = self.while_busy(lambda s=section: self.submit(s))
++                        self.assertFalse(reply["auto_submitted"])
++                    else:
++                        reply = self.while_busy(lambda s=section: self.draft(s, {"1": "TRUE"}))
++                        self.assertEqual(reply[0], 200)
++                        self.assertEqual(self.draft(section, {"1": "FALSE"}), 409)  # too late
++                    self.assertEqual(self.score(section), (1, 1))
++                    with self.s.app.app_context():
++                        late = getattr(self.row(), section + "_auto_submitted")
++                        self.assertEqual(late, how == "save")
++
++    def test_answers_which_arrived_late_do_not(self):
++        self.begin("reading")
++        self.assertEqual(self.draft("reading", {"1": "FALSE"}), 200)
++        self.s.expire("reading")
++        reply, _free = self.while_busy(lambda: self.submit("reading"))
++        self.assertTrue(reply["auto_submitted"])
++        self.assertEqual(self.score("reading"), (0, 1))
++
++    def test_essays_which_arrived_in_time_are_not_marked_as_late(self):
++        self.begin("reading")
++        self.submit("reading")
++        self.page("writing")
++        self.s.expire("writing", -4.5)  # five seconds are allowed for sending them
++        essays = {"essay_task1": "First.", "essay_task2": "Second."}
++        reply, _free = self.while_busy(lambda: self.post("submit-writing", **essays))
++        self.assertFalse(reply["auto_submitted"])
++
++
 +class UnreadablePaperTest(WebPaperTest):
 +    """A section starts with a paper which can be shown, or its clock does not run."""
 +
@@ -2875,6 +3719,30 @@ index 00000000..24821221
 +                self.restore(section)
 +                self.assertIn("quiet room", self.page(section))
 +                self.assertIsNotNone(self.clock(section)[0])
++
++    def test_listening_waits_for_its_recording(self):
++        """The page looked at the recordings before. They may be gone when it starts."""
++        self.s.app.static_folder = str(self.s.root / "static")
++        sound = self.s.root / "static/listening/part-1.mp3"
++        sound.parent.mkdir(parents=True)
++        path = self.s.paper("listening")
++        paper = json.loads(path.read_text())
++        paper["sections"][0]["audio"] = sound.name
++        path.write_text(json.dumps(paper))
++        sound.write_bytes(b"sound")
++        url = self.s.listening_context()["start_url"]
++        for damage in (sound.unlink, lambda: sound.write_bytes(b"")):
++            damage()
++            reply = self.start(url, 503)
++            self.assertEqual(reply["code"], "recording_missing")
++            self.assertIn("还没有开始计时", reply["error"])
++            self.assertEqual(self.clock(), (None, None))
++            with self.s.app.app_context():
++                self.assertEqual(papers.versions(self.row()), {})
++            sound.write_bytes(b"sound")
++        self.start(url)  # the page which waited goes on
++        sound.unlink()
++        self.start(url)  # a running section never stops for it
 +
 +    def test_copy_is_whole_again_once_the_section_starts(self):
 +        self.before("reading")
@@ -2912,6 +3780,45 @@ index 00000000..24821221
 +                    self.assertEqual(kept, {"1": "TRUE"})
 +                    # The exam goes on.
 +                    self.page("reading" if section == "listening" else "writing")
++
++    def detail(self):
++        url = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
++        page = self.s.teacher_client().get(url)
++        self.assertEqual(page.status_code, 200)
++        return page.get_data(as_text=True)
++
++    def test_sections_after_a_lost_record_are_one_paper_each_and_the_teacher_knows(self):
++        """Listening had fixed all papers. Without that record each later section fixes its own."""
++        note = "单独固定"
++        self.begin("listening")
++        self.assertNotIn(note, self.detail())
++        self.lose_record()
++        for section in papers.SECTIONS:
++            self.edit(section, "SECOND")
++        self.submit("listening")
++        self.assertEqual(self.score("listening"), (None, None))  # not marked with the second one
++        self.assertIn("SECOND", self.page("reading"))
++        for section in ("reading", "writing"):
++            self.edit(section, "THIRD")
++        self.assertNotIn("THIRD", self.page("reading"))
++        self.assertIn(note, self.detail())
++        self.post("submit-reading", answers={"1": "FALSE"})
++        self.assertEqual(self.score("reading"), (1, 1))  # as it was shown
++        self.assertIn("THIRD", self.page("writing"))
++        self.edit("writing", "FOURTH")
++        self.assertNotIn("FOURTH", self.page("writing"))
++        self.post("submit-writing", essay_task1="First.", essay_task2="Second.")
++        with self.s.app.app_context():
++            self.assertEqual(set(papers.versions(self.row())), {"reading", "writing"})
++        page = self.detail()
++        self.assertIn(note, page)
++        self.assertIn('data-paper-check="listening"', page)
++
++    def test_an_ordinary_sitting_has_no_such_note(self):
++        self.begin("reading")
++        self.submit("reading")
++        self.page("writing")
++        self.assertNotIn("单独固定", self.detail())
 +
 +    def test_lost_copy(self):
 +        for section in ("listening", "reading"):
@@ -3236,10 +4143,10 @@ index 41d6df7b..7dee62a5 100644
      unittest.main()
 diff --git a/tests/test_mock_exam_review_versions.py b/tests/test_mock_exam_review_versions.py
 new file mode 100644
-index 00000000..59333779
+index 00000000..05cfd304
 --- /dev/null
 +++ b/tests/test_mock_exam_review_versions.py
-@@ -0,0 +1,349 @@
+@@ -0,0 +1,402 @@
 +"""Reviews of web mock exams after the library was edited: real pages, synthetic papers."""
 +
 +import json
@@ -3452,6 +4359,59 @@ index 00000000..59333779
 +            self.assertEqual(papers.versions(self.row()), {})
 +            self.assertTrue(papers.confirmed(self.row(), "writing"))
 +
++    def incomplete(self, tasks):
++        path = self.s.paper("writing")
++        path.write_text(json.dumps(json.loads(path.read_text()) | {"tasks": tasks}))
++
++    def test_paper_without_its_prompts_is_not_taken_for_one(self):
++        """The page used to say "the prompts below" with none below, and then kept that paper."""
++        whole = json.loads(self.s.paper("writing").read_text())["tasks"]
++        for name, tasks in {
++            "null": None,
++            "number": 5,
++            "empty": [],
++            "blank": [{**task, "prompt": " "} for task in whole],
++            "second is gone": [whole[0]],
++            "second has no prompt": [whole[0], {**whole[1], "prompt": None}],
++        }.items():
++            with self.subTest(name):
++                self.incomplete(tasks)
++                views = self.views()
++                self.assertIn('id="promptConfirmed" value="missing"', views["editor"])
++                self.assertIn("找不到本场完整的写作题目", views["editor"])
++                self.assertNotIn("下面的题目取自现行题库，可能", views["editor"] + views["review"])
++                self.assertEqual(whole[0]["prompt"] in views["editor"], name.startswith("second"))
++                reply = self.publish(409)
++                self.assertEqual(reply["prompt_version"], "missing")
++                self.assertIn("向学生核实题目", reply["message"])
++        self.publish(prompt_confirmed="missing")
++        with self.s.app.app_context():
++            self.assertEqual(papers.versions(self.row()), {})
++
++    def test_publishing_hint_says_what_to_do(self):
++        version = self.views()["editor"].split('id="promptConfirmed" value="')[1].split('"')[0]
++        self.assertIn("请先核对学生考试时的写作题目", self.publish(409)["message"])
++        self.edit("writing")
++        changed = "写作题目刚刚有变化。请刷新页面"
++        self.assertIn(changed, self.publish(409, prompt_confirmed=version)["message"])
++        self.s.paper("writing").unlink()
++        self.assertIn(changed, self.publish(409, prompt_confirmed=version)["message"])
++        self.assertIn("向学生核实题目", self.publish(409)["message"])
++
++    def test_published_without_prompts_stays_without_them(self):
++        """What the library finds later was not what the teacher marked."""
++        path = self.s.paper("writing")
++        text = path.read_text()
++        path.unlink()
++        self.publish(prompt_confirmed="missing")
++        path.write_text(text)
++        self.edit("writing", "ANOTHER ESSAY")
++        views = self.views()
++        self.assertNotIn("ANOTHER ESSAY", "".join(views.values()))
++        for name in ("review", "admin"):
++            self.assertIn("老师已核实题目后批改", views[name])
++            self.assertIn("First essay.", views[name])
++
 +    def test_reading_a_result_never_changes_it(self):
 +        """An answer NOT used to be marked wrong against NOT GIVEN. Nobody is regraded by looking."""
 +        paper = json.loads(self.s.paper("reading").read_text())
@@ -3621,10 +4581,10 @@ index 5e598321..7c008e76 100644
  
          self._login(self.student_id)
 diff --git a/tests/test_mock_exam_runtime_routes.py b/tests/test_mock_exam_runtime_routes.py
-index edd887cb..e8d3fd58 100644
+index edd887cb..a588f3ff 100644
 --- a/tests/test_mock_exam_runtime_routes.py
 +++ b/tests/test_mock_exam_runtime_routes.py
-@@ -1,9 +1,16 @@
+@@ -1,9 +1,14 @@
  import unittest
 +from unittest.mock import patch
  
@@ -3633,15 +4593,13 @@ index edd887cb..e8d3fd58 100644
  from api.mock_exam_student import mock_exam_student_bp
  from models import MockExam, MockExamSession, db
 +from services import mock_exam_paper_copy as papers
++from tests.exam_integrity_e2e_support import exam_payload
 +
-+PAPERS = {
-+    "listening": {"id": "listening-test", "sections": []},
-+    "reading": {"id": "reading-test", "passages": []},
-+}
++PAPERS = {section: exam_payload(section) for section in ("listening", "reading")}
  
  
  class MockExamRuntimeRouteTest(unittest.TestCase):
-@@ -44,6 +51,11 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
+@@ -44,6 +49,11 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
              db.session.commit()
              self.exam_id = exam.id
          self.client = self.app.test_client()
@@ -3653,7 +4611,7 @@ index edd887cb..e8d3fd58 100644
  
      def tearDown(self):
          with self.app.app_context():
-@@ -51,7 +63,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
+@@ -51,7 +61,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
              db.drop_all()
  
      def test_preflight_start_is_idempotent_and_server_owned(self):
@@ -3662,7 +4620,7 @@ index edd887cb..e8d3fd58 100644
          first = self.client.post(url, json={}).get_json()
          second = self.client.post(url, json={}).get_json()
          self.assertTrue(first["ok"])
-@@ -67,7 +79,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
+@@ -67,7 +77,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
              )
  
      def test_verified_audio_duration_sets_runtime_and_completion_is_idempotent(self):
@@ -3671,7 +4629,7 @@ index edd887cb..e8d3fd58 100644
          complete_url = f"/api/exam/{self.exam_id}/session/runtime-token/complete-listening-audio"
          started = self.client.post(start_url, json={"audio_duration_seconds": 1519.2}).get_json()
          self.assertTrue(started["ok"])
-@@ -84,7 +96,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
+@@ -84,7 +94,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
          self.assertEqual(first["deadline_at"], second["deadline_at"])
  
      def test_draft_round_trip_returns_only_student_answers_and_clock(self):
@@ -3703,3 +4661,46 @@ index 544e1b22..71b8a8ba 100644
                                          "central_sentences": {"sentences": ["Source sentence."]},
                                      }
                                  ],
+diff --git a/tests/test_mock_sprint_creation.py b/tests/test_mock_sprint_creation.py
+index 121cba7d..4aa5a34c 100644
+--- a/tests/test_mock_sprint_creation.py
++++ b/tests/test_mock_sprint_creation.py
+@@ -11,6 +11,7 @@ with patch.object(Config, "SQLALCHEMY_DATABASE_URI", "sqlite:///:memory:"):
+     from tests import test_task_assignment_routes as routes
+ from models import MockExam
+ from services.exam_sprint_papers import load_sprint_paper
++from tests.exam_integrity_e2e_support import exam_payload
+ from tests.test_exam_sprint_papers import fixture
+ 
+ 
+@@ -129,6 +130,15 @@ class MockSprintCreationTest(unittest.TestCase):
+ 
+         self.assertFalse(Path(self.state, "papers").exists())
+ 
++    def test_defective_material_is_refused_while_the_teacher_can_still_choose(self):
++        page = self.payloads["reading"]["entry-2"]["passages"][0]
++        page["groups"][0]["questions"][0].update(title="Choose", options=[{"key": "B"}])
++        response = self.post()
++        self.assertEqual(response.status_code, 200)
++        self.assertIn("阅读第 14 题的标准答案不在选项里", response.get_data(as_text=True))
++        with self.app.app_context():
++            self.assertEqual(MockExam.query.count(), 0)
++
+     def test_unknown_mode_and_writing_fail_closed(self):
+         with patch("app._load_writing_test_payload", return_value=(None, None, "")):
+             self.assertEqual(self.post(writing_test_id="missing").status_code, 200)
+@@ -137,11 +147,10 @@ class MockSprintCreationTest(unittest.TestCase):
+             self.assertEqual(MockExam.query.count(), 0)
+ 
+     def test_old_full_paper_creation_still_works(self):
++        old = {kind: (exam_payload(kind), None, "") for kind in ("listening", "reading")}
+         with (
+-            patch(
+-                "app._load_listening_test_payload", return_value=({"id": "old-l"}, None, "old-l")
+-            ),
+-            patch("app._load_reading_test_payload", return_value=({"id": "old-r"}, None, "old-r")),
++            patch("app._load_listening_test_payload", return_value=old["listening"]),
++            patch("app._load_reading_test_payload", return_value=old["reading"]),
+         ):
+             response = self.post(
+                 listening_source="existing",
