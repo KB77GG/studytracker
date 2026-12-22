@@ -27,8 +27,21 @@ def tone(index, seconds):
     return buf.getvalue()
 
 
+def complete(paper):
+    """A published paper has the questions 1 to 40: add those which the tests have no use for."""
+    units = paper.get("sections") or paper["passages"]
+    used = {q["number"] for unit in units for group in unit["groups"] for q in group["questions"]}
+    rest = [
+        dict(id=f"more{n}", number=n, title=f"Word {n}", answer="orchard")
+        for n in range(1, 41)
+        if n not in used
+    ]
+    units[-1]["groups"].append(dict(type=1, title="Write ONE WORD.", questions=rest))
+    return paper
+
+
 def papers(static, seconds=12):
-    listening, reading = L["paper"](), R["paper"]()
+    listening, reading = complete(L["paper"]()), complete(R["paper"]())
     folder = static / "listening"
     folder.mkdir(exist_ok=True)
     for index, unit in enumerate(listening["sections"], 1):

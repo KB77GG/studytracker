@@ -441,6 +441,39 @@ class Exam(Race, _DesktopCase):
             db.session.commit()
         self.reading_waits(pledge=True, sound=False)
 
+    def test_paper_whose_answers_this_page_cannot_send_does_not_start(self):
+        """The check of the web page, and the same one for the controls of this page."""
+
+        def numbered(options):  # this page sends the key, the web page the title
+            for number, option in enumerate(options, 1):
+                option["key"] = str(number)
+
+        def groups(number):
+            return self.l["sections"][number - 1]["groups"]
+
+        damages = {
+            "one question is lost": lambda: groups(4)[-1]["questions"].pop(),
+            "only this page sends the keys": lambda: numbered(
+                groups(2)[1]["collect_option"]["list"]
+            ),
+            "options of a reading paper": lambda: groups(2)[0]["questions"][0].update(
+                answer="A", options=[{"key": k, "text": "Choice " + k} for k in "ABC"]
+            ),
+            "image is an object": lambda: groups(1)[0].update(img_local={"source": "map.png"}),
+            "same id twice": lambda: groups(1)[0]["questions"][0].update(id="q11"),
+        }
+        path = Path(self.app.static_folder) / f"listening_tests/{self.l['id']}.json"
+        for name, damage in damages.items():
+            with self.subTest(name):
+                self.l, self.r = fixture.papers(Path(self.app.static_folder))
+                self.prepare()
+                damage()
+                path.write_text(json.dumps(self.l))
+                self.assertEqual(self.prepare(status=409)["error"], "material_unavailable")
+                with self.app.app_context():
+                    row = db.session.get(MockExamSession, self.sid)
+                    self.assertIsNone(row.listening_started_at)
+
     # On CI these must run: without ffmpeg they fail there instead of being skipped.
     @unittest.skipUnless(os.getenv("CI") or shutil.which("ffprobe"), "needs ffmpeg")
     def test_recording_which_ends_early_does_not_start_but_goes_on(self):

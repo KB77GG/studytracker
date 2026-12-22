@@ -132,7 +132,8 @@ class MockSprintCreationTest(unittest.TestCase):
 
     def test_defective_material_is_refused_while_the_teacher_can_still_choose(self):
         page = self.payloads["reading"]["entry-2"]["passages"][0]
-        page["groups"][0]["questions"][0].update(title="Choose", options=[{"key": "B"}])
+        options = [{"key": "B", "text": "Beta"}]
+        page["groups"][0]["questions"][0].update(title="Choose", options=options)
         response = self.post()
         self.assertEqual(response.status_code, 200)
         self.assertIn("阅读第 14 题的标准答案不在选项里", response.get_data(as_text=True))

@@ -48,6 +48,7 @@ def tree_with_tests(folder):
         ROOT / "scripts/create_mock_exam_paper_tables.py",
         ROOT / "scripts/create_mock_exam_replacement_table.py",
         *(ROOT / "tests").glob("*.py"),
+        *(ROOT / "tests/helpers").glob("*.js"),
     ]:
         target = tree / path.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)

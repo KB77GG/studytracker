@@ -61,7 +61,7 @@ def check_tools(root):
         D0 / "isolated_env.py": "d103a086545b4acf13ff61d1bd8fa92495d843effd8f25dc3494ce52f2e5a6ba",
         D0
         / "checkout_guard.py": "70e05c649adae52c5a4f5662261e1d244c62bc719ea60ba442032b117caf4732",
-        HERE / "pair.py": "469e52848dbb225369ac9a5be7dd230448dea760c5142c6cab803303bd3d2f22",
+        HERE / "pair.py": "2373ba6ebb9f87a913421c65cf2317ad45f54915a91ade7707b18ba43540a83e",
         HERE
         / "seed_practice.py": "f808fb2fe7098b197c78f8e6592726e821b9812a306a748d9a8d988b271b3536",
         root
@@ -69,7 +69,7 @@ def check_tools(root):
         root
         / "tests/desktop_listening_fixture.py": "471eaf3880747bb63035811ce0ee5c3026ab7a090693a8897f656b3c2efebadc",
         D
-        / "tests/desktop_exam_fixture.py": "b5b9eb0955e66c7be32257b965059744ad0d504655f1158230688b31eb993bee",
+        / "tests/desktop_exam_fixture.py": "516abe1cdc56e8b16e0a3cfcd1f10130a37ec2633544bde7cfdf9912e1acd965",
     }
     for p, h in pins.items():
         assert sha(checked(p)) == h, p

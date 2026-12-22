@@ -62,6 +62,7 @@ def materials(tree, seconds, bulk=False):
                     (audio / unit["audio"]).write_bytes(fixture["tone"](i, seconds))
             else:
                 unit.update(
+                    id=f"passage{i}",
                     passage=i,
                     content=dict(
                         title=unit["title"],

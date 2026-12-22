@@ -11,6 +11,7 @@ from flask import current_app
 from practice_tables import normalize_practice_table
 from services import mock_exam_media as media_files
 from services import mock_exam_paper_check as check
+from services import mock_exam_paper_controls as page
 from services import mock_exam_paper_copy as copies
 from services.exam_sprint import _asset_digest, state_directory
 from services.ielts_exam_payload import build_simulation_payload
@@ -104,11 +105,7 @@ def _group(group, images, shared, find):
     for q in group["questions"]:
         item = _fields(q, "id number title response_kind max_selections")
         item["id"] = str(item.get("id") or item["number"])
-        if not re.fullmatch(r"[\w.-]{1,128}", item["id"]) or item["id"] in {
-            "__proto__",
-            "constructor",
-            "prototype",
-        }:
+        if not check.usable(item["id"]):
             raise Unavailable
         item["options"] = _options(q.get("options"))
         if shared:
@@ -117,6 +114,48 @@ def _group(group, images, shared, find):
     if not row["questions"]:
         raise Unavailable
     return row
+
+
+def _asked(section, group, original, paragraphs, images, find):
+    """A group as the page receives it. Where it asks for a paragraph, their letters come along."""
+    shared = section == "reading" and _reading_shared_expected(original)
+    row = _group(group, images, shared, find)
+    if (
+        section == "reading"
+        and not row["bank"]
+        and page.PARAGRAPHS.search(page.heading(row).lower())
+    ):
+        labels = dict.fromkeys(p.get("label", "").upper() for p in paragraphs)
+        letters = [k for k in labels if re.fullmatch("[A-Z]", k)]
+        row["bank"] = [dict(key=k, text="Paragraph " + k) for k in letters]
+        for question in row["questions"] if letters else []:
+            question["response_kind"] = "group_select"
+    return row
+
+
+def controls(row):
+    """What static/js/desktop_exam_paper.js offers for such a group: {name of the answer: Control}.
+
+    Its options go by their key, and by their title only where they have no key.
+    """
+
+    def offered(options):
+        words = [str(option.get("text") or option.get("content") or "") for option in options]
+        names = [str(option.get("key") or option.get("title") or "") for option in options]
+        return list(zip(names, words, strict=True))
+
+    questions = row["questions"]
+    if row.get("response_layout") == "combined_multi":
+        name = ",".join(q["id"] for q in questions)
+        return {name: page.Control("together", offered(row["bank"]), row["max_selections"])}
+    shown = {}
+    for q in questions:
+        options = offered(row["bank"] if q["response_kind"] == "group_select" else q["options"])
+        many = q["response_kind"] == "multiple_choice_multiple"
+        limit = q["max_selections"] if many else 1
+        control = page.Control("many" if many else "one", options, limit)
+        shown[q["id"]] = control if options else page.Control("text")
+    return shown
 
 
 @dataclass
@@ -214,27 +253,9 @@ def _load(exam, section, media, version, running):
             original = source["groups"][i]
             if not all(str(q.get("answer") or "").strip() for q in original["questions"]):
                 raise Unavailable
-            projected = _group(
-                group, images, not listening and _reading_shared_expected(original), find
-            )
-            if (
-                not listening
-                and not projected["bank"]
-                and re.search(
-                    r"which\s+(?:paragraph|section)\s+contains",
-                    " ".join(
-                        str(projected.get(k, "")) for k in ("title", "desc", "question_title")
-                    ),
-                    re.I,
-                )
-            ):
-                labels = dict.fromkeys(p.get("label", "").upper() for p in item["paragraphs"])
-                projected["bank"] = [
-                    dict(key=k, text="Paragraph " + k) for k in labels if re.fullmatch("[A-Z]", k)
-                ]
-                if projected["bank"]:
-                    for q in projected["questions"]:
-                        q["response_kind"] = "group_select"
+            projected = _asked(section, group, original, item.get("paragraphs"), images, find)
+            if not running:
+                check.answerable(section, original, controls(projected))
             ids = [q["id"] for q in projected["questions"]]
             keys.extend(ids)
             if projected.get("response_layout") == "combined_multi":
