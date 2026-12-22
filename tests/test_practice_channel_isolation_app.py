@@ -453,7 +453,8 @@ class _DesktopCase(_AppCase):
     def setUp(self):
         super().setUp()
         # Exercise both real catalog readers and unit projections with synthetic files only.
-        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "static"
+        root.mkdir()  # beside it the exams put their list of checked recordings
         self.addCleanup(setattr, self.app, "static_folder", self.app.static_folder)
         self.app.static_folder = str(root)
         for path, (test_id, units) in LIBRARIES.items():

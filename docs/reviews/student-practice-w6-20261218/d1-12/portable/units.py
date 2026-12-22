@@ -51,7 +51,7 @@ def main():
                 for f in subprocess.check_output(
                     ["git", "ls-files", "-z", "tests"], cwd=ROOT, text=True
                 ).split("\0")
-                if f.endswith(".py") and Path(f).parent == Path("tests")
+                if Path(f).match("tests/*.py") or Path(f).match("tests/helpers/*.js")
             ],
         ]:
             assert (ROOT / n).resolve() == ROOT / n
@@ -78,6 +78,9 @@ def main():
                 "exam_integrity_routes",
                 "mock_exam_runtime",
                 "mock_exam_runtime_routes",
+                "mock_exam_paper_check",
+                "mock_exam_arrivals",
+                "mock_exam_duplicates",
                 "mock_exam_review_workflow",
                 "mock_exam_student_review",
                 "mock_exam_template_isolation",
@@ -104,21 +107,24 @@ def main():
         assert skip in names
         print("EXCLUDED_REQUIRES_WRITING_LIBRARY", skip)
         selected.extend("tests.test_task_daily_desk.DailyDeskTest." + k for k in names if k != skip)
-        # Each part has its own process, database and folder. Two at once keep the wait short.
+        # Each part has its own process, database and tree. All at once they keep the wait short.
         apps = [n for n in selected if n.endswith(("_app", "boundaries"))]
-        rest = [n for n in selected if n not in apps]
+        exams = [n for n in selected if "_exam_" in n and n not in apps]
+        rest = [n for n in selected if n not in apps + exams]
 
         def run(names):
+            own = tempfile.mkdtemp(dir=folder)
+            shutil.copytree(tree, own, dirs_exist_ok=True)
             return subprocess.run(
                 [sys.executable, "-IB", runner, *names],
-                cwd=tree,
+                cwd=own,
                 text=True,
                 capture_output=True,
                 timeout=240,
             )
 
-        with ThreadPoolExecutor(2) as pool:
-            results = list(pool.map(run, (rest, apps)))
+        with ThreadPoolExecutor(3) as pool:
+            results = list(pool.map(run, (rest, exams, apps)))
         for line in "\n".join(r.stdout + "\n" + r.stderr for r in results).splitlines():
             if "... skipped " in line:
                 print(line[:155])

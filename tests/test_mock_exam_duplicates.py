@@ -35,6 +35,7 @@ class DuplicateTest(ReplacementTest):
 
     def setUp(self):
         super().setUp()
+        duplicates._answered.clear()  # the sittings of an earlier test had the same numbers
         self.begin("listening")
         self.assertEqual(self.draft("listening", {"1": "TRUE"}), 200)
         self.rename(NAME)
