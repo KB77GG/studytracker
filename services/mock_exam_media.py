@@ -16,10 +16,12 @@ from urllib.parse import urlsplit
 
 from flask import current_app
 
+from services import mock_exam_paper_check as check
 from services.exam_sprint import _asset_digest, state_directory
 
 KEYS = {"audio", "img_url", "img_local", "local_path", "image", "image_src", "url"}
-TYPES = (".mp3", ".wav", ".m4a", ".ogg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
+SOUND = (".mp3", ".wav", ".m4a", ".ogg")
+TYPES = (*SOUND, ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
 ASSETS = "/practice/sprint/assets/"
 ASSET = re.compile(r"[a-f0-9]{64}\.(mp3|png|jpg|jpeg|webp|gif)")  # like its route
 
@@ -82,6 +84,14 @@ def fingerprint(papers):
         if digest is not None:
             found[url] = digest
     return found
+
+
+def lost_image(section, paper):
+    """What a teacher reads when an image of this paper is gone. Recordings are checked apart."""
+    gone = [url for url, digest in fingerprint([paper]).items() if not digest]
+    if any(not url.lower().endswith(SOUND) for url in gone):
+        return check.NAMES[section] + "有题图缺失"
+    return None
 
 
 @lru_cache(maxsize=128)

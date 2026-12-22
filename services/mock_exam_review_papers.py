@@ -9,6 +9,7 @@ import json
 from typing import NamedTuple
 
 from models import db
+from services import mock_exam_paper_check as check
 from services import mock_exam_paper_copy as papers
 from services import mock_exam_review as review
 from services import mock_exam_runtime as runtime
@@ -78,11 +79,14 @@ def objective(row, library):
 
 
 def candidate(row, section, library):
-    """What a teacher is asked to confirm: (paper, version). A known other revision never counts."""
-    paper = papers.load(row, section, library)
-    if papers.versions(row).get(section) and not paper.content:
+    """What a teacher is asked to confirm: (paper, version). A known other revision never counts.
+
+    Neither does a paper which cannot mark every question: right answers would count as wrong.
+    """
+    paper = papers.load(row, section, library).content
+    if not paper or check.problem(section, paper, getattr(row.exam, f"{section}_test_id")):
         return None, None
-    return paper.content, papers.digest(paper.content) if paper.content else None
+    return paper, papers.digest(paper)
 
 
 def confirm_objective(row, section, version, who, library):

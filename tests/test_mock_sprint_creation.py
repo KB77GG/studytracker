@@ -11,6 +11,7 @@ with patch.object(Config, "SQLALCHEMY_DATABASE_URI", "sqlite:///:memory:"):
     from tests import test_task_assignment_routes as routes
 from models import MockExam
 from services.exam_sprint_papers import load_sprint_paper
+from tests.exam_integrity_e2e_support import exam_payload
 from tests.test_exam_sprint_papers import fixture
 
 
@@ -129,6 +130,15 @@ class MockSprintCreationTest(unittest.TestCase):
 
         self.assertFalse(Path(self.state, "papers").exists())
 
+    def test_defective_material_is_refused_while_the_teacher_can_still_choose(self):
+        page = self.payloads["reading"]["entry-2"]["passages"][0]
+        page["groups"][0]["questions"][0].update(title="Choose", options=[{"key": "B"}])
+        response = self.post()
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("阅读第 14 题的标准答案不在选项里", response.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(MockExam.query.count(), 0)
+
     def test_unknown_mode_and_writing_fail_closed(self):
         with patch("app._load_writing_test_payload", return_value=(None, None, "")):
             self.assertEqual(self.post(writing_test_id="missing").status_code, 200)
@@ -137,11 +147,10 @@ class MockSprintCreationTest(unittest.TestCase):
             self.assertEqual(MockExam.query.count(), 0)
 
     def test_old_full_paper_creation_still_works(self):
+        old = {kind: (exam_payload(kind), None, "") for kind in ("listening", "reading")}
         with (
-            patch(
-                "app._load_listening_test_payload", return_value=({"id": "old-l"}, None, "old-l")
-            ),
-            patch("app._load_reading_test_payload", return_value=({"id": "old-r"}, None, "old-r")),
+            patch("app._load_listening_test_payload", return_value=old["listening"]),
+            patch("app._load_reading_test_payload", return_value=old["reading"]),
         ):
             response = self.post(
                 listening_source="existing",

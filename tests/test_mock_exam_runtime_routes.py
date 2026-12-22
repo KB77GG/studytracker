@@ -6,11 +6,9 @@ from flask import Flask
 from api.mock_exam_student import mock_exam_student_bp
 from models import MockExam, MockExamSession, db
 from services import mock_exam_paper_copy as papers
+from tests.exam_integrity_e2e_support import exam_payload
 
-PAPERS = {
-    "listening": {"id": "listening-test", "sections": []},
-    "reading": {"id": "reading-test", "passages": []},
-}
+PAPERS = {section: exam_payload(section) for section in ("listening", "reading")}
 
 
 class MockExamRuntimeRouteTest(unittest.TestCase):

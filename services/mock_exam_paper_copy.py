@@ -19,17 +19,22 @@ from sqlalchemy.exc import OperationalError
 
 from models import MockExamBinding, MockExamPaperCopy, db
 from services import mock_exam_media as media
+from services import mock_exam_paper_check as check
 from services.cambridge_answer_corrections import freeze_listening_answers
 
 SECTIONS = ("listening", "reading", "writing")
 
 
 class Unavailable(ValueError):
-    """The papers cannot be opened or kept. ``code`` tells the pages which message to show."""
+    """The papers cannot be opened or kept. ``code`` tells the pages which message to show.
 
-    def __init__(self, code="paper_unavailable"):
-        super().__init__(code)
+    ``reason`` is for teachers and the log. Students only learn that the paper is not whole.
+    """
+
+    def __init__(self, code="paper_unavailable", reason=""):
+        super().__init__(f"{code}: {reason}" if reason else code)
         self.code = code
+        self.reason = reason
 
 
 class Paper(NamedTuple):
@@ -47,8 +52,19 @@ def set_version(papers):
 
 
 def freeze(section, paper):
-    """The paper with the answers it will always be marked with."""
-    return freeze_listening_answers(paper) if section == "listening" and paper else paper
+    """The paper with the answers it will always be marked with. None when it is no paper."""
+    if not isinstance(paper, dict):
+        return None
+    try:
+        return freeze_listening_answers(paper) if section == "listening" else paper
+    except (AttributeError, LookupError, TypeError, ValueError):
+        return paper  # damaged, and refused as such wherever that matters
+
+
+def inspect_paper(section, paper, test_id, code="paper_unavailable"):
+    """Before any clock: refuse a paper which cannot be shown whole or marked."""
+    if reason := check.problem(section, paper, test_id) or media.lost_image(section, paper):
+        raise Unavailable(code, reason)
 
 
 def begun(row, section=None):
@@ -116,9 +132,11 @@ def current(exam, library, sections=None):
     """The newest papers of the exam, whole or not at all. ``library(section, test_id)`` reads one."""
     papers = {}
     for section in sections or configured(exam):
-        paper = freeze(section, library(section, getattr(exam, f"{section}_test_id")))
+        test_id = getattr(exam, f"{section}_test_id")
+        paper = freeze(section, library(section, test_id))
         if not paper:
             raise Unavailable
+        inspect_paper(section, paper, test_id)
         papers[section] = paper
     return papers
 
@@ -163,6 +181,8 @@ def secure(row, section, library):
     paper = load(row, section, library)
     if not paper.proven:
         raise Unavailable("paper_damaged")
+    # A record made before papers were inspected may name one which cannot be sat.
+    inspect_paper(section, paper.content, getattr(row.exam, f"{section}_test_id"), "paper_damaged")
     keep(section, paper.content)
 
 

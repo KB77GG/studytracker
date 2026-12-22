@@ -35,7 +35,9 @@ from scripts.create_mock_exam_replacement_table import create_tables
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
 from services import mock_exam_history as history
+from services import mock_exam_paper_check as check
 from tests.exam_integrity_e2e_support import exam_payload
+from tests.test_mock_exam_paper_check import CASES, DAMAGE, damaged
 from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
 
 NEW_STEM = "The other room has a window."
@@ -130,6 +132,7 @@ class ReplacementTest(WebPaperTest):
         reply = self.send(order or self.order(), status)
         self.assertEqual(reply["code"], code)
         self.assertEqual(self.everything(), before)
+        return reply["error"]
 
     def everything(self):
         """All rows which a replacement could touch, and the composed papers on disk."""
@@ -408,6 +411,32 @@ class TransactionTest(ReplacementTest):
                     ).status_code,
                     400,
                 )
+
+    def test_new_paper_can_be_shown_whole_and_marked(self):
+        """The teacher learns which paper and what is wrong; the old sitting goes on."""
+        for section, name in CASES:
+            if section == "writing":
+                continue
+            with self.subTest(section=section, damage=name):
+                path = self.s.paper(section).with_name(f"other-{section}.json")
+                whole, paper = path.read_text(), damaged(section, name)
+                self.addCleanup(path.write_text, whole)
+                path.write_text(json.dumps(paper))
+                chosen = self.form(**{section: f"other-{section}"})
+                for order in ({}, {"mode": "choose", "form": chosen}):
+                    error = self.refused("paper", order=self.order(**order))
+                    self.assertIn("原场继续，没有任何改动", error)
+                    self.assertIn(check.problem(section, paper) or "有题图缺失", error)
+                path.write_text(whole)
+        self.replace()
+
+    def test_new_essay_questions_can_be_shown(self):
+        path = self.s.paper("writing").with_name("other-writing.json")
+        for name in DAMAGE["writing"]:
+            with self.subTest(name):
+                path.write_text(json.dumps(damaged("writing", name)))
+                form = self.form(writing_test_id="other-writing")
+                self.refused("paper", order=self.order(mode="choose", form=form))
 
     def test_new_paper_has_every_recording_and_picture(self):
         self.begin("listening")

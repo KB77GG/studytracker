@@ -134,12 +134,17 @@ def _check(row, order, now):
         raise Refused("same_papers")
 
 
+def _defective(reason):
+    message = f"新卷不能使用：{reason}。请换一套，或先改正题库。{KEEPS}" if reason else None
+    return Refused("paper", message)
+
+
 def _usable(row, exam, library, policy):
     """The papers as they would be fixed now: whole, and ready to start where the student sits."""
     try:
         found = papers.current(exam, library)
     except papers.Unavailable as error:
-        raise Refused("paper") from error
+        raise _defective(error.reason) from error
     if not media.complete(found):
         raise Refused("paper")
     if not papers.installed():

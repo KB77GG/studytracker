@@ -239,7 +239,7 @@ jobs:
         run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow tests.test_mock_exam_review_versions -v
       - name: Test optional exam integrity and unchanged exam journeys
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes tests.test_mock_exam_paper_copy tests.test_mock_exam_replacement -v
+        run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes tests.test_mock_exam_paper_copy tests.test_mock_exam_paper_check tests.test_mock_exam_replacement -v
       - name: Test recovery assistant and student journeys with isolated data
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_task_planner_recovery_e2e tests.test_task_planner_recovery_student_contract_e2e tests.test_task_daily_e2e tests.test_followup_retrain_e2e -v

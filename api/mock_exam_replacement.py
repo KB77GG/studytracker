@@ -218,7 +218,7 @@ def _setup(row, data):
         form = _form(data)
         return setups.from_form(form, current_app.root_path, _catalogs(), library, kept), None
     except SprintPaperError as error:
-        raise replacement.Refused("paper", str(error)) from error
+        raise replacement.Refused("paper", str(error) + replacement.KEEPS) from error
 
 
 @mock_exam_replacement_bp.post(_ADMIN + "/replace")

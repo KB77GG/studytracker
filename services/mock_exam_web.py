@@ -11,7 +11,7 @@ from flask import current_app
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import MockExamSession, db
-from services import mock_exam_media as media
+from services import mock_exam_paper_check as check
 from services import mock_exam_paper_copy as papers
 from services import mock_exam_review_workflow as workflow
 from services import mock_exam_runtime as runtime
@@ -47,6 +47,12 @@ class Refused(Exception):
         return {"ok": False, "error": self.message, "code": self.code}
 
 
+def _refused(refusal):
+    if reason := getattr(refusal, "reason", ""):
+        current_app.logger.warning("Mock exam paper cannot be used: %s", reason)
+    return Refused(refusal.code)
+
+
 @contextmanager
 def _writing(failure):
     """All or nothing. What the clock and the papers have in common is one transaction."""
@@ -54,7 +60,7 @@ def _writing(failure):
         yield
     except (papers.Unavailable, Refused) as refusal:
         db.session.rollback()
-        raise Refused(refusal.code) from refusal
+        raise _refused(refusal) from refusal
     except ValueError:
         db.session.rollback()
         raise
@@ -85,7 +91,7 @@ def open_section(row, section, library, now=None):
     elif section in runtime.OBJECTIVE_SECTIONS and collect_expired(row, section, library, now):
         return None, None
     paper = papers.load(row, section, library).content
-    if not paper:
+    if not paper or not check.opens(section, paper):
         raise Refused("paper_unreadable")
     return paper, None
 
@@ -94,8 +100,7 @@ def _candidate(row, library):
     try:
         found = papers.current(row.exam, library)
     except papers.Unavailable as refusal:
-        raise Refused(refusal.code) from refusal
-    media.fingerprint(found.values())  # cached, so that starting stays quick
+        raise _refused(refusal) from refusal
     return found["listening"], papers.set_version(found)
 
 

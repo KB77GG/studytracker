@@ -42,6 +42,7 @@ def fixture(subject, counts=None):
             "items" if subject == "listening" else "questions": questions,
         }
         unit = {"groups": [group], "content": {"text": "Article with the year 1999."}, "passage": 1}
+        unit["content"]["paragraphs"] = [{"label": "A", "text": unit["content"]["text"]}]
         if subject == "listening":
             unit["audio"] = {"local_path": f"/practice/sprint/assets/{str(part)*64}.mp3"}
             group["collect_options"] = {"list": []}
