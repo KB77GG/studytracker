@@ -38,6 +38,7 @@ dd strong {color:var(--ink)}
 .equipment {padding:14px 18px; background:#f2f9f6; border-radius:12px; font-size:15px}
 .equipment p {margin-bottom:5px; color:var(--muted)}
 .pledge {display:block; margin-block:16px}
+.arrived {margin-block:10px 14px; font-weight:600; color:var(--deep); background:var(--mint); border-radius:var(--sage-button-radius); padding:10px 14px}
 .actions {border-top:1px solid var(--line); padding-top:18px; gap:12px}
 label {cursor:pointer}
 button,a {display:inline-flex; justify-content:center; align-items:center; min-height:40px; cursor:pointer; color:white; background:var(--teal); border:1px solid transparent; border-radius:var(--sage-button-radius); padding:8px 17px; line-height:1.35; font-family:inherit; font-weight:600; font-size:15px; text-decoration:none; white-space:nowrap}

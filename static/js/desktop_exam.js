@@ -193,6 +193,27 @@
     savedLabel();
     notice();
   }
+  function replaced() {
+    done=true;
+    epoch++;
+    clearTimeout(saving);
+    clearTimeout(wakeTimer);
+    haltAudio();
+    sessionStorage.removeItem(storage);
+    sessionStorage.removeItem('exam-delivery');
+    $('confirm').close();
+    $('intro').hidden=$('desk').hidden=$('retry').hidden=$('notice').hidden=true;
+    $('blocked').hidden=false;
+    $('blocked').classList.remove('locked');
+    for (const link of $('blocked').querySelectorAll('a')) link.hidden=true;
+    $('reason').textContent='老师已为你更换试卷';
+    $('help').textContent='原场不计成绩。准备好后再开始。正在打开新试卷的准备页…';
+    warn('');
+    for (const id of ['save','clock','mode']) statusText(id,'');
+    // The old address leads on to the new preparation page, or to the desk.
+    const leave=()=>{ location.reload(); setTimeout(leave,8000); };
+    setTimeout(leave,2500);
+  }
   let chain=Promise.resolve();
   function post(action,payload={}) {
     const generation=epoch;
@@ -219,6 +240,11 @@
           body:JSON.stringify({page,...payload})
         });
         const data=await response.json();
+        if (data.error==='replaced') { replaced(); return null; }
+        if (data.error==='not_started') {
+          if (offline) { offline=false; notice('连接已恢复。'); }
+          return null;
+        }
         if (data.next) {
           done=true;
           haltAudio();
@@ -503,7 +529,16 @@
   else if (state.device_conflict) stop("device_conflict");
   else intro();
   let poll=0, polling=false;
+  /* Before the clock runs: tell the server that this page is open, and hear of another paper. */
+  async function waiting() {
+    if (polling || busy || document.hidden || poll>performance.now()) return;
+    polling=true;
+    poll=performance.now()+4000;
+    try { await post('event',{type:'heartbeat',client_ts:clock(),queued_ms:0}); }
+    finally { polling=false; }
+  }
   setInterval(async ()=>{
+    if (!active && !done && config.watch) return await waiting();
     if (!active || done) return;
     checkGap();
     clock();

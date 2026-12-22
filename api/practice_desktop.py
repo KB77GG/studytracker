@@ -6,7 +6,7 @@ from flask import Blueprint, g, make_response, redirect, render_template, reques
 
 from api import desktop_exam, desktop_listening, desktop_reading, desktop_words, study_desk
 from services import practice_access, practice_channel, web_session
-from services.desktop_exam import running
+from services.desktop_exam import replaced_exam, running
 
 HOME = "/practice/desktop/"
 desktop = Blueprint("practice_desktop", __name__, url_prefix=HOME)
@@ -103,10 +103,11 @@ def dedicated_server():
             return redirect(HOME)
         return practice_access.deny(error, 401 if error == "login_required" else 403)
     if not endpoint.startswith("practice_desktop.exam"):
-        active = running(practice_access.account_profile().id)
+        profile = practice_access.account_profile()
+        active = running(profile.id)
+        if endpoint == "practice_desktop.entry" and (exam := active or replaced_exam(profile.id)):
+            return redirect(HOME + f"exams/{exam}")
         if active:
-            if endpoint == "practice_desktop.entry":
-                return redirect(HOME + f"exams/{active}")
             return practice_access.deny("exam_active",409)
     request.desktop_admitted = True
     return None

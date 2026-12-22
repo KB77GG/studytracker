@@ -125,7 +125,13 @@ def main():
     size = next((a for a in sys.argv[2:] if "x" in a and a[0].isdigit()), "1280x840")
     plan = scenarios.PLANS[scenario]
     report = dict(
-        mode=plan["mode"], cleanup={}, serviceLimit=240, outages=[], unlocks=0, trackSeconds=4
+        mode=plan["mode"],
+        cleanup={},
+        serviceLimit=240,
+        outages=[],
+        unlocks=0,
+        trackSeconds=plan.get("track", 4),
+        flags=plan.get("flags", []),
     )
     app = build()
     with isolated.candidate(report) as (case, server, env):
@@ -144,6 +150,7 @@ def main():
                 origin=f"http://127.0.0.1:{server.port}",
                 username=user["b"]["username"],
                 password=case.seed_manifest["password"],
+                teacher=case.seed_manifest["users"]["teacher"]["username"],
                 extra=extra,
             ),
             plan.get("limit", 110),

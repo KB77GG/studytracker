@@ -42,6 +42,7 @@ def main():
             runner,
             "scripts/create_exam_integrity_tables.py",
             "scripts/create_mock_exam_paper_tables.py",
+            "scripts/create_mock_exam_replacement_table.py",
             *[
                 f
                 for f in subprocess.check_output(
@@ -63,6 +64,7 @@ def main():
             for name in (
                 "d111_boundaries",
                 "practice_desktop_exam_app",
+                "mock_exam_replacement_desktop",
                 "practice_desktop_reading_app",
                 "practice_desktop_listening_app",
                 "practice_desktop_words_app",

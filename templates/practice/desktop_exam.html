@@ -21,6 +21,7 @@
   <section class="panel" id="intro" hidden>
     {% set hearing = data.section == 'listening' %}
     <small>IELTS　/　听读模考</small>
+    {% if data.note %}<p class="arrived" role="status">{{ data.note }}</p>{% endif %}
     <h1>{{ '考前检查' if hearing else '听力已交卷，准备阅读' }}</h1>
     <ol class="subjects" aria-label="考试顺序">
       <li {% if hearing %}aria-current="step"{% endif %}><b>01　听力</b>{{ '最长 ' ~ data.listening ~ ' 分钟' if hearing else '已交卷' }}</li>

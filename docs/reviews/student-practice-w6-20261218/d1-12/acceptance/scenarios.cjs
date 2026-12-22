@@ -128,6 +128,84 @@ exports.clock = async t => {
   Date.now = real;
   return out;
 };
+/* The teacher works in a browser on the ordinary site, over HTTP and with a session of their own. */
+function teacher(t) {
+  const http = require('node:http'), {port} = new URL(t.origin);
+  let cookie = '';
+  const send = (method, path, body, type) => new Promise((done, fail) => {
+    const headers = {Host: 'localhost:' + port, Cookie: cookie, ...(body && {'Content-Type': type, 'Content-Length': Buffer.byteLength(body)})};
+    const req = http.request({host: '127.0.0.1', port, method, path, headers}, res => {
+      const fresh = (res.headers['set-cookie'] || []).map(c => c.split(';')[0]);
+      if (fresh.length) cookie = fresh.join('; ');
+      let text = '';
+      res.on('data', part => { text += part; }).on('end', () => done({status: res.statusCode, text}));
+    });
+    req.on('error', fail).end(body);
+  });
+  const at = (exam, sid) => '/admin/mock-exams/' + exam + '/sessions/' + sid;
+  return {
+    login: () => send('POST', '/login', new URLSearchParams({username: t.input.teacher, password: t.input.password}).toString(), 'application/x-www-form-urlencoded'),
+    status: async (exam, sid) => JSON.parse((await send('GET', at(exam, sid) + '/replacement')).text).replacement,
+    async replace(exam, sid, papers) {
+      const panel = (await send('GET', at(exam, sid) + '/replace')).text;
+      const [, version, request_id] = panel.match(/data-version="(\w+)" data-request="(\w+)"/);
+      const form = Object.fromEntries(Object.entries(papers).flatMap(([k, id]) => [[k + '_source', 'existing'], [k + '_test_id', id]]));
+      const reply = await send('POST', at(exam, sid) + '/replace', JSON.stringify({version, request_id, mode: 'choose', form}), 'application/json');
+      t.assert.equal(reply.status, 200, reply.text);
+      return {...JSON.parse(reply.text).replacement, at: Date.now()};
+    }
+  };
+}
+async function beginListening(t) {
+  await t.see('#pledge');
+  await t.click('#sound');
+  await t.until(() => t.run("!document.querySelector('#heard').disabled"), 'sound');
+  await t.click('#heard'); await t.click('#pledge'); await t.click('#prepare'); await t.click('#start');
+  await t.see('#desk', 20000);
+}
+const onExam = sid => "location.pathname==='/practice/desktop/exams/" + sid + "'&&!document.querySelector('#intro').hidden";
+// Another paper while the recording plays, and again while the app is closed.
+exports.replaced = async t => {
+  const {assert, extra} = t, out = {}, staff = teacher(t);
+  await staff.login();
+  await t.click('#examSchedule a');
+  await beginListening(t);
+  await t.until(() => t.run("!document.querySelector('#audio').paused&&document.querySelector('#audio').currentTime>1"), 'playing');
+  const first = await staff.replace(extra.shared, extra.exam, extra.spare);
+  await t.until(() => t.run("/老师已为你更换试卷/.test(document.querySelector('#reason').textContent)"), 'notice', 9000);
+  out.latency = Date.now() - first.at;
+  assert(out.latency < 5500, String(out.latency));
+  assert.deepEqual(await t.run("[document.querySelector('#audio').paused,document.querySelector('#desk').hidden]"), [true, true]);
+  await t.shot('replaced-notice');
+  await t.until(() => t.run(onExam(first.session_id)), 'new preparation page', 12000);
+  assert.match(await t.text('#intro'), /老师已为你更换试卷，原场不计成绩。准备好后再开始。/);
+  assert.equal(await t.text('#clock'), '');
+  await t.until(async () => (await staff.status(extra.shared, extra.exam)).state === 'received', 'receipt', 9000);
+  await t.shot('replaced-arrived');
+  // Nothing runs, so the student may look at the desk and come back.
+  await t.click('#intro .actions a');
+  await t.until(() => t.run(HOME), 'desk');
+  await t.click('#examSchedule a');
+  await t.until(() => t.run(onExam(first.session_id)), 'back');
+  await beginListening(t);
+  assert.equal((await staff.status(extra.shared, extra.exam)).state, 'started');
+  // The new exam holds the window like any other.
+  t.win.close();
+  await t.sleep(500);
+  assert.equal(t.win.isDestroyed(), false);
+  t.win.destroy();
+  const second = await staff.replace(first.exam_id, first.session_id, extra.old);
+  await t.sleep(5000);
+  assert.equal((await staff.status(first.exam_id, first.session_id)).state, 'waiting');
+  t.reopen();
+  await t.focus();
+  await t.until(() => t.run(onExam(second.session_id)), 'after a restart', 15000);
+  await t.until(async () => (await staff.status(first.exam_id, first.session_id)).state === 'received', 'second receipt', 9000);
+  await t.shot('replaced-restarted');
+  out.failures = t.failures.filter(([, path, code]) => path.includes('/exams/') && code !== 409);
+  assert.deepEqual(out.failures, []);
+  return out;
+};
 exports.hide = t => absence(t, async () => { t.win.hide(); await t.sleep(12000); t.win.show(); await t.focus(); });
 
 const HOME = "location.pathname==='/practice/desktop/'&&document.querySelector('#content')?.getAttribute('aria-busy')==='false'";

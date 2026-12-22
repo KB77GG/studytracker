@@ -35,6 +35,12 @@ def enabled():
     return current_app.config.get("PRACTICE_DESKTOP_ENABLED") is True
 
 
+def admits(profile):
+    """Whether this student may use the desktop app at all, whatever the current request is."""
+    users = practice_access.pilot_ids("PRACTICE_DESKTOP_USER_IDS")
+    return enabled() and profile.user_id is not None and str(profile.user_id) in users
+
+
 def marked():
     return (
         enabled()

@@ -141,6 +141,7 @@ def candidate(report):
                         "PRACTICE_DESKTOP_ENABLED=1",
                         f"PRACTICE_DESKTOP_HOSTS=127.0.0.1:{port}",
                         f"PRACTICE_DESKTOP_USER_IDS={b}",
+                        *report.get("flags", []),
                     ]
                 )
             return super().spawn(mode, *extra, db=db, port=port)

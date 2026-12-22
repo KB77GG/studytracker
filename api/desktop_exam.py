@@ -3,7 +3,7 @@
 import re
 from datetime import datetime
 
-from flask import jsonify, make_response, render_template, request, send_file
+from flask import jsonify, make_response, redirect, render_template, request, send_file
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -14,6 +14,9 @@ from services import desktop_exam_paper as papers
 from services import (
     exam_integrity,
     practice_channel,
+)
+from services import (
+    mock_exam_arrangement as arrangement,
 )
 from services import (
     mock_exam_runtime as runtime,
@@ -43,6 +46,14 @@ def register(desktop):
     desktop.add_url_rule(PATH + "/<kind>/<number>", "exam_asset", asset)
 
 
+class Replaced(Exception):
+    """This student's own sitting, void by now. ``row`` is that sitting."""
+
+    def __init__(self, row):
+        super().__init__("replaced")
+        self.row = row
+
+
 def _device():
     return request.headers.get("X-Desktop-Device", "")
 
@@ -69,6 +80,8 @@ def _resolve(sid, write=False):
         .filter_by(id=int(sid), student_profile_id=profile.id)
         .with_for_update()
     )
+    if row and arrangement.replaced(row):
+        raise Replaced(row)
     if not exam.stage(row) or exam.running(profile.id) not in (None, row.id):
         return None
     return row
@@ -82,8 +95,24 @@ def _bound(response, row):
     return response
 
 
+def _onward(row):
+    """Hand the window over to the new preparation page, or to the desk without one.
+
+    The app holds the window to a running exam. The old address answers that this one is
+    finished, which is the only way out, and it leads to the student's own new sitting.
+    """
+    current = arrangement.latest(row)
+    target = "/practice/desktop/" + (f"exams/{current.id}" if exam.stage(current) else "")
+    response = redirect(target)
+    response.headers["X-Desktop-Exam"] = "finished"
+    return response
+
+
 def page(sid):
-    row = _resolve(sid)
+    try:
+        row = _resolve(sid)
+    except Replaced as replaced:
+        return _onward(replaced.row)
     if not row:
         return access.deny()
     section = exam.stage(row)
@@ -99,11 +128,21 @@ def page(sid):
         data["receipt"] = exam.receipt(row)
     else:
         state = exam_integrity.student_state(row.exam_id, row.id, _device(), section)
+        data.update(_arrival(row, section))
         data["guard"] = guard.public(state)
         data["clock"] = guard.client_clock(row) if state.get("acked") else 0
     response = make_response(render_template("practice/desktop_exam.html", data=data))
     response.headers["X-Desktop-Exam-Scope"] = f"{data['owner']}/{section}"
     return _bound(response, row)
+
+
+def _arrival(row, section):
+    """``watch``: ask for the arrangement before the clock runs, a running exam always does."""
+    arrived = section == "listening" and arrangement.before(row)
+    return {
+        "note": arrangement.NOTICE if arrived and not row.listening_started_at else "",
+        "watch": bool(arrived or arrangement.enabled()),
+    }
 
 
 def _valid(section, action, data):
@@ -145,11 +184,16 @@ def post(sid, section, action):
         if not row:
             db.session.rollback()
             return access.deny()
+        if action == "event" and not row.listening_started_at:
+            arrangement.receive(row)  # only an open and visible preparation page asks
         result = exam.act(row, section, action, data, _device())
         error = result.get("error")
         response = _bound(jsonify(ok=not error, **result), row)
         db.session.commit()
         return response, 409 if error else 200
+    except Replaced:
+        db.session.rollback()
+        return access.deny("replaced", 409)
     except papers.Unavailable:
         db.session.rollback()
         return access.deny("material_unavailable", 409)
@@ -159,7 +203,10 @@ def post(sid, section, action):
 
 
 def asset(sid, section, kind, number):
-    row = _resolve(sid)
+    try:
+        row = _resolve(sid)
+    except Replaced:
+        return access.deny()
     if (
         not row
         or section not in runtime.OBJECTIVE_SECTIONS

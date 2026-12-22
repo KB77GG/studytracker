@@ -48,7 +48,51 @@ def clock_check(con, extra):
     assert count == 2 and 12 <= seconds <= 16, (count, seconds)
 
 
+SPARE = {"listening": "ielts18_test4", "reading": "ielts10_test2_reading"}
+
+
+def replaced_seed(con, case, root):
+    """Two more papers for the teacher to choose from: the same questions under other names."""
+    extra = exam_seed(con, case, root)
+    exam = con.execute(
+        "SELECT * FROM mock_exam WHERE id=(SELECT exam_id FROM mock_exam_session)"
+    ).fetchone()
+    for kind, ref in SPARE.items():
+        folder = case.tree / f"static/{kind}_tests"
+        paper = json.loads((folder / (exam[kind + "_test_id"] + ".json")).read_text())
+        (folder / (ref + ".json")).write_text(json.dumps(dict(paper, id=ref)))
+    old = {kind: exam[kind + "_test_id"] for kind in SPARE}
+    return dict(extra, shared=exam["id"], spare=SPARE, old=old)
+
+
+def replaced_check(con, extra):
+    rows = con.execute(
+        "SELECT id,exam_id,status,current_section,listening_started_at IS NOT NULL started,"
+        "listening_submitted_at IS NOT NULL handed FROM mock_exam_session ORDER BY id"
+    ).fetchall()
+    links = con.execute(
+        "SELECT old_session_id,new_session_id,received_at IS NOT NULL,sent_count"
+        " FROM mock_exam_replacement ORDER BY id"
+    ).fetchall()
+    print("SITTINGS", json.dumps([tuple(r) for r in rows]))
+    print("LINKS", json.dumps([tuple(r) for r in links]))
+    print("EVENTS", json.dumps(events(con)))
+    assert [r["status"] for r in rows] == ["replaced", "replaced", "in_progress"]
+    assert [tuple(r) for r in links] == [
+        (rows[0]["id"], rows[1]["id"], 1, 1),
+        (rows[1]["id"], rows[2]["id"], 1, 1),
+    ]
+    assert [(e[0], e[1]) for e in events(con)].count(("listening", "replaced")) == 2
+
+
 PLANS = {
+    "replaced": dict(
+        mode="exam",
+        seed=replaced_seed,
+        check=replaced_check,
+        track=20,
+        flags=["MOCK_EXAM_REPLACEMENT_ENABLED=1"],
+    ),
     "clock": dict(mode="exam", seed=exam_seed, check=clock_check),
     "close": dict(mode="exam", seed=exam_seed, check=exam_check),
     "edited": dict(mode="exam", seed=edited_seed, check=edited_check),

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from models import MockExam, MockExamSession, db
 from services import desktop_exam_guard as integrity
 from services import desktop_exam_paper as papers
+from services import mock_exam_arrangement as arrangement
 from services import mock_exam_library as library
 from services import mock_exam_paper_copy as copies
 from services import mock_exam_review as review
@@ -72,6 +73,15 @@ def running(profile_id):
         .order_by(MockExamSession.started_at.desc(), MockExamSession.id.desc())
     )
     return next((r.id for r in rows if stage(r)), None)
+
+
+def replaced_exam(profile_id):
+    """The void sitting whose address leads on to a new paper which has not arrived yet.
+
+    The app may still hold its window to that address, for example after a lost connection.
+    """
+    found = arrangement.waiting(profile_id)
+    return found[0].old_session_id if found and stage(found[1]) else None
 
 
 def clock(row, section, now):

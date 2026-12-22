@@ -24,6 +24,7 @@ from services import mock_exam_arrangement as arrangement
 from services import mock_exam_paper_copy as papers
 from services import mock_exam_setup as setups
 from services import mock_exam_sitting as sitting
+from services import practice_channel
 from services.exam_sprint_papers import SprintPaperError
 from services.exam_sprint_store import SprintStoreError
 
@@ -41,7 +42,7 @@ REFUSALS = {
     "sections": (409, "新卷的科目要和原场一致。" + KEEPS),
     "same_papers": (409, "新卷和原卷是同一套。请至少换掉一科。" + KEEPS),
     "paper": (409, "新卷的题目或录音不完整，暂时不能使用。请换一套。" + KEEPS),
-    "channel": (409, "学生正在桌面端考试，这套卷在桌面端打不开。请换一套。" + KEEPS),
+    "channel": (409, "这名学生用桌面端考试，这套卷在桌面端打不开。请换一套。" + KEEPS),
     "locked": (409, "这名学生的考试已锁定。请先在监考页处理，再换卷。" + KEEPS),
     "device": (409, "这名学生有未处理的设备冲突。请先在监考页处理，再换卷。" + KEEPS),
     "gap": (409, "这名学生有待核实的中断记录。请先在监考页核实，再换卷。" + KEEPS),
@@ -135,9 +136,16 @@ def _usable(row, exam, library):
         raise Refused("paper") from error
     if integrity.installed(db.session):
         state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
-        if desktop_guard.on_desktop(state):
+        if _sits_at_desktop(row, state):
             _usable_on_desktop(exam)
     return found
+
+
+def _sits_at_desktop(row, state):
+    """The open page tells. Before there is one, it is possible for users of the desktop app."""
+    if state and state.current_page_id:
+        return desktop_guard.on_desktop(state)
+    return practice_channel.admits(row.student_profile) and desktop_papers.supported(row.exam)
 
 
 def _usable_on_desktop(exam):
