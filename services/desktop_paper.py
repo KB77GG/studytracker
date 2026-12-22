@@ -91,6 +91,16 @@ def eligible(task, profile, submission):
     )
 
 
+def readable(kind, material):
+    """The library paper as a document, or None. One damaged file must not take the desk along."""
+    try:
+        payload = current_app.extensions["practice_loaders"][kind](material)[0]
+    except (LookupError, TypeError, ValueError, AttributeError, OSError):
+        current_app.logger.warning("Unreadable %s paper %s", kind, material)
+        return None
+    return payload if isinstance(payload, dict) and payload.get("id") == material else None
+
+
 def closed(item):
     """The submitted revision is gone. Show the receipt and send no part of the new paper."""
     return render_template(

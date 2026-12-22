@@ -92,7 +92,15 @@
     if (!row.is_locked && !row.leave_count) return '没有计入离开，也没有锁卷，请人工核实。';
     return '这段时间没有计入离开。已记录的离开'+(row.is_locked?'和锁卷':'')+'来自其他时段，请分别核实。';
   }
-  const silences = {explained:'（同一时段已计为离开）',confirmed:'（已核实）',pending:'（待核实）'};
+  const silences = {explained:'同一时段已计为离开',confirmed:'已核实',pending:'待核实'};
+  // The rest of a silence may be on record as a departure, so the part to judge is named on its own.
+  function lasted(event) {
+    if (event.duration_seconds == null) return '';
+    const outcome=silences[event.silence];
+    if (!outcome) return ' · '+Math.round(event.duration_seconds)+' 秒';
+    const whole=duration(event.duration_seconds), open=duration(event.silence_seconds);
+    return ' · '+whole+'（'+(event.silence_seconds && open!==whole ? '其中 '+open : '')+outcome+'）';
+  }
   function button(text, fn) { const el=element('button',text,'btn btn-outline'); el.type='button'; el.addEventListener('click',fn); return el; }
   async function act(row, action, body) {
     if (actionPending) return;
@@ -109,7 +117,7 @@
       const data=await call('/sessions/'+row.id+'/events',undefined,row.base);
       document.getElementById('integrityTimelineTitle').textContent=row.student_name+' · 事件时间线';
       const list=document.getElementById('integrityEvents'); list.replaceChildren();
-      data.events.forEach(function(event){ list.appendChild(element('li',time(event.created_at)+' · '+(sections[event.section] || event.section || '—')+' · '+(eventNames[event.type] || event.type)+(silences[event.silence] || '')+(event.question_ref ? ' · 题号 '+event.question_ref : '')+(event.duration_seconds != null ? ' · '+Math.round(event.duration_seconds)+' 秒' : ''))); });
+      data.events.forEach(function(event){ list.appendChild(element('li',time(event.created_at)+' · '+(sections[event.section] || event.section || '—')+' · '+(eventNames[event.type] || event.type)+(event.question_ref ? ' · 题号 '+event.question_ref : '')+lasted(event))); });
       if (!data.events.length) list.appendChild(element('li','暂无事件记录。'));
       document.getElementById('integrityTimeline').hidden=false;
       document.getElementById('integrityTimeline').scrollIntoView({behavior:'smooth',block:'start'});

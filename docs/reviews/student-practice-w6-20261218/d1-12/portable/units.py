@@ -10,7 +10,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from isolated import D as ROOT, checked, inputs, sha  # noqa: E402
+from isolated import D as ROOT  # noqa: E402
+from isolated import checked, inputs, sha
 
 
 def export(tree):

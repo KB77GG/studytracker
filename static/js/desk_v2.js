@@ -10,7 +10,8 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   const title = draft?.title || next?.title || (next ? heading(next) || next.material : '没有进行中的练习');
   const continuing = draft || next?.status === 'in_progress';
   const label = readOnly ? (running ? '模考进行中' : '今日练习') : running ? '继续模考' : continuing ? '继续练习' : next ? '今日练习' : '继续练习';
-  const count = draft && (draft.unconfirmed ? '上次交卷待核对' : '已答 ' + draft.count + ' / ' + draft.total);
+  const answered = d => d.unconfirmed ? '上次交卷待核对' : '已答 ' + d.count + ' / ' + d.total;
+  const count = draft && answered(draft);
   const percent = draft && (100 * draft.count / draft.total) + '%';
   const join = (...fields) => fields.filter(Boolean).join(' · ');
   // Word tasks have no kind. On the desk their source label is not a subject.
@@ -41,6 +42,7 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   }
 
   function bar() {
+    if (!draft.total) return '';
     return `<div class="bar" role="progressbar" aria-label="答题进度" aria-valuemin="0"
       aria-valuemax="${draft.total}" aria-valuenow="${draft.count}" style="--p:${percent}"><i></i></div>`;
   }
@@ -67,7 +69,7 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   function renderRecent() {
     const rows = [...available, ...free].filter(t => t.draft).map(t => ({
       item: t, time: Number(t.draft.updated) || 0,
-      text: join(subject(t), '已答 ' + t.draft.count + ' / ' + t.draft.total)
+      text: join(subject(t), answered(t.draft))
     }));
     // History includes intensive listening. Its naive submission times are UTC.
     for (const item of history.length ? history : recent) {

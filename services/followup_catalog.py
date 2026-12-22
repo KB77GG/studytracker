@@ -18,6 +18,7 @@ from services import task_daily_desk as desk
 from services import task_planner as planner
 from services import task_planner_resources as resources
 from services.followup_board import DONE
+from services.practice_access import owner_filter
 from services.task_date_gate import beijing_now
 from services.task_planner_history import HistoryIndex, submitted_mock_sections
 
@@ -53,7 +54,7 @@ class StudentHistory:
         self.profile, self.states = profile, {}
         self.marks = defaultdict(list)
         self.words = defaultdict(list)
-        tasks = Task.query.filter_by(student_name=profile.full_name).all()
+        tasks = Task.query.filter(owner_filter(profile)).all()
         for task in tasks:
             if task.cancelled_at or task.status == Task.STATUS_CANCELLED or not task.date:
                 continue

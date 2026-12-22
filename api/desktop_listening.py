@@ -2,7 +2,7 @@
 
 import re
 
-from flask import current_app, g, render_template, request, send_file
+from flask import g, render_template, request, send_file
 
 from models import Task, db
 from services import (
@@ -50,7 +50,7 @@ def _keys(payload, n):
             return None
         if any(group.get(key) for key in ("img_local", "image_url", "image_src")):
             return None
-        ids = [str(q.get("id") or q["number"]) for q in group.get("questions") or []]
+        ids = [str(q.get("id") or q["number"]) for q in group.get("questions", [])]
         if group.get("response_layout") == "combined_multi" and ids:
             keys.add(",".join(ids))
         else:
@@ -76,12 +76,8 @@ def _assignment(task):
 
 
 def _material(material, n):
-    payload = current_app.extensions["practice_loaders"]["listening"](material)[0]
-    if (
-        not isinstance(payload, dict)
-        or payload.get("id") != material
-        or payload.get("source") != "idictation_xyy"
-    ):
+    payload = desktop_paper.readable("listening", material)
+    if not payload or payload.get("source") != "idictation_xyy":
         return {}, frozenset()
     try:
         keys = _keys(payload, n)

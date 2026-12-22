@@ -1,6 +1,6 @@
+import runpy
 from datetime import datetime, timedelta
 from types import SimpleNamespace
-import runpy
 
 transition = runpy.run_path("services/exam_integrity_rules.py")["transition"]
 policy = dict(mode="enforce", max_leaves=3, max_hidden_seconds=60)

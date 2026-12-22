@@ -720,6 +720,29 @@ class Exam(_DesktopCase):
         self.post("resume")
         self.assertEqual(self.review()["count"], 1)
 
+    def test_timeline_tells_how_much_of_a_silence_is_open(self):
+        self.default_policy()
+        self.reading()
+        self.offline(300)
+        self.send("hidden", 1000, 200_000)
+        with self.app.app_context():
+            state = self.integrity_state()
+            state.last_seen_at -= timedelta(seconds=200)
+            state.hidden_at = datetime.utcnow() - timedelta(seconds=200)
+            db.session.commit()
+        self.send("visible", 300_000)
+        with self.app.app_context():
+            events = service.event_timeline(self.sid)
+        pending = self.review()
+        self.assertEqual(pending["count"], 1)
+        found = {e["silence"]: e for e in events}
+        self.assertEqual(set(found), {None, "pending", "explained"})
+        self.assertEqual(round(found["pending"]["duration_seconds"]), 300)
+        self.assertEqual(round(found["pending"]["silence_seconds"]), 100)
+        self.assertAlmostEqual(found["pending"]["silence_seconds"], pending["seconds"], delta=0.01)
+        self.assertEqual(found["explained"]["silence_seconds"], 0)
+        self.assertIsNone(found[None]["silence_seconds"])
+
     def test_recorded_leave_needs_no_second_review(self):
         self.default_policy()
         self.reading()

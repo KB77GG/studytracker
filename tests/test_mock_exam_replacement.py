@@ -27,12 +27,14 @@ from models import (
     MockExamReview,
     MockExamSession,
     StudentProfile,
+    Task,
     User,
     db,
 )
 from scripts.create_mock_exam_replacement_table import create_tables
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
+from services import mock_exam_history as history
 from tests.exam_integrity_e2e_support import exam_payload
 from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
 
@@ -211,8 +213,9 @@ class TransactionTest(ReplacementTest):
         self.assertEqual(self.sitting(url.rsplit("/", 1)[1]), neighbour)
         self.assertIn(STEM, client.get(url + "/listening").get_data(as_text=True))
         with self.s.app.app_context():
-            shared, exam = db.session.get(MockExam, self.s.exam_id), db.session.get(
-                MockExam, link["exam_id"]
+            shared, exam = (
+                db.session.get(MockExam, self.s.exam_id),
+                db.session.get(MockExam, link["exam_id"]),
             )
             row = db.session.get(MockExamSession, link["session_id"])
             self.assertEqual(shared.listening_test_id, "synthetic-listening")
@@ -858,6 +861,50 @@ class RecordTest(ReplacementTest):
         self.assertNotIn("曾打开", papers["listening"]["synthetic-listening"])
         self.assertIn("曾打开", papers["reading"]["synthetic-reading"])
         self.assertNotIn("other-reading", papers["reading"])
+
+    def test_hints_never_come_from_a_namesake(self):
+        """Another student of the same name did the spare papers, in a mock exam and as homework."""
+        with self.s.app.app_context():
+            twin = StudentProfile(full_name="Synthetic Student")
+            db.session.add(twin)
+            db.session.flush()
+            homework = {"student_name": twin.full_name, "category": "synthetic", "status": "done"}
+            for number, owner in enumerate((twin.id, None)):  # and one which names nobody
+                db.session.add(
+                    Task(
+                        date="2026-12-0" + str(number + 1),
+                        practice_student_id=owner,
+                        reading_test_id="other-reading",
+                        **homework,
+                    )
+                )
+                exam = MockExam(
+                    name="Earlier",
+                    pincode="EARLY",
+                    listening_test_id="other-listening",
+                    reading_test_id="other-reading",
+                )
+                db.session.add(exam)
+                db.session.flush()
+                db.session.add(
+                    MockExamSession(
+                        exam_id=exam.id,
+                        student_name=twin.full_name,
+                        student_profile_id=owner,
+                        access_token="earlier" + str(number),
+                        listening_submitted_at=datetime(2026, 12, 1),
+                        reading_submitted_at=datetime(2026, 12, 1),
+                    )
+                )
+            db.session.commit()
+            number = twin.id
+        self.begin("reading")
+        papers = self.teacher.get(self.base + "/replace/history").json["papers"]
+        self.assertEqual(set(papers["listening"]), {"synthetic-listening"})
+        self.assertEqual(set(papers["reading"]), {"synthetic-reading"})
+        with self.s.app.app_context():
+            known = history.contacts(db.session.get(StudentProfile, number))
+        self.assertEqual(set(known["reading"]), {"other-reading"})
 
 
 class ProctorTest(ReplacementTest):

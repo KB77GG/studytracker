@@ -13,6 +13,7 @@ from datetime import timedelta
 from models import MockExam, MockExamSession, Task, db
 from models_task_planner import TaskPlannerEntry
 from services import task_planner_resources as resources
+from services.practice_access import unique_profile
 from services.task_assignment_duplicates import (
     _overlap,
     resource_identity_from_payload,
@@ -29,11 +30,16 @@ def _json(value):
 
 
 def submitted_mock_sections(profile):
-    """(subject, test id, Beijing date, exam name) for each mock-exam section submitted."""
+    """(subject, test id, Beijing date, exam name) for each mock-exam section submitted.
+
+    Older sittings carry a name only. They count while that name belongs to one student."""
+    own = MockExamSession.student_profile_id == profile.id
+    if unique_profile(profile.full_name) == profile:
+        own = db.or_(own, db.and_(MockExamSession.student_profile_id.is_(None),
+                                  MockExamSession.student_name == profile.full_name))
     rows = (db.session.query(MockExamSession, MockExam)
             .join(MockExam, MockExam.id == MockExamSession.exam_id)
-            .filter(db.or_(MockExamSession.student_profile_id == profile.id,
-                           MockExamSession.student_name == profile.full_name))
+            .filter(own)
             .all())
     sections = []
     for session, exam in rows:

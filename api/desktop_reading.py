@@ -2,7 +2,7 @@
 
 import re
 
-from flask import current_app, g, render_template, request
+from flask import g, render_template, request
 
 from models import Task, db
 from services import (
@@ -31,18 +31,17 @@ def _eligible(task, profile):
 
 
 def _material(test_id, n):
-    payload = current_app.extensions["practice_loaders"]["reading"](test_id)[0]
-    if not payload or payload.get("id") != test_id or payload.get("source") != "idictation_reading":
+    payload = desktop_paper.readable("reading", test_id)
+    if not payload or payload.get("source") != "idictation_reading":
         return {}, frozenset()
-    units = payload.get("passages") or []
-    if len(units) < n or any(str(p.get("passage")) != str(i) for i, p in enumerate(units, 1)):
-        return {}, frozenset()
-    keys = [
-        str(q.get("id") or "")
-        for group in units[n - 1].get("groups", [])
-        for q in group.get("questions", [])
-    ]
-    if not keys or not all(keys) or len(set(keys)) != len(keys):
+    try:
+        units = payload["passages"]
+        if len(units) < n or any(str(p.get("passage")) != str(i) for i, p in enumerate(units, 1)):
+            return {}, frozenset()
+        keys = [str(q.get("id") or "") for g in units[n - 1]["groups"] for q in g["questions"]]
+        if not keys or not all(keys) or len(set(keys)) != len(keys):
+            return {}, frozenset()
+    except (LookupError, AttributeError, TypeError):
         return {}, frozenset()
     return payload, frozenset(keys)
 

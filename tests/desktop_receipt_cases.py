@@ -6,6 +6,27 @@ from uuid import uuid4
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB
 
 
+def damaged(node, path=()):
+    """Every copy of this paper in which one part has another shape."""
+    for other in (None, [], {}, "x", 7, [None], ["x"]):
+        yield path, other
+    if isinstance(node, (dict, list)):
+        for key, value in node.items() if isinstance(node, dict) else enumerate(node):
+            if isinstance(value, (dict, list)) or key in ("passage", "section", "id", "audio"):
+                yield from damaged(value, (*path, key))
+
+
+def replaced(paper, path, other):
+    if not path:
+        return other
+    paper = json.loads(json.dumps(paper))
+    node = paper
+    for key in path[:-1]:
+        node = node[key]
+    node[path[-1]] = other
+    return paper
+
+
 class ReceiptCases:
     kind = ""
 
@@ -100,3 +121,29 @@ class ReceiptCases:
             self.assertEqual(rows[task][self.info]["version"], self.version)
         self.send()
         self.assertNotIn("version", self.summary()[self.task][self.info])
+
+    def test_damaged_paper_closes_itself_only(self):
+        """The desk, the other assignments and every old receipt stay as they were."""
+        whole = json.loads(self.file.read_text())
+        self.addCleanup(self.file.write_text, json.dumps(whole))
+        receipt = self.send()
+        score = self.summary()[self.task][self.info]
+        for path, other in damaged(whole):
+            self.file.write_text(json.dumps(replaced(whole, path, other)))
+            with self.subTest(path=path, other=other), self.readonly():
+                rows = self.summary()
+                self.assertLessEqual({self.task, self.sibling}, rows.keys())
+                self.assertEqual(
+                    {**rows[self.task][self.info], **score}, rows[self.task][self.info]
+                )
+                page = self.client.get(
+                    self.route(self.sibling), base_url=LAB, headers=DESKTOP_MARKERS
+                )
+                self.assertIn(page.status_code, (200, 403))
+                if page.status_code == 403:  # nothing offers what cannot be opened
+                    self.assertNotIn(self.info, rows[self.sibling])
+                page = self.client.get(self.path, base_url=LAB, headers=DESKTOP_MARKERS)
+                self.assertEqual(page.status_code, 200)
+                kept = self.read(self.client, self.path + "/submission").json
+                self.assertEqual(kept["attempt_id"], receipt["attempt_id"])
+                self.assertEqual(kept["result"]["correct"], receipt["result"]["correct"])

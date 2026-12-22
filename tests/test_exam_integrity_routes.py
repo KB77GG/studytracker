@@ -603,7 +603,9 @@ class ExamIntegrityRouteTest(unittest.TestCase):
         path = self.base + f"/sessions/{self.session_id}/confirm-gap"
         for stale in ({}, {"through": through - 1}, {"through": through + 1}, {"through": "x"}):
             refused = self.client.post(path, json=stale)
-            self.assertEqual((refused.status_code, refused.get_json()["error"]), (409, "stale_view"))
+            self.assertEqual(
+                (refused.status_code, refused.get_json()["error"]), (409, "stale_view")
+            )
         self.assertEqual(data()["gap_review"]["count"], 2)
         for _ in range(2):
             self.assertTrue(self.client.post(path, json={"through": through}).get_json()["ok"])

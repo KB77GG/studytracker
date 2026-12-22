@@ -25,7 +25,7 @@
     if (t.status === 'done') return 'done';
     if (t.status === 'submitted') return 'waiting';
     if (!link) return 'other';
-    return t.draft?.count > 0 || t.status === 'in_progress' ? 'resume' : 'ready';
+    return t.draft?.count > 0 || t.draft?.unconfirmed || t.status === 'in_progress' ? 'resume' : 'ready';
   }
 
   // Only what the student can read on the desk. Newlines keep fields apart when spaces are ignored.

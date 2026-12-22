@@ -86,24 +86,23 @@ function device(values) {
   const desk = readFileSync(require.resolve('../static/js/desk.js'), 'utf8');
   const cut = (from, to) => desk.slice(desk.indexOf(from), desk.indexOf(to));
   runInNewContext(readFileSync(require.resolve('../static/js/practice_resume.js'), 'utf8'), context);
-  Object.assign(context, {library: null, appView: true, owner: 'demo', desktop: true, mocks: [], freeDrafts: () => [],
+  Object.assign(context, {tasks: [], library: null, appView: true, owner: 'demo', desktop: true, mocks: [], freeDrafts: () => [],
     read: k => JSON.parse(values.get(k) || '{}')});
   const paper = 'ielts10_test1_reading';
   return {
-    write(task, version, answers, updated, pending) {
+    write(task, version, answers, updated, pending, total = 13) {
       const key = ['paper-v2', 'demo', 'reading', paper, task, 2].join(':');
       const prefix = key + ':round' + task;
       values.set(key, JSON.stringify({id: 'round' + task, version}));
       values.set(prefix + ':answers', JSON.stringify(answers));
-      values.set(prefix + ':progress', JSON.stringify({total: 13, updated, question: 'q1'}));
+      values.set(prefix + ':progress', JSON.stringify({total, updated, question: 'q1'}));
       if (pending) values.set(prefix + ':pending', JSON.stringify({answers}));
     },
-    desk(ids, version) {
-      context.ids = ids;
-      context.version = version;
-      return runInNewContext(cut('  function draft(', '  function heading(') + cut('  function selection()', '  function home()') + `
-        var tasks = ids.map(id => ({id, can_start: true, desktop_reading: {}, draft: draft('reading', '${paper}', id, 2, true, version)}));
-        selection();`, context);
+    desk(ids, version, status = 'pending') {
+      context.queue = {groups: {today: ids.map(id => ({id, title: 'Task ' + id, status, can_start: true, category: '雅思-阅读',
+        desktop_reading: {material: paper, scope: 2, version}}))}};
+      return runInNewContext(cut('  function draft(', '  function heading(') + cut('  function selection()', '  function home()') +
+        cut('    tasks=Object.values(queue', '    books=catalogData') + 'selection();', context);
     },
     open: (task, version) => context.PracticeResume.create('reading', paper, String(task), 2, {task_type: 'assigned_task', can_write: true}, null, version)
   };
@@ -120,6 +119,46 @@ test('a newer draft of an old revision never takes over from the draft which wou
   assert.equal(open(1, 'v2').payload.round_id, 'round1');
   assert.notEqual(open(2, 'v2').payload.round_id, 'round2');
   assert.equal(values.get('paper-v2:demo:reading:ielts10_test1_reading:2:2:round2:answers'), '{"q1":"old"}');
+});
+
+// The whole desk of the app, from the stored round to the words the student reads.
+function shownDesk(selected) {
+  const window = {}, nodes = {pcard: {}, pring: {}, recent: {}};
+  const document = {getElementById: id => nodes[id], querySelector: () => null};
+  for (const name of ['desktop_desk', 'desktop_tasks', 'desk_v2'])
+    runInNewContext(readFileSync(require.resolve('../static/js/' + name + '.js'), 'utf8'), {window, document, URL});
+  const view = window.PracticeDeskV2({tasks: selected.available, recent: [], history: [], today: '', readOnly: true, selection: selected,
+    track: () => '#', html: v => String(v ?? ''), icon: () => '', symbol: () => '', heading: t => t.title, part: (k, n) => 'Passage ' + n});
+  return (view.home([]) + nodes.recent.innerHTML).replace(/\s+/g, ' ');
+}
+
+test('nothing offers to continue a paper which would open empty', () => {
+  for (const [revision, answers] of [['v1', {q1: 'old'}], ['v2', {}], [null]]) {
+    const values = new Map(), {write, desk, open} = device(values);
+    if (revision) write(1, revision, answers, 1000);
+    const page = shownDesk(desk([1], 'v2', 'in_progress'));
+    assert.match(page, /开始阅读/);
+    assert.doesNotMatch(page, /继续练习|继续阅读|已答|进行中/);
+    assert.match(page, /data-filter="ready"[^>]*>可开始 <small>1</);
+    if (revision === 'v1') assert.notEqual(open(1, 'v2').payload.round_id, 'round1');
+  }
+  const values = new Map(), {write, desk} = device(values);
+  write(1, 'v2', {q1: 'a'}, 1000);
+  assert.match(shownDesk(desk([1], 'v2', 'in_progress')), /继续阅读/);
+});
+
+test('a blank paper which waits for its receipt says so', () => {
+  for (const revision of ['v1', 'v2']) for (const total of [13, null]) {
+    const values = new Map(), {write, desk} = device(values);
+    write(1, revision, {}, 1000, true, total);
+    const selected = desk([1, 2], 'v2');
+    assert.equal(selected.next.id, 1);
+    const page = shownDesk(selected);
+    assert.match(page, /id="heroCount">上次交卷待核对</);
+    assert.match(page, /data-task-id="1"[^>]*>.*?<small title="上次交卷待核对/);
+    assert.match(page, /data-filter="resume"[^>]*>继续做 <small>1</);
+    assert.doesNotMatch(page, /NaN|undefined|已答/);
+  }
 });
 
 test('an unconfirmed submission stays visible but comes after a draft which can be continued', () => {

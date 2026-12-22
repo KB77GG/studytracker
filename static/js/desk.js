@@ -52,7 +52,8 @@
     if (standing === 'old') return null;
     const prefix = key+':'+active.id;
     const progress = read(prefix+':progress');
-    if (!progress.total || (appView && (!owner || !Number.isSafeInteger(progress.total) || progress.total < 1))) return null;
+    const sized = progress.total && (!appView || (owner && Number.isSafeInteger(progress.total) && progress.total > 0));
+    if (!sized && standing === 'open') return null;
     const rows = read(prefix+':answers');
     // Shared listening choices store several printed questions under one key.
     const shared = (desktopTask || (library && document.body.hasAttribute('data-listening-count-v2'))) &&
@@ -63,7 +64,7 @@
       const choices = slots === 1 ? Number(Boolean(answer)) : answer.split(',').filter(item => item.trim()).length;
       return sum + Math.min(slots, choices);
     }, 0) : Object.values(rows).filter(x=>String(x??'').trim()).length;
-    if (appView && count > progress.total) return null;
+    if (appView && sized && count > progress.total) return null;
     return {...progress,count,kind,material,scope,redo:active.redo,unconfirmed:standing !== 'open'};
   }
   function heading(x) {
@@ -135,7 +136,7 @@
   function selection() {
     const available=tasks.filter(t=>t.can_start && t.status!=='done' && (desktop || t.url));
     const supported=t=>t.desktop_reading || t.desktop_listening || t.desktop_words;
-    const current=available.filter(t=>t.draft && (!desktop || (supported(t) && t.draft.count > 0)))
+    const current=available.filter(t=>t.draft && (!desktop || (supported(t) && (t.draft.count > 0 || t.draft.unconfirmed))))
       .sort((a,b)=>Number(Boolean(a.draft.unconfirmed))-Number(Boolean(b.draft.unconfirmed)) || b.draft.updated-a.draft.updated)[0];
     const running=mocks.find(r=>r.status==='in_progress' && (desktop || r.continue_url));
     const free=!desktop && (appView || (!running && !available.length)) ? freeDrafts().sort((a,b)=>b.updated-a.updated) : [];
@@ -306,7 +307,10 @@
         ? {kind:t.desktop_reading?'reading':'listening',material:assigned.material,scope:assigned.scope}
         : reference(t.url);
       const saved=t.can_start && ref.kind && draft(ref.kind,ref.material,t.id,ref.scope,desktop,assigned?.version);
-      return {...t,...ref,draft:desktop && !saved?.count ? null : saved};
+      const kept=desktop && !saved?.count && !saved?.unconfirmed ? null : saved;
+      // Without a draft which the paper would restore, it opens empty: a new start, whatever was begun.
+      const status=assigned && !kept && t.status==='in_progress' ? 'pending' : t.status;
+      return {...t,...ref,status,draft:kept};
     });
     books=catalogData?.books.map(b=>({...b,id:(b.series||'cambridge')+'-'+b.book,label:b.label || '剑雅 '+b.book})).sort((a,b)=>a.series===b.series?b.book-a.book:0);
     route();root.setAttribute('aria-busy','false');

@@ -32,6 +32,7 @@ test('finished, waiting and closed tasks are never offered to continue, even wit
   assert.equal(classify({status: 'pending', draft}, '/x'), 'resume');
   assert.equal(classify({status: 'in_progress'}, '/x'), 'resume');
   assert.equal(classify({status: 'pending', draft: {count: 0}}, '/x'), 'ready');
+  assert.equal(classify({status: 'pending', draft: {count: 0, unconfirmed: true}}, '/x'), 'resume');
 });
 
 test('search covers visible text, case, width and spaces, and nothing else', () => {

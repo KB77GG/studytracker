@@ -90,9 +90,9 @@ def candidate(report):
     assert 1 <= report["serviceLimit"] <= 600
     check_tools(root)
     with patch.object(sys, "path", [str(PWA), str(HERE), *sys.path]):
+        import pair
         import pwa1_env as env
         import seed_practice
-        import pair
     assert env.ROOT == D and env.isolated_env.ROOT == D
     assert Path(seed_practice.__file__) == HERE / "seed_practice.py"
     assert Path(pair.__file__) == HERE / "pair.py"

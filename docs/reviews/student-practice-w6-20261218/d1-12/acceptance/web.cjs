@@ -180,7 +180,7 @@ async function main() {
 
   // The new paper runs like any other.
   await a.goto(newA);
-  await begin(a, newA);
+  assert.equal(await begin(a, newA), true);
   assert.match(await text(a), /The other room has a window/);
   const last = await get('/__t/state');
   assert.notEqual(last.rows.find(r => newA.endsWith(r.access_token)).listening_started_at, 'None');

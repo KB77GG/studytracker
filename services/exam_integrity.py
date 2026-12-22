@@ -460,10 +460,11 @@ def admin_states(exam_ref, session_refs, now=None):
 
 
 def _silence(entry):
+    """(what became of a silence, its seconds which no departure covers)"""
     if entry is None:
-        return None
+        return None, None
     seconds, confirmed = entry
-    return "confirmed" if confirmed else "pending" if seconds else "explained"
+    return "confirmed" if confirmed else "pending" if seconds else "explained", seconds
 
 
 def event_timeline(session_ref, limit=200):
@@ -484,9 +485,9 @@ def event_timeline(session_ref, limit=200):
         )
         silences = _gap_ledger(session, [state])[state.id]
         return [
-            {
+            dict(zip(("silence", "silence_seconds"), _silence(silences.get(event.id)), strict=True))
+            | {
                 "id": event.id,
-                "silence": _silence(silences.get(event.id)),
                 "type": event.type,
                 "section": event.section,
                 "question_ref": event.question_ref,
