@@ -134,7 +134,7 @@ def library(subject):
             path = root / (test["id"] + ".json")
             try:
                 test["units"] = _titles(path, path.stat().st_mtime_ns, subject)
-            except (ValueError, OSError):
+            except (ValueError, OSError, AttributeError, TypeError):
                 test["units"] = []
     return jsonify(books=books)
 

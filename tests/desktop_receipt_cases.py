@@ -8,12 +8,12 @@ from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB
 
 def damaged(node, path=()):
     """Every copy of this paper in which one part has another shape."""
-    for other in (None, [], {}, "x", 7, [None], ["x"]):
+    nested = isinstance(node, (dict, list))
+    for other in (None, 7, "x", {}, [None], ["x"]) if nested else (None, {}):
         yield path, other
-    if isinstance(node, (dict, list)):
+    if nested:
         for key, value in node.items() if isinstance(node, dict) else enumerate(node):
-            if isinstance(value, (dict, list)) or key in ("passage", "section", "id", "audio"):
-                yield from damaged(value, (*path, key))
+            yield from damaged(value, (*path, key))
 
 
 def replaced(paper, path, other):
@@ -131,6 +131,9 @@ class ReceiptCases:
         for path, other in damaged(whole):
             self.file.write_text(json.dumps(replaced(whole, path, other)))
             with self.subTest(path=path, other=other), self.readonly():
+                library = "/api/practice/library/" + self.kind
+                found = self.client.get(library, base_url=LAB, headers=DESKTOP_MARKERS)
+                self.assertEqual(found.status_code, 200)
                 rows = self.summary()
                 self.assertLessEqual({self.task, self.sibling}, rows.keys())
                 self.assertEqual(

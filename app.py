@@ -1513,9 +1513,9 @@ def _listening_test_catalog() -> list[dict]:
             continue
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
+            question_count = _listening_test_question_count(payload)
         except Exception:
             continue
-        question_count = _listening_test_question_count(payload)
         bucket = tests_by_book.setdefault(
             (info["order"], info["book"]),
             {
@@ -1610,6 +1610,7 @@ def _reading_test_catalog() -> list[dict]:
         test_no = int(match.group("test"))
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
+            question_count = _reading_test_question_count(payload)
         except Exception:
             continue
         tests_by_book[book_no].append({
@@ -1617,7 +1618,7 @@ def _reading_test_catalog() -> list[dict]:
             "book": book_no,
             "test": test_no,
             "passage_count": len(payload.get("passages") or []),
-            "question_count": _reading_test_question_count(payload),
+            "question_count": question_count,
         })
     return [
         {"book": book_no, "tests": sorted(tests, key=lambda row: row["test"])}
@@ -1646,6 +1647,7 @@ def _reading_jijing_catalog() -> list[dict]:
         test_no = int(match.group("test"))
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
+            question_count = _reading_test_question_count(payload)
         except Exception:
             continue
         tests_by_book[book_no].append({
@@ -1653,7 +1655,7 @@ def _reading_jijing_catalog() -> list[dict]:
             "book": book_no,
             "test": test_no,
             "passage_count": len(payload.get("passages") or []),
-            "question_count": _reading_test_question_count(payload),
+            "question_count": question_count,
         })
     return [
         {"book": book_no, "tests": sorted(tests, key=lambda row: row["test"])}
