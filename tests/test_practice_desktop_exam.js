@@ -63,3 +63,28 @@ test('a pagehide for internal refresh does not begin a departure',()=>{
   doc.dispatchEvent(new Event('visibilitychange'));
   assert.deepEqual(events,[]);
 });
+function steps(floor) {
+  let w=1e12, m=50;
+  const clock=DesktopExamGuard.steadyClock(floor,()=>w,()=>m);
+  return {clock, go(wall,mono=wall){w+=wall;m+=mono;return clock();}};
+}
+test('page time follows the wall clock, counts sleep and never goes back',()=>{
+  const {clock,go}=steps(0), start=clock();
+  assert.equal(go(1000)-start,1000);
+  assert.equal(go(300000,0)-start,301000);
+  assert.equal(go(-3600000,2000)-start,303000);
+  assert.equal(go(5000)-start,308000);
+  assert.equal(go(-600000,10)-start,308010);
+  assert(Number.isSafeInteger(go(-7000,3000.4)));
+});
+test('a reopened page continues after its own last event',()=>{
+  const {clock,go}=steps(1e12+3600000);
+  assert.equal(clock(),1e12+3600000);
+  assert.equal(go(12000),1e12+3612000);
+  assert.equal(steps(5).clock(),1e12);
+});
+test('small clock corrections do not add up',()=>{
+  const {clock,go}=steps(0), start=clock();
+  for(let i=0;i<1000;i++) go(250,250.4);
+  assert(clock()-start<=251000);
+});

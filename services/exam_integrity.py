@@ -11,7 +11,7 @@ import threading
 import weakref
 from contextlib import contextmanager
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from models import ExamIntegrityEvent, ExamIntegrityPolicy, ExamIntegrityState, db
@@ -24,9 +24,11 @@ from services.exam_integrity_rules import (
 )
 
 KIND = "ielts_mock"
+ADMIN_ACTIONS = {"unlock", "reset-device", "exempt", "confirm-gap"}
 MAX_EVENTS = 2000
 BUSY_TIMEOUT_MS = 500
-_CRITICAL_EVENTS = {"leave", "locked", "unlock", "device_conflict"}
+GAP_REVIEW = '{"review":true}'  # marks a silence that a proctor should look at
+_CRITICAL_EVENTS = {"leave", "locked", "unlock", "device_conflict", "confirm-gap"}
 _TABLES = (ExamIntegrityPolicy, ExamIntegrityState, ExamIntegrityEvent)
 _SCHEMA_READY = weakref.WeakSet()
 _LOCK = threading.RLock()  # Only schema creation; never hold it during event writes.
@@ -152,7 +154,8 @@ def _append_events(session, state, logs, now):
     for log in logs:
         if log["type"] == "heartbeat":
             continue
-        if count >= MAX_EVENTS and log["type"] not in _CRITICAL_EVENTS:
+        critical = log["type"] in _CRITICAL_EVENTS or log.get("detail_json") == GAP_REVIEW
+        if count >= MAX_EVENTS and not critical:
             continue
         session.add(
             ExamIntegrityEvent(
@@ -282,8 +285,37 @@ def emergency_off(exam_ref, actor=None, now=None):
         }
 
 
+def _pending_gaps(session, states):
+    """Silences since the last confirmation. For people to judge, never a leave or a lock."""
+    result = {state.id: {"count": 0, "seconds": 0} for state in states}
+    events = session.execute(
+        select(
+            ExamIntegrityEvent.state_id,
+            ExamIntegrityEvent.type,
+            ExamIntegrityEvent.duration_seconds,
+        )
+        .where(
+            ExamIntegrityEvent.state_id.in_(result),
+            or_(
+                ExamIntegrityEvent.type == "confirm-gap",
+                and_(
+                    ExamIntegrityEvent.type == "heartbeat_gap",
+                    ExamIntegrityEvent.detail_json == GAP_REVIEW,
+                ),
+            ),
+        )
+        .order_by(ExamIntegrityEvent.id)
+    )
+    for state_id, kind, seconds in events:
+        gap = result[state_id]
+        confirmed = kind == "confirm-gap"
+        gap["count"] = 0 if confirmed else gap["count"] + 1
+        gap["seconds"] = 0 if confirmed else gap["seconds"] + (seconds or 0)
+    return result
+
+
 def admin_action(exam_ref, session_ref, action, actor=None, exempt=True, now=None):
-    if action not in {"unlock", "reset-device", "exempt"}:
+    if action not in ADMIN_ACTIONS:
         raise ValueError("invalid_action")
     now = as_utc(now)
     policy = read_policy(exam_ref, strict=True)
@@ -306,6 +338,9 @@ def admin_action(exam_ref, session_ref, action, actor=None, exempt=True, now=Non
             state.device_conflict_at = None
             clear_hidden(state, discard=True)
             state.current_page_id = None
+        elif action == "confirm-gap":
+            if not _pending_gaps(session, [state])[state.id]["count"]:
+                return serialize(state, policy, now=now)
         else:
             state.exempt, state.exempt_by = bool(exempt), actor
             if exempt:
@@ -343,7 +378,9 @@ def admin_states(exam_ref, session_refs, now=None):
             )
         }
         result = {ref: serialize(states.get(ref), policy, now=now) for ref in refs}
+        gaps = _pending_gaps(session, states.values())
         for ref, state in states.items():
+            result[ref]["gap_review"] = gaps[state.id]
             # Teacher reports the stored lock, even on the inter-section page.
             result[ref]["is_locked"] = bool(
                 state.is_locked and policy["mode"] == "enforce" and not state.exempt

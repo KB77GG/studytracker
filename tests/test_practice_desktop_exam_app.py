@@ -1,6 +1,8 @@
 """Only run in the private D1.7 export with the synthetic correction index."""
 
+import html
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -468,3 +470,95 @@ class Exam(_DesktopCase):
             self.assertEqual(
                 (state.leave_count, state.hidden_seconds, state.is_locked), (1, 60, True)
             )
+
+    def integrity_state(self):
+        return ExamIntegrityState.query.filter_by(exam_ref=str(self.exam)).one()
+
+    def test_page_time_that_restarts_still_counts(self):
+        self.default_policy()
+        self.reading()
+        self.offline(900)
+        later, earlier = 10_000_000_000, 9_996_400_000
+        self.send("hidden", later, 1000)
+        self.send("visible", later + 1000)
+        self.post("resume")
+        self.assertEqual(self.config_clock(), later + 1000)
+        self.send("blur", earlier, 300_000)
+        self.send("hidden", earlier + 1, 300_000)
+        guard = self.send("visible", earlier + 300_000)
+        self.assertEqual((guard["leave_count"], guard["is_locked"]), (1, True))
+        self.assertAlmostEqual(guard["hidden_seconds"], 300, delta=1)
+        # Delivered again after a lost reply: nothing is counted twice.
+        guard = self.post(
+            "resume",
+            409,
+            trail=[
+                dict(type="hidden", client_ts=earlier + 1, queued_ms=300_500),
+                dict(type="visible", client_ts=earlier + 300_000, queued_ms=501),
+            ],
+        )["guard"]
+        self.assertEqual(guard["leave_count"], 1)
+
+    def config_clock(self):
+        page = self.read(self.client, self.path, 200, self.headers).get_data(as_text=True)
+        return json.loads(html.unescape(re.search(r"data-exam='([^']*)'", page)[1]))["clock"]
+
+    def test_return_is_accepted_after_page_time_restarts(self):
+        self.default_policy()
+        self.reading()
+        self.offline(900)
+        self.assertTrue(self.send("hidden", 10_000_000_000, 5000)["hidden_at"])
+        guard = self.send("visible", 9_996_400_000)
+        self.assertEqual((guard["hidden_at"], guard["leave_count"]), (None, 1))
+        self.post("save", answers={"q1": "April"})
+
+    def test_late_events_are_still_ignored(self):
+        self.default_policy()
+        self.reading()
+        self.offline(900)
+        self.send("hidden", 5000, 1000)
+        self.send("visible", 6000)
+        # An older interval that arrives late was sent by a page whose clock is ahead of it.
+        self.assertIsNone(self.send("hidden", 4000, 9000)["hidden_at"])
+
+    def review(self):
+        with self.app.app_context():
+            return service.admin_states(self.exam, [self.sid])[str(self.sid)]["gap_review"]
+
+    def test_long_silence_waits_for_a_person(self):
+        self.default_policy()
+        self.reading()
+        self.offline(59)
+        self.post("resume")
+        self.assertEqual(self.review(), {"count": 0, "seconds": 0})
+        self.offline(600)
+        guard = self.post("resume")["guard"]
+        self.assertEqual((guard["leave_count"], guard["is_locked"]), (0, False))
+        self.assertNotIn("gap_review", guard)
+        pending = self.review()
+        self.assertEqual(pending["count"], 1)
+        self.assertAlmostEqual(pending["seconds"], 600, delta=2)
+        with self.app.app_context():
+            for _ in range(2):
+                service.admin_action(self.exam, self.sid, "confirm-gap", actor=1)
+            self.assertFalse(self.integrity_state().exempt)
+            query = ExamIntegrityEvent.query.filter_by(exam_ref=str(self.exam), type="confirm-gap")
+            self.assertEqual(query.count(), 1)
+        self.assertEqual(self.review()["count"], 0)
+        self.offline(70)
+        self.post("resume")
+        self.assertEqual(self.review()["count"], 1)
+
+    def test_recorded_leave_needs_no_second_review(self):
+        self.default_policy()
+        self.reading()
+        self.offline(300)
+        self.send("hidden", 1000, 200_000)
+        with self.app.app_context():
+            state = self.integrity_state()
+            state.last_seen_at -= timedelta(seconds=200)
+            state.hidden_at = datetime.utcnow() - timedelta(seconds=200)
+            db.session.commit()
+        before = self.review()["count"]
+        self.assertTrue(self.send("visible", 300_000)["is_locked"])
+        self.assertEqual(self.review()["count"], before)

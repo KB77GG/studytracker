@@ -38,8 +38,8 @@ export function withinExam(session: Session, origin: string, url: string, type: 
 }
 
 export function monitor(win: BrowserWindow, origin: string, power = powerMonitor) {
-  const wc = win.webContents;
-  let blurred = false, hidden = false, minimized = false, sleeping = false, locked = false;
+  const wc = win.webContents, session = wc.session;
+  let blurred = false, hidden = false, minimized = false, sleeping = false, locked = false, quitting = false;
   function notify(powerEdge = false) {
     if (wc.isDestroyed() || !wc.getURL().startsWith(origin + entry + 'exams/')) return;
     // Timestamp before IPC. A sleeping renderer can receive both edges on wake.
@@ -62,10 +62,18 @@ export function monitor(win: BrowserWindow, origin: string, power = powerMonitor
   power?.on('resume', resume);
   power?.on('lock-screen', lock);
   power?.on('unlock-screen', unlock);
+  // The page is what reports to the server, so the window stays for the whole
+  // exam. Quitting the app still works and shows up as a gap for the proctor.
+  const quit = () => { quitting = true; };
+  app?.on('before-quit', quit);
+  win.on('close', event => {
+    if (quitting || !current.has(session)) return;
+    event.preventDefault();
+    if (!wc.isDestroyed() && wc.getURL() === current.get(session)) wc.send('exam-close');
+  });
 
   // On macOS, hide()/showInactive() can change visibility without either
   // window events or a document visibilitychange. Only sample a running exam.
-  const session = wc.session;
   let timer: NodeJS.Timeout | undefined;
   let displayed = false;
   function stop() {
@@ -102,6 +110,7 @@ export function monitor(win: BrowserWindow, origin: string, power = powerMonitor
     power?.removeListener('resume', resume);
     power?.removeListener('lock-screen', lock);
     power?.removeListener('unlock-screen', unlock);
+    app?.removeListener('before-quit', quit);
     stop();
     if (refreshMonitor.get(session) === refresh) refreshMonitor.delete(session);
   }

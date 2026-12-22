@@ -54,7 +54,7 @@
   let pending = false;
   let actionPending = false;
   const sections = {intro:'章节页',process:'章节页',listening:'听力',reading:'阅读',writing:'写作',finished:'已完成'};
-  const eventNames = {hello:'进入页面',ack:'确认规则',hidden:'页面隐藏',visible:'返回页面',heartbeat:'心跳',heartbeat_gap:'心跳间隔较长',blur:'窗口失焦',viewport:'视口变窄',copy_blocked:'复制/剪切记录',paste_blocked:'粘贴/拖放记录',device_conflict:'设备冲突',unlock:'老师解锁',locked:'锁定',lock:'锁定',leave:'计次离开',exempt:'豁免变更','reset-device':'允许换设备'};
+  const eventNames = {hello:'进入页面',ack:'确认规则',hidden:'页面隐藏',visible:'返回页面',heartbeat:'心跳',heartbeat_gap:'心跳间隔较长','confirm-gap':'老师核实中断',blur:'窗口失焦',viewport:'视口变窄',copy_blocked:'复制/剪切记录',paste_blocked:'粘贴/拖放记录',device_conflict:'设备冲突',unlock:'老师解锁',locked:'锁定',lock:'锁定',leave:'计次离开',exempt:'豁免变更','reset-device':'允许换设备'};
   function element(tag, text, cls) { const el = document.createElement(tag); if (text !== undefined) el.textContent = String(text); if (cls) el.className = cls; return el; }
   function time(value) { if (!value) return '尚无记录'; const date = new Date(value); return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', {hour12:false}); }
   async function call(path, body) {
@@ -81,9 +81,11 @@
     if (row.is_locked) return '已锁定';
     if (row.has_device_conflict) return '设备冲突';
     if (row.hidden_at) return '离开中';
+    if (unreviewed(row)) return '中断待确认';
     if (row.stale) return '超过 60 秒无心跳';
     return row.state_id ? '正常' : '尚未连接';
   }
+  function unreviewed(row) { return !row.exempt && row.gap_review && row.gap_review.count; }
   function button(text, fn) { const el=element('button',text,'btn btn-outline'); el.type='button'; el.addEventListener('click',fn); return el; }
   async function act(row, action, body) {
     if (actionPending) return;
@@ -106,7 +108,7 @@
   function render(rows) {
     const fragment=document.createDocumentFragment();
     rows.forEach(function(row){
-      const card=element('article',undefined,'integrity-student'+(row.is_locked || row.has_device_conflict ? ' is-alert' : ''));
+      const card=element('article',undefined,'integrity-student'+(row.is_locked || row.has_device_conflict || unreviewed(row) ? ' is-alert' : ''));
       card.appendChild(element('h2',row.student_name));
       card.appendChild(element('p',(sections[row.current_section] || row.current_section || '章节页')+' · '+status(row),'integrity-student__status'));
       const facts=element('dl');
@@ -114,11 +116,13 @@
       card.appendChild(facts);
       card.appendChild(element('p',connectionText(row),row.offline_seconds > 0 ? 'integrity-student__offline' : 'integrity-student__connection'));
       card.appendChild(element('p','最后活跃：'+time(row.last_seen_at)));
+      if (unreviewed(row)) card.appendChild(element('p','中断待确认：'+row.gap_review.count+' 次，共 '+duration(row.gap_review.seconds)+'。学生端超过 60 秒没有联系，可能是断网，也可能退出了应用。没有计入离开，也没有锁卷，请人工核实。','integrity-student__offline'));
       if (row.device_conflict_count) card.appendChild(element('p','历史设备冲突：'+row.device_conflict_count+' 次'));
       const actions=element('div',undefined,'integrity-student__actions');
       const unlockButton=button('解锁',function(){act(row,'unlock');});
       unlockButton.disabled=!row.is_locked;
       actions.appendChild(unlockButton);
+      if (unreviewed(row)) actions.appendChild(button('已核实中断',function(){act(row,'confirm-gap');}));
       actions.appendChild(button('允许换设备',function(){act(row,'reset-device');}));
       actions.appendChild(button(row.exempt?'取消豁免':'本场豁免',function(){act(row,'exempt',{exempt:!row.exempt});}));
       actions.appendChild(button('查看时间线',function(){timeline(row);}));card.appendChild(actions);fragment.appendChild(card);

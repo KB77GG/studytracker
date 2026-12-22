@@ -103,6 +103,7 @@ def page(sid):
     else:
         state = exam_integrity.student_state(row.exam_id, row.id, _device(), section)
         data["guard"] = guard.public(state)
+        data["clock"] = guard.client_clock(row) if state.get("acked") else 0
     response = make_response(render_template("practice/desktop_exam.html", data=data))
     response.headers["X-Desktop-Exam-Scope"] = f"{data['owner']}/{section}"
     return _bound(response, row)

@@ -88,6 +88,13 @@ def public(status):
     }
 
 
+def client_clock(row):
+    """The latest page time on record. A reopened page continues from it."""
+    state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
+    times = (state.last_visible_client_ts, state.hidden_client_ts) if state else ()
+    return max((int(t) for t in times if t), default=0)
+
+
 class Guard:
     def __init__(self, row, section, page, device, policy, now):
         self.row, self.section, self.device, self.policy, self.now = (
@@ -107,7 +114,7 @@ class Guard:
             )
         )
 
-    def record(self, kind, data=None):
+    def record(self, kind, data=None, sent=None):
         state = self.state
         data = data or {}
         active = bool(getattr(self.row, self.section + "_started_at"))
@@ -133,6 +140,7 @@ class Guard:
             )
             if duplicate:
                 return
+            self._rebase(sent)
         logs = rules.transition(
             state,
             self.policy,
@@ -144,6 +152,14 @@ class Guard:
         integrity._append_events(db.session, state, logs, self.now)
         db.session.flush()
 
+    def _rebase(self, sent):
+        """A page that now reads earlier than its own past has restarted its clock."""
+        state = self.state
+        if state.last_visible_client_ts and sent < state.last_visible_client_ts:
+            state.last_visible_client_ts = None
+        if state.hidden_client_ts and sent < state.hidden_client_ts:
+            state.hidden_client_ts = None
+
     def _gap(self):
         # hello, blur and visible also advance last_seen_at. Check the gap first.
         seen = self.state.last_seen_at
@@ -153,6 +169,8 @@ class Guard:
                 section=self.section,
                 duration_seconds=(self.now - seen).total_seconds(),
             )
+            if not self.state.hidden_at:  # otherwise the return counts it as a leave
+                gap["detail_json"] = integrity.GAP_REVIEW
             integrity._append_events(db.session, self.state, [gap], self.now)
             self.state.last_seen_at = self.now
             db.session.flush()
@@ -167,11 +185,12 @@ class Guard:
             occurred = self.now - timedelta(milliseconds=event["queued_ms"])
             if occurred >= deadline:
                 continue
+            sent = event["client_ts"] + event["queued_ms"]
             # A client clock jump cannot put an interval before the subject.
             # Preserve microseconds so an exact 60 s cutoff stays 60 s.
             if occurred < start:
                 event = dict(event, queued_ms=max(0, (self.now - start).total_seconds() * 1000))
-            self.record(event["type"], event)
+            self.record(event["type"], event, sent)
 
     def at_deadline(self, action, data):
         state, status = self.state, self.status()

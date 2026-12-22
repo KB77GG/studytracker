@@ -14,7 +14,8 @@ function setup(t){
   wc.getURL=()=>url;
   wc.isDestroyed=win.isDestroyed=()=>false;
   wc.isLoadingMainFrame=()=>loading;
-  wc.send=(key,value)=>{assert.equal(key,'exam-focus');sent.push(value);};
+  const notices=[];
+  wc.send=(key,value)=>{if(key==='exam-close') return notices.push(key);assert.equal(key,'exam-focus');sent.push(value);};
   win.isVisible=()=>{probes++;return visible;};
   win.isMinimized=()=>minimized;
   t.mock.timers.enable({apis:['setInterval']});
@@ -23,7 +24,7 @@ function setup(t){
   wc.emit('did-finish-load');
   const active=()=>observe(wc.session,origin,page+'/listening/start','active');
   const finish=()=>observe(wc.session,origin,page+'/reading/expire','finished');
-  return {win,wc,active,finish,tick,sent,probes:()=>probes,
+  return {win,wc,active,finish,tick,sent,notices,probes:()=>probes,
     visible:v=>{visible=v;tick();}, minimized:v=>{minimized=v;tick();},
     loading:v=>{loading=v;}, navigate:v=>{url=v;wc.emit('did-finish-load');}};
 }
@@ -91,3 +92,17 @@ for(const exit of ['finished','navigation','closed','destroyed']) {
     assert.equal(x.probes(),end);
   });
 }
+
+test('the window stays for the whole exam and closes normally around it',t=>{
+  const x=setup(t);
+  const close=()=>{let kept=false;x.win.emit('close',{preventDefault(){kept=true;}});return kept;};
+  assert.equal(close(),false);
+  x.active();
+  assert.equal(close(),true);
+  assert.deepEqual(x.notices,['exam-close']);
+  x.navigate(origin+'/offline');
+  assert.equal(close(),true);
+  assert.equal(x.notices.length,1);
+  x.finish();
+  assert.equal(close(),false);
+});

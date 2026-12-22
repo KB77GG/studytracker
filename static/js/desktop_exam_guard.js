@@ -68,5 +68,19 @@
       if (elapsed>4000 || drift>1200) onGap();
     };
   }
-  root.DesktopExamGuard = {watch,gapDetector};
+
+  // Event times never go back. Sleep still counts through the wall clock,
+  // because performance.now() may leave it out.
+  function steadyClock(floor=0, wall=Date.now, monotonic=()=>performance.now()) {
+    let w=wall(), m=monotonic(), ahead=Math.max(0,floor-w);
+    return ()=>{
+      const a=wall(), b=monotonic(), lost=Math.round(b-m-(a-w));
+      if (Math.abs(lost)>1200) {
+        ahead+=Math.max(0,lost);
+        w=a; m=b;
+      }
+      return a+ahead;
+    };
+  }
+  root.DesktopExamGuard = {watch,gapDetector,steadyClock};
 })(globalThis);

@@ -29,7 +29,8 @@
   const page = previous?.page || crypto.randomUUID().replaceAll('-','');
   sessionStorage.setItem(storage,page);
   const events = previous?.events || [];
-  let last = events.at(-1)?.client_ts||0;
+  let last = Math.max(events.at(-1)?.client_ts||0,config.clock||0);
+  const clock = DesktopExamGuard.steadyClock(last);
   let active = !!config.started, state=config.guard, proof='', busy=false, done=false;
   let pending = !!previous?.pending, interrupted=!!previous?.dirty;
   let server = Date.parse(config.server), anchor = performance.now(), end = Date.parse(config.deadline);
@@ -126,8 +127,9 @@
       $('retryAudio').hidden?'离开已记录，听力继续播放':'请保持在考试窗口');
   }
   function enqueue(type,signal,stamp=Date.now()) {
-    if (failed || done || (due() && now()-(Date.now()-stamp)>=end)) return;
-    last=Math.max(Math.min(stamp,Date.now()),last+1);
+    const age=Math.max(0,Date.now()-stamp);
+    if (failed || done || (due() && now()-age>=end)) return;
+    last=Math.max(clock()-age,last+1);
     events.push({type,signal,client_ts:last});
     if (checkpoint()) void flush();
   }
@@ -167,6 +169,9 @@
     $('desk').addEventListener(type,intercept,true);
   }
   $('confirm').addEventListener('click',intercept,true);
+  window.addEventListener('exam-close',()=>{
+    if (active && !done) warn('考试进行中不能关闭窗口');
+  });
   window.addEventListener('online',()=>{
     if (active && verifying && !watcher.away() && !state.is_locked) void resume();
   });
@@ -202,7 +207,7 @@
         // event identities across timeouts, reload, lost replies and relaunch.
         const n=['event','resume','expire'].includes(action)?Math.min(events.length,512):0;
         if (n) {
-          const stamp=Date.now();
+          const stamp=clock();
           const trail=events.slice(0,n).map(e=>({...e,queued_ms:Math.min(86400000,Math.max(0,stamp-e.client_ts))}));
           if (action==='event') payload=trail.shift();
           if (trail.length) payload.trail=trail;
@@ -501,6 +506,7 @@
   setInterval(async ()=>{
     if (!active || done) return;
     checkGap();
+    clock();
     const left=Math.max(0,Math.ceil((end-now())/1000));
     $('clock').textContent=[Math.floor(left/60),left%60].map(v=>String(v).padStart(2,'0')).join(':');
     if (listening && mounted && !verifying && now()>=audioEnd) {
@@ -524,7 +530,7 @@
       if (pending || (!mounted && !state.is_locked)) return await resume();
       await flush();
       if (events.length) return;
-      const data=await post('event',{type:'heartbeat',client_ts:Date.now(),queued_ms:0});
+      const data=await post('event',{type:'heartbeat',client_ts:clock(),queued_ms:0});
       if (data) reconcile();
       if (data && !state.is_locked && (!mounted || !$('blocked').hidden ||
           (listening && !$('retryAudio').hidden && now()<audioEnd))) await resume();

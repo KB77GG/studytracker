@@ -478,7 +478,7 @@ class ExamIntegrityRouteTest(unittest.TestCase):
 
     def test_actions_are_exam_scoped(self):
         self.login()
-        for action in ("unlock", "reset-device", "exempt", "events"):
+        for action in ("unlock", "reset-device", "exempt", "confirm-gap", "events"):
             path = self.base + f"/sessions/{self.other_id}/" + action
             response = (
                 self.client.get(path) if action == "events" else self.client.post(path, json={})
@@ -565,6 +565,45 @@ class ExamIntegrityRouteTest(unittest.TestCase):
         self.assertIn("connectionText(row)", panel)
         self.assertIn("integrity-student__offline", panel)
         self.assertIn("20 秒心跳宽限", panel)
+
+    def test_dashboard_gap_waits_for_a_person_and_never_locks(self):
+        self.policy()
+        self.event()
+        self.login()
+
+        def data():
+            return self.client.get(self.base + "/data").get_json()["rows"][0]
+
+        with self.app.app_context():
+            state = ExamIntegrityState.query.one()
+            state.last_seen_at = datetime.utcnow() - timedelta(seconds=90)
+            db.session.commit()
+        self.event("heartbeat")
+        # The web channel keeps logging silences without asking anyone.
+        self.assertEqual(data()["gap_review"], {"count": 0, "seconds": 0})
+        with self.app.app_context():
+            state = ExamIntegrityState.query.one()
+            for seconds in (75, 600):
+                db.session.add(
+                    ExamIntegrityEvent(
+                        state_id=state.id,
+                        exam_kind="ielts_mock",
+                        exam_ref=str(self.exam_id),
+                        type="heartbeat_gap",
+                        section="reading",
+                        duration_seconds=seconds,
+                        detail_json=integrity.GAP_REVIEW,
+                    )
+                )
+            db.session.commit()
+        row = data()
+        self.assertEqual(row["gap_review"], {"count": 2, "seconds": 675})
+        self.assertEqual((row["leave_count"], row["is_locked"]), (0, False))
+        path = self.base + f"/sessions/{self.session_id}/confirm-gap"
+        self.assertTrue(self.client.post(path, json={}).get_json()["ok"])
+        row = data()
+        self.assertEqual((row["gap_review"]["count"], row["exempt"]), (0, False))
+        self.assertIn("已核实中断", self.client.get(self.base + "/").get_data(as_text=True))
 
     def test_dashboard_recent_heartbeat_has_zero_offline_duration(self):
         self.policy()

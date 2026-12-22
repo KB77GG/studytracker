@@ -327,6 +327,7 @@ def _dashboard_rows(exam_id, now=None):
     rows.sort(
         key=lambda row: (
             not (row.get("is_locked") or row.get("has_device_conflict", False)),
+            not row.get("gap_review", {}).get("count") or row.get("exempt", False),
             row["id"],
         )
     )
@@ -399,7 +400,7 @@ def emergency_off(exam_id):
 @login_required
 def session_action(exam_id, session_id, action):
     _require_exam(exam_id)
-    if action not in {"unlock", "reset-device", "exempt"}:
+    if action not in integrity.ADMIN_ACTIONS:
         abort(404)
     if not _session_row(exam_id, session_id=session_id):
         abort(404)

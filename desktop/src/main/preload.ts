@@ -6,6 +6,7 @@ if (process.isMainFrame && /^\/practice\/desktop\/exams\/[1-9]\d{0,14}$/.test(lo
     const detail = JSON.stringify({away, stamp, asleep: !!asleep, powerEdge: !!powerEdge});
     window.dispatchEvent(new CustomEvent('exam-focus', { detail }));
   });
+  ipcRenderer.on('exam-close', () => { window.dispatchEvent(new Event('exam-close')); });
   // No generic IPC or renderer API. Only the in-memory partition's fixed
   // delivery record is exchanged, synchronously before the network send.
   const key = 'exam-delivery';
