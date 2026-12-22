@@ -15,7 +15,19 @@
 {% include "practice/_account.html" %}
 </head>
 <body class="practice-workspace-page" data-practice-hub="section">
-{% set collections = catalog.get("collections") if catalog else [] %}
+{% set destination = request.args.get('practice_return', '').partition('#') %}
+{%- set jijing_catalog = request.endpoint == 'listening_jijing_index'
+    and destination[2].partition('?')[0] == 'library-listening'
+    and config.get('PRACTICE_APP_LISTENING_V2_ENABLED') is sameas true
+    and student_desk and paper_owner and not paper_mode and not exam_context and not practice_context
+    and config.get('PRACTICE_APP_UI_V2_ENABLED') is sameas true
+    and config.get('PRACTICE_APP_LIBRARY_V2_ENABLED') is sameas true
+    and config.get('PRACTICE_APP_REVIEW_V2_ENABLED') is sameas true
+    and request.args.getlist('practice_source') == ['practice_library']
+    and request.args.getlist('practice_return')|length == 1 and destination[0] == '/practice/app/'
+    and 'miniprogram' not in request.user_agent.string|lower and 'Authorization' not in request.headers
+    and practice_install_eligible is defined and practice_install_eligible() %}
+{%- set collections = catalog.get("collections") if catalog else [] %}
 {% if books and not collections %}
   {% set collections = [{"id": "idictation", "title": "听力机经", "part_count": catalog.part_count}] %}
 {% endif %}
@@ -142,7 +154,8 @@
               <div class="practice-workspace__jijing-parts">
                 {% for part in test.parts %}
                 <a class="practice-workspace__jijing-part{% if part.practice_status %} is-done{% endif %}"
-                   href="{{ url_for('listening_jijing_part', part_id=part.id) }}">
+                   {# A link with a desk parent must be exempt from installListContext's catalog return URL. #}{% if jijing_catalog %}data-practice-home
+                   href="{{ url_for('listening_jijing_part', part_id=part.id, practice_source='practice_library', practice_return=request.args['practice_return']) }}">{% else %}href="{{ url_for('listening_jijing_part', part_id=part.id) }}">{% endif %}
                   <strong>{{ part.part_title }}</strong>
                   <span>{{ part.question_name }}</span>
                   {% if part.practice_status %}<small>已刷 · {{ part.practice_status.accuracy }}%</small>{% endif %}

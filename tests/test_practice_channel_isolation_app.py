@@ -1,6 +1,6 @@
 """W6 D0-4: channel isolation regression tests (web / Electron / iPad PWA / mini program).
 
-Today one list, ``PRACTICE_DESK_USER_IDS``, decides the study desk, the iPad install and the
+The legacy list, ``PRACTICE_DESK_USER_IDS``, decides the study desk, the iPad install and the
 QR sign-in. W6 adds an Electron client; its admission must not change what the same student
 sees on the ordinary website or in the published mini program. These tests pin that:
 
@@ -28,6 +28,7 @@ import importlib.util
 import json
 import re
 import sys
+import tempfile
 import unittest
 import uuid
 from html.parser import HTMLParser
@@ -40,6 +41,14 @@ DESKTOP_MARKERS = {
     "User-Agent": "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 StudyTrackerDesktop/0.1.0 Electron/33",
     "X-StudyTracker-Client": "desktop/0.1.0",
 }
+LAB_HOST = "127.0.0.1:43971"
+LAB = "http://" + LAB_HOST
+LIBRARIES = {
+    "/api/practice/library/reading": ("ielts10_test1_reading", "passages"),
+    "/api/practice/library/listening": ("ielts10_test1", "sections"),
+}
+DESK_READS = (*LIBRARIES, "/api/practice/identity", "/api/practice/tasks", "/api/practice/recent",
+              "/api/practice/history", "/api/practice/mock-exams")
 OFF = {
     "PRACTICE_DESK_ENABLED": False,
     "PRACTICE_DESK_USER_IDS": "",
@@ -51,7 +60,7 @@ WEB_PATHS = (
     "/listening/tests",
     "/reading/tests",
     "/student/today",
-    "/api/practice/library",
+    *LIBRARIES,
     "/api/practice/recent",
     "/api/practice/saved-words",
     "/api/practice/tasks",
@@ -63,7 +72,7 @@ DESK_SURFACES = {  # where the W5 list legitimately changes a listed student's o
     "/listening/tests",
     "/reading/tests",
     "/student/today",
-    "/api/practice/library",
+    *LIBRARIES,
     "/api/practice/recent",
     "/api/practice/saved-words",
     "/practice/app/",
@@ -73,26 +82,62 @@ DESK_SURFACES = {  # where the W5 list legitimately changes a listed student's o
 # Every reader of the desk list, as (file, stripped source line). Keep in step with
 # d0/CHANNEL_ISOLATION.md section 1.
 CENSUS_PATTERN = re.compile(
-    r"desk_user_ids\(|study_desk\.(enabled|participant)\(|practice_qr_login\.eligible\("
-    r"|practice_install_eligible\(|\bparticipant\(\)"
+    r"pwa_user_ids\(|pwa_participant\(|desk_user_ids\(|study_desk\.(enabled|participant)\(|\bapp_words_eligible\(|practice_qr_login\.eligible\("
+    r"|practice_install_eligible\(|practice_install\.eligible\(|\bparticipant\(\)"
 )
 CENSUS = {
     ("app.py", '"student_desk": bool(profile and study_desk.enabled()),'),
     ("app.py", "if study_desk.enabled():"),
     ("api/study_desk.py", "def participant():"),
     ("api/study_desk.py", "ids = practice_access.desk_user_ids()"),
-    ("api/study_desk.py", 'return request.args.get("layout") != "classic" and participant()'),
-    ("api/study_desk.py", "if not participant():"),
+    ("api/study_desk.py", "if participant():"),
+    ("api/study_desk.py", "def pwa_participant():"),
+    ("api/study_desk.py", "ids = practice_access.pwa_user_ids()"),
+    ("api/study_desk.py", "and pwa_participant()"),
+    ("api/study_desk.py", "if pwa_participant():"),
+    ("services/practice_access.py", "def pwa_user_ids() -> frozenset[str]:"),
+    ("api/toefl_mock.py", "and practice_install.eligible()"),
+    ("api/study_desk.py", "and practice_install.eligible()"),
+    ("api/study_desk.py", "def app_words_eligible():"),
+    ("api/study_desk.py", "if not app_words_eligible():"),
+    ("api/study_desk.py", "or not app_words_eligible()"),
+    (
+        "api/practice_vocabulary.py",
+        "if study_desk.app_words_eligible() and practice_access.owns(task, student.profile):",
+    ),
+    (
+        "api/practice_vocabulary_review.py",
+        'if request.args.getlist("return_to") == [APP_WORDS] and study_desk.app_words_eligible():',
+    ),
     ("api/miniprogram.py", '"practice_qr_login": practice_qr_login.eligible(user) is not None,'),
-    ("api/practice_install.py", "practice_access.desk_user_ids()"),
-    ("api/practice_install.py", "and study_desk.participant()"),
+    ("api/practice_install.py", "practice_access.desk_user_ids() or practice_access.pwa_user_ids()"),
+    ("api/practice_install.py", "and (study_desk.participant() or study_desk.pwa_participant())"),
     ("services/practice_qr_login.py", "practice_access.desk_user_ids()"),
     ("services/practice_qr_login.py", "if str(user.id) not in practice_access.desk_user_ids():"),
     ("services/practice_access.py", "def desk_user_ids() -> frozenset[str]:"),
     ("templates/practice/desk.html", "{% set install_offer = not subject and practice_install_eligible() %}"),
     ("templates/practice/_account.html", "and practice_install_eligible is defined and practice_install_eligible() %}"),
+    (
+        "templates/reading/test_practice.html",
+        "and practice_install_eligible is defined and practice_install_eligible() %}",
+    ),
+    (
+        "templates/listening/jijing_index.html",
+        "and practice_install_eligible is defined and practice_install_eligible() %}",
+    ),
+    (
+        "templates/listening/jijing_part.html",
+        "and practice_install_eligible is defined and practice_install_eligible() %}",
+    ),
+    (
+        "templates/listening/test_practice.html",
+        "and practice_install_eligible is defined and practice_install_eligible() %}",
+    ),
 }
-CENSUS_COUNTS = {("app.py", "if study_desk.enabled():"): 3}
+CENSUS_COUNTS = {
+    ("app.py", "if study_desk.enabled():"): 3,
+    ("api/study_desk.py", "if participant():"): 2,
+}
 
 
 class _Tags(HTMLParser):
@@ -249,6 +294,7 @@ class _AppCase(unittest.TestCase):
         # Keys the D1 desktop channel will read (CHANNEL_ISOLATION.md section 3).
         configs["desktop_keys"] = {
             **configs["w5_on"],
+            "PRACTICE_DESKTOP_HOSTS": LAB_HOST,
             "PRACTICE_DESKTOP_ENABLED": True,
             "PRACTICE_DESKTOP_USER_IDS": listed_desktop,
             "PRACTICE_DESKTOP_ADMISSION_PAUSED": False,
@@ -256,6 +302,7 @@ class _AppCase(unittest.TestCase):
         configs["desktop_only"] = {
             **OFF,
             "PRACTICE_QR_LOGIN_ENABLED": True,
+            "PRACTICE_DESKTOP_HOSTS": LAB_HOST,
             "PRACTICE_DESKTOP_ENABLED": True,
             "PRACTICE_DESKTOP_USER_IDS": listed_desktop,
             "PRACTICE_DESKTOP_ADMISSION_PAUSED": False,
@@ -321,6 +368,8 @@ class ChannelInvarianceTest(_AppCase):
             for config in ("desktop_keys",) if key == "both" else ("desktop_keys", "desktop_only"):
                 with self.subTest(student=key, config=config):
                     self.assertEqual(self.web(key, config), web, "ordinary web changed")
+                    self.assertEqual(self.web(key, config, DESKTOP_MARKERS), web)
+                    self.assertEqual(self.mini(key, config, DESKTOP_MARKERS), self.mini(key, config))
                     other, _ = self.mini(key, config)
                     self.assertEqual(other, mini, "mini program shapes changed")
 
@@ -400,34 +449,108 @@ class DesktopCapabilityGateTest(unittest.TestCase):
         self.assertEqual(readers, [], "desktop keys must be read through services.practice_channel")
 
 
-class DesktopChannelSpecTest(_AppCase):
-    """D1 acceptance rules, enabled per capability. ChannelInvarianceTest must keep passing."""
+class _DesktopCase(_AppCase):
+    def setUp(self):
+        super().setUp()
+        # Exercise both real catalog readers and unit projections with synthetic files only.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.addCleanup(setattr, self.app, "static_folder", self.app.static_folder)
+        self.app.static_folder = str(root)
+        for path, (test_id, units) in LIBRARIES.items():
+            folder = root / (path.rsplit("/", 1)[1] + "_tests")
+            folder.mkdir()
+            unit = {"title": test_id, "groups": [{"questions": [{"number": 1}]}]}
+            (folder / (test_id + ".json")).write_text(json.dumps({units: [unit]}))
 
-    def signed_in(self, key):
+    def signed_in(self, key, *, base=LAB):
         client = self.app.test_client()
-        with client.session_transaction() as session:
+        with client.session_transaction(base_url=base) as session:
             session["_user_id"] = str(self.ids[key])
             session["_fresh"] = True
         return client
 
+    def read(self, client, path, status=200, headers=DESKTOP_MARKERS):
+        response = client.get(path, base_url=LAB, headers=headers)
+        self.assertEqual(response.status_code, status, path)
+        self.assertIn("no-store", response.headers.get("Cache-Control", ""), path)
+        if path in DESK_READS:
+            self.assertTrue(response.is_json, path)
+            data = response.get_json()
+            if status != 200:
+                self.assertFalse(
+                    {"records", "books", "sessions", "groups", "name", "owner_key"} & data.keys()
+                )
+            elif path in LIBRARIES:
+                test = data["books"][0]["tests"][0]
+                self.assertEqual(test["id"], LIBRARIES[path][0])
+                self.assertEqual(test["question_count"], 1)
+                self.assertEqual(test["units"][0]["total"], 1)
+                self.assertEqual(test["units"][0]["title"], test["id"])
+        return response
+
+    def logout(self, client):
+        response = self.read(client, DESKTOP_ENTRY + "logout?next=/student/today", 302)
+        self.assertEqual(response.location, DESKTOP_ENTRY)
+        self.assertIn(b'name="username"', self.read(client, DESKTOP_ENTRY).data)
+        self.read(client, "/api/practice/tasks", 401)
+
+
+class DesktopChannelSpecTest(_DesktopCase):
+    """The nine D1 acceptance rules, enabled per capability."""
+
     # -- entry: recognising the desktop client before sign-in ----------------------------
     @requires("entry")
     def test_entry_is_recognised_before_sign_in_without_granting_anything(self):
-        with patch.dict(self.app.config, self.config("desktop_only")):
+        from models import PracticeQrLogin
+        from services import practice_qr_login
+
+        with patch.dict(self.app.config, self.config("desktop_keys")):
             anonymous = self.app.test_client()
-            page = anonymous.get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS)
-            self.assertEqual(page.status_code, 200)
-            self.assertIn("no-store", page.headers.get("Cache-Control", ""))
-            html = page.get_data(as_text=True)
-            self.assertIn('action="/login"', html)  # account sign-in kept
-            self.assertIn("qr", html.lower())  # QR sign-in kept
-            self.assertNotIn("/parent", html)  # client is for students only
-            # The marker alone opens no data and no desk API.
-            self.assertIn(anonymous.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, (401, 403))
-            # A browser without the marker is sent to the ordinary site, not to a desktop page.
-            self.assertIn(anonymous.get(DESKTOP_ENTRY).status_code, (302, 404))
+            with self.app.app_context():
+                before = PracticeQrLogin.query.count()
+            with patch.object(practice_qr_login, "entry") as qr_entry:
+                html = self.read(anonymous, DESKTOP_ENTRY).get_data(as_text=True)
+                qr_entry.assert_not_called()
+            self.assertIn('action="/login"', html)
+            for field in ('name="username"', 'name="password"', 'type="submit"'):
+                self.assertIn(field, html)
+            for fragment in (
+                "扫码",
+                "二维码",
+                'id="qrLogin',
+                "practice_qr_login.js",
+                "/qr-login/",
+                "entry=qr",
+                "/parent",
+                "/classroom",
+                "/teacher",
+                "托福",
+                "安装",
+            ):
+                self.assertNotIn(fragment, html)
+            with anonymous.session_transaction(base_url=LAB) as session:
+                self.assertNotIn(practice_qr_login.CSRF_KEY, session)
+                self.assertNotIn("_user_id", session)
+            for action in ("scan", "confirm", "cancel"):
+                path = "/api/practice/qr-login/" + action
+                for base in ("http://localhost", LAB):
+                    phone = anonymous.post(path, base_url=base, headers=DESKTOP_MARKERS)
+                    self.assertEqual(phone.status_code, 401, path)
+                    self.assertEqual(phone.json, {"ok": False, "error": "missing_token"})
+            with patch.object(practice_qr_login, "create") as create:
+                response = anonymous.post(
+                    "/api/practice/qr-login/create", base_url=LAB, headers=DESKTOP_MARKERS
+                )
+                self.assertEqual(response.status_code, 404)
+                create.assert_not_called()
+            with self.app.app_context():
+                self.assertEqual(PracticeQrLogin.query.count(), before)
+            for path in DESK_READS:
+                self.read(anonymous, path, 401)
+            self.read(anonymous, DESKTOP_ENTRY, 404, {})
+            self.assertEqual(anonymous.get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS).status_code, 404)
         with patch.dict(self.app.config, self.config("off")):
-            self.assertEqual(self.app.test_client().get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS).status_code, 404)
+            self.read(anonymous, DESKTOP_ENTRY, 404)
 
     # -- eligibility: the account decides, after sign-in --------------------------------
     @requires("eligibility")
@@ -440,39 +563,74 @@ class DesktopChannelSpecTest(_AppCase):
             ):
                 with self.subTest(student=key, markers=bool(markers)):
                     client = self.signed_in(key)
-                    self.assertEqual(client.get("/api/practice/library", headers=markers or {}).status_code, expected)
+                    for path in DESK_READS:
+                        self.read(client, path, expected, markers or {})
 
     @requires("eligibility")
     def test_unlisted_student_gets_a_closed_page_with_sign_out_and_no_data(self):
         with patch.dict(self.app.config, self.config("desktop_only")):
-            response = self.signed_in("plain").get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS)
-            self.assertEqual(response.status_code, 403)
-            html = response.get_data(as_text=True)
-            self.assertIn("/logout", html)
-            self.assertNotIn("/api/practice/library", html)
+            client = self.signed_in("plain")
+            html = self.read(client, DESKTOP_ENTRY, 403).get_data(as_text=True)
+            self.assertIn("/practice/desktop/logout", html)
+            self.assertIn("尚未开通", html)
+            for fragment in (
+                "/api/practice/library",
+                "data-owner",
+                "渠道合成",
+                "desk.js",
+                "/classroom",
+                "托福",
+            ):
+                self.assertNotIn(fragment, html)
+            self.logout(client)
 
     @requires("eligibility")
     def test_only_listed_students_pass_and_the_list_is_read_on_every_request(self):
-        """CHANNEL_ISOLATION.md section 4: staff never pass (even when listed), a malformed list
-        is empty, and removal from the list applies on the next request, not at session expiry."""
+        from models import User, db
+
         listed = self.config("desktop_only")
-        teacher_listed = {**listed, "PRACTICE_DESKTOP_USER_IDS": f"{listed['PRACTICE_DESKTOP_USER_IDS']},{self.ids['teacher']}"}
+        teacher_listed = {
+            **listed,
+            "PRACTICE_DESKTOP_USER_IDS": f"{listed['PRACTICE_DESKTOP_USER_IDS']},{self.ids['teacher']}",
+        }
         with patch.dict(self.app.config, teacher_listed):
             teacher = self.signed_in("teacher")
-            self.assertEqual(teacher.get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS).status_code, 403)
-            api = teacher.get("/api/practice/library", headers=DESKTOP_MARKERS)
-            self.assertEqual(api.status_code, 403)
-            self.assertEqual((api.get_json(silent=True) or {}).get("error"), "desktop_students_only")
+            for role in (User.ROLE_TEACHER, User.ROLE_PARENT, User.ROLE_ADMIN, User.ROLE_ASSISTANT):
+                with self.app.app_context():
+                    db.session.get(User, self.ids["teacher"]).role = role
+                    db.session.commit()
+                self.read(teacher, DESKTOP_ENTRY, 403)
+                for path in DESK_READS:
+                    api = self.read(teacher, path, 403)
+                    self.assertEqual(api.json.get("error"), "desktop_students_only")
+            self.logout(teacher)
         client = self.signed_in("desktop")
         with patch.dict(self.app.config, listed):
-            self.assertEqual(client.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, 200)
-        for user_ids in ("", f"{self.ids['desktop']};x", "not-a-number"):
-            with self.subTest(user_ids=user_ids), patch.dict(
-                self.app.config, {**listed, "PRACTICE_DESKTOP_USER_IDS": user_ids}
+            self.read(client, DESKTOP_ENTRY)
+            for path in DESK_READS:
+                self.read(client, path)
+        student = str(self.ids["desktop"])
+        for user_ids in (
+            "",
+            f"{student};x",
+            "not-a-number",
+            f"{student},x",
+            f"0,{student}",
+            f"{student},",
+            f"{student},01",
+            f"{student},１",
+            str(self.ids["both"]),
+            self.ids["desktop"],
+            None,
+        ):
+            with (
+                self.subTest(user_ids=user_ids),
+                patch.dict(self.app.config, {**listed, "PRACTICE_DESKTOP_USER_IDS": user_ids}),
             ):
-                api = client.get("/api/practice/library", headers=DESKTOP_MARKERS)
-                self.assertEqual(api.status_code, 403)  # same session, next request: closed
-                self.assertEqual((api.get_json(silent=True) or {}).get("error"), "desktop_not_enabled")
+                self.read(client, DESKTOP_ENTRY, 403)
+                for path in DESK_READS:
+                    api = self.read(client, path, 403)
+                    self.assertEqual(api.json.get("error"), "desktop_not_enabled")
 
     # -- pause: admissions stop, the website and mini program do not --------------------
     @requires("pause")
@@ -480,8 +638,13 @@ class DesktopChannelSpecTest(_AppCase):
         config = {**self.config("desktop_only"), "PRACTICE_DESKTOP_ADMISSION_PAUSED": True}
         with patch.dict(self.app.config, config):
             client = self.signed_in("desktop")
-            self.assertEqual(client.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, 403)
-            entry = self.app.test_client().get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS)
+            self.assertEqual(
+                client.get(
+                    "/api/practice/library/reading", base_url=LAB, headers=DESKTOP_MARKERS
+                ).status_code,
+                403,
+            )
+            entry = self.app.test_client().get(DESKTOP_ENTRY, base_url=LAB, headers=DESKTOP_MARKERS)
             self.assertEqual(entry.status_code, 503)  # paused notice before sign-in, no QR start
         self.assertEqual(self.web("desktop", "off"), self.web("desktop", "desktop_only"))
         self.assertEqual(self.mini("desktop", "off")[0], self.mini("desktop", "desktop_only")[0])
@@ -491,18 +654,39 @@ class DesktopChannelSpecTest(_AppCase):
     def test_client_below_minimum_version_gets_upgrade_answer_only(self):
         config = {**self.config("desktop_only"), "PRACTICE_DESKTOP_MIN_VERSION": "0.1.0"}
         with patch.dict(self.app.config, config):
-            self.assertEqual(self.app.test_client().get(DESKTOP_ENTRY, headers=OLD_CLIENT).status_code, 426)
+            self.assertEqual(
+                self.app.test_client()
+                .get(DESKTOP_ENTRY, base_url=LAB, headers=OLD_CLIENT)
+                .status_code,
+                426,
+            )
             client = self.signed_in("desktop")
-            api = client.get("/api/practice/library", headers=OLD_CLIENT)
+            api = client.get("/api/practice/library/reading", base_url=LAB, headers=OLD_CLIENT)
             self.assertEqual(api.status_code, 426)
-            self.assertEqual((api.get_json(silent=True) or {}).get("error"), "client_upgrade_required")
-            self.assertEqual(client.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, 200)
+            self.assertEqual(
+                (api.get_json(silent=True) or {}).get("error"), "client_upgrade_required"
+            )
+            self.assertEqual(
+                client.get(
+                    "/api/practice/library/reading", base_url=LAB, headers=DESKTOP_MARKERS
+                ).status_code,
+                200,
+            )
             garbled = {**DESKTOP_MARKERS, "X-StudyTracker-Client": "desktop/not-a-version"}
-            self.assertEqual(client.get("/api/practice/library", headers=garbled).status_code, 426)
+            self.assertEqual(
+                client.get(
+                    "/api/practice/library/reading", base_url=LAB, headers=garbled
+                ).status_code,
+                426,
+            )
             # Submissions never depend on the channel: an in-flight answer from an old client
             # is not refused by the version gate (the ordinary submit rules apply).
             self.assertNotEqual(
-                client.post(f"/api/reading/test/{'ielts10_test1_reading'}/submit", headers=OLD_CLIENT, json={}).status_code,
+                client.post(
+                    f"/api/reading/test/{'ielts10_test1_reading'}/submit",
+                    headers=OLD_CLIENT,
+                    json={},
+                ).status_code,
                 426,
             )
 
@@ -521,19 +705,22 @@ class DesktopChannelSpecTest(_AppCase):
 
         import services.practice_qr_login as qr
 
-        origin = {"Origin": "http://localhost"}
+        origin = {"Origin": LAB}
 
         def browser(markers):
             # The desktop entry page offers the QR option itself (section 3) and issues its token.
             client = self.app.test_client()
-            self.assertEqual(client.get(DESKTOP_ENTRY, headers=markers).status_code, 200)
-            with client.session_transaction() as session:
+            self.assertEqual(
+                client.get(DESKTOP_ENTRY, base_url=LAB, headers=markers).status_code, 200
+            )
+            with client.session_transaction(base_url=LAB) as session:
                 client.csrf = session.get(qr.CSRF_KEY)
             return client
 
         def browser_post(client, path, body, markers):
             return client.post(
                 "/api/practice/qr-login" + path,
+                base_url=LAB,
                 json=body,
                 headers={"X-CSRF-Token": client.csrf or "", **origin, **markers},
             )
@@ -547,17 +734,23 @@ class DesktopChannelSpecTest(_AppCase):
             desktop = browser(DESKTOP_MARKERS)
             nonce = secrets.token_urlsafe(24)
             with patch("services.practice_qr_login._new_nonce", return_value=nonce):
-                created = browser_post(desktop, "/create", {"next": "https://outside.invalid/x"}, DESKTOP_MARKERS)
+                created = browser_post(
+                    desktop, "/create", {"next": "https://outside.invalid/x"}, DESKTOP_MARKERS
+                )
             self.assertEqual(created.status_code, 200, created.get_data(as_text=True)[:200])
             code, ticket = qr.PREFIX + nonce, created.get_json()["ticket"]
             refused = phone_post("plain", "scan", code)
-            self.assertEqual((refused.get_json(silent=True) or {}).get("error"), "desktop_not_enabled")
+            self.assertEqual(
+                (refused.get_json(silent=True) or {}).get("error"), "desktop_not_enabled"
+            )
             self.assertEqual(phone_post("desktop", "scan", code).status_code, 200)
             self.assertEqual(phone_post("desktop", "confirm", code).status_code, 200)
             # Same cookie jar without the desktop marker: refused, nothing signed in.
             mismatch = browser_post(desktop, "/consume", {"ticket": ticket}, {})
             self.assertEqual(mismatch.status_code, 409)
-            self.assertEqual((mismatch.get_json(silent=True) or {}).get("error"), "channel_mismatch")
+            self.assertEqual(
+                (mismatch.get_json(silent=True) or {}).get("error"), "channel_mismatch"
+            )
             done = browser_post(desktop, "/consume", {"ticket": ticket}, DESKTOP_MARKERS)
             self.assertEqual(done.status_code, 200)
             # The landing page is fixed: an outside "next" is never followed (section 3).
@@ -568,7 +761,10 @@ class DesktopChannelSpecTest(_AppCase):
             desktop = browser(DESKTOP_MARKERS)
             nonce = secrets.token_urlsafe(24)
             with patch("services.practice_qr_login._new_nonce", return_value=nonce):
-                self.assertEqual(browser_post(desktop, "/create", {"next": "/"}, DESKTOP_MARKERS).status_code, 200)
+                self.assertEqual(
+                    browser_post(desktop, "/create", {"next": "/"}, DESKTOP_MARKERS).status_code,
+                    200,
+                )
         paused = {**self.config("desktop_only"), "PRACTICE_DESKTOP_ADMISSION_PAUSED": True}
         with patch.dict(self.app.config, paused):
             scan = phone_post("desktop", "scan", qr.PREFIX + nonce)
@@ -580,15 +776,221 @@ class DesktopChannelSpecTest(_AppCase):
     def test_each_list_keeps_its_own_surface(self):
         with patch.dict(self.app.config, self.config("desktop_keys")):
             both = self.signed_in("both")
-            self.assertEqual(both.get("/api/practice/library", headers=DESKTOP_MARKERS).status_code, 200)
-            self.assertEqual(both.get("/practice/app/manifest.webmanifest", headers=DESKTOP_MARKERS).status_code, 404)
-            only_desktop = self.signed_in("desktop")
-            self.assertEqual(only_desktop.get("/practice/app/manifest.webmanifest").status_code, 404)
-            self.assertEqual(only_desktop.get("/api/practice/library").status_code, 403)
+            self.assertEqual(
+                both.get(
+                    "/api/practice/library/reading", base_url=LAB, headers=DESKTOP_MARKERS
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                both.get(
+                    "/practice/app/manifest.webmanifest", base_url=LAB, headers=DESKTOP_MARKERS
+                ).status_code,
+                404,
+            )
+            only_desktop = self.signed_in("desktop", base="http://localhost")
+            self.assertEqual(
+                only_desktop.get("/practice/app/manifest.webmanifest").status_code, 404
+            )
+            self.assertEqual(only_desktop.get("/api/practice/library/reading").status_code, 403)
             only_w5 = self.signed_in("w5")
-            self.assertEqual(only_w5.get(DESKTOP_ENTRY, headers=DESKTOP_MARKERS).status_code, 403)
-            self.assertEqual(only_w5.get("/api/practice/library").status_code, 200)
+            self.assertEqual(
+                only_w5.get(DESKTOP_ENTRY, base_url=LAB, headers=DESKTOP_MARKERS).status_code, 403
+            )
+            self.assertEqual(
+                self.signed_in("w5", base="http://localhost")
+                .get("/api/practice/library/reading")
+                .status_code,
+                200,
+            )
         self.assertEqual(self.web("both", "w5_on"), self.web("both", "desktop_keys"))
+
+
+class DesktopIsolationTest(_DesktopCase):
+    """Independent host and multi-list regressions for the D1.2 lab."""
+
+    def test_dedicated_authority_and_precise_marker_required(self):
+        config = self.config("desktop_keys")
+        client = self.signed_in("both")
+        for host in (
+            "",
+            None,
+            "*",
+            LAB,
+            "127.0.0.1",
+            LAB_HOST + ",",
+            "127.0.0.1:43972",
+            "localhost:43971",
+        ):
+            with patch.dict(self.app.config, {**config, "PRACTICE_DESKTOP_HOSTS": host}):
+                self.read(client, DESKTOP_ENTRY, 404)
+        for enabled in (False, 1, "1", "true"):
+            with patch.dict(self.app.config, {**config, "PRACTICE_DESKTOP_ENABLED": enabled}):
+                self.read(client, DESKTOP_ENTRY, 404)
+        with patch.dict(self.app.config, config):
+            with patch.dict(self.app.config, PRACTICE_DESKTOP_ENABLED=False):
+                self.read(client, DESKTOP_ENTRY, 404)
+                for path in DESK_READS:
+                    self.read(client, path, 403)
+                self.assertEqual(
+                    client.post("/login", base_url=LAB, headers=DESKTOP_MARKERS).status_code, 404
+                )
+            for base in (
+                LAB.replace("http:", "https:"),
+                "http://127.0.0.1:43970",
+                "http://localhost",
+            ):
+                headers = {**DESKTOP_MARKERS, "X-Forwarded-Host": LAB_HOST}
+                self.assertEqual(
+                    client.get(DESKTOP_ENTRY, base_url=base, headers=headers).status_code, 404
+                )
+            for marker in (
+                "",
+                "desktop",
+                "desktop/",
+                "desktop/1.0",
+                "desktop/01.0.0",
+                "desktop/1.0.0-01",
+                "Desktop/1.0.0",
+                "desktop/1.0.0 ",
+                "desktop/1.0.0,desktop/1.0.0",
+                "desktop/1.0.０",
+            ):
+                headers = {**DESKTOP_MARKERS, "X-StudyTracker-Client": marker}
+                self.read(client, DESKTOP_ENTRY, 404, headers)
+                self.read(client, "/api/practice/tasks", 403, headers)
+            self.read(
+                client, DESKTOP_ENTRY, 200, {"X-StudyTracker-Client": "desktop/0.1.0-d12.0+lab"}
+            )
+
+    def test_dedicated_host_never_borrows_w5_or_pwa_and_rechecks_after_removal(self):
+        config = {
+            **self.config("desktop_keys"),
+            "PRACTICE_APP_UI_V2_ENABLED": True,
+            "PRACTICE_PWA_USER_IDS": f"{self.ids['plain']},{self.ids['both']}",
+        }
+        with patch.dict(self.app.config, config):
+            for key in ("plain", "w5", "both", "desktop"):
+                client = self.signed_in(key)
+                web = self.signed_in(key, base="http://localhost")
+                owner = web.get("/api/practice/identity").json["owner_key"]
+                headers = {**DESKTOP_MARKERS, "X-Practice-Owner": owner}
+                for markers in ({}, DESKTOP_MARKERS):
+                    window = web.get("/practice/app/", headers=markers)
+                    self.assertEqual(window.status_code, 302 if key == "desktop" else 200)
+                    self.assertEqual(b"data-desk-v2" in window.data, key != "desktop")
+                    self.assertEqual(
+                        b"desk.js" in web.get("/practice", headers=markers).data,
+                        key in ("w5", "both"),
+                    )
+                allowed = key in ("both", "desktop")
+                page = self.read(client, DESKTOP_ENTRY, 200 if allowed else 403)
+                if allowed:
+                    self.assertIn(b"data-desk-v2", page.data)
+                    self.assertIn(b"/practice/desktop/logout", page.data)
+                    for fragment in (
+                        "practice_install.js",
+                        "manifest.webmanifest",
+                        "/practice/app/",
+                        "安装",
+                        "托福",
+                        "/classroom",
+                        "/student/today",
+                        "/practice?layout",
+                        "/teacher",
+                        "/parent",
+                    ):
+                        self.assertNotIn(fragment, page.get_data(as_text=True))
+                    self.assertEqual(
+                        self.read(client, "/api/practice/identity").json["owner_key"], owner
+                    )
+                for path in DESK_READS:
+                    self.read(client, path, 200 if allowed else 403, headers)
+                    self.read(client, path, 403, {**headers, "X-Practice-Owner": "someone-else"})
+                    self.read(client, path, 403, {})
+                for path in (
+                    "/practice",
+                    "/student/today",
+                    "/classroom",
+                    "/practice/app/",
+                    "/practice/app/manifest.webmanifest",
+                    "/toefl/mock",
+                    "/api/practice/qr-login/status",
+                    "/reading/tests",
+                    "/listening/tests",
+                    "/api/practice/app/words",
+                    "/api/practice/saved-words",
+                ):
+                    denied = self.read(client, path, 404)
+                    self.assertNotIn(b"/classroom", denied.data)
+                    self.assertNotIn(b'href="/practice"', denied.data)
+                with patch.dict(self.app.config, PRACTICE_DESKTOP_USER_IDS=""):
+                    self.read(client, DESKTOP_ENTRY, 403)
+                    for path in DESK_READS:
+                        self.read(client, path, 403, headers)
+                    self.assertEqual(
+                        web.get("/practice/app/").status_code, 302 if key == "desktop" else 200
+                    )
+
+    def test_active_bound_web_student_required(self):
+        from models import StudentProfile, User, db
+
+        with patch.dict(self.app.config, self.config("desktop_only")):
+            client = self.signed_in("desktop")
+            for extra in (self.bearer("plain"), {"User-Agent": "WeChat miniProgram"}):
+                for path in (DESKTOP_ENTRY, *DESK_READS):
+                    self.read(client, path, 403, {**DESKTOP_MARKERS, **extra})
+            with patch.dict(self.app.config, PRACTICE_CLASSROOM_CHECK=lambda: True):
+                for path in (DESKTOP_ENTRY, *DESK_READS):
+                    self.read(client, path, 403)
+            with client.session_transaction(base_url=LAB) as session:
+                session["classroom_unlocked"] = True
+            self.read(client, DESKTOP_ENTRY, 403)
+            client = self.signed_in("desktop")
+            for active, deleted in ((True, False), (False, False), (True, True)):
+                with self.app.app_context():
+                    db.session.get(User, self.ids["desktop"]).is_active = active
+                    StudentProfile.query.filter_by(
+                        user_id=self.ids["desktop"]
+                    ).one().is_deleted = deleted
+                    db.session.commit()
+                for path in (DESKTOP_ENTRY, *DESK_READS):
+                    self.read(client, path, 200 if active and not deleted else 403)
+
+    def test_password_return_and_logout_are_fixed_and_web_is_unchanged(self):
+        from models import User, db
+
+        password = uuid.uuid4().hex
+        with self.app.app_context():
+            student = db.session.get(User, self.ids["desktop"])
+            username = student.username
+            student.set_password(password)
+            db.session.commit()
+        with patch.dict(self.app.config, self.config("desktop_only")):
+            client = self.app.test_client()
+            fields = dict(username=username, password=password, next="/student/today")
+            page = client.post(
+                "/login?next=/classroom",
+                base_url=LAB,
+                headers=DESKTOP_MARKERS,
+                data={**fields, "password": "bad"},
+            )
+            self.assertIn(b'role="alert"', page.data)
+            self.assertNotIn(b"/classroom", page.data)
+            self.read(client, "/api/practice/identity", 401)
+            for target in ("/classroom", "https://outside.invalid/", "/practice", "/student/today"):
+                response = client.post(
+                    "/login?next=" + target, base_url=LAB, headers=DESKTOP_MARKERS, data=fields
+                )
+                self.assertEqual(response.location, DESKTOP_ENTRY)
+                self.assertIn("no-store", response.headers["Cache-Control"])
+                self.assertIn(b"data-desk-v2", self.read(client, DESKTOP_ENTRY).data)
+                self.logout(client)
+            web = self.app.test_client()
+            self.assertEqual(
+                web.post("/login", headers=DESKTOP_MARKERS, data=fields).location, "/student/today"
+            )
+            self.assertEqual(web.get("/logout", headers=DESKTOP_MARKERS).location, "/login")
 
 
 if __name__ == "__main__":

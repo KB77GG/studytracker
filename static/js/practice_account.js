@@ -6,7 +6,8 @@
   const key = 'practice-owner-v2';
   let stale = false;
   window.PracticeAccount = {owner, scope: document.currentScript.dataset.scope, get stale() { return stale; }};
-  const appEntry = location.pathname === '/practice/app/';
+  const desktop = location.pathname === '/practice/desktop/';
+  const appEntry = desktop || location.pathname === '/practice/app/';
   // The pilot check and identity refresh can finish in either order. Leave once.
   if (appEntry) window.PracticeAccount.leaveDesk = leave;
   function leave(useOriginal = false) {
@@ -14,6 +15,7 @@
     stale = true;
     document.documentElement.style.visibility = 'hidden';
     document.querySelectorAll('audio,video').forEach(media => media.pause());
+    if (desktop) return location.replace('/practice/desktop/');
     location.replace(appEntry && !useOriginal ? '/practice/app/' : '/practice');
   }
   try {

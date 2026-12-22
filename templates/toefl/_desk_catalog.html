@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block page_title %}{% endblock %} · Sage Path</title>
+  {% if desk_return != '/practice/app/#mock' %}
+  <script defer src="/static/js/desk_v2_library.js?v=pwa2g"></script>
+  {% endif %}
+  <style>
+    body { padding: 0 clamp(16px, 4vw, 56px); }
+    #sidebar { max-width: 1180px; margin: auto; padding: 12px 0; display: flex;
+      align-items: center; gap: 18px; border-bottom: 1px solid var(--line); }
+    #sidebar a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+      color: var(--sage-dark); font-size: 15px; text-decoration: none; }
+    #sidebar a:is(:hover,:focus-visible) { text-decoration: underline; }
+    #deskCatalogBack { margin-right: auto; font-weight: 700; }
+    @media (max-width: 680px) {
+      .mock-library .mock-library__intro { flex-direction: column; gap: 8px; padding: 20px 0; }
+      .mock-library .mock-library__intro h2 { font-size: 26px; }
+      .mock-library .mock-card-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <nav id="sidebar" aria-label="学生导航">
+    <a id="deskCatalogBack" href="{{ desk_return }}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M20 12H4m7-7-7 7 7 7"/>
+      </svg>刷题 / 模考
+    </a>
+    <a href="{{ url_for('student_today') }}">今日计划</a>
+    <a href="{{ url_for('logout') }}">退出</a>
+  </nav>
+  <main>
+    {% for message in get_flashed_messages() %}<p role="status">{{ message }}</p>{% endfor %}
+    {% block content_dashboard %}{% endblock %}
+  </main>
+</body>
+</html>

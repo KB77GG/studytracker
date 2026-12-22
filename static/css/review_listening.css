@@ -1,0 +1,104 @@
+/* Isolated result-only actions. Keep the ordinary clip/Section button. */
+.sp-focus.result-mode.practice-listening-page #spEvidence {
+  display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+}
+body[data-cambridge-review] #transcriptPanel .transcript-row.sp-quote {
+  background:#fff4d1; box-shadow:inset 3px 0 #e2ae42;
+}
+#spReview #spEvidence [data-lr="open"] {
+  min-height:44px; padding:6px 14px; border:1px solid #a6d7ce; background:#f3faf8;
+  color:#006459; font-weight:550;
+}
+#spEvidence [data-lr="fallback"] {font-size:.9em; color:var(--muted,#536178); line-height:1.5}
+
+.lr-dialog {
+  --lr-muted:var(--muted,#536178);
+  box-sizing:border-box; width:min(556px,calc(100vw - 28px)); max-width:100%;
+  max-height:calc(100vh - 28px); max-height:calc(100dvh - 28px); padding:22px 26px;
+  background:var(--paper,#fffefc); color:var(--ink); border:1px solid var(--line); border-radius:20px;
+  overflow:auto; overscroll-behavior:contain; box-shadow:0 18px 60px #132f3533;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; font-variant-numeric:tabular-nums;
+}
+/* Blind dictation must also hide the underlying transcript on browsers without blur. */
+dialog.lr-dialog::backdrop {background:#233a46}
+.lr-dialog [hidden] {display:none!important}
+.lr-dialog :is(button,select) {
+  font-family:inherit; font-size:15px; line-height:1.3; font-weight:600;
+  appearance:auto; border:1px solid #c6d0cf; border-radius:10px; background:white; color:var(--ink);
+  cursor:pointer; min-height:44px; padding:0 14px; box-shadow:none; touch-action:manipulation;
+}
+.lr-dialog button {display:inline-flex; align-items:center; justify-content:center; gap:6px}
+.lr-dialog button:disabled {opacity:.45; cursor:default}
+.lr-dialog :is(button,select,textarea):focus-visible {outline:2px solid var(--green); outline-offset:2px}
+.lr-title,.lr-row,.lr-controls,.lr-actions,.lr-footer,.lr-footer>div {
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px;
+}
+.lr-title,.lr-row,.lr-footer {justify-content:space-between}
+.lr-title {margin:0 0 14px}
+.lr-title h2 {font-size:22px; margin:0; color:inherit}
+.lr-title [data-lr="close"] {min-width:44px; padding:0; margin-right:-7px; background:none; border-color:transparent}
+.lr-track {padding:16px 18px 12px; border-radius:15px; background:var(--mint)}
+.lr-row {font-size:14px; color:#225954}
+.lr-row strong {font-weight:650}
+.lr-dialog progress {
+  appearance:none; -webkit-appearance:none; display:block; width:100%; height:5px;
+  background:#c4dfda; border-radius:5px; border:none; overflow:hidden; margin:14px 0 18px;
+}
+.lr-dialog progress::-webkit-progress-bar {background:#c4dfda}
+.lr-dialog progress::-webkit-progress-value {background:var(--green)}
+.lr-dialog progress::-moz-progress-bar {background:var(--green)}
+.lr-controls [data-lr="play"],.lr-actions [data-lr="check"] {
+  background:var(--green); border-color:var(--green); color:white;
+}
+.lr-controls [data-lr="play"] {flex:1 1 auto}
+.lr-controls [aria-pressed=true] {color:var(--green); border-color:var(--green); box-shadow:inset 0 0 0 1px var(--green)}
+/* WebKit's native pop-up controls shrink to a 22px line even with min-height. */
+.lr-controls select {
+  -webkit-appearance:none; appearance:none; height:44px; min-width:84px; padding:0 24px 0 10px;
+  background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23225954' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 8px center;
+}
+.lr-dialog [data-lr="status"] {margin:9px 0 0; color:#305e59; font-size:14px}
+.lr-dialog [data-lr="status"].lr-error {color:#9c2a21}
+.lr-label {display:block; font-weight:600; margin:20px 0 9px}
+.lr-dialog textarea {
+  width:100%; box-sizing:border-box; display:block; resize:vertical; min-height:84px; padding:12px 14px;
+  border:1px solid #b8c7c6; border-radius:12px; background:white; font:18px/1.45 var(--serif,Georgia,serif); color:inherit;
+}
+.lr-dialog textarea::placeholder {font:15px/1.5 system-ui; color:var(--lr-muted)}
+.lr-actions {margin:14px 0}
+.lr-dialog [data-lr="answer"] {
+  padding:14px 16px; border-radius:12px; background:#f3f4ef; color:var(--lr-muted);
+  font-size:15px; overflow-wrap:anywhere;
+}
+.lr-dialog [data-lr="answer"] strong {font-weight:600; color:var(--green); font-size:14px}
+.lr-dialog [data-lr="answer"] p {
+  color:var(--ink); font:20px/1.55 var(--serif,Georgia,serif); margin:4px 0;
+}
+.lr-dialog mark {color:inherit; background:#ffe095; border-radius:3px; padding:0}
+.lr-footer {margin-top:18px; border-top:1px solid var(--line); padding-top:14px; color:var(--lr-muted)}
+.lr-footer small {font-size:13px}
+@media (hover:hover) {
+  .lr-dialog button:enabled:hover {background:var(--mint); color:var(--green); border-color:var(--green)}
+  #spReview #spEvidence [data-lr="open"]:hover {background:#e1f2ed}
+  .lr-dialog :is([data-lr="play"],[data-lr="check"]):enabled:hover {background:#00564e; color:white}
+}
+@media (max-width:490px),(max-height:620px) {
+  .lr-dialog {padding:12px 16px 16px; border-radius:15px}
+  .lr-title {margin-bottom:8px}
+  .lr-track {padding:12px}
+  .lr-row {font-size:13px; gap:4px}
+  .lr-dialog progress {margin:10px 0 12px}
+  .lr-controls {gap:6px}
+  .lr-controls :is(button,select) {font-size:14px}
+  .lr-controls button {padding-inline:9px}
+  .lr-controls select {min-width:72px; padding-left:6px}
+  .lr-label,.lr-actions,.lr-footer {margin-top:12px}
+  .lr-footer {flex-direction:column-reverse}
+  .lr-footer>div {width:100%}
+  .lr-footer button {flex:1}
+}
+@media (max-width:375px) {
+  .lr-controls [data-lr="loop"] svg {display:none}
+  .lr-controls [data-lr="play"] {padding-inline:6px}
+  .lr-controls select {padding-left:4px; min-width:65px}
+}

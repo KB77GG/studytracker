@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 
 from flask import Blueprint, current_app, g, jsonify, render_template, request, session
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
+from api import study_desk
 from models import VocabularyLearningQuestion, db
+from services import practice_access
 from services import vocabulary_autonomous_review as review
 from services import vocabulary_group_learning as learning
 from services.homework_policy import assignment_note
@@ -40,6 +43,24 @@ def _context(task_id):
     return student, owned_task(student, task_id)
 
 
+def _word_study_return(student, task, access):
+    """Presentation only. The original ownership and write checks still govern learning."""
+    if (
+        current_app.config.get("PRACTICE_APP_WORD_STUDY_V2_ENABLED") is not True
+        # Completed assignments must still render the original read-only receipt on reload.
+        or access["task_date_state"] not in ("today", "completed")
+        or set(request.args) != {"practice_source", "practice_return"}
+        or request.args.getlist("practice_source") != ["practice_library"]
+    ):
+        return None
+    targets = request.args.getlist("practice_return")
+    if len(targets) != 1 or not re.fullmatch(r"/practice/app/#words(?:-[1-9][0-9]{0,8})?", targets[0]):
+        return None
+    if study_desk.app_words_eligible() and practice_access.owns(task, student.profile):
+        return targets[0]
+    return None
+
+
 @practice_vocabulary_bp.before_request
 def validate_request():
     if not request.path.startswith("/api/practice/vocabulary/"):
@@ -68,6 +89,8 @@ def task_page(task_id):
         boot["csrf_token"] = session.setdefault(
             "practice_vocabulary_csrf", secrets.token_urlsafe(32)
         )
+        if target := _word_study_return(student, task, boot["access"]):
+            boot.update(study_v2=True, return_url=target, return_label="返回词汇中心")
     except (PracticeIdentityError, PracticeVocabularyError) as error:
         status = getattr(error, "status", getattr(error, "status_code", 400))
         boot.update(

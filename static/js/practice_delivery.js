@@ -57,12 +57,19 @@
       ]);
     }
     function summary(response) {
-      if (!response.review_unavailable && (!response.material_version || response.material_version === version)) return false;
+      const params = document.body?.hasAttribute?.('data-review-v2') ? new URLSearchParams(location.search) : null;
+      const reviewHistory = params?.has('history_attempt');
+      const unavailable = response.review_unavailable || (reviewHistory && !response.review);
+      if (!unavailable && (!response.material_version || response.material_version === version)) return false;
+      const target = params?.get('practice_return') || '';
+      const appBack = reviewHistory && target.startsWith('/practice/app/#')
+        ? ['返回练习记录', () => location.replace(target)] : home;
       const sub = response.submission;
       document.querySelectorAll('audio').forEach(a => a.pause());
       panel('成绩已保留 · 原版材料不可用',
-        '第 ' + sub.attempt_count + ' 次作答，答对 ' + sub.correct_count + ' / ' + sub.total_count +
-        ' 题。无法核实原版题目，已停止展示题面和解析，成绩未重算。', [home]);
+        '第 ' + sub.attempt_count + ' 次作答，' + (reviewHistory && kind === 'listening' ? '得分 ' : '答对 ') +
+        sub.correct_count + ' / ' + sub.total_count + (reviewHistory && kind === 'listening' ? ' 分' : ' 题') +
+        '。无法核实原版题目，已停止展示题面和解析，成绩未重算。', [appBack]);
       return true;
     }
     let warned = false;

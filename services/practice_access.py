@@ -44,7 +44,27 @@ def desk_user_ids() -> frozenset[str]:
     """User IDs the server selected for the study desk pilot; empty when off or malformed."""
     if current_app.config.get("PRACTICE_DESK_ENABLED") is not True:
         return frozenset()
-    raw = current_app.config.get("PRACTICE_DESK_USER_IDS")
+    return pilot_ids("PRACTICE_DESK_USER_IDS")
+
+
+def pwa_user_ids() -> frozenset[str]:
+    """Additional app-only audience. No effect on W5 web layout or QR eligibility."""
+    if any(
+        current_app.config.get(key) is not True
+        for key in ("PRACTICE_DESK_ENABLED", "PRACTICE_INSTALL_ENABLED", "PRACTICE_APP_UI_V2_ENABLED")
+    ):
+        return frozenset()
+    if (
+        "miniprogram" in request.user_agent.string.lower()
+        or "Authorization" in request.headers
+        or hasattr(request, "current_api_user")
+    ):
+        return frozenset()
+    return pilot_ids("PRACTICE_PWA_USER_IDS")
+
+
+def pilot_ids(key: str) -> frozenset[str]:
+    raw = current_app.config.get(key)
     if not isinstance(raw, str) or not raw:
         return frozenset()
     ids = frozenset(value.strip() for value in raw.split(","))

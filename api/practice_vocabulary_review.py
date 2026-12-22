@@ -2,9 +2,10 @@
 
 import secrets
 
-from flask import Blueprint, g, jsonify, render_template, request, session
+from flask import Blueprint, current_app, g, jsonify, render_template, request, session
 from sqlalchemy.exc import SQLAlchemyError
 
+from api import study_desk
 from api.practice_vocabulary import ANSWER_FIELDS, database_error, domain_error, private_response
 from models import db
 from services import practice_vocabulary_review_web as web
@@ -18,6 +19,7 @@ from services.vocabulary_mastery import VocabularyMasteryError
 
 practice_vocabulary_review_bp = Blueprint("practice_vocabulary_review", __name__)
 API = "/api/practice/vocabulary/review"
+APP_WORDS = "/practice/app/#words"
 
 
 @practice_vocabulary_review_bp.before_request
@@ -48,6 +50,10 @@ def review_page():
             ),
             csrf_token=session.setdefault("practice_vocabulary_csrf", secrets.token_urlsafe(32)),
         )
+        if request.args.getlist("return_to") == [APP_WORDS] and study_desk.app_words_eligible():
+            boot.update(return_url=APP_WORDS, return_label="返回词汇中心")
+            if len(request.args) == 1 and current_app.config.get("PRACTICE_APP_WORD_STUDY_V2_ENABLED") is True:
+                boot["study_v2"] = True
     except (PracticeIdentityError, PracticeVocabularyError) as error:
         status = getattr(error, "status", getattr(error, "status_code", 400))
         boot.update(

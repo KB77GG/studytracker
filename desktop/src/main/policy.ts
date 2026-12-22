@@ -1,4 +1,4 @@
-export const entry = '/practice/app/';
+export const entry = '/practice/desktop/';
 export const title = 'Sage Path Lab · 隔离测试版';
 export const partition = 'sage-path-lab';
 
@@ -23,11 +23,8 @@ function parse(raw: string, origin: string): URL | undefined {
 export function pageAllowed(raw: string, origin: string): boolean {
   const url = parse(raw, origin);
   if (!url) return false;
-  if (url.pathname === entry || url.pathname === entry + 'logout') return !url.search;
-  if (url.pathname !== '/login') return false;
-  const params = url.searchParams;
-  // The PWA launch redirect includes entry=qr, even with the QR feature off.
-  return !url.search || (params.size === 2 && params.get('next') === entry && params.get('entry') === 'qr');
+  return !url.search && !url.hash &&
+    (url.pathname === entry || url.pathname === entry + 'logout' || url.pathname === '/login');
 }
 
 const api = new Set(['tasks', 'recent', 'mock-exams', 'history', 'identity'].map(name => '/api/practice/' + name));
@@ -41,5 +38,13 @@ export function allowRequest(origin: string, raw: string, method: string, type: 
       (method === 'GET' || (method === 'POST' && url.pathname === '/login'));
   }
   if (type === 'subFrame' || (method !== 'GET' && method !== 'HEAD')) return false;
-  return api.has(url.pathname) || assets.test(url.pathname) || url.pathname === entry + 'manifest.webmanifest';
+  return api.has(url.pathname) || assets.test(url.pathname);
+}
+
+export function channelHeaders(origin: string, raw: string, method: string, type: string,
+                               headers: Record<string, string>, version: string) {
+  if (!allowRequest(origin, raw, method, type)) return undefined;
+  const client = 'X-StudyTracker-Client';
+  const filtered = Object.entries(headers).filter(([key]) => key.toLowerCase() !== client.toLowerCase());
+  return { ...Object.fromEntries(filtered), [client]: 'desktop/' + version };
 }

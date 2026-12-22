@@ -20,6 +20,7 @@ def init_app(app):
     from api.mock_exam_admin import mock_exam_admin_bp  # 模考成绩 / 逐题复盘（教师后台）
     from api.mock_exam_review import mock_exam_review_bp  # 模考写作批改 / 学生复盘
     from api.mock_exam_student import mock_exam_student_bp  # 学生模考逐题复盘
+    from api.practice_desktop import desktop
     from api.practice_history import practice_history_bp
     from api.practice_install import practice_install_bp
     from api.practice_qr_login import practice_qr_login_bp  # 小程序扫码登录网页（默认关）
@@ -49,6 +50,7 @@ def init_app(app):
     app.register_blueprint(wechat_bp, url_prefix="/api/wechat")  # Restore url_prefix
     app.register_blueprint(api_bp)
     app.register_blueprint(mp_bp)
+    app.register_blueprint(desktop)
     app.register_blueprint(practice_history_bp)
     app.register_blueprint(practice_install_bp)
     app.register_blueprint(practice_vocabulary_bp)

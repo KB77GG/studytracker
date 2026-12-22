@@ -36,8 +36,18 @@ class Config:
     # UI rollout only. Existing accounts, materials and records keep their own guards.
     PRACTICE_DESK_ENABLED = os.environ.get("PRACTICE_DESK_ENABLED") == "1"
     PRACTICE_DESK_USER_IDS = os.environ.get("PRACTICE_DESK_USER_IDS", "")
-    # Optional standalone entry, also gated by the existing web study desk pilot.
+    # Additional app-only students. Never enroll these users in web or mini-program QR.
+    PRACTICE_PWA_USER_IDS = os.environ.get("PRACTICE_PWA_USER_IDS", "")
+    # Both lists require the desk and install switches for the standalone address.
     PRACTICE_INSTALL_ENABLED = os.environ.get("PRACTICE_INSTALL_ENABLED") == "1"
+    PRACTICE_APP_UI_V2_ENABLED = os.environ.get("PRACTICE_APP_UI_V2_ENABLED") == "1"
+    PRACTICE_APP_LIBRARY_V2_ENABLED = os.environ.get("PRACTICE_APP_LIBRARY_V2_ENABLED") == "1"
+    PRACTICE_APP_READING_V2_ENABLED = os.environ.get("PRACTICE_APP_READING_V2_ENABLED") == "1"
+    PRACTICE_APP_LISTENING_V2_ENABLED = os.environ.get("PRACTICE_APP_LISTENING_V2_ENABLED") == "1"
+    PRACTICE_APP_REVIEW_V2_ENABLED = os.environ.get("PRACTICE_APP_REVIEW_V2_ENABLED") == "1"
+    PRACTICE_APP_WORDS_V2_ENABLED = os.environ.get("PRACTICE_APP_WORDS_V2_ENABLED") == "1"
+    PRACTICE_APP_WORD_STUDY_V2_ENABLED = os.environ.get("PRACTICE_APP_WORD_STUDY_V2_ENABLED") == "1"
+    PRACTICE_APP_WORD_HISTORY_V2_ENABLED = os.environ.get("PRACTICE_APP_WORD_HISTORY_V2_ENABLED") == "1"
     # Mini-program QR login for the practice website. Off unless set to "1"; it also needs
     # the study desk on and the account listed in PRACTICE_DESK_USER_IDS.
     PRACTICE_QR_LOGIN_ENABLED = os.environ.get("PRACTICE_QR_LOGIN_ENABLED") == "1"

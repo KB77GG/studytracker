@@ -940,13 +940,58 @@ body.practice-listening-page .practice-bottom-score .result-box {
 {% if practice_context and practice_context.embed_review %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/mock_review_paper.css') }}">
 {% endif %}
-{% if not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}{% include "practice/_account.html" %}<script src="{{ url_for('static', filename='js/practice_delivery.js') }}"></script><script src="{{ url_for('static', filename='js/practice_resume.js') }}"></script>{% endif %}
+{% if student_desk and not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}{%- set book, separator, number = (test.id|default('')).partition('_test') %}
+{%- set destination = request.args.get('practice_return', '').partition('#') %}
+{%- set review_flag = config.get('PRACTICE_APP_REVIEW_V2_ENABLED') is sameas true %}
+{%- set history_id = request.args.get('history_attempt', '') %}
+{%- set review_history = review_flag and request.args.getlist('history_attempt')|length == 1
+    and history_id.isascii() and history_id.isdecimal() and not history_id.startswith('0')
+    and destination[2].partition('?')[0] in ('review', 'review-all', 'review-reading', 'review-listening', 'library-listening')
+    and (not practice_context or (not practice_context.staff_view and not practice_context.embed_review)) %}
+{%- set paper_candidate =
+    config.get('PRACTICE_APP_LISTENING_V2_ENABLED') is sameas true and 'history_attempt' not in request.args
+    and (not practice_context or (practice_context.can_write and not practice_context.read_only
+         and not practice_context.embed_review and not practice_context.staff_view))
+    and destination[2].partition('?')[0] in ('', 'home', 'tasks', 'practiceAssignedTasks', 'library-listening')
+    -%}
+{%- set app_paper = (paper_candidate or review_history)
+    and config.get('PRACTICE_APP_UI_V2_ENABLED') is sameas true
+    and config.get('PRACTICE_APP_LIBRARY_V2_ENABLED') is sameas true
+    and request.endpoint == 'listening_test_practice' and practice_source == 'listening_test'
+    and separator and number.isdecimal() and (
+        (book.startswith('ielts') and book[5:].isdecimal() and test.source == 'idictation_xyy')
+        or (book.startswith('jfdr') and book[4:].isdecimal()
+            and test.source == '《9分达人雅思听力真题还原及解析' ~ book[4:] ~ '》'))
+    and not paper_mode and paper_owner
+    and request.args.getlist('practice_source') == ['practice_library']
+    and request.args.getlist('practice_return')|length == 1 and destination[0] == '/practice/app/'
+    and 'miniprogram' not in request.user_agent.string|lower
+    and practice_install_eligible is defined and practice_install_eligible() %}
+{%- set listening_v2 = app_paper and paper_candidate %}
+{%- set review_v2 = app_paper and review_flag %}
+{%- set cambridge_review = review_v2 and book.startswith('ielts') and test.source == 'idictation_xyy'
+    and book[5:].isascii() and number.isascii() and not book[5:].startswith('0') and not number.startswith('0') %}
+{%- set pairs_only = review_v2 and not cambridge_review %}
+{%- endif %}{% if not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}{% include "practice/_account.html" %}<script src="{{ url_for('static', filename='js/practice_delivery.js') }}{% if review_v2 %}?v=pwa2e{% endif %}"></script><script src="{{ url_for('static', filename='js/practice_resume.js') }}"></script>{% endif %}
 {% if student_desk and not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}
 <link rel="stylesheet" href="/static/css/paper.css">
-<script defer src="/static/js/paper.js" data-subject="listening"></script>
+{%- if review_v2 %}
+<link rel="stylesheet" href="/static/css/review_words.css?v=pwa2e">
+<script defer src="/static/js/review_words.js?v=pwa2e"></script>
+<link rel="stylesheet" href="/static/css/review_pairs.css?v=pwa2e2">
+<script defer src="/static/js/review_pair_data.js?v=pwa2e1"></script>
+<script defer src="/static/js/review_pairs.js?v=pwa2e1"></script>
+{%- if cambridge_review %}
+<link rel="stylesheet" href="/static/css/review_listening.css?v=pwa2e2">
+<script defer src="/static/js/listening_intensive.js"></script>
+<script defer src="/static/js/review_listening.js?v=pwa2e2"></script>{% endif %}{% endif %}
+<script defer src="/static/js/paper.js{% if review_v2 %}?v=pwa2e2{% elif listening_v2 %}?v=pwa2d1{% endif %}" data-subject="listening"></script>
+{%- if listening_v2 %}
+<link id="listeningV2Style" rel="stylesheet" href="/static/css/listening_v2.css?v=pwa2d1">
+<script defer src="/static/js/listening_v2.js?v={% if review_v2 %}pwa2e2{% else %}pwa2d1{% endif %}"></script>{% endif %}
 {% endif %}
 </head>
-<body class="practice-shell-page practice-listening-page{% if exam_context %} exam-mode{% endif %}{% if practice_context and practice_context.embed_review %} mock-review-embedded{% endif %}"{% if practice_context and practice_context.embed_review %} data-review-paper-embed="true"{% endif %}>
+<body class="practice-shell-page practice-listening-page{% if exam_context %} exam-mode{% endif %}{% if practice_context and practice_context.embed_review %} mock-review-embedded{% endif %}"{% if practice_context and practice_context.embed_review %} data-review-paper-embed="true"{% endif %}{% if listening_v2 %} data-listening-v2{% endif %}{% if review_v2 %} data-review-v2{% endif %}{% if cambridge_review %} data-cambridge-review{% endif %}>
 {% if exam_context %}
 <header class="exam-mode-shell">
   <div class="exam-mode-shell__left">
@@ -1067,7 +1112,7 @@ body[data-experience-mode="simulation"] .group::before {
 <main class="page">
   <nav class="tabs" id="viewTabs" aria-label="练习视图" data-capability="canUseTrainingViews">
     <button class="tab active" type="button" data-view="practice">题目练习</button>
-    <button class="tab" type="button" data-view="dictation">精听</button>
+{% if not pairs_only %}    <button class="tab" type="button" data-view="dictation">精听</button>{% endif %}
     <button class="tab" type="button" data-view="analysis">解析</button>
     <button class="tab" type="button" data-view="transcript">原文</button>
   </nav>
@@ -1089,7 +1134,7 @@ body[data-experience-mode="simulation"] .group::before {
     </div>
   </div>
   {% if not exam_context %}
-  <section class="view-panel card wide-card" id="dictationView" data-capability="canUseTrainingViews"></section>
+{% if not pairs_only %}  <section class="view-panel card wide-card" id="dictationView" data-capability="canUseTrainingViews"></section>{% endif %}
   <section class="view-panel card wide-card" id="analysisView" data-capability="canShowAnalysis"></section>
   <section class="view-panel card wide-card" id="transcriptView" data-hl-root="listening-transcript-full" data-capability="canShowTranscript"></section>
   {% endif %}
@@ -1201,7 +1246,8 @@ function sectionAudioUrl(section) {
 const storageScope = assignedSectionNumber ? `section_${assignedSectionNumber}` : 'full';
 const practiceStorageOwner = practiceContext?.task_id || 'local';
 const paperResume = window.PracticeResume?.create('listening', test.id, listeningTaskId, assignedSectionNumber, practiceContext, historyAttemptId, test.material_version);
-const storageKey = paperResume ? paperResume.key : examContext
+{% if listening_v2 %}let restoredPlayback = null;
+{% endif %}const storageKey = paperResume ? paperResume.key : examContext
   ? `mock_exam_answers_${examContext.exam_id}_${examContext.session_token}_listening_${test.id}_${storageScope}`
   : isMockExamReview
     ? `mock_exam_review_${practiceContext.session_id}_listening_${test.id}`
@@ -1297,7 +1343,12 @@ function formatClock(seconds) {
   return `${minutes}:${rest}`;
 }
 
-function questionAudioWindow(question) {
+{% if pairs_only %}// Keep the full track and the transcript, without time-based controls.
+const questionAudioWindow = () => ({available: false});
+const reviewAudioLocator = () => '';
+const sectionAudioTimeline = () => ({available: false, reason: '本套按完整录音复盘'});
+const transcriptIndexAt = () => -1;
+{% else %}function questionAudioWindow(question) {
   const review = question?.audio_review;
   if (review && review.available === false) {
     return { available: false, reason: review.reason || '本题定位不可用' };
@@ -1394,7 +1445,7 @@ function transcriptIndexAt(section, seconds) {
     }
   });
   return bestIndex;
-}
+}{% endif %}
 
 function scrollInside(container, target) {
   if (!container || !target) return;
@@ -1526,12 +1577,26 @@ function reviewCard(question, result = null, value = '') {
 
 function playCompleteSection(sectionIndex, fallback = false) {
   if (!experienceCapabilities.canSeekAudio) return;
-  listeningClipPlayer?.playFullSection(sectionIndex, { fallback });
+  {% if review_v2 %}if (!listeningClipPlayer) {
+    // A missing clip helper must not disable the paper's full-track player.
+    if (sectionIndex !== activeSectionIndex) switchSection(sectionIndex, false);
+    const retry = () => { document.getElementById('audioGuidanceStatus').textContent = '请在顶部重试播放。'; };
+    try {
+      audio.currentTime = 0;
+      audio.play().catch(retry);
+    } catch (_) { retry(); }
+    return;
+  }
+  {% endif %}listeningClipPlayer?.playFullSection(sectionIndex, { fallback });
 }
 
 function playQuestionAudio(questionId, sectionIndex) {
   if (!experienceCapabilities.canSeekAudio) return;
-  const question = questionForId(questionId);
+  const question = questionForId(questionId);{% if cambridge_review %}
+  const model = globalThis.SageListeningReview?.resolve?.({
+    q: question, section: test.sections[sectionIndex], material: test.id, source: test.source, audio
+  });
+  if (!model?.sentences?.length || !listeningClipPlayer) return playCompleteSection(sectionIndex, true);{% endif %}
   const window = questionAudioWindow(question);
   if (!window.available) {
     playCompleteSection(sectionIndex, true);
@@ -1546,7 +1611,7 @@ function playQuestionAudio(questionId, sectionIndex) {
   });
 }
 
-function groupAudioControls(group, sectionIndex) {
+{% if pairs_only %}const groupAudioControls = () => '';{% else %}function groupAudioControls(group, sectionIndex) {
   if (isMockExamReview) return '';
   const window = group?.practice_audio;
   if (!window) return '';
@@ -1564,7 +1629,7 @@ function groupAudioControls(group, sectionIndex) {
       ${window.available ? `<button type="button" data-group-audio="range">播放题组范围</button>` : ''}
       <button type="button" data-group-audio="section">播放完整 Section</button>
     </div>`;
-}
+}{% endif %}
 
 function optionBank(group) {
   const options = group.collect_option?.list || [];
@@ -2022,7 +2087,18 @@ function renderReviewSummary(results) {
   const incorrect = statuses.length - correct - partial - unanswered;
   const rate = statuses.length ? Math.round(correct / statuses.length * 100) : 0;
   const summary = document.getElementById('reviewSummary');
-  if (!summary) return;
+  if (!summary) return;{% if listening_v2 or review_v2 %}
+  // Fallback when paper.js is unavailable. Count each shared scoring row once.
+  if (partial) {
+    const earned = rows.reduce((sum, row) => sum + Number(row.awarded || 0), 0);
+    const groups = rows.filter(row => row.status === 'partial').length;
+    summary.innerHTML = `
+      <div class="review-summary__stat">得分<strong>${earned}/${statuses.length}</strong></div>
+      <div class="review-summary__stat">部分得分<strong>${groups} 组</strong></div>
+      <div class="review-summary__stat">错题<strong>${incorrect}</strong></div>
+      <div class="review-summary__stat">未作答<strong>${unanswered}</strong></div>`;
+    return;
+  }{% endif %}
   summary.innerHTML = `
     <div class="review-summary__stat">正确<strong>${correct}</strong></div>
     <div class="review-summary__stat">错误<strong>${incorrect + partial}</strong></div>
@@ -2352,7 +2428,11 @@ function refreshAnsweredCount() {
   const units = Array.from(document.querySelectorAll('.answer-unit'));
   const answered = units.reduce((sum, unit) => {
     const marks = Number(unit.dataset.marks || 1);
-    return sum + (unitValue(unit).trim() ? marks : 0);
+    {% if listening_v2 %}// Count printed slots even before the enhancement loads or when it fails.
+    if (unit.dataset.kind === 'checkbox-set') {
+      return sum + Math.min(marks, unit.querySelectorAll('input:checked').length);
+    }
+    {% endif %}return sum + (unitValue(unit).trim() ? marks : 0);
   }, 0);
   const answeredCount = document.getElementById('answeredCount');
   if (answeredCount) answeredCount.textContent = answered;
@@ -2387,7 +2467,7 @@ function renderTranscript(section) {
   if (!section) return;
   const panel = document.getElementById('transcriptPanel');
   if (!panel) return;
-  const timeline = sectionAudioTimeline(activeSectionIndex);
+  const timeline = {% if cambridge_review %}!listeningClipPlayer ? {available:false, reason:'本节按完整录音复盘'} : {% endif %}sectionAudioTimeline(activeSectionIndex);
   panel.innerHTML = `
     <h3>Section ${escapeHtml(section.section)} 原文复盘</h3>
     ${timeline.available ? '' : `<div class="transcript-timeline-warning">${escapeHtml(timeline.reason)}；原文仅供阅读，可播放完整 Section。</div>`}
@@ -2400,7 +2480,7 @@ function renderTranscript(section) {
   `;
 }
 
-function renderDictationView(section) {
+{% if not pairs_only %}function renderDictationView(section) {
   const timeline = sectionAudioTimeline(activeSectionIndex);
   document.getElementById('dictationView').innerHTML = `
     <h2>Section ${escapeHtml(section.section)} 精听</h2>
@@ -2421,24 +2501,24 @@ function renderDictationView(section) {
       </div>
     `).join('')}
   `;
-}
+}{% endif %}
 
 function renderAnalysisView(section) {
   const items = (section.groups || []).flatMap(group => (group.questions || []).map(question => ({ ...question, group })));
   document.getElementById('analysisView').innerHTML = `
     <h2>Section ${escapeHtml(section.section)} 解析</h2>
     ${items.map(question => {
-      const window = questionAudioWindow(question);
+{% if not pairs_only %}      const window = questionAudioWindow(question);
       const evidence = (question.audio_review?.evidence || [])
         .map(row => String(row?.text || '').trim())
-        .filter(Boolean);
+        .filter(Boolean);{% endif %}
       return `
         <div class="analysis-item">
           <h3>Q${escapeHtml(question.number)} ${escapeHtml(question.title || '')}</h3>
           <div class="analysis-answer">答案：${escapeHtml(question.answer || '')}</div>
-          <p><button class="seek-btn" type="button" onclick="playQuestionAudio('${escapeHtml(question.id || question.number)}', ${activeSectionIndex})">${window.available ? `播放定位片段 ${formatClock(window.start)}–${formatClock(window.end)}` : '定位不可用 · 播放完整 Section'}</button></p>
+{% if not pairs_only %}          <p><button class="seek-btn" type="button" onclick="playQuestionAudio('${escapeHtml(question.id || question.number)}', ${activeSectionIndex})">${window.available ? `播放定位片段 ${formatClock(window.start)}–${formatClock(window.end)}` : '定位不可用 · 播放完整 Section'}</button></p>{% endif %}
           <div class="analysis-text">${escapeHtml(question.analysis || '本题暂无解析')}</div>
-          ${evidence.length ? `<div class="review-card__evidence"><strong>答案依据</strong>${evidence.map(row => `<blockquote>${escapeHtml(row)}</blockquote>`).join('')}</div>` : '<div class="review-card__evidence"><strong>答案依据</strong><p>题库暂无可展示的答案依据。</p></div>'}
+{% if not pairs_only %}          ${evidence.length ? `<div class="review-card__evidence"><strong>答案依据</strong>${evidence.map(row => `<blockquote>${escapeHtml(row)}</blockquote>`).join('')}</div>` : '<div class="review-card__evidence"><strong>答案依据</strong><p>题库暂无可展示的答案依据。</p></div>'}{% endif %}
         </div>`;
     }).join('')}
   `;
@@ -2451,9 +2531,9 @@ function renderTranscriptView(section) {
     ${timeline.available ? '' : `<div class="transcript-timeline-warning">${escapeHtml(timeline.reason)}；逐句定位已禁用，可播放完整 Section。</div>`}
     ${(section.transcript || []).map((row, index) => `
       <div class="full-transcript-row${timeline.available ? '' : ' is-static'}" data-transcript-section="${activeSectionIndex}" data-transcript-index="${index}" data-start="${Number(row.start || 0)}" ${timeline.available ? `onclick="seekTo(${activeSectionIndex}, ${Number(row.start || 0)})" role="button" tabindex="0"` : ''}>
-        ${timeline.available
+{% if not pairs_only %}        ${timeline.available
           ? `<button class="small-btn" type="button" onclick="event.stopPropagation(); seekTo(${activeSectionIndex}, ${Number(row.start || 0)})">${formatClock(row.start)}</button>`
-          : '<button class="small-btn" type="button" disabled>定位不可用</button>'}
+          : '<button class="small-btn" type="button" disabled>定位不可用</button>'}{% endif %}
         <p class="transcript-en">${escapeHtml(row.en || '')}</p>
         ${row.cn ? `<p class="transcript-cn">${escapeHtml(row.cn)}</p>` : ''}
       </div>
@@ -2464,7 +2544,7 @@ function renderTranscriptView(section) {
 function renderActiveView() {
   const section = test.sections[activeSectionIndex];
   if (!section) return;
-  if (activeView === 'dictation') renderDictationView(section);
+{% if not pairs_only %}  if (activeView === 'dictation') renderDictationView(section);{% endif %}
   if (activeView === 'analysis') renderAnalysisView(section);
   if (activeView === 'transcript') renderTranscriptView(section);
 }
@@ -2491,7 +2571,7 @@ function renderQuestionNav() {
     button.addEventListener('click', () => {
       const sectionIndex = Number(button.dataset.section || 0);
       if (document.body.classList.contains('result-mode')) {
-        openReviewCard(button.dataset.id, true, true);
+        {% if review_v2 %}openReviewCard(button.dataset.id, true, false);{% else %}openReviewCard(button.dataset.id, true, true);{% endif %}
         return;
       }
       navigateToQuestion(button.dataset.id, sectionIndex);
@@ -2537,13 +2617,15 @@ function navigateToQuestion(questionId, sectionIndex) {
   });
 }
 
-function syncQuestionNav(results = null) {
+function syncQuestionNav(results = {% if listening_v2 or review_v2 %}latestResults{% else %}null{% endif %}) {
   document.querySelectorAll('.question-nav-group').forEach(group => {
     group.classList.toggle('is-active', Number(group.dataset.sectionGroup) === activeSectionIndex);
   });
   document.querySelectorAll('.q-chip').forEach(button => {
     const target = findUnitByQuestionId(button.dataset.id);
-    const filled = target && unitValue(target).trim();
+    const filled = {% if listening_v2 %}!results && target?.dataset.kind === 'checkbox-set'
+      ? target.dataset.id.split(',').indexOf(button.dataset.id) < target.querySelectorAll('input:checked').length
+      : {% endif %}target && unitValue(target).trim();
     const isCurrent = String(button.dataset.id) === String(currentQuestionId);
     button.classList.toggle('is-filled', Boolean(filled));
     button.classList.toggle('is-active', Number(button.dataset.section) === activeSectionIndex);
@@ -2560,7 +2642,11 @@ function syncQuestionNav(results = null) {
       button.classList.toggle('is-partial', status === 'partial');
       button.classList.toggle('is-wrong', status === 'incorrect');
       button.classList.toggle('is-unanswered', status === 'unanswered');
-      button.dataset.state = status;
+      button.dataset.state = status;{% if listening_v2 or review_v2 %}
+      if (status === 'partial') {
+        button.setAttribute('aria-label', `Question ${button.textContent.trim()}：本组部分得分 ${result.awarded}/${result.marks} 分`);
+        return;
+      }{% endif %}
       button.setAttribute('aria-label', `Question ${button.textContent.trim()}：${status === 'correct' ? '正确' : status === 'incorrect' || status === 'partial' ? '错误' : '未作答'}`);
     } else {
       button.setAttribute('aria-label', `Question ${button.textContent.trim()}：${flagged ? '待回看' : filled ? '已作答' : '未作答'}`);
@@ -2712,18 +2798,54 @@ function render() {
   restoreServerAnswers();
   switchSection(0, false);
   paperResume?.restore(() => ({
-    updated: Date.now(), number: questionForId(currentQuestionId)?.number,
+    {% if listening_v2 %}playback: {muted: globalThis.SagePaper?.tabletVolume?.muted ?? audio.muted, rate: audio.defaultPlaybackRate},
+    {% endif %}updated: Date.now(), number: questionForId(currentQuestionId)?.number,
     title: test.sections[activeSectionIndex]?.groups.find(group => group.title)?.title || test.sections[activeSectionIndex]?.title,
     question: currentQuestionId, section: activeSectionIndex, total: allQuestions().length
   }), saved => {
     if (test.sections[saved.section]) switchSection(saved.section, false);
-    if (questionForId(saved.question)) currentQuestionId = String(saved.question);
+    {% if listening_v2 %}restoredPlayback = saved.playback;
+    // Apply silence before deferred controls load, including a script failure.
+    if (restoredPlayback?.muted === true) audio.muted = true;
+    // Older section-tab switches could leave the question on the previous track.
+    const restored = questionForId(saved.question);
+    const first = allQuestions().find(q => q.sectionIndex === activeSectionIndex);
+    const selected = restored?.sectionIndex === activeSectionIndex ? restored : first;
+    if (selected) currentQuestionId = String(selected.id || selected.number);
+    {% else %}if (questionForId(saved.question)) currentQuestionId = String(saved.question);{% endif %}
     syncQuestionNav();
   }, audio);
   loadExistingSubmission();
 }
 
-document.getElementById('submitBtn')?.addEventListener('click', () => {
+{%- if listening_v2 %}
+
+async function submitListening() {
+  const button = document.getElementById('submitBtn');
+  if (button.disabled || document.body.classList.contains('result-mode') || window.PracticeAccount?.stale) return;
+  {% if review_v2 %}if (!listeningClipPlayer) audio.pause();
+  {% endif %}listeningClipPlayer?.cancel();
+  button.disabled = true;
+  try { await submitListeningPaper(); }
+  finally { button.disabled = false; }
+}
+
+// If the enhancement fails, paper.js still confirms incomplete papers in capture.
+document.addEventListener('DOMContentLoaded', () => {
+  const button = document.getElementById('submitBtn');
+  if (button.dataset.listeningReady) return;
+  delete document.body.dataset.listeningV2;
+  document.getElementById('listeningV2Style')?.remove();
+  button.addEventListener('click', () => {
+    const partial = document.querySelector('#questionNav .q-chip:not(.is-filled)');
+    if ((!globalThis.SagePaper || !partial) && !window.confirm('确认交卷？')) return;
+    submitListening();
+  });
+}, { once: true });
+
+function submitListeningPaper() {% else %}
+
+document.getElementById('submitBtn')?.addEventListener('click', () => {% endif %}{
   if (!experienceCapabilities.canSubmitForScoring || practiceContext?.read_only) return;
   if (paperResume && window.PracticeAccount?.owner) {
     saveAnswers();
@@ -2748,14 +2870,15 @@ document.getElementById('submitBtn')?.addEventListener('click', () => {
   document.getElementById('resultBox').innerHTML = baseHtml;
   saveAnswers();
   syncListeningTestSubmission(baseHtml);
-});
+{% if listening_v2 %}}{% else %}});{% endif %}
 
 audio.addEventListener('timeupdate', syncTranscriptFromAudio);
 audio.addEventListener('seeked', syncTranscriptFromAudio);
 audio.addEventListener('loadedmetadata', syncTranscriptFromAudio);
 
 if (!examContext) {
-  listeningClipPlayer = ListeningClipPlayer.create({
+  {% if review_v2 %}try {
+    listeningClipPlayer = globalThis.ListeningClipPlayer?.create?.({% else %}listeningClipPlayer = ListeningClipPlayer.create({% endif %}{
     audio,
     selectSection: (sectionIndex, preserveAudioRequest) => switchSection(sectionIndex, false, preserveAudioRequest),
     onStatus: (message, tone = '') => {
@@ -2764,10 +2887,12 @@ if (!examContext) {
       status.textContent = message;
       status.dataset.tone = tone;
     }
-  });
+  });{% if review_v2 %}
+  } catch (_) { listeningClipPlayer = null; }{% endif %}
 }
 
-// The containing review page owns browser navigation; an iframe must not add
+{% if listening_v2 %}window.addEventListener('popstate', event => globalThis.SagePaper?.listeningBack?.(event));
+{% endif %}// The containing review page owns browser navigation; an iframe must not add
 // its own back guard to the joint browser history.
 practiceShellController = practiceContext?.embed_review ? null : PracticeShell.init({
   fallbackUrl: persistenceContext?.exit_url || "{{ url_for('listening_test_index') }}",
@@ -2907,13 +3032,13 @@ window.EXAM_CONTEXT = examContext;
 <script>
 window.__PRACTICE_SOURCE__ = {{ practice_source|default('listening_test')|tojson }};
 window.__PRACTICE_SOURCE_REF__ = {{ practice_source_ref|default('')|tojson }};
-window.__SELECTION_HIGHLIGHT_PATH__ = practiceContext?.highlight_path || window.location.pathname;
-window.__SELECTION_HIGHLIGHT_READ_ONLY__ = Boolean(practiceContext?.embed_review || historyAttemptId);
+{% if not listening_v2 %}window.__SELECTION_HIGHLIGHT_PATH__ = practiceContext?.highlight_path || window.location.pathname;
+window.__SELECTION_HIGHLIGHT_READ_ONLY__ = Boolean(practiceContext?.embed_review || historyAttemptId);{% endif %}
 </script>
 {% if not (practice_context and practice_context.embed_review) %}
 <script src="{{ url_for('static', filename='js/selection-translate.js') }}" defer></script>
 {% endif %}
-<script src="{{ url_for('static', filename='js/selection-highlight.js') }}" defer></script>
+{% if not listening_v2 %}<script src="{{ url_for('static', filename='js/selection-highlight.js') }}" defer></script>{% endif %}
 {% if practice_context and practice_context.embed_review %}
 <script src="{{ url_for('static', filename='js/mock_review_paper.js') }}" defer></script>
 {% endif %}

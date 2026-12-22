@@ -1,0 +1,199 @@
+/* The library shares the desk's app bar, type scale, palette and rail. */
+#libraryTools {
+  display:flex; align-items:center; gap:10px; padding:0 6px 0 14px; width:min(48%,430px);
+  height:46px; border:1px solid var(--line-strong); border-radius:12px; background:white; color:var(--muted);
+}
+#libraryTools:focus-within {border-color:var(--teal); box-shadow:0 0 0 3px var(--mint)}
+#librarySearch {
+  flex:1; min-width:0; height:100%; padding:0; border:0; background:none; outline:none;
+  font:inherit; font-size:1rem; color:var(--ink); appearance:none; -webkit-appearance:none;
+}
+#librarySearch::placeholder {color:var(--muted); font-size:.9rem}
+#librarySearch::-webkit-search-cancel-button {display:none}
+#libraryTools kbd {
+  flex:none; padding:1px 6px; margin-right:4px; border:1px solid var(--line); border-radius:5px;
+  font:500 .78rem/1.5 system-ui,sans-serif; background:var(--rail-bg);
+}
+#libraryTools button {
+  flex:none; display:grid; place-items:center; width:var(--control); height:var(--control); margin-right:-5px;
+  border-radius:10px; color:var(--muted);
+}
+.lib-top,#librarySubjects,#librarySubjects a,#libraryMore summary,#libraryExpand {
+  display:flex; align-items:center;
+}
+.lib-top {border-bottom:1px solid var(--line); justify-content:space-between; margin-bottom:24px}
+#librarySubjects {gap:clamp(8px,2.2vw,36px)}
+#librarySubjects a {
+  position:relative; min-height:50px; padding:0 6px; gap:8px;
+  color:var(--muted); font-weight:550; white-space:nowrap;
+}
+#librarySubjects .on,#librarySubjects a:hover {color:var(--teal)}
+#librarySubjects .on {font-weight:700}
+#librarySubjects .on::after {
+  content:""; position:absolute; inset:auto 0 -1px; height:3px; border-radius:3px; background:currentColor;
+}
+#libraryMore {position:relative; font-size:.93rem; color:var(--ink-2)}
+#libraryMore summary {min-height:44px; padding-inline:6px; list-style:none; white-space:nowrap}
+#libraryMore summary::-webkit-details-marker {display:none}
+#libraryMore svg {margin-left:6px; width:16px}
+#libraryMore[open] svg {transform:rotate(180deg)}
+#libraryMore>div {
+  position:absolute; right:0; z-index:3; width:166px; padding:6px;
+  background:white; border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 28px #15213717;
+}
+#libraryMore a {display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:8px}
+#libraryBody[aria-busy=true],.lib-empty {padding:52px 12px; color:var(--muted); text-align:center}
+.lib-empty :is(h2,h3) {color:var(--ink); font-size:1.16rem}
+.lib-empty p {margin:8px 0 18px}
+.lib-layout {display:grid; grid-template-columns:222px minmax(0,1fr); gap:28px; align-items:start}
+.lib-shelf {
+  position:sticky; top:18px; background:var(--rail-bg); border:1px solid var(--line);
+  border-radius:16px; padding:4px;
+}
+#libraryExpand {display:none}
+#libraryBooks {
+  max-height:max(220px,calc(100dvh - 184px)); overflow:auto; scrollbar-width:thin; padding:14px;
+  scroll-padding:6px;
+}
+.lib-series+.lib-series {border-top:1px solid var(--line); margin-top:18px; padding-top:18px}
+.lib-series h2 {
+  display:flex; gap:8px; align-items:center; margin-bottom:14px; color:var(--ink-2);
+  font-size:.96rem; font-weight:650;
+}
+.lib-series h2 .sp-icon {color:var(--teal)}
+.lib-series small {margin-left:auto; font-weight:500; color:var(--muted)}
+.lib-series>div {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px}
+.lib-series button {
+  position:relative; min-height:44px; border-radius:5px 9px 9px 5px; border:1px solid var(--line);
+  background:white; color:var(--ink-2); box-shadow:0 2px 0 #15213706;
+}
+.lib-series button::before {
+  content:""; position:absolute; inset:0 auto 0 5px; width:1px; background:var(--line);
+}
+.lib-series button span {display:none}
+.lib-series b {padding-left:4px; font:600 1.12rem var(--serif)}
+#libraryMore a:hover,#libraryTools button:hover,.lib-series button:hover,#libraryExpand:hover,#libraryTests button:hover {
+  background:var(--mint-soft); color:var(--teal); border-color:#bddbd4;
+}
+#libraryBooks button.on {color:white; background:var(--teal); border-color:var(--teal)}
+.lib-series button.on::before {background:#ffffff52}
+#libraryTests {
+  display:flex; gap:6px; overflow-x:auto; scrollbar-width:thin; padding:4px;
+  margin:-4px 0 12px; scroll-padding-inline:4px; scroll-margin-top:12px;
+}
+#libraryTests button {
+  flex:none; min-height:var(--control); padding:0 18px; border-radius:10px;
+  color:var(--muted); font-size:.95rem; font-weight:600;
+}
+#libraryTests button.on {background:var(--mint); color:var(--teal-strong); font-weight:700}
+#libraryList {border:1px solid var(--line); border-radius:16px; background:white}
+#libraryList article {
+  display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto auto;
+  gap:20px; padding:22px 26px; scroll-margin-block:16px;
+}
+#libraryList>*+* {border-top:1px solid var(--line)}
+#libraryWhole {
+  background:var(--mint-soft); border-radius:15px 15px 0 0;
+  box-shadow:inset 0 -1px #dceee7;
+}
+#libraryWhole+.sp-unit {border-top:0}
+#libraryWhole h2 {font-size:1.34rem; line-height:1.3; color:var(--teal-strong); margin-bottom:5px}
+.lib-copy p,.lib-copy small,.lib-status {color:var(--muted); font-size:.86rem}
+.lib-copy em {
+  display:inline-block; margin-left:6px; padding:1px 7px; color:var(--teal-strong);
+  background:var(--mint); font-size:.78rem; font-weight:600; font-style:normal; border-radius:5px;
+}
+.sp-unit .lib-copy p {color:var(--teal); font-weight:600; letter-spacing:.012em}
+.sp-unit h3 {font:700 1.24rem/1.3 var(--serif); margin:5px 0 6px; text-wrap:pretty}
+.lib-copy small {display:block; font-size:.83rem}
+.lib-copy small:empty {display:none}
+.lib-status {display:flex; align-items:center; justify-content:flex-end; gap:5px; font-weight:500}
+.lib-status svg {width:17px; height:17px}
+#libraryList :is([data-state=done],[data-state=active]) .lib-status {color:var(--teal); font-weight:600}
+#libraryList [data-state=active] .lib-status {display:grid; justify-content:stretch; gap:6px}
+#libraryList [data-state=missing] .lib-status,.lib-warning {color:#835217}
+.lib-warning {padding:16px 26px; font-size:.9rem}
+#libraryList article .sp-btn {min-width:92px}
+#libraryList .sp-btn svg {width:17px; height:17px}
+.lib-results {display:flex; gap:12px; align-items:center; padding:18px 26px; font-size:1.08rem}
+.lib-results span {font-size:.89rem; font-weight:500; color:var(--muted)}
+@media (max-height:820px), (max-width:1280px) {
+  #desk:has(#library) .sp-app-header {min-height:86px}
+  .lib-top {margin-bottom:18px}
+  #libraryList article {padding:16px 20px; gap:16px}
+  .lib-layout {gap:20px}
+  .lib-series>div {gap:6px}
+  .lib-series+.lib-series {padding-top:12px; margin-top:14px}
+}
+@media (max-height:760px) and (min-width:761px) {
+  #libraryList article {padding-block:12px}
+}
+@media (max-width:1000px), (max-height:650px) {
+  .lib-layout {grid-template-columns:minmax(0,1fr); gap:12px}
+  .lib-shelf {
+    position:static; display:flex; align-items:start; flex-wrap:wrap; gap:6px;
+    border:none; background:none; padding:0;
+  }
+  #libraryExpand {
+    display:flex; gap:4px; min-height:44px; padding:0 9px; margin-top:4px;
+    color:var(--teal); font-size:.88rem; font-weight:600; border-radius:9px; background:var(--mint-soft);
+  }
+  #libraryExpand svg {width:16px}
+  #libraryExpand[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+  #libraryBooks {flex:1; min-width:0; display:flex; gap:8px; padding:4px; scrollbar-width:none; max-height:none}
+  .lib-series>div {display:flex; gap:8px}
+  .lib-series h2,.lib-series b {display:none}
+  .lib-series+.lib-series {border:0; margin:0; padding:0}
+  .lib-series button {padding:0 12px 0 16px; font-weight:550; font-size:.91rem}
+  .lib-series button span {display:block; white-space:nowrap}
+  #libraryExpand[aria-expanded=true]+#libraryBooks {flex-basis:100%; display:grid; gap:12px}
+  #libraryExpand[aria-expanded=true]+#libraryBooks .lib-series>div {flex-wrap:wrap}
+  #libraryTests {margin-bottom:8px}
+}
+@media (max-width:760px) {
+  #desk:has(#library) .sp-app-header {
+    display:flex; flex-wrap:wrap; padding:12px 0 4px; min-height:0; gap:10px;
+  }
+  #desk:has(#library) h1 {margin-right:auto}
+  #libraryTools {width:100%; order:3}
+  #libraryTools kbd,#librarySubjects svg {display:none}
+  #librarySubjects {gap:clamp(2px,2vw,16px)}
+  #librarySubjects a {min-width:44px; padding:0 2px; justify-content:center; font-size:.94rem}
+  #libraryMore summary {font-size:.88rem; padding:0 2px}
+  #libraryMore summary span,#libraryExpand svg:first-child {display:none}
+  .lib-top {margin-bottom:10px}
+  .lib-layout {gap:6px}
+  #libraryTests {gap:4px; scroll-margin-top:68px}
+  #libraryTests button {min-width:64px; padding:0 10px; font-size:.89rem}
+  #libraryList article {scroll-margin-top:68px}
+}
+@media (max-width:600px) {
+  #libraryList article {
+    grid-template-columns:minmax(0,1fr) auto; gap:12px 8px; padding:16px;
+  }
+  #libraryList .lib-copy {grid-column:1/-1}
+  #libraryList .lib-status {justify-self:start; font-size:.85rem}
+  #libraryWhole h2 {font-size:1.16rem}
+  .sp-unit h3 {font-size:1.15rem}
+  .lib-results,.lib-warning {padding:14px 16px}
+  #libraryList article .sp-btn {min-width:86px}
+  #libraryList #libraryWhole {grid-template-rows:auto auto; padding:14px; gap:5px 8px}
+  #libraryWhole .lib-copy {grid-column:1; grid-row:1/3}
+  #libraryList #libraryWhole .lib-status {justify-self:end}
+  #libraryWhole .sp-btn {justify-self:end; padding-inline:10px}
+  #libraryTests:has(button:nth-child(6):last-child) {gap:3px}
+  #libraryTests:has(button:nth-child(6):last-child) button {
+    min-width:44px; flex:1 0 44px; font-size:.81rem; padding:0;
+  }
+}
+@media (max-width:360px) {
+  #desk:has(#library) {padding-inline:12px}
+  #libraryWhole h2 {font-size:1.04rem}
+  #libraryWhole .sp-btn svg {display:none}
+  #librarySubjects {gap:1px}
+  #libraryTests button {padding-inline:6px}
+}
+@media (pointer:coarse) {
+  #libraryTools kbd {display:none}
+  #desk:has(#library) #installLink {min-height:44px}
+}

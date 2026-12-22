@@ -1,5 +1,8 @@
 """An optional launch address, not a new authentication or content channel."""
 
+import re
+from ipaddress import ip_address
+
 from flask import Blueprint, current_app, g, jsonify, redirect, request, url_for
 from flask_login import current_user
 
@@ -13,18 +16,20 @@ practice_install_bp = Blueprint("practice_install", __name__, url_prefix=START)
 @practice_install_bp.app_template_global("practice_install_enabled")
 def _enabled():
     return current_app.config.get("PRACTICE_INSTALL_ENABLED") is True and bool(
-        practice_access.desk_user_ids()
+        practice_access.desk_user_ids() or practice_access.pwa_user_ids()
     )
 
 
 @practice_install_bp.app_template_global("practice_install_eligible")
 def eligible():
+    if getattr(request, "desktop_admitted", False):
+        return False
     return (
         _enabled()
         and current_user.is_authenticated
         and current_user.is_active
         and not hasattr(request, "current_api_user")
-        and study_desk.participant()
+        and (study_desk.participant() or study_desk.pwa_participant())
     )
 
 
@@ -57,6 +62,38 @@ def logout():
     return web_session.finish(redirect(target))
 
 
+def _standalone_host(host):
+    """Accept DNS names or literal IPs, never the shared sites on any port."""
+    host = host.lower()
+    if host in {"studytracker.xin", "www.studytracker.xin", "9fnnn.com", "www.9fnnn.com"}:
+        return False
+    if host.startswith("[") or host.rsplit(".", 1)[-1].isdigit():
+        try:
+            return ip_address(host.strip("[]")).version == (6 if host.startswith("[") else 4)
+        except ValueError:
+            return False
+    return len(host) <= 253 and all(
+        re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in host.split(".")
+    )
+
+
+def _manifest_scope(*, is_w5_member):
+    # Only the dedicated site's app factory may opt in. Match the HTTPS authority
+    # directly, without accepting URL paths, credentials or proxy overrides.
+    origin = current_app.config.get("PRACTICE_STANDALONE_ORIGIN")
+    if not isinstance(origin, str) or request.scheme != "https":
+        return START
+    if origin != f"https://{request.headers.get('Host', '')}":
+        return START
+    match = re.fullmatch(
+        r"https://([a-zA-Z0-9.-]+|\[[0-9a-fA-F:.]+\])(?::([1-9][0-9]{0,4}))?", origin
+    )
+    if not match or int(match[2] or 443) > 65535 or not _standalone_host(match[1]):
+        return START
+    # eligible() has already admitted this user. W5 wins on overlap.
+    return START if is_w5_member() else "/"
+
+
 @practice_install_bp.get("/manifest.webmanifest")
 def manifest():
     owner = request.headers.get("X-Practice-Owner")
@@ -70,7 +107,7 @@ def manifest():
     response = jsonify(
         id=START,
         start_url=START,
-        scope=START,
+        scope=_manifest_scope(is_w5_member=study_desk.participant),
         display="standalone",
         name="Sage Path 学习桌",
         short_name="Sage Path",

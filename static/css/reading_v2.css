@@ -1,0 +1,383 @@
+/* Loaded only by the 2C paper. paper.css supplies the common reader and review. */
+body.sp-focus[data-reading-v2] {
+  --ink:#152137; --muted:#5d6878; --green:#006e67; --line:#e0e4de;
+  --mint:#e2f4ef; --paper:#fffefa; --gold:#af610a; --serif:Georgia,"Times New Roman",serif;
+  --base:clamp(16px,1.17vw,19px); --chip:44px; --bar:72px; --foot:calc(82px + env(safe-area-inset-bottom));
+  --tools:50px; --edge:clamp(18px,2vw,36px); --practice-bottom-height:var(--foot);
+  color-scheme:light; font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased;
+}
+[data-reading-v2] button {touch-action:manipulation}
+[data-reading-v2] button:active:not(:disabled) {transform:scale(.98)}
+[data-reading-v2] :focus-visible {outline:2px solid #19867b; outline-offset:2px}
+[data-reading-v2] #spTop,[data-reading-v2] #spBottom {
+  gap:16px; padding-inline:var(--edge); background:var(--paper); font-size:16px;
+}
+#spTop #spBrand {gap:13px; padding-right:22px}
+#spTop #spBrand img {width:36px; height:34px}
+#spTop #spBrand button,#spTop #spTools button {
+  min-width:44px!important; min-height:44px; font-size:18px!important; color:var(--ink); border-radius:10px;
+}
+#spTop #spBrand button {margin-left:-10px}
+[data-reading-v2] #spTop h1 {font-size:19px; letter-spacing:0; font-weight:650}
+#spTop #spTimer {font-size:17px; padding:0; gap:7px; color:var(--ink)}
+#spTop #spTimer span {color:var(--muted); font-size:14px}
+#spTop #spTimer svg {width:18px; color:var(--green)}
+#spTop #spTimer:after {display:none}
+#spTop #spTools {gap:6px; padding:0}
+#spTools #spPause {background:var(--mint); color:var(--green)!important}
+#spTop #spTools #spSize {font:600 20px var(--serif)!important}
+[data-reading-v2] #spTop #submitBtn,[data-reading-v2] #spBottom #nextQuestion {
+  border-radius:10px; font-size:16px; min-height:44px; padding-inline:20px; white-space:nowrap;
+}
+#spMaterial {display:none}
+
+/* The intermediate row stays fixed when a passage, a long list or the keyboard scrolls. */
+#spReadingBar {
+  height:var(--tools); padding-inline:var(--edge); display:flex; align-items:center; gap:12px;
+  background:#fafaf5; border-bottom:1px solid var(--line); font-size:14px; color:var(--muted);
+}
+#spReadingBar #passageTabs {
+  flex:none; align-self:stretch; gap:6px; border:0; margin:0; align-items:stretch; overflow:visible;
+  height:auto!important; padding:0!important;
+}
+#spReadingBar .tab {
+  color:var(--muted); font:600 14px system-ui; padding:0 14px; border:0; min-width:44px;
+  position:relative; min-height:44px;
+}
+#spReadingBar .tab b {display:none}
+#spReadingBar .tab.active {color:var(--green)}
+#spReadingBar .tab.active:after {
+  content:""; position:absolute; inset:auto 8px 0; height:3px; border-radius:2px; background:var(--green);
+}
+#spScope {flex:1; white-space:nowrap}
+.sp-multi #spScope {padding-left:20px; border-left:1px solid var(--line)}
+#spReadingBar :is(#spHint,#readingStudyMode):not([hidden]) {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  text-decoration:none; font:600 14px system-ui; color:var(--green); border:none;
+  cursor:pointer; padding:0 10px; background:transparent; border-radius:8px; min-height:44px; min-width:44px;
+}
+#spReadingBar :is(#spHint,#readingStudyMode)[hidden] {display:none!important}
+#spReadingBar :is(#spHint,#readingStudyMode,.tab):hover {background:var(--mint)}
+#spReadingBar #spHint svg {border-bottom:3px solid #edc156; height:21px}
+[data-reading-v2].sp-focus main.page {display:flex!important; flex-direction:column; padding:0!important}
+[data-reading-v2].sp-focus main.page .layout {
+  flex:1; grid-template-rows:minmax(0,1fr); height:0!important; gap:0!important;
+  grid-template-columns:minmax(0,var(--reading-split,50%)) 1px minmax(0,1fr)!important;
+}
+[data-reading-v2] .layout #readingSplitter {
+  cursor:col-resize; background:#cbd6d2!important; touch-action:none; height:100%;
+}
+[data-reading-v2] #readingSplitter:after {inset:0 -12px}
+[data-reading-v2] .layout #readingSplitter span {
+  display:block; position:absolute; left:-7px; top:calc(50% - 25px); width:15px; height:50px;
+  border:1px solid #bfcfc9; border-radius:8px; background:var(--paper);
+}
+[data-reading-v2] #readingSplitter span:after {
+  content:""; position:absolute; inset:14px 4px; border-inline:1.5px solid #56887d;
+}
+[data-reading-v2] .layout #readingSplitter:is(:hover,:focus-visible,.is-dragging) span {
+  background:var(--mint); border-color:var(--green); box-shadow:0 0 0 3px #006e6724;
+}
+
+/* Keep a comfortable measure at either end of the split range. */
+[data-reading-v2].sp-focus .layout :is(#passagePanel,#questionPanel,#spReview) {
+  background:var(--paper)!important; overflow-wrap:anywhere; scrollbar-gutter:stable;
+  padding:clamp(24px,2.5vw,42px) clamp(24px,3vw,54px) 4em!important;
+  border:0!important; border-radius:0!important;
+}
+[data-reading-v2] .layout :is(#passagePanel,#questionPanel,#spReview):focus-visible {outline-offset:-4px}
+[data-reading-v2] #passagePanel .sp-kicker {
+  font:700 .76em/1.5 system-ui; letter-spacing:.115em; color:var(--green);
+}
+[data-reading-v2] #passagePanel .sp-kicker:after {width:42px; height:3px; margin:.8em 0 1.4em}
+[data-reading-v2] .layout #passagePanel .passage-title {
+  font:700 2.08em/1.15 var(--serif)!important; text-wrap:balance; margin:0 0 .8em!important;
+}
+[data-reading-v2] .layout #passagePanel .paragraph {
+  font:1.12em/1.67 var(--serif)!important; padding:0!important; margin-bottom:1.2em!important;
+}
+[data-reading-v2] .layout #passagePanel .paragraph:has(.paragraph-label) {padding-left:2.25em!important}
+[data-reading-v2] #passagePanel .paragraph-label {font:600 .8em/1 system-ui; top:.18em; background:#f0eee5}
+[data-reading-v2].result-mode .layout #passagePanel .sp-match {padding-left:2.25em!important}
+[data-reading-v2].result-mode .sp-match:before {left:0; top:2.2em}
+[data-reading-v2].result-mode .sp-match:not(:has(.paragraph-label)):before {top:.2em}
+[data-reading-v2] :is(#passagePanel,#questionPanel) ::selection {background:#bbe2ed; color:var(--ink)}
+[data-reading-v2] .ex-hl {background:#ffe38a; color:inherit}
+[data-reading-v2] .ex-hl-toolbar button {min-height:44px}
+[data-reading-v2] .sel-tx-popover {max-height:35dvh; overflow:auto}
+
+[data-reading-v2].sp-focus .layout #questionPanel {padding-inline:clamp(22px,2.35vw,42px)!important}
+[data-reading-v2] #questionPanel .group h3 {
+  font:700 1.38em/1.2 var(--serif); text-align:left; margin-bottom:.55em;
+}
+[data-reading-v2] .layout #questionPanel .desc {
+  font:400 1em/1.55 system-ui!important; color:#364455!important; margin:0 0 1.15em!important;
+  font-style:normal;
+}
+[data-reading-v2] #questionPanel .desc>strong {font-size:1.32em; color:var(--ink); letter-spacing:-.02em}
+[data-reading-v2] #questionPanel .desc>b {color:var(--green)}
+[data-reading-v2] #questionPanel .option-bank {
+  background:#f6f7f2; border-color:var(--line); padding:.8em 1em; font-size:.96em; line-height:1.45;
+}
+[data-reading-v2] #questionPanel .option-line strong {color:var(--green); display:inline-block; min-width:1.5em}
+[data-reading-v2] #questionPanel .option-line {padding:.22em 0}
+[data-reading-v2] #questionPanel :is(.matching-row,.question-row) {
+  min-width:0; border:1px solid var(--line)!important; border-radius:12px!important; margin-bottom:.8em!important;
+  padding:.9em 2.8em .9em 3.45em!important; gap:.65em; position:relative; align-items:center;
+}
+[data-reading-v2] #questionPanel .matching-row {grid-template-columns:minmax(0,1fr) 6.5em; padding-right:1em!important}
+[data-reading-v2] #questionPanel :is(.matching-row,.question-row) .question-text {font:550 1em/1.48 system-ui!important}
+[data-reading-v2] #questionPanel :is(.matching-row,.question-row) .question-no {
+  display:grid; place-items:center; position:absolute; left:.9em; top:.95em; margin:0;
+  font:650 .94em/1 system-ui; width:auto; min-width:2em; height:2em; border-radius:50%;
+  padding:0 .25em; background:#eeefe9; color:var(--ink); white-space:nowrap;
+}
+[data-reading-v2] #questionPanel :is(.matching-row,.question-row,.practice-form__field).rv-current {
+  border-color:#85bcb0!important; background:#eff9f5!important;
+}
+[data-reading-v2] #questionPanel :is(.matching-row,.question-row).rv-current .question-no {
+  background:var(--green); color:white;
+}
+[data-reading-v2] #questionPanel .rv-flagged :is(.question-no,.blank-number) {box-shadow:inset 0 -3px #d98d27}
+[data-reading-v2] #questionPanel button.sp-mark {
+  top:5px; right:2px; width:44px; height:44px; color:var(--muted); font-size:16px!important;
+}
+[data-reading-v2] #questionPanel .sp-mark[aria-pressed=true] svg,
+[data-reading-v2] #spBottom #toggleQuestionFlag[aria-pressed=true] svg {color:var(--gold); fill:#ffce81}
+[data-reading-v2] #questionPanel .choice-option {line-height:1.4; padding:9px 12px; gap:10px; border-color:#d8dedb}
+[data-reading-v2] #questionPanel .choice-option:has(input:checked) {background:var(--mint); border-color:#479b8b}
+[data-reading-v2] #questionPanel .choice-option input {margin:.18em 0 0; width:1em; height:1em; flex:none}
+[data-reading-v2] #questionPanel :is(input,select).answer-control {
+  min-width:0; min-height:44px!important; font:inherit!important; font-size:max(16px,1em)!important;
+  border-radius:8px!important; padding:.36em .6em!important; text-overflow:ellipsis;
+}
+/* Native WebKit menu painting otherwise collapses the 44px touch target. */
+[data-reading-v2] #questionPanel select.answer-control {
+  -webkit-appearance:none; appearance:none; height:max(44px,2.6em); padding-right:1.65em!important;
+  background:
+    linear-gradient(45deg,transparent 48%,var(--green) 50%) right 1em center / .32em .32em no-repeat,
+    linear-gradient(-45deg,transparent 48%,var(--green) 50%) right .69em center / .32em .32em no-repeat,
+    white!important;
+}
+[data-reading-v2] #questionPanel .matching-row .question-no {top:50%; transform:translateY(-50%)}
+[data-reading-v2] #questionPanel .matching-row__clear {margin:0; min-height:44px; color:var(--green); font-size:14px}
+[data-reading-v2] #questionPanel .matching-workspace__questions {container-type:inline-size}
+@container (min-width:490px) {
+  [data-reading-v2] #questionPanel .matching-row {grid-template-columns:minmax(0,1fr) 11em}
+  [data-reading-v2] #questionPanel .matching-row>div:last-child {display:flex; align-items:center; gap:.5em}
+  [data-reading-v2] #questionPanel .matching-row__clear {flex:none}
+}
+[data-reading-v2] #questionPanel .collect {font:1em/2.1 system-ui}
+[data-reading-v2] #questionPanel .rv-current:is(.inline-answer,.practice-form__shared-anchor) .answer-control {
+  border-color:var(--green)!important; box-shadow:0 0 0 1px var(--green);
+}
+[data-reading-v2] #questionPanel .inline-answer {max-width:100%; margin:.18em 0; vertical-align:middle}
+[data-reading-v2] #questionPanel .inline-answer .answer-control {width:9em!important; flex-shrink:1}
+[data-reading-v2] #questionPanel [data-kind=text-parts] {display:inline-flex; flex-wrap:wrap; gap:4px; min-width:0}
+[data-reading-v2] #questionPanel .practice-form {grid-template-columns:minmax(0,1fr); padding:1em}
+[data-reading-v2] #questionPanel .practice-form__prompt {white-space:normal}
+[data-reading-v2] #questionPanel .table-wrap {max-width:100%; overscroll-behavior-x:contain}
+[data-reading-v2] #questionPanel .practice-table {table-layout:auto; min-width:min(100%,500px); font-size:.94em}
+[data-reading-v2] #questionPanel .practice-table :is(td,th) {
+  min-width:6em; padding:.6em; font-size:inherit; overflow-wrap:anywhere;
+}
+[data-reading-v2] #questionPanel .practice-table .inline-answer {min-width:6em; flex-wrap:wrap; gap:3px}
+[data-reading-v2] #questionPanel .practice-table .answer-control {width:clamp(6em,10vw,9em)!important}
+[data-reading-v2] #questionPanel .practice-table :is(td,th):has(.inline-answer) {min-width:9em}
+
+/* Number strip and save status never float over an answer. */
+#spBottom #spProgress {font-size:15px; min-width:118px; line-height:1.35}
+#spBottom #spProgress #scoreSummary {padding:0; margin:0}
+#spProgress #spActions {
+  position:static; display:flex; align-items:center; color:var(--muted); font-size:12px; gap:3px;
+}
+#spProgress #spActions [hidden] {display:none!important}
+#spProgress #spActions .practice-shell__save:not([hidden]) {
+  display:inline!important; padding:0; min-height:0; font:inherit; background:none; border:0;
+}
+#spProgress #spActions :is([data-tone=saved],[data-tone=saving]) {color:var(--green)}
+#spProgress #spActions [data-tone=error] {color:#a52d23}
+#spProgress #spActions [data-practice-save-retry]:not([hidden]) {
+  font-weight:700; min-height:32px; border-color:#a52d23; color:#a52d23; padding:4px 8px; cursor:pointer;
+}
+#spBottom #spOverview {color:var(--green); gap:4px; font-size:14px; font-weight:600; min-height:44px; padding:0 8px}
+#spBottom #spOverview svg {width:21px; height:21px}
+.result-mode #spBottom #spOverview {display:none}
+#spBottom #spPosition {min-width:0; font-size:15px}
+#spBottom #spPosition:empty {display:none}
+[data-reading-v2] #spBottom #questionNav {gap:12px!important; padding:5px!important; scrollbar-width:thin}
+[data-reading-v2] #spBottom #questionNav .question-nav__chips {gap:7px!important}
+[data-reading-v2] #spBottom #questionNav .q-chip {
+  font:600 15px/1 system-ui!important; border-radius:10px!important; border-color:#d4dcd8!important;
+  width:auto!important; padding:0 6px!important; white-space:nowrap;
+}
+[data-reading-v2] #spBottom #questionNav .q-chip.is-filled:not(.is-wrong) {
+  background:#ddf2ec!important; color:#075b51!important; border-color:#c8e7de!important;
+}
+[data-reading-v2] #spBottom #questionNav .q-chip.is-current {
+  box-shadow:0 0 0 2px var(--green)!important; outline:none; border-color:var(--paper)!important;
+}
+[data-reading-v2] #spBottom #questionNav .q-chip:focus-visible {outline:2px solid #19867b; outline-offset:3px}
+[data-reading-v2] #spBottom #questionNav .q-chip.is-flagged:after,.rv-grid .is-flagged:after {
+  content:""; position:absolute; top:-1px; right:4px; width:8px; height:13px; border-radius:1px;
+  background:#c97718; clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);
+}
+[data-reading-v2] #spBottom #toggleQuestionFlag {min-height:44px; min-width:44px!important; font-size:18px!important}
+[data-reading-v2] #spBottom #previousQuestion {padding:0 14px; min-height:44px; white-space:nowrap}
+#spBottom :is(#previousQuestion,#nextQuestion) svg {height:18px; width:18px}
+#spBottom #nextQuestion:disabled {opacity:.58}
+#spReview nav button {font-size:.94em; padding:0 .75em .6em; border-width:3px; min-height:44px}
+#spReview .sp-answers {grid-template-columns:repeat(2,minmax(0,1fr))}
+#spReview .sp-word {flex-wrap:wrap}
+#spReview .sp-word button {flex:none}
+#spReview .sp-card h2 {gap:8px; flex-wrap:wrap}
+#spReview .sp-card h2 button {white-space:nowrap}
+
+/* All confirmation steps have a safe first action and fit short viewports. */
+[data-reading-v2] :is(.sp-dialog,.rv-dialog,#practiceExitDialog) {
+  border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:20px;
+  width:min(460px,calc(100vw - 28px)); max-width:none; padding:26px; max-height:90dvh;
+  box-shadow:0 20px 64px #0a282528; font:16px/1.5 system-ui; overflow:auto;
+}
+[data-reading-v2] dialog::backdrop {background:#17393761; backdrop-filter:blur(4px)}
+[data-reading-v2] dialog:is(.sp-dialog,.rv-dialog) h2 {font-size:22px; line-height:1.3; margin:0}
+[data-reading-v2] .sp-dialog button {margin-top:24px}
+[data-reading-v2] .rv-dialog p {font-size:15px; margin:10px 0 16px; color:var(--muted)}
+[data-reading-v2] .rv-dialog button {
+  min-height:44px; padding:0 16px; background:var(--paper); color:var(--green); cursor:pointer;
+  border:1px solid #becdc7; border-radius:10px; font:600 15px system-ui;
+}
+[data-reading-v2] .rv-dialog button:hover {background:var(--mint)}
+[data-reading-v2] .rv-dialog .rv-primary,[data-reading-v2] .sp-dialog button {
+  color:#fff; background:var(--green); border-color:var(--green);
+}
+[data-reading-v2] .rv-dialog .rv-primary:hover {background:#00554f}
+[data-reading-v2] :is(#spCheck,#spCard) {width:min(584px,calc(100vw - 28px))}
+.rv-dialog footer,.rv-key,.rv-key span {display:flex; align-items:center; gap:8px}
+.rv-dialog footer {justify-content:flex-end}
+.rv-key {gap:18px; color:var(--muted); font-size:13px; margin:16px 0 20px}
+.rv-key span:before {content:""; width:11px; height:11px; border-radius:4px; border:1px solid #bdc7c4}
+.rv-key span:nth-child(2):before {background:var(--mint); border-color:#75b6a6}
+.rv-key span:last-child:before {background:#c97718; border-color:#c97718}
+.rv-grid {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr)); gap:8px;
+  max-height:44dvh; overflow:auto; overscroll-behavior:contain; padding:4px;
+}
+.rv-grid h3 {grid-column:1/-1; font:650 14px system-ui; margin:4px 0}
+[data-reading-v2] .rv-grid button {position:relative; color:var(--ink); padding:0; font-size:14px}
+[data-reading-v2] .rv-grid .is-filled {background:var(--mint); color:var(--green); border-color:#c8e7de}
+[data-reading-v2] .rv-grid [aria-current] {box-shadow:0 0 0 2px var(--green)}
+[data-reading-v2] #practiceExitDialog :is(.practice-exit-dialog__body,.practice-exit-dialog__actions) {padding:0}
+[data-reading-v2] #practiceExitDialog .practice-exit-dialog__actions {margin-top:20px; border:0; background:none}
+
+@media (max-width:1180px), (max-height:760px) {
+  body.sp-focus[data-reading-v2] {--bar:62px; --foot:calc(72px + env(safe-area-inset-bottom)); --tools:46px}
+  [data-reading-v2] #spTop,[data-reading-v2] #spBottom {gap:8px; font-size:15px}
+  [data-reading-v2] #spTop h1 {font-size:17px}
+  #spTop #spBrand {gap:8px; padding-right:12px}
+  #spTop #spTools {gap:0}
+  #spBottom #spOverview span {display:none}
+  #spReadingBar {gap:6px}
+  #spReadingBar .tab {padding:0 8px}
+  .sp-multi #spScope {padding-left:10px}
+}
+@media (max-width:1000px) {
+  #spTop #spBrand img,#spTop #spBrand:after,#spTop #spTimer span {display:none}
+  #spTop #spBrand {padding:0}
+  .sp-multi #spScope {display:none}
+  #spReadingBar #passageTabs {margin-right:auto}
+  #spReadingBar #spHint {margin-left:auto}
+  [data-reading-v2] #spTop #submitBtn,[data-reading-v2] #spBottom #nextQuestion {padding-inline:14px}
+}
+@media (max-width:900px) {
+  body.sp-focus[data-reading-v2] {--edge:14px}
+  [data-reading-v2].sp-focus main.page .layout {display:block!important; flex:1}
+  [data-reading-v2].sp-focus main.page .layout #readingSplitter,
+  [data-reading-v2].sp-focus[data-reading-pane=questions] main.page .layout #passagePanel,
+  [data-reading-v2].sp-focus[data-reading-pane=article] main.page .layout :is(#questionPanel,#spReview) {display:none!important}
+  #spReadingBar .reading-workspace-toggle {
+    display:flex!important; flex:none; gap:2px; align-items:center; padding:0; margin:0!important; height:44px;
+  }
+  #spReadingBar .reading-workspace-toggle button {
+    font:600 14px system-ui; color:#465362; min-height:44px; padding:0 16px; border:0;
+    border-radius:9px; background:transparent; cursor:pointer;
+  }
+  #spReadingBar .reading-workspace-toggle button.is-active {color:var(--green); background:#dcefe8}
+  #spReadingBar #passageTabs {gap:0}
+  #spTop #spGrade {font-size:14px; white-space:nowrap}
+  #spTop #spGrade span {padding:0 5px}
+  #spBottom #spPosition {font-size:14px}
+  #spBottom #nextQuestion svg {display:inline}
+}
+@media (max-width:740px) {
+  body.sp-focus[data-reading-v2] {--bar:56px; --edge:10px; --foot:calc(108px + env(safe-area-inset-bottom))}
+  [data-reading-v2] #spTop {gap:5px}
+  #spTop #spTools #spExpand,#spTop #spTimer svg,#spTop h1 {display:none}
+  #spTop #spMaterial {display:block; flex:1; font-size:15px; font-weight:650; line-height:1.3}
+  #spTop:has(#paperConnection:not([hidden])) #spMaterial {display:none}
+  #spTop #spTimer {font-size:15px}
+  [data-reading-v2] #spTop #submitBtn {font-size:14px; min-width:56px!important; padding:0 10px}
+  #spReadingBar {gap:2px}
+  #spReadingBar :is(.tab,#spHint,#readingStudyMode) span {display:none}
+  #spReadingBar .tab b {display:inline; font-weight:inherit}
+  #spReadingBar .tab {padding:0 4px}
+  #spReadingBar .reading-workspace-toggle button {padding:0 12px}
+  #spScope {font-size:13px}
+  [data-reading-v2] #spBottom {
+    display:grid; grid-template-columns:minmax(0,1fr) auto auto auto auto; grid-template-rows:56px 48px;
+    padding:0 var(--edge) env(safe-area-inset-bottom); gap:0 4px;
+  }
+  [data-reading-v2] #spBottom #questionNav {grid-column:1/-1; grid-row:1; width:100%; scrollbar-width:none}
+  [data-reading-v2] #spBottom #previousQuestion,[data-reading-v2]:not(.result-mode) #spBottom #nextQuestion {
+    min-width:44px; width:44px; height:44px; padding:0;
+  }
+  #spBottom #previousQuestion span,#spBottom #nextQuestion span {display:none}
+  [data-reading-v2].result-mode #spBottom {grid-template-columns:minmax(0,1fr) auto auto}
+  #spBottom #spProgress {font-size:14px}
+  #spBottom #spProgress:has([data-tone=error]) #scoreSummary {display:none!important}
+  #spProgress #spActions:has([data-tone=error]) {white-space:normal; font-size:11px}
+  #spProgress #spActions [data-tone=error] {max-width:4em}
+  [data-reading-v2].sp-focus .layout :is(#passagePanel,#questionPanel,#spReview) {
+    scrollbar-gutter:auto; padding:22px 16px 4em!important;
+  }
+  [data-reading-v2].sp-focus .layout #questionPanel {padding-inline:14px!important}
+  [data-reading-v2] .layout #passagePanel .passage-title {font-size:1.84em!important}
+  [data-reading-v2] .layout #passagePanel .paragraph {font-size:1.06em!important}
+  @container (width < 490px) { [data-reading-v2] #questionPanel .matching-row {grid-template-columns:minmax(0,1fr) 5.4em} }
+  [data-reading-v2] #questionPanel .question-row:has(.choice-stack)>div:nth-child(2) {margin:0 -1.9em 0 -2.55em}
+  [data-reading-v2] #questionPanel .option-bank {padding:.65em .8em}
+  #spReview .sp-answers {gap:8px}
+  #spReview .sp-answers strong {font-size:1.1em}
+  #spReview nav button {font-size:15px}
+  [data-reading-v2] :is(.sp-dialog,.rv-dialog,#practiceExitDialog) {padding:18px; font-size:15px}
+  .rv-grid {gap:6px}
+}
+@media (max-width:390px) {
+  body.sp-focus[data-reading-v2] {--edge:5px}
+  #spTop #spMaterial {font-size:13px}
+  #spTop #spBrand button {margin-left:-4px}
+  #spTop #spGrade {font-size:12px; line-height:1.3; display:flex; gap:0}
+  #spReadingBar {gap:0}
+  #spReadingBar .reading-workspace-toggle button {padding:0 8px}
+  #spReadingBar #passageTabs {margin-right:0}
+  #spScope {font-size:12px; white-space:nowrap}
+  [data-reading-v2] #spBottom {column-gap:6px}
+  #spBottom #spProgress {min-width:0}
+  #spProgress #spActions {font-size:11px}
+  #spProgress #spActions [data-practice-save-retry]:not([hidden]) {padding:2px 4px}
+  .rv-dialog footer button {padding-inline:10px}
+  #spReview .sp-answers {grid-template-columns:1fr}
+}
+@media (max-width:360px) {
+  #spTop #spGrade {display:block}
+  [data-reading-v2] #spBottom {column-gap:4px}
+}
+@media (max-height:510px) {
+  body.sp-focus[data-reading-v2] {--bar:48px; --tools:44px}
+  [data-reading-v2] :is(.sp-dialog,.rv-dialog,#practiceExitDialog) {padding:12px 16px; max-height:96dvh}
+  [data-reading-v2] .rv-dialog p,.rv-key {margin:6px 0}
+  .rv-grid {max-height:35dvh}
+}
+@media (prefers-reduced-motion:reduce) {
+  [data-reading-v2] button:active:not(:disabled) {transform:none}
+}

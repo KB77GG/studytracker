@@ -7,6 +7,6 @@
 {%- if integrity_config -%}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/exam_guard.css') }}">
 <script type="application/json" id="exam-integrity-config">{{ integrity_config|tojson }}</script>
-<script src="{{ url_for('static', filename='js/exam_guard.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/exam_guard.js', v='pwa2g') }}" defer></script>
 {%- endif -%}
 {%- endif -%}

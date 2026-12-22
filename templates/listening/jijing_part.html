@@ -5,7 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ part.in_book }} {{ part.test_name }} {{ part.part_title }} - 听力机经</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/practice_shell.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/listening_intensive.css') }}">
+{% set destination = request.args.get('practice_return', '').partition('#') %}
+{%- set return_tab = destination[2].partition('?')[0] %}
+{%- set jijing_history = jijing_history_attempt and request.args.getlist('history_attempt') == [jijing_history_attempt|string]
+    and return_tab in ('review', 'review-all', 'review-listening', 'library-listening') %}
+{%- set jijing_live = jijing_draft_scope and 'history_attempt' not in request.args
+    and return_tab in ('', 'home', 'tasks', 'practiceAssignedTasks', 'library-listening')
+    and config.get('PRACTICE_APP_LISTENING_V2_ENABLED') is sameas true %}
+{%- set jijing_pairs = (jijing_history or jijing_live) and not jijing_shared_context
+    and 'history_summary' not in request.args and request.endpoint == 'listening_jijing_part'
+    and practice_source == 'listening_jijing' and part.id and part.id == practice_source_ref
+    and student_desk and paper_owner and not paper_mode and not exam_context and not practice_context
+    and config.get('PRACTICE_APP_UI_V2_ENABLED') is sameas true
+    and config.get('PRACTICE_APP_LIBRARY_V2_ENABLED') is sameas true
+    and config.get('PRACTICE_APP_REVIEW_V2_ENABLED') is sameas true
+    and request.args.getlist('practice_source') == ['practice_library']
+    and request.args.getlist('practice_return')|length == 1 and destination[0] == '/practice/app/'
+    and 'miniprogram' not in request.user_agent.string|lower and 'Authorization' not in request.headers
+    and practice_install_eligible is defined and practice_install_eligible() %}
+{%- if jijing_pairs %}<link rel="stylesheet" href="/static/css/review_pairs.css?v=pwa2e1">{% else %}<link rel="stylesheet" href="{{ url_for('static', filename='css/listening_intensive.css') }}">{% endif %}
 <style>
 :root {
   --brand: #2F8E87;
@@ -437,7 +455,7 @@ table.practice-table {
   cursor: pointer;
   transition: background .15s;
 }
-.transcript-row:hover { background: rgba(35,140,135,.06); }
+{% if jijing_pairs %}.transcript-row { display: block; cursor: default; }{% else %}.transcript-row:hover { background: rgba(35,140,135,.06); }{% endif %}
 .transcript-time {
   color: var(--muted);
   font-size: 12px;
@@ -492,7 +510,7 @@ table.practice-table {
 </style>
 {% include "practice/_account.html" %}
 </head>
-<body>
+<body{% if jijing_pairs %} data-jijing-pairs{% endif %}>
 <div class="shell">
   <header class="player-bar">
     <div class="player-inner">
@@ -521,16 +539,17 @@ table.practice-table {
   </header>
 
   <main class="page">
-    {% set nav_subject = 'listening' %}
+{% if not jijing_pairs %}    {% set nav_subject = 'listening' %}
     {% set nav_active = 'jijing' %}
     {% include "practice/_nav.html" %}
-    <div class="date-gate-banner" id="dateGateBanner" role="status"></div>
+{% endif %}    <div class="date-gate-banner" id="dateGateBanner" role="status"></div>
     <div class="date-gate-banner" id="taskCheckBanner" role="alert"></div>
     <nav class="tabs" aria-label="练习视图">
       <button class="tab active" data-tab="practice">题目练习</button>
-      <button class="tab" data-tab="dictation">精听</button>
+{% if jijing_pairs %}      <button class="tab" data-tab="analysis" hidden>解析与同义替换</button>
+{% else %}      <button class="tab" data-tab="dictation">精听</button>
       <button class="tab" data-tab="analysis">解析</button>
-      <button class="tab" data-tab="transcript">原文</button>
+{% endif %}      <button class="tab" data-tab="transcript">原文</button>
     </nav>
 
     <section class="panel active" id="practicePanel">
@@ -548,11 +567,11 @@ table.practice-table {
       </div>
     </section>
 
-    <section class="panel" id="dictationPanel">
+{% if not jijing_pairs %}    <section class="panel" id="dictationPanel">
       <div class="card" id="dictationRoot"></div>
     </section>
 
-    <section class="panel" id="analysisPanel">
+{% endif %}    <section class="panel" id="analysisPanel">
       <div class="card" id="analysisRoot"></div>
     </section>
 
@@ -586,19 +605,22 @@ table.practice-table {
 
 <script src="{{ url_for('static', filename='js/practice_table.js') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_scoring.js') }}"></script>
-<script src="{{ url_for('static', filename='js/listening_clip_player.js') }}"></script>
+{% if jijing_pairs %}<script src="/static/js/review_pair_data.js?v=pwa2e1"></script>
+<script src="/static/js/review_pairs.js?v=pwa2e1"></script>
+<script src="/static/js/review_jijing.js?v=pwa2e1"></script>
+{% else %}<script src="{{ url_for('static', filename='js/listening_clip_player.js') }}"></script>
 <script src="{{ url_for('static', filename='js/listening_intensive.js') }}"></script>
-{% include "practice/_navigation_defaults.html" %}
+{% endif %}{% include "practice/_navigation_defaults.html" %}
 <script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
 <script>
 const pageParams = new URLSearchParams(window.location.search);
 const listeningTaskId = pageParams.get('task_id') || '';
 const listeningTaskToken = pageParams.get('token') || '';
 const part = {{ part|tojson }};
-const intensiveData = {{ intensive|default({'status': 'page_content'}, true)|tojson }};
+{% if not jijing_pairs %}const intensiveData = {{ intensive|default({'status': 'page_content'}, true)|tojson }};
 const intensiveScope = {{ intensive_scope|default('anon', true)|tojson }};
 let intensiveController = null;
-const staticBase = "{{ url_for('static', filename='listening_jijing/') }}";
+{% endif %}const staticBase = "{{ url_for('static', filename='listening_jijing/') }}";
 const audio = document.getElementById('audio');
 const isSprintAsset = value => /^\/practice\/sprint\/assets\/[a-f0-9]{64}\.(mp3|png|jpg|jpeg|webp|gif)(\?play=[\w.-]+)?$/.test(value || '');
 audio.src = isSprintAsset(part.audio.local_path) ? part.audio.local_path : staticBase + part.audio.local_path;
@@ -706,7 +728,7 @@ function richText(value) {
   return PracticeTable.richText(value);
 }
 
-// Jijing practice JSON stores every start_time/end_time as integer milliseconds.
+{% if not jijing_pairs %}// Jijing practice JSON stores every start_time/end_time as integer milliseconds.
 function msToSeconds(value) {
   return ListeningIntensive.secondsFromMs(value || 0);
 }
@@ -728,7 +750,7 @@ function seekTo(ms) {
   if (started && typeof started.catch === 'function') started.catch(() => {});
 }
 
-function normalizeText(value) {
+{% endif %}function normalizeText(value) {
   return String(value || '')
     .trim()
     .toLowerCase()
@@ -878,13 +900,13 @@ function renderCombinedMulti(group) {
 
 function renderQuestionItem(item, group) {
   const title = item.title ? escapeHtml(item.title) : '____';
-  const time = item.start_time ? `<button class="seek-btn" type="button" onclick="seekTo(${Number(item.start_time)})">定位音频</button>` : '';
-  return `
+{% if not jijing_pairs %}  const time = item.start_time ? `<button class="seek-btn" type="button" onclick="seekTo(${Number(item.start_time)})">定位音频</button>` : '';
+{% endif %}  return `
     <div class="question">
       <div class="q-head">
         <div class="q-title"><span class="q-number">${escapeHtml(item.number)}.</span> ${title}</div>
-        ${time}
-      </div>
+{% if not jijing_pairs %}        ${time}
+{% endif %}      </div>
       ${controlForItem(item, group)}
       <div class="answer-note">答案：${escapeHtml(item.answer || '')}</div>
     </div>
@@ -1103,7 +1125,8 @@ function clearUnitFeedback(unit) {
 // "重新练习": a clean page for the next round, kept under its key, so a reload resumes it.
 function startJijingRedo() {
   if (taskReadOnly || !taskConfirmed || jijingSubmitting || !jijingDraftKey) return;
-  reviewedAnswers = null;
+  reviewedAnswers = null;{% if jijing_pairs %}
+  window.SageJijingReview?.clear(showTab);{% endif %}
   jijingEdited = true;
   document.querySelectorAll('.answer-unit').forEach(unit => {
     setUnitValue(unit, '');
@@ -1120,6 +1143,8 @@ function startJijingRedo() {
 
 // A finished assignment, changed account or changed edition has no safe next draft.
 function closeJijingPage(message) {
+{%- if jijing_pairs %}
+  window.SageJijingReview?.clear(showTab);{% endif %}
   taskReadOnly = true;
   taskConfirmed = false;
   setTaskAnswering(false);
@@ -1145,6 +1170,8 @@ function invalidJijingContext(response, data) {
 }
 
 function showStoredJijingGrade(submission) {
+{%- if jijing_pairs %}
+  window.SageJijingReview?.clear(showTab);{% endif %}
   const query = new URLSearchParams({
     history_summary: submission.task_id,
     history_number: submission.attempt_count || 1
@@ -1174,7 +1201,8 @@ async function syncJijingSubmission(results, correct, total, baseHtml) {
     payload.token = listeningTaskToken;
   }
   // One request at a time: a second click waits for this reply.
-  jijingSubmitting = true;
+  jijingSubmitting = true;{% if jijing_pairs %}
+  window.SageJijingReview?.clear(showTab);{% endif %}
   submitBtn.disabled = true;
   try {
     const response = await fetch(`/api/listening/jijing/${encodeURIComponent(part.id)}/submit`, {
@@ -1197,8 +1225,8 @@ async function syncJijingSubmission(results, correct, total, baseHtml) {
     if (!response.ok || !data.ok) {
       throw new Error(data.error || 'sync_failed');
     }
-    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
-    if (data.review_unavailable && data.submission) {
+{% if not jijing_pairs %}    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
+{% endif %}    if (data.review_unavailable && data.submission) {
       closeJijingPage('提交记录已存在，原题版本无法核实，请重新打开练习。');
       showStoredJijingGrade(data.submission);
       return;
@@ -1214,7 +1242,8 @@ async function syncJijingSubmission(results, correct, total, baseHtml) {
         ? '已提交，查看复盘' : '提交并判分';
       practiceStartedAt = Date.now();  // the next round's time starts now
       resultBox.innerHTML = `${grade.correct}/${grade.total} · 正确率 ${Math.round((grade.accuracy || 0))}%<br>已同步后台记录`;
-      showJijingRedo(true);
+      showJijingRedo(true);{% if jijing_pairs %}
+      if (JSON.stringify(answerSnapshot()) === reviewedAnswers) window.SageJijingReview?.show(data, part.id, jijingHistoryAttempt, showTab);{% endif %}
     } else {
       submitBtn.textContent = '提交并判分';
       resultBox.innerHTML = `${grade.correct}/${grade.total} · 正确率 ${Math.round((grade.accuracy || 0))}%<br><span class="muted">仅完成本地判分，未记录学生成绩。</span>`;
@@ -1265,10 +1294,11 @@ async function loadJijingHistoryAttempt() {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok || !data.submission) throw new Error(data.error || 'history_unavailable');
-    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
-    if (data.review_unavailable) return showStoredJijingGrade(data.submission);
+{% if not jijing_pairs %}    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
+{% endif %}    if (data.review_unavailable) return showStoredJijingGrade(data.submission);
     const number = Number(data.submission.attempt_count || 1);
-    showJijingRecord(data.submission, `第 ${number} 次提交 · 历史记录（只读）`, '历史记录，只读');
+    showJijingRecord(data.submission, `第 ${number} 次提交 · 历史记录（只读）`, '历史记录，只读');{% if jijing_pairs %}
+    window.SageJijingReview?.show(data, part.id, jijingHistoryAttempt, showTab);{% endif %}
   } catch (_error) {
     document.getElementById('resultBox').textContent = '暂时无法读取这次记录，请稍后重试。';
   }
@@ -1313,8 +1343,8 @@ async function loadExistingJijingSubmission() {
       setTaskAnswering(true);
     }
     if (data && data.task) applyTaskDateGate(data.task);
-    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
-    const submission = data?.submission;
+{% if not jijing_pairs %}    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
+{% endif %}    const submission = data?.submission;
     // Only a confirmed, writable page resumes its own draft. The key names the current round,
     // so a draft is newer than the last submission: a redo in progress comes back on refresh,
     // and that submission stays a record to look at, shown only while no new round is started.
@@ -1324,7 +1354,8 @@ async function loadExistingJijingSubmission() {
     }
     if (!response.ok || !data.ok || !submission?.answers) return;
     if (data.review_unavailable) return showStoredJijingGrade(submission);
-    showJijingRecord(submission, '已加载后台记录', '已提交，查看复盘');
+    showJijingRecord(submission, '已加载后台记录', '已提交，查看复盘');{% if jijing_pairs %}
+    window.SageJijingReview?.show(data, part.id, jijingHistoryAttempt, showTab);{% endif %}
     showJijingRedo(true);
     practiceShellController?.markSaved();
   } catch (_error) {
@@ -1343,6 +1374,8 @@ function renderPractice() {
       if (!taskConfirmed || taskReadOnly) return;
       jijingEdited = true;
       if (reviewedAnswers !== null) {
+{%- if jijing_pairs %}
+        window.SageJijingReview?.setCurrent(JSON.stringify(answerSnapshot()) === reviewedAnswers);{% endif %}
         document.getElementById('submitBtn').textContent =
           JSON.stringify(answerSnapshot()) === reviewedAnswers ? '已提交，查看复盘' : '提交并判分';
       }
@@ -1367,9 +1400,10 @@ function renderPractice() {
 
 function renderTranscript() {
   document.getElementById('transcriptRoot').innerHTML = (part.content || []).map(row => `
-    <div class="transcript-row" onclick="seekTo(${Number(row.start_time || 0)})" role="button" tabindex="0">
+    <div class="transcript-row"{% if jijing_pairs %}>
+{% else %} onclick="seekTo(${Number(row.start_time || 0)})" role="button" tabindex="0">
       <button class="small-btn transcript-time" type="button" onclick="event.stopPropagation(); seekTo(${Number(row.start_time || 0)})">${formatTime(row.start_time)}</button>
-      <div class="transcript-text">
+{% endif %}      <div class="transcript-text">
         <div>${escapeHtml(row.en_text || '')}</div>
         ${row.cn_text ? `<div class="transcript-cn">${escapeHtml(row.cn_text)}</div>` : ''}
       </div>
@@ -1377,7 +1411,7 @@ function renderTranscript() {
   `).join('');
 }
 
-function renderDictation() {
+{% if not jijing_pairs %}function renderDictation() {
   let storage = null;
   try { storage = window.localStorage; } catch (_error) { storage = null; }
   const root = document.getElementById('dictationRoot');
@@ -1411,32 +1445,34 @@ function renderAnalysis() {
   `).join('');
 }
 
-function showTab(name) {
+{% endif %}function showTab(name) {
   const tab = document.querySelector(`.tab[data-tab="${name}"]`);
   if (!tab) return;
-  const leaving = document.querySelector('.tab.active[data-tab]');
+{% if not jijing_pairs %}  const leaving = document.querySelector('.tab.active[data-tab]');
   if (leaving && leaving.dataset.tab === 'dictation' && name !== 'dictation') {
     intensiveController?.deactivate();
   }
-  document.querySelectorAll('.tab[data-tab]').forEach(item => item.classList.remove('active'));
+{% endif %}  document.querySelectorAll('.tab[data-tab]').forEach(item => item.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(panel => panel.classList.remove('active'));
   tab.classList.add('active');
   document.getElementById(`${name}Panel`).classList.add('active');
-  if (name === 'dictation') intensiveController?.activate();
-}
+{% if not jijing_pairs %}  if (name === 'dictation') intensiveController?.activate();
+{% endif %}}
 
 document.querySelectorAll('.tab[data-tab]').forEach(tab => {
   tab.addEventListener('click', () => showTab(tab.dataset.tab));
 });
-window.addEventListener('pagehide', () => intensiveController?.deactivate());
+{% if not jijing_pairs %}window.addEventListener('pagehide', () => intensiveController?.deactivate());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') intensiveController?.flush();
 });
 
-document.getElementById('redoBtn')?.addEventListener('click', startJijingRedo);
+{% endif %}document.getElementById('redoBtn')?.addEventListener('click', startJijingRedo);
 document.getElementById('submitBtn').addEventListener('click', () => {
   if (taskReadOnly || !taskConfirmed || jijingSubmitting) return;
   if (reviewedAnswers === JSON.stringify(answerSnapshot())) {
+{%- if jijing_pairs %}
+    if (window.SageJijingReview?.open(showTab)) return;{% endif %}
     document.getElementById('resultBox').scrollIntoView?.({ block: 'center' });
     return;
   }
@@ -1467,10 +1503,10 @@ practiceShellController = PracticeShell.init({
 });
 renderPractice();
 renderTranscript();
-renderDictation();
+{% if not jijing_pairs %}renderDictation();
 renderAnalysis();
-loadExistingJijingSubmission();
-if (pageParams.get('view') === 'intensive') showTab('dictation');
+{% endif %}loadExistingJijingSubmission();
+{% if not jijing_pairs %}if (pageParams.get('view') === 'intensive') showTab('dictation');{% endif %}
 </script>
 <script>
 window.__PRACTICE_SOURCE__ = {{ practice_source|default('listening_jijing')|tojson }};

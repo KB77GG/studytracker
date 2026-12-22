@@ -143,6 +143,88 @@ test('off and unknown modes have no DOM, network, listeners or timer side effect
   }
 });
 
+function exitDialogHarness(section, mode, started = true, display = 'app') {
+  const h = harness(section, mode);
+  if (display === 'app') h.win.navigator = { standalone: true };
+  if (display === 'window') h.win.matchMedia = query => ({matches: query === '(display-mode: standalone)'});
+  if (display === 'unavailable') h.win.matchMedia = () => { throw new Error('unavailable'); };
+  const body = h.doc.createElement('div');
+  const existing = body.appendChild(h.doc.createElement('p'));
+  existing.textContent = '模考会保留当前答案。已经开始的计时不会暂停。';
+  h.doc.querySelector = selector => selector === '#practiceExitDialog .practice-exit-dialog__body' ? body : null;
+  h.win.EXAM_CONTEXT = { section, started_at: started ? 'start' : null, deadline_at: started ? 'end' : null };
+  h.instance = guard.install(h.win, h.config);
+  h.notes = () => body.children.filter(child => child.id === 'exam-exit-leave-note' && !child.hidden);
+  h.exitBody = body;
+  return h;
+}
+
+test('timed reading exit shows one truthful notice, including record-only and exempt modes', async () => {
+  const h = exitDialogHarness('reading', 'monitor');
+  assert.equal(h.notes().length, 0);
+  await flush();
+  for (const patch of [{ mode: 'monitor' }, { mode: 'enforce' }, { exempt: true }]) {
+    h.setState(patch);
+    await h.instance.poll();
+    assert.equal(h.notes().length, 1);
+    assert.match(h.notes()[0].textContent, /尚未交卷。返回模考流程页满 10 秒再进入，也会记一次离开。/);
+    assert.doesNotMatch(h.notes()[0].textContent, /锁定|作弊/);
+    assert.equal(h.exitBody.children[0].textContent, '模考会保留当前答案。已经开始的计时不会暂停。');
+  }
+  h.win.emit('offline');
+  assert.equal(h.notes().length, 0);
+  await h.instance.poll();
+  assert.equal(h.notes().length, 1);
+  h.setState({ mode: 'off' });
+  await h.instance.poll();
+  assert.equal(h.exitBody.children.length, 1);
+});
+
+test('listening exit notice follows the simulation start and disappears on section change', async () => {
+  const h = exitDialogHarness('listening', 'enforce', false);
+  await flush();
+  assert.equal(h.notes().length, 0);
+  Object.assign(h.win.EXAM_CONTEXT, { started_at: 'start', deadline_at: 'end' });
+  h.win.emit('simulation:started');
+  assert.equal(h.notes().length, 1);
+  h.setState({ device_conflict: true });
+  await h.instance.poll();
+  assert.equal(h.notes().length, 0);
+  h.setState({ current_section: 'reading', device_conflict: false });
+  await h.instance.poll();
+  assert.equal(h.notes().length, 0);
+  h.instance.stop();
+});
+
+test('extra exit copy belongs to installed windows only and never gates monitoring', async () => {
+  for (const section of ['reading', 'listening']) {
+    for (const display of ['window', 'web', 'unavailable']) {
+      const h = exitDialogHarness(section, 'monitor', true, display);
+      await flush();
+      assert.equal(h.notes().length, display === 'window' ? 1 : 0);
+      assert.equal(h.exitBody.children[0].textContent, '模考会保留当前答案。已经开始的计时不会暂停。');
+      assert.equal(h.root().hidden, false);
+      h.instance.stop();
+    }
+  }
+});
+
+test('off, non-paper and missing exit dialogs retain their original flow', async () => {
+  for (const [section, mode] of [['reading', 'off'], ['process', 'monitor'], ['writing', 'enforce']]) {
+    const h = exitDialogHarness(section, mode);
+    await flush();
+    assert.equal(h.exitBody.children.length, 1);
+    h.instance?.stop();
+  }
+  const h = harness('reading', 'monitor');
+  h.win.EXAM_CONTEXT = { section: 'reading', started_at: 'start', deadline_at: 'end' };
+  h.doc.querySelector = () => null;
+  const active = guard.install(h.win, h.config);
+  await flush();
+  assert.equal(h.root().hidden, false);
+  active.stop();
+});
+
 test('listening never covers the paper even for stored lock or device conflict', () => {
   const view = guard.viewState({ mode: 'enforce', is_locked: true, device_conflict: true, leave_count: 3 }, 'listening');
   assert.equal(view.locked, false);

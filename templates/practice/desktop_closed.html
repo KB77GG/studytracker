@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学生学习桌 · Sage Path</title>
+  <style>
+    body { margin:0; display:grid; place-items:center; min-height:100vh; color:#183a37; background:#f5f8f7; font:16px/1.6 system-ui,sans-serif }
+    main { text-align:center; padding:32px }
+    img { width:48px }
+    h1 { font-size:26px; margin:16px 0 0 }
+    p { color:#536765; margin:6px 0 28px }
+    a { display:inline-block; padding:11px 28px; border-radius:10px; background:#006e67; color:white; text-decoration:none }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/static/brand/sagepath-mark.png" alt="Sage Path">
+    <h1>{{ '尚未开通桌面学习桌' if reason == 'desktop_not_enabled' else '请使用有效的学生账号' }}</h1>
+    <p>退出后可使用已开通的学生账号重新登录。</p>
+    <a href="/practice/desktop/logout">退出账号</a>
+  </main>
+</body>
+</html>

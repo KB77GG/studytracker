@@ -393,9 +393,42 @@ def _invalid_request(exc):
     return jsonify({"error": "invalid_request", "message": str(exc)}), 400
 
 
+def _catalog_desk_return():
+    """Allow only a named app tab. No searches or user context in the request."""
+    if set(request.args) != {"practice_source", "practice_return"}:
+        return None
+    from api import practice_install
+
+    targets = request.args.getlist("practice_return")
+    agent = request.user_agent.string.lower()
+    if (
+        request.args.getlist("practice_source") == ["practice_library"]
+        and len(targets) == 1
+        and targets[0] in {
+            "/practice/app/#mock",
+            "/practice/app/#library-reading",
+            "/practice/app/#library-listening",
+        }
+        and current_app.config.get("PRACTICE_APP_UI_V2_ENABLED") is True
+        and current_app.config.get("PRACTICE_APP_LIBRARY_V2_ENABLED") is True
+        and "miniprogram" not in agent
+        and "micromessenger" not in agent
+        and "Authorization" not in request.headers
+        and practice_install.eligible()
+    ):
+        return targets[0]
+    return None
+
+
 @toefl_mock_bp.get("/toefl/mock")
 def mock_catalog():
-    return render_template("toefl/mock_index.html", exams=public_catalog())
+    desk_return = _catalog_desk_return()
+    page = render_template("toefl/mock_index.html", exams=public_catalog(), desk_return=desk_return)
+    if desk_return:
+        from services.web_privacy import no_store
+
+        return no_store(page)
+    return page
 
 
 @toefl_mock_bp.get("/toefl/mock/<test_id>")

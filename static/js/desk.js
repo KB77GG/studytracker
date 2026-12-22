@@ -5,6 +5,7 @@
   const today = document.body.dataset.today;
   const owner = PracticeAccount.owner;
   const appWindow = document.body.hasAttribute('data-app-window');
+  const desktop = location.pathname === '/practice/desktop/' && document.body.dataset.desktopHome === location.pathname;
   const params = new URLSearchParams(location.search);
   const html = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const icon = name => `<svg class="sp-icon" aria-hidden="true"><use href="/static/vendor/lucide/desk.svg#${name}"/></svg>`;
@@ -12,19 +13,27 @@
   const part = (kind,n) => n ? (kind === 'reading' ? 'Passage ' : 'Section ') + n : '整套';
   const symbol = k => k === 'reading' ? 'BookOpen' : k === 'listening' ? 'Headphones' : 'Layers';
   const paper = (k,id,n) => `/${k}/test/${encodeURIComponent(id)}` + (n ? (k === 'reading' ? '?passage=' : '?section=') + n : '');
-  const track = url => {
+  const track = (url, returnPath) => {
     if (!url) return '#';
     const u = new URL(url,location.href);
     if (u.origin !== location.origin) return '#';
-    u.searchParams.set('practice_return',location.pathname + location.search + location.hash);
+    u.searchParams.set('practice_return',returnPath || library?.returnPath(location.hash) || location.pathname + location.search + location.hash);
     u.searchParams.set('practice_source',subject ? subject+'_tests' : 'practice_library');
     return html(u.pathname + u.search + u.hash);
   };
-  // Only the installed app entry bounds its first load; every other page keeps waiting as before.
-  const firstLoadLimit = appWindow && location.pathname === '/practice/app/' && !subject ? 15000 : 0;
+  // Bound the initial snapshot for both app windows.
+  const firstLoadLimit = appWindow && (desktop || location.pathname === '/practice/app/') && !subject ? 15000 : 0;
+  const appView = firstLoadLimit && document.body.hasAttribute('data-desk-v2') && window.PracticeDeskV2;
+  const library = appView && document.body.hasAttribute('data-library-v2') ? window.PracticeLibraryV2 : null;
+  const reviewHub = appView && document.body.hasAttribute('data-review-v2') ? window.PracticeReviewV2 : null;
+  const wordsHub = library && document.body.hasAttribute('data-words-v2') && window.PracticeTaskLists && window.PracticeWordsV2;
+  let closeWords;
   let attempt = 0;
   const get = async (url, signal) => {
-    const response = await fetch(url, signal ? {cache:'no-store', signal} : {cache:'no-store'});
+    const options = signal ? {cache:'no-store', signal} : {cache:'no-store'};
+    if (appWindow && (desktop || location.pathname === '/practice/app/')) options.headers = {'X-Practice-Owner':owner};
+    const response = await fetch(url, options);
+    if (desktop && [401, 403].includes(response.status)) PracticeAccount.leaveDesk();
     if (!response.ok) throw Error('load');
     return response.json();
   };
@@ -41,8 +50,18 @@
     if (!active.id || active.done) return null;
     const prefix = key+':'+active.id;
     const progress = read(prefix+':progress');
-    if (!progress.total) return null;
-    const count = Object.values(read(prefix+':answers')).filter(x=>String(x??'').trim()).length;
+    if (!progress.total || (appView && (!owner || !Number.isSafeInteger(progress.total) || progress.total < 1))) return null;
+    const rows = read(prefix+':answers');
+    // Shared listening choices store several printed questions under one key.
+    const shared = library && document.body.hasAttribute('data-listening-count-v2') &&
+      kind === 'listening' && /^(ielts|jfdr)\d+_test\d+$/.test(material);
+    const count = shared ? Object.entries(rows).reduce((sum, [ids, value]) => {
+      const slots = ids.split(',').length;
+      const answer = String(value ?? '').trim();
+      const choices = slots === 1 ? Number(Boolean(answer)) : answer.split(',').filter(item => item.trim()).length;
+      return sum + Math.min(slots, choices);
+    }, 0) : Object.values(rows).filter(x=>String(x??'').trim()).length;
+    if (appView && count > progress.total) return null;
     return {...progress,count,kind,material,scope,redo:active.redo};
   }
   function heading(x) {
@@ -104,17 +123,23 @@
         const [, ,kind,id,task,unit,extra]=key.split(':');
         const n=Number(unit);
         if (task !== 'free' || extra || !labels[kind]) continue;
+        if (appView && (!Object.hasOwn(labels,kind) || !id || !Number.isSafeInteger(n) || n < 0)) continue;
         const d=draft(kind,id,null,n);
         if (d && (d.redo || !result(kind,id,n))) list.push({...d,url:paper(kind,id,n),draft:d});
       }
     } catch { /* Storage unavailable. The server list still works. */ }
     return list;
   }
-  function home() {
-    const available=tasks.filter(t=>t.can_start && t.status!=='done' && t.url);
+  function selection() {
+    const available=tasks.filter(t=>t.can_start && t.status!=='done' && (desktop || t.url));
     const current=available.filter(t=>t.draft).sort((a,b)=>b.draft.updated-a.draft.updated)[0];
-    const running=mocks.find(r=>r.status==='in_progress' && r.continue_url);
-    const next=running?{title:running.exam_name,url:running.continue_url}:current || available[0] || freeDrafts().sort((a,b)=>b.updated-a.updated)[0];
+    const running=mocks.find(r=>r.status==='in_progress' && (desktop || r.continue_url));
+    const free=appView || (!running && !available.length) ? freeDrafts().sort((a,b)=>b.updated-a.updated) : [];
+    const next=running?{title:running.exam_name,url:running.continue_url}:current || available[0] || free[0];
+    return {available,current,next,running,free};
+  }
+  function home() {
+    const {available,current,next}=selection();
     const shown=[...new Set([current,...available,...tasks.filter(t=>t.date===today)].filter(Boolean))].slice(0,3);
     const wrong = Object.keys(labels).map(k => {
       const count = recent.filter(a=>a.kind===k).reduce((n,x)=>n+x.wrong,0);
@@ -138,11 +163,24 @@
     root.innerHTML=`<section class="sp-panel"><h2>${title}<a href="${appWindow ? '/practice/app/' : '/practice'}">返回首页</a></h2>${body}</section>`;
   }
   function route() {
+    closeWords?.();
+    closeWords = null;
     const name = subject?'library':location.hash.slice(1).split('-')[0] || 'home';
     document.querySelectorAll('[data-route]').forEach(a=>a.classList.toggle('on',a.dataset.route===name || (a.dataset.route==='home' && ['tasks','practiceAssignedTasks'].includes(name))));
     if (subject) return catalog();
+    const selected = appView && selection();
+    const view = appView && appView({tasks,recent,history,today,selection:selected,track,html,icon,symbol,heading,part,readOnly:desktop});
+    if (desktop) {
+      root.innerHTML = view.home();
+      return;
+    }
+    if (library?.route({root,get,selection:selected,recent,tasks,track,html,icon,part,paper})) return;
     if (name==='settings') return panel('设置',`<a href="/student/today">今日计划</a><a href="/practice?layout=classic">原练习中心</a><a href="${appWindow ? '/practice/app/logout' : '/logout'}">退出账号</a>`);
     if (name==='words') {
+      if (wordsHub) {
+        closeWords = wordsHub({root, tasks, owner, get, track, html, icon});
+        return;
+      }
       const page=Math.max(1,parseInt(location.hash.split('-')[1],10)||1);
       panel('词汇','<p>正在加载生词…</p>');
       const target=root.firstElementChild;
@@ -157,16 +195,21 @@
       return;
     }
     if (name==='mock') return panel('模考',mocks.map(m=>`<a href="${track(m.continue_url||m.detail_url)}">${html(m.exam_name)} · ${m.continue_url?'继续模考':'查看复盘'}</a>`).join('')||
-      '<p>暂无雅思模考场次</p><a href="/toefl/mock">托福模考</a>');
+      `<p>暂无雅思模考场次</p><a href="${library?.catalogLink?.(track, 'mock') || '/toefl/mock'}">托福模考</a>`);
     if (name==='tasks') return panel('全部任务',tasks.map(t=>`<small>${html(t.date)}　${html(t.source_label)}　${html(t.note)}</small>${renderTask(t)}`).join('')+'<a href="/student/today">查看今日计划</a>');
     if (name==='review') {
-      const kind=location.hash.split('-')[1];
+      if (reviewHub) return reviewHub({root,records,history,track,html,icon,symbol,part,library});
+      // A suspended pilot or failed module may leave a bookmarked 2E filter.
+      // Show the complete legacy list rather than treating the query as a subject.
+      const kind=appWindow && /^#review-(?:all|reading|listening)\?/.test(location.hash)
+        ? null : location.hash.split('-')[1];
       const list=records.filter(a=>!kind || (a.kind===kind && a.wrong));
       const items=list.map(a=>`<a href="${track(a.url+(kind?'&filter=wrong':''))}">${html(heading(a))} ${part(a.kind,a.scope)} · 第 ${a.number} 次 <span>${a.date}　答对 ${a.correct} / ${a.total}　错题 ${a.wrong}</span></a>`);
       if (!kind) for (const record of history) if (!record.url.includes('history_attempt')) items.push(`<a href="${track(record.url)}">${html(record.title)} · ${html(record.date)}</a>`);
       return panel('练习复盘',(kind?'<a href="#review">全部记录</a>':'')+(items.join('')||'<p>暂无对应记录</p>'));
     }
-    home();
+    if (view) root.innerHTML=view.home();
+    else home();
   }
   function result(k,id,n) {return recent.find(a=>a.kind===k && a.material===id && +a.scope===+n);}
   function normalize(value) {

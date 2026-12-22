@@ -2,67 +2,63 @@
 
 目标：同一个学生开通 Electron 之后，普通浏览器打开的网页和已发布小程序的行为**完全不变**。没开通的学生，在任何配置、带任何伪造请求头的情况下都不受影响。
 
-本轮只写设计和回归测试，**不改业务代码**。测试：`tests/test_practice_channel_isolation_app.py`。
+D1.2 在独立 Mac 开发树启用旧规格的 entry、eligibility 两组共四项。暂停、最低版本、扫码和 dual_list 五项仍是待办。测试：`tests/test_practice_channel_isolation_app.py`。
 
 D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格、扫码确认、暂停准入、过低版本和双名单行为（第 2–8 节）；D1 验收测试改为按能力逐项启用（第 10 节）。
 
-## 1. 现状：名单依赖普查（9 处）
+## 1. 名单依赖普查（更新至 PWA-2G）
 
-`PRACTICE_DESK_USER_IDS` 由 `services/practice_access.py:43 desk_user_ids()` 读取，以下 9 处都依赖它：
+`PRACTICE_DESK_USER_IDS` 由 `services/practice_access.py:43 desk_user_ids()` 读取，下表前 17 项为历史行为。2G 新增独立的应用名单，未配置时保持 W5 入口。
 
 | # | 位置 | 作用 | 未来规则 |
 |---|---|---|---|
-| 1 | `api/study_desk.py:30 participant()` | 名单判定的根 | `practice_channel.desk_member()`：W5 名单，**或者**当前请求属于桌面渠道 |
+| 1 | `api/study_desk.py:30 participant()` | 名单判定的根 | 普通流仅 W5，桌面由 `practice_channel.denial()` 单独判定 |
 | 2 | `api/study_desk.py:39 enabled()` | 学习桌或经典布局 | 公式不变，跟随 1 |
 | 3 | `api/study_desk.py:44 require_participant` | `/api/practice/library\|recent\|saved-words` | 跟随 1 |
 | 4 | `app.py:1248` | 模板变量 `student_desk`（导航） | 跟随 2，**app.py 不改** |
 | 5 | `app.py:7542` | `/practice` 显示学习桌还是经典页 | 跟随 2 |
 | 6 | `app.py:7889` | `/listening/tests` | 跟随 2 |
 | 7 | `app.py:7943` | `/reading/tests` | 跟随 2 |
-| 8 | `api/practice_install.py:14-49`，以及 `desk.html` / `_account.html` 的 `practice_install_eligible()` | iPad 安装入口、manifest、`/practice/app/` | **只认 W5 名单**，并且桌面渠道下永远为假 |
+| 8 | `api/practice_install.py:14-49`，以及 `desk.html` / `_account.html` 的 `practice_install_eligible()` | iPad 安装入口、manifest、`/practice/app/` | **只认原 W5 / PWA 资格**，并且桌面渠道下永远为假 |
 | 9 | `services/practice_qr_login.py:111-125`，以及 `api/miniprogram.py:1740` | 扫码登录开关、资格；小程序首页能力字段 | 按发起扫码的浏览器所属渠道判定；小程序字段为“任一开放渠道可用” |
+| 10 | `templates/reading/test_practice.html` 的 `practice_install_eligible()` | PWA-2C 阅读工作台复用第 8 项资格，还须满足 2A、2B、2C 开关和应用内可写剑雅阅读入口。2E 可在同一入口交卷后和经授权的历史记录中精读 | 跟随 8，仅选择界面，不授予材料或作答权限 |
+| 11 | `templates/listening/test_practice.html` 的 `practice_install_eligible()` | PWA-2D 听力工作台复用第 8 项资格，要求 2A、2B、2D 开关及应用内可写剑雅或 9 分达人听力入口。学习桌按相同开关修正共用多选计数。2E.1 同一入口交卷后和历史复盘可练同义替换，答案句精听仅剑雅且须核对时间轴 | 跟随 8，仅选择界面，不授予材料或作答权限 |
+| 12 | `templates/listening/jijing_index.html` 的 `practice_install_eligible()` | 试点机经目录保留学习桌返回地址 | 跟随 8，仅控制入口 |
+| 13 | `templates/listening/jijing_part.html` 的 `practice_install_eligible()` | 仅个人机经回执且材料版本一致时提供同义替换，保留完整录音和原文 | 跟随 8，不改变作答与成绩权限 |
+| 14 | `api/study_desk.py` 的 `practice_install.eligible()` | 2F.1 的 `/api/practice/app/words` 要求 2A、2B 和默认关闭的 `PRACTICE_APP_WORDS_V2_ENABLED`，仅返回本人未归档生词和粗分类 | 跟随 8，排除经典布局、小程序及课堂，旧版生词和任务接口不变 |
+| 15 | `api/practice_vocabulary_review.py` 的 `study_desk.app_words_eligible()` | 仅从词汇中心进入今日错词复习且唯一的 `return_to` 恰为 `/practice/app/#words` 时，显示返回词汇中心 | 跟随 14，2F.1 的返回按钮与原有规则不变。2F.2 还要求仅有此参数并开启学习工作台 |
+| 16 | `api/practice_vocabulary.py` 的 `study_desk.app_words_eligible()` | 2F.2 的词汇任务须属于本人，日期状态为 today 或 completed（保留完成后刷新查看回执），仅含唯一的 `practice_source=practice_library` 与 `practice_return=/practice/app/#words`（可带正整数页码） | 跟随 14，独立开关 `PRACTICE_APP_WORD_STUDY_V2_ENABLED` 默认关闭，取值 1 启用。只选择展示样式与返回位置，不更改学习或复习规则 |
+| 17 | `api/study_desk.py` 的 `app_words_eligible()` | 仅向试点学生展示本人已结算的词汇学习与复习记录，任务还需核对当前归属，查看记录不会领取复习 | 跟随 14，同时要求网页背词、2F.2 学习工作台和默认关闭的 `PRACTICE_APP_WORD_HISTORY_V2_ENABLED` 开启 |
+| 18 | `services/practice_access.py` 的 `pwa_user_ids()` 与 `api/study_desk.py` 的 `pwa_participant()` | 仅当学习桌、安装和 2A 开关全部开启时接受 `PRACTICE_PWA_USER_IDS`，默认空名单。携带小程序身份或授权头、微信小程序浏览器均无法通过新名单取得资格 | 不赋予普通网页学习桌、微信扫码或桌面资格，双名单沿用 W5 |
+| 19 | `api/practice_install.py` 及 `api/study_desk.py` | 应用入口及安装清单接受新增名单。共享目录、最近记录、生词接口还需匹配本人标识。应用专属词汇接口有独立开关。新版试卷限明确的应用题库来源和返回地址 | 不将网址或标识当成登录凭证，材料及作答权限由原流程判断 |
+| 20 | `api/toefl_mock.py` 的 `_catalog_desk_return()` | 从新版题库或模考页进入时允许返回三个固定标签，目录不加载外部依赖 | 保留普通网页、微信与旧版入口 |
 
-`ChannelCensusTest` 把上面的源码行写成了清单（14 行源码）。以后不经设计评审就新增一处读名单的代码，这个测试会失败。
+D1.2 另在 `api/practice_desktop.py` 的全局请求钩子校验桌面主机、标记和账号。只为通过的请求设置本次准入结果，`api/study_desk.py` 的请求钩子复用这个结果，安装资格在专属来源禁止。桌面不读 W5 / PWA 名单来决定权限，也不加入二者。
+
+2G 试点应单独配置新名单并保持 W5 名单原值，学生通过应用入口使用原账号登录。撤销该名单不会取消独立存在的 W5 权限。修改环境变量涉及服务重启，须安排发布窗口，勿在运行中的试点直接改动。
+
+2E.1 复用第 8、10 至 13 项。独立开关 `PRACTICE_APP_REVIEW_V2_ENABLED` 默认关闭，严格取值 1。复盘中心及历史复盘依赖 2A、2B 与既有准入，直接交卷后还要求相应 2C 或 2D 工作台。历史链接只读，须有单一正整数轮次、应用内来源及返回位置。材料版本不可核实时沿用只显示成绩的流程。课堂、教师、模考、小程序和普通网页不加载精读或精听面板。
+
+`ChannelCensusTest` 把上面的源码行写成了清单（29 种源码行）。以后不经设计评审就新增一处读名单的代码，这个测试会失败。
 
 ## 2. 判定顺序与渠道
 
-客户端只面向学生。每个请求只计算一次渠道，结果缓存在 `g`，由 `services/practice_channel.py`（D1 新增）统一计算。**桌面配置键只允许这个模块读取**，`DesktopCapabilityGateTest` 会检查这一点。
+**D1.2 主审确认的修订**（下文第 5 至 8 节仍为后续设计）。专属服务由隔离启动器显式注入 Flask 配置。只在 `services/practice_channel.py` 读桌面键。无生产环境变量、代理头推断或新的公网入口。
 
-1. **miniprogram**：`miniprogram` 蓝图和 `/api/practice/qr-login/{scan,confirm,cancel}` 的 Bearer 请求。永远不受桌面配置影响。
-2. **desktop 入口**：请求头 `X-StudyTracker-Client: desktop/<semver>`。这个请求头只由 Electron 主进程通过 `session.webRequest.onBeforeSendHeaders` 对应用源注入，并且 `PRACTICE_DESKTOP_HOSTS` 为空或包含 `request.host`。
-3. **pwa**：W5 规则原样保留。
-4. **web**：其余情况。
+1. 小程序蓝图及扫码手机端的 scan / confirm / cancel 路由保持原 Bearer 鉴权流程（缺凭证仍为 401），桌面标记不赋权。专属页面和数据不接受 Authorization、小程序身份、课堂或旧课堂标记。
+2. 本阶段只允许一个精确的 `PRACTICE_DESKTOP_HOSTS` 值，即 `127.0.0.1:<1024–65535 的规范十进制端口>`。仅 HTTP，逐字匹配 Host 含端口。仅当总开关严格为 True 且专属来源相符才开放桌面服务。缺配置、其他来源或关闭时，桌面入口和专属退出 404。普通主机的所有旧路径仍按原规则，即便带标记也一样。已配置专属主机关停时，仍带桌面头的请求不可借普通会话读取数据或进入普通登录。
+3. 在专属来源逐请求全匹配 `X-StudyTracker-Client: desktop/<SemVer>`，包括大小写、数字前导零与预发布标识规则。无标记或错误标记不能访问桌面页和数据，不能借用 W5 或 PWA 资格。主进程仅向批准的回环源和允许的请求注入该头。标记可伪造，仅用于渠道识别。
+4. 专属来源只提供账号表单、学生学习桌首页、退出、界面资源和只读数据。普通网页、PWA、安装、课堂、教师、家长、托福和扫码浏览器路由不开放。窗口不扩展到题库和做题。服务端目录测试走真实的 `/api/practice/library/reading` 和 `/api/practice/library/listening`，用临时合成试卷检查非空单元、题量与题号。无科目的路径不存在，404 不能证明校验生效。
 
-对带桌面请求头的请求，按下面的顺序逐条判定，**命中第一条就返回**：
+## 3. 登录前与退出
 
-| 顺序 | 条件 | HTML 入口 `/practice/desktop/` | JSON 接口 | 说明 |
-|---|---|---|---|---|
-| 1 | `PRACTICE_DESKTOP_ENABLED` 为假 | 404 | 按普通网页处理（请求头被忽略） | 客户端显示内置的“暂未开放”页 |
-| 2 | 版本号不能解析，或低于 `PRACTICE_DESKTOP_MIN_VERSION` | 426 升级页（附下载页链接） | 426 `{"error":"client_upgrade_required"}` | 见第 6 节 |
-| 3 | `PRACTICE_DESKTOP_ADMISSION_PAUSED` 为真 | 503 暂停说明，不提供扫码 | 403 `desktop_paused` | 见第 5 节 |
-| 4 | 未登录 | 200 桌面登录页 | 401 | 见第 3 节 |
-| 5 | 已登录，但不是学生（老师、家长、管理员） | 403 “学习桌只面向学生”，附退出登录 | 403 `desktop_students_only` | — |
-| 6 | 已登录学生，不在 `PRACTICE_DESKTOP_USER_IDS` | 403 “尚未开通”，附退出登录，不显示任何数据 | 403 `desktop_not_enabled` | 见第 4 节 |
-| 7 | 已登录学生，在桌面名单内 | 200 学习桌 | 正常 | 渠道 = desktop |
+匿名 GET `/practice/desktop/` 返回 200 专属账号登录页。复用账号密码表单与 `/login` 的验证及会话切换。成功只回到 `/practice/desktop/`，忽略所有传入的 next。扫码设计保留在第 7 节，本阶段无扫码文案、控件、脚本、CSRF 初始化或扫码请求，即使普通网页开启扫码也一样。登出 `/practice/desktop/logout` 复用 web_session 清理，关闭页也能退出，固定返回专属入口。页面、数据、拒绝和回跳均 no-store。匿名数据请求 401。
 
-没有桌面请求头的浏览器访问 `/practice/desktop/` 时，302 跳回 `/practice`。
+## 4. 账号资格与首页
 
-**安全边界**：请求头可以伪造，所以它**不是**授权边界。真正的门槛在第 5–7 条，每个请求都会重新检查。
-- 未开通的学生伪造请求头，只会看到第 6 条的关闭页；名单外学生在普通网页上的行为不变（`ChannelInvarianceTest`）。
-- 已开通的学生在浏览器里伪造请求头，会看到桌面布局。这是同一个账号、同样的数据和权限，可以接受。
-- 数据权限仍然完全由 `practice_access` 和 `practice_materials` 决定。**提交和判分永远不看渠道**：渠道只决定入口和准入，从不改变交卷、判分或写库的路径。
+逐请求检查有效学生、未删除且绑定本人的档案和独立桌面名单。名单复用严格正十进制 CSV 解析，任意项错误整份拒绝。仅当前请求有效，下一次读取立即反映应用内配置撤权或账号停用。非学生 403 desktop_students_only，未开通或撤权 403 desktop_not_enabled。关闭页只提示状态和退出，无学习数据，无普通站回退。首页复用新版学习桌、原账号和任务。身份、任务、最近、历史、模考列表和两科目录全部经相同门禁并沿用原归属和材料检查。只返回本人数据，若带 X-Practice-Owner 必须与当前账号一致。多名单交集也须独立满足本渠道规则。
 
-## 3. 登录前：桌面入口识别
-
-- 带请求头的匿名请求访问 `/practice/desktop/`，返回桌面版登录页：账号密码登录和扫码登录都保留；页面不出现家长、老师和托福入口，也不出现 iPad 安装入口；响应 `Cache-Control: no-store`。
-- 识别只影响**登录页的外观**，不写会话，不发 cookie（CSRF 除外），不返回任何学习数据。带请求头访问学习桌接口仍然返回 401/403（有测试覆盖）。
-- 登录成功后的跳转目标固定为 `/practice/desktop/`，不接受外部传入的 `next`（防开放跳转）。随后按第 2 节第 5–7 条判定资格。
-
-## 4. 登录后：账号资格
-
-- 资格 = 角色是学生 **并且** 在 `PRACTICE_DESKTOP_USER_IDS` 中 **并且** 账号有效。每个请求都重新判定，所以从名单删除后，下一个请求立即失效，不需要等会话过期。
-- 不合格时只给关闭页和退出登录，**不回退到普通网页**，避免客户端里出现网页版的家长或老师入口。
-- 名单使用十进制 CSV，格式错误时整体视为空（与 W5 的 `desk_user_ids()` 一致，fail-closed）。
+D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态、排序、统计与模考摘要，不给缺少链接的任务补发作答凭据，不给已交卷的模考创建复盘草稿。任务、最近、历史（含精听及嵌套记录）、模考不下发业务链接。首页保留日期与任务状态，只允许回首页或退出。普通网页仍按原逻辑补链接和复盘草稿。
 
 ## 5. 暂停准入
 
@@ -92,8 +88,8 @@ D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格
 
 | 学生在哪些名单 | 普通浏览器 | 桌面客户端 | iPad 安装（`/practice/app/`） |
 |---|---|---|---|
-| 都不在 | 普通网页 | 第 6 条关闭页 | 不可用 |
-| 只在 W5 名单 | W5 学习桌（与现状一致） | 第 6 条关闭页 | 可用（与现状一致） |
+| 都不在 | 普通网页 | 未开通页 | 不可用 |
+| 只在 W5 名单 | W5 学习桌（与现状一致） | 未开通页 | 可用（与现状一致） |
 | 只在桌面名单 | 普通网页（**没有** W5 学习桌，也没有安装入口） | 学习桌 | 不可用 |
 | 两个名单都在 | W5 学习桌 | 学习桌（不出现安装入口） | 可用 |
 
@@ -107,10 +103,10 @@ D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格
 | `PRACTICE_DESKTOP_USER_IDS` | "" | 十进制 CSV，与 W5 名单相互独立；格式错误时视为空 |
 | `PRACTICE_DESKTOP_ADMISSION_PAUSED` | False | 一键暂停桌面渠道（网页和小程序不受影响） |
 | `PRACTICE_DESKTOP_MIN_VERSION` | "" | 最低客户端版本（semver） |
-| `PRACTICE_DESKTOP_HOSTS` | "" | 以后的专用主机名白名单（本轮不配置正式域名） |
+| `PRACTICE_DESKTOP_HOSTS` | "" | 专属服务的单一主机与端口，空或非法一律关闭 |
 
-**I2（重启问题）**：目前所有开关都从环境变量读取，修改后必须重启；而重启会让 `practice_qr_login.ensure_schema` 取消所有渠道里未完成的扫码请求。
-- D1 先沿用环境变量，并在运维说明里写明“改名单要选低峰时段重启”。
+**I2（后续运维设计）**：既有网页开关从环境变量读取，修改后必须重启；而重启会让 `practice_qr_login.ensure_schema` 取消所有渠道里未完成的扫码请求。
+- 如后续改用环境变量，需在运维说明里写明“改名单要选低峰时段重启”。
 - D2 把两份名单迁到数据库表（只增表），由管理后台修改，不再需要重启。
 
 ## 10. 回归测试与 D1 的逐项启用
@@ -121,6 +117,7 @@ D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格
 |---|---|
 | `ChannelCensusTest.test_every_desk_list_reader_is_known` | 读名单的源码行与清单完全一致 |
 | `ChannelInvarianceTest`（5 项） | 名单外学生、不带桌面请求头的请求、所有小程序响应，在任何配置和伪造请求头下都与关闭时一致；W5 名单只改变名单内学生自己的学习桌页面 |
+| `DesktopIsolationTest`（4 项） | D1.2 新增专属来源、多名单交集、账号状态和固定回跳对照，与原九项规格分开 |
 | `DesktopCapabilityGateTest.test_declared_capabilities_are_known_and_have_their_prerequisites` | `CAPABILITIES` 里只能出现已知能力，并且前置能力已经声明 |
 | `DesktopCapabilityGateTest.test_desktop_keys_are_read_only_by_the_channel_module` | `app.py`、`api/`、`services/` 中除 `practice_channel.py` 外，没有任何地方读取 `PRACTICE_DESKTOP_*` |
 
@@ -141,7 +138,7 @@ D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格
 
 D0 跳过的三项测试分别归入 D1.2、D1.3、D1.5，**不会再因为模块存在就一起启用**：只建立模块而不声明能力时，这三项继续跳过。
 
-D0.1 已验证这些测试本身没有写错：把六项能力全部临时声明后运行（只在开发机上做，不提交），9 项全部因为功能缺失而在断言处失败，没有出现测试代码错误。扫码测试用到的请求辅助函数，已经在现有的网页扫码流程上跑通。
+D0.1 曾验证九项测试的失败方式（D1.2 已纠正当时未发现的无科目目录路径）：把六项能力全部临时声明后运行（只在开发机上做，不提交），9 项全部因为功能缺失而在断言处失败，没有出现测试代码错误。扫码测试用到的请求辅助函数，已经在现有的网页扫码流程上跑通。
 
 每一步都必须满足：
 1. 只改与该能力有关的代码，单独提交，可以单独回退；关闭开关时，行为与现状逐字节一致。

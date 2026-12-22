@@ -84,14 +84,18 @@
       input = $('#catalog input'),
       rows = $('.rows');
     const yearPicker = $('#year');
-    const editions = [...new Set(allSchools.flatMap((s) => Object.keys(s.qs)))].sort();
+    const editions = [...new Set(allSchools.flatMap((s) => Object.keys(s.qs || {})))].sort();
     const current = String(new Date().getFullYear());
     let edition = editions.includes(current) ? current : editions[editions.length - 1];
-    const qsFor = (s) => s.qs[edition] || '';
+    const qsFor = (s) => s.qs?.[edition] || '';
     const rankNumber = (s) => Number(qsFor(s).replace('=', '')) || Infinity;
     function displayRank() {
-      const s = byId[chosen],
-        raw = qsFor(s);
+      const s = byId[chosen];
+      if (!edition) {
+        if (manual) $('#announcement').textContent = s.cn + '，' + s.city;
+        return;
+      }
+      const raw = qsFor(s);
       const label = raw
         ? (raw.startsWith('=') ? '并列第 ' : '世界第 ') + raw.replace('=', '') + ' 名'
         : '暂无排名';
@@ -118,14 +122,26 @@
     function textFor(id) {
       return shortNames[id] || byId[id].cn;
     }
+    // The public map can ship with locations alone. An initial never requests a school logo.
+    function initial(img, school) {
+      const letter = school.en.replace(/^University of /, '').match(/[a-z]/i)?.[0].toUpperCase() || 'S';
+      const svg = `<svg xmlns="${ns}" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="32" fill="${school.uk ? '#214565' : '#12594f'}"/>
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#e5c684" stroke-width="1.6"/>
+        <text x="32" y="44" text-anchor="middle" fill="#fff9e7" font-family="Georgia,serif" font-size="36">${letter}</text>
+      </svg>`;
+      img.onerror = null;
+      img.hidden = false;
+      img.classList.remove('fit');
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
     function mark(img, school) {
+      if (!school.src) return initial(img, school);
       const url = new URL(school.src, source);
-      if (url.origin !== source.origin) return;
+      if (url.origin !== source.origin) return initial(img, school);
       if (img.src !== url.href) {
         img.hidden = false;
-        img.onerror = () => {
-          img.hidden = true;
-        };
+        img.onerror = () => initial(img, school);
         img.src = url.href;
       }
       img.classList.toggle(
@@ -371,20 +387,23 @@
           (group === 'any' || s.uk === (group === 'uk')) &&
           [s.cn, s.en, s.city, shortNames[s.id], alias[s.id]].join(' ').toLowerCase().includes(q),
       );
-      visible.sort((a, b) => rankNumber(a) - rankNumber(b));
+      if (edition) visible.sort((a, b) => rankNumber(a) - rankNumber(b));
       for (const s of visible) {
         const b = $('#schoolRow').content.firstElementChild.cloneNode(true);
         b.dataset.school = s.id;
-        const rank = qsFor(s),
-          tied = rank.startsWith('='),
-          label = rank ? '#' + rank.replace('=', '') : '暂无';
-        b.querySelector('.qs-place em').textContent = tied ? '并列' : '';
-        b.querySelector('.qs-place').append(label);
-        attr(
-          b,
-          'aria-label',
-          [s.cn, s.en, s.city, 'QS ' + edition + ' 世界排名', tied ? '并列' : '', label].join(' '),
-        );
+        const description = [s.cn, s.en, s.city];
+        const place = b.querySelector('.qs-place');
+        if (edition) {
+          const rank = qsFor(s),
+            tied = rank.startsWith('='),
+            label = rank ? '#' + rank.replace('=', '') : '暂无';
+          place.querySelector('em').textContent = tied ? '并列' : '';
+          place.append(label);
+          description.push('QS ' + edition + ' 世界排名', tied ? '并列' : '', label);
+        } else {
+          place.hidden = true;
+        }
+        attr(b, 'aria-label', description.join(' '));
         b.querySelector('strong').textContent = s.cn;
         b.querySelector('small').textContent = s.en;
         b.querySelector('i').textContent = (s.uk ? '英国' : '美国') + ' · ' + s.city;
@@ -438,8 +457,16 @@
     };
     atlas.classList.add('ready');
     $('.tools').hidden = $('.details').hidden = false;
-    $('#mapHint').textContent = '点击校徽，查看航线和 QS 排名';
-    setEdition(edition);
+    if (edition) {
+      $('#mapHint').textContent = allSchools.every((s) => s.src)
+        ? '点击校徽，查看航线和 QS 排名'
+        : '点击院校，查看航线和 QS 排名';
+      setEdition(edition);
+    } else {
+      $('.rank').hidden = $('.ranking-bar').hidden = $('#qs-source').hidden = true;
+      attr(rows, 'aria-label', '院校列表');
+      $('#mapHint').textContent = '点击院校，查看升学航线';
+    }
     glowDots();
     navigate('ox', false);
     if (location.hash === '#schools') openSchools();

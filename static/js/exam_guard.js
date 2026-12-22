@@ -84,6 +84,7 @@
     let warning;
     let rules;
     let rulesDescription;
+    let exitNote;
     let ackButton;
     let watermark;
     let softBlur = false;
@@ -144,6 +145,7 @@
     function releaseUI() {
       restoreLinks();
       if (root) root.hidden = true;
+      if (exitNote) exitNote.hidden = true;
       doc.body.classList.remove('exam-integrity-enforce');
       if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
       previousFocus = null;
@@ -212,6 +214,7 @@
       listeners.forEach(args => args[0].removeEventListener(args[1], args[2], args[3]));
       try { if (wakeLock) Promise.resolve(wakeLock.release()).catch(() => {}); } catch (_error) { /* Optional API. */ }
       if (root) root.remove();
+      if (exitNote) exitNote.remove();
     }
 
     function element(tag, className, text) {
@@ -219,6 +222,14 @@
       if (className) node.className = className;
       if (text) node.textContent = text;
       return node;
+    }
+
+    function syncExitNote() {
+      if (!exitNote) return;
+      const ctx = win.EXAM_CONTEXT;
+      // Exemption prevents locking, but the server still records an unfinished section's absence.
+      const current = !state.current_section || state.current_section === config.section;
+      exitNote.hidden = !healthy || !current || !ctx || !ctx.started_at || !ctx.deadline_at || !!state.device_conflict;
     }
 
     function buildUI() {
@@ -270,6 +281,22 @@
       for (let i = 0; i < 20; i += 1) watermark.appendChild(element('span', '', `${config.student_name || ''} · ${started}`));
       root.appendChild(watermark);
       doc.body.appendChild(root);
+      // Extra exit copy only belongs to an installed app. This detection must
+      // never gate the proctor, saving, timers or the original web exit dialog.
+      let installed = false;
+      try {
+        installed = win.navigator?.standalone === true || win.matchMedia?.('(display-mode: standalone)')?.matches === true;
+      } catch (_) { /* Keep the original web dialog. */ }
+      if (installed && ['listening', 'reading'].includes(config.section) && win.EXAM_CONTEXT && win.EXAM_CONTEXT.section === config.section) {
+        const body = doc.querySelector('#practiceExitDialog .practice-exit-dialog__body');
+        if (body) {
+          exitNote = element('p', '', '本部分尚未交卷。返回模考流程页满 10 秒再进入，也会记一次离开。');
+          exitNote.id = 'exam-exit-leave-note';
+          exitNote.hidden = true;
+          body.appendChild(exitNote);
+          if (config.section === 'listening') listen(win, 'simulation:started', syncExitNote);
+        }
+      }
     }
 
     function render() {
@@ -279,6 +306,7 @@
       const view = viewState(state, config.section, (healthy || holding) && styled);
       if (!view.enabled) { releaseUI(); return; }
       root.hidden = false;
+      syncExitNote();
       doc.body.classList.toggle('exam-integrity-enforce', view.enforce);
       gateLinks(view.enforce && view.ackRequired);
       rules.hidden = !view.ackRequired;

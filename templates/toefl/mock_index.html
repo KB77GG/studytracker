@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "toefl/_desk_catalog.html" if desk_return else "base.html" %}
 
 {% macro mock_catalog_content() %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/toefl_mock.css') }}">

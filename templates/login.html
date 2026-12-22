@@ -6,7 +6,7 @@
   <title>账号登录 · Sage Path</title>
   <link rel="icon" href="{{ url_for('static', filename='brand/sagepath-mark.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
-  {% include "practice/_account.html" %}
+  {% if not desktop_home %}{% include "practice/_account.html" %}{% endif %}
   <script defer src="{{ url_for('static', filename='js/login-atlas.js') }}"></script>
 </head>
 <body class="auth-entry-body">
@@ -17,17 +17,17 @@
 <main class="wrap">
   <section class="welcome" aria-labelledby="loginTitle">
     <header class="auth-entry__brandbar">
-      <a class="brand" href="{{ url_for('login') }}" aria-label="Sage Path 睿然国际教育">
+      <a class="brand" href="{{ desktop_home or url_for('login') }}" aria-label="Sage Path 睿然国际教育">
         <img src="{{ url_for('static', filename='brand/sagepath-mark.png') }}" alt="">
         <span><b>Sage Path</b><small>睿然国际教育</small></span>
       </a>
     </header>
     <div class="login">
-      <h1 id="loginTitle">欢迎回来</h1>
-      <p>登录后，继续上次的练习。</p>
+      <h1 id="loginTitle">{{ '学生账号登录' if desktop_home else '欢迎回来' }}</h1>
+      <p>{{ '登录后查看今天的学习任务。' if desktop_home else '登录后，继续上次的练习。' }}</p>
       {% set app_login = next_url == '/practice/app/' %}
       {% set qr_allowed = not app_login or (practice_install_enabled is defined and practice_install_enabled()) %}
-      {% set qr_entry = practice_qr_login_entry() if qr_allowed and practice_qr_login_entry is defined else none %}
+      {% set qr_entry = practice_qr_login_entry() if not desktop_home and qr_allowed and practice_qr_login_entry is defined else none %}
       <form method="post" class="auth-entry__form" action="{{ url_for('login', next=next_url, entry='qr') if app_login and qr_entry else url_for('login') }}">
         {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
         <label for="username">账号</label>
@@ -69,14 +69,14 @@
       </section>
       <script defer src="{{ url_for('static', filename='js/practice_qr_login.js') }}"></script>
       {% endif %}
-      <nav class="links" aria-label="其他入口">
+      {% if not desktop_home %}<nav class="links" aria-label="其他入口">
         <a href="/login?next=/practice">学生练习入口</a><i aria-hidden="true"></i>
         <a href="{{ url_for('classroom_gate') }}">教师课堂入口</a>
-      </nav>
+      </nav>{% endif %}
     </div>
     <div class="legal">
       <p>© Sage Path · 睿然国际教育</p>
-      {% include "_icp_footer.html" %}
+      {% if not desktop_home %}{% include "_icp_footer.html" %}{% endif %}
     </div>
   </section>
   {% include "auth/_login_atlas.html" %}

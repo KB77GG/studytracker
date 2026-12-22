@@ -1,0 +1,88 @@
+/* Review only. Both the ordinary paper and the jijing part have their own button defaults. */
+body[data-review-v2] #spReview #spEvidence button[hidden] {display:none!important}
+body[data-review-v2] #spReview #spEvidence {display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#spReview #spEvidence .sp-pairs-open,button.sp-pairs-open {
+  background:#006c61;color:white;min-height:44px;padding:7px 14px;border:1px solid #006c61;
+  font:600 15px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;border-radius:10px;cursor:pointer;
+}
+#spReview #spEvidence .sp-pairs-open:hover,button.sp-pairs-open:hover {background:#00574f;color:white}
+dialog.sp-pairs {
+  --pp-green:#006c61;--pp-ink:#192d3e;--pp-muted:#526774;--pp-stroke:#dae4e3;
+  box-sizing:border-box; padding:0; border:0; border-radius:18px; margin:auto;
+  width:min(1060px,94vw);max-width:none;height:min(760px,91vh);height:min(760px,91dvh);max-height:none;
+  background:#fffefb;color:var(--pp-ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  overflow:hidden;box-shadow:0 16px 68px #11314140;text-align:left;
+}
+dialog.sp-pairs[open]{display:flex;flex-direction:column}
+dialog.sp-pairs::backdrop{background:#102f40a6;backdrop-filter:blur(6px)}
+.sp-pairs [hidden]{display:none!important}
+.sp-pairs :is(h2,h3,p){margin:0;line-height:1.55}
+.sp-pairs h2 {font-size:21px;letter-spacing:.01em}
+.sp-pairs h3 {font-size:15px;color:var(--pp-muted);font-weight:600}
+.sp-pairs :is(header,footer,.pp-guide,.pp-search),.sp-pairs header>div {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;
+}
+.sp-pairs :is(header,footer,.pp-guide) {padding:14px 25px;border-bottom:1px solid var(--pp-stroke)}
+.sp-pairs header span {color:var(--pp-muted);font-size:14px}
+.sp-pairs .pp-guide {background:#f0f8f6;color:#28584e;padding-block:10px;font-size:15px}
+.sp-pairs :is(button,input) {
+  background:white;color:var(--pp-green);border:1px solid #c4d3d1;font:600 15px/1.45 -apple-system,sans-serif;
+  border-radius:10px;padding:8px 15px;min-height:44px;cursor:pointer;white-space:nowrap;box-shadow:none;
+  touch-action:manipulation;width:auto;margin:0;box-sizing:border-box;
+}
+.sp-pairs :is(input,button,summary):focus-visible {outline:3px solid #30998f;outline-offset:2px}
+.sp-pairs button:disabled {color:#73858a;opacity:.65;cursor:default}
+.sp-pairs .pp-guide button {border:0;background:transparent;padding:0 4px}
+.sp-pairs .pp-main {display:grid;grid-template-columns:42% minmax(0,1fr);flex:1;min-height:0;overflow:hidden}
+.sp-pairs .pp-main>section {min-width:0;min-height:0;padding:22px 26px;background:transparent;border:0;box-shadow:none;margin:0;border-radius:0}
+.sp-pairs .pp-main .pp-left {overflow:auto;overscroll-behavior:contain;border-right:1px solid var(--pp-stroke)}
+.sp-pairs .pp-right {display:flex;flex-direction:column}
+.sp-pairs .pp-prompt {margin:12px 0 26px}
+.sp-pairs :is(.pp-lines,.pp-prompt) p {
+  font:20px/1.85 Georgia,"Times New Roman",serif;overflow-wrap:anywhere;text-align:left;color:var(--pp-ink);
+}
+.sp-pairs :is(.pp-lines,.pp-prompt) p button {
+  display:inline;font:inherit;min-height:0;color:inherit;height:auto;border:0;background:none;
+  white-space:normal;padding:1px 0;border-radius:3px;line-height:inherit;text-decoration:none;
+}
+.sp-pairs :is(.pp-lines,.pp-prompt) p button.pp-picked {background:#ffdf8a;box-shadow:0 0 0 2px #ffdf8a;color:#382903}
+.sp-pairs .pp-choice {margin:10px 0 16px;padding:16px 18px;background:#edf6f4;border-radius:14px;overflow-wrap:anywhere}
+.sp-pairs .pp-choice small {display:block;font-size:13px;color:#42655f}
+.sp-pairs .pp-choice small:not(:first-child){border-top:1px solid #c9e2dd;margin-top:12px;padding-top:12px}
+.sp-pairs :is(.pp-choice,.pp-feedback) strong {display:block;font:bold 21px/1.45 Georgia,serif;color:var(--pp-green);margin-top:4px}
+.sp-pairs .pp-choice strong.pp-placeholder {font:15px/1.6 -apple-system,sans-serif;color:#5e736f}
+.sp-pairs .pp-prompt input {width:100%;font-weight:400;color:var(--pp-ink);cursor:text}
+.sp-pairs .pp-search input {width:min(70%,210px);font-weight:400;color:var(--pp-ink);cursor:text}
+.sp-pairs .pp-lines {margin:12px -10px 0;overflow:auto;overscroll-behavior:contain;scroll-padding:20px}
+.sp-pairs .pp-lines p {font-size:19px;padding:9px 10px;border-radius:9px}
+.sp-pairs .pp-lines .pp-hint {background:#e8f4f1}
+.sp-pairs .pp-feedback {overflow-wrap:anywhere;scroll-margin-top:15px;padding-bottom:4px}
+.sp-pairs .pp-feedback b {font-size:15px;font-weight:550}
+.sp-pairs .pp-feedback .pp-label {font-size:14px;margin-top:14px;color:var(--pp-muted)}
+.sp-pairs .pp-feedback .pp-source {margin-top:6px;font:18px/1.45 Georgia,serif}
+.sp-pairs summary {cursor:pointer;color:var(--pp-green);font-weight:600;min-height:40px;line-height:40px}
+.sp-pairs footer {border-top:1px solid var(--pp-stroke);border-bottom:0}
+.sp-pairs footer [data-pair="clear"] {margin-right:auto}
+.sp-pairs footer [data-pair="check"] {color:white;background:var(--pp-green);border-color:var(--pp-green)}
+@media (hover:hover) {
+  .sp-pairs button:not(:disabled):hover {background:#e0f0eb;color:#025b52}
+  .sp-pairs .pp-main p button:hover {background:#ffecb7;color:#3d310f}
+  .sp-pairs footer [data-pair="check"]:hover {background:#004f47;color:white}
+}
+@media(max-width:740px),(max-height:490px) {
+  dialog.sp-pairs {width:100vw;height:100vh;height:100dvh;border-radius:0;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .sp-pairs :is(header,footer,.pp-guide) {padding:8px 15px;gap:5px}
+  .sp-pairs header>div {display:block}
+  .sp-pairs h2 {font-size:17px}
+  .sp-pairs :is(header span,.pp-guide) {font-size:13px}
+  .sp-pairs .pp-main {display:block;overflow:auto;overscroll-behavior:contain}
+  .sp-pairs .pp-main>section {padding:12px 16px}
+  .sp-pairs .pp-main .pp-left {overflow:visible;border:0;border-bottom:1px solid var(--pp-stroke)}
+  .sp-pairs .pp-prompt {margin:6px 0 12px}
+  .sp-pairs .pp-choice {padding:10px 14px;margin:5px 0}
+  .sp-pairs .pp-choice small:not(:first-child){margin-top:6px;padding-top:6px}
+  .sp-pairs .pp-lines {max-height:54vh;overscroll-behavior:auto}
+  .sp-pairs :is(.pp-lines,.pp-prompt) p {font-size:18px}
+  .sp-pairs footer button {padding-inline:10px;font-size:14px}
+}

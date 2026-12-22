@@ -348,6 +348,9 @@ def student_mock_exams():
     created_draft = False
     for mock_session in sessions:
         review = mock_session.review
+        if getattr(request, "desktop_admitted", False):
+            rows.append(workflow.student_session_summary(mock_session, review))
+            continue
         if mock_session.status == MockExamSession.STATUS_SUBMITTED and review is None:
             review = workflow.ensure_review_draft(mock_session)
             created_draft = created_draft or review is not None

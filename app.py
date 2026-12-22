@@ -2458,7 +2458,8 @@ def entrance_web_file(filename):
 # 登录路由
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    next_url = safe_local_target(request.values.get("next"), "")
+    desktop_home = getattr(request, "desktop_home", None)
+    next_url = desktop_home or safe_local_target(request.values.get("next"), "")
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
@@ -2467,7 +2468,7 @@ def login():
             web_session.start(user)
             return web_session.finish(redirect(next_url or url_for("index")))
         flash("用户名或密码不正确，或账号已被停用。")
-    return render_template("login.html", next_url=next_url)
+    return render_template("login.html", next_url=next_url, desktop_home=desktop_home)
 
 
 # 登出路由
@@ -9276,7 +9277,7 @@ def _practice_title_with_scope(
     return f"{clean_title} · {display_label} {int(number)}" if clean_title else f"{display_label} {int(number)}"
 
 
-def _practice_task_payload(task, *, vocabulary_payloads=None, profile=None) -> dict | None:
+def _practice_task_payload(task, *, vocabulary_payloads=None, profile=None, read_only=False) -> dict | None:
     if vocabulary_payloads and task.id in vocabulary_payloads:
         return vocabulary_payloads[task.id]
     if task.grading_mode == "reading_study":
@@ -9304,12 +9305,11 @@ def _practice_task_payload(task, *, vocabulary_payloads=None, profile=None) -> d
         category = "写作母题" if snapshot["writing_resource_type"] == "mother_topic" else "写作真题"
         title = snapshot.get("title") or task.detail or "IELTS 写作练习"
     elif task.listening_exercise_id:
-        if not task.listening_access_token and access.state in {"today", "completed"}:
+        if not read_only and not task.listening_access_token and access.state in {"today", "completed"}:
             task.listening_access_token = secrets.token_urlsafe(16)
-        url = _task_listening_url(task, absolute=False)
-        if not url:
-            if access.state not in {"future", "expired"}:
-                return None
+        url = None if read_only else _task_listening_url(task, absolute=False)
+        if not read_only and not url and access.state not in {"future", "expired"}:
+            return None
         resource_type = _task_listening_resource_type(task)
         if resource_type == LISTENING_RESOURCE_CAMBRIDGE_TEST:
             category = "听力整套"
@@ -9326,12 +9326,11 @@ def _practice_task_payload(task, *, vocabulary_payloads=None, profile=None) -> d
                 "Part",
             )
     elif task.reading_test_id:
-        if not task.reading_access_token and access.state in {"today", "completed"}:
+        if not read_only and not task.reading_access_token and access.state in {"today", "completed"}:
             task.reading_access_token = secrets.token_urlsafe(16)
-        url = _task_reading_url(task, absolute=False)
-        if not url:
-            if access.state not in {"future", "expired"}:
-                return None
+        url = None if read_only else _task_reading_url(task, absolute=False)
+        if not read_only and not url and access.state not in {"future", "expired"}:
+            return None
         category = "阅读"
         title = task.detail or task.reading_test_id
         if task.reading_passage_number:
@@ -9434,6 +9433,7 @@ def api_practice_tasks():
         profile, rows, enabled=app.config.get("PRACTICE_VOCABULARY_WEB_ENABLED", False)
     )
     groups = {"assistant": [], "teacher": []}
+    read_only = getattr(request, "desktop_admitted", False)
     tokens_changed = False
     for task in vocabulary_tasks.sort_practice_tasks(
         rows, vocabulary_payloads, _practice_task_sort_key
@@ -9443,9 +9443,13 @@ def api_practice_tasks():
             continue
         had_listening_token = task.listening_access_token
         had_reading_token = task.reading_access_token
-        payload = _practice_task_payload(task, vocabulary_payloads=vocabulary_payloads, profile=profile)
+        payload = _practice_task_payload(
+            task, vocabulary_payloads=vocabulary_payloads, profile=profile, read_only=read_only
+        )
         if not payload:
             continue
+        if read_only:
+            payload = study_desk.task_summary(payload)
         payload["assigned_by_role"] = creator_roles.get(task.created_by) or ""
         payload["assigned_group"] = group_key
         groups.setdefault(group_key, []).append(payload)
@@ -9455,7 +9459,7 @@ def api_practice_tasks():
         ):
             tokens_changed = True
 
-    if tokens_changed:
+    if tokens_changed and not read_only:
         db.session.commit()
 
     return jsonify({

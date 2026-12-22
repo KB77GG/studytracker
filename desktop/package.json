@@ -1,7 +1,7 @@
 {
   "name": "sage-path-mac-lab",
   "productName": "Sage Path Lab",
-  "version": "0.1.0-d11.0",
+  "version": "0.1.0-d12.0",
   "description": "Sage Path 学习桌 · Mac 隔离测试版",
   "private": true,
   "main": "dist/main/index.js",
@@ -10,7 +10,7 @@
     "build": "tsc -p tsconfig.json",
     "package": "npm run build && electron-forge package --platform=darwin",
     "test": "npm run build && node --test test/*.test.cjs",
-    "test:mac": "npm run build && bash ../docs/reviews/student-practice-w6-20261218/d1-1/run.sh"
+    "test:mac": "npm run build && bash ../docs/reviews/student-practice-w6-20261218/d1-2/run.sh"
   },
   "devDependencies": {
     "@electron-forge/cli": "8.1.2",

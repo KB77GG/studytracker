@@ -25,7 +25,7 @@ export function createWindow(origin: string, session: Session, hidden: boolean) 
     if (!event.isMainFrame || !pageAllowed(event.url, origin)) event.preventDefault();
   });
   contents.on('did-navigate', (_event, url) => {
-    if (url === fallback || new URL(url).pathname === '/login') contents.navigationHistory.clear();
+    if (url === fallback || pageAllowed(url, origin)) contents.navigationHistory.clear();
   });
   contents.on('did-fail-load', (_event, code, _description, url, mainFrame) => {
     if (mainFrame && code !== -3 && pageAllowed(url, origin) && !contents.isDestroyed()) {

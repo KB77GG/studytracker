@@ -1,9 +1,28 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ '题库' if subject else '首页' }} · Sage Path</title>
-<link rel="stylesheet" href="/static/css/desk.css">
-{% include 'practice/_account.html' %}
 {% set install_offer = not subject and practice_install_eligible() %}
+{%- set desk_v2 = desktop_home == '/practice/desktop/' or (install_offer and app_window and request.path == '/practice/app/' and config.get('PRACTICE_APP_UI_V2_ENABLED') is sameas true) -%}
+{%- set library_v2 = not desktop_home and desk_v2 and config.get('PRACTICE_APP_LIBRARY_V2_ENABLED') is sameas true -%}
+{%- set review_v2 = library_v2 and config.get('PRACTICE_APP_REVIEW_V2_ENABLED') is sameas true
+    and 'miniprogram' not in request.user_agent.string|lower -%}
+{%- set words_v2 = desk_v2 and library_v2 and config.get('PRACTICE_APP_WORDS_V2_ENABLED') is sameas true
+    and 'miniprogram' not in request.user_agent.string|lower -%}
+{%- set word_history_v2 = words_v2 is sameas true
+    and config.get('PRACTICE_VOCABULARY_WEB_ENABLED') is sameas true
+    and config.get('PRACTICE_APP_WORD_STUDY_V2_ENABLED') is sameas true
+    and config.get('PRACTICE_APP_WORD_HISTORY_V2_ENABLED') is sameas true
+    and 'Authorization' not in request.headers and request.current_api_user is not defined
+    and 'classic' not in request.args.getlist('layout') -%}
+{%- set listening_count_v2 = library_v2 and config.get('PRACTICE_APP_LISTENING_V2_ENABLED') is sameas true
+    and 'miniprogram' not in request.user_agent.string|lower -%}
+<link rel="stylesheet" href="/static/css/{{ 'desk_v2' if desk_v2 else 'desk' }}.css">
+{% if library_v2 -%}
+<link rel="stylesheet" href="/static/css/desk_v2_library.css">
+<script defer src="/static/js/desk_v2_library.js?v=pwa2g"></script>
+{% endif -%}
+{% include 'practice/_account.html' %}
+
 {% if install_offer %}
 <style data-install-style>{% include "practice/_install.css" %}</style>
 {% if app_window %}
@@ -28,10 +47,30 @@
 {% endif %}
 <script async src="/static/js/practice_install.js?v=w5-2"></script>
 {% endif %}
-<script defer src="/static/js/desk.js{% if install_offer %}?v=w5-2{% endif %}"></script></head>
+{% if review_v2 -%}
+<link rel="stylesheet" href="/static/css/desk_v2_review.css?v=pwa2e">
+<script defer src="/static/js/desk_v2_review.js?v=pwa2e2"></script>
+{% endif -%}
+{% if words_v2 -%}
+<link rel="stylesheet" href="/static/css/desk_v2_words.css?v=pwa2f1">
+<script defer src="/static/js/practice_task_lists.js"></script>
+<script defer src="/static/js/desk_v2_words.js?v=pwa2f1"></script>
+{% endif -%}
+{% if word_history_v2 -%}
+<link rel="stylesheet" id="wordHistoryStyle" href="/static/css/desk_v2_word_history.css?v=pwa2f3">
+<script defer src="/static/js/desk_v2_word_history.js?v=pwa2f3"></script>
+{% endif -%}
+{% if desk_v2 -%}
+<script defer src="/static/js/desk_v2_rail.js{% if library_v2 %}?v=pwa2b{% endif %}"></script>
+<script defer src="/static/js/desk_v2.js{% if library_v2 %}?v=pwa2b{% endif %}"></script>
+{% endif -%}
+<script defer src="/static/js/desk.js{% if desk_v2 %}?v=pwa2g{% elif install_offer %}?v=w5-2{% endif %}"></script></head>
 {% macro icon(name) -%}<svg aria-hidden="true" class="sp-icon"><use href="/static/vendor/lucide/desk.svg#{{ name }}"/></svg>{%- endmacro %}
-{% set home = '/practice/app/' if app_window else '/practice' %}
-<body class="sp-desk"{% if app_window %} data-app-window{% endif %} data-subject="{{ subject }}" data-today="{{ today }}">
+{% set home = desktop_home or ('/practice/app/' if app_window else '/practice') %}
+<body class="sp-desk"{% if desktop_home %} data-desktop-home="{{ desktop_home }}"{% endif %}{% if app_window %} data-app-window{% endif %}{% if desk_v2 %} data-desk-v2{% endif %}{% if library_v2 %} data-library-v2{% endif %}{% if listening_count_v2 %} data-listening-count-v2{% endif %}{% if review_v2 %} data-review-v2{% endif %}{% if words_v2 %} data-words-v2{% if config.get('PRACTICE_VOCABULARY_WEB_ENABLED') %} data-words-tasks{% endif %}{% endif %}{% if word_history_v2 %} data-word-history-v2{% endif %} data-subject="{{ subject }}" data-today="{{ today }}">
+{% if desk_v2 -%}
+{% include 'practice/_desk_v2_rail.html' %}
+{% else -%}
 <aside>
   <a class="sp-brand" href="{{ home }}" aria-label="Sage Path 首页"><img src="/static/brand/sagepath-mark.png" alt=""><span>Sage Path</span></a>
   <nav aria-label="学习">
@@ -43,7 +82,8 @@
     <a href="{{ home }}#settings" aria-label="账号"><b>{{ paper_name[0] }}</b><span data-practice-identity-label>{{ paper_name }}</span></a>
   </footer>
 </aside>
-<main id="desk">
+{% endif -%}
+<main id="desk"{% if desk_v2 %} tabindex="-1"{% endif %}>
 {% if subject %}
 <header><h1>题库</h1><label class="sp-search">{{ icon('Search') }}<input id="search" type="search" aria-label="搜索篇名或题号" placeholder="搜索篇名或题号"></label></header>
 <nav class="sp-subjects" aria-label="科目">
@@ -51,9 +91,17 @@
   <a href="{{ url_for('writing_library.index') }}">写作</a><a href="/practice/question-types">题型专项</a>
 </nav>
 {% else %}
-<header{% if install_offer %} class="sp-app-header"{% endif %}>
+<header{% if install_offer or desktop_home %} class="sp-app-header"{% endif %}>
   <h1>{{ greeting }}，{{ paper_name }}</h1>
   <time>{{ icon('Calendar') }}{{ calendar }}</time>
+  {% if library_v2 -%}
+  <div id="libraryTools" hidden>
+    {{ icon('Search') }}
+    <input id="librarySearch" type="search" maxlength="256" aria-label="搜索题号、篇名或题型" autocomplete="off" spellcheck="false">
+    <kbd aria-hidden="true">⌘ K</kbd>
+    <button data-clear type="button" aria-label="清空搜索" hidden>{{ icon('X') }}</button>
+  </div>
+  {% endif -%}
   {% if install_offer %}
   <a id="installLink" href="/practice/app/#install" hidden>
     <svg class="sp-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>安装说明

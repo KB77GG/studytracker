@@ -1,0 +1,66 @@
+/* Reuse the vocabulary column and leave its existing review action in place. */
+body[data-word-history-v2] {--word-history-ready:1}
+#wordHistory {min-width:0; overflow-wrap:anywhere; line-height:1.55}
+#wordReviewHint {
+  margin:10px 4px 0; font-size:.83rem; color:var(--muted);
+}
+#wordReviewHint b {display:block; font-size:.9rem; font-weight:550; color:var(--ink-2)}
+#wordHistory .wr-head {
+  display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap;
+  gap:4px 10px; margin:24px 0 12px;
+}
+#wordHistoryStatus,#wordHistory small {font-size:.82rem; color:var(--muted)}
+#wordHistory time {display:inline; font:inherit; font-variant-numeric:tabular-nums}
+#wordHistory .wr-kinds {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px;
+  border-bottom:1px solid var(--line);
+}
+#wordHistory [data-history-kind] {
+  min-height:44px; padding:6px; color:var(--muted); font-size:.94rem; font-weight:550;
+  border-radius:10px 10px 0 0; border-bottom:2px solid transparent;
+}
+#wordHistory [data-history-kind]:hover {color:var(--teal); background:var(--mint-soft)}
+#wordHistory [aria-pressed=true] {
+  background:var(--mint-soft); color:var(--teal-strong); border-color:var(--teal); font-weight:700;
+}
+#wordHistoryList,#wordHistoryDetail {scroll-margin-top:80px}
+#wordHistory ul {list-style:none; padding:0}
+#wordHistory [data-history-row] {
+  border-bottom:1px solid var(--line); font-size:.9rem; color:var(--ink-2);
+}
+#wordHistory [data-history-row]:not(:has(button)),#wordHistory [data-history-task] {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding:14px 12px;
+}
+#wordHistory [data-history-task] {
+  text-align:left; width:100%; border-radius:8px; white-space:normal; overflow-wrap:anywhere;
+}
+#wordHistory [data-history-task]:hover,#wordHistory [aria-expanded=true] {background:var(--mint-soft)}
+#wordHistory [data-history-task] strong {font-size:1rem; font-weight:650; color:var(--ink)}
+#wordHistory .wr-score,#wordHistory .wr-open,#wordHistory .wr-pages {
+  display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px 10px;
+}
+#wordHistory [data-history-row] b {color:var(--ink); font-weight:650}
+#wordHistory .wr-open {color:var(--teal); font-weight:600}
+#wordHistory .wr-open svg {height:16px; width:16px}
+#wordHistory [aria-expanded=true] svg {transform:rotate(180deg)}
+#wordHistoryDetail {margin:6px 0 12px 12px; padding-left:14px; border-left:2px solid var(--mint)}
+#wordHistory [data-detail-row] {display:grid; gap:4px; padding:12px 0}
+#wordHistory [data-detail-row]+[data-detail-row] {border-top:1px solid var(--line)}
+#wordHistory [data-detail-row] b {font:700 1.16rem/1.4 var(--serif)}
+#wordHistory .wr-pages {gap:4px; padding:10px 0; font-size:.87rem; color:var(--muted)}
+#wordHistory .wr-pages button {
+  padding:0 10px; min-height:44px; color:var(--teal); border-radius:8px; font-weight:600;
+}
+#wordHistory .wr-pages button:enabled:hover {background:var(--mint)}
+#wordHistory .wr-pages button:disabled {color:var(--muted); cursor:default; font-weight:400}
+#wordHistory .wr-message {padding:20px 4px; font-size:.9rem; color:var(--muted)}
+#wordHistory .wr-message b {display:block; color:var(--ink-2); margin-bottom:4px}
+#wordHistory .wr-message button {margin-top:12px; color:var(--teal)}
+
+@media (min-width:581px) and (max-width:960px) {
+  #wordHistory [data-history-task] {
+    grid-template-columns:minmax(0,1fr) auto; gap:4px 16px; align-items:center;
+  }
+  #wordHistory .wr-score {justify-content:flex-start; gap:6px 16px}
+  #wordHistory .wr-open {grid-column:2; grid-row:1 / 4}
+}

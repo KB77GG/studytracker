@@ -2,7 +2,14 @@
 // These controls sit outside the scrolling content and use the same live state.
 (() => {
   'use strict';
+  if (typeof module === 'object' && module.exports) {
+    module.exports = {reviewModel, initialReviewFilter, textEvidence};
+    return;
+  }
   const read = document.currentScript.dataset.subject === 'reading';
+  // Keep group scores available if the separate listening controls fail to load.
+  const reviewEnabled = document.body.hasAttribute('data-review-v2');
+  const groupedListening = !read && (reviewEnabled || document.body.hasAttribute('data-listening-v2'));
   const material = read ? testData : test;
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
@@ -103,7 +110,9 @@
       <time>--:--</time>${button('spMute','静音','Volume2')}
       <input type="range" min="0" max="1" value="1" step=".01" aria-label="音量">`);
     const [seek,vol]=box.querySelectorAll('input'), [now,end]=box.querySelectorAll('time');
-    const play=$('#spPlay');
+    const play=$('#spPlay'), mute=$('#spMute');
+    // Replacing the SVG on every timeupdate can flash in the iPad player.
+    const volumeIcon=document.body.hasAttribute('data-listening-v2') && mute.querySelector('use');
     let source;
     function waveform(){
       const section=test.sections[activeSectionIndex];
@@ -122,19 +131,25 @@
       const duration=Number.isFinite(audio.duration)?audio.duration:0;
       seek.max=duration||1;seek.value=audio.currentTime;seek.disabled=!duration;
       now.textContent=clock(audio.currentTime);end.textContent=duration?clock(duration):'--:--';
-      vol.value=audio.muted?0:audio.volume;paint(vol);paint(seek);
+      const output=window.SagePaper?.tabletVolume;
+      vol.value=output?(output.muted?0:output.level):(audio.muted?0:audio.volume);
+      paint(vol);paint(seek);
       const label=audio.error?'重新加载':audio.paused?'播放':'暂停';
       if(play.title!==label){play.title=label;play.setAttribute('aria-label',label);
         play.innerHTML=icon(audio.error?'RotateCcw':audio.paused?'Play':'Pause');}
       box.classList.toggle('failed',!!audio.error);
-      $('#spMute').innerHTML=icon(+vol.value?'Volume2':'VolumeX');
+      const speaker=+vol.value?'Volume2':'VolumeX';
+      if(volumeIcon){
+        const href='/static/vendor/lucide/desk.svg#'+speaker;
+        if(volumeIcon.getAttribute('href')!==href)volumeIcon.setAttribute('href',href);
+      }else mute.innerHTML=icon(speaker);
     }
     play.onclick=async()=>{
       if(!audio.paused){audio.pause();return;}
       if(audio.error)audio.load();
       try{await audio.play();}catch{refresh();$('#audioGuidanceStatus').textContent='音频加载失败，请重试';}
     };
-    $('#spMute').onclick=()=>{audio.muted=!audio.muted;};
+    mute.onclick=()=>{audio.muted=!audio.muted;};
     seek.oninput=()=>{audio.currentTime=+seek.value;paint(seek);};
     vol.oninput=()=>{audio.muted=false;audio.volume=+vol.value;paint(vol);};
     ['timeupdate','volumechange','loadedmetadata','play','pause','error','emptied','durationchange'].forEach(e=>audio.addEventListener(e,refresh));
@@ -224,7 +239,41 @@
       row.querySelector('.sp-mark')?.setAttribute('aria-pressed',String(flaggedQuestions.has(row.dataset.questionId)));
     }
   }
-  let filter=pageParams.get('filter')==='wrong'?'wrong':'all';
+  // A request for a specific paper filter wins. Only a saved attempt opened
+  // from the desk's 需复盘 list gets a suggested first category.
+  function initialReviewFilter(params, items) {
+    if(params.has('filter'))return params.get('filter')==='wrong'?'wrong':'all';
+    const back=params.get('practice_return')||'';
+    const [route,query]=back.split('?');
+    if(!params.get('history_attempt') || !/^\/practice\/app\/#review-(all|listening|reading)$/.test(route) ||
+        new URLSearchParams(query).get('needs')!=='1')return 'all';
+    return ['wrong','partial','blank'].find(mode=>items.some(item=>item.state===mode))||'all';
+  }
+  let filter=reviewEnabled?null:pageParams.get('filter')==='wrong'?'wrong':'all';
+  // Each question in a shared set refers to the same result row. Keep every
+  // question addressable, but count and navigate partial credit once per row.
+  function reviewModel(items, selected) {
+    const groups = new Map();
+    for (const item of items) {
+      if (item.state !== 'partial') continue;
+      const {row} = item;
+      if (!groups.has(row)) {
+        groups.set(row, {lead: item, numbers: [], points: row.awarded + '/' + row.marks + ' 分'});
+      }
+      groups.get(row).numbers.push(item.q.number);
+    }
+    if (!groups.size) return null;
+    const rows = [...groups.values()];
+    const current = groups.get(selected.row);
+    const note = rows.map(({numbers, points}) => {
+      const sequential = numbers.every((n, i) => Number(n) === Number(numbers[0]) + i);
+      const range = numbers.length > 1 && sequential
+        ? numbers[0] + '–' + numbers.at(-1) : numbers.join('、');
+      return '第 ' + range + (numbers.length > 1 ? ' 题共用一组' : ' 题') + '，得 ' + points;
+    }).join('。');
+    return {leads: rows.map(group => group.lead), currentLead: current?.lead, points: current?.points, note};
+  }
+
   let previous='',frame;
   const status=q=>{
     const row=(read?serverResult?.results:latestResults)?.find(r=>resultIds(r).includes(idOf(q)));
@@ -233,31 +282,48 @@
     return {q,row,value,state};
   };
   const matches=(item,mode)=>mode==='all'||(mode==='marked'?flaggedQuestions.has(idOf(item.q)):mode==='saved'?!!prefs(':bookmark:'+idOf(item.q)):mode===item.state);
+  let releaseStudy;
+  function clearStudy(){
+    releaseStudy?.();
+    releaseStudy=undefined;
+  }
+  if(reviewEnabled){
+    window.addEventListener('pagehide',clearStudy);
+    window.addEventListener('pageshow',e=>{if(e.persisted){previous='';refresh();}});
+  }
   function review(){
+    clearStudy();
     const items=allQuestions().map(status);
     const selected=items.find(x=>idOf(x.q)===String(currentQuestionId)) || items[0];
     if(!selected)return;
+    filter??=initialReviewFilter(pageParams,items);
     const {q,row,value,state}=selected;
     const id=idOf(q), group=activeUnit().groups.find(g=>g.questions?.some(x=>idOf(x)===id));
     const count=mode=>items.filter(x=>matches(x,mode)).length;
     const wrong=count('wrong'),blank=count('blank'),partial=count('partial');
     const score=read ? serverResult?.correct : latestResults?.reduce((n,r)=>n+Number(r.awarded||0),0);
-    $('#spGrade').innerHTML=`<span>答对 <b>${score??count('right')}</b> / ${items.length}</span><span>错题 <b>${wrong}</b></span>${blank?'<span>未答 '+blank+'</span>':''}`;
-    const filtered=items.filter(x=>matches(x,filter));
-    if(!filtered.includes(selected)&&filtered.length){jump(filtered[0]);return;}
-    const index=filtered.indexOf(selected);
-    const label={all:'全部',wrong:'错题',blank:'未答',marked:'标记',saved:'收藏',partial:'部分正确'};
+    const credit=groupedListening ? reviewModel(items, selected) : null;
+    $('#spGrade').innerHTML=`<span>${credit?'得分':'答对'} <b>${score??count('right')}</b> / ${items.length}</span><span>错题 <b>${wrong}</b></span>${blank?'<span>未答 '+blank+'</span>':''}`;
+    const byGroup=credit && filter==='partial';
+    const filtered=byGroup?credit.leads:items.filter(x=>matches(x,filter));
+    const index=filtered.indexOf(byGroup?credit.currentLead:selected);
+    if(index<0&&filtered.length){jump(filtered[0]);return;}
+    const label={all:'全部',wrong:'错题',blank:'未答',marked:'标记',saved:'收藏',partial:credit?'部分得分':'部分正确'};
     const modes=['all','wrong',...(blank?['blank']:[]),...(partial?['partial']:[]),...(count('marked')?['marked']:[]),...(count('saved')?['saved']:[])];
-    $('#spPosition').textContent=label[filter]+' '+(index+1)+' / '+filtered.length;
+    $('#spPosition').textContent=byGroup?`第 ${index+1} / ${filtered.length} 组`:label[filter]+' '+(index+1)+' / '+filtered.length;
     const next=$('#nextQuestion');
-    next.innerHTML=(filter==='wrong'?'下一道错题':'下一题')+' '+icon('ArrowRight');
+    next.innerHTML=(byGroup?'下一组':filter==='wrong'?'下一道错题':'下一题')+' '+icon('ArrowRight');
     next.disabled=filtered.length<2;
     next.dataset.next=filtered.length>1?idOf(filtered[(index+1)%filtered.length].q):'';
-    const actions=modes.map(m=>`<button type="button" data-mode="${m}" class="${filter===m?'on':''}">${label[m]} ${count(m)}</button>`).join('');
+    const tally=m=>credit && m==='partial'?credit.leads.length+' 组':count(m);
+    const actions=modes.map(m=>`<button type="button" data-mode="${m}" class="${filter===m?'on':''}">${label[m]} ${tally(m)}</button>`).join('');
+    const note=credit?`<p class="lv-partial-note">${esc(credit.note)}</p>`:'';
     const good=state==='right';
     const solve=row?.answer || q.answer || '';
     const title=q.title || group?.title || group?.question_title || group?.desc || '';
-    const word=(String(solve).match(/\b[a-zA-Z][a-zA-Z'-]{2,}\b/) || String(title).match(/\b[a-zA-Z]{5,}\b/)||[])[0];
+    const sentencePicker=reviewEnabled && window.SageReviewWords &&
+      (read ? window.SageReadingReview : window.SageListeningPairs);
+    const word=sentencePicker ? null : (String(solve).match(/\b[a-zA-Z][a-zA-Z'-]{2,}\b/) || String(title).match(/\b[a-zA-Z]{5,}\b/)||[])[0];
     const mark=':bookmark:'+id;
     const bank=(q.options?.length?q.options:group?.collect_option?.list)||[];
     const answer=choice=>bank.map(o=>String(o.key||o.title)===String(choice)?(o.text||o.content):null).find(Boolean);
@@ -265,14 +331,14 @@
     const css=good?'right':state;
     const previousNote = panel.querySelector('#spNotes .answer-note');
     if (previousNote?.anchor?.isConnected) previousNote.anchor.replaceWith(previousNote);
-    panel.innerHTML=`<nav>${actions}</nav>`+(filtered.length?`<div class="sp-card">
+    panel.innerHTML=`<nav>${actions}</nav>${note}`+(filtered.length?`<div class="sp-card">
       <h2>第 ${esc(q.number)} 题 <button id="spBookmark" aria-pressed="${!!prefs(mark)}">${icon('Bookmark')}<span>${prefs(mark)?'已收藏':'收藏'}</span></button></h2>
       <p class="sp-prompt">${esc(title)}</p>
-      <div class="sp-answers"><div class="${css}">我的答案<strong>${value?option(value):'未作答'}</strong>${icon(good?'Check':state==='blank'?'PenLine':'X')}</div>
+      <div class="sp-answers"><div class="${css}">我的答案<strong>${value?option(value):'未作答'}</strong>${credit?.points?'本组得 '+esc(credit.points):icon(good?'Check':state==='blank'?'PenLine':'X')}</div>
       <div class="right">正确答案<strong>${option(solve)}</strong>${icon('Check')}</div></div>
-      <h3>答案解析</h3><div class="sp-analysis">${esc(q.analysis||q.explanation||'本题暂无解析')}</div>
+      ${reviewEnabled?'<div id="spEvidence"></div>':''}<h3>答案解析</h3><div class="sp-analysis">${esc(q.analysis||q.explanation||'本题暂无解析')}</div>
       ${word?`<div class="sp-word"><strong>${esc(word)}</strong><button id="spWord">${icon('Plus')}加入生词</button></div>`:''}
-      <div id="spEvidence"></div><div id="spNotes"></div></div>`:`<p>没有${label[filter]}${blank&&filter==='wrong'?'，另有 '+blank+' 题未答':''}</p>`);
+      ${reviewEnabled?'':'<div id="spEvidence"></div>'}<div id="spNotes"></div></div>`:`<p>没有${label[filter]}${blank&&filter==='wrong'?'，另有 '+blank+' 题未答':''}</p>`);
     panel.scrollTop=0;
     panel.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{filter=b.dataset.mode;previous='';refresh();});
     if(!filtered.length)return;
@@ -293,7 +359,19 @@
         btn.textContent='已加入生词';
       }catch{btn.disabled=false;btn.textContent='重试加入';}
     };
-    evidence(q);
+    const reading=read && reviewEnabled ? window.SageReadingReview?.buildReading(q,activeUnit()) : null;
+    const paragraph=evidence(q,reading);
+    if(reviewEnabled && !PracticeAccount.stale){
+      const box=$('#spEvidence');
+      // Reuse the authorized receipt and a single audio element. Never fetch
+      // another paper or create a new attempt to fill missing evidence.
+      const addWords=(target,line)=>window.SageReviewWords?.mount(target,line,read?'reading':'listening',material.id);
+      if(read){
+        releaseStudy=window.SageReadingReview?.mount({box,q,row,addWords,group,passage:activeUnit(),paragraph,reading});
+      }else{
+        releaseStudy=listenTools(box,q,group,row,addWords);
+      }
+    }
     if(!read){
       const note=document.getElementById('note_box_'+id)?.closest('.answer-note');
       if(note){
@@ -303,10 +381,57 @@
       }
     }
   }
-  function evidence(q){
+  // A verified quote can be located without loading the MP3 or clip player.
+  // Ignore repeated sentences rather than guessing which occurrence was intended.
+  function textEvidence(q,section){
+    const review=q.audio_review;
+    if(!review?.available || !review.timeline_fingerprint ||
+        review.timeline_fingerprint!==section.audio_timeline?.fingerprint ||
+        !Array.isArray(review.evidence))return [];
+    const quotes=new Set(review.evidence.map(item=>item?.text?.trim()).filter(Boolean));
+    const lines=(section.transcript||[]).map(line=>line.en?.trim());
+    return lines.flatMap((text,i)=>quotes.has(text) && lines.indexOf(text)===lines.lastIndexOf(text)?[i]:[]);
+  }
+  function listenTools(box,q,group,row,addWords){
+    const section=activeUnit(), sectionIndex=activeSectionIndex;
+    const pairs=window.SageListeningPairs?.mount({
+      box,q,group,lines:(section.transcript||[]).map(r=>r.en),material:material.id,addWords,
+      onOpen:()=>{listeningClipPlayer?.cancel?.();audio.pause();}
+    });
+    const options={box,q,row,addWords,section,sectionIndex,audio,player:listeningClipPlayer,
+      material:material.id,source:material.source};
+    const helper=document.body.hasAttribute('data-cambridge-review') ? window.SageListeningReview : null;
+    const sound=document.createElement('button');
+    sound.type='button';
+    const events=new AbortController();
+    let listening;
+    function sync(){
+      sound.hidden=!!audio.error;
+      if(sound.hidden)return;
+      const timed=listeningClipPlayer && helper?.resolve?.(options)?.sentences?.length &&
+        questionAudioWindow(q).available;
+      sound.innerHTML=icon('Play')+(timed?'播放定位片段':'播放完整 Section');
+      sound.onclick=()=>timed?playQuestionAudio(idOf(q),sectionIndex):playCompleteSection(sectionIndex);
+    }
+    box.append(sound);
+    for(const type of ['error','loadedmetadata','durationchange']){
+      audio.addEventListener(type,sync,{signal:events.signal});
+    }
+    sync();
+    if(helper?.resolve)listening=helper.mount?.(options);
+    if(document.body.hasAttribute('data-cambridge-review')){
+      const rows=$$('#transcriptPanel .transcript-row');
+      const references=textEvidence(q,section);
+      for(const i of references)rows[i]?.classList.add('sp-quote');
+      rows[references[0]]?.scrollIntoView({block:'center'});
+    }
+    return ()=>{events.abort();pairs?.();listening?.();sound.remove();};
+  }
+  function evidence(q,reading){
     const box=$('#spEvidence');
     if(!read){
       renderTranscript(activeUnit());
+      if(reviewEnabled)return;
       const clip=questionAudioWindow(q);
       box.innerHTML=`<button>${icon('Play')}${clip.available?'播放答案句':'播放完整 Section'}</button>`;
       box.firstElementChild.onclick=()=>playQuestionAudio(idOf(q),activeSectionIndex);
@@ -316,11 +441,14 @@
     }
     for(const m of $$('#passagePanel mark.sp-proof'))m.replaceWith(...m.childNodes);
     $$('.sp-match').forEach(node=>node.classList.remove('sp-match'));
-    const source=q.central_sentences?.[0];
+    const source=reading ? {sentence:reading.rows[reading.evidence[0]]?.refs[0]?.quote} : q.central_sentences?.[0];
     if(!source?.sentence)return;
-    const paragraph=$$('#passagePanel .paragraph').find(node=>node.textContent.includes(source.sentence));
+    const matches=$$('#passagePanel .paragraph').filter(node=>node.textContent.includes(source.sentence));
+    const paragraph=matches[0];
+    if(reviewEnabled && matches.length!==1)return;
     if(!paragraph)return;
     const offset=paragraph.textContent.indexOf(source.sentence);
+    if(reviewEnabled && offset!==paragraph.textContent.lastIndexOf(source.sentence))return;
     const walker=document.createTreeWalker(paragraph,NodeFilter.SHOW_TEXT);
     const parts=[];let pos=0;
     while(walker.nextNode()){
@@ -338,10 +466,11 @@
     const show=()=>paragraph.querySelector('mark.sp-proof')?.scrollIntoView({block:'center',behavior:'instant'});
     box.firstChild.onclick=()=>{document.body.dataset.readingPane='article';show();};
     requestAnimationFrame(()=>requestAnimationFrame(show));
+    return paragraph;
   }
   function jump(item){
     currentQuestionId=idOf(item.q);
-    if(read)goToQuestion(currentQuestionId);else openReviewCard(currentQuestionId,false,true);
+    if(read)goToQuestion(currentQuestionId);else openReviewCard(currentQuestionId,false,!reviewEnabled);
     previous='';refresh();
   }
   $('#nextQuestion').addEventListener('click',e=>{

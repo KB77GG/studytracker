@@ -505,6 +505,10 @@ def practice_history():
     except (TypeError, ValueError):
         limit = 4
     records = _recent_practice_records(profile, limit)
+    if getattr(request, "desktop_admitted", False):
+        # The home rail only needs labels. Intensive links can carry assignment tokens.
+        fields = ("kind", "source_label", "title", "date", "submitted_at")
+        records = [{key: row[key] for key in fields} for row in records]
     return jsonify(
         {
             "ok": True,

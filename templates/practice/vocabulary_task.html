@@ -1,3 +1,4 @@
+{% set study_v2 = boot_data.get('study_v2') is sameas true -%}
 <!doctype html>
 <html lang="zh-CN">
 <head>
@@ -6,9 +7,11 @@
   <meta name="practice-vocabulary-csrf" content="{{ boot_data.csrf_token | default('') }}">
   <title>{{ boot_data.get('task', {}).get('title', '背单词') }} · StudyTracker</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/practice_vocabulary.css') }}">
-  {% include "practice/_motion.html" %}
+  {% include "practice/_motion.html" %}{% if study_v2 %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/word_study_v2.css') }}">
+  {% endif %}
 </head>
-<body class="pv">
+<body class="pv"{% if study_v2 %} data-word-study-v2{% endif %}>
   <header class="pv-head">
     <a class="pv-back" href="{{ boot_data.get('return_url', '/practice#practiceAssignedTasks') }}" data-practice-back>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
@@ -49,7 +52,9 @@
   <noscript>请启用 JavaScript 后继续背单词。<a href="/practice">返回练习中心</a></noscript>
   <script id="pv-boot" type="application/json">{{ boot_data | tojson }}</script>
   <script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
-  {% for name in ['core', 'transport', 'timing', 'render_details', 'review', 'render', 'events', 'recovery', 'page'] %}
+  {% for name in ['core', 'transport', 'timing', 'render_details', 'review', 'render', 'events', 'recovery', 'page'] %}{% if study_v2 and name == 'page' %}
+  <script src="{{ url_for('static', filename='js/word_study_v2.js') }}" defer></script>
+  {% endif %}
   <script src="{{ url_for('static', filename='js/practice_vocabulary_' ~ name ~ '.js') }}" defer></script>
   {% endfor %}
 </body>

@@ -1,0 +1,426 @@
+/* Only loaded on eligible listening papers. Keep the original paper and review controls. */
+body.sp-focus[data-listening-v2] {
+  --ink:#152137; --muted:#5d6878; --green:#006e67; --line:#e0e4de;
+  --mint:#e2f4ef; --paper:#fffefa; --gold:#af610a; --serif:Georgia,"Times New Roman",serif;
+  --base:clamp(16px,1.17vw,19px); --chip:44px; --bar:72px; --foot:calc(82px + env(safe-area-inset-bottom));
+  --audio:76px; --tools:50px; --edge:clamp(18px,2vw,36px); --practice-bottom-height:var(--foot);
+  color-scheme:light; font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased;
+}
+[data-listening-v2] button {touch-action:manipulation}
+[data-listening-v2] button:active:not(:disabled) {transform:scale(.98)}
+[data-listening-v2] :focus-visible {outline:2px solid #19867b; outline-offset:2px}
+[data-listening-v2] #spTop,[data-listening-v2] #spBottom {
+  gap:16px; padding-inline:var(--edge); background:var(--paper); font-size:16px;
+}
+#spTop #spBrand {gap:13px; padding-right:22px}
+#spTop #spBrand img {width:36px; height:34px}
+#spTop #spBrand button,#spTop #spTools button {
+  min-width:44px!important; min-height:44px; font-size:18px!important; color:var(--ink); border-radius:10px;
+}
+#spTop #spBrand button {margin-left:-10px}
+[data-listening-v2] #spTop h1 {font-size:19px; letter-spacing:0; font-weight:650}
+#spTop #spTimer {font-size:17px; padding:0; gap:7px; color:var(--ink)}
+#spTop #spTimer span {color:var(--muted); font-size:14px}
+#spTop #spTimer svg {width:18px; color:var(--green)}
+#spTop #spTimer:after {display:none}
+#spTop #spTools {gap:6px; padding:0}
+#spTop #spTools #spSize {font:600 20px var(--serif)!important}
+[data-listening-v2] #spTop #submitBtn,[data-listening-v2] #spBottom #nextQuestion {
+  border-radius:10px; font-size:16px; min-height:44px; padding-inline:20px; white-space:nowrap;
+}
+#spMaterial {display:none}
+
+/* Number strip and save status never float over an answer. */
+#spBottom #spProgress {font-size:15px; min-width:118px; line-height:1.35}
+#spProgress #spActions {
+  position:static; display:flex; align-items:center; color:var(--muted); font-size:12px; gap:3px;
+}
+#spProgress #spActions [hidden] {display:none!important}
+#spProgress #spActions .practice-shell__save:not([hidden]) {
+  display:inline!important; padding:0; min-height:0; font:inherit; background:none; border:0;
+}
+#spProgress #spActions :is([data-tone=saved],[data-tone=saving]) {color:var(--green)}
+#spProgress #spActions [data-tone=error] {color:#a52d23}
+#spProgress #spActions [data-practice-save-retry]:not([hidden]) {
+  font-weight:700; min-height:32px; border-color:#a52d23; color:#a52d23; padding:4px 8px; cursor:pointer;
+}
+#spBottom #spOverview {color:var(--green); gap:4px; font-size:14px; font-weight:600; min-height:44px; padding:0 8px}
+#spBottom #spOverview svg {width:21px; height:21px}
+.result-mode #spBottom #spOverview {display:none}
+#spBottom #spPosition {min-width:0; font-size:15px}
+#spBottom #spPosition:empty {display:none}
+[data-listening-v2] #spBottom #questionNav {gap:12px!important; padding:5px!important; scrollbar-width:thin}
+[data-listening-v2] #spBottom #questionNav .question-nav-group__chips {gap:7px!important}
+[data-listening-v2] #spBottom #questionNav .q-chip {
+  font:600 15px/1 system-ui!important; border-radius:10px!important; border-color:#d4dcd8!important;
+  width:auto!important; padding:0 6px!important; white-space:nowrap;
+}
+[data-listening-v2] #spBottom #questionNav .q-chip.is-filled:not(.is-wrong,.is-partial) {
+  background:#ddf2ec!important; color:#075b51!important; border-color:#c8e7de!important;
+}
+[data-listening-v2] #spBottom #questionNav .q-chip.is-partial {
+  background:#fff5dc!important; color:#814909!important; border-color:#d4a450!important;
+}
+[data-listening-v2] #spBottom #questionNav .q-chip.is-current {
+  box-shadow:0 0 0 2px var(--green)!important; outline:none; border-color:var(--paper)!important;
+}
+[data-listening-v2] #spBottom #questionNav .q-chip:focus-visible {outline:2px solid #19867b; outline-offset:3px}
+[data-listening-v2] #spBottom #questionNav .q-chip.is-flagged:after,.lv-grid .is-flagged:after {
+  content:""; position:absolute; top:-1px; right:4px; width:8px; height:13px; border-radius:1px;
+  background:#c97718; clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);
+}
+[data-listening-v2] #spBottom #toggleQuestionFlag {min-height:44px; min-width:44px!important; font-size:18px!important}
+[data-listening-v2] #spBottom #previousQuestion {padding:0 14px; min-height:44px; white-space:nowrap}
+#spBottom :is(#previousQuestion,#nextQuestion) svg {height:18px; width:18px}
+#spBottom #nextQuestion:disabled {opacity:.58}
+#spReview nav button {font-size:.94em; padding:0 .75em .6em; border-width:3px; min-height:44px}
+#spReview .sp-answers {grid-template-columns:repeat(2,minmax(0,1fr))}
+#spReview .sp-answers .partial, #spReview .lv-partial-note {
+  background:#fff5dc; color:#814909; border:1px solid #f2d8a9;
+}
+#spReview .lv-partial-note {
+  padding:.65em .85em; border-radius:10px; margin:0 0 1em; line-height:1.55;
+}
+#spReview .sp-word {flex-wrap:wrap}
+#spReview .sp-word button {flex:none}
+#spReview .sp-card h2 {gap:8px; flex-wrap:wrap}
+#spReview .sp-card h2 button {white-space:nowrap}
+
+/* All confirmation steps have a safe first action and fit short viewports. */
+[data-listening-v2] :is(.sp-dialog,.lv-dialog,#practiceExitDialog) {
+  border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:20px;
+  width:min(460px,calc(100vw - 28px)); max-width:none; padding:26px; max-height:90dvh;
+  box-shadow:0 20px 64px #0a282528; font:16px/1.5 system-ui; overflow:auto;
+}
+[data-listening-v2] dialog::backdrop {background:#17393761; backdrop-filter:blur(4px)}
+[data-listening-v2] dialog:is(.sp-dialog,.lv-dialog) h2 {font-size:22px; line-height:1.3; margin:0}
+[data-listening-v2] .sp-dialog button {margin-top:24px}
+[data-listening-v2] .lv-dialog p {font-size:15px; margin:10px 0 16px; color:var(--muted)}
+[data-listening-v2] .lv-dialog button {
+  min-height:44px; padding:0 16px; background:var(--paper); color:var(--green); cursor:pointer;
+  border:1px solid #becdc7; border-radius:10px; font:600 15px system-ui;
+}
+[data-listening-v2] .lv-dialog button:hover {background:var(--mint)}
+[data-listening-v2] .lv-dialog .lv-primary,[data-listening-v2] .sp-dialog button {
+  color:#fff; background:var(--green); border-color:var(--green);
+}
+[data-listening-v2] .lv-dialog .lv-primary:hover {background:#00554f}
+[data-listening-v2] :is(#spCheck,#spCard) {width:min(584px,calc(100vw - 28px))}
+.lv-dialog footer,.lv-key,.lv-key span {display:flex; align-items:center; gap:8px}
+.lv-dialog footer {justify-content:flex-end}
+:is(#spCard,#spCheck) p {display:flex; flex-wrap:wrap; gap:4px 14px}
+.lv-key {gap:18px; color:var(--muted); font-size:13px; margin:16px 0 20px}
+.lv-key span:before {content:""; width:11px; height:11px; border-radius:4px; border:1px solid #bdc7c4}
+.lv-key span:nth-child(2):before {background:var(--mint); border-color:#75b6a6}
+.lv-key span:last-child:before {background:#c97718; border-color:#c97718}
+.lv-grid {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr)); gap:8px;
+  max-height:44dvh; overflow:auto; overscroll-behavior:contain; padding:4px;
+}
+.lv-grid h3 {grid-column:1/-1; font:650 14px system-ui; margin:4px 0}
+[data-listening-v2] .lv-grid button {position:relative; color:var(--ink); padding:0; font-size:14px}
+[data-listening-v2] .lv-grid .is-filled {background:var(--mint); color:var(--green); border-color:#c8e7de}
+[data-listening-v2] .lv-grid [aria-current] {box-shadow:0 0 0 2px var(--green)}
+[data-listening-v2] #practiceExitDialog :is(.practice-exit-dialog__body,.practice-exit-dialog__actions) {padding:0}
+[data-listening-v2] #practiceExitDialog .practice-exit-dialog__actions {margin-top:20px; border:0; background:none}
+
+@media (max-width:1180px), (max-height:760px) {
+  body.sp-focus[data-listening-v2] {--bar:62px; --foot:calc(72px + env(safe-area-inset-bottom)); --tools:46px}
+  [data-listening-v2] #spTop,[data-listening-v2] #spBottom {gap:8px; font-size:15px}
+  [data-listening-v2] #spTop h1 {font-size:17px}
+  #spTop #spBrand {gap:8px; padding-right:12px}
+  #spTop #spTools {gap:0}
+  #spBottom #spOverview span {display:none}
+}
+@media (max-width:1000px) {
+  #spTop #spBrand img,#spTop #spBrand:after,#spTop #spTimer span {display:none}
+  #spTop #spBrand {padding:0}
+  .sp-multi #spScope {display:none}
+  [data-listening-v2] #spTop #submitBtn,[data-listening-v2] #spBottom #nextQuestion {padding-inline:14px}
+}
+@media (max-width:900px) {
+  body.sp-focus[data-listening-v2] {--edge:14px}
+  #spTop #spGrade {font-size:14px; white-space:nowrap}
+  #spTop #spGrade span {padding:0 5px}
+  #spBottom #spPosition {font-size:14px}
+  #spBottom #nextQuestion svg {display:inline}
+}
+@media (max-width:740px) {
+  body.sp-focus[data-listening-v2] {--bar:56px; --edge:10px; --foot:calc(108px + env(safe-area-inset-bottom))}
+  [data-listening-v2] #spTop {gap:5px}
+  #spTop #spTools #spExpand,#spTop #spTimer svg,#spTop h1 {display:none}
+  #spTop #spMaterial {display:block; flex:1; font-size:15px; font-weight:650; line-height:1.3}
+  #spTop:has(#paperConnection:not([hidden])) #spMaterial {display:none}
+  #spTop #spTimer {font-size:15px}
+  [data-listening-v2] #spTop #submitBtn {font-size:14px; min-width:56px!important; padding:0 10px}
+  [data-listening-v2] #spBottom {
+    display:grid; grid-template-columns:minmax(0,1fr) auto auto auto auto; grid-template-rows:56px 48px;
+    padding:0 var(--edge) env(safe-area-inset-bottom); gap:0 4px;
+  }
+  [data-listening-v2] #spBottom #questionNav {grid-column:1/-1; grid-row:1; width:100%; scrollbar-width:none}
+  [data-listening-v2] #spBottom #previousQuestion,[data-listening-v2]:not(.result-mode) #spBottom #nextQuestion {
+    min-width:44px; width:44px; height:44px; padding:0;
+  }
+  #spBottom #previousQuestion span,#spBottom #nextQuestion span {display:none}
+  [data-listening-v2].result-mode #spBottom {grid-template-columns:minmax(0,1fr) auto auto}
+  #spBottom #spProgress {font-size:14px}
+  #spBottom #spProgress:has([data-tone=error]) .practice-bottom-score__count {display:none!important}
+  /* Give the failure notice two lines and reserve a separate touch target. */
+  #spProgress #spActions:has([data-tone=error]) {font-size:0}
+  #spProgress #spActions .practice-shell__save[data-tone=error] {
+    font-size:12px; max-width:5em; white-space:normal;
+  }
+  #spProgress #spActions [data-practice-save-retry]:not([hidden]) {
+    font-size:13px; min-height:44px; min-width:44px; padding:0 4px;
+  }
+  #spReview .sp-answers {gap:8px}
+  #spReview .sp-answers strong {font-size:1.1em}
+  #spReview nav button {font-size:15px}
+  [data-listening-v2] :is(.sp-dialog,.lv-dialog,#practiceExitDialog) {padding:18px; font-size:15px}
+  .lv-grid {gap:6px}
+}
+@media (max-width:390px) {
+  body.sp-focus[data-listening-v2] {--edge:5px}
+  #spTop #spMaterial {font-size:13px}
+  #spTop #spBrand button {margin-left:-4px}
+  #spTop #spGrade {font-size:12px; line-height:1.3; display:flex; gap:0}
+  #spScope {font-size:12px; white-space:nowrap}
+  [data-listening-v2] #spBottom {column-gap:6px}
+  #spBottom #spProgress {min-width:0}
+  #spProgress #spActions {font-size:11px}
+  .lv-dialog footer button {padding-inline:10px}
+  #spReview .sp-answers {grid-template-columns:1fr}
+}
+@media (max-width:360px) {
+  #spTop #spGrade {display:block}
+  [data-listening-v2] #spBottom {column-gap:4px}
+}
+@media (max-height:510px) {
+  body.sp-focus[data-listening-v2] {--bar:48px; --tools:44px}
+  [data-listening-v2] :is(.sp-dialog,.lv-dialog,#practiceExitDialog) {padding:12px 16px; max-height:96dvh}
+  [data-listening-v2] .lv-dialog p,.lv-key {margin:6px 0}
+  .lv-grid {max-height:35dvh}
+}
+@media (prefers-reduced-motion:reduce) {
+  [data-listening-v2] button:active:not(:disabled) {transform:none}
+}
+
+/* Keep both rows pinned. The track label stays visible even with a single section. */
+[data-listening-v2] #spPlayer {
+  display:flex; gap:16px; padding-inline:var(--edge); color:var(--green);
+  font:600 15px system-ui; background:#e6f5f1; border-bottom:1px solid #d2e9e4;
+}
+#spPlayer :is(#spPlay,#spRewind,#spMute,#spRate,#spVolume,#spSeek) {min-height:44px}
+#spPlayer :is(#spPlay,#spRewind,#spMute) {min-width:44px; font-size:18px}
+#spPlayer #spPlay:hover {background:#00554f; color:white}
+#spPlayer #spMute {display:inline-flex; color:var(--green)}
+#spPlayer.failed #spPlay svg {fill:none}
+#spPlayer #spRewind {position:relative; color:var(--green)}
+#spRewind svg {width:26px; height:26px}
+#spRewind span {position:absolute; font:700 12px/1 system-ui; top:calc(50% - 5px)}
+#spPlayer #spRate {
+  appearance:none; height:44px;
+  background:linear-gradient(45deg,transparent 50%,currentColor 50%) right 12px center/5px 5px no-repeat,
+    linear-gradient(-45deg,transparent 50%,currentColor 50%) right 7px center/5px 5px no-repeat, #fffefa;
+  border:1px solid #c5ded8; color:var(--green);
+  border-radius:10px; font:600 15px system-ui; padding:0 24px 0 10px; cursor:pointer;
+}
+#spPlayer #spVolume {display:block; width:12%; max-width:140px; flex:none}
+#spPlayer #spSeek {flex:1; height:44px}
+#spPlayer #spSeek:not(.sp-wave)::-webkit-slider-thumb {
+  width:17px; height:17px; border:3px solid var(--green); background:white; border-radius:50%;
+}
+#spPlayer #spSeek.sp-wave {background-size:100% 86%}
+#spPlayer #spSeek.sp-wave:focus-visible {mask:none; background-size:100% 7px}
+#spPlayer time:last-of-type {padding-right:18px}
+#spPlayer #audioGuidanceStatus {display:none!important}
+[data-listening-v2].sp-focus main.page {
+  display:flex!important; flex-direction:column; padding:0!important;
+}
+[data-listening-v2] #practiceView {flex:1; min-height:0}
+[data-listening-v2] main.page #practiceView .layout {height:100%!important; grid-template-rows:minmax(0,1fr)}
+#spListeningBar {
+  display:flex; align-items:center; height:var(--tools); flex:none; padding-inline:var(--edge);
+  color:var(--muted); background:var(--paper); border-bottom:1px solid var(--line);
+  font:500 14px system-ui; gap:10px;
+}
+#spListeningBar #sectionTabs {
+  display:flex; padding:0!important; height:100%!important; gap:4px; border:none;
+  flex-wrap:nowrap; overflow:visible; align-items:stretch;
+}
+#spListeningBar #sectionTabs .tab {
+  background:none; color:var(--muted); font:600 14px system-ui; white-space:nowrap;
+  min-width:44px; min-height:44px; border:0; border-radius:0; padding:0 14px; position:relative;
+}
+#spListeningBar #sectionTabs .tab.active {color:var(--green); box-shadow:inset 0 -3px var(--green)}
+#spScope {padding-left:8px}
+.sp-multi #spScope {border-left:1px solid var(--line); padding-left:18px}
+#spAudioStatus {margin-left:auto; white-space:nowrap; color:var(--green)}
+#spAudioStatus[data-error=true] {color:#a52d23}
+#spListeningBar :is(#spHint,#spRetry):not([hidden]) {
+  min-height:44px; min-width:44px; display:inline-flex; align-items:center; justify-content:center;
+  gap:6px; border:none; border-radius:9px; padding:0 10px; background:none;
+  color:var(--green); font:600 14px system-ui; cursor:pointer;
+}
+#spListeningBar #spRetry:not([hidden]) {color:#a52d23; text-decoration:underline}
+#spListeningBar button:hover {background:var(--mint)}
+#spHint svg {height:21px; border-bottom:3px solid #edc156}
+[data-listening-v2] .ex-hl {background:#ffe38a; color:inherit}
+[data-listening-v2] .ex-hl-toolbar button {min-height:44px}
+[data-listening-v2] .sel-tx-popover {max-height:35dvh; overflow:auto}
+[data-listening-v2] #sectionsRoot ::selection {background:#bbe2ed; color:var(--ink)}
+[data-listening-v2] #sectionsRoot:focus-visible {outline-offset:-3px}
+
+/* The paper scrolls independently. Only wide tables scroll horizontally. */
+[data-listening-v2] #sectionsRoot .panel.active {
+  max-width:1080px; margin:auto; padding:clamp(14px,2vw,32px) var(--edge) 3em!important;
+}
+[data-listening-v2] #sectionsRoot .card.group {
+  background:var(--paper); border-radius:16px; padding:clamp(18px,2.4vw,36px) clamp(20px,3vw,52px);
+  overflow-wrap:anywhere; overflow:visible; gap:0;
+}
+[data-listening-v2] #sectionsRoot .group>* {min-width:0; max-width:100%}
+[data-listening-v2] #sectionsRoot .group>.desc {
+  font:400 1em/1.55 system-ui!important; margin:0 0 1em!important; color:#384359!important;
+}
+[data-listening-v2] #sectionsRoot .desc>strong {
+  font:700 1.34em/1.35 system-ui; color:var(--ink); margin-bottom:.25em;
+}
+[data-listening-v2] #sectionsRoot .desc>b {color:var(--green)}
+[data-listening-v2] #sectionsRoot .group>h3 {
+  color:var(--ink); background:#eef4ef; font:700 1.46em/1.25 var(--serif); padding:.5em;
+}
+[data-listening-v2] #sectionsRoot .practice-form {
+  font:1.14em/1.55 var(--serif)!important; margin:0!important;
+}
+[data-listening-v2] #sectionsRoot .practice-form :is(.practice-form__prompt,.sp-label) {white-space:normal}
+[data-listening-v2] #sectionsRoot .practice-form .practice-form__content:has(.sp-label) .sp-blank {max-width:100%}
+[data-listening-v2] #sectionsRoot :is(.answer-input,.answer-select,.practice-form input.answer-unit) {
+  min-width:0!important; max-width:100%!important; min-height:44px!important;
+  border:1px solid #b6bfc7!important; border-radius:9px!important; font:inherit; padding:0 .6em;
+}
+[data-listening-v2] #sectionsRoot .answer-input {width:10em}
+[data-listening-v2] #sectionsRoot .answer-select {width:100%}
+[data-listening-v2] #sectionsRoot :is(.question,.matching-row):has(.lv-current),
+[data-listening-v2] #sectionsRoot .practice-form .practice-form__field:has(.lv-current) {
+  background:#eff9f5!important; border-radius:10px!important;
+}
+[data-listening-v2] #sectionsRoot :is(.answer-input,.answer-select).lv-current {
+  border-color:var(--green)!important; box-shadow:0 0 0 1px var(--green)!important;
+}
+[data-listening-v2] #sectionsRoot .inline-answer {min-width:0; max-width:100%; margin:.2em 0}
+[data-listening-v2] #sectionsRoot [data-kind=text-parts] {display:inline-flex; flex-wrap:wrap; gap:6px}
+[data-listening-v2] #sectionsRoot .collect {font:1.12em/1.8 var(--serif)}
+[data-listening-v2] #sectionsRoot .table-wrap {max-width:100%; overscroll-behavior-x:contain}
+[data-listening-v2] #sectionsRoot .practice-table {font:1.06em/1.55 var(--serif); min-width:min(100%,580px)}
+[data-listening-v2] #sectionsRoot .practice-table :is(td,th) {padding:.65em; min-width:6em; overflow-wrap:anywhere}
+[data-listening-v2] #sectionsRoot .practice-table :is(td,th):has(.answer-unit) {min-width:10em}
+[data-listening-v2] #sectionsRoot .practice-table .answer-unit {width:8em}
+[data-listening-v2] #sectionsRoot .question {padding:.8em; margin:.3em 0}
+[data-listening-v2] #sectionsRoot :is(.q-title,.question-title) {font-weight:620}
+[data-listening-v2] #sectionsRoot .choice {
+  display:flex; align-items:baseline; gap:.68em; padding:.55em .8em; margin:.18em 0; min-height:44px;
+  color:var(--ink); border-radius:9px; cursor:pointer;
+}
+[data-listening-v2] #sectionsRoot .choice:hover {background:#f1f4ee}
+[data-listening-v2] #sectionsRoot .choice:has(:checked) {background:#d9f0eb; color:#064e48}
+[data-listening-v2] #sectionsRoot .choice input {
+  width:18px; height:18px; flex:none; margin:0; accent-color:var(--green); transform:translateY(3px);
+}
+[data-listening-v2] #sectionsRoot .selection-hint {font-size:14px; margin-left:.8em}
+[data-listening-v2] #sectionsRoot .matching-row {padding:.65em; gap:.6em; align-items:center}
+[data-listening-v2] #sectionsRoot .matching-row>* {min-width:0}
+[data-listening-v2] #sectionsRoot .matching-row__clear {font-size:14px; min-height:44px; margin:0}
+[data-listening-v2] #sectionsRoot .matching-workspace .option-bank,
+[data-listening-v2] #sectionsRoot .map-viewer {position:sticky; top:10px; max-height:none}
+[data-listening-v2] #sectionsRoot .map-workspace__questions {position:static; max-height:none}
+[data-listening-v2] #sectionsRoot .map-toolbar button {min-height:44px}
+#spReviewTabs {display:none}
+[data-listening-v2].result-mode #spListeningBar :is(#sectionTabs,#spScope,#spHint) {display:none!important}
+[data-listening-v2].result-mode #spAudioStatus {margin-left:0}
+[data-listening-v2].result-mode #practiceView {padding:12px}
+[data-listening-v2].result-mode :is(#spReview,#transcriptPanel) {overflow-wrap:anywhere}
+
+@media (max-width:1180px), (max-height:760px) {
+  body.sp-focus[data-listening-v2] {--audio:64px}
+  [data-listening-v2] #spPlayer {gap:10px}
+  #spListeningBar #sectionTabs .tab {padding:0 10px}
+}
+@media (max-width:900px) {
+  #spHint span {display:none}
+  [data-listening-v2] #spPlayer {gap:6px}
+  #spPlayer time:last-of-type {padding-right:8px}
+  [data-listening-v2] #sectionsRoot .matching-workspace,
+  [data-listening-v2] #sectionsRoot .map-workspace {grid-template-columns:minmax(0,1fr)}
+  [data-listening-v2] #sectionsRoot .matching-workspace .option-bank,
+  [data-listening-v2] #sectionsRoot .map-viewer {position:static}
+}
+@media (max-width:740px) {
+  body.sp-focus[data-listening-v2] {--audio:56px; --tools:44px}
+  #spListeningBar {gap:2px; font-size:13px}
+  #spListeningBar #sectionTabs .tab {padding:0 7px; font-size:13px}
+  #spPlayer #spVolume {width:11%}
+  #spPlayer #spPlay {width:44px; height:44px}
+  [data-listening-v2] #spPlayer {gap:3px; font-size:13px}
+  #spPlayer #spRate {padding:0 20px 0 6px; font-size:14px}
+  [data-listening-v2] #sectionsRoot .panel.active {padding:10px 8px 3em!important}
+  [data-listening-v2] #sectionsRoot .card.group {padding:16px 14px}
+  [data-listening-v2] #sectionsRoot .practice-form {font-size:1.05em!important}
+  [data-listening-v2] #sectionsRoot .practice-form :is(.practice-form__field,.practice-form__line) {padding:.5em .2em!important}
+  [data-listening-v2] #sectionsRoot .practice-form .inline-answer {align-items:baseline; gap:.18em}
+  [data-listening-v2] #sectionsRoot .practice-form .sp-blank input.answer-unit {width:13em!important}
+  [data-listening-v2] #sectionsRoot .practice-form .sp-blank {min-width:0}
+  [data-listening-v2] #sectionsRoot .choice {padding:.5em .25em}
+  [data-listening-v2] #sectionsRoot .question {padding:.7em .3em}
+  [data-listening-v2].result-mode #practiceView {padding:6px}
+  [data-listening-v2].result-mode #practiceView .layout {display:block!important}
+  [data-listening-v2].result-mode[data-listening-pane=transcript] #practiceView .layout #spReview,
+  [data-listening-v2].result-mode:not([data-listening-pane=transcript]) #practiceView .layout #transcriptPanel {
+    display:none!important;
+  }
+  [data-listening-v2].result-mode #spReviewTabs {display:flex; margin-left:auto}
+  #spReviewTabs button {
+    font:600 14px system-ui; background:transparent; border:0; color:var(--muted);
+    min-height:44px; min-width:50px; border-radius:9px;
+  }
+  #spReviewTabs [aria-pressed=true] {background:var(--mint); color:var(--green)}
+}
+@media (max-width:600px) {
+  body.sp-focus[data-listening-v2] {--audio:96px}
+  [data-listening-v2] #spPlayer {
+    display:grid; grid-template-columns:44px 44px minmax(70px,1fr) 44px 1fr 44px;
+    grid-template-rows:44px 44px; gap:0 5px; align-content:center;
+  }
+  #spPlayer #spPlay {grid-area:2/1}
+  #spPlayer #spRewind {grid-area:2/2}
+  #spPlayer #spRate {grid-area:2/3; justify-self:center}
+  #spPlayer #spMute {grid-area:2/4}
+  #spPlayer #spVolume {grid-area:2/5/3/7; width:100%}
+  #spPlayer #spSeek {grid-area:1/2/2/6; width:100%}
+  #spPlayer time:first-of-type {grid-area:1/1; text-align:center}
+  #spPlayer time:last-of-type {grid-area:1/6; text-align:center; border:0; padding:0}
+  #spListeningBar #sectionTabs {gap:0}
+  #spListeningBar #sectionTabs .tab {font-size:0; padding:0}
+  #spListeningBar #sectionTabs .tab:before {content:attr(data-number); font:600 14px system-ui}
+  #spListeningBar:has(#spRetry:not([hidden])) #spHint {display:none}
+  #spListeningBar :is(#spHint,#spRetry):not([hidden]) {padding:0}
+  #spAudioStatus {font-size:12px}
+  #spScope {font-size:12px; padding:0}
+  #spTop:has(#spGrade:not(:empty)) #spMaterial {display:none}
+}
+@media (max-width:375px) {
+  #spListeningBar:has(#spRetry:not([hidden])) #spScope {display:none}
+  #spListeningBar {gap:0}
+  #spListeningBar #spAudioStatus {font-size:11px}
+  .sp-multi #spListeningBar {padding-inline:2px}
+}
+@media (max-height:510px) {
+  [data-listening-v2] #spPlayer {padding-block:0}
+  body.sp-focus[data-listening-v2] {--foot:calc(60px + env(safe-area-inset-bottom))}
+  [data-listening-v2] #spBottom {display:flex; gap:3px}
+  #spBottom #spProgress {min-width:0}
+  #spBottom #spActions:not(:has([data-tone=error])) {display:none}
+  [data-listening-v2]:not(.result-mode) #spBottom #nextQuestion,
+  [data-listening-v2] #spBottom #previousQuestion {padding:0; min-width:44px}
+  #spBottom :is(#previousQuestion,#nextQuestion) span {display:none}
+}
