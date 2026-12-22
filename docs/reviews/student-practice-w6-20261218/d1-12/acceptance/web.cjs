@@ -156,7 +156,7 @@ async function main() {
   const row = async () => (await get('/__t/state')).rows.find(r => newC.endsWith(r.access_token));
   await get('/__t/recording/gone');
   await teacher.waitForSelector('[data-replace-status] .replace-alert');
-  assert.match(await teacher.innerText('[data-replace-status] .replace-alert'), /新卷现在不能开考：听力第 1 部分的录音缺失.*学生还没有开始计时/);
+  assert.match(await teacher.innerText('[data-replace-status] .replace-alert'), /新卷现在不能正常开考：听力第 1 部分的录音缺失.*学生还没有开始计时/);
   await shot(teacher, 'teacher-recording-lost');
   await c.goto(newC + '/listening');
   await gate('录音暂时不能播放，正在自动重试。还没有开始计时，请告诉老师。');

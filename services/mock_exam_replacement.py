@@ -191,7 +191,7 @@ def trouble(link, library):
     except papers.Unavailable as error:
         reason = error.reason or "试卷暂时读不到"
     return reason and (
-        f"新卷现在不能开考：{reason}。学生还没有开始计时。"
+        f"新卷现在不能正常开考：{reason}。学生还没有开始计时。"
         "请恢复文件或改正题库，学生的页面会自动重试；也可以到新场成绩页再换一套。"
     )
 
