@@ -660,6 +660,24 @@ class Exam(_DesktopCase):
         self.post("submit", answers={"q1": "April"})
         self.assertIsNone(self.reading_score())
 
+    def test_answers_are_kept_when_only_another_paper_is_left(self):
+        """Without the record, the questions of the library say nothing about the ones answered."""
+        self.reading()
+        question = self.r["passages"][0]["groups"][0]["questions"][0]
+        self.assertEqual(question["id"], "q1")
+        with self.app.app_context():
+            db.session.delete(db.session.get(MockExamBinding, self.sid))
+            db.session.commit()
+        question["id"] = "renumbered"
+        self.edit_reading()
+        self.post("save", answers={"q1": "April"})
+        self.post("save", 409, answers={"q 1": "April"})
+        self.post("submit", answers={"q1": "April"})
+        self.assertIsNone(self.reading_score())
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            self.assertEqual(json.loads(row.reading_answers_json), {"q1": "April"})
+
     def test_exam_does_not_start_without_a_kept_paper(self):
         proof = self.prepare()["proof"]
         error = OperationalError("disk I/O error", {}, Exception("disk I/O error"))

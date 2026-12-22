@@ -275,7 +275,8 @@ def act(row, section, action, data, device, arrived=None):
             answers=runtime.parse_draft(row, section),
         )
     answers = data["answers"]
-    if not _acceptable(answers, paper):
+    # Without the record, the library may hold other questions than those which were answered.
+    if not _acceptable(answers, paper if version else None):
         return dict(info, error="invalid_answers")
     try:
         saved = runtime.save_draft(row, section, answers, sent)

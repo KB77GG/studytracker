@@ -207,3 +207,16 @@ def confirm(row, section, paper, who, now=None):
 def confirmed(row, section):
     record = binding(row)
     return bool(record and section in json.loads(record.confirmed_json or "{}"))
+
+
+def fixed_apart(row):
+    """Sections which fixed their own paper, because the record of the whole set had gone missing.
+
+    What was shown and marked is one and the same revision, but maybe not the one of the set.
+    """
+    record = binding(row)
+    starts = [getattr(row, f"{section}_started_at") for section in SECTIONS]
+    first = min(filter(None, starts), default=None)
+    if not record or not first or not record.bound_at or record.bound_at <= first:
+        return []
+    return [section for section in versions(row) if not confirmed(row, section)]

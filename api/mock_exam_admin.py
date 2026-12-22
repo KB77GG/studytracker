@@ -79,6 +79,7 @@ def exam_session_detail(exam_id, session_id):
             "writing": prompts.note,
         },
         paper_checks=_paper_checks(sess),
+        fixed_apart=papers.fixed_apart(sess),
         media_replaced=replaced,
         media_missing=missing,
         writing_tasks=review.build_writing_review_tasks(prompts.content),

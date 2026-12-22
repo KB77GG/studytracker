@@ -333,6 +333,45 @@ class UnprovenPaperTest(WebPaperTest):
                     # The exam goes on.
                     self.page("reading" if section == "listening" else "writing")
 
+    def detail(self):
+        url = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
+        page = self.s.teacher_client().get(url)
+        self.assertEqual(page.status_code, 200)
+        return page.get_data(as_text=True)
+
+    def test_sections_after_a_lost_record_are_one_paper_each_and_the_teacher_knows(self):
+        """Listening had fixed all papers. Without that record each later section fixes its own."""
+        note = "单独固定"
+        self.begin("listening")
+        self.assertNotIn(note, self.detail())
+        self.lose_record()
+        for section in papers.SECTIONS:
+            self.edit(section, "SECOND")
+        self.submit("listening")
+        self.assertEqual(self.score("listening"), (None, None))  # not marked with the second one
+        self.assertIn("SECOND", self.page("reading"))
+        for section in ("reading", "writing"):
+            self.edit(section, "THIRD")
+        self.assertNotIn("THIRD", self.page("reading"))
+        self.assertIn(note, self.detail())
+        self.post("submit-reading", answers={"1": "FALSE"})
+        self.assertEqual(self.score("reading"), (1, 1))  # as it was shown
+        self.assertIn("THIRD", self.page("writing"))
+        self.edit("writing", "FOURTH")
+        self.assertNotIn("FOURTH", self.page("writing"))
+        self.post("submit-writing", essay_task1="First.", essay_task2="Second.")
+        with self.s.app.app_context():
+            self.assertEqual(set(papers.versions(self.row())), {"reading", "writing"})
+        page = self.detail()
+        self.assertIn(note, page)
+        self.assertIn('data-paper-check="listening"', page)
+
+    def test_an_ordinary_sitting_has_no_such_note(self):
+        self.begin("reading")
+        self.submit("reading")
+        self.page("writing")
+        self.assertNotIn("单独固定", self.detail())
+
     def test_lost_copy(self):
         for section in ("listening", "reading"):
             with self.subTest(section=section):

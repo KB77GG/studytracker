@@ -4,6 +4,13 @@
   <p>学生的作答存成了 NOT，标准答案是 NOT GIVEN，旧系统按错题计分。本场没有可证实的试卷版本，成绩没有自动改动，请老师核对。</p>
 </div>
 {% endif %}
+{% if fixed_apart %}
+{% set names = {'listening': '听力', 'reading': '阅读', 'writing': '写作'} %}
+<div class="card" role="note">
+  <strong>本场第一次开考时的整套试卷记录缺失。</strong>
+  <p>{% for section in fixed_apart %}{{ names[section] }}{% if not loop.last %}、{% endif %}{% endfor %}在学生开始那一科时，按当时的题库单独固定了试卷。展示和判分用的是同一版，之后不会再变；它可能和其他学生的版本不同。</p>
+</div>
+{% endif %}
 {% if media_replaced or media_missing %}
 <div class="card" role="note">
   <strong>本场的媒体文件和开考时不一致，或已经缺失。</strong>
