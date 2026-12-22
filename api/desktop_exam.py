@@ -174,6 +174,7 @@ def _valid(section, action, data):
 
 
 def post(sid, section, action):
+    arrived = datetime.utcnow()
     if not request.is_json or not 0 < (request.content_length or 0) <= 120000:
         return access.deny("invalid_request", 400)
     data = request.get_json(silent=True)
@@ -186,7 +187,7 @@ def post(sid, section, action):
         if not row:
             db.session.rollback()
             return access.deny()
-        result = exam.act(row, section, action, data, _device())
+        result = exam.act(row, section, action, data, _device(), arrived)
         error = result.get("error")
         if action == "event" and error == "not_started" and exam.playable(row):
             arrangement.receive(row)  # only an open and visible preparation page asks

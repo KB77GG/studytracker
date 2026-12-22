@@ -1,8 +1,12 @@
 """Editing the library around a web mock exam: real routes and loaders, synthetic papers."""
 
 import json
+import sqlite3
 import threading
+import time
 import unittest
+from contextlib import closing
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from sqlalchemy.exc import OperationalError
@@ -194,6 +198,75 @@ class FixedPaperTest(WebPaperTest):
         self.assertEqual(self.submit("reading", 409)["code"], "section_not_active")
         self.submit("listening")
         self.assertTrue(self.submit("listening")["already_submitted"])
+
+
+class WaitingTest(WebPaperTest):
+    """Another request holds the writer slot. That time is not the student's."""
+
+    def while_busy(self, call, seconds=0.9):
+        """(result, when the slot was free again)."""
+        with self.s.app.app_context():
+            path, replies = db.engine.url.database, []
+        with closing(sqlite3.connect(path, isolation_level=None)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            thread = threading.Thread(target=lambda: replies.append(call()))
+            thread.start()
+            time.sleep(seconds)
+            self.assertEqual(replies, [])
+            free = datetime.utcnow()
+            other.execute("ROLLBACK")
+        thread.join(30)
+        return replies[0], free
+
+    def test_no_clock_runs_before_the_page_can_open(self):
+        self.begin("listening")
+        self.submit("listening")
+        for section in ("reading", "writing"):
+            with self.subTest(section):
+                page, free = self.while_busy(lambda section=section: self.page(section))
+                self.assertIn(STEM if section == "reading" else "Task 1", page)
+                started, deadline = self.clock(section)
+                self.assertGreaterEqual(started, free)
+                self.assertEqual(deadline - started, timedelta(minutes=60))
+                if section == "reading":
+                    self.submit("reading")
+
+    def test_answers_which_arrived_in_time_count(self):
+        for section in ("listening", "reading"):
+            for how in ("submit", "save"):
+                with self.subTest(section, how=how):
+                    self.fresh_sitting()
+                    self.begin(section)
+                    self.assertEqual(self.draft(section, {"1": "FALSE"}), 200)
+                    self.s.expire(section, 0.5)
+                    if how == "submit":
+                        reply, _free = self.while_busy(lambda s=section: self.submit(s))
+                        self.assertFalse(reply["auto_submitted"])
+                    else:
+                        reply = self.while_busy(lambda s=section: self.draft(s, {"1": "TRUE"}))
+                        self.assertEqual(reply[0], 200)
+                        self.assertEqual(self.draft(section, {"1": "FALSE"}), 409)  # too late
+                    self.assertEqual(self.score(section), (1, 1))
+                    with self.s.app.app_context():
+                        late = getattr(self.row(), section + "_auto_submitted")
+                        self.assertEqual(late, how == "save")
+
+    def test_answers_which_arrived_late_do_not(self):
+        self.begin("reading")
+        self.assertEqual(self.draft("reading", {"1": "FALSE"}), 200)
+        self.s.expire("reading")
+        reply, _free = self.while_busy(lambda: self.submit("reading"))
+        self.assertTrue(reply["auto_submitted"])
+        self.assertEqual(self.score("reading"), (0, 1))
+
+    def test_essays_which_arrived_in_time_are_not_marked_as_late(self):
+        self.begin("reading")
+        self.submit("reading")
+        self.page("writing")
+        self.s.expire("writing", -4.5)  # five seconds are allowed for sending them
+        essays = {"essay_task1": "First.", "essay_task2": "Second."}
+        reply, _free = self.while_busy(lambda: self.post("submit-writing", **essays))
+        self.assertFalse(reply["auto_submitted"])
 
 
 class UnreadablePaperTest(WebPaperTest):

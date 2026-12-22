@@ -205,8 +205,12 @@ def listen_through(row, section):
             papers.load(row.exam, section, version=integrity.pinned(row, section))
 
 
-def act(row, section, action, data, device):
+def act(row, section, action, data, device, arrived=None):
+    """``arrived``: answers count which were there before the deadline, however long they waited
+    for the writer slot. Every other moment, the start of a clock included, is the present one.
+    """
     now = datetime.utcnow()
+    sent = min(arrived or now, now) if action in {"save", "submit"} else now
     current = stage(row)
     if current != section:
         if (
@@ -217,7 +221,7 @@ def act(row, section, action, data, device):
             return {"next": current}
         return {"error": "wrong_section"}
     active = bool(getattr(row, section + "_started_at"))
-    if active and runtime.deadline_expired(row, section, now):
+    if active and runtime.deadline_expired(row, section, sent):
         policy = integrity.policy_for(row)
         if policy["mode"] == "enforce":
             guard = integrity.Guard(row, section, data["page"], device, policy, now)
@@ -274,9 +278,9 @@ def act(row, section, action, data, device):
     if not _acceptable(answers, paper):
         return dict(info, error="invalid_answers")
     try:
-        saved = runtime.save_draft(row, section, answers, now)
+        saved = runtime.save_draft(row, section, answers, sent)
     except ValueError:
         return dict(info, error="invalid_answers")
     if not saved or action == "submit":
-        return _finish(row, section, paper.raw if paper and version else None, now, answers)
+        return _finish(row, section, paper.raw if paper and version else None, sent, answers)
     return dict(info, saved=timestamp(now))

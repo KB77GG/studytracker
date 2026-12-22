@@ -2,6 +2,9 @@
 
 Routes check who is asking and turn the outcome into a response. Every change of a sitting is
 decided here on its row as it stands under the writer slot, see ``mock_exam_sitting``.
+
+Waiting for that slot is not the student's time: a clock starts once the slot is held, and what
+the student sends is late only when it arrived after the deadline.
 """
 
 from contextlib import contextmanager
@@ -77,18 +80,17 @@ def _locked(row):
     return row
 
 
-def open_section(row, section, library, now=None):
+def open_section(row, section, library):
     """(paper, version of the set) to show, or (None, None) once the section has been collected.
 
     Listening starts later, by its own request, so its page only displays a candidate. The other
     sections start their clock by opening.
     """
-    now = now or datetime.utcnow()
     if not getattr(row, f"{section}_started_at"):
         if section == "listening" and not papers.begun(row):
             return _candidate(row, library)
-        row = _begin(row, section, library, now)
-    elif section in runtime.OBJECTIVE_SECTIONS and collect_expired(row, section, library, now):
+        row = _begin(row, section, library)
+    elif section in runtime.OBJECTIVE_SECTIONS and collect_expired(row, section, library):
         return None, None
     paper = papers.load(row, section, library).content
     if not paper or not check.opens(section, paper):
@@ -104,13 +106,14 @@ def _candidate(row, library):
     return found["listening"], papers.set_version(found)
 
 
-def _begin(row, section, library, now):
+def _begin(row, section, library):
     with _writing("paper_not_kept"):
         row = _locked(row)
         if not getattr(row, f"{section}_started_at"):
             if section not in papers.versions(row):
-                papers.bind(row, papers.current(row.exam, library, [section]), now)
+                papers.bind(row, papers.current(row.exam, library, [section]))
             papers.secure(row, section, library)
+            now = datetime.utcnow()
             if section == "writing":
                 row.writing_started_at = now
                 row.writing_deadline_at = now + timedelta(minutes=row.exam.writing_minutes)
@@ -165,14 +168,14 @@ def _active(row, section):
     return row
 
 
-def collect_expired(row, section, library, now=None):
+def collect_expired(row, section, library):
     """Take what was saved in time. True when the section is, or already was, handed in."""
-    if not runtime.deadline_expired(row, section, now):
+    if not runtime.deadline_expired(row, section):
         return False
     with _writing("not_saved"):
         row = _locked(row)
         paper = papers.marking(row, section, library)
-        runtime.finalize_expired_section(row, row.exam, section, paper, now)
+        runtime.finalize_expired_section(row, row.exam, section, paper)
         _finish(row)
     return True
 
@@ -185,9 +188,10 @@ def _finish(row):
 
 def save_draft(row, section, answers, library):
     """(row, saved). An expired section is handed in instead. ValueError for unusable answers."""
+    arrived = datetime.utcnow()
     with _writing("not_saved"):
         row = _active(row, section)
-        if saved := runtime.save_draft(row, section, answers):
+        if saved := runtime.save_draft(row, section, answers, arrived):
             db.session.commit()
         else:
             db.session.rollback()
@@ -198,17 +202,19 @@ def save_draft(row, section, answers, library):
 
 def submit_objective(row, section, answers, seconds, library):
     """Mark the answers, or keep them for a teacher when the paper cannot be proven."""
+    arrived = datetime.utcnow()
     with _writing("not_saved"):
         row = _locked(row)
         if getattr(row, f"{section}_submitted_at"):
             db.session.rollback()
             return {"already_submitted": True}
         row = _active(row, section)
-        answers, late = runtime.submission_answers(row, section, answers)
+        answers, late = runtime.submission_answers(row, section, answers, arrived)
         paper = papers.marking(row, section, library)
         grade = runtime.grade_objective_section(paper, answers, section) if paper else {}
+        writes = bool(row.exam.writing_test_id)
         runtime.persist_section_grade(
-            row, section, grade, answers, seconds, late, has_writing=bool(row.exam.writing_test_id)
+            row, section, grade, answers, seconds, late, has_writing=writes, now=arrived
         )
         _finish(row)
     return {"result": grade, "auto_submitted": late, "pending_check": not paper}
@@ -227,12 +233,13 @@ def save_writing(row, essays):
 
 def submit_writing(row, essays, seconds):
     """The essays are not marked here: a teacher reviews them."""
+    now = datetime.utcnow()  # when they arrived
     with _writing("not_saved"):
         row = _locked(row)
         if row.writing_submitted_at:
             db.session.rollback()
             return {"already_submitted": True}
-        row, now = _active(row, "writing"), datetime.utcnow()
+        row = _active(row, "writing")
         late = writing.is_auto_submitted(row.writing_deadline_at, now)
         counts = writing.finalize_writing_submission(row, *essays, seconds, late, now=now)
         row.current_section = MockExamSession.SECTION_FINISHED

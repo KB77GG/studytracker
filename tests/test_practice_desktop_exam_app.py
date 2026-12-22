@@ -4,9 +4,13 @@ import html
 import json
 import re
 import shutil
+import sqlite3
 import subprocess
+import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -448,6 +452,55 @@ class Exam(_DesktopCase):
         started = self.start()
         song.write_bytes(whole[: len(whole) // 2])
         self.assertEqual(self.post("resume")["durations"], started["durations"])
+
+    def while_busy(self, call, seconds=0.9):
+        """(result, when the slot was free again). Another request holds the writer slot."""
+        path, replies = self.engine.url.database, []
+        with closing(sqlite3.connect(path, isolation_level=None)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            thread = threading.Thread(target=lambda: replies.append(call()))
+            thread.start()
+            time.sleep(seconds)
+            self.assertEqual(replies, [])
+            free = datetime.utcnow()
+            other.execute("ROLLBACK")
+        thread.join(30)
+        return replies[0], free
+
+    def nearly_over(self):
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            row.reading_started_at = datetime.utcnow() - timedelta(minutes=2)
+            row.reading_deadline_at = datetime.utcnow() + timedelta(seconds=0.5)
+            state = ExamIntegrityState.query.filter_by(exam_ref=str(self.exam)).one()
+            state.last_seen_at = datetime.utcnow()
+            db.session.commit()
+
+    def test_waiting_for_the_writer_takes_no_exam_time(self):
+        for how in ("submit", "save"):
+            with self.subTest(how):
+                proof = self.prepare()["proof"]
+                _reply, free = self.while_busy(lambda proof=proof: self.post("start", proof=proof))
+                with self.app.app_context():
+                    row = db.session.get(MockExamSession, self.sid)
+                    self.assertGreaterEqual(row.listening_started_at, free)
+                self.finish_audio()
+                self.post("submit", answers={})
+                self.section = "reading"
+                self.start()
+                self.post("save", answers={"q1": "wrong"})
+                self.nearly_over()
+                reply, _free = self.while_busy(
+                    lambda how=how: self.post(how, answers={"q1": "April"})
+                )
+                if how == "submit":
+                    self.assertFalse(reply["auto"])
+                else:
+                    self.assertTrue(reply["saved"])
+                    # What comes later is late, as ever.
+                    self.assertTrue(self.post("submit", answers={"q1": "wrong"})["auto"])
+                self.assertEqual(self.reading_score(), 1)
+                self.again()
 
     def test_recordings_are_decoded_before_the_writer_slot(self):
         """Every other student who saves an answer waits for that slot."""
