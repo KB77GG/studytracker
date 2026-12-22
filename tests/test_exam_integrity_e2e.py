@@ -225,6 +225,9 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                     self.assertEqual(source.count(snippet), count)
                     source = source.replace(snippet, "")
             served = response.get_data(as_text=True)
+            # The source check in test_exam_sprint_intensive_pipeline cannot follow includes.
+            for name in ("listening_intensive", "intensiveData", "exam_sprint_intensive"):
+                self.assertNotIn(name, served)
             if suffix in {"/listening", "/reading"}:
                 # W4.2-3: staff read a student's record by the task number alone. These
                 # lines follow the exam's early return, so an exam never runs them. Map
@@ -248,6 +251,12 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 self.assertNotIn("SagePaper?.tabletVolume", served)
                 self.assertNotIn("playback: {muted:", served)
                 source = source.replace(tablet, previous)
+                # The Cambridge review assets moved to their own file, unchanged.
+                review = "practice/_cambridge_review.html"
+                tag = '{% include "' + review + '" %}'
+                self.assertEqual(source.count(tag), 1)
+                assets = (ROOT / "templates" / review).read_text().rstrip("\n")
+                source = source.replace(tag, assets)
             # Reviewed upstream sources keep this test usable in shallow CI clones.
             # Full normalized source pins for 2G. The other two pages still
             # use ecc06f23. The independent 2g/exam_render.py check against

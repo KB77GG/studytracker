@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-22 — 修复 D1.2 遗留的 CI 失败（Claude，已授权）
+
+剑桥听力复盘资源移出共用听力模板，练习页输出不变，隔离测试未放宽，并增加模考页输出检查。网页端监考核对后不需要改代码，补一项回归测试。推送到 `claude/laughing-pasteur-il1c9z`，没有合并、部署或发布。
+
 ## 2026-12-22 — Sage Path 复盘、D1.12 与监考修复（Claude，已授权推送分支）
 
 完成 [D1.1–D1.11 复盘](reviews/student-practice-w6-20261218/d1-12/REVIEW_BEFORE_D112.md)、[D1.12 学习桌任务管理与复盘直达](reviews/student-practice-w6-20261218/d1-12/REVIEW_AFTER_D112.md)，并[修复两个监考 P0、增加中断人工核实](reviews/student-practice-w6-20261218/d1-12/EXAM_FIX_D112.md)。Python、Node 回归和 Linux Electron 场景通过，Mac 待验。推送到 `claude/laughing-pasteur-il1c9z`，没有合并、部署或发布。

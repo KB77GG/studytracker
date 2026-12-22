@@ -7,8 +7,9 @@
 - **D1.12**：学习桌任务搜索、六个筛选、续做与返回位置恢复、听读复盘按作答记录编号直达。
 - **监考**：两个 P0（R1、R2）已修；桌面端超过 60 秒无联系，监考页提示人工核实（R7），不计离开、不锁卷。没有表结构变更。
 - **验证**：便携回归 291 项（286 通过、5 跳过），模考与监考组 165 项、学习桌组 106 项（跳过 5）无失败，Node 223 项通过；T01–T11 与监考场景在 Linux 真实 Electron 窗口用合成数据执行。T09 全端对照与 T08 换号只有部分覆盖。
-- **CI**（`ec0f0fed`，[运行 50967888514](https://github.com/KB77GG/studytracker/actions/runs/50967888514)）：`account-provisioning`（含监考全链路）、`task-planner`、`teacher-web-render` 通过；`lint` 失败为既有的仅提示项；`test` 有 1 项失败，见下一条。
-- **阶段遗留的 CI 失败**：`tests.test_exam_sprint_intensive_pipeline` 要求 `templates/listening/test_practice.html` 不出现 `listening_intensive`，D1.2（`39b476ed`）在该模板加了这个脚本。基线 `3d71d563` 同样失败，之前的阶段提交都带 `[skip ci]`，所以没有暴露。脚本只在非模考的剑桥听力复盘里输出，模考页不加载。合并前需要处理，不能靠放宽测试解决。
+- **CI**（`ec0f0fed`，[运行 50967888514](https://github.com/KB77GG/studytracker/actions/runs/50967888514)）：`account-provisioning`（含监考全链路）、`task-planner`、`teacher-web-render` 通过；`lint` 失败为既有的仅提示项；`test` 有 1 项失败，见下一条，修复后的结果看该分支最新提交。
+- **阶段遗留的 CI 失败，已修**：D1.2（`39b476ed`）在共用听力模板里引用了精听脚本，`tests.test_exam_sprint_intensive_pipeline` 因此失败；之前的阶段提交都带 `[skip ci]`，没有暴露。现把剑桥听力复盘的三行资源移到 `templates/practice/_cambridge_review.html`，练习页输出逐字节不变，隔离测试没有放宽，并在 `tests.test_exam_integrity_e2e` 增加四个模考页的输出检查。
+- **网页端监考核对**：用真实页面和服务端核对了离开记录，没有发现需要修的问题，`static/js/exam_guard.js` 与规则代码未改，只补了一项回归测试。
 - **未完成**：Mac 上的关窗与退出复验（步骤见修复说明），通过前不应开放正式模考；R3 考试中改卷后无法收卷，未处理。
 - **部署状态**：没有合并 main、部署、打包、签名、上传小程序，没有接触生产、真实账号或真题。
 - **注意**：仓库公开，监考问题的触发方法不写入文档，细节在负责人手上。

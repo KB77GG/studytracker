@@ -982,9 +982,7 @@ body.practice-listening-page .practice-bottom-score .result-box {
 <script defer src="/static/js/review_pair_data.js?v=pwa2e1"></script>
 <script defer src="/static/js/review_pairs.js?v=pwa2e1"></script>
 {%- if cambridge_review %}
-<link rel="stylesheet" href="/static/css/review_listening.css?v=pwa2e2">
-<script defer src="/static/js/listening_intensive.js"></script>
-<script defer src="/static/js/review_listening.js?v=pwa2e2"></script>{% endif %}{% endif %}
+{% include "practice/_cambridge_review.html" %}{% endif %}{% endif %}
 <script defer src="/static/js/paper.js{% if review_v2 %}?v=pwa2e2{% elif listening_v2 %}?v=pwa2d1{% endif %}" data-subject="listening"></script>
 {%- if listening_v2 %}
 <link id="listeningV2Style" rel="stylesheet" href="/static/css/listening_v2.css?v=pwa2d1">

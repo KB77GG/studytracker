@@ -26,6 +26,13 @@
 | `services/exam_integrity.py`、`api/exam_integrity.py` | 修改 | 汇总待核实中断；新增“已核实中断”操作 |
 | `templates/admin/mock_exam_integrity.html` | 修改 | 监考页提示与按钮 |
 
+## CI 遗留修复
+
+| 文件 | 状态 | 用途 |
+|---|---|---|
+| `templates/practice/_cambridge_review.html` | 新增 | 剑桥听力复盘的三行资源，内容不变 |
+| `templates/listening/test_practice.html` | 修改 | 改为引用上面的文件 |
+
 ## 测试
 
 | 文件 | 状态 | 用途 |
@@ -35,6 +42,8 @@
 | `tests/test_practice_desktop_listening_app.py` | 修改 | 回执编号、音频变更标记 |
 | `tests/test_practice_desktop_exam.js`、`tests/test_practice_desktop_exam_app.py` | 修改 | 页面时间、重复投递、中断核实 |
 | `tests/test_exam_integrity_routes.py` | 修改 | 中断核实接口，网页端不受影响 |
+| `tests/test_exam_integrity_e2e.py` | 修改 | 四个模考页的输出不含精听内容；对应新的模板文件 |
+| `tests/test_exam_guard.js` | 修改 | 网页端离开记录的先后顺序 |
 | `desktop/test/exam-visibility.test.cjs` | 修改 | 考试前、中、后的关窗行为 |
 
 ## 文档与验收（均在 `docs/`）

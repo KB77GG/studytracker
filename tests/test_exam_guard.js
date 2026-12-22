@@ -725,6 +725,30 @@ test('visibility timestamps are strictly increasing even within one clock millis
   assert.equal(transition('visible', 999).client_ts, 1003);
 });
 
+test('a device clock set back during the page keeps every later departure in order', async t => {
+  const h = harness('reading', 'enforce');
+  let now = 5000000000;
+  t.mock.method(Date, 'now', () => now);
+  h.instance = guard.install(h.win, h.config);
+  await flush();
+  const leave = async () => {
+    for (const visibility of ['hidden', 'visible']) {
+      h.doc.visibilityState = visibility;
+      h.doc.emit('visibilitychange');
+      await flush();
+      now += 3000;
+    }
+  };
+  await leave();
+  now -= 3600000;
+  await leave();
+  await leave();
+  const events = h.requests.map(r => r.payload).filter(e => e && ['hidden', 'visible'].includes(e.type));
+  assert.deepEqual(events.map(e => e.type), ['hidden', 'visible', 'hidden', 'visible', 'hidden', 'visible']);
+  events.slice(1).forEach((event, i) => assert.ok(event.client_ts > events[i].client_ts));
+  h.instance.stop();
+});
+
 test('offline hidden and visible events replay in order with original times and queued duration', async t => {
   const h = harness('reading', 'enforce');
   const clock = controlledClock(h, 1000000);

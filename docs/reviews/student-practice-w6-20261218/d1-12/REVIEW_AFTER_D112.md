@@ -49,9 +49,9 @@ T09 没有做 Chrome、WebKit、小程序真机的全端对照。T08 的不同�
 | `portable/smoke.sh` 阅读、听力、模考 | 通过 |
 | `verify.py --history` | 历史 283 份一致；与 D1.11 的差异只有 [文件清单](CHANGED_FILES_D112.md) 列出的文件 |
 | ruff（改动的 Python 与验收脚本） | 通过 |
-| GitHub CI（`ec0f0fed`） | 监考全链路等 3 个作业通过；`test` 作业 1 项失败，是 D1.2 遗留，基线同样失败，见下 |
+| GitHub CI（`ec0f0fed`） | 监考全链路等 3 个作业通过；`test` 作业 1 项失败，是 D1.2 遗留，基线同样失败，之后已修，见下 |
 
-**复盘漏掉的一项（P2，未处理）**：D1.2 在共用听力模板里加了 `listening_intensive.js`，违反 `test_exam_sprint_intensive_pipeline` 的隔离检查。该脚本只在非模考的剑桥听力复盘里输出，模考页不加载，但 CI 会一直是红的。便携测试清单不含这个测试，所以开工前复盘没有发现。
+**复盘漏掉的一项（P2，已修）**：D1.2 在共用听力模板里引用了精听脚本，违反 `test_exam_sprint_intensive_pipeline` 的隔离检查。便携测试清单不含这个测试，所以开工前复盘没有发现。脚本只在非模考的剑桥听力复盘里输出，模考页本来就不加载。现把那三行资源移到 `templates/practice/_cambridge_review.html`：练习页 8 种输入的输出逐字节不变，隔离测试原样通过，另加四个模考页的输出检查。
 
 ## 4 过程中发现并修正的问题
 
