@@ -1,6 +1,5 @@
 """Desktop writes must decide integrity AND answers in one database transaction."""
 
-import json
 import os
 import re
 from datetime import timedelta
@@ -10,6 +9,7 @@ from sqlalchemy import select
 from models import ExamIntegrityEvent, ExamIntegrityPolicy, db
 from services import exam_integrity as integrity
 from services import exam_integrity_rules as rules
+from services import mock_exam_paper_copy as copies
 
 ID = re.compile("[a-f0-9]{32}")
 SIGNALS = {"copy_blocked": {"cut", "copy"}, "paste_blocked": {"paste", "drop", "beforeinput"}}
@@ -242,10 +242,9 @@ class Guard:
             return "away"
         return None
 
-    def pin(self, version, later=None):
+    def pin(self, version):
         # No answer or device content. A stable paper digest guards against
         # grading a different revision on refresh or deadline collection.
-        # Listening also fixes the revisions of the sections still to come.
         db.session.add(
             ExamIntegrityEvent(
                 state_id=self.state.id,
@@ -254,23 +253,22 @@ class Guard:
                 type="desktop_start",
                 section=self.section,
                 question_ref=version,
-                detail_json=json.dumps(later or {}),
                 created_at=self.now,
             )
         )
 
 
 def pinned(row, section):
-    """The paper revision this sitting is bound to, once it has started here."""
+    """The paper revision this sitting is bound to, in either channel."""
     state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
-    if not state:
-        return None
-    versions = {}
-    for event in db.session.scalars(
-        select(ExamIntegrityEvent)
-        .filter_by(state_id=state.id, type="desktop_start")
-        .order_by(ExamIntegrityEvent.id)
-    ):
-        versions.update(json.loads(event.detail_json or "{}"))
-        versions[event.section] = event.question_ref
-    return versions.get(section)
+    started = state and db.session.scalar(
+        select(ExamIntegrityEvent.question_ref)
+        .filter_by(state_id=state.id, section=section, type="desktop_start")
+        .limit(1)
+    )
+    if started:
+        return started
+    # Reading before it starts, or a sitting which began in the browser. Before listening
+    # begins there is only what a page last displayed: the newest paper counts then.
+    begun = row.listening_started_at or row.listening_submitted_at
+    return copies.versions(row).get(section) if begun else None

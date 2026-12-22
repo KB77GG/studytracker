@@ -1,6 +1,5 @@
 """A narrow, presentation-only projection of assigned IELTS papers."""
 
-import hashlib
 import json
 import math
 import re
@@ -13,8 +12,8 @@ from pathlib import Path
 from flask import current_app
 
 from practice_tables import normalize_practice_table
+from services import mock_exam_paper_copy as copies
 from services.exam_sprint import _asset_digest, state_directory
-from services.exam_sprint_store import _immutable_bytes
 from services.ielts_exam_payload import build_simulation_payload
 from services.ielts_practice_scoring import _reading_shared_expected
 from services.practice_library_offline import load_offline_test_ids
@@ -171,29 +170,6 @@ class Paper:
     version: str
 
 
-def _canonical(raw):
-    return json.dumps(raw, sort_keys=True).encode()
-
-
-def _copy(version):
-    return state_directory(current_app.root_path) / "started" / f"{version}.json"
-
-
-def keep(paper):
-    """Store the revision a sitting starts with. Later edits are for later sittings."""
-    _immutable_bytes(_copy(paper.version), _canonical(paper.raw))
-
-
-def _kept(version):
-    try:
-        data = _copy(version).read_bytes()
-    except FileNotFoundError:
-        return None
-    if hashlib.sha256(data).hexdigest() != version:
-        raise Unavailable
-    return json.loads(data)
-
-
 def load(exam, section, *, media=True, version=None):
     """The current paper, or exactly the given revision."""
     try:
@@ -213,7 +189,7 @@ def load(exam, section, *, media=True, version=None):
 
 def _load(exam, section, media, version):
     ref = getattr(exam, section + "_test_id")
-    raw = version and _kept(version)
+    raw = version and copies.read(version)
     kept = bool(raw)
     if not kept:
         if ref.startswith("reading_jijing_") and ref in load_offline_test_ids(
@@ -300,7 +276,7 @@ def _load(exam, section, media, version):
         units.append(item)
     if not keys or len(keys) != len(set(keys)):
         raise Unavailable
-    digest = version if kept else hashlib.sha256(_canonical(raw)).hexdigest()
+    digest = version if kept else copies.digest(raw)
     if version and digest != version:
         raise Unavailable
     return Paper(raw, units, set(keys), clips, durations, images, digest)

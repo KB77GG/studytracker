@@ -21,8 +21,8 @@ from models import (
     db,
 )
 from services import desktop_exam_guard as guard
-from services import desktop_exam_paper as papers
 from services import exam_integrity as service
+from services import mock_exam_paper_copy as copies
 from tests import desktop_exam_fixture as fixture
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB, _DesktopCase
 
@@ -413,6 +413,40 @@ class Exam(_DesktopCase):
         self.post("submit", answers={"q1": "April"})
         self.assertEqual(self.reading_score(), 1)
 
+    def web(self, path, status=200, **data):
+        """The browser exam page and its API, by the token of the same sitting."""
+        with self.app.app_context():
+            token = db.session.get(MockExamSession, self.sid).access_token
+        url = f"/exam/{self.exam}/session/{token}/{path}"
+        if path in {"listening", "reading"}:
+            response = self.client.get(url)
+        else:
+            response = self.client.post("/api" + url, json=data)
+        self.assertEqual(response.status_code, status, response.data[:300])
+        return response.get_data(as_text=True)
+
+    def test_sitting_begun_in_the_browser_keeps_its_paper_on_the_desktop(self):
+        self.web("listening")
+        self.web("start-listening")
+        self.edit_reading()
+        self.web("submit-listening", answers={"q11": "Monday"})
+        self.section = "reading"
+        self.assertNotIn("An edited question", json.dumps(self.start()["units"]))
+        self.post("submit", answers={"q1": "April"})
+        self.assertEqual(self.reading_score(), 1)
+
+    def test_sitting_begun_on_the_desktop_keeps_its_paper_in_the_browser(self):
+        self.reading()
+        self.edit_reading()
+        self.assertNotIn("An edited question", self.web("reading"))
+        self.web("submit-reading", answers={"q1": "April"})
+        self.assertEqual(self.reading_score(), 1)
+
+    def test_page_left_open_in_the_browser_does_not_bind_a_desktop_start(self):
+        self.web("listening")
+        self.edit_reading()
+        self.assertIn("An edited question", json.dumps(self.reading()["units"]))
+
     def test_next_sitting_gets_the_edited_paper(self):
         self.reading()
         self.post("submit", answers={"q1": "April"})
@@ -432,7 +466,7 @@ class Exam(_DesktopCase):
         self.post("save", answers={"q1": "April"})
         with self.app.app_context():
             row = db.session.get(MockExamSession, self.sid)
-            copy = papers._copy(guard.pinned(row, "reading"))
+            copy = copies._copy(guard.pinned(row, "reading"))
         copy.unlink()
         self.post("save", answers={"q1": "April"})  # same revision in the library
         self.edit_reading()
@@ -444,7 +478,7 @@ class Exam(_DesktopCase):
 
     def test_exam_does_not_start_without_a_kept_paper(self):
         proof = self.prepare()["proof"]
-        with patch.object(papers, "_immutable_bytes", side_effect=OSError):
+        with patch.object(copies, "_write", side_effect=OSError):
             self.assertEqual(self.post("start", 503, proof=proof)["error"], "integrity_unavailable")
         with self.app.app_context():
             self.assertIsNone(db.session.get(MockExamSession, self.sid).listening_started_at)

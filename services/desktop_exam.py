@@ -11,6 +11,7 @@ from sqlalchemy import select
 from models import MockExam, MockExamSession, db
 from services import desktop_exam_guard as integrity
 from services import desktop_exam_paper as papers
+from services import mock_exam_paper_copy as copies
 from services import mock_exam_review as review
 from services import mock_exam_review_workflow as workflow
 from services import mock_exam_runtime as runtime
@@ -132,12 +133,11 @@ def _start(row, section, guard, paper, proof):
         return False
     if value != _proof(row, section, guard, paper):
         return False
-    papers.keep(paper)
-    later = {}
+    bound = {section: paper.raw}
     if section == "listening":
-        reading = papers.load(row.exam, "reading")
-        papers.keep(reading)
-        later["reading"] = reading.version
+        bound["reading"] = papers.load(row.exam, "reading").raw
+    copies.fix(row, bound)
+    if section == "listening":
         seconds = runtime.listening_runtime_seconds(
             row.exam.listening_minutes, sum(paper.durations)
         )
@@ -149,7 +149,7 @@ def _start(row, section, guard, paper, proof):
         )
     else:
         runtime.start_section(row, section, row.exam.reading_minutes, guard.now)
-    guard.pin(paper.version, later)
+    guard.pin(paper.version)
     guard.record("hello")
     return True
 
