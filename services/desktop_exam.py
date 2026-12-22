@@ -84,6 +84,11 @@ def replaced_exam(profile_id):
     return found[0].old_session_id if found and stage(found[1]) else None
 
 
+def playable(row):
+    """Whether this app may run the exam: only with rules which it can enforce."""
+    return integrity.policy_for(row)["mode"] == "enforce"
+
+
 def clock(row, section, now):
     return {
         "section": section,

@@ -19,8 +19,10 @@ HERE = Path(__file__).resolve().parent
 def serve(port):
     """Runs inside the export: the application, two students and a prepared spare paper."""
     sys.path.insert(0, str(Path.cwd()))
+    import io
     import logging
     import threading
+    import wave
     from collections import defaultdict
 
     from flask import g, jsonify, redirect, request, session
@@ -33,10 +35,18 @@ def serve(port):
     box = IntegritySandbox(library=True)
     app, queries = box.app, defaultdict(list)
     app.config["MOCK_EXAM_REPLACEMENT_ENABLED"] = True
+    sound = io.BytesIO()
+    with wave.open(sound, "wb") as audio:
+        audio.setparams((1, 2, 8000, 0, "NONE", ""))
+        audio.writeframes(b"\x00\x01" * 8000 * 120)
+    # A new paper needs its recording as a file, not only an address which answers.
+    (Path.cwd() / "static/listening").mkdir(exist_ok=True)  # of the export
+    (Path.cwd() / "static/listening/web-acceptance.wav").write_bytes(sound.getvalue())
     for kind in ("listening", "reading"):
         paper = exam_payload(kind)
         paper.update(id="other-" + kind, title="Spare " + kind)
         unit = paper["sections" if kind == "listening" else "passages"][0]
+        unit["audio"] = "web-acceptance.wav"
         unit["groups"][0]["questions"][0].update(title="The other room has a window.")
         box.paper(kind).with_name(f"other-{kind}.json").write_text(json.dumps(paper))
     app.extensions["mock_exam_catalog"] = {
@@ -99,14 +109,7 @@ def serve(port):
     @app.get("/static/__integrity_fixture/audio.wav")
     @app.get("/__integrity_fixture/audio.wav")
     def lab_sound():
-        import io
-        import wave
-
-        stream = io.BytesIO()
-        with wave.open(stream, "wb") as audio:
-            audio.setparams((1, 2, 8000, 0, "NONE", ""))
-            audio.writeframes(b"\x00\x01" * 8000 * 120)
-        return app.response_class(stream.getvalue(), mimetype="audio/wav")
+        return app.response_class(sound.getvalue(), mimetype="audio/wav")
 
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     threading.excepthook = lambda *_args: None

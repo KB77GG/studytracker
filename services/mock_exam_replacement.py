@@ -21,6 +21,7 @@ from services import desktop_exam_guard as desktop_guard
 from services import desktop_exam_paper as desktop_papers
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
+from services import mock_exam_media as media
 from services import mock_exam_paper_copy as papers
 from services import mock_exam_setup as setups
 from services import mock_exam_sitting as sitting
@@ -41,8 +42,13 @@ REFUSALS = {
     "changed": (409, "学生的考试进度刚刚有变化。请重新打开换卷面板，看过最新进度后再决定。"),
     "sections": (409, "新卷的科目要和原场一致。" + KEEPS),
     "same_papers": (409, "新卷和原卷是同一套。请至少换掉一科。" + KEEPS),
+    "not_ready": (503, "保存试卷所需的数据表还没有建立，新卷不能开考。请联系技术人员。" + KEEPS),
     "paper": (409, "新卷的题目或录音不完整，暂时不能使用。请换一套。" + KEEPS),
     "channel": (409, "这名学生用桌面端考试，这套卷在桌面端打不开。请换一套。" + KEEPS),
+    "mode": (
+        409,
+        "这名学生用桌面端考试，桌面端只在“警告并锁定”下开考。请先在监考页恢复，再换卷。" + KEEPS,
+    ),
     "locked": (409, "这名学生的考试已锁定。请先在监考页处理，再换卷。" + KEEPS),
     "device": (409, "这名学生有未处理的设备冲突。请先在监考页处理，再换卷。" + KEEPS),
     "gap": (409, "这名学生有待核实的中断记录。请先在监考页核实，再换卷。" + KEEPS),
@@ -128,16 +134,20 @@ def _check(row, order, now):
         raise Refused("same_papers")
 
 
-def _usable(row, exam, library):
-    """The papers as they would be fixed now, readable where the student is sitting."""
+def _usable(row, exam, library, policy):
+    """The papers as they would be fixed now: whole, and ready to start where the student sits."""
     try:
         found = papers.current(exam, library)
     except papers.Unavailable as error:
         raise Refused("paper") from error
+    if not media.complete(found):
+        raise Refused("paper")
+    if not papers.installed():
+        raise Refused("not_ready")
     if integrity.installed(db.session):
         state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
         if _sits_at_desktop(row, state):
-            _usable_on_desktop(exam)
+            _usable_on_desktop(exam, policy)
     return found
 
 
@@ -145,10 +155,16 @@ def _sits_at_desktop(row, state):
     """The open page tells. Before there is one, it is possible for users of the desktop app."""
     if state and state.current_page_id:
         return desktop_guard.on_desktop(state)
-    return practice_channel.admits(row.student_profile) and desktop_papers.supported(row.exam)
+    return (
+        practice_channel.admits(row.student_profile)
+        and desktop_papers.supported(row.exam)
+        and desktop_guard.policy_for(row)["mode"] == "enforce"
+    )
 
 
-def _usable_on_desktop(exam):
+def _usable_on_desktop(exam, policy):
+    if desktop_guard.disabled() or not policy or policy["mode"] != "enforce":
+        raise Refused("mode")
     try:
         if not desktop_papers.supported(exam):
             raise desktop_papers.Unavailable
@@ -166,7 +182,12 @@ def earlier(row, request_id):
     return link
 
 
-def replace(row, order, library, now=None):
+def _rules(row, order):
+    sources = [row.exam_id, *([order.template] if order.template else [])]
+    return integrity.strictest_policy(db.session, sources)
+
+
+def replace(row, order, library):
     """Retire this sitting in favour of a new one, once. The record is returned."""
     if not arrangement.enabled():
         raise Refused("disabled")
@@ -174,18 +195,22 @@ def replace(row, order, library, now=None):
         raise Refused("not_installed")
     if link := earlier(row, order.request_id):
         return link
-    now = now or datetime.utcnow()
     root, created = current_app.root_path, []
     try:
-        _check(row, order, now)
+        _check(row, order, datetime.utcnow())
         # Slow reads, such as the length of recordings, belong before the writer slot.
         created = order.setup.store(root)
-        _usable(row, order.setup.exam(order.name, "", order.actor), library)
+        exam = order.setup.exam(order.name, "", order.actor)
+        _usable(row, exam, library, _rules(row, order))
         row = sitting.locked(row)
         if link := earlier(row, order.request_id):
             db.session.rollback()
             return link
+        now = datetime.utcnow()  # waiting for the slot may have taken the rest of the exam time
         _check(row, order, now)
+        if code := desktop_guard.settle(row, now):
+            db.session.commit()  # the sitting goes on, and the proctor finds this on record
+            raise Refused(code)
         order.setup.store(root)  # a failed attempt may have cleared the same paper meanwhile
         link = _carry_out(row, order, library, now)
         db.session.commit()
@@ -217,9 +242,8 @@ def _undo(created):
 def _carry_out(row, order, library, now):
     old = {"exam": row.exam_id, "ids": setups.of_exam(row.exam).ids, "papers": papers.versions(row)}
     exam = order.setup.exam(order.name, setups.unused_pincode(), order.actor)
-    found = _usable(row, exam, library)
-    sources = [row.exam_id, *([order.template] if order.template else [])]
-    policy = integrity.strictest_policy(db.session, sources)
+    policy = _rules(row, order)
+    found = _usable(row, exam, library, policy)
     db.session.add(exam)
     db.session.flush()
     if policy:
@@ -233,7 +257,6 @@ def _carry_out(row, order, library, now):
         started_at=now,
     )
     db.session.add(successor)
-    desktop_guard.retire(row, now)
     integrity.retire(db.session, row.exam_id, row.id, row.current_section, order.actor, now)
     row.status = MockExamSession.STATUS_REPLACED
     db.session.flush()

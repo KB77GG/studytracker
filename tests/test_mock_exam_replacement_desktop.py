@@ -2,7 +2,7 @@
 
 import json
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from models import (
@@ -56,7 +56,7 @@ class DesktopReplacementTest(Exam):
     def base(self, exam=None, sid=None):
         return f"/admin/mock-exams/{exam or self.exam}/sessions/{sid or self.sid}"
 
-    def replace(self, status=200, **papers):
+    def order(self, **papers):
         ids = SPARE | papers
         page = self.teacher.get(self.base() + "/replace", base_url=WEB)
         page = page.get_data(as_text=True)
@@ -65,7 +65,10 @@ class DesktopReplacementTest(Exam):
         form = {f"{k}_source": "existing" for k in ids} | {
             f"{k}_test_id": v for k, v in ids.items()
         }
-        order = {"version": found[1], "request_id": found[2], "mode": "choose", "form": form}
+        return {"version": found[1], "request_id": found[2], "mode": "choose", "form": form}
+
+    def replace(self, status=200, order=None, **papers):
+        order = order or self.order(**papers)
         reply = self.teacher.post(self.base() + "/replace", base_url=WEB, json=order)
         self.assertEqual(reply.status_code, status, reply.data)
         return reply.json["replacement"] if status == 200 else reply.json["code"]
@@ -184,18 +187,121 @@ class DesktopReplacementTest(Exam):
         self.assertEqual(self.replace(409), "channel")
         self.assertEqual(self.facts(), before)
 
-    def test_silence_and_lock_are_not_washed_away(self):
-        self.start()
+    def shift(self, seconds, **where):
+        """Let time pass for what is on record: ``where`` names the fields of the state."""
+        back = timedelta(seconds=seconds)
         with self.app.app_context():
-            row = db.session.get(MockExamSession, self.sid)
+            db.session.get(MockExamSession, self.sid).listening_started_at -= back
             state = ExamIntegrityState.query.filter_by(session_ref=str(self.sid)).one()
-            row.listening_started_at -= timedelta(seconds=300)
-            state.last_seen_at -= timedelta(seconds=200)
+            state.last_seen_at -= back
+            for entry in ExamIntegrityEvent.query.filter_by(state_id=state.id):
+                entry.created_at -= back
+                detail = json.loads(entry.detail_json or "{}")
+                for key in {"from", "to"} & detail.keys():
+                    detail[key] = (datetime.fromisoformat(detail[key]) - back).isoformat()
+                    entry.detail_json = json.dumps(detail)
             db.session.commit()
-        self.replace()
+
+    def watch(self, action=None, **body):
+        path = f"/admin/mock-exams/{self.exam}/integrity"
+        if action:
+            path += f"/sessions/{self.sid}/{action}"
+            reply = self.teacher.post(path, base_url=WEB, json=body)
+            self.assertEqual(reply.status_code, 200, reply.data)
+        rows = self.teacher.get(f"/admin/mock-exams/{self.exam}/integrity/data", base_url=WEB)
+        return next(r for r in rows.json["rows"] if r["id"] == self.sid)
+
+    def silences(self):
+        path = f"/admin/mock-exams/{self.exam}/integrity/sessions/{self.sid}/events"
+        events = self.teacher.get(path, base_url=WEB).json["events"]
+        return [
+            (e["silence"], round(e["duration_seconds"]))
+            for e in events
+            if e["type"] == "heartbeat_gap"
+        ]
+
+    def test_silence_is_judged_before_anything_changes(self):
+        self.start()
+        self.shift(200)
+        order = self.order()
+        before = self.facts()
+        for _ in range(2):  # trying again does not add to the record
+            self.assertEqual(self.replace(409, order), "gap")
+            self.assertEqual(self.silences(), [("pending", 200)])
+        after = self.facts()
+        self.assertEqual({k: v for k, v in before.items() if k != "state"} | after, after)
+        self.assertEqual(after["status"], "in_progress")
+        page = self.teacher.get(self.base() + "/replace", base_url=WEB).get_data(as_text=True)
+        self.assertIn("待核实的中断", page)
+        row = self.watch()
+        self.assertEqual((row["gap_review"]["count"], row["stale"]), (1, True))
+        self.watch("confirm-gap", through=row["gap_review"]["through"])
+        self.replace(order=order)
+        self.assertEqual(self.silences(), [("confirmed", 200)])
+        self.assertFalse(self.watch()["gap_review"]["count"])
+
+    def test_a_confirmed_silence_which_goes_on(self):
+        self.start()
+        self.shift(200)
+        order = self.order()
+        self.assertEqual(self.replace(409, order), "gap")
+        self.watch("confirm-gap", through=self.watch()["gap_review"]["through"])
+        self.shift(400)  # the teacher comes back to it much later
+        self.assertEqual(self.replace(409, order), "gap")
+        self.assertEqual(self.silences(), [("pending", 400), ("confirmed", 200)])
+        self.watch("confirm-gap", through=self.watch()["gap_review"]["through"])
+        self.shift(100)  # still the same silence, which was judged a moment ago
+        self.replace(order=order)
+        self.assertEqual(self.silences()[1:], [("confirmed", 400), ("confirmed", 200)])
+        self.assertEqual(self.silences()[0], (None, 100))
+        self.assertFalse(self.watch()["gap_review"]["count"])
+
+    def test_confirming_an_earlier_silence_does_not_cover_the_next(self):
+        self.start()
+        self.shift(200)
+        self.post("event", type="heartbeat", client_ts=1, queued_ms=0)
+        self.shift(100)
+        self.watch("confirm-gap", through=self.watch()["gap_review"]["through"])
+        self.assertEqual(self.replace(409), "gap")
+        self.assertEqual(self.silences(), [("pending", 100), ("confirmed", 200)])
+
+    def test_student_who_returns_is_not_counted_twice(self):
+        self.start()
+        self.shift(200)
+        self.assertEqual(self.replace(409), "gap")
+        self.shift(100)
+        self.post("event", type="heartbeat", client_ts=1, queued_ms=0)
+        self.assertEqual(self.silences(), [("pending", 100), ("pending", 200)])
+
+    def test_rules_of_the_app_are_part_of_a_usable_paper(self):
+        """The app runs exams under strict rules only: a new paper without them cannot start."""
+        self.start()
+        self.post("save", answers={"q11": "Monday"})
+        order = self.order()
         with self.app.app_context():
-            kinds = [e.type for e in ExamIntegrityEvent.query.filter_by(exam_ref=str(self.exam))]
-        self.assertEqual(kinds[-2:], ["heartbeat_gap", "replaced"])
+            ExamIntegrityPolicy.query.filter_by(exam_ref=str(self.exam)).one().mode = "monitor"
+            db.session.commit()
+        before = self.facts()
+        self.assertEqual(self.replace(409, order), "mode")
+        self.assertEqual(self.facts(), before)
+
+    def test_page_which_cannot_run_the_paper_is_no_receipt(self):
+        self.start()
+        link = self.replace()
+        self.path, self.section = self.lead(), "listening"
+        with self.app.app_context():
+            rules = ExamIntegrityPolicy.query.filter_by(exam_ref=str(link["exam_id"])).one()
+            rules.mode = "monitor"
+            db.session.commit()
+        beat = {"type": "heartbeat", "client_ts": 1, "queued_ms": 0}
+        self.assertEqual(self.post("event", 409, **beat)["error"], "not_started")
+        self.assertEqual(self.delivery(), "waiting")
+        with self.app.app_context():
+            rules = ExamIntegrityPolicy.query.filter_by(exam_ref=str(link["exam_id"])).one()
+            rules.mode = "enforce"
+            db.session.commit()
+        self.assertEqual(self.post("event", 409, **beat)["error"], "not_started")
+        self.assertEqual(self.delivery(), "received")
 
     def test_locked_sitting_waits_for_the_proctor(self):
         self.start()

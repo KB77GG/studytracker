@@ -1,17 +1,15 @@
 """A narrow, presentation-only projection of assigned IELTS papers."""
 
-import json
-import math
 import re
 import subprocess
 import wave
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 
 from flask import current_app
 
 from practice_tables import normalize_practice_table
+from services import mock_exam_media as media_files
 from services import mock_exam_paper_copy as copies
 from services.exam_sprint import _asset_digest, state_directory
 from services.ielts_exam_payload import build_simulation_payload
@@ -76,45 +74,6 @@ def _file(value, audio=False):
     if path.resolve() != path or not path.is_file() or not path.stat().st_size:
         raise Unavailable
     return path
-
-
-@lru_cache(maxsize=128)
-def _duration(path, size, modified):
-    if path.suffix.lower() == ".wav":
-        with wave.open(str(path), "rb") as wav:
-            frames = wav.getnframes()
-            if frames * wav.getnchannels() * wav.getsampwidth() > size:
-                raise Unavailable
-            duration = frames / wav.getframerate()
-    else:
-        # Local media only. Restrict the demuxer as well as the protocol.
-        fmt = {".mp3": "mp3", ".ogg": "ogg", ".m4a": "mov"}[path.suffix.lower()]
-        probe = subprocess.run(
-            [
-                "ffprobe",
-                "-v",
-                "error",
-                "-protocol_whitelist",
-                "file",
-                "-f",
-                fmt,
-                "-show_entries",
-                "format=duration:stream=codec_type",
-                "-of",
-                "json",
-                str(path),
-            ],
-            check=True,
-            capture_output=True,
-            timeout=4,
-        )
-        info = json.loads(probe.stdout)
-        if not any(s.get("codec_type") == "audio" for s in info["streams"]):
-            raise Unavailable
-        duration = float(info["format"]["duration"])
-    if not math.isfinite(duration) or not 0 < duration <= 7200:
-        raise Unavailable
-    return duration
 
 
 def _fields(data, keys):
@@ -228,7 +187,7 @@ def _load(exam, section, media, version):
         if listening and media:
             path = _file(unit["audio"], True)
             stat = path.stat()
-            durations.append(_duration(path, stat.st_size, stat.st_mtime_ns))
+            durations.append(media_files.duration(path, stat.st_size, stat.st_mtime_ns))
             clips.append(path)
         elif not listening:
             content = unit["content"]

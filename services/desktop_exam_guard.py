@@ -13,6 +13,7 @@ from services import mock_exam_paper_copy as copies
 
 ID = re.compile("[a-f0-9]{32}")
 PAGE = "sp:"  # marks the pages of the desktop app
+JUDGED = timedelta(minutes=5)  # how long a proctor may act on a silence which goes on
 SIGNALS = {"copy_blocked": {"cut", "copy"}, "paste_blocked": {"paste", "drop", "beforeinput"}}
 
 
@@ -54,8 +55,12 @@ def valid_trail(events):
     )
 
 
+def disabled():
+    return os.environ.get("EXAM_INTEGRITY_DISABLED") == "1"
+
+
 def policy_for(row):
-    if os.environ.get("EXAM_INTEGRITY_DISABLED") == "1":
+    if disabled():
         return integrity.off_policy()
     policy = db.session.scalar(
         select(ExamIntegrityPolicy)
@@ -97,8 +102,22 @@ def client_clock(row):
     return max((int(t) for t in times if t), default=0)
 
 
-def note_silence(state, row, section, now):
-    """Note a long silence within the exam time of this section, for a person to look at.
+def _noted(state):
+    """(record, its end) when ``settle`` noted the silence which is still under way."""
+    last = db.session.scalar(
+        select(ExamIntegrityEvent)
+        .filter_by(state_id=state.id, type="heartbeat_gap")
+        .order_by(ExamIntegrityEvent.id.desc())
+        .limit(1)
+    )
+    if last is None or not integrity._detail(last).get("ongoing"):
+        return None
+    end = integrity._stretch(last)[1]
+    return (last, end) if end > state.last_seen_at else None
+
+
+def note_silence(state, row, section, now, **detail):
+    """Note a long silence within the exam time of this section. ``review``: a person looks at it.
 
     What the page reports next may explain it as a departure: see ``integrity._gap_ledger``.
     True when the page had been silent, during the exam time or not.
@@ -107,6 +126,8 @@ def note_silence(state, row, section, now):
     if not seen or (now - seen).total_seconds() <= integrity.SILENCE_SECONDS:
         return False
     start = max(seen, getattr(row, section + "_started_at"))
+    if noted := _noted(state):
+        start = max(start, noted[1])
     end = min(now, getattr(row, section + "_deadline_at"))
     seconds = (end - start).total_seconds()
     if seconds > integrity.SILENCE_SECONDS:
@@ -114,20 +135,43 @@ def note_silence(state, row, section, now):
             type="heartbeat_gap",
             section=section,
             duration_seconds=seconds,
-            detail_json=integrity.interval(start, end, review=True),
+            detail_json=integrity.interval(start, end, **detail),
         )
         integrity._append_events(db.session, state, [gap], now)
     return True
 
 
-def retire(row, now):
-    """A desktop page reports a silence when it is back, and this sitting will not be."""
+def _judged(state, now):
+    """Whether a proctor confirmed the silence which is under way, a moment ago."""
+    noted = _noted(state) if state.last_seen_at else None
+    return noted and db.session.scalar(
+        select(ExamIntegrityEvent.id)
+        .filter_by(state_id=state.id, type="confirm-gap")
+        .where(ExamIntegrityEvent.id > noted[0].id, ExamIntegrityEvent.created_at >= now - JUDGED)
+        .limit(1)
+    )
+
+
+def settle(row, now):
+    """Bring the record of a running sitting up to date, as at the end of a section.
+
+    A page reports a silence or a departure when it is back, and a replaced sitting will not be.
+    What a proctor has to decide first is returned: "locked", "device", "gap" or None.
+    """
     if not integrity.installed(db.session):
-        return
+        return None
     state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
     section = row.current_section
-    if on_desktop(state) and getattr(row, section + "_deadline_at", None):
-        note_silence(state, row, section, now)
+    deadline = getattr(row, section + "_deadline_at", None)
+    if state and deadline and on_desktop(state):
+        review = {} if _judged(state, now) else {"review": True}
+        note_silence(state, row, section, now, **review, ongoing=True)
+    if code := integrity.unresolved(db.session, row.exam_id, row.id):
+        return code
+    if state and deadline:
+        end = min(now, deadline)
+        integrity.finish_departure(db.session, state, policy_for(row), section, end, now)
+    return integrity.unresolved(db.session, row.exam_id, row.id)
 
 
 def on_desktop(state):
@@ -206,7 +250,7 @@ class Guard:
 
     def _gap(self):
         """hello, blur and visible also advance last_seen_at, so this comes first."""
-        if note_silence(self.state, self.row, self.section, self.now):
+        if note_silence(self.state, self.row, self.section, self.now, review=True):
             self.state.last_seen_at = self.now
             db.session.flush()
 
@@ -239,22 +283,8 @@ class Guard:
             return
         self._gap()
         self.replay(action, data)
-        if state.hidden_at and state.hidden_section == self.section:
-            # End the observation at the server cutoff. Don't invent a return.
-            end = getattr(self.row, self.section + "_deadline_at")
-            duration = rules._finish_hidden(state, end, 2, self.section)
-            if duration >= 2:
-                logs = [
-                    dict(
-                        type="leave",
-                        section=self.section,
-                        duration_seconds=duration,
-                        detail_json=integrity.interval(end - timedelta(seconds=duration), end),
-                    )
-                ]
-                if rules.maybe_lock(state, self.policy, self.section, end):
-                    logs.append(dict(type="locked", section=self.section))
-                integrity._append_events(db.session, state, logs, self.now)
+        end = getattr(self.row, self.section + "_deadline_at")
+        integrity.finish_departure(db.session, state, self.policy, self.section, end, self.now)
 
     def check(self, action, data):
         status = self.status()

@@ -184,10 +184,10 @@ def post(sid, section, action):
         if not row:
             db.session.rollback()
             return access.deny()
-        if action == "event" and not row.listening_started_at:
-            arrangement.receive(row)  # only an open and visible preparation page asks
         result = exam.act(row, section, action, data, _device())
         error = result.get("error")
+        if action == "event" and error == "not_started" and exam.playable(row):
+            arrangement.receive(row)  # only an open and visible preparation page asks
         response = _bound(jsonify(ok=not error, **result), row)
         db.session.commit()
         return response, 409 if error else 200

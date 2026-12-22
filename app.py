@@ -8609,9 +8609,8 @@ def api_mock_exam_start(exam_id):
         return jsonify({"ok": False, "error": "student_name_ambiguous"}), 409
     profile = profiles[0]
 
-    sess = MockExamSession.query.filter_by(exam_id=exam.id, student_name=profile.full_name).first()
     try:
-        sess = _mock_exam_arrangement.admit(exam, profile, sess)
+        sess = _mock_exam_arrangement.admit(exam, profile)
     except _mock_exam_arrangement.NotAdmitted as refusal:
         return jsonify({"ok": False, "error": str(refusal)}), 409
     if not sess:

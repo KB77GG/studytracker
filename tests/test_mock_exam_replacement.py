@@ -5,6 +5,8 @@ import re
 import sqlite3
 import tempfile
 import threading
+import time
+import wave
 from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -19,6 +21,8 @@ from models import (
     ExamIntegrityPolicy,
     ExamIntegrityState,
     MockExam,
+    MockExamBinding,
+    MockExamPaperCopy,
     MockExamReplacement,
     MockExamReview,
     MockExamSession,
@@ -43,6 +47,13 @@ class ReplacementTest(WebPaperTest):
     def setUp(self):
         super().setUp()
         self.s.app.config[FLAG] = True
+        self.s.app.static_folder = str(self.s.root / "static")
+        self.recording = self.s.root / "static/listening/recording.wav"
+        self.recording.parent.mkdir(parents=True)
+        with wave.open(str(self.recording), "wb") as sound:
+            sound.setparams((1, 2, 8000, 0, "NONE", ""))
+            sound.writeframes(bytes(16000))
+        self.add_paper("listening", id="synthetic-listening", title=STEM, answer="TRUE")
         for kind in ("listening", "reading"):
             self.add_paper(kind)
         with self.s.app.app_context():
@@ -63,12 +74,12 @@ class ReplacementTest(WebPaperTest):
         self.teacher = self.s.teacher_client()
         self.base = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
 
-    def add_paper(self, kind):
-        paper = exam_payload(kind)
-        paper["id"] = "other-" + kind
+    def add_paper(self, kind, id=None, title=NEW_STEM, answer="FALSE", **unit_data):
+        paper = exam_payload(kind) | {"id": id or "other-" + kind}
         unit = paper["sections" if kind == "listening" else "passages"][0]
-        unit["groups"][0]["questions"][0].update(title=NEW_STEM, answer="FALSE")
-        self.s.paper(kind).with_name(f"other-{kind}.json").write_text(json.dumps(paper))
+        unit.update({"audio": "recording.wav", **unit_data})
+        unit["groups"][0]["questions"][0].update(title=title, answer=answer)
+        self.s.paper(kind).with_name(paper["id"] + ".json").write_text(json.dumps(paper))
 
     def neighbour(self):
         client = self.s.app.test_client()
@@ -165,6 +176,24 @@ class ReplacementTest(WebPaperTest):
         page = (client or self.s.client).get(self.s.process_url, follow_redirects=True)
         return page.request.path, page.get_data(as_text=True), page.status_code
 
+    def together(self, *calls):
+        gate, results = threading.Barrier(len(calls)), [None] * len(calls)
+
+        def run(index, call):
+            gate.wait()
+            results[index] = call()
+
+        threads = [threading.Thread(target=run, args=pair) for pair in enumerate(calls)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+        return results
+
+    def post_order(self, order):
+        client = self.s.teacher_client()
+        return lambda: client.post(self.base + "/replace", json=order)
+
 
 class TransactionTest(ReplacementTest):
     def test_only_this_student_moves(self):
@@ -229,24 +258,6 @@ class TransactionTest(ReplacementTest):
             self.assertEqual(MockExam.query.count(), exams)
             self.assertEqual(MockExamSession.query.count(), sittings)
             self.assertEqual(MockExamReplacement.query.count(), records)
-
-    def together(self, *calls):
-        gate, results = threading.Barrier(len(calls)), [None] * len(calls)
-
-        def run(index, call):
-            gate.wait()
-            results[index] = call()
-
-        threads = [threading.Thread(target=run, args=pair) for pair in enumerate(calls)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join(30)
-        return results
-
-    def post_order(self, order):
-        client = self.s.teacher_client()
-        return lambda: client.post(self.base + "/replace", json=order)
 
     def test_two_teachers_and_repeated_clicks_at_the_same_time(self):
         one, two = self.order(), self.order()
@@ -394,6 +405,71 @@ class TransactionTest(ReplacementTest):
                     ).status_code,
                     400,
                 )
+
+    def test_new_paper_has_every_recording_and_picture(self):
+        self.begin("listening")
+        self.assertEqual(self.draft("listening", {"1": "TRUE"}), 200)
+        whole = self.recording.read_bytes()
+        unserved = self.s.root / "state/assets/recording.wav"
+        unserved.parent.mkdir(parents=True)
+        unserved.write_bytes(whole)
+        for name, damage in {
+            "missing": self.recording.unlink,
+            "empty": lambda: self.recording.write_bytes(b""),
+            "no sound": lambda: self.recording.write_bytes(b"<html>404</html>" * 99),
+            "cut off": lambda: self.recording.write_bytes(whole[: len(whole) // 2]),
+        }.items():
+            with self.subTest(name):
+                damage()
+                self.refused("paper")
+                self.recording.write_bytes(whole)
+        for unit in (
+            {"audio": ""},
+            {"audio": None},
+            {"audio": "https://elsewhere.invalid/a.mp3"},
+            {"audio": "/elsewhere/a.mp3"},
+            {"audio": "/practice/sprint/assets/recording.wav"},  # there, but not served
+            {"img_local": "/static/listening_tests/images/not-there.png"},
+        ):
+            with self.subTest(unit):
+                self.add_paper("listening", **unit)
+                self.refused("paper")
+        self.add_paper("listening")
+        self.assertEqual(self.draft("listening", {"1": "FALSE"}), 200)
+        self.replace()
+
+    def test_new_paper_can_only_start_where_papers_are_kept(self):
+        order = self.order()
+        for model in (MockExamPaperCopy, MockExamBinding):
+            with self.subTest(model.__tablename__):
+                with self.s.app.app_context():
+                    model.__table__.drop(db.engine)
+                self.refused("not_ready", 503, order=order)
+                with self.s.app.app_context():
+                    model.__table__.create(db.engine)
+        self.send(order)
+
+    def test_time_which_runs_out_while_waiting_for_the_writer(self):
+        self.begin("reading")
+        self.submit("reading")
+        self.page("writing")
+        order = self.order()
+        with self.s.app.app_context():
+            path = db.engine.url.database
+        self.s.expire("writing", 1)
+        before, replies = self.everything(), []
+        call = self.post_order(order)
+        with closing(sqlite3.connect(path, isolation_level=None)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            thread = threading.Thread(target=lambda: replies.append(call()))
+            thread.start()
+            time.sleep(1.6)
+            other.execute("ROLLBACK")
+        thread.join(30)
+        self.assertEqual((replies[0].status_code, replies[0].json["code"]), (409, "collecting"))
+        self.assertEqual(self.everything(), before)
+        self.post("submit-writing", essay_task1="First.", essay_task2="Second.")
+        self.assertEqual(self.old()["status"], "submitted")
 
     def test_sittings_which_cannot_be_replaced(self):
         order = self.order()
@@ -635,18 +711,74 @@ class StudentTest(ReplacementTest):
         with self.s.app.app_context():
             self.assertEqual(MockExamSession.query.filter_by(exam_id=link["exam_id"]).count(), 1)
 
+    def rename(self, name="Synthetic Student (moved)", again=False):
+        with self.s.app.app_context():
+            StudentProfile.query.filter_by(full_name="Synthetic Student").one().full_name = name
+            if again:
+                db.session.add(StudentProfile(full_name="Synthetic Student"))
+            db.session.commit()
+        return name
+
+    def sittings(self, exam):
+        with self.s.app.app_context():
+            return MockExamSession.query.filter_by(exam_id=exam).count()
+
+    def test_a_new_name_does_not_open_a_second_sitting(self):
+        link, name = self.replace(), self.rename()
+        reply = self.enter(self.s.app.test_client(), name)
+        self.assertEqual((reply.status_code, reply.json["error"]), (409, "exam_replaced"))
+        reply = self.enter(self.s.client, name)
+        self.assertEqual(reply.status_code, 200)
+        token = reply.json["session_url"].rsplit("/", 1)[1]
+        self.assertEqual(self.sitting(token)["id"], link["session_id"])
+        reply = self.enter(self.s.app.test_client(), name, link["exam_id"], link["pincode"])
+        self.assertEqual(reply.json["session_url"].rsplit("/", 1)[1], token)
+        self.assertEqual((self.sittings(self.s.exam_id), self.sittings(link["exam_id"])), (1, 1))
+
+    def test_a_new_name_keeps_an_ordinary_sitting(self):
+        name = self.rename(again=True)
+        reply = self.enter(self.s.app.test_client(), name)
+        self.assertEqual(reply.json["session_url"], self.s.process_url)
+        # Whoever is called so now is not handed the sitting of the other student.
+        reply = self.enter(self.s.app.test_client())
+        self.assertEqual((reply.status_code, reply.json["error"]), (409, "student_name_taken"))
+        self.assertEqual(self.sittings(self.s.exam_id), 1)
+        self.assertIn("student_name_taken:", self.s.client.get(f"/exam/{self.s.exam_id}").text)
+
+    def test_a_second_sitting_from_before_is_not_the_one_which_counts(self):
+        link, name = self.replace(), self.rename()
+        with self.s.app.app_context():
+            old = db.session.get(MockExamSession, self.s.session_id)
+            db.session.add(
+                MockExamSession(
+                    exam_id=old.exam_id,
+                    student_name=name,
+                    student_profile_id=old.student_profile_id,
+                    access_token="second",
+                )
+            )
+            db.session.commit()
+        reply = self.enter(self.s.client, name)
+        token = reply.json["session_url"].rsplit("/", 1)[1]
+        self.assertEqual(self.sitting(token)["id"], link["session_id"])
+
+    def test_first_entries_at_the_same_time_share_one_sitting(self):
+        entries = [
+            lambda c=self.s.app.test_client(): self.enter(c, "Synthetic Neighbour")
+            for _ in range(4)
+        ]
+        replies = self.together(*entries)
+        self.assertEqual([r.status_code for r in replies], [200] * 4)
+        self.assertEqual(len({r.json["session_url"] for r in replies}), 1)
+
     def test_same_name_later_is_somebody_else(self):
         link = self.replace()
-        with self.s.app.app_context():
-            owner = StudentProfile.query.filter_by(full_name="Synthetic Student").one()
-            owner.full_name = "Synthetic Student (moved)"
-            db.session.add(StudentProfile(full_name="Synthetic Student"))
-            db.session.commit()
+        self.rename(again=True)
         client = self.s.app.test_client()
         reply = self.enter(client, exam=link["exam_id"], code=link["pincode"])
         self.assertEqual((reply.status_code, reply.json["error"]), (409, "exam_reserved"))
         reply = self.enter(client)
-        self.assertEqual((reply.status_code, reply.json["error"]), (409, "exam_replaced"))
+        self.assertEqual((reply.status_code, reply.json["error"]), (409, "student_name_taken"))
 
     def test_desk_announces_it_until_it_arrives(self):
         self.assertNotIn("arrival", self.s.client.get("/api/practice/mock-exams").json)
@@ -786,6 +918,54 @@ class ProctorTest(ReplacementTest):
         with self.s.app.app_context():  # an exemption was for the old sitting
             states = integrity.admin_states(link["exam_id"], [link["session_id"]])
             self.assertFalse(states.get(str(link["session_id"]), {}).get("exempt"))
+
+    def test_an_absence_under_way_is_counted_first(self):
+        self.policy(self.s.exam_id, "enforce", leaves=2)
+        self.begin("reading")
+        page = "web-page"
+        away = datetime.utcnow() - timedelta(seconds=20)
+        self.state(
+            current_page_id=page,
+            current_section="reading",
+            hidden_at=away,
+            hidden_page_id=page,
+            hidden_section="reading",
+            last_seen_at=away,
+            leave_count=1,
+        )
+        order = self.order()
+        self.assertEqual(self.send(order, 409)["code"], "locked")
+        self.assertEqual(self.old()["status"], "in_progress")
+        old = f"/admin/mock-exams/{self.s.exam_id}/integrity"
+        row = self.teacher.get(old + "/data").json["rows"][0]
+        self.assertEqual((row["leave_count"], row["is_locked"]), (2, True))
+        events = self.teacher.get(f"{old}/sessions/{row['id']}/events").json["events"]
+        self.assertEqual([e["type"] for e in events[:2]], ["locked", "leave"])
+        self.assertEqual(round(events[1]["duration_seconds"]), 20)
+        self.assertEqual(self.send(order, 409)["code"], "locked")  # and nothing twice
+        again = self.teacher.get(f"{old}/sessions/{row['id']}/events").json["events"]
+        self.assertEqual(again, events)
+        reply = self.teacher.post(f"{old}/sessions/{row['id']}/unlock", json={})
+        self.assertEqual(reply.status_code, 200)
+        self.send(order)
+
+    def test_a_short_absence_under_way_stays_on_record(self):
+        self.policy(self.s.exam_id, "enforce", leaves=3)
+        self.begin("reading")
+        away = datetime.utcnow() - timedelta(seconds=20)
+        self.state(
+            current_page_id="web-page",
+            current_section="reading",
+            hidden_at=away,
+            hidden_page_id="web-page",
+            hidden_section="reading",
+            last_seen_at=away,
+        )
+        self.replace()
+        old = f"/admin/mock-exams/{self.s.exam_id}/integrity"
+        row = self.teacher.get(old + "/data").json["rows"][-1]
+        self.assertEqual((row["status"], row["leave_count"]), ("replaced", 1))
+        self.assertIsNone(row["hidden_at"])
 
     def test_proctor_keeps_the_student_in_sight(self):
         self.policy(self.s.exam_id, "enforce")

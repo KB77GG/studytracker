@@ -14,6 +14,7 @@ import json
 from datetime import datetime
 from typing import NamedTuple
 
+from sqlalchemy import inspect
 from sqlalchemy.exc import OperationalError
 
 from models import MockExamBinding, MockExamPaperCopy, db
@@ -59,6 +60,12 @@ def begun(row, section=None):
 
 def _key(row):
     return hashlib.sha256(row.access_token.encode()).hexdigest()
+
+
+def installed():
+    """Whether sittings can start at all, which needs a place for their papers."""
+    tables = inspect(db.session.connection())
+    return all(tables.has_table(m.__tablename__) for m in (MockExamBinding, MockExamPaperCopy))
 
 
 def _get(model, key):

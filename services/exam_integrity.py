@@ -18,8 +18,10 @@ from sqlalchemy.orm import Session
 
 from models import ExamIntegrityEvent, ExamIntegrityPolicy, ExamIntegrityState, db
 from services.exam_integrity_rules import (
+    _finish_hidden,
     as_utc,
     clear_hidden,
+    maybe_lock,
     serialize,
     timestamp,
     transition,
@@ -539,6 +541,23 @@ def unresolved(session, exam_ref, session_ref):
     if state.device_conflict_at:
         return "device"
     return "gap" if _pending_gaps(session, [state])[state.id]["count"] else None
+
+
+def finish_departure(session, state, policy, section, end, now):
+    """An absence which lasts until ``end`` counts up to then. Don't invent a return."""
+    if not state.hidden_at or state.hidden_section != section:
+        return
+    page = state.hidden_page_id
+    duration = _finish_hidden(state, end, 2, section)
+    state.discard_visible_page_id = page  # this return is counted by now
+    if duration < 2:
+        return
+    detail = interval(end - timedelta(seconds=duration), end)
+    leave = {"type": "leave", "section": section, "duration_seconds": duration}
+    logs = [leave | {"detail_json": detail}]
+    if maybe_lock(state, policy, section, end):
+        logs.append({"type": "locked", "section": section})
+    _append_events(session, state, logs, now)
 
 
 def retire(session, exam_ref, session_ref, section, actor, now):

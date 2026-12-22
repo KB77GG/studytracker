@@ -97,19 +97,32 @@ class NotAdmitted(Exception):
     """Name and passcode are right, but do not lead into a sitting here."""
 
 
-def admit(exam, profile, row):
+def _own(exam, profile):
+    """This student's sitting of the exam. The profile decides, names may change or repeat."""
+    found = MockExamSession.query.filter_by(exam_id=exam.id)
+    row = (
+        found.filter_by(student_profile_id=profile.id)
+        .order_by(MockExamSession.status != MockExamSession.STATUS_REPLACED, MockExamSession.id)
+        .first()
+    )
+    if row is None:
+        # Older sittings carry the name only. A name can be on record once per exam.
+        row = found.filter_by(student_name=profile.full_name).first()
+        if row and row.student_profile_id is not None:
+            raise NotAdmitted("student_name_taken")
+    return row
+
+
+def admit(exam, profile):
     """The sitting to continue after name and passcode, or None for a first entry.
 
-    A passcode is shared with the class, so it neither opens an exam which belongs to one other
+    Takes the writer slot, so two first entries at the same time cannot both find nothing. A passcode is shared with the class, so it neither opens an exam which belongs to one other
     student nor hands out the new sitting to a browser which never proved to be the student's.
     """
-    owner = reserved(exam.id)
-    if owner is not None:
-        row = MockExamSession.query.filter_by(
-            exam_id=exam.id, student_profile_id=profile.id
-        ).first()
-        if owner != profile.id or row is None:
-            raise NotAdmitted("exam_reserved")
+    sitting.begin_write()
+    if reserved(exam.id) not in (None, profile.id):
+        raise NotAdmitted("exam_reserved")
+    row = _own(exam, profile)
     if row is None or not replaced(row):
         return row
     if current := follow(row):
