@@ -52,7 +52,7 @@
   {% if prompt_version and not review_payload.read_only %}
   <section class="card review-prompt-check" role="note">
     <strong>请先核对写作题目</strong>
-    <p>{{ '题库中找不到本场的写作题目，也没有开考时的记录。请向学生核实题目后再批改。' if prompt_version == 'missing' else '本场没有开考时的题目记录。下面的题目取自现行题库，可能和学生考试时不同。请对照学生作文核实后再批改。' }}核对完成前不能发布。</p>
+    <p>{{ '找不到本场完整的写作题目：开考时的记录没有或已无法读取，题库里也没有或不完整。请向学生核实题目后再批改。' if prompt_version == 'missing' else '本场没有开考时的题目记录。下面的题目取自现行题库，可能和学生考试时不同。请对照学生作文核实后再批改。' }}核对完成前不能发布。</p>
     <label><input type="checkbox" id="promptConfirmed" value="{{ prompt_version }}"> 我已核对，学生作文对应的就是{{ '核实后的' if prompt_version == 'missing' else '下面的' }}题目</label>
   </section>
   {% endif %}
@@ -370,7 +370,7 @@
           publishStarted = false;
           publishBtn.disabled = false;
           setEditorLocked(false);
-          setState('写作题目还没有核对，或题目有更新。请刷新页面后重新核对。', true);
+          setState(data.message, true);
         } else if (data.errors) {
           publishQueued = false;
           queuedSave = false;
@@ -458,7 +458,7 @@
 
   publishBtn.addEventListener('click', function () {
     if (promptConfirmed && !promptConfirmed.checked) {
-      setState('请先核对写作题目，再发布。', true);
+      setState(promptConfirmed.value === 'missing' ? '请先向学生核实写作题目并勾选确认，再发布。' : '请先核对写作题目并勾选确认，再发布。', true);
       promptConfirmed.focus();
       return;
     }

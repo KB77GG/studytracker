@@ -82,7 +82,7 @@
     </section>
 
     {% if has_writing %}
-    {% set wt = writing_test.tasks if writing_test else [] %}
+    {% set wt = (writing_test.tasks or []) if writing_test else [] %}
     <section class="exam-card">
       <header class="exam-card__head">
         <h2>Writing</h2>
@@ -112,7 +112,7 @@
 
           <div class="exam-essay">
             <h3 style="margin:8px 0;">Task 2（{{ session.writing_task2_words or 0 }} 词）</h3>
-            {% if wt and wt[1].prompt %}<p class="exam-essay__prompt">{{ wt[1].prompt }}</p>{% endif %}
+            {% if wt|length > 1 and wt[1].prompt %}<p class="exam-essay__prompt">{{ wt[1].prompt }}</p>{% endif %}
             <pre class="exam-essay__text">{{ session.writing_essay_task2 or '（未作答）' }}</pre>
           </div>
         {% else %}

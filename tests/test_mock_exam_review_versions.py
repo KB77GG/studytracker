@@ -210,6 +210,59 @@ class OlderReviewTest(ReviewTest):
             self.assertEqual(papers.versions(self.row()), {})
             self.assertTrue(papers.confirmed(self.row(), "writing"))
 
+    def incomplete(self, tasks):
+        path = self.s.paper("writing")
+        path.write_text(json.dumps(json.loads(path.read_text()) | {"tasks": tasks}))
+
+    def test_paper_without_its_prompts_is_not_taken_for_one(self):
+        """The page used to say "the prompts below" with none below, and then kept that paper."""
+        whole = json.loads(self.s.paper("writing").read_text())["tasks"]
+        for name, tasks in {
+            "null": None,
+            "number": 5,
+            "empty": [],
+            "blank": [{**task, "prompt": " "} for task in whole],
+            "second is gone": [whole[0]],
+            "second has no prompt": [whole[0], {**whole[1], "prompt": None}],
+        }.items():
+            with self.subTest(name):
+                self.incomplete(tasks)
+                views = self.views()
+                self.assertIn('id="promptConfirmed" value="missing"', views["editor"])
+                self.assertIn("找不到本场完整的写作题目", views["editor"])
+                self.assertNotIn("下面的题目取自现行题库，可能", views["editor"] + views["review"])
+                self.assertEqual(whole[0]["prompt"] in views["editor"], name.startswith("second"))
+                reply = self.publish(409)
+                self.assertEqual(reply["prompt_version"], "missing")
+                self.assertIn("向学生核实题目", reply["message"])
+        self.publish(prompt_confirmed="missing")
+        with self.s.app.app_context():
+            self.assertEqual(papers.versions(self.row()), {})
+
+    def test_publishing_hint_says_what_to_do(self):
+        version = self.views()["editor"].split('id="promptConfirmed" value="')[1].split('"')[0]
+        self.assertIn("请先核对学生考试时的写作题目", self.publish(409)["message"])
+        self.edit("writing")
+        changed = "写作题目刚刚有变化。请刷新页面"
+        self.assertIn(changed, self.publish(409, prompt_confirmed=version)["message"])
+        self.s.paper("writing").unlink()
+        self.assertIn(changed, self.publish(409, prompt_confirmed=version)["message"])
+        self.assertIn("向学生核实题目", self.publish(409)["message"])
+
+    def test_published_without_prompts_stays_without_them(self):
+        """What the library finds later was not what the teacher marked."""
+        path = self.s.paper("writing")
+        text = path.read_text()
+        path.unlink()
+        self.publish(prompt_confirmed="missing")
+        path.write_text(text)
+        self.edit("writing", "ANOTHER ESSAY")
+        views = self.views()
+        self.assertNotIn("ANOTHER ESSAY", "".join(views.values()))
+        for name in ("review", "admin"):
+            self.assertIn("老师已核实题目后批改", views[name])
+            self.assertIn("First essay.", views[name])
+
     def test_reading_a_result_never_changes_it(self):
         """An answer NOT used to be marked wrong against NOT GIVEN. Nobody is regraded by looking."""
         paper = json.loads(self.s.paper("reading").read_text())

@@ -21,8 +21,14 @@ NOTES = {
     "changed": "本场没有开考时的试卷记录，现行题库也和已保存的结果不符。这里只显示已保存的作答和结果。",
     "missing": "开考时的试卷暂时无法读取。这里只显示已保存的作答和结果。",
     "prompt": "本场没有开考时的写作题目记录。下面的题目取自现行题库，可能和考试时不同。",
+    "partial": "本场没有开考时的写作题目记录，现行题库里的题目也不完整，可能和考试时不同。",
+    "no_prompt": "找不到本场的写作题目。这里只显示已提交的作文。",
+    "vouched": "找不到本场的写作题目，老师已核实题目后批改。这里只显示已提交的作文。",
     "waiting": "已交卷。开考时的试卷暂时无法证实，等老师核对后判分。",
 }
+
+
+MISSING = "missing"
 
 
 class ReviewPaper(NamedTuple):
@@ -50,13 +56,29 @@ def _explains(row, section, paper):
     return [key(r) for r in saved if isinstance(r, dict)] == [key(r) for r in graded]
 
 
+def _library_prompts(paper):
+    """An essay is marked against its prompt. A paper which lacks one must not pass for whole."""
+    tasks = (paper or {}).get("tasks")
+    shown = [
+        isinstance(task, dict) and bool(str(task.get("prompt") or "").strip())
+        for task in (tasks[:2] if isinstance(tasks, list) else [])
+    ]
+    if not any(shown):
+        return ReviewPaper(None, "no_prompt")
+    return ReviewPaper(paper, "prompt" if shown == [True, True] else "partial")
+
+
 def load(row, section, library):
     version = papers.versions(row).get(section)
     paper = papers.load(row, section, library)
+    if version and paper.content:
+        return ReviewPaper(paper.content, "recorded")
+    if section == "writing" and papers.confirmed(row, section):
+        return ReviewPaper(None, "vouched")  # what the library finds later was not marked
     if version:
-        return ReviewPaper(paper.content, "recorded" if paper.content else "missing")
+        return ReviewPaper(None, "missing")
     if section == "writing":
-        return ReviewPaper(paper.content, "prompt" if paper.content else "missing")
+        return _library_prompts(paper.content)
     if runtime.awaits_check(row, section):
         return ReviewPaper(None, "waiting")
     if paper.content and _explains(row, section, paper.content):
@@ -110,23 +132,29 @@ class Prompts(NamedTuple):
     """The writing paper, read once: what is shown, checked and kept is this very object."""
 
     content: dict | None
-    check: str | None  # the version a teacher must confirm before publishing, or "missing"
+    check: str | None  # the version a teacher must confirm before publishing, or MISSING
 
     @property
     def tasks(self):
         return (self.content or {}).get("tasks") or []
 
+    def hint(self, confirmed):
+        """What is left to do before publishing."""
+        if confirmed:
+            return "写作题目刚刚有变化。请刷新页面，重新核对后再发布。已保存的批改不会丢。"
+        if self.check == MISSING:
+            return "找不到本场完整的写作题目。请先向学生核实题目并勾选确认，再发布。"
+        return "请先核对学生考试时的写作题目并勾选确认，再发布。"
+
 
 def prompts(row, library):
     paper = load(row, "writing", library)
-    if (
-        not row.exam.writing_test_id
-        or paper.state == "recorded"
-        or papers.confirmed(row, "writing")
-    ):
+    if not row.exam.writing_test_id or paper.state in ("recorded", "vouched"):
         return Prompts(paper.content, None)
-    return Prompts(paper.content, papers.digest(paper.content) if paper.content else "missing")
+    whole = paper.state == "prompt"
+    return Prompts(paper.content, papers.digest(paper.content) if whole else MISSING)
 
 
 def confirm_prompts(row, who, found):
-    papers.confirm(row, "writing", found.content, who)
+    """Only what the teacher saw whole is kept as the paper of this sitting."""
+    papers.confirm(row, "writing", None if found.check == MISSING else found.content, who)

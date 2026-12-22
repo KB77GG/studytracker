@@ -123,7 +123,7 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool 
                 "payload": {
                     "ok": False,
                     "error": "prompt_unverified",
-                    "message": "请先核对学生考试时的写作题目，再发布。",
+                    "message": prompts.hint(data.get("prompt_confirmed")),
                     "prompt_version": prompts.check,
                 },
             }
