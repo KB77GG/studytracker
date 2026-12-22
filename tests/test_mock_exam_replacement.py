@@ -2,10 +2,13 @@
 
 import json
 import re
+import shutil
 import sqlite3
+import subprocess
 import tempfile
 import threading
 import time
+import unittest
 import wave
 from contextlib import closing
 from datetime import datetime, timedelta
@@ -35,6 +38,7 @@ from scripts.create_mock_exam_replacement_table import create_tables
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
 from services import mock_exam_history as history
+from services import mock_exam_media as media
 from services import mock_exam_paper_check as check
 from tests.exam_integrity_e2e_support import exam_payload
 from tests.test_mock_exam_paper_check import CASES, DAMAGE, damaged
@@ -579,6 +583,60 @@ class TransactionTest(ReplacementTest):
         wrong = self.base.replace(f"/{self.s.exam_id}/", f"/{self.template}/")
         self.assertEqual(self.teacher.get(wrong + "/replace").status_code, 404)
         self.counts(exams=2, sittings=1, records=0)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+class RecordingTest(ReplacementTest):
+    """A recording may announce more than it holds. Only what can be decoded is heard."""
+
+    def encoded(self, name):
+        path = self.recording.with_name(name)
+        tone = ["-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-ac", "1", "-ar", "44100"]
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", *tone, str(path)], check=True)
+        return path
+
+    def announced(self, path):
+        stat = path.stat()
+        return media.duration(path, stat.st_size, stat.st_mtime_ns)
+
+    def test_whole_recordings_of_every_kind_are_accepted(self):
+        for name in ("tone.mp3", "tone.m4a", "tone.ogg"):
+            with self.subTest(name), self.s.app.app_context():
+                path = self.encoded(name)
+                self.assertAlmostEqual(self.announced(path), 4, delta=0.1)
+                self.assertIsNone(media.flaw({"listening": {"sections": [{"audio": name}]}}))
+        self.add_paper("listening", audio="tone.mp3")
+        self.replace()
+
+    def test_announced_length_is_not_enough(self):
+        self.begin("listening")
+        self.assertEqual(self.draft("listening", {"1": "TRUE"}), 200)
+        song, film = self.encoded("tone.mp3"), self.encoded("tone.m4a")
+        whole, box = song.read_bytes(), film.read_bytes()
+        third, start = len(whole) // 3, box.index(b"mdat") + 4
+        end = start - 8 + int.from_bytes(box[start - 8 : start - 4], "big")
+        middle = (start + end) // 2
+        cases = {
+            "second half is missing": (song, whole[: len(whole) // 2]),
+            "hole in the middle": (song, whole[:third] + bytes(third) + whole[2 * third :]),
+            "nothing to decode": (film, box[:start] + bytes(end - start) + box[end:]),
+            "half of it to decode": (film, box[:middle] + b"\xff" * (end - middle) + box[end:]),
+        }
+        for name, (path, damaged_bytes) in cases.items():
+            with self.subTest(name):
+                self.add_paper("listening", audio=path.name)
+                path.write_bytes(damaged_bytes)
+                self.assertAlmostEqual(self.announced(path), 4, delta=0.1)
+                clock = self.clock()
+                error = self.refused("paper")
+                self.assertIn("听力第 1 部分的录音缺失或不能完整播放", error)
+                self.assertIn("原场继续，没有任何改动", error)
+                self.assertEqual(self.old()["status"], "in_progress")
+                self.assertEqual(self.clock(), clock)
+                self.assertEqual(self.draft("listening", {"1": "FALSE"}), 200)
+        song.write_bytes(whole)
+        self.add_paper("listening", audio=song.name)
+        self.replace()
 
 
 class StudentTest(ReplacementTest):

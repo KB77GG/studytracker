@@ -145,8 +145,8 @@ def _usable(row, exam, library, policy):
         found = papers.current(exam, library)
     except papers.Unavailable as error:
         raise _defective(error.reason) from error
-    if not media.complete(found):
-        raise Refused("paper")
+    if reason := media.flaw(found):
+        raise _defective(reason)
     if not papers.installed():
         raise Refused("not_ready")
     if integrity.installed(db.session):

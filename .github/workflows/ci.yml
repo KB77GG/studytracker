@@ -29,6 +29,9 @@ jobs:
         # 多数轻量测试纯标准库；test_reading_vocab_grading 会 import api.* ，
         # 触发 api/__init__.py 的 `from flask import Blueprint`，故需 Flask（轻量、秒级）。
         run: pip install Flask
+      # 换卷前要逐帧解码新卷录音；缺了 ffmpeg，这组测试会跳过。
+      - name: Install ffmpeg for the mock exam recording checks
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
       - name: Run dependency-light unit tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |

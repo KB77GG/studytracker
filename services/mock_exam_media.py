@@ -9,6 +9,7 @@ import math
 import posixpath
 import re
 import subprocess
+import threading
 import wave
 from functools import lru_cache
 from pathlib import Path
@@ -23,6 +24,8 @@ KEYS = {"audio", "img_url", "img_local", "local_path", "image", "image_src", "ur
 SOUND = (".mp3", ".wav", ".m4a", ".ogg")
 TYPES = (*SOUND, ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
 ASSETS = "/practice/sprint/assets/"
+_DECODER = threading.Lock()
+LOST = 1.0  # seconds: how the length is announced, and padding at the ends, differ by less
 ASSET = re.compile(r"[a-f0-9]{64}\.(mp3|png|jpg|jpeg|webp|gif)")  # like its route
 
 
@@ -68,11 +71,13 @@ def _digest(url):
     if not path.is_file() or (url.startswith(ASSETS) and not ASSET.fullmatch(path.name)):
         return ""
     stat = path.stat()
+    if not stat.st_size:
+        return ""
     return _asset_digest(str(path), stat.st_size, stat.st_mtime_ns, stat.st_ino)
 
 
 def fingerprint(papers):
-    """{url: sha256} for every local file these papers name; empty for a missing file."""
+    """{url: sha256} for every local file these papers name; empty for a missing or empty file."""
     urls = set()
     _collect(list(papers), urls)
     found = {}
@@ -94,9 +99,22 @@ def lost_image(section, paper):
     return None
 
 
+def _probe(path, entries, timeout):
+    """What ffprobe tells about the sound of a local file. Demuxer and protocol are restricted."""
+    fmt = {".mp3": "mp3", ".ogg": "ogg", ".m4a": "mov"}[path.suffix.lower()]
+    options = ["-v", "error", "-protocol_whitelist", "file", "-f", fmt, "-select_streams", "a:0"]
+    probe = subprocess.run(
+        ["ffprobe", *options, "-show_entries", entries, "-of", "json", str(path)],
+        check=True,
+        capture_output=True,
+        timeout=timeout,
+    )
+    return json.loads(probe.stdout)
+
+
 @lru_cache(maxsize=128)
 def duration(path, size, modified):
-    """Seconds of a recording which can be played. Anything else raises an error."""
+    """The length which a recording announces, in seconds. Unusable files raise an error."""
     if path.suffix.lower() == ".wav":
         with wave.open(str(path), "rb") as wav:
             frames = wav.getnframes()
@@ -104,33 +122,34 @@ def duration(path, size, modified):
                 raise ValueError("incomplete recording")
             seconds = frames / wav.getframerate()
     else:
-        # Local media only. Restrict the demuxer as well as the protocol.
-        fmt = {".mp3": "mp3", ".ogg": "ogg", ".m4a": "mov"}[path.suffix.lower()]
-        probe = subprocess.run(
-            [
-                "ffprobe",
-                "-v",
-                "error",
-                "-protocol_whitelist",
-                "file",
-                "-f",
-                fmt,
-                "-show_entries",
-                "format=duration:stream=codec_type",
-                "-of",
-                "json",
-                str(path),
-            ],
-            check=True,
-            capture_output=True,
-            timeout=4,
-        )
-        info = json.loads(probe.stdout)
-        if not any(s.get("codec_type") == "audio" for s in info["streams"]):
+        info = _probe(path, "format=duration:stream=codec_type", 4)
+        if not info["streams"]:
             raise ValueError("no sound")
         seconds = float(info["format"]["duration"])
     if not math.isfinite(seconds) or not 0 < seconds <= 7200:
         raise ValueError("no usable length")
+    return seconds
+
+
+def playable(path, size, modified):
+    """``duration``, once the recording was decoded from end to end and holds that much sound.
+
+    The length comes from a header, and a file cut short or damaged later keeps its header. Takes
+    well under a second for one part, and is remembered until the file changes. A class which
+    starts together waits for one decoder instead of running one each.
+    """
+    with _DECODER:
+        return _decoded(path, size, modified)
+
+
+@lru_cache(maxsize=128)
+def _decoded(path, size, modified):
+    seconds = duration(path, size, modified)
+    if path.suffix.lower() != ".wav":  # plain samples, counted above
+        info = _probe(path, "stream=sample_rate:frame=nb_samples", 30)
+        samples = sum(frame.get("nb_samples", 0) for frame in info["frames"])
+        if samples / int(info["streams"][0]["sample_rate"]) < seconds - LOST:
+            raise ValueError("less sound than announced")
     return seconds
 
 
@@ -142,18 +161,22 @@ def _plays(section):
         return False
     try:
         stat = path.stat()
-        duration(path, stat.st_size, stat.st_mtime_ns)
+        playable(path, stat.st_size, stat.st_mtime_ns)
     except (LookupError, ValueError, OSError, EOFError, wave.Error, subprocess.SubprocessError):
         return False
     return True
 
 
-def complete(papers):
-    """Whether these papers can be sat: every file is there, and every listening section plays."""
-    if not all(fingerprint(papers.values()).values()):
-        return False
+def flaw(papers):
+    """Why these papers cannot be sat as far as files go, or None: all there, every part plays."""
+    for section, paper in papers.items():
+        if reason := lost_image(section, paper):
+            return reason
     sections = papers["listening"].get("sections") or [{}] if "listening" in papers else []
-    return all(map(_plays, sections))
+    for number, section in enumerate(sections, 1):
+        if not _plays(section):
+            return f"听力第 {number} 部分的录音缺失或不能完整播放"
+    return None if all(fingerprint(papers.values()).values()) else "有文件缺失"
 
 
 def differences(recorded):
