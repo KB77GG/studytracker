@@ -2297,6 +2297,7 @@ async function syncListeningTestSubmission(baseHtml) {
   practiceRedo.setBusy(true);
   const resultBox = document.getElementById('resultBox');
   resultBox.innerHTML = `${baseHtml}<br><span class="muted">正在同步后台成绩...</span>`;
+  const sent = practiceShellController?.version?.();
   try {
     const payload = {
       answers: answerSnapshot(),
@@ -2323,7 +2324,7 @@ async function syncListeningTestSubmission(baseHtml) {
     if (data.synced || data.next_url) practiceRedo.submitted(data.submission, data.attempt_id);
     if (practiceRedo.resume?.delivery?.summary(data)) return;
     if (practiceContext?.task_type === 'question_type_practice' && data.next_url) {
-      practiceShellController?.markSaved();
+      practiceShellController?.markSaved(sent);
       window.location.replace(data.next_url);
       return;
     }
@@ -2343,7 +2344,7 @@ async function syncListeningTestSubmission(baseHtml) {
     } else {
       resultBox.innerHTML = `${resultHtml(grade.correct, grade.total, (grade.results || []).filter(row => row.status !== 'correct').map(row => row.q))}<br><span class="muted">未登录学生账号，仅完成本地判分。</span>`;
     }
-    practiceShellController?.markSaved();
+    practiceShellController?.markSaved(sent);
   } catch (err) {
     resultBox.innerHTML = `${baseHtml}<br><span style="color: var(--error);">后台同步失败，请稍后再提交。</span>`;
     practiceShellController?.setStatus('保存失败，点击重试', 'error');

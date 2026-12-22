@@ -113,6 +113,9 @@ RECORDING_CHECKED_ONCE = r"""async function initializeSimulationAudio() {
     startButton.onclick = initializeSimulationAudio;
   }
 }"""
+# The receipt of a submission confirms what was submitted, not what was written since then.
+SUBMITTED = "  const sent = practiceShellController?.version?.();\n"
+LEAVES = "      practiceShellController?.markSaved(sent);\n      window.location"
 D1_12_PAPER_RECORD = {
     "exam/process.html": [
         (
@@ -123,6 +126,14 @@ D1_12_PAPER_RECORD = {
     "listening/test_practice.html": [
         (RECORDING_MAY_COME_BACK, RECORDING_CHECKED_ONCE),
         ("    simulationAudioLater();\n  }\n}\n", "  }\n}\n"),
+        (SUBMITTED, ""),
+        (LEAVES, LEAVES.replace("sent", "")),
+        ("markSaved(sent);\n  } catch (err)", "markSaved();\n  } catch (err)"),
+    ],
+    "reading/test_practice.html": [
+        (SUBMITTED, ""),
+        (LEAVES, LEAVES.replace("sent", "")),
+        ("markSaved(sent);\n    syncQuestionNav();", "markSaved();\n    syncQuestionNav();"),
     ],
 }
 

@@ -1654,6 +1654,7 @@ async function submitAnswers() {
   const submitBtn = document.getElementById("submitBtn");
   submitBtn.disabled = true;
   setSyncStatus("正在提交并同步记录...", "");
+  const sent = practiceShellController?.version?.();
   try {
     const response = await (practiceRedo.resume?.delivery?.send || fetch)(practiceContext?.submit_url || `/api/reading/test/${encodeURIComponent(testData.id)}/submit`, {
       method: "POST",
@@ -1677,7 +1678,7 @@ async function submitAnswers() {
     if (data.synced || data.next_url) practiceRedo.submitted(data.submission, data.attempt_id);
     if (practiceRedo.resume?.delivery?.summary(data)) return;
     if (practiceContext?.task_type === "question_type_practice" && data.next_url) {
-      practiceShellController?.markSaved();
+      practiceShellController?.markSaved(sent);
       window.location.replace(data.next_url);
       return;
     }
@@ -1697,7 +1698,7 @@ async function submitAnswers() {
     } else {
       setSyncStatus("未登录学生账号，仅完成本地判分", "warn");
     }
-    practiceShellController?.markSaved();
+    practiceShellController?.markSaved(sent);
     syncQuestionNav();
   } catch (error) {
     serverResult = null;

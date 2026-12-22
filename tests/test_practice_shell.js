@@ -356,6 +356,143 @@ test('exit guard is evaluated at click time and protects active timing or an in-
   assert.equal(await pending, true)
 })
 
+// A page whose save sends what the student wrote at that moment, with receipts on demand.
+function savingPage(options = {}) {
+  const ui = interactiveWindow()
+  const page = { ...ui, answer: '', sent: [], reasons: [], receipts: [] }
+  page.shell = shell.init({
+    confirmExit: ({ dirty, saving }) => dirty || saving,
+    save: reason => {
+      page.sent.push(page.answer)
+      page.reasons.push(reason)
+      return new Promise(resolve => page.receipts.push(resolve))
+    },
+    ...options
+  }, ui.win)
+  page.write = answer => { page.answer = answer; page.shell.markDirty() }
+  page.pause = () => { for (const [id, run] of [...ui.timers]) { ui.timers.delete(id); run() } }
+  return page
+}
+
+test('a receipt confirms only what its save contained, and newer edits go out at once', async () => {
+  for (const debounced of [true, false]) {
+    const page = savingPage()
+    page.write('old')
+    page.pause()
+    await settled()
+    page.write('latest')
+    if (debounced) page.pause()
+    await settled()
+    assert.deepEqual(page.sent, ['old'], 'one save at a time')
+    page.receipts[0](true)
+    await settled()
+    assert.deepEqual(page.sent, ['old', 'latest'])
+    assert.equal(page.status.textContent, '保存中')
+    page.back.fire('click')
+    assert.equal(page.dialog.shown, 1, 'the newest edit is still unsaved')
+    page.receipts[1](true)
+    await settled()
+    assert.match(page.status.textContent, /^已保存 /)
+    page.pause()
+    await settled()
+    assert.equal(page.sent.length, 2, 'nothing is sent twice')
+  }
+})
+
+test('leaving waits for the receipt of the newest edit', async () => {
+  const page = savingPage({ fallbackUrl: '/tasks', fallbackMode: 'task_detail' })
+  page.write('old')
+  page.pause()
+  await settled()
+  page.write('latest')
+  page.back.fire('click')
+  page.confirm.fire('click')
+  await settled()
+  page.receipts[0](true)
+  await settled()
+  assert.equal(page.win.assigned, undefined)
+  assert.deepEqual(page.sent, ['old', 'latest'])
+  page.receipts[1](true)
+  await settled()
+  assert.ok(page.win.assigned)
+})
+
+test('a failed newest save keeps the page, the edit and the retry, whatever older receipts say', async () => {
+  const page = savingPage({ fallbackUrl: '/tasks', fallbackMode: 'task_detail' })
+  page.write('old')
+  page.pause()
+  await settled()
+  page.write('latest')
+  page.back.fire('click')
+  page.confirm.fire('click')
+  await settled()
+  page.receipts[0](true)
+  await settled()
+  page.receipts[1](false)
+  await settled()
+  assert.equal(page.win.assigned, undefined)
+  assert.equal(page.status.dataset.tone, 'error')
+  assert.equal(page.retry.hidden, false)
+  page.retry.fire('click')
+  await settled()
+  assert.deepEqual(page.sent, ['old', 'latest', 'latest'])
+  page.receipts[2](true)
+  await settled()
+  assert.match(page.status.textContent, /^已保存 /)
+})
+
+test('a closing page sends what nobody confirmed without waiting for the save under way', async () => {
+  for (const closing of ['pagehide', 'visibilitychange']) {
+    const page = savingPage()
+    page.win.document.visibilityState = 'hidden'
+    const close = () => (closing === 'pagehide' ? page.windowEvents : page.documentEvents)[closing]()
+    page.write('old')
+    page.pause()
+    await settled()
+    page.write('latest')
+    close()
+    close()
+    assert.deepEqual(page.sent, ['old', 'latest'], 'at once, and once')
+    assert.equal(page.reasons[1], closing)
+    page.receipts[1](true)
+    await settled()
+    page.receipts[0](false) // the older request was cut off
+    await settled()
+    assert.match(page.status.textContent, /^已保存 /)
+    page.back.fire('click')
+    assert.equal(page.dialog.shown, 0)
+  }
+  const page = savingPage()
+  page.win.document.visibilityState = 'hidden'
+  page.write('only')
+  page.documentEvents.visibilitychange()
+  page.windowEvents.pagehide()
+  assert.deepEqual(page.sent, ['only'], 'both events of one closing page send it once')
+  page.receipts[0](false)
+  await settled()
+  page.windowEvents.pagehide()
+  assert.deepEqual(page.sent, ['only', 'only'], 'a failure is worth another try')
+})
+
+test('a submission confirms what it contained, not what was written meanwhile', async () => {
+  const page = savingPage()
+  page.write('submitted')
+  const sent = page.shell.version()
+  page.write('later')
+  page.shell.markSaved(sent)
+  assert.equal(page.status.textContent, '保存中')
+  page.pause()
+  await settled()
+  assert.deepEqual(page.sent, ['later'])
+  page.receipts[0](true)
+  await settled()
+  page.write('all of it')
+  page.shell.markSaved()
+  assert.match(page.status.textContent, /^已保存 /)
+  page.back.fire('click')
+  assert.equal(page.dialog.shown, 0)
+})
+
 test('navigation uses changed identity after installation, with explicit options still taking precedence', () => {
   function installed(options = {}) {
     const ui = interactiveWindow()
@@ -543,6 +680,45 @@ for (const subject of ['listening', 'reading']) {
     assert.equal(indicator.textContent, 'Saving…')
     ui.back.fire('click')
     assert.equal(ui.dialog.shown, 1, 'a late restore did not clear the newer dirty flag')
+  })
+}
+
+for (const subject of ['listening', 'reading']) {
+  test(`${subject} page: the last edit reaches the server although an older save is slow`, async () => {
+    const template = fs.readFileSync(path.join(__dirname, `../templates/${subject}/test_practice.html`), 'utf8')
+    const name = subject === 'listening' ? 'persistAnswers' : 'persistExamDraft'
+    const at = template.indexOf(`async function ${name}(`)
+    const ui = interactiveWindow()
+    const bodies = [], receipts = []
+    const context = {
+      practiceContext: null, practiceRedo: { suppressDraftWrites: () => false },
+      persistenceContext: { draft_url: '/synthetic-draft' }, answers: {},
+      storageKey: 'draft', examDraftStorageKey: 'draft', localStorage: ui.win.localStorage,
+      answerSnapshot: () => ({ ...context.answers }), refreshAnsweredCount() {}, syncQuestionNav() {},
+      updateExamSavedIndicator() {}, latestResults: null, flaggedQuestions: [],
+      document: { getElementById: () => null },
+      fetch: (_url, init) => {
+        bodies.push(JSON.parse(init.body).answers)
+        return new Promise(resolve => receipts.push(() => resolve({ ok: true, json: async () => ({ ok: true }) })))
+      }
+    }
+    vm.createContext(context)
+    vm.runInContext(template.slice(at, template.indexOf('\n}', at) + 2), context)
+    const controller = shell.init({ save: context[name] }, ui.win)
+    const pause = () => { for (const [id, run] of [...ui.timers]) { ui.timers.delete(id); run() } }
+    for (const answer of ['old', 'latest']) {
+      context.answers.q1 = answer
+      controller.markDirty()
+      pause()
+      await settled()
+    }
+    receipts[0]()
+    await settled()
+    assert.deepEqual(bodies, [{ q1: 'old' }, { q1: 'latest' }])
+    assert.equal(ui.status.textContent, '保存中')
+    receipts[1]()
+    await settled()
+    assert.match(ui.status.textContent, /^已保存 /)
   })
 }
 

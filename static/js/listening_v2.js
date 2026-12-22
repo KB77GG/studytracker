@@ -430,6 +430,7 @@
       if (confirm.disabled) return;
       confirm.disabled = true;
       try {
+        const sent = practiceShellController.version();
         const saved = await persistAnswers('exit');
         if (!saved) {
           practiceShellController.setStatus('保存失败，点击重试', 'error');
@@ -437,7 +438,7 @@
           return;
         }
         if (!exit.open) return;
-        practiceShellController.markSaved();
+        practiceShellController.markSaved(sent);
         exit.close();
         await practiceShellController.leave('back');
       } finally {

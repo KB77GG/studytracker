@@ -536,7 +536,13 @@
     const retryButton = doc.querySelector("[data-practice-save-retry]");
     const dialog = doc.getElementById("practiceExitDialog");
     const context = resolveContext(win, options.fallbackUrl || settings.moduleRootUrl, options.fallbackMode, settings);
-    let dirty = false;
+    // Every edit is counted. The receipt of a save confirms the edits which were in it, so an
+    // edit made meanwhile stays unsaved and goes out in a save of its own.
+    let edits = 0;
+    let confirmed = 0;
+    let parting = 0; // the edits which a closing page sent
+    const dirty = () => confirmed < edits;
+    const closing = reason => reason === "pagehide" || reason === "visibilitychange";
     let saveTimer = 0;
     let saving = null;
     let bypassPopState = false;
@@ -578,44 +584,69 @@
       setStatus(`已保存 ${time}`, "saved");
     }
 
+    async function saveOnce(reason) {
+      const sent = edits;
+      if (closing(reason)) parting = sent;
+      try {
+        if (typeof options.save === "function" && await options.save(reason) === false) return false;
+      } catch (_error) {
+        return false;
+      }
+      confirmed = Math.max(confirmed, sent);
+      return true;
+    }
+
+    async function saveAll(reason) {
+      do {
+        setStatus("保存中", "saving");
+        if (!await saveOnce(reason) && (dirty() || reason === "force")) {
+          setStatus("保存失败，点击重试", "error");
+          return false;
+        }
+      } while (dirty());
+      savedStatus();
+      return true;
+    }
+
+    // Resolves to true once everything is confirmed, including what was edited meanwhile.
     async function flush(reason = "manual") {
       win.clearTimeout(saveTimer);
       if (noSaveNotice) return true;
-      if (!dirty && reason !== "force") return true;
-      if (saving) return saving;
-      setStatus("保存中", "saving");
-      saving = Promise.resolve()
-        .then(() => (typeof options.save === "function" ? options.save(reason) : true))
-        .then((result) => {
-          if (result === false) throw new Error("save_failed");
-          dirty = false;
-          savedStatus();
-          return true;
-        })
-        .catch(() => {
-          setStatus("保存失败，点击重试", "error");
-          return false;
-        })
-        .finally(() => { saving = null; });
+      if (!dirty() && reason !== "force") return true;
+      if (!saving) {
+        saving = saveAll(reason).finally(() => { saving = null; });
+      } else if (closing(reason) && parting < edits) {
+        // A closing page cannot wait for the save under way, which the browser may cut off.
+        const saved = await saveOnce(reason);
+        if (!saved) parting = 0;
+        else if (!saving && !dirty()) savedStatus();
+        return saved;
+      }
       return saving;
     }
 
-    function markDirty() {
-      if (noSaveNotice) return;
-      dirty = true;
+    function saveSoon() {
       setStatus("保存中", "saving");
       win.clearTimeout(saveTimer);
       saveTimer = win.setTimeout(() => flush("debounce"), Number(options.debounceMs || 450));
     }
 
-    function markSaved() {
-      dirty = false;
-      savedStatus();
+    function markDirty() {
+      if (noSaveNotice) return;
+      edits += 1;
+      saveSoon();
+    }
+
+    // ``upTo``: the version() which was submitted. What was edited since then is not saved yet.
+    function markSaved(upTo = edits) {
+      confirmed = Math.max(confirmed, upTo);
+      if (dirty()) saveSoon();
+      else savedStatus();
     }
 
     function markRestored(label = "已恢复草稿") {
       // A late read must not clear a newer edit, a running save, or its error.
-      if (dirty || saving || saveStatus?.dataset.tone === "error") return false;
+      if (dirty() || saving || saveStatus?.dataset.tone === "error") return false;
       setStatus(label);
       return true;
     }
@@ -638,7 +669,7 @@
     function requestExit(targetKind = "back") {
       pendingTarget = targetKind;
       const needsConfirmation = typeof options.confirmExit === "function"
-        ? options.confirmExit({ dirty, saving: Boolean(saving) })
+        ? options.confirmExit({ dirty: dirty(), saving: Boolean(saving) })
         : options.confirmExit;
       if (needsConfirmation && dialog && typeof dialog.showModal === "function") {
         dialog.showModal();
@@ -691,7 +722,9 @@
     });
 
     setStatus(options.initialSaved === true ? "已同步" : "尚未保存");
-    return { context, flush, leave, markDirty, markSaved, markRestored, setStatus };
+    return {
+      context, flush, leave, markDirty, markSaved, markRestored, setStatus, version: () => edits
+    };
   }
 
   return {

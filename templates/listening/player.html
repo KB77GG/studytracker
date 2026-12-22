@@ -2399,6 +2399,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     applyDictationGrade(context, grade, { pendingSave: true });
 
     if (taskId) {
+      const sent = practiceShellController?.version?.();
       fetch(`/api/student/listening/task/${taskId}/segment/${context.segGlobalIdx}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2436,7 +2437,7 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
           updateTaskCompletionPanel(d);
           renderContent();
           confirmDisplayedFirstAttempt(taskProgress[context.segGlobalIdx]);
-          practiceShellController?.markSaved();
+          practiceShellController?.markSaved(sent);
         } else {
           markFirstAttemptSavePending(context, grade, answers);
           practiceShellController?.setStatus('保存失败，点击重试', 'error');
