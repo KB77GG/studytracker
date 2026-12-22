@@ -1,17 +1,19 @@
 """Which sitting of a student counts, and whether its new preparation page has arrived.
 
-A replaced sitting keeps its row with the status "replaced"; ``MockExamReplacement`` names the one
-which follows. The status alone decides that a sitting is void, so that stays true with new
-replacements switched off. The table is read only once a replacement is known or searched for.
+A void sitting keeps its row with the status "replaced". ``MockExamReplacement`` names the one
+which follows with another paper, ``MockExamDuplicate`` the one which a teacher kept. The status
+alone decides that a sitting is void, so that stays true with new replacements switched off. The
+tables are read only once a void sitting is known or searched for.
 """
 
 import weakref
+from collections import Counter
 from datetime import datetime
 
 from flask import current_app
 from sqlalchemy import inspect, select
 
-from models import MockExamReplacement, MockExamSession, db
+from models import MockExamDuplicate, MockExamReplacement, MockExamSession, db
 from services import mock_exam_review_workflow as workflow
 from services import mock_exam_sitting as sitting
 
@@ -22,23 +24,21 @@ DELIVERY = {
     "started": "已开始",
     "finished": "已交卷",
     "replaced": "已再次换卷",
+    "void": "新场是重复场次，已作废",
 }
-_INSTALLED = weakref.WeakSet()
+_INSTALLED = weakref.WeakKeyDictionary()  # {engine: the tables found there}
 
 
 def enabled():
     return current_app.config.get("MOCK_EXAM_REPLACEMENT_ENABLED") is True
 
 
-def installed():
-    """False before the migration: there are no replacements then, and exams work as before."""
-    if db.engine in _INSTALLED:
-        return True
-    table = MockExamReplacement.__tablename__
-    if not inspect(db.session.connection()).has_table(table):
-        return False
-    _INSTALLED.add(db.engine)
-    return True
+def installed(model=MockExamReplacement):
+    """False before the migration: there are no such records then, and exams work as before."""
+    found = _INSTALLED.setdefault(db.engine, set())
+    if model not in found and inspect(db.session.connection()).has_table(model.__tablename__):
+        found.add(model)
+    return model in found
 
 
 def replaced(row):
@@ -61,11 +61,25 @@ def before(row):
     return _link(new_session_id=row.id)
 
 
+def duplicate(row):
+    """The record of how this sitting was found to be one too many, or None."""
+    return db.session.get(MockExamDuplicate, row.id) if installed(MockExamDuplicate) else None
+
+
+def void_code(row):
+    """What the pages of a void sitting are told: another paper, or one sitting too many."""
+    return "duplicate" if after(row) is None and duplicate(row) else "replaced"
+
+
 def latest(row):
     """The sitting which counts now: the end of the chain. None when it cannot be told."""
     while row is not None and replaced(row):
-        link = after(row)
-        row = db.session.get(MockExamSession, link.new_session_id) if link else None
+        if link := after(row):
+            number = link.new_session_id
+        else:
+            record = duplicate(row)
+            number = record.kept_session_id if record else None
+        row = db.session.get(MockExamSession, number) if number else None
     return row
 
 
@@ -87,6 +101,27 @@ def in_force(row):
     held = db.session.scalars(select(table).where(table.exam_id.in_(exams), own))
     found = {current.id: current for current in map(latest, held) if current is not None}
     return [found[number] for number in sorted(found)]
+
+
+def crowded(rows, moved):
+    """The ids among these whose student has more than one sitting which counts, see ``in_force``.
+
+    ``moved``: ids of those which replaced another one, so the others may be in another exam.
+    """
+    own = Counter(row.student_profile_id for row in rows)
+    loose = {row.student_name for row in rows if row.student_profile_id is None}
+    return {
+        row.id
+        for row in rows
+        if row.student_profile_id
+        and not replaced(row)
+        and (
+            own[row.student_profile_id] > 1
+            or row.id in moved
+            or (loose and row.student_profile.full_name in loose)
+        )
+        and len(in_force(row)) > 1
+    }
 
 
 def reserved(exam_id):
@@ -120,18 +155,20 @@ class NotAdmitted(Exception):
 def _own(exam, profile):
     """This student's sitting of the exam. The profile decides, names may change or repeat.
 
-    Of several from before, a replaced one leads on, and otherwise the present name decides.
+    Of several from before, one which is void in favour of another exam leads on, and otherwise
+    the present name decides among those which count.
     """
     found = MockExamSession.query.filter_by(exam_id=exam.id)
-    row = (
+    own = (
         found.filter_by(student_profile_id=profile.id)
-        .order_by(
-            MockExamSession.status != MockExamSession.STATUS_REPLACED,
-            MockExamSession.student_name != profile.full_name,
-            MockExamSession.id,
-        )
-        .first()
+        .order_by(MockExamSession.student_name != profile.full_name, MockExamSession.id)
+        .all()
     )
+    for row in filter(replaced, own):
+        current = latest(row)
+        if current is None or current.exam_id != exam.id:
+            return row
+    row = next((row for row in own if not replaced(row)), None)
     if row is None:
         # Older sittings carry the name only. A name can be on record once per exam.
         row = found.filter_by(student_name=profile.full_name).first()
@@ -225,7 +262,7 @@ def resend(row, now=None):
 def state(link):
     row = db.session.get(MockExamSession, link.new_session_id)
     if row is None or replaced(row):
-        return "replaced"
+        return "void" if row and not after(row) else "replaced"
     if row.status == MockExamSession.STATUS_SUBMITTED:
         return "finished"
     if row.listening_started_at:
@@ -249,3 +286,13 @@ def links(rows):
             if link.new_session_id in found:
                 found[link.new_session_id][1] = link
     return found
+
+
+def duplicates(rows):
+    """{sitting id: record} of those in a list which a teacher declared void as one too many."""
+    ids = [row.id for row in rows if replaced(row)]
+    if not ids or not installed(MockExamDuplicate):
+        return {}
+    table = MockExamDuplicate
+    found = db.session.scalars(select(table).where(table.void_session_id.in_(ids)))
+    return {record.void_session_id: record for record in found}

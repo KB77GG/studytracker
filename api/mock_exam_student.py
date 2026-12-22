@@ -138,8 +138,7 @@ def load_objective_draft(exam_id: int, token: str, section: str):
         return jsonify({"ok": False, "error": error[0]}), error[1]
     if section not in runtime.OBJECTIVE_SECTIONS:
         return jsonify({"ok": False, "error": "unsupported_section"}), 404
-    if mock_session.status == MockExamSession.STATUS_REPLACED:
-        raise web.Refused("replaced")
+    web.refuse_void(mock_session)
     if getattr(mock_session, f"{section}_submitted_at", None):
         return jsonify({"ok": False, "error": "section_already_submitted"}), 409
     return jsonify(
@@ -168,8 +167,7 @@ def section_receipt(exam_id: int, token: str, section: str):
         return jsonify({"ok": False, "error": error[0]}), error[1]
     if section not in {*runtime.OBJECTIVE_SECTIONS, "writing"}:
         return jsonify({"ok": False, "error": "unsupported_section"}), 404
-    if mock_session.status == MockExamSession.STATUS_REPLACED:
-        raise web.Refused("replaced")
+    web.refuse_void(mock_session)
     page = "mock_exam_result" if section == "writing" else "mock_exam_process"
     return jsonify(
         {

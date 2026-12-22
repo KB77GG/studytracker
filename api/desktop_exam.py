@@ -199,9 +199,9 @@ def post(sid, section, action):
         response = _bound(jsonify(ok=not error, **result), row)
         db.session.commit()
         return response, 409 if error else 200
-    except Replaced:
+    except Replaced as refusal:
         db.session.rollback()
-        return access.deny("replaced", 409)
+        return access.deny(arrangement.void_code(refusal.row), 409)
     except papers.Unavailable:
         db.session.rollback()
         return access.deny("material_unavailable", 409)

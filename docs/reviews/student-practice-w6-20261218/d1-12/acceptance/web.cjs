@@ -274,10 +274,82 @@ async function replacement() {
   report.dialogs = dialogs;
   assert.deepEqual(dialogs, []);
 }
+/* Two sittings of the same student. The teacher compares, keeps one and gives a reason for the other. */
+async function duplicates() {
+  const student = await window(), url = await enter(student, 'Synthetic Twice'), api = url.replace('/exam/', '/api/exam/');
+  await begin(student, url);
+  const answer = value => student.request.put(api + '/draft/listening', {data: {answers: {1: value}}});
+  assert.equal((await answer('TRUE')).status(), 200);
+  const row = async token => (await get('/__t/state')).rows.find(r => r.access_token === token);
+  const first = Number((await row(url.split('/').pop())).id), other = (await get('/__t/twin')).id;
+  const teacher = await window();
+  await teacher.goto(base + '/__t/login/teacher?next=/admin/mock-exams/1/sessions');
+  assert.equal(await teacher.locator('[data-duplicates]').count(), 2);
+  const submit = '[data-duplicates-form] [type=submit]', choose = async size => {
+    assert(await teacher.isDisabled(submit));
+    assert.equal(await teacher.locator('[data-void]:visible').count(), 0);
+    await teacher.check(`[name=keep][value="${other}"]`);
+    assert(await teacher.isDisabled(submit), 'nothing is chosen for the teacher');
+    await teacher.check(`[name=void][value="${first}"]`);
+    if (size) await shot(teacher, size);
+  };
+  // First from the panel which refuses another paper, on a phone.
+  await teacher.setViewportSize({width: 390, height: 844});
+  await teacher.click(`#session-${first} [data-replace]`);
+  await teacher.click('.replace-dialog [data-duplicates]');
+  await teacher.waitForSelector('[data-duplicates-form]');
+  await choose('phone-duplicates');
+  assert.equal(await teacher.evaluate(() => { const box = document.querySelector('.replace-dialog'); return box.scrollWidth - box.clientWidth; }), 0);
+  await teacher.keyboard.press('Escape');
+  await teacher.setViewportSize({width: 1280, height: 840});
+  await teacher.click(`#session-${other} [data-duplicates]`);
+  await teacher.waitForSelector('[data-duplicates-form]');
+  const page = await teacher.innerText('[data-replace-panel]');
+  for (const part of ['Synthetic Twice (moved)', '2 个有效场次', '已填 1 处', '保存答案', '听力未开始', '进行中 · 章节页', '仅记录']) assert(page.includes(part), part);
+  await choose();
+  const sent = [];
+  teacher.on('request', r => { if (r.method() === 'POST') sent.push(r.url()); });
+  await teacher.click(submit);                               // a reason is missing
+  await sleep(300);
+  assert.deepEqual(sent, []);
+  assert.match(await teacher.innerText('[data-void]:visible'), /学生可能正在这一场作答/);
+  await teacher.fill('[data-void-reason]:visible input', '改名前误开的一场');
+  await teacher.locator('[data-void]:visible').scrollIntoViewIfNeeded();
+  await shot(teacher, 'teacher-duplicates');
+  assert.equal((await answer('FALSE')).status(), 200);       // the student writes on meanwhile
+  await teacher.click(submit);
+  await teacher.waitForSelector('[data-replace-error]:not([hidden])');
+  assert.match(await teacher.innerText('[data-replace-error]'), /刚刚有变化.*没有作废任何场次/);
+  assert.equal((await row(url.split('/').pop())).status, 'in_progress');
+  await choose();
+  await teacher.fill('[data-void-reason]:visible input', '改名前误开的一场');
+  await teacher.route('**/duplicates', async route => {      // done, but the answer gets lost
+    if (route.request().method() !== 'POST') return route.continue();
+    await route.fetch();
+    return route.abort('connectionreset');
+  });
+  const from = Date.now();
+  await teacher.click(submit);
+  await teacher.waitForFunction(() => /只有一个有效场次/.test(document.querySelector('.replace-dialog').innerText));
+  assert.match(await teacher.innerText('.replace-dialog'), new RegExp(`场次 ${first}.+当时保留场次 ${other} · 原因：改名前误开的一场`));
+  assert.match(await teacher.innerText('[data-replace-error]'), /没有收到答复/);
+  assert(await teacher.locator('[data-replace-error]').evaluate(e => e.getBoundingClientRect().bottom < e.nextElementSibling.getBoundingClientRect().top), 'above what it speaks of');
+  await shot(teacher, 'teacher-duplicates-done');
+  report.moved = await notice(student, from);
+  assert.match(await text(student), /这一场是重复的，老师已停用/);
+  await shot(student, 'student-duplicate');
+  await student.waitForURL(address => address.pathname.endsWith('/session/twin'));
+  assert.deepEqual([(await row('twin')).status, (await row(url.split('/').pop())).status], ['in_progress', 'replaced']);
+  await teacher.keyboard.press('Escape');                    // the list reads itself again
+  await teacher.waitForFunction(id => /已作废/.test(document.querySelector('#session-' + id)?.innerText), first);
+  assert.match(await teacher.innerText(`#session-${first}`), /重复场次 · 已作废[^]+改名前误开的一场[^]+保留的是场次/);
+  assert.equal(await teacher.locator('[data-duplicates]').count(), 0);
+  await shot(teacher, 'teacher-duplicates-results');
+}
 async function main() {
   for (let i = 0; ; i += 1) { try { await get('/__t/state'); break; } catch (e) { if (i > 60) throw e; await sleep(200); } }
   browser = await chromium.launch({executablePath: process.env.D112_CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required']});
-  for (const part of [replacement, saving]) if (!only || only === part.name) await part();
+  for (const part of [replacement, saving, duplicates]) if (!only || only === part.name) await part();
   assert.deepEqual(dialogs, []);
 }
 const limit = new Promise((_done, fail) => setTimeout(() => fail(new Error('took too long after: ' + step)), 80000));

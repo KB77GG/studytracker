@@ -40,7 +40,8 @@
           <td><strong>{{ row.student_name }}</strong></td>
           <td>
             {% if void %}
-              <span class="badge badge-secondary">已换卷 · 不计成绩</span>
+              <span class="badge badge-secondary">{{ row.status_text }}</span>
+              {% if row.duplicate %}<br><small>原因：{{ row.duplicate.reason }}{% if row.duplicate.kept %} · <a href="{{ row.duplicate.kept.url }}">保留的是场次 {{ row.duplicate.kept.id }}</a>{% endif %}</small>{% endif %}
               {% if row.replacement %}<br><small>{{ row.replacement.text }}{% if row.replacement.received_at %} · {{ row.replacement.received_at }}{% endif %}</small>{% endif %}
             {% elif row.status == 'submitted' %}
               <span class="badge badge-success">已交卷</span>
@@ -48,6 +49,7 @@
               <span class="badge badge-warning">进行中 · {{ row.current_section }}</span>
             {% endif %}
             {% if row.several %}<br><small style="color:#c0392b;">同一学生还有另一个有效场次，请核对</small>{% endif %}
+            {% if row.several and replacing %}<br><button type="button" class="btn btn-sm btn-outline-secondary" data-duplicates="{{ url_for('mock_exam_admin.exam_session_detail', exam_id=exam.id, session_id=row.id) }}">核对重复场次</button>{% endif %}
             {% if row.replaces %}<br><small>换卷后的新场，<a href="{{ row.replaces.url }}">查看原场</a></small>{% endif %}
           </td>
           <td>

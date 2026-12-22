@@ -1,5 +1,6 @@
 /* The teacher's replacement panel, opened from the results and from the proctoring page alike.
-   A button carries data-replace="/admin/mock-exams/<exam>/sessions/<sitting>". */
+   A button carries data-replace="/admin/mock-exams/<exam>/sessions/<sitting>", or data-duplicates
+   for the panel which compares several sittings of the same student. */
 (function (root, factory) {
   'use strict';
   const api = factory();
@@ -8,6 +9,10 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   const LIMIT = 20000;
+  const PANELS = {
+    replace: { path: '/replace', name: '换卷' },
+    duplicates: { path: '/duplicates', name: '核对重复场次' },
+  };
   const OUTDATED = ['changed', 'already_replaced', 'request_used', 'submitted', 'time_up'];
 
   class Answered extends Error {}  // the server decided; anything else leaves the outcome open
@@ -51,7 +56,7 @@
     };
 
     function shell() {
-      dialog = element('dialog', '', { class: 'replace-dialog', 'aria-label': '换卷' });
+      dialog = element('dialog', '', { class: 'replace-dialog' });
       doc.body.appendChild(dialog);
       dialog.addEventListener('close', () => {
         win.clearInterval(timer);
@@ -64,20 +69,71 @@
       dialog.addEventListener('cancel', event => { if (dialog.dataset.busy) event.preventDefault(); });
     }
 
-    async function open(base) {
+    async function open(base, page = PANELS.replace, note = '') {
       if (!dialog) shell();
+      win.clearInterval(timer);
+      dialog.setAttribute('aria-label', page.name);
       dialog.replaceChildren(element('p', '正在读取…', { style: 'padding:24px' }));
       if (!dialog.open) dialog.showModal();
       try {
-        const response = await win.fetch(base + '/replace', { credentials: 'same-origin', cache: 'no-store' });
+        const response = await win.fetch(base + page.path, { credentials: 'same-origin', cache: 'no-store' });
         if (!response.ok) throw new Error();
         dialog.innerHTML = await response.text();
-        wire(base);
+        if (page === PANELS.replace) wire(base); else compare(base, note);
       } catch {
         const close = element('button', '关闭', { type: 'button', class: 'btn btn-outline', 'data-replace-close': '' });
-        dialog.replaceChildren(element('p', '换卷面板暂时打不开，原场不受影响。', { style: 'padding:24px 24px 8px' }), close);
+        dialog.replaceChildren(element('p', page.name + '面板暂时打不开，原场不受影响。', { style: 'padding:24px 24px 8px' }), close);
         close.style.margin = '0 24px 24px';
       }
+    }
+
+    /* One sitting is kept, then each of the others is confirmed on its own, with a reason. */
+    function compare(base, note) {
+      const error = dialog.querySelector('[data-replace-error]');
+      const say = text => { error.textContent = text; error.hidden = !text; };
+      say(note);
+      const form = dialog.querySelector('[data-duplicates-form]');
+      const button = form?.querySelector('[type=submit]');
+      if (!button) return;
+      const chosen = () => form.querySelector('[name=keep]:checked');
+      function sync() {
+        const keep = chosen()?.value;
+        let some = false;
+        for (const part of form.querySelectorAll('[data-void]')) {
+          const box = part.querySelector('[name=void]'), reason = part.querySelector('[data-void-reason]');
+          part.hidden = !keep || box.value === keep;
+          if (part.hidden) box.checked = false;
+          reason.hidden = reason.querySelector('input').disabled = !box.checked;
+          some = some || box.checked;
+        }
+        button.disabled = !some;
+      }
+      form.addEventListener('change', sync);
+      sync();
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (dialog.dataset.busy) return;
+        const keep = chosen();
+        const body = {
+          keep: Number(keep.value), version: keep.dataset.version,
+          void: [...form.querySelectorAll('[name=void]:checked')].map(box => ({
+            id: Number(box.value), reason: box.closest('[data-void]').querySelector('[data-void-reason] input').value,
+          })),
+        };
+        say('');
+        button.disabled = true;
+        button.textContent = '正在作废…';
+        dialog.dataset.busy = '1';
+        let result = '';
+        try { await call(win, base + PANELS.duplicates.path, body); changed = true; }
+        catch (problem) {
+          result = problem instanceof Answered ? problem.message
+            : '没有收到答复，不确定刚才有没有作废。下面是重新读取的最新情况，请看清再继续。';
+          changed = changed || !(problem instanceof Answered);
+        }
+        delete dialog.dataset.busy;
+        void open(base, PANELS.duplicates, result);  // what counts now, whatever became of the request
+      });
     }
 
     function wire(base) {
@@ -225,8 +281,10 @@
     }
 
     doc.addEventListener('click', event => {
-      const button = event.target.closest?.('[data-replace]');
-      if (button) void open(button.dataset.replace);
+      const button = event.target.closest?.('[data-replace],[data-duplicates]');
+      if (!button) return;
+      const { replace, duplicates } = button.dataset;
+      if (replace) void open(replace); else void open(duplicates, PANELS.duplicates);
     });
     return { open };
   }

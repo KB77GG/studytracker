@@ -9,10 +9,15 @@
 <body class="exam-app-bg">
   <main class="exam-process">
     <section class="exam-card">
-      <header class="exam-card__head"><h2>这一场已经换卷</h2></header>
+      <header class="exam-card__head"><h2>{{ '这一场是重复的' if duplicate else '这一场已经换卷' }}</h2></header>
       <div class="exam-card__body">
+        {% if duplicate %}
+        <p role="alert">老师已停用这一场，不计成绩，也不能继续作答，以另一场为准。</p>
+        <p>请用本人账号登录练习中心，从那里进入另一场。没有账号时，请从考试入口重新输入姓名和口令，或告诉监考老师。</p>
+        {% else %}
         <p role="alert">老师已更换试卷，这一场不计成绩，也不能继续作答。</p>
         <p>请用本人账号登录练习中心，从那里进入新试卷。没有账号时，请向监考老师要新的入口和口令。</p>
+        {% endif %}
         <a class="exam-btn-dark" href="{{ url_for('practice_library') }}">返回练习中心</a>
       </div>
     </section>

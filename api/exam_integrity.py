@@ -329,11 +329,16 @@ def _dashboard_rows(exam_id, now=None):
     a lock or a silence there, so the row comes along with the address of its own dashboard.
     """
     rows = _exam_rows(exam_id, now)
-    void = [row["id"] for row in rows if row["status"] == MockExamSession.STATUS_REPLACED]
-    for row in void and MockExamSession.query.filter(MockExamSession.id.in_(void)):
+    here = {row["id"]: row for row in rows}
+    void = [i for i, row in here.items() if row["status"] == MockExamSession.STATUS_REPLACED]
+    void = MockExamSession.query.filter(MockExamSession.id.in_(void)).all() if void else []
+    for number in arrangement.duplicates(void):
+        here[number]["duplicate"] = True
+    for row in void:
         current = arrangement.latest(row)
-        if current is None or current.exam_id == exam_id:
+        if current is None or current.id in here:
             continue
+        here[current.id] = {}  # two void sittings may lead to the same one
         base = url_for("exam_integrity.dashboard", exam_id=current.exam_id).rstrip("/")
         rows += [
             {**found, "base": base, "mode": integrity.read_policy(current.exam_id)["mode"]}

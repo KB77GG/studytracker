@@ -17,7 +17,8 @@
 
   {% if session.status == 'replaced' %}
   <div class="card" role="note" style="border-left:4px solid #c98a1b;">
-    <p style="margin:0;"><strong>已换卷 · 不计成绩。</strong>以下答案、分数和时间线只供核查，不会再变。
+    <p style="margin:0;"><strong>{{ summary.status_text }}。</strong>以下答案、分数和时间线只供核查，不会再变。
+    {% if summary.duplicate %}原因：{{ summary.duplicate.reason }}。{% if summary.duplicate.kept %}<a href="{{ summary.duplicate.kept.url }}">查看保留的场次 {{ summary.duplicate.kept.id }}</a>{% endif %}{% endif %}
     {% if summary.replacement %}{{ summary.replacement.text }}。{% if summary.replacement.results_url %}<a href="{{ summary.replacement.results_url }}">查看新场</a>{% endif %}{% endif %}</p>
   </div>
   {% endif %}
@@ -30,7 +31,7 @@
   <div class="card">
     <p style="margin:0;">
       状态：<strong>{{ summary.status_text }}</strong>
-      {% if summary.status == 'replaced' %}（换卷时在 {{ summary.current_section }}）{% elif summary.status != 'submitted' %}（当前：{{ summary.current_section }}）{% endif %}
+      {% if summary.status == 'replaced' %}（{{ '作废' if summary.duplicate else '换卷' }}时在 {{ summary.current_section }}）{% elif summary.status != 'submitted' %}（当前：{{ summary.current_section }}）{% endif %}
       · 开始 {{ summary.started_at_text or '—' }}
       · 交卷 {{ summary.finished_at_text or '—' }}
       · 听力+阅读客观科综合 Band

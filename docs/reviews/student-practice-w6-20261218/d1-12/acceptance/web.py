@@ -1,6 +1,7 @@
 """One student of a web mock exam gets another paper, in real Chromium windows.
 
-Usage: NODE_PATH=... D112_CHROMIUM=/abs/chromium D112_OUT=/abs/dir run.sh web [replacement|saving]
+Usage: NODE_PATH=... D112_CHROMIUM=/abs/chromium D112_OUT=/abs/dir run.sh web [PART]
+PART: replacement, saving or duplicates. Without it all of them run one after the other.
 Synthetic people, papers and sound on a random loopback port. Everything else is refused.
 """
 
@@ -60,7 +61,7 @@ def serve(port):
         for kind in ("listening", "reading", "writing")
     }
     with app.app_context():
-        for name in ("Neighbour", "Offline", "Account", "Writer"):
+        for name in ("Neighbour", "Offline", "Account", "Writer", "Twice"):
             db.session.add(StudentProfile(full_name="Synthetic " + name))
         user = User(username="synthetic-account", role="student", password_hash="unused")
         db.session.add(user)
@@ -104,6 +105,21 @@ def serve(port):
             rows=[{name: str(getattr(row, name)) for name in columns} for row in rows],
             links=[[link.old_session_id, link.new_session_id, link.sent_count] for link in links],
         )
+
+    @app.get("/__t/twin")
+    def lab_twin():
+        """A second sitting, as entering under a new name made one before profiles counted."""
+        profile = StudentProfile.query.filter_by(full_name="Synthetic Twice").one()
+        profile.full_name = "Synthetic Twice (moved)"
+        row = MockExamSession(
+            exam_id=box.exam_id,
+            student_name=profile.full_name,
+            student_profile_id=profile.id,
+            access_token="twin",
+        )
+        db.session.add(row)
+        db.session.commit()
+        return jsonify(id=row.id)
 
     @app.get("/__t/recording/<state>")
     def lab_recording(state):

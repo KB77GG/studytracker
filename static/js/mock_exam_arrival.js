@@ -1,4 +1,5 @@
-/* Moves an open page on to the paper which the teacher put in place of the student's old one.
+/* Moves an open page on to the sitting which counts: with the paper which the teacher put in place
+   of the student's old one, or the one which was kept of several.
    It only asks the server, and it only goes where the server says for this student. */
 (function (root, factory) {
   'use strict';
@@ -50,21 +51,24 @@
     return { check };
   }
 
-  function leave(win, target) {
+  const MOVED = ['老师已为你更换试卷', '原场不计成绩。准备好后再开始。', '正在打开新试卷的准备页…'];
+  const DUPLICATE = ['这一场是重复的，老师已停用', '这一场不计成绩，以另一场为准。', '正在打开那一场…'];
+
+  function leave(win, target, duplicate) {
+    const lines = duplicate ? DUPLICATE : MOVED;
     const doc = win.document;
     const silence = media => { try { media.pause(); } catch { /* Not a player. */ } };
     doc.querySelectorAll('audio,video').forEach(silence);
     doc.addEventListener('play', event => silence(event.target), true);
     const cover = doc.createElement('div');
     cover.setAttribute('role', 'alertdialog');
-    cover.setAttribute('aria-label', '试卷已更换');
+    cover.setAttribute('aria-label', lines[0]);
     cover.tabIndex = -1;
     cover.style.cssText = COVER;
     const text = doc.createElement('div');
-    for (const [tag, line] of [['h1', '老师已为你更换试卷'], ['p', '原场不计成绩。准备好后再开始。'],
-      ['p', '正在打开新试卷的准备页…']]) {
-      text.appendChild(doc.createElement(tag)).textContent = line;
-    }
+    lines.forEach((line, index) => {
+      text.appendChild(doc.createElement(index ? 'p' : 'h1')).textContent = line;
+    });
     cover.appendChild(text);
     for (const part of doc.body.children) part.inert = true;
     doc.body.appendChild(cover);
@@ -88,6 +92,7 @@
         }).then(() => { received = true; }, () => { /* Replaced again, or offline: see below. */ });
       }
       const data = await request(win, config.current_url);
+      config.duplicate = data.duplicate;
       return data.replaced ? local(win, data.next_url) : null;
     };
   }
@@ -103,8 +108,9 @@
 
   function install(win) {
     const node = win.document.getElementById('mock-exam-watch');
-    const ask = node ? exam(win, JSON.parse(node.textContent)) : desk(win);
-    const watcher = watch(win, ask, target => leave(win, target));
+    const config = node ? JSON.parse(node.textContent) : {};
+    const ask = node ? exam(win, config) : desk(win);
+    const watcher = watch(win, ask, target => leave(win, target, config.duplicate));
     void watcher.check();
     return watcher;
   }

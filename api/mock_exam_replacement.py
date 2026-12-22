@@ -5,7 +5,6 @@ so no message service is involved. Rules and the transaction are in services/.
 """
 
 import re
-from collections import Counter
 from datetime import datetime
 
 from flask import (
@@ -102,32 +101,34 @@ def _delivery(link):
 
 
 def describe(rows, sessions):
-    """Add to each summary of a list what replaced the sitting and what it replaces."""
+    """Add to each summary of a list which other sittings of the student belong to it."""
     links = arrangement.links(sessions)
-    valid = Counter(s.student_profile_id for s in sessions if not arrangement.replaced(s))
+    several = arrangement.crowded(sessions, {number for number in links if links[number][1]})
+    duplicates = arrangement.duplicates(sessions)
     for row, session in zip(rows, sessions, strict=True):
         after, before = links[session.id]
         row["replacement"] = delivery(after) if after else None
-        row["replaces"] = _origin(before) if before else None
-        row["several"] = bool(
-            session.student_profile_id
-            and valid[session.student_profile_id] > 1
-            and not arrangement.replaced(session)
-        )
+        row["replaces"] = _named(before.old_session_id) if before else None
+        row["several"] = session.id in several
+        row["duplicate"] = None
+        if (record := duplicates.get(session.id)) and not after:
+            row["duplicate"] = {"reason": record.reason, "kept": _named(record.kept_session_id)}
+            row["status_text"] = "重复场次 · 已作废"
         row["replaceable"] = (
             arrangement.enabled() and session.status == MockExamSession.STATUS_IN_PROGRESS
         )
     return rows
 
 
-def _origin(link):
-    old = db.session.get(MockExamSession, link.old_session_id)
-    if old is None:
+def _named(number):
+    row = db.session.get(MockExamSession, number)
+    if row is None:
         return None
     return {
-        "exam_name": old.exam.name,
+        "id": row.id,
+        "exam_name": row.exam.name,
         "url": url_for(
-            "mock_exam_admin.exam_session_detail", exam_id=old.exam_id, session_id=old.id
+            "mock_exam_admin.exam_session_detail", exam_id=row.exam_id, session_id=row.id
         ),
     }
 
@@ -179,6 +180,7 @@ def panel(exam_id, session_id):
     code = None if link else replacement.obstacle(row)
     context = {"row": row, "exam": row.exam, "link": _delivery(link)}
     context["refusal"] = replacement.explain(row, code) if code else None
+    context["several"] = code == "several" and arrangement.enabled()
     if link or code or not arrangement.enabled():
         return render_template("admin/_mock_exam_replace.html", **context, choices=None)
     options = _options()
@@ -292,7 +294,8 @@ def void_page(row):
     """Instead of any page of a sitting which was replaced."""
     if arrangement.follow(row):
         return redirect(_onward(row))
-    return no_store(render_template("exam/replaced.html", exam=row.exam)), 410
+    duplicate = arrangement.void_code(row) == "duplicate"
+    return no_store(render_template("exam/replaced.html", exam=row.exam, duplicate=duplicate)), 410
 
 
 def _onward(row):
@@ -325,7 +328,12 @@ def ask(exam_id, token):
     row = MockExamSession.query.filter_by(exam_id=exam_id, access_token=token).one()
     own = arrangement.follow(row)
     page = url_for("mock_exam_process", exam_id=exam_id, token=token, **_navigation_args())
-    return jsonify(ok=True, replaced=True, next_url=_onward(row) if own else page)
+    return jsonify(
+        ok=True,
+        replaced=True,
+        duplicate=arrangement.void_code(row) == "duplicate",
+        next_url=_onward(row) if own else page,
+    )
 
 
 @mock_exam_replacement_bp.post(_STUDENT + "/received")

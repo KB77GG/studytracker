@@ -56,7 +56,7 @@
   let actionPending = false;
   const modes = {off:'关闭',monitor:'仅记录',enforce:'警告并锁定'};
   const sections = {intro:'章节页',process:'章节页',listening:'听力',reading:'阅读',writing:'写作',finished:'已完成'};
-  const eventNames = {replaced:'老师换卷',hello:'进入页面',ack:'确认规则',hidden:'页面隐藏',visible:'返回页面',heartbeat:'心跳',heartbeat_gap:'心跳间隔较长','confirm-gap':'老师核实中断',blur:'窗口失焦',viewport:'视口变窄',copy_blocked:'复制/剪切记录',paste_blocked:'粘贴/拖放记录',device_conflict:'设备冲突',unlock:'老师解锁',locked:'锁定',lock:'锁定',leave:'计次离开',exempt:'豁免变更','reset-device':'允许换设备'};
+  const eventNames = {replaced:'老师换卷',duplicate:'重复场次作废',hello:'进入页面',ack:'确认规则',hidden:'页面隐藏',visible:'返回页面',heartbeat:'心跳',heartbeat_gap:'心跳间隔较长','confirm-gap':'老师核实中断',blur:'窗口失焦',viewport:'视口变窄',copy_blocked:'复制/剪切记录',paste_blocked:'粘贴/拖放记录',device_conflict:'设备冲突',unlock:'老师解锁',locked:'锁定',lock:'锁定',leave:'计次离开',exempt:'豁免变更','reset-device':'允许换设备'};
   function element(tag, text, cls) { const el = document.createElement(tag); if (text !== undefined) el.textContent = String(text); if (cls) el.className = cls; return el; }
   function time(value) { if (!value) return '尚无记录'; const date = new Date(value); return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', {hour12:false}); }
   async function call(path, body, from) {
@@ -78,7 +78,7 @@
     return '离线时长：0 秒 · 最近联系于 '+duration(row.seconds_since_seen)+'前';
   }
   function status(row) {
-    if (row.status === 'replaced') return '已换卷 · 不计成绩';
+    if (row.status === 'replaced') return row.duplicate ? '重复场次 · 已作废' : '已换卷 · 不计成绩';
     if (row.exempt) return '本场豁免';
     if (row.status === 'submitted') return '已交卷';
     if (row.is_locked) return '已锁定';
@@ -126,7 +126,7 @@
   }
   function replaceButton(row, enabled) {
     const done=row.status==='replaced';
-    if (!done && (!enabled || row.status!=='in_progress')) return null;
+    if (row.duplicate || (!done && (!enabled || row.status!=='in_progress'))) return null;
     const el=button(done?'新场与送达':'换卷',function(){}); el.dataset.replace=(row.base || base).replace(/\/integrity$/,'')+'/sessions/'+row.id;
     return el;
   }

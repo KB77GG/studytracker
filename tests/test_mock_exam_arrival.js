@@ -96,6 +96,26 @@ test('a desk asks often during an exam and rarely otherwise', async () => {
   await pass(4000);
   assert.deepEqual(found, ['/practice/desktop/exams/9']);
 });
+test('the notice tells another paper from a void duplicate, silences the page and moves on', async () => {
+  for (const [duplicate, first] of [[undefined, '老师已为你更换试卷'], [true, '这一场是重复的，老师已停用']]) {
+    const { win, pass } = page([{ ...moved, duplicate }]), doc = win.document, lines = [], player = { paused: false, pause() { this.paused = true; } };
+    const node = tag => ({ tag, style: {}, setAttribute() {}, focus() {}, appendChild(child) { if (/^(h1|p)$/.test(child.tag)) lines.push(child); return child; } });
+    Object.assign(doc, {
+      getElementById: () => ({ textContent: JSON.stringify({ current_url: '/current', received_url: null, note: '' }) }),
+      createElement: node, querySelectorAll: () => [player], body: Object.assign(node('body'), { children: [{}] }),
+    });
+    const gone = [];
+    win.location.replace = url => gone.push(url);
+    win.setTimeout = (run, ms) => { assert.equal(ms, arrival.READ); gone.push('later'); run(); };
+    arrival.install(win);
+    await pass(1000);
+    assert.equal(lines[0].textContent, first);
+    assert.equal(lines.length, 3);
+    assert.match(lines[1].textContent, /不计成绩/);
+    assert(player.paused && doc.body.children[0].inert);
+    assert.deepEqual(gone, ['later', moved.next_url]);
+  }
+});
 test('without an answer the teacher learns what became of this very request', async () => {
   const ask = replacement => async () => ({ replacement });
   assert.equal((await panel.outcome(ask(null), 'a')).kind, 'none');

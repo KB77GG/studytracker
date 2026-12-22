@@ -24,6 +24,7 @@ from models import (
     ExamIntegrityState,
     MockExam,
     MockExamBinding,
+    MockExamDuplicate,
     MockExamPaperCopy,
     MockExamReplacement,
     MockExamReview,
@@ -147,6 +148,7 @@ class ReplacementTest(WebPaperTest):
                 MockExam,
                 MockExamSession,
                 MockExamReplacement,
+                MockExamDuplicate,
                 MockExamReview,
                 ExamIntegrityPolicy,
                 ExamIntegrityState,
@@ -186,6 +188,29 @@ class ReplacementTest(WebPaperTest):
         """Where the browser of the student ends up from the old address."""
         page = (client or self.s.client).get(self.s.process_url, follow_redirects=True)
         return page.request.path, page.get_data(as_text=True), page.status_code
+
+    def rename(self, name="Synthetic Student (moved)", again=False):
+        with self.s.app.app_context():
+            StudentProfile.query.filter_by(full_name="Synthetic Student").one().full_name = name
+            if again:
+                db.session.add(StudentProfile(full_name="Synthetic Student"))
+            db.session.commit()
+        return name
+
+    def twin(self, name="Synthetic Student (moved)", bound=True, **facts):
+        """A second sitting of the same student: entered under a new name, before profiles counted."""
+        with self.s.app.app_context():
+            old = db.session.get(MockExamSession, self.s.session_id)
+            row = MockExamSession(
+                exam_id=old.exam_id,
+                student_name=name,
+                student_profile_id=old.student_profile_id if bound else None,
+                access_token=f"twin-{MockExamSession.query.count()}",
+                **facts,
+            )
+            db.session.add(row)
+            db.session.commit()
+            return row.id
 
     def together(self, *calls):
         gate, results = threading.Barrier(len(calls)), [None] * len(calls)
@@ -871,14 +896,6 @@ class StudentTest(ReplacementTest):
         with self.s.app.app_context():
             self.assertEqual(MockExamSession.query.filter_by(exam_id=link["exam_id"]).count(), 1)
 
-    def rename(self, name="Synthetic Student (moved)", again=False):
-        with self.s.app.app_context():
-            StudentProfile.query.filter_by(full_name="Synthetic Student").one().full_name = name
-            if again:
-                db.session.add(StudentProfile(full_name="Synthetic Student"))
-            db.session.commit()
-        return name
-
     def sittings(self, exam):
         with self.s.app.app_context():
             return MockExamSession.query.filter_by(exam_id=exam).count()
@@ -904,21 +921,6 @@ class StudentTest(ReplacementTest):
         self.assertEqual((reply.status_code, reply.json["error"]), (409, "student_name_taken"))
         self.assertEqual(self.sittings(self.s.exam_id), 1)
         self.assertIn("student_name_taken:", self.s.client.get(f"/exam/{self.s.exam_id}").text)
-
-    def twin(self, name="Synthetic Student (moved)", bound=True, **facts):
-        """A second sitting of the same student: entered under a new name, before profiles counted."""
-        with self.s.app.app_context():
-            old = db.session.get(MockExamSession, self.s.session_id)
-            row = MockExamSession(
-                exam_id=old.exam_id,
-                student_name=name,
-                student_profile_id=old.student_profile_id if bound else None,
-                access_token=f"twin-{facts.get('status')}",
-                **facts,
-            )
-            db.session.add(row)
-            db.session.commit()
-            return row.id
 
     def test_a_second_sitting_from_before_is_not_the_one_which_counts(self):
         link, name = self.replace(), self.rename()
@@ -1320,10 +1322,10 @@ class InstallationTest(ReplacementTest):
         create_tables(path)
         self.send(order)
 
-    def test_script_matches_the_model(self):
-        table = MockExamReplacement.__table__
+    def test_script_matches_the_models(self):
+        table, other = MockExamReplacement.__table__, MockExamDuplicate.__table__
         with self.s.app.app_context():
-            wanted = [CreateTable(table), *map(CreateIndex, table.indexes)]
+            wanted = [CreateTable(table), *map(CreateIndex, table.indexes), CreateTable(other)]
             wanted = [str(ddl.compile(db.engine)).strip() for ddl in wanted]
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "app.db"
@@ -1338,4 +1340,4 @@ class InstallationTest(ReplacementTest):
             create_tables(path)
             with closing(sqlite3.connect(path)) as conn:
                 names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master")}
-        self.assertLessEqual({"keep", "mock_exam_replacement"}, names)
+        self.assertLessEqual({"keep", "mock_exam_replacement", "mock_exam_duplicate"}, names)

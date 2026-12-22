@@ -15,6 +15,7 @@ from flask import current_app
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import MockExamSession, db
+from services import mock_exam_arrangement as arrangement
 from services import mock_exam_arrivals as arrivals
 from services import mock_exam_media as media
 from services import mock_exam_paper_check as check
@@ -41,6 +42,7 @@ REFUSALS = {
     ),
     "not_saved": (503, "暂时无法保存，答案还在这个页面上。请稍后重试。"),
     "replaced": (409, "老师已为你更换试卷，这一场不计成绩，也不再保存。请等待页面跳转。"),
+    "duplicate": (409, "这一场是重复的，老师已停用，不计成绩，也不再保存。请等待页面跳转。"),
     "section_already_submitted": (409, "这一科已经交卷。"),
     "section_not_available": (409, "现在还不能开始这一科。"),
     "section_not_active": (409, "这一科没有在进行。请返回模考首页查看进度。"),
@@ -98,10 +100,14 @@ def _receiving(row, section, answers):
         raise
 
 
+def refuse_void(row):
+    if arrangement.replaced(row):
+        raise Refused(arrangement.void_code(row))
+
+
 def _locked(row):
     row = sitting.locked(row)
-    if row.status == MockExamSession.STATUS_REPLACED:
-        raise Refused("replaced")
+    refuse_void(row)
     return row
 
 

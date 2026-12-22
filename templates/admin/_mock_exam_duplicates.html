@@ -1,0 +1,69 @@
+{# Several sittings of one student which all count. static/js/mock_exam_replace.js submits it. #}
+<div class="replace-panel" data-replace-panel>
+  <header>
+    <h2>核对重复场次 · {{ row.student_profile.full_name if row.student_profile_id else row.student_name }}</h2>
+    <button type="button" data-replace-close aria-label="关闭">×</button>
+  </header>
+  <p class="replace-error" role="alert" data-replace-error hidden></p>
+  {% if not row.student_profile_id %}
+  <p class="replace-alert" role="alert">这个场次没有绑定学生档案，不能确认是谁的考试，也不能在这里作废。</p>
+  {% elif sittings|length > 1 %}
+  <p>这名学生有 {{ sittings|length }} 个有效场次。先选要保留的一场，再逐个确认要作废的场次。作废的场次不计成绩，学生不能再进入，已有的答案和监考记录都会保留，只供核查。</p>
+  {% elif sittings %}
+  <p role="status">这名学生只有一个有效场次：场次 {{ sittings[0].id }}（{{ sittings[0].exam }}，{{ sittings[0].stage }}）。没有需要处理的重复。</p>
+  {% if sittings[0].running and enabled %}<p><button type="button" class="btn btn-outline" data-replace="{{ sittings[0].url }}">给这一场换卷</button></p>{% endif %}
+  {% endif %}
+
+  {% if sittings|length > 1 %}
+  <form data-duplicates-form>
+    {% for one in sittings %}
+    <fieldset class="replace-sitting">
+      <legend>场次 {{ one.id }} · {{ one.exam }}</legend>
+      <dl class="replace-facts">
+        <div><dt>登记姓名</dt><dd>{{ one.name }}</dd></div>
+        <div><dt>学生档案</dt><dd>{{ one.profile or '没有绑定' }}</dd></div>
+        <div><dt>状态</dt><dd>{{ one.stage }}{% if one.moved %}（换卷后的新场）{% endif %}</dd></div>
+        <div><dt>进入时间</dt><dd>{{ one.entered or '没有记录' }}</dd></div>
+        <div><dt>开考时间</dt><dd>{{ one.begun or '还没有开考' }}</dd></div>
+        <div><dt>最近作答</dt><dd>{{ one.did or '没有作答' }}</dd></div>
+        <div><dt>作答进度</dt><dd>{% for part in one.progress %}{{ part }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd></div>
+        <div><dt>监考</dt><dd>{{ one.proctoring }}</dd></div>
+        <div><dt>考试页最后联系</dt><dd>{{ one.seen or '没有记录' }}</dd></div>
+      </dl>
+      <p><a href="{{ one.url }}" target="_blank" rel="noopener">查看这一场的答案和时间线</a></p>
+      {% if one.keepable %}
+      <label class="replace-choice"><input type="radio" name="keep" value="{{ one.id }}" data-version="{{ one.version }}"> 保留场次 {{ one.id }}</label>
+      {% else %}
+      <p class="replace-alert">没有绑定学生档案，不能确认是不是这名学生的考试，所以不能在这里保留或作废。请技术人员核实。</p>
+      {% endif %}
+      {% if one.why_not %}
+      {% if one.keepable %}<p class="form-text">不能在这里作废：{{ one.why_not }}。</p>{% endif %}
+      {% else %}
+      <div data-void hidden>
+        {% if one.in_use %}<p class="replace-alert"><strong>学生可能正在这一场作答。</strong>作废后，学生的页面会停止保存，并转到保留的场次。</p>{% endif %}
+        <label class="replace-choice"><input type="checkbox" name="void" value="{{ one.id }}"> 确认作废场次 {{ one.id }}</label>
+        <label data-void-reason hidden>作废原因（必填，只给老师看）
+          <input type="text" class="form-control" maxlength="200" autocomplete="off" disabled required></label>
+      </div>
+      {% endif %}
+    </fieldset>
+    {% endfor %}
+    {% if enabled %}
+    <footer>
+      <button type="submit" class="btn btn-primary" disabled>作废勾选的场次</button>
+      <button type="button" class="btn btn-outline" data-replace-close>取消</button>
+    </footer>
+    {% else %}
+    <p class="replace-alert" role="alert">换卷功能没有开启，现在只能查看，不能作废。</p>
+    {% endif %}
+  </form>
+  {% endif %}
+
+  {% if voided %}
+  <section>
+    <h3>已经作废的重复场次</h3>
+    <ul>{% for one in voided %}<li><a href="{{ one.url }}" target="_blank" rel="noopener">场次 {{ one.id }}</a>（{{ one.exam }}）· {{ one.at }}{% if one.by %} · {{ one.by }}{% endif %} · 当时保留场次 {{ one.kept }} · 原因：{{ one.reason }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>
+{% include "admin/_mock_exam_panel_style.html" %}

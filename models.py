@@ -2704,7 +2704,8 @@ class MockExamSession(db.Model):
 
     STATUS_IN_PROGRESS = "in_progress"
     STATUS_SUBMITTED = "submitted"
-    STATUS_REPLACED = "replaced"  # void and read only, see MockExamReplacement
+    # Void and read only. MockExamReplacement or MockExamDuplicate names the sitting which counts.
+    STATUS_REPLACED = "replaced"
 
     id = db.Column(db.Integer, primary_key=True)
     exam_id = db.Column(db.Integer, db.ForeignKey("mock_exam.id"), nullable=False, index=True)
@@ -2920,6 +2921,23 @@ class MockExamReplacement(db.Model):
     sent_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     sent_count = db.Column(db.Integer, nullable=False, default=1)
     received_at = db.Column(db.DateTime)  # the new preparation page was open and visible
+
+
+class MockExamDuplicate(db.Model):
+    """One of several sittings of the same student which a teacher declared void.
+
+    Its answers and its proctoring record stay as they were. ``kept_session_id`` is the sitting
+    which counts instead, and the one to which the pages of the void one lead.
+    """
+
+    __tablename__ = "mock_exam_duplicate"
+
+    void_session_id = db.Column(db.Integer, primary_key=True, autoincrement=False)
+    kept_session_id = db.Column(db.Integer, nullable=False)
+    student_profile_id = db.Column(db.Integer, nullable=False)
+    created_by = db.Column(db.Integer)
+    reason = db.Column(db.String(200), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
 # ---- Optional exam integrity (no foreign keys to existing exam tables) ----

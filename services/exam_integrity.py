@@ -34,7 +34,15 @@ MAX_EVENTS = 2000
 BUSY_TIMEOUT_MS = 500
 GAP_REVIEW = '{"review": true}'  # marks a silence that a proctor should look at
 SILENCE_SECONDS = 60  # shorter ones are ordinary network trouble
-_CRITICAL_EVENTS = {"leave", "locked", "unlock", "device_conflict", "confirm-gap", "replaced"}
+_CRITICAL_EVENTS = {
+    "leave",
+    "locked",
+    "unlock",
+    "device_conflict",
+    "confirm-gap",
+    "replaced",
+    "duplicate",
+}
 _TABLES = (ExamIntegrityPolicy, ExamIntegrityState, ExamIntegrityEvent)
 _SCHEMA_READY = weakref.WeakSet()
 _LOCK = threading.RLock()  # Only schema creation; never hold it during event writes.
@@ -561,15 +569,16 @@ def finish_departure(session, state, policy, section, end, now):
     _append_events(session, state, logs, now)
 
 
-def retire(session, exam_ref, session_ref, section, actor, now):
-    """Close the timeline of the old sitting. Everything recorded so far stays."""
+def retire(session, exam_ref, session_ref, section, actor, now, event="replaced"):
+    """Close the timeline of a void sitting. Everything recorded so far stays."""
     if not installed(session):
         return
     state = session.scalar(_state_query(exam_ref, session_ref))
     if state is not None:
         detail = json.dumps({"actor": actor or 0}, separators=(",", ":"))
-        event = {"type": "replaced", "section": section, "detail_json": detail}
-        _append_events(session, state, [event], now)
+        _append_events(
+            session, state, [{"type": event, "section": section, "detail_json": detail}], now
+        )
 
 
 def add_policy(session, exam_ref, policy, actor, now):

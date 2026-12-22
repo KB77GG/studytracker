@@ -74,37 +74,11 @@
   </form>
   {% elif refusal %}
   <p class="replace-alert" role="alert">{{ refusal }}</p>
+  {% if several %}<p><button type="button" class="btn btn-primary" data-duplicates="{{ url_for('mock_exam_admin.exam_session_detail', exam_id=exam.id, session_id=row.id) }}">核对重复场次</button></p>{% endif %}
   {% elif not link %}
   <p class="replace-alert" role="alert">换卷功能没有开启。</p>
   {% endif %}
   <p class="replace-error" role="alert" data-replace-error hidden></p>
   <section data-replace-status{% if link %} data-link='{{ link|tojson }}'{% endif %} aria-live="polite" hidden></section>
 </div>
-<style>
-.replace-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 32px);padding:0;border:0;border-radius:14px;color:#23362f;overflow:auto;box-shadow:0 18px 60px rgba(20,40,34,.32)}
-.replace-dialog::backdrop{background:rgba(20,34,30,.45)}
-.replace-panel{display:grid;gap:14px;padding:22px 24px;line-height:1.6}
-.replace-panel form,.replace-panel [data-replace-choose],.replace-panel [data-replace-status]{display:grid;gap:14px}
-.replace-panel [hidden]{display:none!important}
-.replace-panel [data-replace-choose]{min-width:0;margin:0;padding:0;border:0}
-.replace-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.replace-panel header{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.replace-panel h2{margin:0;font-size:21px}
-.replace-panel header button{width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:#53665a}
-.replace-panel p{margin:0}
-.replace-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0;padding:12px 14px;border-radius:10px;background:#f2f6f4}
-.replace-facts dt{font-size:12px;color:#5d6f66}.replace-facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
-.replace-mode{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;padding:0;border:0}
-.replace-mode legend{width:100%;padding:0;font-weight:600}
-.replace-mode label{display:flex;align-items:center;gap:8px;min-height:44px}
-.replace-panel fieldset[data-sprint-picker]{margin:0;padding:12px 14px;border:1px solid #d9e2dd;border-radius:10px}
-.replace-panel ul{margin:8px 0;padding-left:20px}
-.replace-panel select,.replace-panel input:not([type=radio]){width:100%;max-width:100%;min-height:44px;box-sizing:border-box}
-.replace-minutes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.replace-alert{padding:10px 14px;border-left:4px solid #c98a1b;background:#fff7e8}
-.replace-error{padding:10px 14px;border-left:4px solid #b43b3b;background:#fdf0ef;color:#8d2626}
-.replace-panel footer,.replace-actions{display:flex;flex-wrap:wrap;gap:10px}
-.replace-panel .btn{min-height:44px;white-space:normal}
-.replace-state{font-size:18px;font-weight:700}
-@media(max-width:560px){.replace-panel{padding:16px}.replace-facts{grid-template-columns:1fr}}
-</style>
+{% include "admin/_mock_exam_panel_style.html" %}

@@ -196,7 +196,7 @@
     savedLabel();
     notice();
   }
-  function replaced() {
+  function replaced(duplicate) {
     done=true;
     epoch++;
     clearTimeout(saving);
@@ -209,8 +209,9 @@
     $('blocked').hidden=false;
     $('blocked').classList.remove('locked');
     for (const link of $('blocked').querySelectorAll('a')) link.hidden=true;
-    $('reason').textContent='老师已为你更换试卷';
-    $('help').textContent='原场不计成绩。准备好后再开始。正在打开新试卷的准备页…';
+    $('reason').textContent=duplicate ? '这一场是重复的，老师已停用' : '老师已为你更换试卷';
+    $('help').textContent=duplicate ? '这一场不计成绩，以另一场为准。正在离开这一场…'
+      : '原场不计成绩。准备好后再开始。正在打开新试卷的准备页…';
     warn('');
     for (const id of ['save','clock','mode']) statusText(id,'');
     // The old address leads on to the new preparation page, or to the desk.
@@ -243,7 +244,7 @@
           body:JSON.stringify({page,...payload})
         });
         const data=await response.json();
-        if (data.error==='replaced') { replaced(); return null; }
+        if (data.error==='replaced' || data.error==='duplicate') { replaced(data.error==='duplicate'); return null; }
         if (data.error==='not_started') {
           if (offline) { offline=false; notice('连接已恢复。'); }
           return null;

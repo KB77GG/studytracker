@@ -12,6 +12,7 @@ from models import (
     ExamIntegrityState,
     MockExam,
     MockExamBinding,
+    MockExamDuplicate,
     MockExamReplacement,
     MockExamSession,
     db,
@@ -148,6 +149,54 @@ class DesktopReplacementTest(Exam):
             "老师已为你更换试卷，原场不计成绩。准备好后再开始。", page.get_data(as_text=True)
         )
         self.assertEqual(self.delivery(), "waiting")
+
+    def twin(self):
+        """A second sitting of the same student, from when a new name still opened one."""
+
+        def forget(number):
+            with self.app.app_context():
+                MockExamDuplicate.query.filter_by(kept_session_id=number).delete()
+                MockExamBinding.query.filter_by(session_id=number).delete()
+                MockExamSession.query.filter_by(id=number).delete()
+                db.session.commit()
+
+        with self.app.app_context():
+            row = MockExamSession(
+                exam_id=self.exam,
+                student_name="Earlier name",
+                student_profile_id=db.session.get(MockExamSession, self.sid).student_profile_id,
+                access_token="desktop-twin",
+            )
+            db.session.add(row)
+            db.session.commit()
+            self.addCleanup(forget, row.id)
+            return row.id
+
+    def test_a_void_duplicate_gives_way_to_the_sitting_which_was_kept(self):
+        self.start()
+        self.post("save", answers={"q11": "Monday"})
+        before, twin = self.facts(), self.twin()
+        url = self.base() + "/duplicates"
+        page = self.teacher.get(url, base_url=WEB).get_data(as_text=True)
+        version = re.search(rf'name="keep" value="{twin}" data-version="(\w+)"', page)[1]
+        void = [{"id": self.sid, "reason": "entered twice"}]
+        reply = self.teacher.post(
+            url, base_url=WEB, json={"keep": twin, "version": version, "void": void}
+        )
+        self.assertEqual(reply.status_code, 200, reply.data)
+        self.assertEqual(self.facts(), before | {"status": "replaced"})
+        for action, body in (
+            ("event", {"type": "heartbeat", "client_ts": 1, "queued_ms": 0}),
+            ("save", {"answers": {"q11": "Late"}}),
+            ("submit", {"answers": {"q11": "Late"}}),
+        ):
+            self.assertEqual(self.post(action, 409, **body), {"ok": False, "error": "duplicate"})
+        self.assertEqual(self.lead(), f"{HOME}exams/{twin}")
+        page = self.get(f"{HOME}exams/{twin}")
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn("老师已为你更换试卷", page.get_data(as_text=True))
+        self.path = f"{HOME}exams/{twin}"
+        self.assertEqual(self.start()["answers"], {})  # nothing is carried over
 
     def test_receipt_and_a_fresh_start(self):
         self.reading()

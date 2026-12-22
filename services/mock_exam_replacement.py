@@ -39,11 +39,11 @@ REFUSALS = {
     "time_up": (409, "最后一科的时间已到，按已保存的答案收卷，不能再换卷。"),
     "collecting": (409, "写作时间刚到，学生端正在交卷。请过两分钟刷新，看结果再决定。"),
     "already_replaced": (409, "这场刚刚已经换过卷。请刷新后查看最新安排。"),
+    "void": (409, "这一场是重复场次，已经作废，不能换卷。请刷新后查看保留的那一场。"),
     "several": (
         409,
         "系统不能判断哪一场算数，所以不能换卷。"
-        "请到成绩页逐一核对。要让学生重考，可以另建一场模考；"
-        "多余的场次请技术人员核实后处理，系统不会自动删除。" + KEEPS,
+        "请先核对重复场次，选定保留哪一场。系统不会自动作废或删除任何一场。" + KEEPS,
     ),
     "changed": (409, "学生的考试进度刚刚有变化。请重新打开换卷面板，看过最新进度后再决定。"),
     "sections": (409, "新卷的科目要和原场一致。" + KEEPS),
@@ -113,18 +113,23 @@ def over(row, now):
     return "collecting" if now < deadline + HAND_IN else None
 
 
-def obstacle(row, now=None):
-    """Why this sitting cannot be replaced, whatever the new paper is. None when it can."""
+def settled(row, now):
+    """Why this sitting on its own can no longer be declared void. None when it can."""
     if row.status == MockExamSession.STATUS_SUBMITTED:
         return "submitted"
     if arrangement.replaced(row):
-        return "already_replaced"
+        return "already_replaced" if arrangement.after(row) else "void"
     if row.status != MockExamSession.STATUS_IN_PROGRESS:
         return "changed"
     profile = row.student_profile_id and db.session.get(StudentProfile, row.student_profile_id)
     if not profile or profile.is_deleted:
         return "unbound"
-    if code := over(row, now or datetime.utcnow()):
+    return over(row, now)
+
+
+def obstacle(row, now=None):
+    """Why this sitting cannot be replaced, whatever the new paper is. None when it can."""
+    if code := settled(row, now or datetime.utcnow()):
         return code
     if len(arrangement.in_force(row)) > 1:
         return "several"
