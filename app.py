@@ -9449,7 +9449,7 @@ def api_practice_tasks():
         if not payload:
             continue
         if read_only:
-            payload = study_desk.task_summary(payload)
+            payload = study_desk.task_summary(payload, task)
         payload["assigned_by_role"] = creator_roles.get(task.created_by) or ""
         payload["assigned_group"] = group_key
         groups.setdefault(group_key, []).append(payload)

@@ -41,11 +41,14 @@ test('no off-origin, special schemes or URLs with credentials, even for subresou
   }
 });
 
-test('only login can write and the desk can read its dependencies', () => {
+test('only login can post a navigation and the desk can read its dependencies', () => {
   const ok = (path, method, type) => allowRequest(origin, origin + path, method, type);
   assert(ok('/login', 'POST', 'mainFrame'));
   assert(ok('/api/practice/tasks', 'GET', 'xhr'));
   assert(ok('/static/js/desk.js?v=pwa2g', 'GET', 'script'));
+  assert(ok('/static/vendor/lucide/desk.svg#BookOpen', 'GET', 'image'));
+  assert(!ok('/static/js/desk.js#BookOpen', 'GET', 'script'));
+  assert(!ok('/api/practice/history?limit=10#other', 'GET', 'xhr'));
   assert(!ok(entry + 'manifest.webmanifest', 'HEAD', 'xhr'));
   assert(!ok('/api/practice/library/reading', 'GET', 'xhr'));
   assert(!ok('/api/practice/library/listening', 'GET', 'xhr'));
@@ -89,7 +92,7 @@ test('temporary identity, lockfile and Forge payload', () => {
 
 test('channel marker replaces any renderer values only on approved requests', () => {
   const { version } = require('../package.json');
-  assert.match(version, /^0\.1\.0-d12\.0$/);
+  assert.match(version, /^0\.1\.0-d13\.0$/);
   const headers = { 'x-studytracker-client': 'untrusted', 'X-STUDYTRACKER-CLIENT': 'duplicate', Accept: 'text/html' };
   for (const [path, method, type] of [
     [entry, 'GET', 'mainFrame'], ['/login', 'POST', 'mainFrame'],
@@ -102,4 +105,29 @@ test('channel marker replaces any renderer values only on approved requests', ()
     'https://example.invalid' + entry, origin + '/api/practice/qr-login/create']) {
     assert.equal(channelHeaders(origin, raw, 'GET', 'mainFrame', headers, version), undefined);
   }
+});
+
+test('assigned desktop passage, submission and round receipt have distinct methods and parameters', () => {
+  const page = origin + entry + 'reading/81/ielts10_test1_reading/2';
+  assert(pageAllowed(page, origin));
+  assert(allowRequest(origin, page, 'GET', 'mainFrame'));
+  assert(allowRequest(origin, page + '/submit', 'POST', 'xhr'));
+  for (const suffix of ['/submission','/submission?round_id=yZ0-_']) {
+    assert(allowRequest(origin, page + suffix, 'GET', 'xhr'));
+    assert(!allowRequest(origin, page + suffix, 'GET', 'mainFrame'));
+    assert(!allowRequest(origin, page + suffix, 'POST', 'xhr'));
+  }
+  for (const target of [page + '?token=x', page + '#library', page + '/submit?score=1',
+    page + '/submission?round_id=x&round_id=x', page + '/submission?task_id=81',
+    page + '/submission?round_id=', page.replace('81','081'), page.replace('/2','/4'),
+    page.replace('ielts','jijing'), origin + '/reading/test/ielts10_test1_reading',
+    origin + '/api/reading/test/ielts10_test1_reading/submit', origin + '/api/practice/history?limit=11',
+    origin + '/api/practice/tasks?task_id=81', origin + '/api/practice/save-word']) {
+    for (const type of ['mainFrame','xhr']) for (const method of ['GET','POST','PUT']) {
+      assert(!allowRequest(origin, target, method, type), target);
+    }
+  }
+  assert(!allowRequest(origin, page + '/submit','GET','xhr'));
+  assert(!allowRequest(origin, page + '/submit','POST','mainFrame'));
+  assert(!allowRequest(origin, page + '/submit','POST','subFrame'));
 });

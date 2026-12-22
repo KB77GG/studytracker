@@ -23,14 +23,19 @@ export function labSession(origin: string) {
   });
   isolated.webRequest.onHeadersReceived(({ url, responseHeaders, resourceType }, answer) => {
     if (resourceType !== 'mainFrame' || url === offline) return answer({});
+    const nonce = Object.entries(responseHeaders ?? {}).find(
+      ([name]) => name.toLowerCase() === 'x-desktop-script-nonce'
+    )?.[1]?.[0];
+    const inline = url.startsWith(origin + '/practice/desktop/reading/') && nonce && /^[a-f0-9]{48}$/.test(nonce)
+      ? "'nonce-" + nonce + "'" : "'sha256-SPVHouqg7LYw18uOOV5UnItRKGAnc8e3GsVTnLx3H8o='";
     answer({
       responseHeaders: {
         ...responseHeaders,
         'Content-Security-Policy': [
           ...(responseHeaders?.['Content-Security-Policy'] ?? []),
-          // Only the shared password toggle is inline.
+          // One response nonce for the assigned template, fixed toggle hash elsewhere.
           "default-src 'self'; script-src 'self' " +
-          "'sha256-SPVHouqg7LYw18uOOV5UnItRKGAnc8e3GsVTnLx3H8o='; style-src 'self' 'unsafe-inline'; " +
+          inline + "; style-src 'self' 'unsafe-inline'; " +
           "img-src 'self' data:; frame-src 'none'; object-src 'none'; worker-src 'none'; " +
           "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ],

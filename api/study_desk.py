@@ -28,13 +28,15 @@ def page(subject="", *, app_window=False, desktop_home=None):
     )
 
 
-def task_summary(payload):
+def task_summary(payload, task):
     """The desktop snapshot displays assignment labels without any launch credentials."""
     fields = (
         "id", "category", "source_label", "title", "date", "status", "status_label",
         "availability_label", "can_start", "display_status", "note",
     )
-    return {key: payload[key] for key in fields if key in payload}
+    from api.desktop_reading import summary
+
+    return {key: payload[key] for key in fields if key in payload} | summary(task)
 
 
 def participant():

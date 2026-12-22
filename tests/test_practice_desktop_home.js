@@ -39,3 +39,25 @@ test('the ordinary app retains working links in the same components', () => {
   assert.match(home, /<a class="task review-row"/);
   assert.match(recent, /<a href=/);
 });
+
+test('desktop opens the most recent eligible assignment draft even with identical passages', () => {
+  const desk = readFileSync(require.resolve('../static/js/desk.js'), 'utf8');
+  const fn = desk.slice(desk.indexOf('  function selection()'), desk.indexOf('  function home()'));
+  const task = {can_start:true, desktop_reading:{material:'ielts10_test1_reading',scope:2}};
+  const tasks = [{...task,id:101}, {...task,id:102,draft:{count:1,updated:2000}},
+    {...task,id:103,draft:{updated:4000},status:'done'},
+    {...task,id:104,draft:{updated:3000},can_start:false}];
+  const context = {tasks, freeDrafts:()=>[], desktop:true, appView:true, mocks:[{status:'in_progress',continue_url:'/mock'}]};
+  const select = () => runInNewContext(fn + 'selection()', context);
+  assert.equal(select().current.id, 102);
+  assert.equal(select().next.id, 102);
+  tasks[0].draft = {count:1,updated:1000};
+  assert.equal(select().next.id, 102);
+  tasks[0].draft = {count:0,updated:4000};
+  assert.equal(select().next.id, 102);
+  delete tasks[0].draft;
+  delete tasks[1].draft;
+  assert.equal(select().next.id, 101);
+  context.desktop = false;
+  assert.equal(select().next.url, '/mock');
+});

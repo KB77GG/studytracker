@@ -230,6 +230,14 @@
       if (show) {
         renderReference(reference, rows[index], q, result);
         addWords?.(reference, rows[index].line);
+        if (document.body.hasAttribute('data-desktop-reading')) {
+          const sentence = $('#spReadSentence').getBoundingClientRect();
+          const translation = reference.querySelector('p')?.getBoundingClientRect();
+          if (translation && translation.bottom - sentence.top <= scroll.clientHeight - 16) {
+            scroll.scrollTop += sentence.top - scroll.getBoundingClientRect().top - 8;
+            return;
+          }
+        }
         scroll.scrollTop += Math.max(0, check.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 80);
       } else reference.replaceChildren();
     }

@@ -24,7 +24,8 @@
     }
   }
   function close() { document.getElementById('paperDelivery')?.remove(); }
-  const home = ['返回练习', () => location.replace('/practice')];
+  const desktop = globalThis.location?.pathname?.startsWith('/practice/desktop/reading/');
+  const home = desktop ? ['返回学习桌', () => location.replace('/practice/desktop/')] : ['返回练习', () => location.replace('/practice')];
   async function timed(url, options) {
     const controller = new AbortController();
     const cancel = setTimeout(() => controller.abort(), 18000);
@@ -36,14 +37,14 @@
   }
   function create({key, kind, material, scope, version, task, owner, round, current, persist, writable, mismatch, inaccessible}) {
     const pendingKey = key + ':pending';
-    const path = '/api/' + kind + '/test/' + encodeURIComponent(material);
+    const path = desktop ? location.pathname : '/api/' + kind + '/test/' + encodeURIComponent(material);
     const unit = kind === 'reading' ? 'passage' : 'section';
     const params = new URLSearchParams({round_id:round});
-    if (task) {
+    if (!desktop && task) {
       params.set('task_id', task);
       params.set('token', new URLSearchParams(location.search).get('token') || '');
     }
-    if (scope) params.set(unit, scope);
+    if (!desktop && scope) params.set(unit, scope);
     let pending, restore;
     try { pending = writable && JSON.parse(localStorage.getItem(pendingKey)); } catch (_) {}
     function clear() {
@@ -98,7 +99,7 @@
           if (!resend) return retryPanel(true);
           if (!current()) return denied();
           const body = {...pending, round_id:round, owner_key:owner};
-          if (task) Object.assign(body, {task_id:Number(task), token:params.get('token')});
+          if (task) Object.assign(body, {task_id:Number(task), token:desktop ? undefined : params.get('token')});
           if (scope) body[unit + '_number'] = scope;
           response = await timed(path + '/submit', {method:'POST', credentials:'same-origin',
             headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});

@@ -90,9 +90,11 @@
     $('#spTop h1').insertAdjacentHTML('afterend', '<span id="spMaterial"></span>');
     $('#spMaterial').textContent = '剑雅 ' + testData.book + ' · T' + testData.test;
     const study = $('#readingStudyMode');
-    study.title = 'Reading Study · 精读';
-    study.setAttribute('aria-label', study.title);
-    study.innerHTML = icon('BookOpen') + '<span>精读</span>';
+    if (study) {
+      study.title = 'Reading Study · 精读';
+      study.setAttribute('aria-label', study.title);
+      study.innerHTML = icon('BookOpen') + '<span>精读</span>';
+    }
     bar.append(tabs);
     for (const [i, tab] of $$('[data-passage-tab]').entries()) {
       const number = testData.passages[i].passage;
@@ -109,7 +111,7 @@
     bar.insertAdjacentHTML('beforeend', '<button id="spHint" hidden title="划词与高亮" aria-label="划词与高亮">' +
       icon('Highlighter') + '<span>选词高亮</span></button>');
     $('#spHint').onclick = guide;
-    bar.append(study);
+    if (study) bar.append(study);
     $('#spProgress').append($('#spActions'));
     $('#spActions').prepend('本机');
     $('#spProgress').insertAdjacentHTML('afterend',
@@ -121,7 +123,9 @@
     $('#nextQuestion').setAttribute('aria-label', '下一题');
     flag.title = '待回看';
     flag.setAttribute('aria-label', '待回看');
-    $('#practiceExitDialog p').textContent = '答案、待回看标记和用时会保存在本机。用同一账号和浏览器重新打开，即可继续作答。';
+    $('#practiceExitDialog p').textContent = document.body.hasAttribute('data-desktop-reading')
+      ? '本次运行期间，返回学习桌后可继续作答。完全退出应用会清除未交卷的本机草稿。'
+      : '答案、待回看标记和用时会保存在本机。用同一账号和浏览器重新打开，即可继续作答。';
     $('#readingSplitter').title = '拖动或按左右方向键调整宽度，双击或按 Home 键还原';
     $('#passagePanel').setAttribute('aria-label', '阅读原文');
     questions.setAttribute('aria-label', '阅读题目');

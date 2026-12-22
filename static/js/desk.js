@@ -132,11 +132,12 @@
   }
   function selection() {
     const available=tasks.filter(t=>t.can_start && t.status!=='done' && (desktop || t.url));
-    const current=available.filter(t=>t.draft).sort((a,b)=>b.draft.updated-a.draft.updated)[0];
+    const current=available.filter(t=>t.draft && (!desktop || (t.desktop_reading && t.draft.count > 0))).sort((a,b)=>b.draft.updated-a.draft.updated)[0];
     const running=mocks.find(r=>r.status==='in_progress' && (desktop || r.continue_url));
-    const free=appView || (!running && !available.length) ? freeDrafts().sort((a,b)=>b.updated-a.updated) : [];
-    const next=running?{title:running.exam_name,url:running.continue_url}:current || available[0] || free[0];
-    return {available,current,next,running,free};
+    const free=!desktop && (appView || (!running && !available.length)) ? freeDrafts().sort((a,b)=>b.updated-a.updated) : [];
+    const reading=desktop && (current?.desktop_reading ? current : available.find(t=>t.desktop_reading));
+    const next=reading || (running?{title:running.exam_name,url:running.continue_url}:current || available[0] || free[0]);
+    return {available,current,next,running:reading ? null : running,free};
   }
   function home() {
     const {available,current,next}=selection();
@@ -295,9 +296,11 @@
     mocks=exam.sessions || [];
     history=older.records;
     tasks=Object.values(queue.groups).flat().map(t=>{
-      const ref=reference(t.url);
+      const ref=desktop && t.desktop_reading
+        ? {kind:'reading',material:t.desktop_reading.material,scope:t.desktop_reading.scope}
+        : reference(t.url);
       const saved=t.can_start && ref.kind && draft(ref.kind,ref.material,t.id,ref.scope);
-      return {...t,...ref,draft:saved};
+      return {...t,...ref,draft:desktop && !saved?.count ? null : saved};
     });
     books=catalogData?.books.map(b=>({...b,id:(b.series||'cambridge')+'-'+b.book,label:b.label || '剑雅 '+b.book})).sort((a,b)=>a.series===b.series?b.book-a.book:0);
     route();root.setAttribute('aria-busy','false');

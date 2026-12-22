@@ -70,6 +70,8 @@ def receipt(response):
     """Legacy latest, immutable history, fresh submit and retry share the same release policy."""
     endpoint = request.endpoint
     if response.status_code != 200 or endpoint not in {
+        "practice_desktop.reading_submission",
+        "practice_desktop.reading_submit",
         "api_reading_test_submission",
         "api_listening_test_submission",
         "api_reading_test_submit",

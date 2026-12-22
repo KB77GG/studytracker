@@ -4,11 +4,18 @@ import re
 
 from flask import Blueprint, g, make_response, redirect, render_template, request
 
-from api import study_desk
+from api import desktop_reading, study_desk
 from services import practice_access, practice_channel, web_session
 
 HOME = "/practice/desktop/"
 desktop = Blueprint("practice_desktop", __name__, url_prefix=HOME)
+desktop.add_url_rule(desktop_reading.PATH, "reading", desktop_reading.page)
+desktop.add_url_rule(
+    desktop_reading.PATH + "/submission", "reading_submission", desktop_reading.submission
+)
+desktop.add_url_rule(
+    desktop_reading.PATH + "/submit", "reading_submit", desktop_reading.submit, methods=["POST"]
+)
 _READS = {
     "api_practice_identity",
     "api_practice_tasks",
@@ -54,7 +61,18 @@ def dedicated_server():
             return "", 403
         request.desktop_home = HOME
         return None
-    if request.method not in {"GET", "HEAD"}:
+    if (
+        endpoint in _READS
+        and request.query_string
+        and not (
+            endpoint == "practice_history.practice_history" and request.query_string == b"limit=10"
+        )
+    ):
+        return practice_access.deny("invalid_parameters", 400)
+    if endpoint == "practice_desktop.reading_submit":
+        if request.method != "POST":
+            return "", 405
+    elif request.method not in {"GET", "HEAD"}:
         return "", 405
 
     error = practice_channel.denial()
@@ -63,6 +81,8 @@ def dedicated_server():
             if error == "login_required":
                 return render_template("login.html", next_url=HOME, desktop_home=HOME)
             return render_template("practice/desktop_closed.html", reason=error), 403
+        if endpoint == "practice_desktop.reading":
+            return redirect(HOME)
         return practice_access.deny(error, 401 if error == "login_required" else 403)
     request.desktop_admitted = True
     return None

@@ -238,9 +238,14 @@ def submission(kind):
             if not isinstance(body, dict):
                 return access.deny("invalid_request", 400)
             profile = access.account_profile()
-            task, error = access.assigned_task(kind, test_id, body, write=True)
-            if error:
-                return error
+            if request.endpoint == "practice_desktop.reading_submit":
+                task = g.desktop_reading_task
+                if kind != "reading" or task.id != body.get("task_id") or task.reading_test_id != test_id:
+                    return access.deny()
+            else:
+                task, error = access.assigned_task(kind, test_id, body, write=True)
+                if error:
+                    return error
             if "history_attempt" in request.args or body.get("history_attempt"):
                 return access.deny("read_only")
             if "owner_key" in body and body["owner_key"] != access.owner_key():

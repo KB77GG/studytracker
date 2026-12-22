@@ -16,9 +16,15 @@
 <body>
   <main>
     <img src="/static/brand/sagepath-mark.png" alt="Sage Path">
+    {% if reason == 'reading_unavailable' %}
+    <h1>当前无法打开这篇阅读</h1>
+    <p>请返回学习桌刷新任务，核对开放时间和完成状态。</p>
+    <a href="/practice/desktop/">返回学习桌</a>
+    {% else %}
     <h1>{{ '尚未开通桌面学习桌' if reason == 'desktop_not_enabled' else '请使用有效的学生账号' }}</h1>
     <p>退出后可使用已开通的学生账号重新登录。</p>
     <a href="/practice/desktop/logout">退出账号</a>
+    {% endif %}
   </main>
 </body>
 </html>

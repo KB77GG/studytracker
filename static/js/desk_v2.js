@@ -17,6 +17,14 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
   const meta = item => join(subject(item), item.scope && part(item.kind, item.scope), item.date);
   const action = running ? '继续模考' : !next ? '去题库' : continuing ? '继续' : '开始';
 
+  function readingLink(t) {
+    const paper = t?.desktop_reading;
+    if (!readOnly || !paper || !Number.isSafeInteger(t.id) || t.id < 1 ||
+        !/^ielts[1-9][0-9]?_test[1-4]_reading$/.test(paper.material) ||
+        ![1, 2, 3].includes(paper.scope) || !(t.can_start || t.status === 'done')) return '';
+    return '/practice/desktop/reading/' + t.id + '/' + paper.material + '/' + paper.scope;
+  }
+
   function bar() {
     return `<div class="bar" role="progressbar" aria-label="答题进度" aria-valuemin="0"
       aria-valuemax="${draft.total}" aria-valuenow="${draft.count}" style="--p:${percent}"><i></i></div>`;
@@ -81,7 +89,9 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
       <div><p class="kicker">${running ? icon('Monitor') : next ? itemIcon(next) : icon('BookOpen')}${label}</p>
       <h2 id="heroTitle">${html(title)}</h2><p class="meta">${description}</p>
       ${draft ? `<div class="sp-meter">${bar()}<span id="heroCount">${count}</span></div>` : ''}
-      ${readOnly ? '<p class="meta">桌面测试版仅供查看，请在原学习端完成练习。</p>' : `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${href}">${button}${icon('ArrowRight')}</a>
+      ${readOnly ? readingLink(next)
+        ? `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${readingLink(next)}">${continuing ? '继续阅读' : '开始阅读'}${icon('ArrowRight')}</a></div>`
+        : '<p class="meta">单篇剑雅阅读可在这里作答，完成后可回看原文和解析。</p>' : `<div class="actions"><a class="sp-btn primary" id="heroGo" href="${href}">${button}${icon('ArrowRight')}</a>
       ${next ? `<a class="sp-btn quiet" href="${library}">查看题库</a>` : ''}</div>`}</div>
       ${draft ? progressSummary() : ''}</section>`;
   }
@@ -106,12 +116,16 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
       : t.status_label || (link && t.status === 'in_progress' ? '进行中' : t.availability_label || '暂不可用');
     const name = t.title || heading(t) || t.category;
     const sub = join(t.source_label || subject(t), t.date, t.note);
-    const tag = link && !readOnly ? 'a' : 'div';
+    const passage = readingLink(t);
+    const badge = !passage ? status : done
+      ? '答对 ' + t.desktop_reading.correct + '/' + t.desktop_reading.total + ' · 精读复盘'
+      : active || t.status === 'in_progress' ? '继续阅读' : '开始阅读';
+    const tag = passage || (link && !readOnly) ? 'a' : 'div';
     return `<${tag} class="practice-task task" data-task-id="${html(t.id)}" data-status="${html(t.status)}"
-        ${readOnly ? 'role="group"' : link ? 'href="' + link + '"' : 'aria-disabled="true" role="group"'}>
+        ${passage ? 'href="' + passage + '"' : readOnly ? 'role="group"' : link ? 'href="' + link + '"' : 'aria-disabled="true" role="group"'}>
       <i>${itemIcon(t)}</i><span class="tt"><b title="${html(name)}">${html(name)}</b>
       <small title="${html(sub)}">${html(sub)}</small></span>
-      <span class="badge ${state}">${done ? icon('Check') : !link ? icon('Clock') : ''}${html(status)}</span></${tag}>`;
+      <span class="badge ${state}">${done ? icon('Check') : !link ? icon('Clock') : ''}${html(badge)}</span></${tag}>`;
   }
 
   function reviewRow(r) {

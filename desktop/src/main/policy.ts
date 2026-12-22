@@ -20,11 +20,16 @@ function parse(raw: string, origin: string): URL | undefined {
   } catch { /* malformed URLs are denied */ }
 }
 
+const passage = '/practice/desktop/reading/[1-9][0-9]{0,14}/ielts[1-9][0-9]?_test[1-4]_reading/[1-3]';
+const paper = new RegExp('^' + passage + '$');
+const submit = new RegExp('^' + passage + '/submit$');
+const receipt = new RegExp('^' + passage + '/submission$');
+
 export function pageAllowed(raw: string, origin: string): boolean {
   const url = parse(raw, origin);
   if (!url) return false;
-  return !url.search && !url.hash &&
-    (url.pathname === entry || url.pathname === entry + 'logout' || url.pathname === '/login');
+  return raw === origin + url.pathname &&
+    (url.pathname === entry || url.pathname === entry + 'logout' || url.pathname === '/login' || paper.test(url.pathname));
 }
 
 const api = new Set(['tasks', 'recent', 'mock-exams', 'history', 'identity'].map(name => '/api/practice/' + name));
@@ -37,8 +42,15 @@ export function allowRequest(origin: string, raw: string, method: string, type: 
     return pageAllowed(raw, origin) &&
       (method === 'GET' || (method === 'POST' && url.pathname === '/login'));
   }
-  if (type === 'subFrame' || (method !== 'GET' && method !== 'HEAD')) return false;
-  return api.has(url.pathname) || assets.test(url.pathname);
+  if (type === 'subFrame' || raw !== origin + url.pathname + url.search + url.hash) return false;
+  if (url.hash && (!url.pathname.endsWith('.svg') || !/^#[a-zA-Z0-9_-]+$/.test(url.hash))) return false;
+  if (submit.test(url.pathname)) return type === 'xhr' && method === 'POST' && !url.search;
+  if (receipt.test(url.pathname)) return type === 'xhr' && method === 'GET' &&
+    (!url.search || /^\?round_id=[a-zA-Z0-9_-]{1,96}$/.test(url.search));
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  if (api.has(url.pathname)) return type === 'xhr' && (!url.search ||
+    (url.pathname === '/api/practice/history' && url.search === '?limit=10'));
+  return assets.test(url.pathname) && (!url.search || /^\?v=[a-zA-Z0-9_.-]+$/.test(url.search));
 }
 
 export function channelHeaders(origin: string, raw: string, method: string, type: string,
