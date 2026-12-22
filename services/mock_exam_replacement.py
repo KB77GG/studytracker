@@ -39,6 +39,12 @@ REFUSALS = {
     "time_up": (409, "最后一科的时间已到，按已保存的答案收卷，不能再换卷。"),
     "collecting": (409, "写作时间刚到，学生端正在交卷。请过两分钟刷新，看结果再决定。"),
     "already_replaced": (409, "这场刚刚已经换过卷。请刷新后查看最新安排。"),
+    "several": (
+        409,
+        "系统不能判断哪一场算数，所以不能换卷。"
+        "请到成绩页逐一核对。要让学生重考，可以另建一场模考；"
+        "多余的场次请技术人员核实后处理，系统不会自动删除。" + KEEPS,
+    ),
     "changed": (409, "学生的考试进度刚刚有变化。请重新打开换卷面板，看过最新进度后再决定。"),
     "sections": (409, "新卷的科目要和原场一致。" + KEEPS),
     "same_papers": (409, "新卷和原卷是同一套。请至少换掉一科。" + KEEPS),
@@ -120,12 +126,28 @@ def obstacle(row, now=None):
         return "unbound"
     if code := over(row, now or datetime.utcnow()):
         return code
+    if len(arrangement.in_force(row)) > 1:
+        return "several"
     return integrity.unresolved(db.session, row.exam_id, row.id)
+
+
+def explain(row, code):
+    """The refusal in words. Sittings under different names are hard to find, so name them."""
+    text = REFUSALS[code][1]
+    if code != "several":
+        return text
+    states = {MockExamSession.STATUS_SUBMITTED: "已交卷"}
+    found = [
+        f"{one.student_name}（场次 {one.id}，{states.get(one.status, '进行中')}"
+        + ("）" if one.student_profile_id else "，未绑定档案）")
+        for one in arrangement.in_force(row)
+    ]
+    return f"这名学生有 {len(found)} 个有效场次：{'、'.join(found)}。{text}"
 
 
 def _check(row, order, now):
     if code := obstacle(row, now):
-        raise Refused(code)
+        raise Refused(code, explain(row, code))
     if order.version != version(row):
         raise Refused("changed")
     if order.setup.sections() != papers.configured(row.exam):

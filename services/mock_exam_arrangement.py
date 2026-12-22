@@ -69,6 +69,26 @@ def latest(row):
     return row
 
 
+def in_force(row):
+    """Every sitting which counts for this student in the same arrangement, ``row`` included.
+
+    More than one means that a new name once opened a second sitting. Which of them the student
+    really sat is for a person to decide, and so is a sitting without a profile under this name.
+    """
+    exams, first = {row.exam_id}, row
+    while first is not None and (link := before(first)):
+        first = db.session.get(MockExamSession, link.old_session_id)
+        exams |= {first.exam_id} if first else set()
+    table, profile = MockExamSession, row.student_profile
+    own = db.or_(
+        table.student_profile_id == profile.id,
+        db.and_(table.student_profile_id.is_(None), table.student_name == profile.full_name),
+    )
+    held = db.session.scalars(select(table).where(table.exam_id.in_(exams), own))
+    found = {current.id: current for current in map(latest, held) if current is not None}
+    return [found[number] for number in sorted(found)]
+
+
 def reserved(exam_id):
     """The only student profile which may sit this exam, or None when it is an ordinary one."""
     if not installed():
@@ -98,11 +118,18 @@ class NotAdmitted(Exception):
 
 
 def _own(exam, profile):
-    """This student's sitting of the exam. The profile decides, names may change or repeat."""
+    """This student's sitting of the exam. The profile decides, names may change or repeat.
+
+    Of several from before, a replaced one leads on, and otherwise the present name decides.
+    """
     found = MockExamSession.query.filter_by(exam_id=exam.id)
     row = (
         found.filter_by(student_profile_id=profile.id)
-        .order_by(MockExamSession.status != MockExamSession.STATUS_REPLACED, MockExamSession.id)
+        .order_by(
+            MockExamSession.status != MockExamSession.STATUS_REPLACED,
+            MockExamSession.student_name != profile.full_name,
+            MockExamSession.id,
+        )
         .first()
     )
     if row is None:

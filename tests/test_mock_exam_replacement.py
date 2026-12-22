@@ -835,22 +835,116 @@ class StudentTest(ReplacementTest):
         self.assertEqual(self.sittings(self.s.exam_id), 1)
         self.assertIn("student_name_taken:", self.s.client.get(f"/exam/{self.s.exam_id}").text)
 
-    def test_a_second_sitting_from_before_is_not_the_one_which_counts(self):
-        link, name = self.replace(), self.rename()
+    def twin(self, name="Synthetic Student (moved)", bound=True, **facts):
+        """A second sitting of the same student: entered under a new name, before profiles counted."""
         with self.s.app.app_context():
             old = db.session.get(MockExamSession, self.s.session_id)
-            db.session.add(
-                MockExamSession(
-                    exam_id=old.exam_id,
-                    student_name=name,
-                    student_profile_id=old.student_profile_id,
-                    access_token="second",
-                )
+            row = MockExamSession(
+                exam_id=old.exam_id,
+                student_name=name,
+                student_profile_id=old.student_profile_id if bound else None,
+                access_token=f"twin-{facts.get('status')}",
+                **facts,
             )
+            db.session.add(row)
             db.session.commit()
+            return row.id
+
+    def test_a_second_sitting_from_before_is_not_the_one_which_counts(self):
+        link, name = self.replace(), self.rename()
+        self.twin(name)
         reply = self.enter(self.s.client, name)
         token = reply.json["session_url"].rsplit("/", 1)[1]
         self.assertEqual(self.sitting(token)["id"], link["session_id"])
+
+    def test_several_sittings_in_force_are_left_to_the_teacher(self):
+        """P1-3: replacing one of them would leave two which count."""
+        self.begin("listening")
+        self.assertEqual(self.draft("listening", {"1": "TRUE"}), 200)
+        order, name = self.order(), self.rename()
+        for status in ("in_progress", "submitted"):
+            with self.subTest(status):
+                number = self.twin(name, status=status)
+                error = self.refused("several", order=order)
+                for part in (
+                    "2 个有效场次",
+                    f"Synthetic Student（场次 {self.s.session_id}，进行中）",
+                    f"{name}（场次 {number}，{'进行中' if status == 'in_progress' else '已交卷'}）",
+                    "原场继续，没有任何改动",
+                ):
+                    self.assertIn(part, error)
+                page = self.panel()
+                self.assertIn(error, page)
+                self.assertNotIn("data-replace-form", page)
+                base = f"/admin/mock-exams/{self.s.exam_id}/sessions/{number}"
+                self.assertNotIn("data-replace-form", self.panel(base))
+                self.assertEqual(self.results().count("同一学生还有另一个有效场次"), 2)
+                self.assertEqual(self.draft("listening", {"1": "FALSE"}), 200)
+                with self.s.app.app_context():
+                    db.session.delete(db.session.get(MockExamSession, number))
+                    db.session.commit()
+        self.assertNotIn("同一学生还有另一个有效场次", self.results())
+        self.replace()
+
+    def test_second_sitting_which_appears_while_waiting_for_the_writer(self):
+        order = self.order()
+        call, replies = self.post_order(order), []
+        with self.s.app.app_context():
+            path = db.engine.url.database
+        with closing(sqlite3.connect(path, isolation_level=None)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            thread = threading.Thread(target=lambda: replies.append(call()))
+            thread.start()
+            time.sleep(1.2)
+            names = [c[1] for c in other.execute("PRAGMA table_info(mock_exam_session)")]
+            new = {"id": "NULL", "student_name": "'Renamed'", "access_token": "'twin'"}
+            values = ", ".join(new.get(name, name) for name in names)
+            other.execute(
+                f"INSERT INTO mock_exam_session SELECT {values} FROM mock_exam_session WHERE id = ?",
+                (self.s.session_id,),
+            )
+            before = self.everything()
+            other.execute("COMMIT")
+        thread.join(30)
+        self.assertEqual((replies[0].status_code, replies[0].json["code"]), (409, "several"))
+        after = self.everything()
+        self.assertEqual(self.old()["status"], "in_progress")
+        self.assertEqual(len(after[0]["mock_exam_session"]), 2)
+        for table in ("mock_exam", "mock_exam_replacement"):
+            self.assertEqual(before[0][table], after[0][table])
+        self.assertEqual(before[1], after[1])
+
+    def test_an_earlier_replacement_counts_among_them(self):
+        """The new sitting is in an exam of its own. The leftover one is still the same student's."""
+        link, name = self.replace(), self.rename()
+        number = self.twin(name)
+        for exam, sitting in ((self.s.exam_id, number), (link["exam_id"], link["session_id"])):
+            with self.subTest(exam=exam):
+                page = self.panel(f"/admin/mock-exams/{exam}/sessions/{sitting}")
+                self.assertIn("2 个有效场次", page)
+                self.assertNotIn("data-replace-form", page)
+
+    def test_a_sitting_without_profile_under_the_present_name_is_not_ignored(self):
+        name = self.rename()
+        order = self.order()
+        number = self.twin(name, bound=False)
+        self.assertIn(
+            f"{name}（场次 {number}，进行中，未绑定档案）", self.refused("several", order=order)
+        )
+
+    def test_replaced_sittings_and_other_students_do_not_count(self):
+        self.neighbour()
+        link = self.replace()
+        base = f"/admin/mock-exams/{link['exam_id']}/sessions/{link['session_id']}"
+        self.assertIn("data-replace-form", self.panel(base))
+
+    def test_present_name_leads_to_the_sitting_entered_under_it(self):
+        """As before profiles counted: whoever wrote in the second sitting goes on there."""
+        name = self.rename()
+        number = self.twin(name)
+        reply = self.enter(self.s.app.test_client(), name)
+        self.assertEqual(self.sitting(reply.json["session_url"].rsplit("/", 1)[1])["id"], number)
+        self.assertEqual(self.sittings(self.s.exam_id), 2)
 
     def test_first_entries_at_the_same_time_share_one_sitting(self):
         entries = [

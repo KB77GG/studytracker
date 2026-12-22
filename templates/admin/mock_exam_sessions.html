@@ -47,6 +47,7 @@
             {% else %}
               <span class="badge badge-warning">进行中 · {{ row.current_section }}</span>
             {% endif %}
+            {% if row.several %}<br><small style="color:#c0392b;">同一学生还有另一个有效场次，请核对</small>{% endif %}
             {% if row.replaces %}<br><small>换卷后的新场，<a href="{{ row.replaces.url }}">查看原场</a></small>{% endif %}
           </td>
           <td>

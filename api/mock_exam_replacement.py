@@ -5,6 +5,7 @@ so no message service is involved. Rules and the transaction are in services/.
 """
 
 import re
+from collections import Counter
 from datetime import datetime
 
 from flask import (
@@ -96,10 +97,16 @@ def delivery(link):
 def describe(rows, sessions):
     """Add to each summary of a list what replaced the sitting and what it replaces."""
     links = arrangement.links(sessions)
+    valid = Counter(s.student_profile_id for s in sessions if not arrangement.replaced(s))
     for row, session in zip(rows, sessions, strict=True):
         after, before = links[session.id]
         row["replacement"] = delivery(after) if after else None
         row["replaces"] = _origin(before) if before else None
+        row["several"] = bool(
+            session.student_profile_id
+            and valid[session.student_profile_id] > 1
+            and not arrangement.replaced(session)
+        )
         row["replaceable"] = (
             arrangement.enabled() and session.status == MockExamSession.STATUS_IN_PROGRESS
         )
@@ -160,7 +167,7 @@ def panel(exam_id, session_id):
     link = arrangement.after(row)
     code = None if link else replacement.obstacle(row)
     context = {"row": row, "exam": row.exam, "link": delivery(link) if link else None}
-    context["refusal"] = replacement.REFUSALS[code][1] if code else None
+    context["refusal"] = replacement.explain(row, code) if code else None
     if link or code or not arrangement.enabled():
         return render_template("admin/_mock_exam_replace.html", **context, choices=None)
     options = _options()
