@@ -720,7 +720,7 @@ def _safe_plan_date(value: str | None) -> date:
     try:
         return datetime.strptime(value or "", "%Y-%m-%d").date()
     except (TypeError, ValueError):
-        return date.today()
+        return beijing_today()
 
 
 def _ensure_student_profile_for_task(student_name: str) -> StudentProfile:
@@ -1108,7 +1108,7 @@ def _sync_listening_test_score_record(task: Task, payload: dict, grade: dict) ->
     try:
         taken_on = datetime.strptime(task.date or "", "%Y-%m-%d").date()
     except ValueError:
-        taken_on = date.today()
+        taken_on = beijing_today()
     assessment_name = f"{payload.get('title') or task.detail or task.listening_exercise_id}（任务 #{task.id}）"
     record = ScoreRecord.query.filter(
         ScoreRecord.student_id == student.id,
@@ -1155,7 +1155,7 @@ def _sync_reading_test_score_record(task: Task, payload: dict, grade: dict) -> N
     try:
         taken_on = datetime.strptime(task.date or "", "%Y-%m-%d").date()
     except ValueError:
-        taken_on = date.today()
+        taken_on = beijing_today()
     assessment_name = f"{payload.get('title') or task.detail}（任务 #{task.id}）"
     record = ScoreRecord.query.filter(
         ScoreRecord.student_id == student.id,
@@ -3481,7 +3481,7 @@ def parent_report_view(token):
             guardian_view_token=token, is_deleted=False
         ).first_or_404()
     )
-    end_date = date.today()
+    end_date = beijing_today()
     start_date = end_date - timedelta(days=6)
     context = _build_parent_report(student, start_date, end_date)
     context.update({"readonly": True, "token": token})
@@ -3498,7 +3498,7 @@ def teacher_parent_report(student_id):
         flash("无权查看该学生的报告。")
         return redirect(url_for("teacher_plans"))
     student = StudentProfile.query.get_or_404(student_id)
-    end_date = date.today()
+    end_date = beijing_today()
     start_date = end_date - timedelta(days=6)
     context = _build_parent_report(student, start_date, end_date, staff_view=True)
     context.update(
@@ -3769,7 +3769,7 @@ def teacher_download_evidence(evidence_id):
 @role_required(User.ROLE_TEACHER, User.ROLE_ASSISTANT)
 def tasks_page():
     if request.method == "POST":
-        d = request.form.get("date") or date.today().isoformat()
+        d = request.form.get("date") or beijing_today().isoformat()
         student = request.form.get("student_name", "").strip()
         category = request.form.get("category", "").strip()
         detail = request.form.get("detail", "").strip()
@@ -4248,7 +4248,7 @@ def tasks_page():
     period = request.args.get("period", "week")
     if period not in {"week", "month", "year"}:
         period = "week"
-    today_obj = date.today()
+    today_obj = beijing_today()
     previous_day = today_obj - timedelta(days=1)
     previous_day_tasks = load_previous_day_assignments(previous_day.isoformat())
     if period == "month":
@@ -4628,7 +4628,7 @@ def tasks_page():
     return render_template(
         "tasks.html",
         items=enriched_items,
-        today=date.today().isoformat(),
+        today=beijing_today().isoformat(),
         stats=stats_payload,
         top_students=top_students,
         recent_tasks=recent_tasks,
@@ -5220,7 +5220,7 @@ def bulk_page():
     if request.method == "POST":
         action = request.form.get("action")
         raw = (request.form.get("lines") or "").strip()
-        date_str = request.form.get("date") or date.today().isoformat()
+        date_str = request.form.get("date") or beijing_today().isoformat()
         status = request.form.get("status") or "pending"
 
         lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
@@ -5279,7 +5279,7 @@ def bulk_page():
                 msg = "没有可创建的有效行"
 
     return render_template("bulk.html",
-                           today=date.today().isoformat(),
+                           today=beijing_today().isoformat(),
                            preview=preview,
                            msg=msg)
 
@@ -5311,7 +5311,7 @@ def _extract_report_students():
 
 
 def _parse_report_filters():
-    today = date.today()
+    today = beijing_today()
     period_param = (request.args.get("period") or "").strip()
     if period_param in {"7", "14", "30"}:
         default_days = int(period_param)
@@ -5639,7 +5639,7 @@ def _available_stage_report_students():
 
 
 def _parse_stage_report_filters(students):
-    today = date.today()
+    today = beijing_today()
     start_raw = (request.args.get("start") or "").strip()
     end_raw = (request.args.get("end") or "").strip()
     start_date = _safe_report_date(start_raw)
@@ -6335,7 +6335,7 @@ def export_report_excel():
     buf = BytesIO()
     wb.save(buf)
     buf.seek(0)
-    filename = f"report_{date.today().isoformat()}.xlsx"
+    filename = f"report_{beijing_today().isoformat()}.xlsx"
     return send_file(
         buf,
         as_attachment=True,
@@ -6708,7 +6708,7 @@ tbody tr:hover {
     pdf_stream.seek(0)
 
     filename_student = single_student if single_student else "all"
-    filename = f"report_{filename_student}_{date.today().isoformat()}.pdf"
+    filename = f"report_{filename_student}_{beijing_today().isoformat()}.pdf"
     return send_file(
         pdf_stream,
         as_attachment=True,
@@ -7015,7 +7015,7 @@ def stage_report_create(report_id=None):
         start_date = _safe_report_date((request.form.get("start_date") or "").strip())
         end_date = _safe_report_date((request.form.get("end_date") or "").strip())
         if not end_date:
-            end_date = date.today()
+            end_date = beijing_today()
         if not start_date:
             start_date = end_date - timedelta(days=59)
         if start_date > end_date:

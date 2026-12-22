@@ -3,7 +3,7 @@
 import json
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from flask import Flask
@@ -28,7 +28,7 @@ from models import (
     db,
 )
 from services.dictation_assignment_range import build_dictation_range_hints, dictation_range_error
-from services.task_date_gate import task_date_cutoff_local
+from services.task_date_gate import beijing_today, task_date_cutoff_local
 from services.task_deletion import task_reference_columns
 
 
@@ -133,7 +133,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
         self._login()
         idempotency_key = values.pop("idempotency_key", "route-key-1")
         payload = {
-            "date": date.today().isoformat(),
+            "date": beijing_today().isoformat(),
             "student_name": self.student_name,
             "category": "基础-翻译句子练习",
             "detail": "路由回归任务",
@@ -159,7 +159,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
             task = Task.query.one()
             for item in (task, task.plan_item):
                 self.assertEqual(item.homework_role, "assistant")
-                expected = date.today() + timedelta(days=1)
+                expected = beijing_today() + timedelta(days=1)
                 self.assertEqual(task_date_cutoff_local(item).isoformat(), f"{expected}T03:00:00+08:00")
 
     def _range_book(self, sequences=range(1, 144)):
@@ -279,7 +279,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
         with self.app.app_context():
             tasks = [
                 Task(
-                    date=date.today().isoformat(),
+                    date=beijing_today().isoformat(),
                     student_name=self.student_name,
                     category="雅思-写作-母题" if index == 12 else "材料练习",
                     detail="唯一筛选任务" if index == 12 else f"分页任务 {index:02d}",
@@ -539,7 +539,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
     def test_student_role_cannot_delete_even_a_self_created_task(self):
         with self.app.app_context():
             task = Task(
-                date=date.today().isoformat(),
+                date=beijing_today().isoformat(),
                 student_name=self.student_name,
                 category="材料练习",
                 detail="不应由学生删除",
@@ -562,7 +562,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
     def test_assistant_can_delete_only_an_unstarted_task_and_an_audit_row_remains(self):
         with self.app.app_context():
             task = Task(
-                date=date.today().isoformat(),
+                date=beijing_today().isoformat(),
                 student_name=self.student_name,
                 category="材料练习",
                 detail="误布置任务",
@@ -663,7 +663,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
     def test_delayed_progress_write_cannot_resurrect_a_cancelled_task(self):
         with self.app.app_context():
             task = Task(
-                date=date.today().isoformat(),
+                date=beijing_today().isoformat(),
                 student_name=self.student_name,
                 category="材料练习",
                 detail="并发取消回归",
@@ -700,7 +700,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
     def test_teacher_can_delete_own_unstarted_task_but_not_another_teachers_task(self):
         with self.app.app_context():
             own_task = Task(
-                date=date.today().isoformat(),
+                date=beijing_today().isoformat(),
                 student_name=self.student_name,
                 category="普通任务",
                 detail="教师自己的误布置任务",
@@ -708,7 +708,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
                 created_by=self.teacher_id,
             )
             other_task = Task(
-                date=date.today().isoformat(),
+                date=beijing_today().isoformat(),
                 student_name=self.student_name,
                 category="普通任务",
                 detail="其他教师的任务",
@@ -738,7 +738,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
     def test_task_with_timer_history_is_preserved_instead_of_orphaned(self):
         with self.app.app_context():
             task = Task(
-                date=date.today().isoformat(),
+                date=beijing_today().isoformat(),
                 student_name=self.student_name,
                 category="材料练习",
                 detail="已有计时记录",
@@ -777,7 +777,7 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
     def test_task_with_vocabulary_snapshot_returns_conflict_instead_of_integrity_error(self):
         with self.app.app_context():
             task = Task(
-                date=date.today().isoformat(),
+                date=beijing_today().isoformat(),
                 student_name=self.student_name,
                 category="材料练习",
                 detail="已有词汇快照",

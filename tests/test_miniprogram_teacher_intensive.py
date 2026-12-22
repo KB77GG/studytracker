@@ -1,6 +1,6 @@
 import time
 import unittest
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -10,6 +10,7 @@ from flask import Flask
 from api.miniprogram import mp_bp
 from api.teacher_practice_access import teacher_practice_bp
 from models import ListeningSegmentResult, StudentProfile, Task, User, db
+from services.task_date_gate import beijing_today
 
 
 class MiniprogramTeacherIntensiveTest(unittest.TestCase):
@@ -86,7 +87,7 @@ class MiniprogramTeacherIntensiveTest(unittest.TestCase):
                     "student_name": "精听学生",
                     "teacher_name": "精听老师",
                     "course_name": "雅思听力",
-                    "schedule_date": date.today().isoformat(),
+                    "schedule_date": beijing_today().isoformat(),
                     "start_time": "10:00",
                     "end_time": "11:00",
                 }
@@ -98,7 +99,7 @@ class MiniprogramTeacherIntensiveTest(unittest.TestCase):
             "student_id": 101,
             "student_name": "精听学生",
             "teacher_id": 17,
-            "date": date.today().isoformat(),
+            "date": beijing_today().isoformat(),
             "category": "雅思-听力-精听",
             "detail": "9分达人听力6 Test 1 Part 2",
             "planned_minutes": 20,
@@ -136,7 +137,7 @@ class MiniprogramTeacherIntensiveTest(unittest.TestCase):
         task_payload = response.get_json()["task"]
         self.assertEqual(task_payload["source_type"], "listening_intensive")
         self.assertTrue(task_payload["can_edit"])
-        deadline = (date.today() + timedelta(days=7)).strftime("%m月%d日 03:00 截止")
+        deadline = (beijing_today() + timedelta(days=7)).strftime("%m月%d日 03:00 截止")
         self.assertEqual(task_payload["assignment_note"], f"老师布置 · 7 天有效 · {deadline}")
 
         with self.app.app_context():
@@ -162,7 +163,7 @@ class MiniprogramTeacherIntensiveTest(unittest.TestCase):
 
         student_tasks = self.client.get(
             "/api/miniprogram/student/tasks/today",
-            query_string={"date": date.today().isoformat()},
+            query_string={"date": beijing_today().isoformat()},
             headers=self._headers(self.student_id, User.ROLE_STUDENT),
         )
         self.assertEqual(student_tasks.status_code, 200)
@@ -171,13 +172,13 @@ class MiniprogramTeacherIntensiveTest(unittest.TestCase):
         self.assertEqual(student_task["listening_exercise_id"], "jfdr6_test1_s2")
         self.assertEqual(student_task["assigned_group"], "teacher")
         self.assertTrue(student_task["weekly_homework"])
-        self.assertEqual(student_task["task_cutoff_at"][:10], (date.today() + timedelta(days=7)).isoformat())
+        self.assertEqual(student_task["task_cutoff_at"][:10], (beijing_today() + timedelta(days=7)).isoformat())
         self.assertTrue(student_task["listening_token"])
         self.assertIn("/listening/jfdr6_test1_s2", student_task["listening_url"])
 
         listed = self.client.get(
             "/api/miniprogram/teacher/homework",
-            query_string={"student_id": 101, "date": date.today().isoformat()},
+            query_string={"student_id": 101, "date": beijing_today().isoformat()},
             headers=self._headers(self.teacher_id),
         )
         self.assertEqual(listed.status_code, 200)
@@ -248,7 +249,7 @@ class MiniprogramTeacherIntensiveTest(unittest.TestCase):
         ):
             listing = self.client.get(
                 "/api/miniprogram/teacher/practice-students",
-                query_string={"month": date.today().strftime("%Y-%m")},
+                query_string={"month": beijing_today().strftime("%Y-%m")},
                 headers=self._headers(self.teacher_id),
             )
         subject = listing.get_json()["students"][0]["subjects"][0]

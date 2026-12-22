@@ -10,6 +10,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from models import StudentProfile, User
 from services.scheduler_client import coerce_schedule_list, fetch_range_schedules_by_dates
+from services.task_date_gate import beijing_today
 
 from .auth_utils import require_api_user
 
@@ -228,7 +229,7 @@ def aggregate_practice_students(
 
 
 def _month_range(month_value: str | None):
-    value = (month_value or date.today().strftime("%Y-%m")).strip()
+    value = (month_value or beijing_today().strftime("%Y-%m")).strip()
     if not re.fullmatch(r"\d{4}-\d{2}", value):
         raise ValueError("invalid_month")
     try:

@@ -15,13 +15,14 @@ from services.question_type_practice import (
     dump_snapshot,
     question_type_display_label,
 )
+from services.task_date_gate import beijing_today
 
 
 def _plan_date(value: str | None) -> date:
     try:
         return datetime.strptime(value or "", "%Y-%m-%d").date()
     except (TypeError, ValueError):
-        return date.today()
+        return beijing_today()
 
 
 def _study_plan(profile: StudentProfile, due_date: str, creator_id: int) -> StudyPlan:

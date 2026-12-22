@@ -5,6 +5,7 @@ from flask import jsonify, request
 from sqlalchemy.orm import joinedload
 
 from models import PlanItem, ScoreRecord, StudentProfile, StudyPlan
+from services.task_date_gate import beijing_today
 
 from . import api_bp
 
@@ -166,7 +167,7 @@ def api_guardian_report():
     if not student:
         return jsonify({"ok": False, "error": "invalid_token"}), 404
 
-    end_date = date.today()
+    end_date = beijing_today()
     start_date = end_date - timedelta(days=6)
     return jsonify(
         {"ok": True, "data": _build_report(student, start_date, end_date)}

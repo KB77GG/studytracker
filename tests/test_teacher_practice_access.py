@@ -1,6 +1,5 @@
 import time
 import unittest
-from datetime import date
 from unittest.mock import patch
 
 import jwt
@@ -13,6 +12,7 @@ from api.teacher_practice_access import (
     teacher_practice_bp,
 )
 from models import StudentProfile, Task, User, db
+from services.task_date_gate import beijing_today
 
 
 class TeacherPracticeAccessTest(unittest.TestCase):
@@ -28,8 +28,8 @@ class TeacherPracticeAccessTest(unittest.TestCase):
         self.app.register_blueprint(mp_bp)
         self.app.register_blueprint(teacher_practice_bp)
 
-        self.month = date.today().strftime("%Y-%m")
-        day = date.today().replace(day=5).isoformat()
+        self.month = beijing_today().strftime("%Y-%m")
+        day = beijing_today().replace(day=5).isoformat()
         self.scheduler_rows = [
             {
                 "id": "listen-1",
@@ -179,7 +179,7 @@ class TeacherPracticeAccessTest(unittest.TestCase):
             "student_id": 101,
             "student_name": "贺学生",
             "teacher_id": 17,
-            "date": date.today().isoformat(),
+            "date": beijing_today().isoformat(),
             "detail": "剑雅听力练习",
             "category": "雅思-听力",
             "practice_test_id": "ielts1_test1",
@@ -279,7 +279,7 @@ class TeacherPracticeAccessTest(unittest.TestCase):
                 "student_name": "贺学生",
                 "teacher_id": 17,
                 "source_type": "custom",
-                "date": date.today().isoformat(),
+                "date": beijing_today().isoformat(),
                 "detail": "自定义作业",
                 "category": "课后作业",
             },

@@ -2,8 +2,11 @@ import json
 import os
 import re
 import tempfile
+import time
 import unittest
+from contextlib import contextmanager
 from datetime import datetime, timedelta
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from flask import Flask
@@ -22,6 +25,18 @@ from models import (
     db,
 )
 from services.question_type_practice import TASK_TYPE, snapshot_from_task
+from services.task_date_gate import beijing_today
+
+
+@contextmanager
+def server_in(zone):
+    with patch.dict(os.environ, {"TZ": zone}):
+        time.tzset()
+        try:
+            yield
+        finally:
+            os.environ.pop("TZ")
+    time.tzset()
 
 
 class QuestionTypePracticeRouteTest(unittest.TestCase):
@@ -398,6 +413,30 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
         self.assertIn('"analysis":', body)
         self.assertIn('"central_sentences":', body)
         self.assertIn('"read_only": true', body)
+
+    def test_own_practice_is_open_whatever_the_time_zone_of_the_server(self):
+        self._login_student()
+        # At any moment one of the two has another date than Beijing.
+        for zone in ("Etc/GMT+12", "Etc/GMT-14"):
+            with self.subTest(zone), server_in(zone):
+                created = self.client.post(
+                    "/api/question-type-practice/self",
+                    json={
+                        "subject": "reading",
+                        "standard_type": "judgment",
+                        "scope": "cambridge:21",
+                        "count": 1,
+                        "pace": "training",
+                    },
+                )
+                self.assertEqual(created.status_code, 200, created.get_data(as_text=True))
+                task = created.get_json()["task"]
+                with self.app.app_context():
+                    row = db.session.get(Task, task["id"])
+                    days = row.date, row.plan_item.plan.plan_date.isoformat()
+                self.assertEqual(days, (beijing_today().isoformat(),) * 2)
+                page = self.client.get(task["url"])
+                self.assertEqual(page.status_code, 200, page.get_data(as_text=True)[:300])
 
     def test_exam_pace_has_a_receipt_and_the_time_of_the_server(self):
         """It uses the pages of the mock exams, which hand in again and count down by these."""

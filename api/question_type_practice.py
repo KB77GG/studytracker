@@ -67,6 +67,7 @@ from services.task_assignment_duplicates import (
 from services.task_date_gate import (
     TaskDateGateError,
     assert_task_write_allowed,
+    beijing_today,
     gate_error_payload,
     task_date_access,
     task_date_cutoff_local,
@@ -595,7 +596,7 @@ def catalog_api():
 
 
 def _assignment_inputs(data: dict, snapshot: dict) -> tuple[str, int, str]:
-    due_date = str(data.get("due_date") or date.today().isoformat()).strip()
+    due_date = str(data.get("due_date") or beijing_today().isoformat()).strip()
     try:
         due_date = date.fromisoformat(due_date).isoformat()
     except ValueError as exc:

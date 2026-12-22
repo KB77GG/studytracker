@@ -3048,7 +3048,7 @@ def get_child_report():
     # 验证权限：确保该家长绑定了这个孩子
     # ... (省略严格验证，假设前端传来的 student_id 是合法的)
     
-    target_date = date.today()
+    target_date = beijing_today()
     if date_str:
         try:
             target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
@@ -3492,7 +3492,7 @@ def get_parent_stats():
     if not link or not practice_access.parent_visible(student_name):
         return jsonify({"ok": False, "error": "student_not_bound"}), 403
         
-    today = date.today()
+    today = beijing_today()
     
     # 1. 今日任务概览
     today_tasks = Task.query.filter_by(
@@ -3849,7 +3849,7 @@ def _fetch_range_schedules_by_dates(start: date, end: date, teacher_id=None):
 
 def _fetch_range_schedules(days=7, teacher_id=None):
     """调用排课系统 range 接口，返回指定天数内的课表。"""
-    today = date.today()
+    today = beijing_today()
     start = today
     end = today + timedelta(days=days)
     return _fetch_range_schedules_by_dates(start, end, teacher_id=teacher_id)
@@ -4058,7 +4058,7 @@ def send_tomorrow_class_reminders_internal():
                     sent += 1
                     student_sent += 1
 
-    tomorrow = date.today() + timedelta(days=1)
+    tomorrow = beijing_today() + timedelta(days=1)
     teachers = User.query.filter(
         User.scheduler_teacher_id.isnot(None),
         User.is_active.is_(True),
@@ -4139,7 +4139,7 @@ def check_schedule_changes_internal(days=7):
         User.role.in_([User.ROLE_TEACHER, User.ROLE_ADMIN, User.ROLE_ASSISTANT]),
     ).all()
 
-    start_date = date.today()
+    start_date = beijing_today()
     end_date = start_date + timedelta(days=days)
     added = 0
     removed = 0
@@ -4750,7 +4750,7 @@ def _teacher_homework_error(error: str, status: int = 400):
 
 
 def _parse_teacher_homework_date(value, default_value: str | None = None) -> tuple[str | None, str | None]:
-    task_date = (value or default_value or date.today().isoformat()).strip()
+    task_date = (value or default_value or beijing_today().isoformat()).strip()
     try:
         datetime.strptime(task_date, "%Y-%m-%d")
     except ValueError:
@@ -5037,7 +5037,7 @@ def list_teacher_homework():
     """老师查看当前学生已经布置的作业。"""
     user = request.current_api_user
 
-    task_date = (request.args.get("date") or date.today().isoformat()).strip()
+    task_date = (request.args.get("date") or beijing_today().isoformat()).strip()
     scope = (request.args.get("scope") or "date").strip()
     if scope not in {"date", "recent"}:
         return jsonify({"ok": False, "error": "invalid_scope"}), 400
@@ -5558,8 +5558,8 @@ def teacher_schedules():
         start_date = month_start
         end_date = month_end
     else:
-        start_date = date.today() - timedelta(days=past_days)
-        end_date = date.today() + timedelta(days=days)
+        start_date = beijing_today() - timedelta(days=past_days)
+        end_date = beijing_today() + timedelta(days=days)
     data, err = _fetch_range_schedules_by_dates(start_date, end_date, teacher_id=user.scheduler_teacher_id)
     if err:
         return jsonify({"ok": False, "error": err}), 400
@@ -5609,8 +5609,8 @@ def _parse_schedule_range_args():
         except Exception:
             return None, None, None, None, None, "invalid_month"
     else:
-        start_date = date.today() - timedelta(days=past_days)
-        end_date = date.today() + timedelta(days=days)
+        start_date = beijing_today() - timedelta(days=past_days)
+        end_date = beijing_today() + timedelta(days=days)
     return start_date, end_date, days, past_days, month_arg, None
 
 
@@ -5716,7 +5716,7 @@ def teacher_monthly_stats():
         return jsonify({"ok": False, "error": "missing_scheduler_teacher_id"}), 400
 
     month_str = request.args.get("month")
-    today = date.today()
+    today = beijing_today()
     if month_str:
         try:
             year, month = month_str.split("-")

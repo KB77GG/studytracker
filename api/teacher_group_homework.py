@@ -29,7 +29,7 @@ from models import (
 )
 from services.homework_policy import record_assignment
 from services.task_assignment_duplicates import begin_assignment_transaction
-from services.task_date_gate import task_date_cutoff_local
+from services.task_date_gate import beijing_today, task_date_cutoff_local
 from services.teacher_homework_recipients import (
     HomeworkRecipientsError,
     preview_recipients,
@@ -309,7 +309,7 @@ def create_group_homework():
 def list_group_homework():
     data, user = request.args.to_dict(), request.current_api_user
     profiles, _context = validate_recipients(user, data, require_selection=False)
-    scope, task_date = data.get("scope", "date"), data.get("date") or date.today().isoformat()
+    scope, task_date = data.get("scope", "date"), data.get("date") or beijing_today().isoformat()
     try:
         date.fromisoformat(task_date)
     except (TypeError, ValueError):

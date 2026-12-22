@@ -11,10 +11,8 @@ runner (docs/reviews/practice-web-batch1-20261126/run_tests.py).
 
 import re
 import secrets
-import sys
-from datetime import date, datetime
+from datetime import datetime
 from html import unescape
-from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from models import (
@@ -25,7 +23,6 @@ from models import (
     TeacherStudentLink,
     db,
 )
-from services.task_date_gate import beijing_today
 from tests import test_staff_task_preview_app as preview
 
 HREF = re.compile(r"""\b(?:href|src|action)\s*=\s*["']([^"']+)["']""", re.I)
@@ -34,21 +31,6 @@ ANSWERING = re.compile(
     r"^/(?:listening/|reading/test/|reading/study/|practice/question-types/task/|practice/)"
 )
 STAFF_ENTRY = re.compile(r"^/(?:tasks/\d+/preview|listening/test/[^/?]+|reading/test/[^/?]+)$")
-
-
-class _ReportDay(date):
-    """The fixture dates its tasks by the Beijing day; the report's week ends on the
-    server's own ``date.today()``. On a UTC machine the two differ from 00:00 to 08:00
-    Beijing time, so the report is pinned to the fixture's day while it is read."""
-
-    @classmethod
-    def today(cls):
-        return beijing_today()
-
-
-def read_report(client, path):
-    with patch.object(sys.modules["app"], "date", _ReportDay):
-        return client.get(path)
 
 
 class ParentReportLinksTest(preview.StaffTaskPreviewTest):
@@ -115,7 +97,7 @@ class ParentReportLinksTest(preview.StaffTaskPreviewTest):
         tokens_before = self.credentials()
         tokens = tokens_before[0]
         self.assertGreaterEqual(len(tokens), 6, "the fixture must hold student credentials")
-        response = read_report(self.client(), "/parent/report/" + self.guardian)
+        response = self.client().get("/parent/report/" + self.guardian)
         self.assertEqual(response.status_code, 200)
         html = unescape(response.get_data(as_text=True))
         # Still a report: the student, the week's tasks, their status and the scores.
@@ -151,9 +133,7 @@ class ParentReportLinksTest(preview.StaffTaskPreviewTest):
         )
         self.assertEqual(reply.status_code, 200, reply.get_data(as_text=True)[:200])
         before = self.state()
-        html = unescape(
-            read_report(self.client(), "/parent/report/" + self.guardian).get_data(True)
-        )
+        html = unescape(self.client().get("/parent/report/" + self.guardian).get_data(True))
         self.assertIn("已完成", html)
         self.assertEqual(sum(value in html for value in self.credentials()[0]), 0)
         self.assertEqual([h for h in self.links(html) if ANSWERING.match(urlsplit(h).path)], [])
@@ -169,7 +149,7 @@ class ParentReportLinksTest(preview.StaffTaskPreviewTest):
     def test_the_teachers_copy_keeps_read_only_entries_without_credentials(self):
         before = self.state()
         tokens = self.credentials()[0]
-        response = read_report(self.teacher, f"/teacher/report/{self.profile_id}")
+        response = self.teacher.get(f"/teacher/report/{self.profile_id}")
         self.assertEqual(response.status_code, 200)
         html = unescape(response.get_data(as_text=True))
         self.assertIn("家长查看链接", html)
@@ -201,7 +181,7 @@ class ParentReportLinksTest(preview.StaffTaskPreviewTest):
                 TeacherStudentLink(teacher_id=self.ids["other"], student_id=self.profile_id)
             )
             db.session.commit()
-        other = read_report(self.client("other"), f"/teacher/report/{self.profile_id}")
+        other = self.client("other").get(f"/teacher/report/{self.profile_id}")
         other = unescape(other.get_data(as_text=True))
         self.assertIn(self.student_name, other)
         other = other[other.index('class="report-header"') :]

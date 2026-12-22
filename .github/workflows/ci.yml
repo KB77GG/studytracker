@@ -43,6 +43,7 @@ jobs:
             tests.test_reading_vocab_grading \
             tests.test_stats_utils \
             tests.test_classroom_passcode \
+            tests.test_beijing_day \
             tests.test_ci_runs_every_test \
             -v
       # 全部前端测试，新增文件不用改这里。下面各步骤里点名的是同一批中的重点项。

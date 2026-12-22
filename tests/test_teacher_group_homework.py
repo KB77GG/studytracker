@@ -26,11 +26,12 @@ from models import (
     User,
     db,
 )
+from services.task_date_gate import beijing_today
 
 
 class TeacherGroupHomeworkTest(unittest.TestCase):
     def setUp(self):
-        self.today = date.today().isoformat()
+        self.today = beijing_today().isoformat()
         self.names = ["合成甲", "合成乙", "合成丙"]
         self.app = Flask(__name__)
         self.app.static_folder = str(Path(__file__).resolve().parents[1] / "static")
@@ -436,7 +437,7 @@ class TeacherGroupHomeworkTest(unittest.TestCase):
     def test_group_original_date_shows_only_the_right_students_completed_makeup(self):
         payload = self._payload()
         created = self._post(payload).get_json()["tasks"]
-        earlier = (date.today() - timedelta(days=1)).isoformat()
+        earlier = (beijing_today() - timedelta(days=1)).isoformat()
         with self.app.app_context():
             for row in created:
                 task = db.session.get(Task, row["id"])

@@ -6,7 +6,7 @@
 
 import time
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import jwt
 from flask import Flask
@@ -21,6 +21,7 @@ from models import (
     Task,
     User,
 )
+from services.task_date_gate import beijing_today
 
 
 class ParentStatsRouteTest(unittest.TestCase):
@@ -36,7 +37,7 @@ class ParentStatsRouteTest(unittest.TestCase):
         db.init_app(self.app)
         self.app.register_blueprint(mp_bp)
 
-        self.today_iso = date.today().isoformat()
+        self.today_iso = beijing_today().isoformat()
         with self.app.app_context():
             db.create_all()
             parent = User(username="ps_parent", password_hash="x", role=User.ROLE_PARENT, is_active=True)
@@ -113,7 +114,7 @@ class ParentStatsRouteTest(unittest.TestCase):
     def test_weekly_has_seven_days_with_today_filled(self):
         weekly = self._get_stats()["weekly"]
         self.assertEqual(len(weekly), 7)
-        today_label = date.today().strftime("%m-%d")
+        today_label = beijing_today().strftime("%m-%d")
         last = weekly[-1]
         self.assertEqual(last["date"], today_label)
         self.assertEqual(last["total"], 3)
@@ -156,7 +157,7 @@ class IsStudyingRouteTest(unittest.TestCase):
                 ParentStudentLink(parent_id=parent.id, student_name="计时甲", is_active=True),
             ])
             db.session.flush()
-            plan = StudyPlan(student_id=profile.id, plan_date=date.today(), created_by=teacher.id)
+            plan = StudyPlan(student_id=profile.id, plan_date=beijing_today(), created_by=teacher.id)
             db.session.add(plan)
             db.session.flush()
             item = PlanItem(plan_id=plan.id, exam_system="toefl", module="reading", task_name="阅读")

@@ -1,6 +1,5 @@
 import time
 import unittest
-from datetime import date
 from pathlib import Path
 
 import jwt
@@ -9,6 +8,7 @@ from flask import Flask
 from api.miniprogram import mp_bp
 from api.teacher_practice_access import subject_definition, teacher_practice_bp
 from models import StudentProfile, Task, User, db
+from services.task_date_gate import beijing_today
 
 
 class MiniprogramTeacherJijingTest(unittest.TestCase):
@@ -80,7 +80,7 @@ class MiniprogramTeacherJijingTest(unittest.TestCase):
             "student_id": 101,
             "student_name": "机经学生",
             "teacher_id": 17,
-            "date": date.today().isoformat(),
+            "date": beijing_today().isoformat(),
         }
 
     def test_quick_practice_permissions_include_both_jijing_sources(self):
@@ -163,7 +163,7 @@ class MiniprogramTeacherJijingTest(unittest.TestCase):
 
         student_tasks = self.client.get(
             "/api/miniprogram/student/tasks/today",
-            query_string={"date": date.today().isoformat()},
+            query_string={"date": beijing_today().isoformat()},
             headers=self._headers(self.student_id, User.ROLE_STUDENT),
         )
         student_task = student_tasks.get_json()["tasks"][0]
