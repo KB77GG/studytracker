@@ -265,8 +265,8 @@ class WritingReviewTest(unittest.TestCase):
         tasks = review.build_writing_review_tasks(
             {
                 "tasks": [
-                    {"task": 1, "image": "images/task1.png"},
-                    {"task": 2, "image": None},
+                    {"task": 2, "prompt": "B", "image": None},
+                    {"task": 1, "prompt": "A", "image": "images/task1.png"},
                 ]
             }
         )
@@ -275,12 +275,14 @@ class WritingReviewTest(unittest.TestCase):
 
     def test_existing_static_prefix_is_not_duplicated(self):
         tasks = review.build_writing_review_tasks(
-            {"tasks": [{"image": "/static/writing_tests/images/task1.png"}]}
+            {"tasks": [{"task": 1, "prompt": "A", "image": "/static/writing_tests/images/task1.png"}]}
         )
         self.assertEqual(tasks[0]["image_src"], "/static/writing_tests/images/task1.png")
 
     def test_parent_path_is_not_exposed(self):
-        tasks = review.build_writing_review_tasks({"tasks": [{"image": "../secret.png"}]})
+        tasks = review.build_writing_review_tasks(
+            {"tasks": [{"task": 1, "prompt": "A", "image": "../secret.png"}]}
+        )
         self.assertEqual(tasks[0]["image_src"], "")
 
 

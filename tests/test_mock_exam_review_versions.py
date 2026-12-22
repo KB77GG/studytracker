@@ -13,6 +13,7 @@ from scripts.create_mock_exam_paper_tables import create_tables, report
 from services import mock_exam_library as library
 from services import mock_exam_media as media
 from services import mock_exam_paper_copy as papers
+from tests.exam_integrity_e2e_support import exam_payload
 from tests.test_mock_exam_paper_copy import STEM, WebPaperTest
 
 PROMPT = "Write about learning in a quiet room."
@@ -69,6 +70,17 @@ class ReviewTest(WebPaperTest):
     def scores(self):
         return self.score("listening"), self.score("reading")
 
+    def essays(self, page):
+        """What a page says in the order in which it says it, each thing once."""
+        words = ("PROMPT 1", "PROMPT 2", "First essay.", "Second essay.")
+        gaps = ("没有找到 Task 1 的题目", "没有找到 Task 2 的题目")
+        return sorted((w for w in (*words, *gaps) if w in page), key=page.index)
+
+    def write_tasks(self, *numbers):
+        paper = exam_payload("writing")
+        tasks = [dict(paper["tasks"][n - 1], prompt=f"PROMPT {n}") for n in numbers]
+        self.s.paper("writing").write_text(json.dumps(paper | {"tasks": tasks}))
+
 
 class RecordedReviewTest(ReviewTest):
     def test_every_view_shows_the_papers_of_the_sitting(self):
@@ -90,6 +102,26 @@ class RecordedReviewTest(ReviewTest):
             with self.subTest(name, deleted=True):
                 self.assertTrue(STEM in page or PROMPT in page)
         self.assertEqual(self.scores(), ((1, 1), (1, 1)))
+
+    def test_essays_go_with_the_number_of_their_task(self):
+        """Task 2 stands first in the paper. Each essay still belongs to the task it was written for."""
+        self.write_tasks(2, 1)
+        self.finish()
+        self.write_tasks(1, 2)
+        order = ["PROMPT 1", "First essay.", "PROMPT 2", "Second essay."]
+        reply = self.publish()["review"]["original"]
+        self.assertEqual((reply["task1"], reply["task1_prompt"]), ("First essay.", "PROMPT 1"))
+        self.assertEqual((reply["task2"], reply["task2_prompt"]), ("Second essay.", "PROMPT 2"))
+        views = self.views()
+        for name in ("result", "review", "admin", "editor"):
+            self.assertEqual(self.essays(views[name]), order, name)
+
+    def test_the_exam_page_asks_task_1_first(self):
+        self.write_tasks(2, 1)
+        self.begin("writing")
+        page = self.page("writing")
+        self.assertEqual(self.essays(page), ["PROMPT 1", "PROMPT 2"])
+        self.assertLess(page.index('id="essayTask1"'), page.index("PROMPT 2"))
 
     def test_publishing_needs_no_extra_step(self):
         self.finish()
@@ -169,7 +201,8 @@ class OlderReviewTest(ReviewTest):
         """The library changes between the check and the save, or while the page is built."""
 
         def task(prompt):
-            return {"id": "synthetic-writing", "title": "", "tasks": [{"prompt": prompt}] * 2}
+            tasks = [{"task": number, "prompt": prompt} for number in (1, 2)]
+            return {"id": "synthetic-writing", "title": "", "tasks": tasks}
 
         def changing():
             """The paper changes after the check, which used to read it twice."""
@@ -209,6 +242,32 @@ class OlderReviewTest(ReviewTest):
         with self.s.app.app_context():
             self.assertEqual(papers.versions(self.row()), {})
             self.assertTrue(papers.confirmed(self.row(), "writing"))
+
+    def test_only_the_missing_task_is_marked(self):
+        """Tasks are found by their number: one which is alone is not taken for the first one."""
+        first, second = ["PROMPT 1", "First essay."], ["PROMPT 2", "Second essay."]
+        no_first = ["没有找到 Task 1 的题目", "First essay."]
+        no_second = ["没有找到 Task 2 的题目", "Second essay."]
+        for numbers, expected in {
+            (1, 2): first + second,
+            (2, 1): first + second,
+            (2,): no_first + second,
+            (1,): first + no_second,
+            (2, 1, 1): no_first + second,  # which of the two was asked?
+            (2, 2): ["First essay.", "Second essay."],
+            (): ["First essay.", "Second essay."],
+        }.items():
+            with self.subTest(numbers):
+                self.write_tasks(*numbers)
+                views = self.views()
+                for name in ("result", "review", "admin", "editor"):
+                    self.assertEqual(self.essays(views[name]), expected, name)
+                    whole = sorted(numbers) == [1, 2]
+                    self.assertEqual(
+                        "取自现行题库，可能和" in views[name], bool(expected[2:]), name
+                    )
+                version = self.publish(409)["prompt_version"]
+                self.assertEqual(version == "missing", not whole)
 
     def incomplete(self, tasks):
         path = self.s.paper("writing")

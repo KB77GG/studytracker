@@ -8938,7 +8938,9 @@ def mock_exam_result(exam_id, token):
         reading_wrong=_wrong(sess.reading_wrong_numbers_json),
         overall_band=overall_band,
         has_writing=bool(exam.writing_test_id),
-        writing_test=practice_materials.mock_assets(writing.content, sess) if writing.content else None,
+        writing_tasks=practice_materials.mock_assets(
+            _mock_review.build_writing_review_tasks(writing.content), sess
+        ),
         writing_note=writing.note,
     )
 

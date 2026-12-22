@@ -82,7 +82,6 @@
     </section>
 
     {% if has_writing %}
-    {% set wt = (writing_test.tasks or []) if writing_test else [] %}
     <section class="exam-card">
       <header class="exam-card__head">
         <h2>Writing</h2>
@@ -98,11 +97,12 @@
 
           <div class="exam-essay">
             <h3 style="margin:8px 0;">Task 1（{{ session.writing_task1_words or 0 }} 词）</h3>
-            {% if wt and wt[0].prompt %}<p class="exam-essay__prompt">{{ wt[0].prompt }}</p>{% endif %}
-            {% if wt and wt[0].image %}
+            {% if writing_tasks[0] %}<p class="exam-essay__prompt">{{ writing_tasks[0].prompt }}</p>
+            {% elif writing_tasks[1] %}<p class="exam-essay__prompt" role="note">没有找到 Task 1 的题目。</p>{% endif %}
+            {% if writing_tasks[0].image_src %}
               <figure class="exam-essay__figure">
-                <a href="{{ url_for('static', filename='writing_tests/' + wt[0].image) }}" target="_blank" rel="noopener">
-                  <img src="{{ url_for('static', filename='writing_tests/' + wt[0].image) }}" alt="Writing Task 1 题目图表" loading="lazy">
+                <a href="{{ writing_tasks[0].image_src }}" target="_blank" rel="noopener">
+                  <img src="{{ writing_tasks[0].image_src }}" alt="Writing Task 1 题目图表" loading="lazy">
                 </a>
                 <figcaption>题目图表 · 点击查看原图</figcaption>
               </figure>
@@ -112,7 +112,8 @@
 
           <div class="exam-essay">
             <h3 style="margin:8px 0;">Task 2（{{ session.writing_task2_words or 0 }} 词）</h3>
-            {% if wt|length > 1 and wt[1].prompt %}<p class="exam-essay__prompt">{{ wt[1].prompt }}</p>{% endif %}
+            {% if writing_tasks[1] %}<p class="exam-essay__prompt">{{ writing_tasks[1].prompt }}</p>
+            {% elif writing_tasks[0] %}<p class="exam-essay__prompt" role="note">没有找到 Task 2 的题目。</p>{% endif %}
             <pre class="exam-essay__text">{{ session.writing_essay_task2 or '（未作答）' }}</pre>
           </div>
         {% else %}

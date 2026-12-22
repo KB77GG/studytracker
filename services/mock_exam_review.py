@@ -240,15 +240,26 @@ def parse_json_dict(blob) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def build_writing_review_tasks(payload: dict | None) -> list[dict]:
-    """给写作复盘补齐可直接渲染的本地题图地址。"""
-    if not isinstance(payload, dict):
-        return []
+def essay_tasks(payload: dict | None) -> list[dict]:
+    """[Task 1, Task 2]，按题目自己的编号取，与卷内顺序无关。
 
+    作文按任务编号保存，所以找不到的那一题留空 {}，不拿另一题顶上。同一编号出现两次时，
+    无法知道当时考的是哪一题，也留空。
+    """
+    tasks = payload.get("tasks") if isinstance(payload, dict) else None
+    tasks = [task for task in tasks if isinstance(task, dict)] if isinstance(tasks, list) else []
+    found = []
+    for number in ("1", "2"):
+        same = [task for task in tasks if str(task.get("task")) == number]
+        whole = len(same) == 1 and str(same[0].get("prompt") or "").strip()
+        found.append(same[0] if whole else {})
+    return found
+
+
+def build_writing_review_tasks(payload: dict | None) -> list[dict]:
+    """[Task 1, Task 2]，给写作复盘补齐可直接渲染的本地题图地址。"""
     tasks = []
-    for raw_task in payload.get("tasks") or []:
-        if not isinstance(raw_task, dict):
-            continue
+    for raw_task in essay_tasks(payload):
         task = dict(raw_task)
         image_path = str(task.get("image") or "").strip().replace("\\", "/")
         parts = [part for part in image_path.split("/") if part]
@@ -260,7 +271,7 @@ def build_writing_review_tasks(payload: dict | None) -> list[dict]:
                 if not image_path.startswith("writing_tests/"):
                     image_path = f"writing_tests/{image_path}"
                 task["image_src"] = f"/static/{image_path}"
-        else:
+        elif task:
             task["image_src"] = ""
         tasks.append(task)
     return tasks

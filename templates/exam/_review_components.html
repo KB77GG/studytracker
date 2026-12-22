@@ -149,10 +149,12 @@
   {% for index in [0, 1] %}
   <div class="review-essay">
     <h3>Task {{ index + 1 }}（{{ summary.writing.task1_words if index == 0 else summary.writing.task2_words }} 词）</h3>
-    {% if writing_tasks|length > index and writing_tasks[index].prompt %}
+    {% if writing_tasks[index] %}
       <p class="review-essay__prompt">{{ writing_tasks[index].prompt }}</p>
+    {% elif writing_tasks[1 - index] %}
+      <p class="review-essay__prompt" role="note">没有找到 Task {{ index + 1 }} 的题目。</p>
     {% endif %}
-    {% if writing_tasks|length > index and writing_tasks[index].image_src %}
+    {% if writing_tasks[index].image_src %}
       <figure class="review-essay__figure">
         <a href="{{ writing_tasks[index].image_src }}" target="_blank" rel="noopener" title="点击查看原图">
           <img src="{{ writing_tasks[index].image_src }}" alt="Writing Task {{ index + 1 }} 题目图表" loading="lazy">

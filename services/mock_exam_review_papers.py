@@ -21,7 +21,7 @@ NOTES = {
     "changed": "本场没有开考时的试卷记录，现行题库也和已保存的结果不符。这里只显示已保存的作答和结果。",
     "missing": "开考时的试卷暂时无法读取。这里只显示已保存的作答和结果。",
     "prompt": "本场没有开考时的写作题目记录。下面的题目取自现行题库，可能和考试时不同。",
-    "partial": "本场没有开考时的写作题目记录，现行题库里的题目也不完整，可能和考试时不同。",
+    "partial": "本场没有开考时的写作题目记录，现行题库里也缺一题，已在下面标出。另一题取自现行题库，可能和考试时不同。",
     "no_prompt": "找不到本场的写作题目。这里只显示已提交的作文。",
     "vouched": "找不到本场的写作题目，老师已核实题目后批改。这里只显示已提交的作文。",
     "waiting": "已交卷。开考时的试卷暂时无法证实，等老师核对后判分。",
@@ -58,14 +58,10 @@ def _explains(row, section, paper):
 
 def _library_prompts(paper):
     """An essay is marked against its prompt. A paper which lacks one must not pass for whole."""
-    tasks = (paper or {}).get("tasks")
-    shown = [
-        isinstance(task, dict) and bool(str(task.get("prompt") or "").strip())
-        for task in (tasks[:2] if isinstance(tasks, list) else [])
-    ]
-    if not any(shown):
+    found = review.essay_tasks(paper)
+    if not any(found):
         return ReviewPaper(None, "no_prompt")
-    return ReviewPaper(paper, "prompt" if shown == [True, True] else "partial")
+    return ReviewPaper(paper, "prompt" if all(found) else "partial")
 
 
 def load(row, section, library):
@@ -136,7 +132,7 @@ class Prompts(NamedTuple):
 
     @property
     def tasks(self):
-        return (self.content or {}).get("tasks") or []
+        return review.essay_tasks(self.content)
 
     def hint(self, confirmed):
         """What is left to do before publishing."""
