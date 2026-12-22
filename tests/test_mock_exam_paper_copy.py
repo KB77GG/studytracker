@@ -1,24 +1,37 @@
-"""Editing the library during a web mock exam: real routes and loaders, synthetic papers."""
+"""Editing the library around a web mock exam: real routes and loaders, synthetic papers."""
 
 import json
+import threading
 import unittest
 from unittest.mock import patch
 
-from models import MockExam, MockExamSession, StudentProfile, db
+from sqlalchemy.exc import OperationalError
+
+from models import (
+    MockExam,
+    MockExamBinding,
+    MockExamPaperCopy,
+    MockExamSession,
+    StudentProfile,
+    db,
+)
+from services import cambridge_answer_corrections as corrections
 from services import mock_exam_paper_copy as papers
-from tests.exam_integrity_e2e_support import IntegritySandbox
+from services.ielts_practice_scoring import grade_listening_test_answers
+from tests.exam_integrity_e2e_support import IntegritySandbox, exam_payload
 
 STEM = "A quiet room helps students."
+HOW = ("manual", "late submit", "late page", "late draft")
 
 
-class WebPaperCopyTest(unittest.TestCase):
+class WebPaperTest(unittest.TestCase):
     def setUp(self):
         self.s = IntegritySandbox(library=True)
         self.addCleanup(self.s.close)
         self.s.login()
 
-    def page(self, section, status=200):
-        response = self.s.client.get(f"{self.s.process_url}/{section}")
+    def page(self, section, status=200, client=None):
+        response = (client or self.s.client).get(f"{self.s.process_url}/{section}")
         self.assertEqual(response.status_code, status)
         return response.get_data(as_text=True)
 
@@ -30,9 +43,14 @@ class WebPaperCopyTest(unittest.TestCase):
     def submit(self, section, status=200):
         return self.post("submit-" + section, status, answers={"1": "TRUE"})
 
+    def start(self, url=None, status=200, client=None):
+        response = self.s.start_listening(client, url)
+        self.assertEqual(response.status_code, status, response.data)
+        return response.get_json()
+
     def begin(self, section):
         self.assertIn(STEM, self.page("listening"))
-        self.post("start-listening")
+        self.start()
         if section == "reading":
             self.submit("listening")
             self.assertIn(STEM, self.page("reading"))
@@ -41,20 +59,38 @@ class WebPaperCopyTest(unittest.TestCase):
         url = f"{self.s.api_url}/draft/{section}"
         return self.s.client.put(url, json={"answers": answers}).status_code
 
-    def edit(self, section):
+    def edit(self, section, title="EDITED"):
         """Another question and another answer."""
         path = self.s.paper(section)
         paper = json.loads(path.read_text())
         if section == "writing":
-            paper["tasks"][0]["prompt"] = "EDITED"
+            paper["tasks"][0]["prompt"] = title
         else:
             unit = paper["sections" if section == "listening" else "passages"][0]
-            unit["groups"][0]["questions"][0].update(title="EDITED", answer="FALSE")
+            unit["groups"][0]["questions"][0].update(title=title, answer="FALSE")
         path.write_text(json.dumps(paper))
+
+    def restore(self, section):
+        self.s.paper(section).write_text(json.dumps(exam_payload(section)))
 
     def row(self):
         db.session.expire_all()
         return db.session.get(MockExamSession, self.s.session_id)
+
+    def change(self, action):
+        with self.s.app.app_context():
+            action(self.row())
+            db.session.commit()
+
+    def lose_record(self):
+        self.change(lambda row: db.session.delete(db.session.get(MockExamBinding, row.id)))
+
+    def damage_copy(self, section):
+        def damage(row):
+            kept = db.session.get(MockExamPaperCopy, papers.versions(row)[section])
+            kept.content = "{}"
+
+        self.change(damage)
 
     def score(self, section):
         with self.s.app.app_context():
@@ -62,32 +98,20 @@ class WebPaperCopyTest(unittest.TestCase):
             self.assertIsNotNone(getattr(row, section + "_submitted_at"))
             return getattr(row, section + "_correct"), getattr(row, section + "_total")
 
-    def record(self):
+    def clock(self, section="listening"):
         with self.s.app.app_context():
-            return papers._record(self.row())
+            row = self.row()
+            return getattr(row, section + "_started_at"), getattr(row, section + "_deadline_at")
 
-    def test_edited_or_deleted_paper_is_marked_with_the_original_answers(self):
-        for section in ("listening", "reading"):
-            for deleted in (False, True):
-                for how in ("manual", "late submit", "late page", "late draft"):
-                    with self.subTest(section=section, deleted=deleted, how=how):
-                        self.collect(section, deleted, how)
-
-    def collect(self, section, deleted, how):
+    def fresh_sitting(self):
         with self.s.app.app_context():
             MockExamSession.query.delete()
             db.session.commit()
-        for kind in ("listening", "reading"):
-            self.s.paper(kind).write_text(json.dumps(self.original(kind)))
+        for section in papers.SECTIONS:
+            self.restore(section)
         self.s.login()
-        self.begin(section)
-        self.assertEqual(self.draft(section, {"1": "TRUE"}), 200)
-        self.edit(section)
-        if deleted:
-            self.s.paper(section).unlink()
-        reloaded = self.page(section)
-        self.assertIn(STEM, reloaded)
-        self.assertNotIn("EDITED", reloaded)
+
+    def collect(self, section, how):
         if how != "manual":
             self.s.expire(section)
         if how == "late page":
@@ -96,13 +120,25 @@ class WebPaperCopyTest(unittest.TestCase):
             self.assertEqual(self.draft(section, {"1": "FALSE"}), 409)
         else:
             self.submit(section)
-        self.assertEqual(self.score(section), (1, 1))
 
-    @staticmethod
-    def original(kind):
-        from tests.exam_integrity_e2e_support import exam_payload
 
-        return exam_payload(kind)
+class FixedPaperTest(WebPaperTest):
+    def test_edited_or_deleted_paper_is_marked_with_the_original_answers(self):
+        for section in ("listening", "reading"):
+            for deleted in (False, True):
+                for how in HOW:
+                    with self.subTest(section=section, deleted=deleted, how=how):
+                        self.fresh_sitting()
+                        self.begin(section)
+                        self.assertEqual(self.draft(section, {"1": "TRUE"}), 200)
+                        self.edit(section)
+                        if deleted:
+                            self.s.paper(section).unlink()
+                        reloaded = self.page(section)
+                        self.assertIn(STEM, reloaded)
+                        self.assertNotIn("EDITED", reloaded)
+                        self.collect(section, how)
+                        self.assertEqual(self.score(section), (1, 1))
 
     def test_all_papers_stay_once_listening_begins(self):
         self.begin("listening")
@@ -115,16 +151,6 @@ class WebPaperCopyTest(unittest.TestCase):
         self.assertNotIn("EDITED", self.page("writing"))
         self.s.paper("writing").unlink()
         self.assertIn("quiet room", self.page("writing"))
-
-    def test_edit_before_listening_begins_is_used(self):
-        self.page("listening")
-        self.edit("listening")
-        self.edit("reading")
-        self.assertIn("EDITED", self.page("listening"))
-        self.post("start-listening")
-        self.submit("listening")
-        self.assertEqual(self.score("listening"), (0, 1))
-        self.assertIn("EDITED", self.page("reading"))
 
     def test_next_student_gets_the_edited_paper(self):
         self.begin("listening")
@@ -140,55 +166,293 @@ class WebPaperCopyTest(unittest.TestCase):
         self.submit("listening")
         self.assertEqual(self.score("listening"), (1, 1))
 
-    def test_sitting_which_began_before_copies_existed(self):
+    def test_record_names_no_student_or_token(self):
         self.begin("listening")
-        self.record().unlink()
-        self.assertIn(STEM, self.page("listening"))
+        with self.s.app.app_context():
+            record = db.session.get(MockExamBinding, self.s.session_id)
+            stored = " ".join(str(getattr(record, c.name)) for c in record.__table__.columns)
+            stored += " ".join(kept.content for kept in MockExamPaperCopy.query)
+            self.assertEqual(MockExamPaperCopy.query.count(), 3)
+        self.assertNotIn(self.s.token, stored)
+        self.assertNotIn("Synthetic Student", stored)
+
+    def test_reused_row_id_does_not_inherit_a_record(self):
+        self.begin("listening")
+        self.fresh_sitting()  # SQLite hands out the same id again
+        self.edit("listening")
+        with self.s.app.app_context():
+            self.assertIsNotNone(db.session.get(MockExamBinding, self.s.session_id))
+            self.assertEqual(papers.versions(self.row()), {})
+        self.assertIn("EDITED", self.page("listening"))
+        self.start()
+        self.submit("listening")
+        self.assertEqual(self.score("listening"), (0, 1))
+
+    def test_handing_in_needs_a_started_section(self):
+        self.assertEqual(self.submit("listening", 409)["code"], "section_not_active")
+        self.begin("listening")
+        self.assertEqual(self.submit("reading", 409)["code"], "section_not_active")
+        self.submit("listening")
+        self.assertTrue(self.submit("listening")["already_submitted"])
+
+
+class UnprovenPaperTest(WebPaperTest):
+    """W1: whatever is lost, answers are never marked against a paper which may be another one."""
+
+    def test_answers_without_a_record_wait_for_a_teacher(self):
+        for section in ("listening", "reading"):
+            for how in HOW:
+                with self.subTest(section=section, how=how):
+                    self.fresh_sitting()
+                    self.begin(section)
+                    self.assertEqual(self.draft(section, {"1": "TRUE"}), 200)
+                    self.lose_record()
+                    self.edit(section)
+                    self.collect(section, how)
+                    self.assertEqual(self.score(section), (None, None))
+                    with self.s.app.app_context():
+                        kept = json.loads(getattr(self.row(), section + "_answers_json"))
+                    self.assertEqual(kept, {"1": "TRUE"})
+                    # The exam goes on.
+                    self.page("reading" if section == "listening" else "writing")
+
+    def test_lost_copy(self):
+        for section in ("listening", "reading"):
+            with self.subTest(section=section):
+                self.fresh_sitting()
+                self.begin(section)
+                self.damage_copy(section)
+                self.assertIn(STEM, self.page(section))  # the library still has this revision
+                started = self.clock(section)
+                self.edit(section)
+                self.assertIn("已保存的答案和截止时间不变", self.page(section, 503))
+                self.assertEqual(self.draft(section, {"1": "TRUE"}), 200)
+                self.assertEqual(self.clock(section), started)
+                self.assertTrue(self.submit(section)["pending_check"])
+                self.assertEqual(self.score(section), (None, None))
+
+    def test_lost_copy_is_still_marked_while_the_library_has_the_same_revision(self):
+        self.begin("listening")
+        self.damage_copy("listening")
         self.submit("listening")
         self.assertEqual(self.score("listening"), (1, 1))
-        self.assertIn(STEM, self.page("reading"))  # the next section is bound as it opens
+
+    def test_clock_does_not_start_when_the_papers_cannot_be_recorded(self):
+        busy = OperationalError("INSERT", {}, Exception("database is locked"))
+        for name, failure in (
+            ("write", patch("services.mock_exam_paper_copy.bind", side_effect=busy)),
+            ("binding", None),
+            ("copies", None),
+        ):
+            with self.subTest(name):
+                table = {"binding": MockExamBinding, "copies": MockExamPaperCopy}.get(name)
+                url = self.s.listening_context()["start_url"]
+                if table:
+                    with self.s.app.app_context():
+                        table.__table__.drop(db.engine)
+                with failure or patch("builtins.id", id), self.assertLogs(level="ERROR"):
+                    self.assertEqual(self.start(url, 503)["code"], "paper_not_kept")
+                self.assertEqual(self.clock(), (None, None))
+                with self.s.app.app_context():
+                    self.assertEqual(self.row().current_section, "intro")
+                    if table:
+                        table.__table__.create(db.engine)
+        self.start()
+        self.edit("listening")
+        self.submit("listening")
+        self.assertEqual(self.score("listening"), (1, 1))
+
+    def test_reading_clock_waits_for_its_record_too(self):
+        self.begin("listening")
+        self.submit("listening")
+        self.lose_record()
+        busy = OperationalError("INSERT", {}, Exception("database is locked"))
+        with patch("services.mock_exam_paper_copy.bind", side_effect=busy):
+            with self.assertLogs(level="ERROR"):
+                self.assertIn("还没有开始计时", self.page("reading", 503))
+        self.assertEqual(self.clock("reading"), (None, None))
+        self.assertIn(STEM, self.page("reading"))
         self.edit("reading")
         self.submit("reading")
         self.assertEqual(self.score("reading"), (1, 1))
 
-    def test_lost_copy_is_never_replaced_by_an_edited_paper(self):
+    def test_busy_database_is_not_taken_for_a_sitting_without_a_record(self):
         self.begin("listening")
-        with self.s.app.app_context():
-            copy = papers._copy(papers.versions(self.row())["listening"])
-        for damage in (copy.unlink, lambda: copy.write_text("{}")):
-            damage()
-            self.assertIn(STEM, self.page("listening"))  # still the same revision
-        self.edit("listening")
-        self.page("listening", 404)
-        self.submit("listening", 404)
-        with self.s.app.app_context():
-            self.assertIsNone(self.row().listening_submitted_at)
-
-    def test_damaged_copy_is_replaced_by_the_next_opening(self):
-        self.page("listening")
-        with self.s.app.app_context():
-            copy = papers._copy(papers.versions(self.row())["listening"])
-        copy.write_text("{}")
-        self.page("listening")
-        self.post("start-listening")
-        self.edit("listening")
+        busy = OperationalError("SELECT", {}, Exception("database is locked"))
+        with patch("services.mock_exam_paper_copy.binding", side_effect=busy):
+            with self.assertLogs(level="ERROR"):
+                self.assertEqual(self.submit("listening", 503)["code"], "not_saved")
         self.submit("listening")
         self.assertEqual(self.score("listening"), (1, 1))
 
-    def test_live_exam_goes_on_when_nothing_can_be_stored(self):
-        with patch.object(papers, "_write", side_effect=OSError), self.assertLogs(level="ERROR"):
-            self.begin("reading")
-            self.assertEqual(self.draft("reading", {"1": "TRUE"}), 200)
-            self.submit("reading")
-        self.assertEqual(self.score("reading"), (1, 1))
-        self.assertFalse(self.record().exists())
+    def test_teacher_checks_the_paper_and_marks_the_kept_answers(self):
+        self.begin("reading")
+        self.lose_record()
+        self.submit("reading")
+        teacher = self.s.teacher_client()
+        detail = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
+        url = detail + "/papers/reading/confirm"
+        shown = teacher.get(detail).get_data(as_text=True)
+        self.assertIn("阅读已交卷，还没有判分", shown)
+        version = shown.split('data-version="')[1].split('"')[0]
+        self.assertEqual(self.s.client.post(url, json={"version": version}).status_code, 302)
+        self.edit("reading")  # not what the teacher looked at
+        self.assertEqual(teacher.post(url, json={"version": version}).status_code, 409)
+        self.assertEqual(self.score("reading"), (None, None))
+        self.restore("reading")
+        result = teacher.post(url, json={"version": version})
+        self.assertEqual(result.get_json(), {"ok": True, "correct": 1, "total": 1})
+        self.assertEqual(teacher.post(url, json={"version": version}).status_code, 409)
+        self.edit("reading")
+        shown = teacher.get(detail).get_data(as_text=True)
+        self.assertIn(STEM, shown)
+        self.assertNotIn("EDITED", shown)
+        self.assertNotIn("还没有判分", shown)
 
-    def test_files_name_no_student_or_token(self):
-        self.begin("listening")
-        folder = self.s.root / "state/started"
-        names = " ".join(str(path.relative_to(folder)) for path in folder.rglob("*"))
-        self.assertNotIn(self.s.token, names + self.record().read_text())
-        self.assertEqual(set(json.loads(self.record().read_text())), set(papers.SECTIONS))
+    def test_teacher_is_not_offered_a_known_other_revision(self):
+        self.begin("reading")
+        self.damage_copy("reading")
+        self.edit("reading")
+        self.submit("reading")
+        teacher = self.s.teacher_client()
+        detail = f"/admin/mock-exams/{self.s.exam_id}/sessions/{self.s.session_id}"
+        shown = teacher.get(detail).get_data(as_text=True)
+        self.assertIn("请先在题库恢复原来的试卷", shown)
+        self.assertNotIn("js-confirm-paper", shown)
+        with self.s.app.app_context():
+            wrong = papers.digest(json.loads(self.s.paper("reading").read_text()))
+        url = detail + "/papers/reading/confirm"
+        self.assertEqual(teacher.post(url, json={"version": wrong}).status_code, 409)
+        self.restore("reading")
+        self.assertIn("js-confirm-paper", teacher.get(detail).get_data(as_text=True))
+
+
+class StartVersionTest(WebPaperTest):
+    """W2 and W5: the clock starts for exactly the papers which the page displays."""
+
+    def test_page_of_an_older_paper_cannot_start(self):
+        for section in papers.SECTIONS:
+            with self.subTest(section):
+                self.fresh_sitting()
+                url = self.s.listening_context()["start_url"]
+                self.edit(section)
+                refusal = self.start(url, 409)
+                self.assertEqual(refusal["code"], "paper_changed")
+                self.assertIn("还没有开始计时", refusal["error"])
+                self.assertEqual(self.clock(), (None, None))
+                self.start()
+                self.submit("listening")
+                self.assertEqual(self.score("listening"), (int(section != "listening"), 1))
+
+    def test_start_without_a_version_is_refused(self):
+        self.page("listening")
+        self.assertEqual(self.post("start-listening", 409)["code"], "paper_changed")
+        self.assertEqual(self.clock(), (None, None))
+
+    def test_edit_before_listening_begins_is_used(self):
+        self.page("listening")
+        self.edit("listening")
+        self.edit("reading")
+        self.assertIn("EDITED", self.page("listening"))
+        self.start()
+        self.submit("listening")
+        self.assertEqual(self.score("listening"), (0, 1))
+        self.assertIn("EDITED", self.page("reading"))
+
+    def test_second_page_of_another_version_does_not_change_a_started_sitting(self):
+        older = self.s.listening_context()["start_url"]
+        self.edit("listening")
+        newer = self.s.listening_context()["start_url"]
+        self.start(newer)
+        clock = self.clock()
+        self.assertEqual(self.start(older, 409)["code"], "page_outdated")
+        self.start(newer)
+        self.assertEqual(self.clock(), clock)
+        self.submit("listening")
+        self.assertEqual(self.score("listening"), (0, 1))
+
+    def test_preview_that_finishes_late_changes_nothing(self):
+        """Its request began before another page started the sitting with newer papers."""
+        load, late = self.s.module._load_listening_test_payload, self.s.app.test_client()
+        done = []
+
+        def slow(test_id):
+            paper = load(test_id)
+            if not done:
+                done.append(True)
+                self.edit("listening")
+                self.start()
+            return paper
+
+        with patch.object(self.s.module, "_load_listening_test_payload", side_effect=slow):
+            self.assertIn(STEM, self.page("listening", client=late))
+        self.submit("listening")
+        self.assertEqual(self.score("listening"), (0, 1))
+
+    def test_simultaneous_starts_fix_the_papers_once(self):
+        url, results = self.s.listening_context()["start_url"], []
+        gate = threading.Barrier(4)
+
+        def run():
+            client = self.s.app.test_client()
+            gate.wait()
+            results.append(client.post(url, json={}))
+
+        threads = [threading.Thread(target=run) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual({r.status_code for r in results}, {200})
+        self.assertEqual(len({r.get_json()["deadline_at"] for r in results}), 1)
+        with self.s.app.app_context():
+            self.assertEqual(MockExamBinding.query.count(), 1)
+
+    def test_paper_withdrawn_after_the_preview(self):
+        for section in papers.SECTIONS:
+            with self.subTest(section):
+                self.fresh_sitting()
+                url = self.s.listening_context()["start_url"]
+                self.s.paper(section).unlink()
+                self.assertNotIn(STEM, self.page("listening", 404))
+                self.assertEqual(self.start(url, 404)["code"], "paper_unavailable")
+                self.assertEqual(self.clock(), (None, None))
+
+
+class AnswerCorrectionTest(WebPaperTest):
+    """W3: the corrections of the day are part of the paper, once and for all."""
+
+    @staticmethod
+    def corrected(answer):
+        rules = {"synthetic-listening": {"questions": {"1": {"answer": answer}}}} if answer else {}
+        return patch.object(corrections, "_load_answer_corrections", return_value=rules)
+
+    def test_later_corrections_do_not_change_a_started_sitting(self):
+        for before, after, expected in ((None, "FALSE", 1), ("FALSE", None, 0)):
+            for how in HOW:
+                with self.subTest(before=before, how=how):
+                    self.fresh_sitting()
+                    with self.corrected(before):
+                        self.begin("listening")
+                        self.draft("listening", {"1": "TRUE"})
+                    with self.corrected(after):
+                        self.collect("listening", how)
+                        self.assertEqual(self.score("listening"), (expected, 1))
+
+    def test_correction_between_page_and_start(self):
+        with self.corrected(None):
+            url = self.s.listening_context()["start_url"]
+        with self.corrected("FALSE"):
+            self.assertEqual(self.start(url, 409)["code"], "paper_changed")
+
+    def test_ordinary_practice_uses_the_current_corrections(self):
+        paper = exam_payload("listening")
+        for answer, expected in ((None, 1), ("FALSE", 0)):
+            with self.corrected(answer):
+                self.assertEqual(
+                    grade_listening_test_answers(paper, {"1": "TRUE"})["correct"], expected
+                )
+        self.assertEqual(paper, exam_payload("listening"))
 
 
 if __name__ == "__main__":

@@ -44,10 +44,18 @@
       <p>以下听力 / 阅读逐题结果来自交卷快照，不在批改器中重新判分。</p>
     </div>
     <div class="review-objective-grid">
-      <div><strong>Listening</strong><span>{{ mock_session.listening_correct or 0 }}/{{ mock_session.listening_total or 0 }} · Band {{ mock_session.listening_ielts_score if mock_session.listening_ielts_score is not none else '—' }}</span></div>
-      <div><strong>Reading</strong><span>{{ mock_session.reading_correct or 0 }}/{{ mock_session.reading_total or 0 }} · Band {{ mock_session.reading_ielts_score if mock_session.reading_ielts_score is not none else '—' }}</span></div>
+      <div><strong>Listening</strong><span>{% if mock_session.listening_submitted_at and mock_session.listening_total is none %}待核对判分{% else %}{{ mock_session.listening_correct or 0 }}/{{ mock_session.listening_total or 0 }} · Band {{ mock_session.listening_ielts_score if mock_session.listening_ielts_score is not none else '—' }}{% endif %}</span></div>
+      <div><strong>Reading</strong><span>{% if mock_session.reading_submitted_at and mock_session.reading_total is none %}待核对判分{% else %}{{ mock_session.reading_correct or 0 }}/{{ mock_session.reading_total or 0 }} · Band {{ mock_session.reading_ielts_score if mock_session.reading_ielts_score is not none else '—' }}{% endif %}</span></div>
     </div>
   </section>
+
+  {% if prompt_version and not review_payload.read_only %}
+  <section class="card review-prompt-check" role="note">
+    <strong>请先核对写作题目</strong>
+    <p>{{ '题库中找不到本场的写作题目，也没有开考时的记录。请向学生核实题目后再批改。' if prompt_version == 'missing' else '本场没有开考时的题目记录。下面的题目取自现行题库，可能和学生考试时不同。请对照学生作文核实后再批改。' }}核对完成前不能发布。</p>
+    <label><input type="checkbox" id="promptConfirmed" value="{{ prompt_version }}"> 我已核对，学生作文对应的就是{{ '核实后的' if prompt_version == 'missing' else '下面的' }}题目</label>
+  </section>
+  {% endif %}
 
   <section class="review-essay-grid">
     {% for index in [0, 1] %}
@@ -215,6 +223,7 @@
   const statusBar = document.getElementById('reviewStatus');
   const statusLabel = document.getElementById('reviewStatusLabel');
   const publishBtn = document.getElementById('publishBtn');
+  const promptConfirmed = document.getElementById('promptConfirmed');
   let version = {{ review_payload.version|tojson }};
   let readOnly = {{ review_payload.read_only|tojson }};
   let saveTimer = null;
@@ -345,7 +354,7 @@
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ version: requestVersion, fields: requestFields })
+        body: JSON.stringify({ version: requestVersion, fields: requestFields, prompt_confirmed: promptConfirmed?.checked ? promptConfirmed.value : null })
       });
       const data = await response.json();
       if (!response.ok || !data.ok) {
@@ -356,6 +365,12 @@
           publishBtn.disabled = false;
           setEditorLocked(false);
           setState('版本冲突：请刷新页面后确认最新内容。', true);
+        } else if (data.error === 'prompt_unverified') {
+          publishQueued = false;
+          publishStarted = false;
+          publishBtn.disabled = false;
+          setEditorLocked(false);
+          setState('写作题目还没有核对，或题目有更新。请刷新页面后重新核对。', true);
         } else if (data.errors) {
           publishQueued = false;
           queuedSave = false;
@@ -442,6 +457,11 @@
   });
 
   publishBtn.addEventListener('click', function () {
+    if (promptConfirmed && !promptConfirmed.checked) {
+      setState('请先核对写作题目，再发布。', true);
+      promptConfirmed.focus();
+      return;
+    }
     clearTimeout(saveTimer);
     enqueueSave('publish');
   });

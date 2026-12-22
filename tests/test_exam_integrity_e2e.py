@@ -45,6 +45,25 @@ W4_2_STAFF_RECORD = {
     "reading/test_practice.html": _staff_record("reading", '"'),
 }
 
+# D1.12 paper record: wording only, no request, timer or monitoring line. A section handed in
+# without a proven paper has no score yet, and a failed audio check after the start must not
+# say that the exam has not begun.
+D1_12_PAPER_RECORD = {
+    "exam/process.html": [
+        (
+            "return section.submitted_at ? '已交卷，成绩待老师核对' : '';",
+            "return '';",
+        )
+    ],
+    "listening/test_practice.html": [
+        (
+            "。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上联系老师。'"
+            " : '正式模拟尚未开始。'}`;",
+            "。正式模拟尚未开始。`;",
+        )
+    ],
+}
+
 
 class ExamIntegrityRealFlowTest(unittest.TestCase):
     def make_sandbox(self, tables=True):
@@ -62,7 +81,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
     def objective(self, s, section, locked=False, expired=False):
         self.assert_page(s, s.process_url + "/" + section, guard=locked)
         if section == "listening":
-            response = s.client.post(s.api_url + "/start-listening", json={})
+            response = s.start_listening()
             self.assertTrue(response.get_json()["ok"])
         if locked:
             with s.app.app_context():
@@ -228,6 +247,11 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             # The source check in test_exam_sprint_intensive_pipeline cannot follow includes.
             for name in ("listening_intensive", "intensiveData", "exam_sprint_intensive"):
                 self.assertNotIn(name, served)
+            for reviewed, approved in D1_12_PAPER_RECORD.get(template_name, []):
+                self.assertEqual(source.count(reviewed), 1)
+                self.assertEqual(served.count(reviewed), 1)
+                source = source.replace(reviewed, approved)
+                served = served.replace(reviewed, approved)
             if suffix in {"/listening", "/reading"}:
                 # W4.2-3: staff read a student's record by the task number alone. These
                 # lines follow the exam's early return, so an exam never runs them. Map

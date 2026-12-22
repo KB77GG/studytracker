@@ -45,7 +45,9 @@
         <span class="exam-card__status is-ok">Submitted</span>
       </header>
       <div class="exam-card__body">
-        {% if session.listening_total %}
+        {% if session.listening_submitted_at and session.listening_total is none %}
+          <p>已交卷，答案已保存。开考时的试卷需要老师核对，核对后会显示成绩。</p>
+        {% elif session.listening_total %}
           <p>原始分：<strong>{{ session.listening_correct }}/{{ session.listening_total }}</strong>，正确率 {{ '%.1f'|format(session.listening_accuracy or 0) }}%</p>
           <p>IELTS Listening：<strong>{{ session.listening_ielts_score if session.listening_ielts_score is not none else '—' }}</strong></p>
           <p>用时：{{ session.listening_duration_seconds // 60 }} 分 {{ session.listening_duration_seconds % 60 }} 秒{% if session.listening_auto_submitted %}（到时自动提交）{% endif %}</p>
@@ -64,7 +66,9 @@
         <span class="exam-card__status is-ok">Submitted</span>
       </header>
       <div class="exam-card__body">
-        {% if session.reading_total %}
+        {% if session.reading_submitted_at and session.reading_total is none %}
+          <p>已交卷，答案已保存。开考时的试卷需要老师核对，核对后会显示成绩。</p>
+        {% elif session.reading_total %}
           <p>原始分：<strong>{{ session.reading_correct }}/{{ session.reading_total }}</strong>，正确率 {{ '%.1f'|format(session.reading_accuracy or 0) }}%</p>
           <p>IELTS Reading：<strong>{{ session.reading_ielts_score if session.reading_ielts_score is not none else '—' }}</strong></p>
           <p>用时：{{ session.reading_duration_seconds // 60 }} 分 {{ session.reading_duration_seconds % 60 }} 秒{% if session.reading_auto_submitted %}（到时自动提交）{% endif %}</p>
@@ -90,6 +94,7 @@
         {% if session.writing_submitted_at %}
           <p>用时：{{ (session.writing_duration_seconds or 0) // 60 }} 分 {{ (session.writing_duration_seconds or 0) % 60 }} 秒{% if session.writing_auto_submitted %}（到时自动提交）{% endif %}</p>
           <p style="color:var(--exam-muted); font-weight:600;">写作不自动判分，等待老师人工评分。</p>
+          {% if writing_note %}<p role="note" style="color:var(--exam-muted);">{{ writing_note }}</p>{% endif %}
 
           <div class="exam-essay">
             <h3 style="margin:8px 0;">Task 1（{{ session.writing_task1_words or 0 }} 词）</h3>

@@ -1,0 +1,227 @@
+"""Opening, starting and handing in the sections of a web mock exam.
+
+Routes check who is asking and turn the outcome into a response. Every change of a sitting is
+decided here on its row as it stands under the writer slot, see ``mock_exam_sitting``.
+"""
+
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+
+from flask import current_app
+from sqlalchemy.exc import SQLAlchemyError
+
+from models import MockExamSession, db
+from services import mock_exam_media as media
+from services import mock_exam_paper_copy as papers
+from services import mock_exam_review_workflow as workflow
+from services import mock_exam_runtime as runtime
+from services import mock_exam_sitting as sitting
+from services import mock_exam_writing as writing
+
+# The exam pages show ``error`` as it comes, so it says what to do next.
+REFUSALS = {
+    "paper_unavailable": (404, "本场试卷目前不完整，还没有开始计时。请联系老师。"),
+    "paper_changed": (409, "试卷刚刚更新，还没有开始计时。请刷新页面，看到新试卷后再开始。"),
+    "page_outdated": (409, "本场已经在别处开始，这个页面的试卷已过期。请刷新页面继续作答。"),
+    "paper_not_kept": (503, "本场试卷暂时无法保存，还没有开始计时。请稍后重试。"),
+    "paper_unreadable": (
+        503,
+        "本场试卷暂时无法读取。已保存的答案和截止时间不变，请联系老师。",
+    ),
+    "not_saved": (503, "暂时无法保存，答案还在这个页面上。请稍后重试。"),
+    "section_already_submitted": (409, "这一科已经交卷。"),
+    "section_not_available": (409, "现在还不能开始这一科。"),
+    "section_not_active": (409, "这一科没有在进行。请返回模考首页查看进度。"),
+}
+
+
+class Refused(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code if code in REFUSALS else "paper_unavailable"
+        self.status, self.message = REFUSALS[self.code]
+
+    def json(self):
+        return {"ok": False, "error": self.message, "code": self.code}
+
+
+@contextmanager
+def _writing(failure):
+    """All or nothing. What the clock and the papers have in common is one transaction."""
+    try:
+        yield
+    except (papers.Unavailable, Refused) as refusal:
+        db.session.rollback()
+        raise Refused(refusal.code) from refusal
+    except ValueError:
+        db.session.rollback()
+        raise
+    except (SQLAlchemyError, OSError) as error:
+        db.session.rollback()
+        current_app.logger.exception("Mock exam sitting was not changed")
+        raise Refused(failure) from error
+
+
+def open_section(row, section, library, now=None):
+    """(paper, version of the set) to show, or (None, None) once the section has been collected.
+
+    Listening starts later, by its own request, so its page only displays a candidate. The other
+    sections start their clock by opening.
+    """
+    now = now or datetime.utcnow()
+    if not getattr(row, f"{section}_started_at"):
+        if section == "listening" and not papers.begun(row):
+            return _candidate(row, library)
+        row = _begin(row, section, library, now)
+    elif section in runtime.OBJECTIVE_SECTIONS and collect_expired(row, section, library, now):
+        return None, None
+    paper = papers.load(row, section, library).content
+    if not paper:
+        raise Refused("paper_unreadable")
+    return paper, None
+
+
+def _candidate(row, library):
+    try:
+        found = papers.current(row.exam, library)
+    except papers.Unavailable as refusal:
+        raise Refused(refusal.code) from refusal
+    media.fingerprint(found.values())  # cached, so that starting stays quick
+    return found["listening"], papers.set_version(found)
+
+
+def _begin(row, section, library, now):
+    with _writing("paper_not_kept"):
+        row = sitting.locked(row)
+        if not getattr(row, f"{section}_started_at"):
+            if section not in papers.versions(row):
+                papers.bind(row, papers.current(row.exam, library, [section]), now)
+            if section == "writing":
+                row.writing_started_at = now
+                row.writing_deadline_at = now + timedelta(minutes=row.exam.writing_minutes)
+                row.current_section = section
+            else:
+                runtime.start_section(row, section, getattr(row.exam, f"{section}_minutes"), now)
+        db.session.commit()
+    return row
+
+
+def start_listening(row, version, audio_seconds, library):
+    """Start the clock for exactly the papers which the page displays."""
+    with _writing("paper_not_kept"):
+        row = sitting.locked(row)
+        if row.listening_submitted_at:
+            raise Refused("section_already_submitted")
+        if row.current_section not in {"intro", "listening"}:
+            raise Refused("section_not_available")
+        if row.listening_started_at:
+            bound = papers.versions(row)
+            if bound and version != papers.digest(bound):
+                raise Refused("page_outdated")
+        else:
+            newest = papers.current(row.exam, library)
+            if version != papers.set_version(newest):
+                raise Refused("paper_changed")
+            papers.bind(row, newest)
+        seconds = runtime.listening_runtime_seconds(row.exam.listening_minutes, audio_seconds)
+        clock = runtime.start_section_seconds(row, "listening", seconds)
+        db.session.commit()
+    return clock
+
+
+def close_audio(row):
+    with _writing("not_saved"):
+        row = sitting.locked(row)
+        if row.listening_submitted_at:
+            raise Refused("section_already_submitted")
+        if row.current_section != "listening" or not row.listening_started_at:
+            raise Refused("section_not_active")
+        deadline = runtime.close_listening_to_review_window(row)
+        db.session.commit()
+    return deadline
+
+
+def _active(row, section):
+    row = sitting.locked(row)
+    if getattr(row, f"{section}_submitted_at"):
+        raise Refused("section_already_submitted")
+    if not getattr(row, f"{section}_started_at") or row.current_section != section:
+        raise Refused("section_not_active")
+    return row
+
+
+def collect_expired(row, section, library, now=None):
+    """Take what was saved in time. True when the section is, or already was, handed in."""
+    if not runtime.deadline_expired(row, section, now):
+        return False
+    with _writing("not_saved"):
+        row = sitting.locked(row)
+        paper = papers.marking(row, section, library)
+        runtime.finalize_expired_section(row, row.exam, section, paper, now)
+        _finish(row)
+    return True
+
+
+def _finish(row):
+    if row.status == MockExamSession.STATUS_SUBMITTED:
+        workflow.ensure_review_draft(row)
+    db.session.commit()
+
+
+def save_draft(row, section, answers, library):
+    """(row, saved). An expired section is handed in instead. ValueError for unusable answers."""
+    with _writing("not_saved"):
+        row = _active(row, section)
+        if saved := runtime.save_draft(row, section, answers):
+            db.session.commit()
+        else:
+            db.session.rollback()
+    if not saved:
+        collect_expired(row, section, library)
+    return row, saved
+
+
+def submit_objective(row, section, answers, seconds, library):
+    """Mark the answers, or keep them for a teacher when the paper cannot be proven."""
+    with _writing("not_saved"):
+        row = sitting.locked(row)
+        if getattr(row, f"{section}_submitted_at"):
+            db.session.rollback()
+            return {"already_submitted": True}
+        row = _active(row, section)
+        answers, late = runtime.submission_answers(row, section, answers)
+        paper = papers.marking(row, section, library)
+        grade = runtime.grade_objective_section(paper, answers, section) if paper else {}
+        runtime.persist_section_grade(
+            row, section, grade, answers, seconds, late, has_writing=bool(row.exam.writing_test_id)
+        )
+        _finish(row)
+    return {"result": grade, "auto_submitted": late, "pending_check": not paper}
+
+
+def save_writing(row, essays):
+    with _writing("not_saved"):
+        row = sitting.locked(row)
+        if row.writing_submitted_at:
+            db.session.rollback()
+            return {"already_submitted": True}
+        counts = writing.apply_writing_draft(_active(row, "writing"), *essays)
+        db.session.commit()
+    return counts
+
+
+def submit_writing(row, essays, seconds):
+    """The essays are not marked here: a teacher reviews them."""
+    with _writing("not_saved"):
+        row = sitting.locked(row)
+        if row.writing_submitted_at:
+            db.session.rollback()
+            return {"already_submitted": True}
+        row, now = _active(row, "writing"), datetime.utcnow()
+        late = writing.is_auto_submitted(row.writing_deadline_at, now)
+        counts = writing.finalize_writing_submission(row, *essays, seconds, late, now=now)
+        row.current_section = MockExamSession.SECTION_FINISHED
+        row.status = MockExamSession.STATUS_SUBMITTED
+        row.finished_at = now
+        _finish(row)
+    return {"result": counts, "auto_submitted": late}

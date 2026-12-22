@@ -1,0 +1,54 @@
+{% if media_replaced or media_missing %}
+<div class="card" role="note">
+  <strong>本场的媒体文件和开考时不一致，或已经缺失。</strong>
+  {% if media_replaced %}<p>开考后，同一路径换成了别的文件：{% for url in media_replaced %}<code>{{ url }}</code> {% endfor %}</p>{% endif %}
+  {% if media_missing %}<p>文件缺失：{% for url in media_missing %}<code>{{ url }}</code> {% endfor %}</p>{% endif %}
+  <p>学生的答案和已有成绩没有改动。请结合学生听到或看到的内容判断是否需要处理。</p>
+</div>
+{% endif %}
+{% for check in paper_checks %}
+<div class="card" data-paper-check="{{ check.section }}">
+  {% set label = '听力' if check.section == 'listening' else '阅读' %}
+  <strong>{{ label }}已交卷，还没有判分。</strong>
+  {% if check.version %}
+  <p>本场没有可以证实的开考试卷。请先对照题库，确认现行试卷就是学生考的那一份，再判分。</p>
+  {% else %}
+  <p>开考时的试卷无法读取，现行题库也不是同一版。请先在题库恢复原来的试卷，再回到这里核对。</p>
+  {% endif %}
+  <details>
+    <summary>学生已保存的答案（{{ check.answers|length }} 条）</summary>
+    <p>{% for id, value in check.answers.items() %}<span><strong>{{ id }}</strong> {{ value or '（空）' }}　</span>{% else %}没有保存任何答案。{% endfor %}</p>
+  </details>
+  {% if check.version %}
+  <button type="button" class="btn btn-primary btn-sm js-confirm-paper" data-version="{{ check.version }}"
+          data-url="{{ url_for('mock_exam_admin.confirm_section_paper', exam_id=exam.id, session_id=session.id, section=check.section) }}">确认试卷并判分</button>
+  <small aria-live="polite"></small>
+  {% endif %}
+</div>
+{% endfor %}
+{% if paper_checks|selectattr('version')|list %}
+<script>
+document.querySelectorAll('.js-confirm-paper').forEach((button) => {
+  const message = button.nextElementSibling;
+  button.addEventListener('click', async () => {
+    if (!window.confirm('确认现行试卷就是学生考的那一份？判分后成绩会显示给学生。')) return;
+    button.disabled = true;
+    message.textContent = '判分中…';
+    try {
+      const response = await fetch(button.dataset.url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: button.dataset.version })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error);
+      window.location.reload();
+    } catch (error) {
+      message.textContent = error.message || '判分失败，请重试。';
+      button.disabled = false;
+    }
+  });
+});
+</script>
+{% endif %}

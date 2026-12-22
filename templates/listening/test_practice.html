@@ -1975,7 +1975,7 @@ async function initializeSimulationAudio() {
     startButton.textContent = examContext.started_at ? '恢复 Listening' : '开始 Listening';
     startButton.onclick = beginSimulationPlayback;
   } catch (error) {
-    gateState.textContent = `音频检查失败：${error.message || error}。正式模拟尚未开始。`;
+    gateState.textContent = `音频检查失败：${error.message || error}。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上联系老师。' : '正式模拟尚未开始。'}`;
     startButton.disabled = false;
     startButton.textContent = '重新检查';
     startButton.onclick = initializeSimulationAudio;

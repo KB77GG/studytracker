@@ -147,6 +147,14 @@ def grade_objective_section(payload: dict, answers: dict, section: str) -> dict:
     raise ValueError("unsupported_objective_section")
 
 
+def awaits_check(mock_session, section: str) -> bool:
+    """Handed in, but kept unmarked until a teacher confirms the paper."""
+    return bool(
+        getattr(mock_session, _field(section, "submitted_at"), None)
+        and getattr(mock_session, _field(section, "total"), None) is None
+    )
+
+
 def persist_section_grade(
     mock_session,
     section: str,
@@ -201,16 +209,17 @@ def finalize_expired_section(
     mock_session,
     exam,
     section: str,
-    payload: dict,
+    payload: dict | None,
     now: datetime | None = None,
 ) -> dict | None:
+    """Hand in the saved answers at the deadline. Without a proven paper they stay unmarked."""
     current_time = now or datetime.utcnow()
     if getattr(mock_session, _field(section, "submitted_at"), None):
         return None
     if not deadline_expired(mock_session, section, current_time):
         return None
     answers = parse_draft(mock_session, section)
-    grade = grade_objective_section(payload, answers, section)
+    grade = grade_objective_section(payload, answers, section) if payload else {}
     started_at = getattr(mock_session, _field(section, "started_at"), None)
     duration_seconds = int(max(0, (current_time - started_at).total_seconds())) if started_at else 0
     persist_section_grade(

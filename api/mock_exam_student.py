@@ -11,11 +11,13 @@ from datetime import datetime
 from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 
 from models import MockExam, MockExamReview, MockExamSession, db
-from services import mock_exam_paper_copy as papers
 from services import mock_exam_review as review
+from services import mock_exam_review_papers as review_papers
 from services import mock_exam_review_workflow as review_workflow
 from services import mock_exam_runtime as runtime
+from services import mock_exam_web as web
 from services.ielts_exam_payload import build_review_payload
+from services.mock_exam_library import load as _load_payload
 from services.practice_navigation import safe_local_target
 from services.web_privacy import no_store
 
@@ -48,32 +50,26 @@ def _runtime_session(exam_id: int, token: str):
     return exam, mock_session, None
 
 
+@mock_exam_student_bp.errorhandler(web.Refused)
+def _refused(refusal):
+    return jsonify(refusal.json()), refusal.status
+
+
 @mock_exam_student_bp.post(
     "/api/exam/<int:exam_id>/session/<token>/start-listening"
 )
 def start_listening_runtime(exam_id: int, token: str):
-    """Start the server clock only after the client has passed media preflight."""
-    exam, mock_session, error = _runtime_session(exam_id, token)
+    """Start the server clock only after the client has passed media preflight.
+
+    ``paper`` is the version which the page displays. The clock starts for that one or not at all.
+    """
+    _exam, mock_session, error = _runtime_session(exam_id, token)
     if error:
         return jsonify({"ok": False, "error": error[0]}), error[1]
-    if mock_session.listening_submitted_at:
-        return jsonify({"ok": False, "error": "section_already_submitted"}), 409
-    if mock_session.current_section not in {
-        MockExamSession.SECTION_INTRO,
-        MockExamSession.SECTION_LISTENING,
-    }:
-        return jsonify({"ok": False, "error": "section_not_available"}), 409
     data = request.get_json(silent=True) or {}
-    runtime_seconds = runtime.listening_runtime_seconds(
-        exam.listening_minutes,
-        data.get("audio_duration_seconds"),
+    started_at, deadline_at = web.start_listening(
+        mock_session, request.args.get("paper"), data.get("audio_duration_seconds"), _load_payload
     )
-    started_at, deadline_at = runtime.start_section_seconds(
-        mock_session,
-        MockExamSession.SECTION_LISTENING,
-        runtime_seconds,
-    )
-    db.session.commit()
     return jsonify(
         {
             "ok": True,
@@ -91,15 +87,7 @@ def complete_listening_audio(exam_id: int, token: str):
     _exam, mock_session, error = _runtime_session(exam_id, token)
     if error:
         return jsonify({"ok": False, "error": error[0]}), error[1]
-    if mock_session.listening_submitted_at:
-        return jsonify({"ok": False, "error": "section_already_submitted"}), 409
-    if mock_session.current_section != MockExamSession.SECTION_LISTENING:
-        return jsonify({"ok": False, "error": "section_not_active"}), 409
-    try:
-        deadline_at = runtime.close_listening_to_review_window(mock_session)
-    except ValueError as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 409
-    db.session.commit()
+    deadline_at = web.close_audio(mock_session)
     return jsonify({"ok": True, "deadline_at": deadline_at.isoformat() + "Z"})
 
 
@@ -113,64 +101,31 @@ def save_objective_draft(exam_id: int, token: str, section: str):
         return jsonify({"ok": False, "error": error[0]}), error[1]
     if section not in runtime.OBJECTIVE_SECTIONS:
         return jsonify({"ok": False, "error": "unsupported_section"}), 404
-    if getattr(mock_session, f"{section}_submitted_at", None):
-        return jsonify({"ok": False, "error": "section_already_submitted"}), 409
-    if not getattr(mock_session, f"{section}_started_at", None):
-        return jsonify({"ok": False, "error": "section_not_started"}), 409
-    if mock_session.current_section != section:
-        return jsonify({"ok": False, "error": "section_not_active"}), 409
-
     data = request.get_json(silent=True) or {}
-    answers = data.get("answers")
     try:
-        saved = runtime.save_draft(
-            mock_session,
-            section,
-            answers,
-            datetime.utcnow(),
+        mock_session, saved = web.save_draft(
+            mock_session, section, data.get("answers"), _load_payload
         )
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
-
-    if not saved:
-        test_id = getattr(exam, f"{section}_test_id")
-        payload = papers.load(mock_session, section, lambda: _load_payload(section, test_id))
-        if payload:
-            runtime.finalize_expired_section(
-                mock_session,
-                exam,
-                section,
-                payload,
-            )
-            if mock_session.status == MockExamSession.STATUS_SUBMITTED:
-                review_workflow.ensure_review_draft(mock_session)
-            db.session.commit()
-        return (
-            jsonify(
-                {
-                    "ok": False,
-                    "error": "time_expired",
-                    "submitted": bool(getattr(mock_session, f"{section}_submitted_at", None)),
-                    "next_url": url_for(
-                        "mock_exam_process",
-                        exam_id=exam.id,
-                        token=mock_session.access_token,
-                        **_navigation_args(),
-                    ),
-                }
-            ),
-            409,
+    if saved:
+        deadline_at = getattr(mock_session, f"{section}_deadline_at")
+        return jsonify(
+            {
+                "ok": True,
+                "saved_at": datetime.utcnow().isoformat() + "Z",
+                "deadline_at": deadline_at.isoformat() + "Z",
+            }
         )
-
-    db.session.commit()
-    return jsonify(
-        {
-            "ok": True,
-            "saved_at": datetime.utcnow().isoformat() + "Z",
-            "deadline_at": getattr(mock_session, f"{section}_deadline_at").isoformat()
-            + "Z",
-        }
+    next_url = url_for(
+        "mock_exam_process",
+        exam_id=exam.id,
+        token=mock_session.access_token,
+        **_navigation_args(),
     )
+    submitted = bool(getattr(mock_session, f"{section}_submitted_at"))
+    receipt = {"ok": False, "error": "time_expired", "submitted": submitted, "next_url": next_url}
+    return jsonify(receipt), 409
 
 
 @mock_exam_student_bp.get(
@@ -208,30 +163,8 @@ def _private_review_headers(response):
     return no_store(response)
 
 
-def _load_payload(kind: str, test_id: str | None):
-    """延迟复用现有题库加载器，避免 app 初始化阶段循环导入。"""
-    if not test_id:
-        return None
-    from app import (
-        _load_listening_test_payload,
-        _load_reading_test_payload,
-        _load_writing_test_payload,
-    )
-
-    loader = {
-        "listening": _load_listening_test_payload,
-        "reading": _load_reading_test_payload,
-        "writing": _load_writing_test_payload,
-    }[kind]
-    payload, _path, _safe = loader(test_id)
-    return payload
-
-
 def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dict:
     """Build the single context shared by token and profile-authorized pages."""
-    listening_payload = _load_payload("listening", exam.listening_test_id)
-    reading_payload = _load_payload("reading", exam.reading_test_id)
-    writing_payload = _load_payload("writing", exam.writing_test_id)
     review_row = None
     if mock_session.status == MockExamSession.STATUS_SUBMITTED:
         review_row = mock_session.review
@@ -239,17 +172,16 @@ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dic
         if review_row is None:
             review_row = review_workflow.ensure_review_draft(mock_session)
             review_created = review_row is not None
-        review_workflow_changed = review.repair_legacy_not_given_grade(
-            mock_session, reading_payload
-        )
-        if review_created or review_workflow_changed:
+        repaired = review_papers.repair_legacy_grade(mock_session, _load_payload)
+        if review_created or repaired:
             db.session.commit()
 
-    listening_index = review.build_question_index(listening_payload, "listening")
-    reading_index = review.build_question_index(reading_payload, "reading")
     from services.practice_materials import mock_assets
-    writing_tasks = review.build_writing_review_tasks(writing_payload)
-    mock_assets([writing_tasks, reading_payload, listening_payload], mock_session)
+
+    objective = review_papers.objective(mock_session, _load_payload)
+    prompts = review_papers.load(mock_session, "writing", _load_payload)
+    writing_tasks = review.build_writing_review_tasks(prompts.content)
+    mock_assets([writing_tasks, *(paper.content for paper, _ in objective.values())], mock_session)
     teacher_review = (
         review_workflow.review_payload(review_row, writing_tasks=writing_tasks)
         if review_row and review_row.status == MockExamReview.STATUS_PUBLISHED
@@ -259,32 +191,37 @@ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dic
         "exam": exam,
         "session": mock_session,
         "summary": review.summarize_session(mock_session),
-        "listening_units": review.build_review_units(
-            review.parse_json_list(mock_session.listening_results_json), listening_index
-        ),
-        "reading_units": review.build_review_units(
-            review.parse_json_list(mock_session.reading_results_json), reading_index
-        ),
+        "listening_units": objective["listening"][1],
+        "reading_units": objective["reading"][1],
+        "paper_notes": {
+            **{section: paper.note for section, (paper, _) in objective.items()},
+            "writing": prompts.note,
+        },
         "writing_tasks": writing_tasks,
         "has_writing": bool(exam.writing_test_id),
         "teacher_review": teacher_review,
         "review_paper_urls": {
-            section: url_for(
-                "mock_exam_student.session_review_paper",
-                exam_id=exam.id,
-                token=mock_session.access_token,
-                section=section,
-                embed="1",
-                **{
-                    **_navigation_args(),
-                    "practice_return": request.full_path.rstrip("?"),
-                    "practice_source": "mock_exam_review",
-                },
-            )
-            for section in runtime.OBJECTIVE_SECTIONS
-            if getattr(mock_session, f"{section}_submitted_at", None)
+            section: _review_paper_url(exam, mock_session, section)
+            for section, (paper, _) in objective.items()
+            if paper.content and getattr(mock_session, f"{section}_submitted_at", None)
         },
     }
+
+
+def _review_paper_url(exam, mock_session, section):
+    navigation = {
+        **_navigation_args(),
+        "practice_return": request.full_path.rstrip("?"),
+        "practice_source": "mock_exam_review",
+    }
+    return url_for(
+        "mock_exam_student.session_review_paper",
+        exam_id=exam.id,
+        token=mock_session.access_token,
+        section=section,
+        embed="1",
+        **navigation,
+    )
 
 
 def render_student_review_page(
@@ -362,7 +299,7 @@ def session_review_paper(exam_id: int, token: str, section: str):
         )
     if not getattr(mock_session, f"{section}_submitted_at", None):
         abort(404)
-    payload = _load_payload(section, getattr(exam, f"{section}_test_id"))
+    payload = review_papers.load(mock_session, section, _load_payload).content
     if not payload:
         abort(404)
     from services.practice_materials import mock_assets

@@ -285,6 +285,21 @@ def has_legacy_not_given_misgrade(results: list) -> bool:
     return False
 
 
+def _changes_only_not_given(saved: list, regraded: list) -> bool:
+    """除 NOT/NOT GIVEN 误判的题外，题号和得分都要与已保存结果一致。"""
+    if len(saved) != len(regraded):
+        return False
+    return all(
+        isinstance(old, dict)
+        and [str(i) for i in old.get("ids") or []] == [str(i) for i in new.get("ids") or []]
+        and (
+            has_legacy_not_given_misgrade([old])
+            or int(old.get("awarded") or 0) == int(new.get("awarded") or 0)
+        )
+        for old, new in zip(saved, regraded, strict=True)
+    )
+
+
 def repair_legacy_not_given_grade(session, reading_payload: dict | None) -> bool:
     """按保存答案幂等修复旧版 ``NOT``/``NOT GIVEN`` 误判。"""
     saved_results = parse_json_list(session.reading_results_json)
@@ -294,6 +309,8 @@ def repair_legacy_not_given_grade(session, reading_payload: dict | None) -> bool
     if not answers:
         return False
     grade = grade_reading_test_answers(reading_payload, answers)
+    if not _changes_only_not_given(saved_results, grade["results"]):
+        return False  # 现行试卷已经不是当时那份，不能拿来重判
     session.reading_correct = grade["correct"]
     session.reading_total = grade["total"]
     session.reading_accuracy = grade["accuracy"]
@@ -693,6 +710,7 @@ def _section_summary(
 ):
     return {
         "submitted": bool(submitted_at),
+        "awaits_check": bool(submitted_at) and total is None,
         "submitted_at_text": local_time_text(submitted_at),
         "correct": correct,
         "total": total,

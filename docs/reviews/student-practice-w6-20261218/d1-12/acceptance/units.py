@@ -45,6 +45,7 @@ def main():
         for path in [
             ROOT / RUNNER,
             ROOT / "scripts/create_exam_integrity_tables.py",
+            ROOT / "scripts/create_mock_exam_paper_tables.py",
             *(ROOT / "tests").glob("*.py"),
         ]:
             target = tree / path.relative_to(ROOT)

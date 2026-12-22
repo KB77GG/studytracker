@@ -6,6 +6,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import secrets
 import sys
 import tempfile
@@ -132,11 +133,6 @@ class IntegritySandbox:
                 )
             self.stack.enter_context(patch.object(self.module, name, value))
 
-        def payload(kind, test_id):
-            return getattr(self.module, f"_load_{kind}_test_payload")(test_id)[0]
-
-        for module in ("api.mock_exam_student", "api.mock_exam_review"):
-            self.stack.enter_context(patch(module + "._load_payload", side_effect=payload))
         with self.app.app_context():
             tables = [
                 table
@@ -185,6 +181,23 @@ class IntegritySandbox:
         with self.app.app_context():
             self.session_id = MockExamSession.query.filter_by(access_token=self.token).one().id
         return self.process_url
+
+    def listening_context(self, client=None):
+        """What the open listening page knows, its start address included."""
+        page = (client or self.client).get(self.process_url + "/listening")
+        assert page.status_code == 200, page.data
+        found = re.search(r"const examContext = (.+);", page.get_data(as_text=True))
+        return json.loads(found[1])
+
+    def start_listening(self, client=None, url=None, **data):
+        url = url or self.listening_context(client)["start_url"]
+        return (client or self.client).post(url, json=data)
+
+    def teacher_client(self):
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.teacher_id), _fresh=True)
+        return client
 
     def expire(self, section, seconds=-1):
         with self.app.app_context():

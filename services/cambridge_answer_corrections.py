@@ -7,6 +7,8 @@ or recomputed here. Every slash-delimited alternative is a complete answer.
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -17,6 +19,9 @@ _MANIFEST = (
     / "cambridge_content_corrections"
     / "listening_answers.json"
 )
+# On a paper kept for a mock sitting: the corrections it already carries. Marking and review
+# must not apply the current ones again.
+RULES_KEY = "answer_rules"
 _REVIEWED_TARGETS = {"ielts4_test1": {"11"}, "ielts6_test1": {"7", "19", "32"}}
 
 
@@ -58,3 +63,13 @@ def apply_listening_answer_corrections(payload: dict) -> dict:
                     question["answer"] = patch["answer"]
                     question["answers"] = [part.strip() for part in patch["answer"].split("/")]
     return payload
+
+
+def freeze_listening_answers(payload: dict) -> dict:
+    """A copy with today's corrections applied for good, naming their revision."""
+    if payload.get(RULES_KEY):
+        return payload
+    rules = json.dumps(_load_answer_corrections(), sort_keys=True).encode()
+    frozen = apply_listening_answer_corrections(copy.deepcopy(payload))
+    frozen[RULES_KEY] = hashlib.sha256(rules).hexdigest()
+    return frozen

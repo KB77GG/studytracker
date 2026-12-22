@@ -123,10 +123,11 @@ from services.listening_training import (
     update_task_progress_summary,
     validate_first_attempt_level,
 )
-from services import mock_exam_paper_copy as _mock_exam_papers
+from services import mock_exam_library as _mock_exam_library
 from services import mock_exam_review as _mock_review
+from services import mock_exam_review_papers as _mock_review_papers
 from services import mock_exam_review_workflow as _mock_review_workflow
-from services import mock_exam_runtime as _mock_exam_runtime
+from services import mock_exam_web as _mock_exam_web
 from services import mock_exam_writing as _mock_writing
 from services.ielts_exam_payload import build_simulation_payload as _build_simulation_payload
 from services.practice_navigation import navigation_defaults, safe_local_target
@@ -1979,6 +1980,11 @@ app.extensions["practice_loaders"] = {
     "reading": _load_reading_test_payload,
     "listening": _load_listening_test_payload,
     "audio": derive_listening_payload,
+}
+app.extensions["mock_exam_library"] = {
+    "listening": lambda test_id: _load_listening_test_payload(test_id),
+    "reading": lambda test_id: _load_reading_test_payload(test_id),
+    "writing": lambda test_id: _load_writing_test_payload(test_id),
 }
 app.after_request(practice_feedback.receipt)
 
@@ -8645,8 +8651,9 @@ def mock_exam_process(exam_id, token):
     )
 
 
-def _exam_section_context(exam, sess, section):
-    """构造模板用的 exam_context（顶栏、计时、提交目标）。"""
+def _exam_section_context(exam, sess, section, paper_version=None):
+    """构造模板用的 exam_context（顶栏、计时、提交目标）。开始地址带着页面所见的试卷版本。"""
+    displayed = {"paper": paper_version} if paper_version else {}
     if section == MockExamSession.SECTION_LISTENING:
         deadline = sess.listening_deadline_at
         submit_path = _url_for_with_practice_navigation("api_mock_exam_submit_listening", exam_id=exam.id, token=sess.access_token)
@@ -8685,6 +8692,7 @@ def _exam_section_context(exam, sess, section):
                 "mock_exam_student.start_listening_runtime",
                 exam_id=exam.id,
                 token=sess.access_token,
+                **displayed,
             )
             if section == MockExamSession.SECTION_LISTENING
             else None
@@ -8717,288 +8725,158 @@ def _exam_section_context(exam, sess, section):
     }
 
 
-def _mock_exam_library(exam, section):
-    """题库当前版本。考试页和判分都经 _mock_exam_papers 取本场固定的试卷。"""
-    load = {
-        "listening": _load_listening_test_payload,
-        "reading": _load_reading_test_payload,
-        "writing": _load_writing_test_payload,
-    }[section]
-    test_id = getattr(exam, f"{section}_test_id")
-    return load(test_id)[0] if test_id else None
+def _mock_exam_section_page(exam_id, token, section, render):
+    """校验会话后打开一科。开考、固定试卷和到时收卷都在 services/mock_exam_web。"""
+    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
+    if err:
+        return f"模考会话不存在：{err[0]}", err[1]
+    process = _url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token)
+    if not _mock_exam_section_open(exam, sess, section):
+        return redirect(process)
+    try:
+        paper, version = _mock_exam_web.open_section(sess, section, _mock_exam_library.load)
+    except _mock_exam_web.Refused as refusal:
+        page = render_template(
+            "exam/paper_unavailable.html", exam=exam, refusal=refusal, process_url=process
+        )
+        return page, refusal.status
+    if not paper:
+        return redirect(process)
+    return render(exam, sess, paper, _exam_section_context(exam, sess, section, version))
+
+
+def _mock_exam_section_open(exam, sess, section):
+    if sess.status == MockExamSession.STATUS_SUBMITTED or getattr(sess, f"{section}_submitted_at"):
+        return False
+    if section == MockExamSession.SECTION_LISTENING:
+        return sess.current_section not in (
+            MockExamSession.SECTION_READING,
+            MockExamSession.SECTION_FINISHED,
+        )
+    if section == MockExamSession.SECTION_READING:
+        return bool(sess.listening_submitted_at)
+    return bool(exam.writing_test_id and sess.reading_submitted_at)
 
 
 @app.route("/exam/<int:exam_id>/session/<token>/listening")
 def mock_exam_listening(exam_id, token):
-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
-    if err:
-        return f"模考会话不存在：{err[0]}", err[1]
-    if sess.listening_submitted_at or sess.current_section in (
-        MockExamSession.SECTION_READING,
-        MockExamSession.SECTION_FINISHED,
-    ):
-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
-
-    test = _mock_exam_papers.opening(sess, "listening", lambda k: _mock_exam_library(exam, k))
-    if not test:
-        return f"听力题目 {exam.listening_test_id} 不存在", 404
-
-    if _mock_exam_runtime.finalize_expired_section(
-        sess,
-        exam,
+    return _mock_exam_section_page(
+        exam_id,
+        token,
         MockExamSession.SECTION_LISTENING,
-        test,
-    ):
-        db.session.commit()
-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
-
-    return render_template(
-        "listening/test_practice.html",
-        test=practice_materials.mock_assets(_build_simulation_payload(test, "listening"), sess),
-        exam_context=_exam_section_context(exam, sess, MockExamSession.SECTION_LISTENING),
+        lambda _exam, sess, paper, context: render_template(
+            "listening/test_practice.html",
+            test=practice_materials.mock_assets(
+                _build_simulation_payload(paper, "listening"), sess
+            ),
+            exam_context=context,
+        ),
     )
 
 
 @app.route("/exam/<int:exam_id>/session/<token>/reading")
 def mock_exam_reading(exam_id, token):
-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
-    if err:
-        return f"模考会话不存在：{err[0]}", err[1]
-    if not sess.listening_submitted_at:
-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
-    if sess.reading_submitted_at or sess.current_section == MockExamSession.SECTION_FINISHED:
-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
-
-    test = _mock_exam_papers.opening(sess, "reading", lambda k: _mock_exam_library(exam, k))
-    if not test:
-        return f"阅读题目 {exam.reading_test_id} 不存在", 404
-
-    now = datetime.utcnow()
-    if _mock_exam_runtime.finalize_expired_section(
-        sess,
-        exam,
+    return _mock_exam_section_page(
+        exam_id,
+        token,
         MockExamSession.SECTION_READING,
-        test,
-        now,
-    ):
-        if sess.status == MockExamSession.STATUS_SUBMITTED:
-            _mock_review_workflow.ensure_review_draft(sess)
-        db.session.commit()
-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
-    if not sess.reading_started_at:
-        _mock_exam_runtime.start_section(
-            sess,
-            MockExamSession.SECTION_READING,
-            exam.reading_minutes,
-            now,
-        )
-        db.session.commit()
-
-    return render_template(
-        "reading/test_practice.html",
-        test=practice_materials.mock_assets(_build_simulation_payload(test, "reading"), sess),
-        exam_context=_exam_section_context(exam, sess, MockExamSession.SECTION_READING),
+        lambda _exam, sess, paper, context: render_template(
+            "reading/test_practice.html",
+            test=practice_materials.mock_assets(_build_simulation_payload(paper, "reading"), sess),
+            exam_context=context,
+        ),
     )
 
 
 @app.route("/exam/<int:exam_id>/session/<token>/writing")
 def mock_exam_writing(exam_id, token):
+    return _mock_exam_section_page(
+        exam_id,
+        token,
+        MockExamSession.SECTION_WRITING,
+        lambda exam, sess, paper, context: render_template(
+            "exam/writing.html",
+            test=practice_materials.mock_assets(paper, sess),
+            exam=exam,
+            session=sess,
+            exam_context=context,
+            draft_url=_url_for_with_practice_navigation(
+                "api_mock_exam_save_writing_draft", exam_id=exam.id, token=token
+            ),
+            essay_task1=sess.writing_essay_task1 or "",
+            essay_task2=sess.writing_essay_task2 or "",
+        ),
+    )
+
+
+def _mock_exam_write(exam_id, token, action, next_page=None):
+    """学生端写入：校验会话，执行 action(sess, data)，统一回执与拒绝口径。"""
     exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
     if err:
-        return f"模考会话不存在：{err[0]}", err[1]
-    if not exam.writing_test_id:
-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
-    if not sess.reading_submitted_at:
-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
-    if sess.writing_submitted_at or sess.status == MockExamSession.STATUS_SUBMITTED:
-        return redirect(_url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=token))
-
-    test = _mock_exam_papers.opening(sess, "writing", lambda k: _mock_exam_library(exam, k))
-    if not test:
-        return f"写作题目 {exam.writing_test_id} 不存在", 404
-
-    now = datetime.utcnow()
-    if not sess.writing_started_at:
-        sess.writing_started_at = now
-        sess.writing_deadline_at = now + timedelta(minutes=exam.writing_minutes)
-        sess.current_section = MockExamSession.SECTION_WRITING
-        db.session.commit()
-
-    return render_template(
-        "exam/writing.html",
-        test=practice_materials.mock_assets(test, sess),
-        exam=exam,
-        session=sess,
-        exam_context=_exam_section_context(exam, sess, MockExamSession.SECTION_WRITING),
-        draft_url=_url_for_with_practice_navigation("api_mock_exam_save_writing_draft", exam_id=exam.id, token=token),
-        essay_task1=sess.writing_essay_task1 or "",
-        essay_task2=sess.writing_essay_task2 or "",
-    )
+        return jsonify({"ok": False, "error": err[0]}), err[1]
+    data = request.get_json(silent=True) or {}
+    try:
+        result = action(sess, data)
+    except _mock_exam_web.Refused as refusal:
+        return jsonify(refusal.json()), refusal.status
+    if next_page and not result.get("already_submitted"):
+        result["next_url"] = _url_for_with_practice_navigation(
+            next_page, exam_id=exam.id, token=token
+        )
+    return jsonify({"ok": True, **result})
 
 
-def _persist_mock_exam_section_grade(
-    sess: MockExamSession,
-    section: str,
-    grade: dict,
-    answers: dict,
-    duration_seconds: int,
-    auto_submitted: bool,
-    has_writing: bool = False,
-):
-    _mock_exam_runtime.persist_section_grade(
-        sess,
-        section,
-        grade,
-        answers,
-        duration_seconds,
-        auto_submitted,
-        has_writing=has_writing,
-    )
+def _submitted_seconds(data):
+    try:
+        return max(0, int(data.get("duration_seconds") or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _submit_mock_exam_objective(exam_id, token, section):
+    def submit(sess, data):
+        answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+        return _mock_exam_web.submit_objective(
+            sess, section, answers, _submitted_seconds(data), _mock_exam_library.load
+        )
+
+    return _mock_exam_write(exam_id, token, submit, "mock_exam_process")
 
 
 @app.post("/api/exam/<int:exam_id>/session/<token>/submit-listening")
 def api_mock_exam_submit_listening(exam_id, token):
-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
-    if err:
-        return jsonify({"ok": False, "error": err[0]}), err[1]
-    if sess.listening_submitted_at:
-        return jsonify({"ok": True, "already_submitted": True})
-
-    payload = _mock_exam_papers.load(sess, "listening", lambda: _mock_exam_library(exam, "listening"))
-    if not payload:
-        return jsonify({"ok": False, "error": "test_not_found"}), 404
-
-    data = request.get_json(silent=True) or {}
-    incoming_answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
-    try:
-        duration_seconds = max(0, int(data.get("duration_seconds") or 0))
-    except (TypeError, ValueError):
-        duration_seconds = 0
-
-    answers, auto_submitted = _mock_exam_runtime.submission_answers(
-        sess,
-        MockExamSession.SECTION_LISTENING,
-        incoming_answers,
-    )
-
-    grade = _grade_listening_test_answers(payload, answers)
-    _persist_mock_exam_section_grade(
-        sess,
-        MockExamSession.SECTION_LISTENING,
-        grade,
-        answers,
-        duration_seconds,
-        auto_submitted,
-    )
-    db.session.commit()
-
-    return jsonify({
-        "ok": True,
-        "result": grade,
-        "next_url": _url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=sess.access_token),
-        "auto_submitted": auto_submitted,
-    })
+    return _submit_mock_exam_objective(exam_id, token, MockExamSession.SECTION_LISTENING)
 
 
 @app.post("/api/exam/<int:exam_id>/session/<token>/submit-reading")
 def api_mock_exam_submit_reading(exam_id, token):
-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
-    if err:
-        return jsonify({"ok": False, "error": err[0]}), err[1]
-    if sess.reading_submitted_at:
-        return jsonify({"ok": True, "already_submitted": True})
-
-    payload = _mock_exam_papers.load(sess, "reading", lambda: _mock_exam_library(exam, "reading"))
-    if not payload:
-        return jsonify({"ok": False, "error": "test_not_found"}), 404
-
-    data = request.get_json(silent=True) or {}
-    incoming_answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
-    try:
-        duration_seconds = max(0, int(data.get("duration_seconds") or 0))
-    except (TypeError, ValueError):
-        duration_seconds = 0
-
-    answers, auto_submitted = _mock_exam_runtime.submission_answers(
-        sess,
-        MockExamSession.SECTION_READING,
-        incoming_answers,
-    )
-
-    grade = _grade_reading_test_answers(payload, answers)
-    _persist_mock_exam_section_grade(
-        sess,
-        MockExamSession.SECTION_READING,
-        grade,
-        answers,
-        duration_seconds,
-        auto_submitted,
-        has_writing=bool(exam.writing_test_id),
-    )
-    if sess.status == MockExamSession.STATUS_SUBMITTED:
-        _mock_review_workflow.ensure_review_draft(sess)
-    db.session.commit()
-
-    return jsonify({
-        "ok": True,
-        "result": grade,
-        "next_url": _url_for_with_practice_navigation("mock_exam_process", exam_id=exam.id, token=sess.access_token),
-        "auto_submitted": auto_submitted,
-    })
+    return _submit_mock_exam_objective(exam_id, token, MockExamSession.SECTION_READING)
 
 
 @app.post("/api/exam/<int:exam_id>/session/<token>/save-writing-draft")
 def api_mock_exam_save_writing_draft(exam_id, token):
-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
-    if err:
-        return jsonify({"ok": False, "error": err[0]}), err[1]
-    if sess.writing_submitted_at:
-        return jsonify({"ok": True, "already_submitted": True})
-
-    data = request.get_json(silent=True) or {}
-    counts = _mock_writing.apply_writing_draft(sess, data.get("essay_task1"), data.get("essay_task2"))
-    db.session.commit()
-    return jsonify({"ok": True, **counts})
+    return _mock_exam_write(
+        exam_id,
+        token,
+        lambda sess, data: _mock_exam_web.save_writing(
+            sess, (data.get("essay_task1"), data.get("essay_task2"))
+        ),
+    )
 
 
 @app.post("/api/exam/<int:exam_id>/session/<token>/submit-writing")
 def api_mock_exam_submit_writing(exam_id, token):
-    exam, sess, err = _get_mock_exam_session_or_404(exam_id, token)
-    if err:
-        return jsonify({"ok": False, "error": err[0]}), err[1]
-    if not exam.writing_test_id:
+    exam = db.session.get(MockExam, exam_id)
+    if exam and not exam.writing_test_id:
         return jsonify({"ok": False, "error": "writing_not_configured"}), 400
-    if sess.writing_submitted_at:
-        return jsonify({"ok": True, "already_submitted": True})
-
-    data = request.get_json(silent=True) or {}
-    try:
-        duration_seconds = max(0, int(data.get("duration_seconds") or 0))
-    except (TypeError, ValueError):
-        duration_seconds = 0
-
-    now = datetime.utcnow()
-    auto_submitted = _mock_writing.is_auto_submitted(sess.writing_deadline_at, now)
-    counts = _mock_writing.finalize_writing_submission(
-        sess,
-        data.get("essay_task1"),
-        data.get("essay_task2"),
-        duration_seconds,
-        auto_submitted,
-        now=now,
+    return _mock_exam_write(
+        exam_id,
+        token,
+        lambda sess, data: _mock_exam_web.submit_writing(
+            sess, (data.get("essay_task1"), data.get("essay_task2")), _submitted_seconds(data)
+        ),
+        "mock_exam_result",
     )
-    sess.current_section = MockExamSession.SECTION_FINISHED
-    sess.status = MockExamSession.STATUS_SUBMITTED
-    sess.finished_at = now
-    _mock_review_workflow.ensure_review_draft(sess)
-    db.session.commit()
-
-    return jsonify({
-        "ok": True,
-        "result": counts,
-        "next_url": _url_for_with_practice_navigation("mock_exam_result", exam_id=exam.id, token=sess.access_token),
-        "auto_submitted": auto_submitted,
-    })
 
 
 @app.route("/exam/<int:exam_id>/session/<token>/result")
@@ -9016,10 +8894,7 @@ def mock_exam_result(exam_id, token):
         except Exception:
             return []
 
-    writing_test = None
-    if exam.writing_test_id:
-        writing_test, _wpath, _wsafe = _load_writing_test_payload(exam.writing_test_id)
-
+    writing = _mock_review_papers.load(sess, "writing", _mock_exam_library.load)
     return render_template(
         "exam/result.html",
         exam=exam,
@@ -9028,7 +8903,8 @@ def mock_exam_result(exam_id, token):
         reading_wrong=_wrong(sess.reading_wrong_numbers_json),
         overall_band=overall_band,
         has_writing=bool(exam.writing_test_id),
-        writing_test=practice_materials.mock_assets(writing_test, sess) if writing_test else None,
+        writing_test=practice_materials.mock_assets(writing.content, sess) if writing.content else None,
+        writing_note=writing.note,
     )
 
 

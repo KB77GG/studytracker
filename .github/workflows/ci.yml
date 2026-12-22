@@ -235,7 +235,7 @@ jobs:
         run: python -m unittest tests.test_teacher_homework_recipients tests.test_teacher_group_homework tests.test_teacher_practice_access -v
       - name: Test submitted mock paper review access and saved results
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow -v
+        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow tests.test_mock_exam_review_versions -v
       - name: Test optional exam integrity and unchanged exam journeys
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes tests.test_mock_exam_paper_copy -v

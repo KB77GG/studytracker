@@ -8,8 +8,9 @@ from sqlalchemy.orm.exc import StaleDataError
 from werkzeug.exceptions import NotFound
 
 from models import MockExamReview, MockExamSession, User, db
-from services import mock_exam_review as objective_review
+from services import mock_exam_review_papers as review_papers
 from services import mock_exam_review_workflow as workflow
+from services.mock_exam_library import load as _load_payload
 from services.web_privacy import no_store
 
 mock_exam_review_bp = Blueprint("mock_exam_review", __name__)
@@ -36,48 +37,9 @@ def _require_json():
     return None
 
 
-def _load_payload(kind: str, test_id: str | None):
-    if not test_id:
-        return None
-    try:
-        from app import (
-            _load_listening_test_payload,
-            _load_reading_test_payload,
-            _load_writing_test_payload,
-        )
-
-        loader = {
-            "listening": _load_listening_test_payload,
-            "reading": _load_reading_test_payload,
-            "writing": _load_writing_test_payload,
-        }[kind]
-        payload, _path, _safe = loader(test_id)
-        return payload
-    except (ImportError, KeyError, RuntimeError, TypeError):
-        return None
-
-
 def _writing_tasks(mock_session: MockExamSession) -> list:
-    payload = _load_payload("writing", mock_session.exam.writing_test_id)
+    payload = review_papers.load(mock_session, "writing", _load_payload).content
     return (payload or {}).get("tasks") or []
-
-
-def _objective_units(mock_session: MockExamSession) -> tuple[list, list]:
-    exam = mock_session.exam
-    listening_payload = _load_payload("listening", exam.listening_test_id)
-    reading_payload = _load_payload("reading", exam.reading_test_id)
-    listening_index = objective_review.build_question_index(listening_payload, "listening")
-    reading_index = objective_review.build_question_index(reading_payload, "reading")
-    return (
-        objective_review.build_review_units(
-            objective_review.parse_json_list(mock_session.listening_results_json),
-            listening_index,
-        ),
-        objective_review.build_review_units(
-            objective_review.parse_json_list(mock_session.reading_results_json),
-            reading_index,
-        ),
-    )
 
 
 def _get_submitted_review(exam_id: int, session_id: int):
@@ -92,7 +54,8 @@ def _get_submitted_review(exam_id: int, session_id: int):
 
 def _editor_context(review: MockExamReview) -> dict:
     mock_session = review.session
-    listening_units, reading_units = _objective_units(mock_session)
+    objective = review_papers.objective(mock_session, _load_payload)
+    prompt_version = review_papers.prompt_check(mock_session, _load_payload)
     return {
         "review": review,
         "mock_session": mock_session,
@@ -101,8 +64,9 @@ def _editor_context(review: MockExamReview) -> dict:
             review,
             writing_tasks=_writing_tasks(mock_session),
         ),
-        "listening_units": listening_units,
-        "reading_units": reading_units,
+        "listening_units": objective["listening"][1],
+        "reading_units": objective["reading"][1],
+        "prompt_version": prompt_version,
         "score_options": workflow.score_options(),
     }
 
@@ -144,6 +108,18 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool 
     fields = data.get("fields") if isinstance(data.get("fields"), dict) else data
     has_writing = bool(review.session.exam.writing_test_id)
     if publish:
+        prompt_version = review_papers.prompt_check(review.session, _load_payload)
+        if prompt_version and data.get("prompt_confirmed") != prompt_version:
+            return {
+                "ok": False,
+                "status": 409,
+                "payload": {
+                    "ok": False,
+                    "error": "prompt_unverified",
+                    "message": "请先核对学生考试时的写作题目，再发布。",
+                    "prompt_version": prompt_version,
+                },
+            }
         result = workflow.publish_review(
             review,
             fields,
@@ -159,6 +135,9 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool 
         )
     if not result["ok"]:
         return {"ok": False, "status": 422, "payload": {"ok": False, "errors": result["errors"]}}
+    if publish and prompt_version:
+        who = {"name": review.reviewer_name, "by": review.last_saved_by}
+        review_papers.confirm_prompts(review.session, who, _load_payload)
     review.version += 1
     try:
         db.session.commit()

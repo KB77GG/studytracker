@@ -132,7 +132,7 @@ const WRITING_URL = {{ writing_url|tojson }};
 const RESULT_URL = {{ result_url|tojson }};
 
 function fmtScore(section) {
-  if (section.correct == null || section.total == null) return '';
+  if (section.correct == null || section.total == null) return section.submitted_at ? '已交卷，成绩待老师核对' : '';
   const band = section.ielts_score != null ? `，IELTS ${section.ielts_score}` : '';
   const auto = section.auto_submitted ? '（到时自动提交）' : '';
   return `已完成：${section.correct}/${section.total}${band}${auto}`;
