@@ -2,8 +2,7 @@
 
 from flask import current_app, request
 
-from dictation_numeric import classify_numeric_dictation
-from models import VocabularyLearningFlow, VocabularyLearningQuestion, VocabularyTaskSettlement
+from models import VocabularyLearningFlow, VocabularyTaskSettlement
 from services import desktop_paper, practice_access, vocabulary_error_review
 from services import practice_vocabulary_web as web
 from services import vocabulary_autonomous_review as review
@@ -13,8 +12,6 @@ from services.practice_vocabulary_tasks import _is_vocabulary_list_task
 from services.practice_vocabulary_web import PracticeVocabularyError as Refuse
 from services.task_date_gate import task_date_access
 from services.vocabulary_mastery import _assigned_words, vocabulary_goal_for_task
-
-AUDIO = {"audio_to_en", "audio_to_zh"}
 
 
 def enabled():
@@ -49,20 +46,13 @@ def check_task(task, profile):
         if not saved or not flow or flow.queue_token != saved.queue_token:
             raise Refuse("task_not_found", 403)
         return flow
-    if goal not in ("reading", "writing"):
-        raise Refuse("desktop_audio_required", 403)
     words = _assigned_words(task)
-    if not words or any(classify_numeric_dictation(w.word) for w in words):
-        raise Refuse("desktop_audio_required" if words else "task_not_found", 403)
+    if not words:
+        raise Refuse("task_not_found", 403)
     if flow:
         groups = web.json_value(flow.groups_json, [])
         if [i for group in groups for i in group["word_ids"]] != [w.id for w in words]:
             raise Refuse("task_changed", 403)
-        snapshots = VocabularyLearningQuestion.query.filter_by(flow_id=flow.id).with_entities(
-            VocabularyLearningQuestion.question_snapshot_json
-        )
-        if any(web.json_value(raw, {}).get("mode") in AUDIO for (raw,) in snapshots):
-            raise Refuse("desktop_audio_required", 403)
     return flow
 
 
@@ -71,8 +61,8 @@ def summary(task):
         return {}
     try:
         check_task(task, practice_access.account_profile())
-    except Refuse as error:
-        return {"desktop_audio_required": True} if error.error == "desktop_audio_required" else {}
+    except Refuse:
+        return {}
     return {"desktop_words": True}
 
 
@@ -99,11 +89,6 @@ def check_batch(batch, task):
         raise Refuse("desktop_mandatory_only", 403)
     if task and batch.get("session_id") and batch["origin_task_id"] != task.id:
         raise Refuse("desktop_other_task", 403)
-    if any(
-        item["mode"] in AUDIO and (not item["answered"] or item["correction_required"])
-        for item in batch["items"]
-    ):
-        raise Refuse("desktop_audio_required", 403)
 
 
 def check_session(student, task, body):
@@ -122,8 +107,7 @@ def check_session(student, task, body):
         raise Refuse("desktop_mandatory_only", 403)
     if "queue_token" in body and batch.queue_token != body["queue_token"]:
         raise Refuse("queue_changed", 409)
-    if batch.status == batch.STATUS_ACTIVE:
-        check_batch(review.get_review_session(user, batch.id, batch.session_token), task)
+    return batch
 
 
 def project(value):
@@ -186,7 +170,7 @@ def validate(operation, body, student, task, flow):
         if not valid:
             raise Refuse("invalid_parameters", 400)
     if "session_id" in body:
-        check_session(student, task, body)
+        return check_session(student, task, body)
     elif task and operation not in ("sync", "review/claim"):
         if not flow or ("queue_token" in body and body["queue_token"] != flow.queue_token):
             raise Refuse("queue_changed", 409)

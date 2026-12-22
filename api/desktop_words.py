@@ -1,5 +1,6 @@
 """Fixed desktop routes for assigned word study and the student's daily review."""
 
+import re
 import secrets
 
 from flask import g, jsonify, make_response, render_template, request, session
@@ -8,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api import practice_vocabulary as study
 from api import practice_vocabulary_review as daily
 from models import db
+from services import desktop_word_audio as audio
 from services import desktop_words as scope
 from services import practice_vocabulary_review_web as review_web
 from services import practice_vocabulary_web as web
@@ -43,6 +45,13 @@ def register(desktop):
         ("words/tasks/<int:task_id>", [*TASK, "review/claim"]),
         ("words/review", [*DAILY, "review/claim", "review/continue"]),
     ):
+        desktop.add_url_rule(
+            base + "/audio/<clip>",
+            "words_audio",
+            dispatch,
+            methods=["GET"],
+            defaults={"op": "audio"},
+        )
         for op in ("", "state", *actions):
             method = "GET" if op in ("", "state") else "POST"
             desktop.add_url_rule(
@@ -75,8 +84,7 @@ def _page(student, task):
 
 
 def _claim(student, task, op):
-    # Validate the entire finite batch *before* committing. Never drop an audio
-    # item or grant clearance for a subset of the server-selected batch.
+    # Keep the entire finite batch, even if a clip is temporarily unavailable.
     if task and not review.review_preflight(student.user, task.id, gate_only=True)["required"]:
         return web.read_state(student, task)
     if op == "review/continue":
@@ -111,9 +119,10 @@ def _data(op, student, task, flow):
         return data
     if task and op != "settle" and not task_date_access(task).can_write:
         raise web.PracticeVocabularyError("task_completed_read_only", 403)
-    scope.validate(op, g.practice_payload, student, task, flow)
+    batch = scope.validate(op, g.practice_payload, student, task, flow)
     if op in ("review/claim", "review/continue"):
         return _claim(student, task, op)
+    audio.check_answer(op, flow, batch, g.practice_payload)
     response = TASK[op](task.id) if task else DAILY[op]()
     data = response.get_json()
     if not task and op == "sync":
@@ -129,13 +138,20 @@ def _unavailable(status, code=None):
     ), status
 
 
-def dispatch(op, task_id=None):
+def dispatch(op, task_id=None, clip=None):
     base = ROOT + (f"tasks/{task_id}" if task_id is not None else "review")
+    path = base + ("/" + op if op else "")
+    if clip is not None:
+        path += "/" + clip
+        if not re.fullmatch("[a-f0-9]{64}", clip) or request.environ.get("RAW_URI", path) != path:
+            return "", 400
     if (
-        request.path != base + ("/" + op if op else "")
+        request.path != path
         or request.query_string
         or (task_id is not None and not 0 < task_id < 10**15)
-        or (request.method == "GET" and (request.content_length or request.stream.read(1)))
+        or (
+            request.method in {"GET", "HEAD"} and (request.content_length or request.stream.read(1))
+        )
     ):
         return (jsonify(ok=False, error="invalid_parameters"), 400) if op else _unavailable(400)
     if not scope.enabled():
@@ -143,7 +159,7 @@ def dispatch(op, task_id=None):
     try:
         prepare_request()
         student = g.practice_student
-        if op and not request.headers.get("X-Practice-Identity"):
+        if op and not clip and not request.headers.get("X-Practice-Identity"):
             raise web.PracticeVocabularyError("identity_changed", 409)
         task = flow = None
         if task_id:
@@ -151,7 +167,9 @@ def dispatch(op, task_id=None):
             flow = scope.check_task(task, student.profile)
         if not op:
             return _page(student, task)
-        return jsonify(scope.project(_data(op, student, task, flow)))
+        if clip:
+            return audio.play(student, task, flow, base, path)
+        return jsonify(audio.project(_data(op, student, task, flow), student, task, base))
     except (
         study.PracticeIdentityError,
         web.PracticeVocabularyError,

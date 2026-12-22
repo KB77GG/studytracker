@@ -24,6 +24,7 @@ const words = entry + 'words/';
 const taskWords = words + 'tasks/[1-9][0-9]{0,14}';
 const dailyWords = words + 'review';
 const wordPage = new RegExp('^(?:' + taskWords + '|' + dailyWords + ')$');
+const wordMedia = new RegExp('^(?:' + taskWords + '|' + dailyWords + ')/audio/[a-f0-9]{64}$');
 const wordAction = /^(sync|recover|review\/(?:claim|answers|corrections|settle))$/;
 function allowWords(path: string, method: string): boolean {
   const match = path.match(/^(.*?\/words\/(?:tasks\/[0-9]+|review))\/(.+)$/);
@@ -62,6 +63,8 @@ export function allowRequest(origin: string, raw: string, method: string, type: 
   if (type === 'subFrame' || raw !== origin + url.pathname + url.search + url.hash) return false;
   if (url.hash && (!url.pathname.endsWith('.svg') || !/^#[a-zA-Z0-9_-]+$/.test(url.hash))) return false;
   if (url.pathname.startsWith(words)) {
+    if (wordMedia.test(url.pathname))
+      return type === 'media' && !url.search && (method === 'GET' || method === 'HEAD');
     return type === 'xhr' && !url.search && allowWords(url.pathname, method);
   }
   if (submit.test(url.pathname)) return type === 'xhr' && method === 'POST' && !url.search;

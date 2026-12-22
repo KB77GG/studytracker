@@ -16,6 +16,7 @@
       this.client = new T.Client(boot, this.storage);
       this.view = new root.PracticeVocabularyView();
       this.player = new T.Player((state) => this.view.audio(state));
+      if (boot.desktop) root.DesktopWords.installAudio(this);
       this.seenRetry = new Set();
       this.model = {
         state: 'booting',
@@ -245,8 +246,11 @@
       this.model.state = state;
       this.model.readFailed = this.boot.desktop && this.lastFailed?.readOnly;
       const familiar = ((this.model.data.flow || {}).familiarity || [])[this.model.familiarIndex];
-      this.model.audioUrl = this.boot.desktop ? '' : C.audioUrl(this.model.q, state, this.model.feedback, familiar);
+      this.model.audioUrl = this.boot.desktop
+        ? root.DesktopWords.source(this, familiar)
+        : C.audioUrl(this.model.q, state, this.model.feedback, familiar);
       this.view.show(this.model);
+      if (this.boot.desktop) root.DesktopWords.prepareAudio(this);
       if (state.endsWith('question') && (this.model.draft || this.model.selected >= 0)) {
         this.view.status('待提交', '');
       }
@@ -268,6 +272,7 @@
         return;
       }
       if (action === 'audio') {
+        if (this.boot.desktop) return this.player.play(this.model.audioUrl, false);
         this.player.play((target && target.dataset.audio) || this.model.audioUrl, false);
         return;
       }
@@ -348,6 +353,10 @@
     async submit(kind) {
       const q = this.model.q;
       if (!q) return;
+      if (this.boot.desktop && this.model.awaitingAudio) {
+        this.view.toast('请先完整播放本题音频，再提交答案。');
+        return;
+      }
       const review = this.model.data.stage === 'review' ? this.model.data.review : null,
         correction = this.model.state.endsWith('correction');
       const selecting = C.choice(q, correction);

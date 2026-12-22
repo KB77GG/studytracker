@@ -40,12 +40,18 @@
     page.apply(state, false, true);
   }
   const notices = {
-    desktop_audio_required: '本批含听音题，请在支持发音的设备上完成。学习进度已保留。',
     desktop_other_task: '另一份作业有未完成的复习，请从学习桌进入今日错词复习。',
     desktop_mandatory_only: '可选巩固已在其他端开始，请先在那里完成。',
     review_session_unavailable: '本批复习已结束，请返回学习桌重新进入。',
   };
   function blocked(page, error) {
+    if (error.code === 'audio_unavailable') {
+      page.storage.remove('pending');
+      page.view.toast('音频暂不可用，答案未提交。请重试播放。');
+      page.player.interacted = false;
+      page.start();
+      return true;
+    }
     if (!Object.hasOwn(notices, error.code)) return false;
     page.storage.remove('pending');
     page.storage.remove('feedback');
@@ -53,5 +59,64 @@
     page.show('blocked');
     return true;
   }
-  root.DesktopWords = {body, restore, blocked};
+  function source(page, familiar) {
+    const {state, q, feedback} = page.model;
+    if (state !== 'familiarity' && !/(question|feedback|correction)$/.test(state)) return '';
+    const url = root.PracticeVocabularyCore.audioUrl(q, state, feedback, familiar);
+    const prefix = page.boot.api_base + '/audio/';
+    return url.startsWith(prefix) && /^[a-f0-9]{64}$/.test(url.slice(prefix.length)) ? url : '';
+  }
+
+  function gate(page, waiting) {
+    page.model.awaitingAudio = waiting;
+    const bar = page.view.bar;
+    if (!bar) return;
+    for (const button of bar.querySelectorAll('[data-action=primary], [data-action=forgot]')) {
+      button.disabled = waiting || page.model.busy;
+      button.dataset.wasDisabled = String(waiting);
+    }
+    const hint = bar.querySelector('.hint');
+    if (hint) hint.textContent = waiting ? '听完音频后可提交' : '可重播，Enter 提交';
+  }
+
+  function prepareAudio(page) {
+    const {state, q, audioUrl} = page.model;
+    page.model.awaitingAudio = false;
+    if (state.endsWith('question') && ['audio_to_en', 'audio_to_zh'].includes(root.PracticeVocabularyCore.mode(q))) {
+      gate(page, true);
+      if (!audioUrl) page.view.message('音频暂不可用，请刷新重试。');
+    }
+  }
+
+  function installAudio(page) {
+    const player = page.player;
+    player.onEnded = audio => {
+      if (page.model.awaitingAudio && player.url === page.model.audioUrl && audio.currentTime > 0)
+        gate(page, false);
+    };
+    player.changed = state => {
+      page.view.audio(state);
+      const stage = page.view.stage;
+      if (state === 'loading' && stage) {
+        player.audio.hidden = true;
+        stage.append(player.audio);
+      }
+      if (state === 'idle' && !player.audio) stage?.querySelector('audio')?.remove();
+      if (state === 'error') {
+        if (page.model.awaitingAudio) page.view.message('音频暂不可用，请点上方按钮重试。若持续失败，请联系老师核对词条和录音。');
+        else page.view.toast('暂时无法播放，可以重试或继续学习。');
+      }
+      if (state === 'playing' && page.model.awaitingAudio) page.view.message('');
+      if (state === 'idle' && player.audio?.ended) {
+        const label = page.view.stage?.querySelector('.pv-audio-label');
+        if (label) label.textContent = '重新播放';
+      }
+      const button = stage?.querySelector('[data-audio]');
+      if (button) {
+        button.setAttribute('aria-label', button.querySelector('.pv-audio-label').textContent);
+      }
+    };
+  }
+
+  root.DesktopWords = {body, restore, blocked, source, prepareAudio, installAudio};
 })(window);

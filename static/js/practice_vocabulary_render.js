@@ -88,7 +88,8 @@
       prompt = (q.question || {}).prompt || {},
       card = el('section', 'pv-card pv-q');
     const kind = el('div', 'pv-qkind');
-    kind.append(el('span', 'pv-mode', C.MODE_LABELS[mode] || '词汇练习'));
+    const numeric = model.data.desktop && q.question?.answer_type === 'numeric';
+    kind.append(el('span', 'pv-mode', numeric ? '数字听写' : C.MODE_LABELS[mode] || '词汇练习'));
     if (q.context_role === 'guide') kind.append(el('span', 'pv-badge', '引导练习 · 不计分'));
     card.append(kind);
     if (mode === 'en_to_zh') {
@@ -128,7 +129,10 @@
   function appendAnswer(card, model, correction) {
     const q = model.q || {};
     if (!C.choice(q, correction)) {
-      card.append(input(q, model.draft, correction));
+      const field = input(q, model.draft, correction);
+      if (!correction && model.data.desktop && q.question?.answer_type === 'numeric')
+        field.querySelector('input').placeholder = '按提示输入答案';
+      card.append(field);
       return;
     }
     const list = el('div', 'pv-options');

@@ -1,13 +1,17 @@
-"""D1.5 dedicated word operations. Run only in the private application harness."""
+"""D1.6 dedicated word operations. Run only in the private application harness."""
 
 import json
 import re
 from contextlib import contextmanager
 from datetime import timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from sqlalchemy import event
 
+from api import dictation
+from dictation_numeric import classify_numeric_dictation
 from models import (
     DictationBook,
     DictationRecord,
@@ -284,21 +288,19 @@ class DesktopWordsTest(_DesktopCase):
                     self.call("sync", {}, status=status)
                 self.change(**previous)
 
-    def test_audio_and_numeric_words_are_unavailable_without_claiming(self):
-        for goal in ("listening", "comprehensive"):
-            self.change(vocabulary_goal=goal)
-            self.call("sync", {}, status=403)
+    def test_audio_numeric_and_review_entry_are_read_only(self):
         with self.app.app_context():
             DictationWord.query.filter_by(book_id=self.book, sequence=1).one().word = "13500"
             db.session.commit()
-        for goal in ("reading", "writing"):
+        for goal in ("listening", "comprehensive", "reading", "writing"):
             self.change(vocabulary_goal=goal)
-            self.assertIn("听音", self.read(self.client, self.page, 403).get_data(as_text=True))
-            self.call("sync", {}, status=403)
+            with self.no_writes():
+                self.read(self.client, self.page)
+                self.assertEqual(self.call("state")["stage"], "not_started")
         self.due("audio_form_recall")
-        self.assertEqual(
-            self.call("review/claim", {}, base=DAILY, status=403)["error"], "desktop_audio_required"
-        )
+        with self.no_writes():
+            self.assertEqual(self.call("state")["stage"], "review_gate")
+            self.assertEqual(self.call("state", base=DAILY)["stage"], "review_home")
         with self.app.app_context():
             self.assertFalse(VocabularyReviewSession.query.filter_by(student_id=self.uid).count())
             self.assertFalse(VocabularyLearningFlow.query.filter_by(student_id=self.uid).count())
@@ -520,3 +522,387 @@ class DesktopWordsTest(_DesktopCase):
 
     def test_web_and_desktop_writing_replay_and_first_grade(self):
         self.compare("writing")
+
+    def audio_root(self):
+        for name in (
+            "_generate_tts_to_cache",
+            "_tts_provider_audio",
+            "_youdao_tts",
+            "_proxy_tts_for_word",
+        ):
+            self.enterContext(
+                patch.object(dictation, name, side_effect=AssertionError("No generation"))
+            )
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.dict(self.app.config, UPLOAD_FOLDER=str(root)))
+        return root
+
+    def clip(self, url, status=200, method="GET", headers=HEADERS, client=None, **kw):
+        with self.no_writes():
+            r = (client or self.client).open(
+                url, base_url=LAB, headers=headers, method=method, **kw
+            )
+            self.assertEqual(r.status_code, status)
+            if status in (200, 206):
+                self.assertIn("no-store", r.headers["Cache-Control"])
+                self.assertNotIn("Content-Disposition", r.headers)
+                self.assertNotIn("ETag", r.headers)
+                self.assertNotIn("Last-Modified", r.headers)
+                self.assertNotIn("lunar", str(r.headers))
+            return r.get_data()
+
+    def audio_flow(self, text="lunar", goal="listening", **values):
+        self.change(vocabulary_goal=goal, dictation_word_end=1)
+        with self.app.app_context():
+            DictationWord.query.filter_by(book_id=self.book, sequence=1).update(
+                dict(word=text, **values)
+            )
+            db.session.commit()
+        return self.call("sync", {})["flow"]
+
+    def viewed(self, flow):
+        next_word = next(w for w in flow["familiarity"] if not w["viewed"])
+        return self.call(
+            "familiarity", dict(queue_token=flow["queue_token"], word_id=next_word["word_id"])
+        )["flow"]
+
+    def attempt(self, flow, answer, attempt):
+        item = flow["current_question"]
+        return dict(
+            **fields(
+                item, "question_id word_id sense_id dimension learning_question_id queue_item_id"
+            ),
+            answer=answer,
+            queue_token=flow["queue_token"],
+            response_kind="answer",
+            attempt_id=attempt,
+            retry=item["retry"],
+        )
+
+    def test_media_scope_headers_range_and_revocation(self):
+        root = self.audio_root()
+        bound = root / "dictation" / "lunar.mp3"
+        bound.parent.mkdir()
+        bound.write_bytes(b"ID3x" + bytes(range(128)))
+        flow = self.audio_flow(audio_us=str(bound))
+        url = flow["familiarity"][0]["audio_tts_url"]
+        self.assertRegex(url, "^" + self.page + "/audio/[a-f0-9]{64}$")
+        for _ in range(2):
+            self.assertEqual(self.clip(url), bound.read_bytes())
+            self.assertEqual(self.clip(url, method="HEAD"), b"")
+        self.assertEqual(
+            self.clip(url, 206, headers={**HEADERS, "Range": "bytes=4-7"}), bytes(range(4))
+        )
+        self.clip(url, 416, headers={**HEADERS, "Range": "bytes=500-600"})
+        self.clip(url, 404, headers={})
+        self.clip(url, 409, headers={**HEADERS, "X-Practice-Identity": "other"})
+        self.clip(url, 400, data=b"hidden")
+        self.clip(url, 400, method="HEAD", data=b"hidden")
+        self.clip(url, 404, method="POST")
+        self.clip(url, 405, method="OPTIONS")
+        self.clip(url + "?word=1", 400)
+        self.clip(url[:-1] + "z", 400)
+        self.clip(url[:-64] + "0" * 64, 403)
+        self.clip(url.replace(self.page, DAILY), 403)
+        self.clip(url, 404, client=self.signed_in("both"))
+        self.clip(url, 401, client=self.app.test_client())
+        self.clip("/api/dictation/words/1/tts", 404)
+        self.clip("/api/dictation/tts?word=1", 404)
+        self.clip("/uploads/dictation/lunar.mp3", 404)
+        self.assertEqual(self.client.get(url, headers=HEADERS).status_code, 404)
+        for key, value, status in (
+            ("PRACTICE_DESKTOP_USER_IDS", "", 403),
+            ("PRACTICE_VOCABULARY_WEB_ENABLED", False, 404),
+            ("PRACTICE_DESKTOP_ENABLED", False, 404),
+        ):
+            with patch.dict(self.app.config, {key: value}):
+                self.clip(url, status)
+        self.change(date=(beijing_today() + timedelta(days=1)).isoformat())
+        self.clip(url, 403)
+        self.change(date=beijing_today().isoformat(), dictation_word_end=2)
+        self.clip(url, 403)
+        self.change(dictation_word_end=1, practice_student_id=self.profile_ids[-1])
+        self.clip(url, 403)
+        self.change(cancelled_at=review.utc_naive())
+        self.clip(url, 404)
+        self.assertFalse((root / "tts_cache").exists())
+
+    def test_familiarity_only_viewed_and_next_and_no_foreign_recordings(self):
+        root = self.audio_root()
+        other = root / "foreign.mp3"
+        other.write_bytes(b"ID3-not-a-dictionary-recording")
+        folder = root / "dictation"
+        folder.mkdir()
+        link = folder / "link.mp3"
+        link.symlink_to(other)
+        with self.app.app_context():
+            DictationWord.query.filter_by(book_id=self.book).update(
+                {"audio_us": str(link), "audio_uk": str(folder / "../foreign.mp3")}
+            )
+            db.session.commit()
+        flow = self.call("sync", {})["flow"]
+        self.assertEqual(set(flow["familiarity"][1]), {"word_id", "viewed"})
+        url = flow["familiarity"][0]["audio_tts_url"]
+        self.clip(url, 404)
+        self.assertFalse((root / "tts_cache").exists())
+        second = self.viewed(flow)
+        self.clip(url, 403)
+        for item in second["familiarity"]:
+            self.clip(item["audio_tts_url"], 404)
+        self.assertEqual(self.viewed(second)["current_question"]["mode"], "en_to_zh")
+
+    def test_numeric_exact_cache_unavailable_recovery_and_result(self):
+        self.audio_root()
+        text = "£12.50"
+        flow = self.viewed(self.audio_flow(text, "writing", translation=""))
+        q = flow["current_question"]
+        self.assertEqual(q["question"]["answer_type"], "numeric")
+        self.assertEqual(q["mode"], "audio_to_en")
+        self.assertNotIn(text, json.dumps(flow, ensure_ascii=False))
+        self.assertNotIn("phonetic", q["question"]["prompt"])
+        url = q["question"]["prompt"]["audio_tts_url"]
+        with self.app.app_context():
+            spoken = dictation._dictation_tts_text(classify_numeric_dictation(text)["tts_text"])
+            raw = dictation._dictation_tts_cache_path("kokoro", text)
+            correct = dictation._dictation_tts_cache_path("kokoro", text, spoken)
+            raw.write_bytes(b"ID3-old")
+        self.clip(url, 404)
+        payload = self.attempt(flow, text, "numeric-first")
+        for body in (payload, dict(payload, response_kind="forgot", answer="")):
+            with self.no_writes():
+                self.assertEqual(
+                    self.call("answers", body, status=409)["error"], "audio_unavailable"
+                )
+        self.assertEqual(self.call("state")["flow"]["current_question"], q)
+        correct.write_bytes(b"ID3-current")
+        self.assertEqual(self.clip(url), correct.read_bytes())
+        data = self.call("answers", payload)["feedback"]
+        self.assertTrue(data["is_correct"])
+        self.clip(url, 403)
+        replay = data["answer_feedback"]["audio_tts_url"]
+        self.assertEqual(self.clip(replay), correct.read_bytes())
+        correct.unlink()
+        self.assertTrue(self.call("answers", payload)["feedback"]["idempotent"])
+        finish = dict(queue_token=flow["queue_token"], duration_seconds=7)
+        self.assertEqual(self.call("settle", finish)["settlement"]["accuracy"], 100)
+        self.clip(replay, 403)
+        self.assertTrue(self.call("settle", finish)["already_settled"])
+        self.assertEqual(raw.read_bytes(), b"ID3-old")
+
+    def test_legacy_numeric_snapshot_keeps_legacy_cache(self):
+        self.audio_root()
+        text = "09:30"
+        flow = self.viewed(self.audio_flow(text, "reading", translation=""))
+        with self.app.app_context():
+            q = db.session.get(
+                VocabularyLearningQuestion, flow["current_question"]["learning_question_id"]
+            )
+            q.question_snapshot_json = q.question_snapshot_json.replace("?numeric=1", "")
+            db.session.commit()
+            path = dictation._dictation_tts_cache_path("dashscope", text)
+            path.write_bytes(b"ID3-existing")
+        self.clip(flow["current_question"]["question"]["prompt"]["audio_tts_url"], 403)
+        prompt = self.call("state")["flow"]["current_question"]["question"]["prompt"]
+        self.assertEqual(self.clip(prompt["audio_tts_url"]), path.read_bytes())
+
+    def test_due_audio_only_current_session_no_future_or_cross_user(self):
+        root = self.audio_root()
+        self.due("audio_form_recall")
+        with self.app.app_context():
+            user = db.session.get(User, self.uid)
+            word = DictationWord.query.filter_by(book_id=self.book, sequence=3).one()
+            m = ensure_mastery(user, word, ensure_word_sense(word))
+            m.audio_form_recall_stage = 0
+            m.audio_form_recall_next_due_at = review.utc_naive() - timedelta(days=1)
+            m.audio_form_recall_last_answered_at = review.utc_naive() - timedelta(days=3)
+            db.session.commit()
+        batch = self.call("review/claim", {})["review"]
+        self.assertEqual(batch["total_count"], 2)
+        self.assertEqual(len(batch["items"]), 1)
+        self.assertEqual(batch["items"], batch["words"])
+        item = batch["items"][0]
+        self.assertNotIn("solar", json.dumps(item))
+        self.assertNotIn("windy", json.dumps(item))
+        url = item["question"]["prompt"]["audio_tts_url"]
+        self.clip(url, 404)
+        self.clip(url.replace(self.page, DAILY), 403)
+        daily = self.call("state", base=DAILY)["review"]["items"][0]["question"]["prompt"][
+            "audio_tts_url"
+        ]
+        self.clip(daily, 403, client=self.signed_in("both"))
+        body = {
+            **fields(batch, "session_id session_token queue_token"),
+            **fields(item, "review_item_id question_id word_id sense_id dimension"),
+            "response_kind": "answer",
+            "attempt_id": "due-audio",
+            "answer": "wrong",
+        }
+        with self.no_writes():
+            self.assertEqual(
+                self.call("review/answers", body, status=409)["error"], "audio_unavailable"
+            )
+        with self.app.app_context():
+            rows = db.session.get(VocabularyReviewSession, batch["session_id"]).items
+            future = rows[1].id
+            answer = db.session.get(DictationWord, item["word_id"]).word
+            path = dictation._dictation_tts_cache_path("kokoro", answer)
+        self.assertTrue(path.is_relative_to(root))
+        path.write_bytes(b"ID3-bound")
+        self.assertEqual(self.clip(daily), self.clip(url))
+        self.call("review/answers", dict(body, review_item_id=future), status=409)
+        result = self.call("review/answers", body)
+        self.clip(url, 403)
+        self.clip(daily, 403)
+        self.assertFalse(result["feedback"]["is_correct"])
+        self.clip(result["feedback"]["answer_feedback"]["audio_tts_url"])
+        correction = result["review"]["items"][0]["question"]["prompt"]["audio_tts_url"]
+        self.clip(correction)
+        self.assertTrue(
+            self.call("review/corrections", dict(body, attempt_id="fix", answer=answer))[
+                "feedback"
+            ]["correction_is_correct"]
+        )
+        self.clip(correction, 403)
+        latest = self.call("state", base=DAILY)["review"]["items"][-1]
+        self.assertEqual(latest["review_item_id"], future)
+        with self.app.app_context():
+            db.session.get(VocabularyReviewSession, batch["session_id"]).review_date = (
+                beijing_today() - timedelta(days=1)
+            )
+            db.session.commit()
+        self.clip(latest["question"]["prompt"]["audio_tts_url"], 403)
+
+    def replace_clip(self, sequence, text, recording):
+        with self.app.app_context():
+            DictationWord.query.filter_by(book_id=self.book, sequence=sequence).update(
+                dict(word=text, audio_us=str(recording))
+            )
+            db.session.commit()
+
+    def test_changed_catalog_does_not_retarget_a_frozen_number(self):
+        root = self.audio_root() / "dictation"
+        root.mkdir()
+        before, after = root / "old.mp3", root / "new.mp3"
+        before.write_bytes(b"ID3-before")
+        after.write_bytes(b"ID3-after")
+        flow = self.audio_flow("4.30", translation="", audio_us=str(before))
+        familiar = flow["familiarity"][0]["audio_tts_url"]
+        self.replace_clip(1, "£16.50", after)
+        self.clip(familiar, 404)
+        self.replace_clip(1, "4.30", before)
+        self.assertEqual(self.clip(familiar), before.read_bytes())
+        flow = self.viewed(flow)
+        url = flow["current_question"]["question"]["prompt"]["audio_tts_url"]
+        payload = self.attempt(flow, "4.3", "unchanged")
+        self.replace_clip(1, "£16.50", after)
+        self.clip(url, 404)
+        with self.no_writes():
+            self.call("answers", payload, status=409)
+        self.replace_clip(1, "4.30", before)
+        self.assertEqual(self.clip(url), before.read_bytes())
+        saved = self.call("answers", payload)["feedback"]
+        self.assertTrue(saved["is_correct"])
+        self.replace_clip(1, "£16.50", after)
+        self.clip(saved["answer_feedback"]["audio_tts_url"], 404)
+        self.assertTrue(self.call("answers", payload)["feedback"]["idempotent"])
+
+    def test_changed_review_word_does_not_misgrade_or_lose_saved_attempt(self):
+        root = self.audio_root() / "dictation"
+        root.mkdir()
+        path = root / "bound.mp3"
+        path.write_bytes(b"ID3-bound")
+        self.due("audio_form_recall")
+        batch = self.call("review/claim", {}, base=DAILY)["review"]
+        item = batch["items"][0]
+        body = {
+            **fields(batch, "session_id session_token queue_token"),
+            **fields(item, "review_item_id question_id word_id sense_id dimension"),
+            "response_kind": "answer",
+            "attempt_id": "review-clip",
+            "answer": "solar",
+        }
+        url = item["question"]["prompt"]["audio_tts_url"]
+        self.replace_clip(4, "changed", path)
+        self.clip(url, 404)
+        with self.no_writes():
+            self.call("review/answers", body, base=DAILY, status=409)
+        self.replace_clip(4, "solar", path)
+        self.clip(url)
+        self.assertTrue(self.call("review/answers", body, base=DAILY)["feedback"]["is_correct"])
+        self.replace_clip(4, "changed", path)
+        self.assertTrue(self.call("review/answers", body, base=DAILY)["feedback"]["idempotent"])
+
+    def compare_audio(self, goal):
+        root = self.audio_root() / "dictation_audio"
+        root.mkdir()
+        with self.app.app_context():
+            Task.query.filter_by(dictation_book_id=self.book).update({"vocabulary_goal": goal})
+            expected = {}
+            for word in (
+                DictationWord.query.filter_by(book_id=self.book)
+                .order_by(DictationWord.sequence)
+                .limit(2)
+            ):
+                if word.sequence == 2:
+                    word.word, word.translation = "09:30", ""
+                path = root / f"{word.sequence}.mp3"
+                path.write_bytes(b"ID3-recording" + bytes([word.sequence]))
+                word.audio_uk = str(path)
+                expected[word.id] = word.word, word.translation, path.read_bytes()
+            db.session.commit()
+        client = self.signed_in("both", base="http://localhost")
+        tid = str(self.tasks["both"])
+        auth = self.headers(client, WEB + tid, web=True)
+
+        def browser(route, body):
+            resp = client.post("/api" + WEB + tid + "/" + route, json=body, headers=auth)
+            self.assertEqual(resp.status_code, 200, route)
+            return resp.json
+
+        def run(submit, desktop):
+            history = []
+            flow = submit("sync", {})["flow"]
+            for _ in range(2):
+                item = next(i for i in flow["familiarity"] if not i["viewed"])
+                if desktop:
+                    self.assertEqual(self.clip(item["audio_tts_url"]), expected[item["word_id"]][2])
+                flow = submit(
+                    "familiarity", dict(queue_token=flow["queue_token"], word_id=item["word_id"])
+                )["flow"]
+            while not flow["completed"]:
+                self.assertLess(len(history), 6)
+                q = flow["current_question"]
+                word, meaning, clip = expected[q["word_id"]]
+                if q["mode"].startswith("audio"):
+                    self.assertNotIn(word, json.dumps(flow, ensure_ascii=False))
+                    url = q["question"]["prompt"]["audio_tts_url"]
+                    if desktop:
+                        self.assertEqual(self.clip(url), clip)
+                    else:
+                        self.assertTrue(url.startswith("/dictation/words/"))
+                answer = meaning if q["mode"] == "audio_to_zh" else word
+                payload = self.attempt(flow, answer, "listen-" + str(len(history)))
+                result = submit("answers", payload)["feedback"]
+                self.assertTrue(result["is_correct"])
+                self.assertTrue(submit("answers", payload)["feedback"]["idempotent"])
+                if desktop:
+                    self.assertEqual(self.clip(result["answer_feedback"]["audio_tts_url"]), clip)
+                history.append((word, q["mode"], q["dimension"], result["revealed_answer"]))
+                flow = submit("sync", {})["flow"]
+            finish = dict(queue_token=flow["queue_token"], duration_seconds=15)
+            score = submit("settle", finish)["settlement"]
+            self.assertTrue(submit("settle", finish)["already_settled"])
+            self.assertEqual(score["accuracy"], 100)
+            self.assertEqual(score["total_count"], 3 if goal == "listening" else 2)
+            return history, fields(
+                score,
+                "server_scored vocabulary_goal dimensions correct_count total_count retry_count accuracy",
+            )
+
+        self.assertEqual(run(browser, False), run(self.call, True))
+
+    def test_web_and_desktop_listening_and_number(self):
+        self.compare_audio("listening")
+
+    def test_web_and_desktop_comprehensive_and_number(self):
+        self.compare_audio("comprehensive")

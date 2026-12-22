@@ -201,7 +201,10 @@
         }
       });
       audio.addEventListener('ended', () => {
-        if (current()) this.set('idle');
+        if (current()) {
+          this.onEnded?.(audio);
+          this.set('idle');
+        }
       });
       audio.addEventListener('error', fail);
       this.timer = setTimeout(fail, 8000);

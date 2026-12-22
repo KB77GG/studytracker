@@ -15,6 +15,7 @@ function page(boot = {}) {
       busy() {}
       audio() {}
       toast() {}
+      message() {}
     },
   };
   const document = {getElementById:()=>null,querySelector:()=>({})};
@@ -98,4 +99,57 @@ test('task entry remains read-only, correction cannot reconstruct a pronunciatio
   assert.equal(app.model.state,'correction');
   assert.equal(app.model.audioUrl,'');
   assert.deepEqual(calls,[['state',true],['state',true]]);
+});
+
+function listening(app, mode = 'audio_to_en', url) {
+  app.boot.api_base = '/practice/desktop/words/tasks/9';
+  const audio = url ?? app.boot.api_base + '/audio/' + 'c'.repeat(64);
+  const question = {prompt:{audio_tts_url:audio},options:[{id:'test',label:'合成'}]};
+  app.apply({stage:'learning',flow:{phase:'recall',current_question:{learning_question_id:1,mode,question}}});
+  return audio;
+}
+
+test('listening requires completed playback for answer and forgot, stale events never unlock', async () => {
+  for (const mode of ['audio_to_zh','audio_to_en']) {
+    const {app,calls} = page();
+    const url = listening(app,mode);
+    assert.equal(app.model.audioUrl,url);
+    app.model.draft = 'draft';
+    app.model.selected = 0;
+    app.player.url = url;
+    app.player.onEnded({currentTime:0});
+    await app.submit('forgot');
+    await app.submit('answer');
+    assert.deepEqual(calls,[]);
+    app.player.onEnded({currentTime:1});
+    assert.equal(app.model.awaitingAudio,false);
+    app.show('question');
+    assert.equal(app.model.awaitingAudio,true);
+    app.player.onEnded({currentTime:1});
+    assert.equal(app.model.awaitingAudio,true);
+    assert.equal(app.model.draft,'draft');
+  }
+});
+
+test('only local current-scope clips are used and missing optional audio never blocks', () => {
+  const {app} = page();
+  for (const value of ['','/api/dictation/words/1/tts','https://example.invalid/tts',
+    '/practice/desktop/words/tasks/8/audio/'+'a'.repeat(64)]) {
+    listening(app,'audio_to_en',value);
+    assert.equal(app.model.audioUrl,'');
+    assert.equal(app.model.awaitingAudio,true);
+    listening(app,'en_to_zh',value);
+    assert.equal(app.model.audioUrl,'');
+    assert.equal(app.model.awaitingAudio,false);
+  }
+});
+
+test('legacy nested and dictation mode snapshots also require listening', async () => {
+  for (const q of [{dictation_mode:'audio_to_zh'}, {question:{mode:'audio_to_en'}}]) {
+    const {app,calls} = page();
+    app.apply({stage:'review',review:{session_id:1,items:[{...q,review_item_id:8}]}});
+    assert.equal(app.model.awaitingAudio,true);
+    await app.submit('forgot');
+    assert.deepEqual(calls,[]);
+  }
 });

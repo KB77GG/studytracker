@@ -92,7 +92,7 @@ test('temporary identity, lockfile and Forge payload', () => {
 
 test('channel marker replaces any renderer values only on approved requests', () => {
   const { version } = require('../package.json');
-  assert.match(version, /^0\.1\.0-d15\.0$/);
+  assert.match(version, /^0\.1\.0-d16\.0$/);
   const headers = { 'x-studytracker-client': 'untrusted', 'X-STUDYTRACKER-CLIENT': 'duplicate', Accept: 'text/html' };
   for (const [path, method, type] of [
     [entry, 'GET', 'mainFrame'], ['/login', 'POST', 'mainFrame'],
@@ -178,6 +178,24 @@ test('word workbench separates assigned tasks, daily review, and same-origin wri
             assert(!allowRequest(origin,bad,method,type));
           }
         }
+      }
+    }
+  }
+});
+
+test('pronunciation is media only, within an assigned or daily route', () => {
+  const root = origin + entry + 'words/';
+  for (const base of [root + 'review', root + 'tasks/15']) {
+    const url = base + '/audio/' + 'a'.repeat(64);
+    for (const method of ['GET','HEAD','POST','PUT','OPTIONS']) {
+      for (const type of ['mainFrame','subFrame','xhr','media','script','image']) {
+        const ok = type === 'media' && ['GET','HEAD'].includes(method);
+        assert.equal(allowRequest(origin,url,method,type),ok);
+        for (const bad of [url+'?word=a',url+'?',url+'#a',url+'/',url+'b',url.slice(0,-1),
+          base+'/audio/1',root+'audio/'+ 'a'.repeat(64),origin+'/api/dictation/words/1/tts',
+          origin+'/api/dictation/tts?word=audio',origin+'/uploads/tts_cache/audio.mp3',
+          url.replace('/audio/', '/%61udio/'), url.replace('/audio/', '/other/../audio/')])
+          assert(!allowRequest(origin,bad,method,type));
       }
     }
   }

@@ -963,14 +963,17 @@ def _dictation_tts_cache_texts(word: str, tts_text: str, include_legacy: bool = 
     return texts
 
 
-def _dictation_tts_cache_path_for_key(provider_key: str, word: str, tts_text: str) -> Path:
+def _dictation_tts_cache_path_for_key(
+    provider_key: str, word: str, tts_text: str, *, create: bool = True
+) -> Path:
     speech_word = strip_part_of_speech_prefix(word)
 
     raw_safe = re.sub(r"[^a-zA-Z0-9_-]+", "_", speech_word.lower()) or "tts"
     text_hash = hashlib.md5(tts_text.lower().encode()).hexdigest()
     safe_name = raw_safe if len(raw_safe) <= 64 else text_hash
     tts_dir = Path(current_app.config.get("UPLOAD_FOLDER", Path(current_app.root_path) / "uploads")) / "tts_cache"
-    tts_dir.mkdir(parents=True, exist_ok=True)
+    if create:
+        tts_dir.mkdir(parents=True, exist_ok=True)
     return tts_dir / f"{provider_key}_dict_{safe_name}_{text_hash[:8]}.mp3"
 
 
@@ -995,6 +998,8 @@ def _dictation_tts_cache_candidates(
     tts_text: str | None = None,
     providers: list[str] | None = None,
     include_legacy: bool = True,
+    *,
+    create: bool = True,
 ) -> list[tuple[str, Path]]:
     tts_text = tts_text if tts_text is not None else _dictation_tts_text(word)
     provider_order = providers if providers is not None else _dictation_tts_provider_order()
@@ -1003,7 +1008,7 @@ def _dictation_tts_cache_candidates(
     for provider in provider_order:
         for cache_text in _dictation_tts_cache_texts(word, tts_text, include_legacy):
             for provider_key in _dictation_provider_cache_keys(provider, include_legacy):
-                path = _dictation_tts_cache_path_for_key(provider_key, word, cache_text)
+                path = _dictation_tts_cache_path_for_key(provider_key, word, cache_text, create=create)
                 if path in seen_paths:
                     continue
                 seen_paths.add(path)
@@ -1209,14 +1214,21 @@ def word_tts(word_id):
         full_path = os.path.join(current_app.root_path, audio_path)
         if os.path.exists(full_path):
             return send_file(full_path, mimetype="audio/mpeg")
+    text, options = word_speech_request(word, request.args.get("numeric") == "1")
+    if not text:
+        return jsonify({"ok": False, "error": "missing_word"}), 400
+    return _proxy_tts_for_word(text, **options)
+
+
+def word_speech_request(word, numeric_prompt):
+    """Pure speech selection shared with the desktop's read-only cache lookup."""
     raw_text = strip_part_of_speech_prefix(word.word)
     # Only new numeric-question URLs opt in. Existing task snapshots and
     # their cached audio keep the legacy behavior, as do bound recordings.
-    if request.args.get("numeric") == "1":
+    if numeric_prompt:
         numeric = classify_numeric_dictation(raw_text)
         if numeric:
-            return _proxy_tts_for_word(
-                raw_text,
+            return raw_text, dict(
                 preferred_providers=["dashscope"],
                 spoken_text=numeric["tts_text"],
                 allow_legacy_cache=False,
@@ -1228,9 +1240,9 @@ def word_tts(word_id):
         else canonical_vocabulary_word(word.word, word.accepted_answers) or raw_text
     )
     if not text:
-        return jsonify({"ok": False, "error": "missing_word"}), 400
+        return "", {}
     preferred_providers = ["dashscope"] if has_numeric_content else None
-    return _proxy_tts_for_word(text, preferred_providers=preferred_providers)
+    return text, dict(preferred_providers=preferred_providers)
 
 
 @dictation_bp.route("/tts/prewarm", methods=["POST"])
