@@ -1,11 +1,14 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
-## 2026-12-22 — 审阅问题修复与单人换卷（Claude 云端会话，分阶段进行）
+## 2026-12-22 — 审阅问题修复与单人换卷（Claude 云端会话，三个阶段均已完成）
 
 - 分支 `claude/laughing-pasteur-il1c9z`，基线 `96cab0ee`。任务见[接手说明](reviews/student-practice-w6-20261218/d1-12/CLAUDE_NEXT.md)。
 - **阶段一（网页判分与批改版本 W1–W5）已完成**：[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE1_WEB_PAPER.md)、[可直接对主线审阅的补丁](reviews/student-practice-w6-20261218/d1-12/web-on-main.patch)。取代原 `ca0c6016` 的文件副本做法。
 - **阶段二（监考说明 M1–M2、学习桌 D1–D4）已完成**：[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE2_GUARD_DESK.md)。没有表结构变化，没有改窗口、锁卷或 Electron 导航限制。Mac 全屏红色按钮仍待点验，正式桌面模考保持关闭。
-- **上线前必须先建表**：`scripts/create_mock_exam_paper_tables.py`。未建表时新场次按设计拒绝开考。
+- **阶段三（老师单人换卷并推送 S01–S11）已完成**：[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE3_REPLACEMENT.md)、[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)。开关 `MOCK_EXAM_REPLACEMENT_ENABLED` 默认关闭。
+- **上线前必须先建表**：`scripts/create_mock_exam_paper_tables.py`，未建时新场次按设计拒绝开考；`scripts/create_mock_exam_replacement_table.py`，未建时换卷不可用，其余照常。
+- **回退注意**：换过卷后不要退回不认识 `status = "replaced"` 的旧代码。先关开关，再核对 `mock_exam_replacement` 里的场次。
+- **下一步**：审阅本分支；在 Mac 上点验全屏红色按钮；决定网页修复何时上线（见 `web-on-main.patch`，基于 `main@675e9426`）；换卷的建表、启用另行授权。
 - 没有合并 main、部署、动生产库或上传小程序。线上仍有 W1–W5，修复上线前，有人在网页模考时不要向主线推送试卷变更。
 
 ## 2026-12-22 — 独立审阅与下一轮交接

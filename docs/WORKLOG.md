@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-22 — 老师单人换卷并推送，阶段三与复验（Claude）
+
+S01–S11 用合成数据在网页和 Linux 真实 Electron 窗口通过，见[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE3_REPLACEMENT.md)和[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)。新增一张表，功能默认关闭。推送到 `claude/laughing-pasteur-il1c9z`，没有合并、部署或动生产库。
+
 ## 2026-12-22 — 监考说明与学习桌修复，阶段二（Claude）
 
 M1–M2、D1–D4 均已修复并在 Linux 真实 Electron 窗口实测，见[交付说明](reviews/student-practice-w6-20261218/d1-12/STAGE2_GUARD_DESK.md)。没有表结构变化。Mac 全屏红色按钮待点验。没有合并或部署。
