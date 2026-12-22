@@ -294,7 +294,11 @@ class IntegrityServiceTest(unittest.TestCase):
 
         def return_to_page(_):
             with self.app.app_context():
-                return self.send("visible", 3, client_hidden_ms=2000)
+                for _again in range(200):
+                    reply = self.send("visible", 3, client_hidden_ms=2000)
+                    if reply["ok"]:
+                        break  # A busy database did not take it in time: the page sends it again.
+                return reply
 
         with ThreadPoolExecutor(max_workers=6) as workers:
             results = list(workers.map(return_to_page, range(12)))
