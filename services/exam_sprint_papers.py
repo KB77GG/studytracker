@@ -149,14 +149,19 @@ def compose_sprint_paper(root, subject, selections, *, catalog=None):
     }
 
 
-def save_sprint_paper(root, payload):
+def paper_path(root, payload):
+    """Where this composed paper is kept; its content decides the name."""
     subject = payload["subject"]
     digest = hashlib.sha256(_bytes(payload)).hexdigest()
-    test_id = f"sprint_{subject}_{digest[:24]}"
     folder = state_directory(root) / "papers"
     if folder.is_symlink():
         raise SprintPaperError("组卷保存目录不可用。")
-    path = folder / f"{test_id}.json"
+    return folder / f"sprint_{subject}_{digest[:24]}.json"
+
+
+def save_sprint_paper(root, payload):
+    path = paper_path(root, payload)
+    test_id = path.stem
     _immutable_bytes(path, _bytes({**payload, "id": test_id}))
     return test_id
 
