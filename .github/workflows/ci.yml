@@ -476,15 +476,17 @@ jobs:
         run: |
           python docs/reviews/practice-web-batch1-20261126/run_tests.py \
             tests.test_practice_c1_legacy_contract_app tests.test_practice_c1_teacher_web_render_app
-      # 网页模考最后几秒：边输入边到点。合成试卷和录音，只访问本机。
-      - name: Test typing until the time of a web mock exam is up
+      # 模考最后几秒：边输入边到点，网页和桌面端的页面。合成试卷和录音，只访问本机。
+      - name: Test typing until the time of a mock exam is up
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           PRACTICE_REQUIRE_BROWSER: "1"
         run: |
-          python docs/reviews/practice-web-batch1-20261126/run_tests.py \
-            tests.test_mock_exam_typing_browser
+          status=0
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_mock_exam_typing_browser || status=1
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_desktop_exam_typing_browser || status=1
+          exit $status
       # 学生网页模考：换卷送达、断线保存、重复场次、学生电脑时钟不准。合成录音和试卷，只访问本机。
       - name: Test the web mock exam in Chromium
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}

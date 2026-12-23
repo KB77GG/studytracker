@@ -1,0 +1,231 @@
+'use strict'
+
+/* What the student writes until the end of a desktop exam reaches the server in time, and the page
+   calls nothing saved which the server has not confirmed. The server itself takes no late answers:
+   tests/test_desktop_exam_last_seconds.py sends it what this page sends. */
+
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const { open } = require('./helpers/desktop_exam_page')
+
+const TEXT = 'learning matters'
+const same = (kept, shown) => Object.keys(shown).every(id => (kept[id] || '') === (shown[id] || ''))
+
+const honest = page => () => {
+  if (page.looksSaved()) assert.ok(same(page.kept, page.answers), `"${page.label()}" with ${page.left()} ms left`)
+}
+
+// One letter after the other, without a pause in which the page could save.
+async function type(page, text, every = 0.3) {
+  for (let i = 1; i <= text.length; i += 1) {
+    await page.pass(every, honest(page))
+    page.edit(2, text.slice(0, i))
+    honest(page)()
+  }
+}
+
+async function begun(options) {
+  const page = open(options)
+  await page.pass(0.1 + page.lag / 100)
+  page.edit(1, 'FALSE')
+  honest(page)()
+  await page.pass(1 + page.lag / 100, honest(page))
+  assert.match(page.label(), /^已保存到服务器/)
+  return page
+}
+
+test('typing until the time is up loses neither an earlier change nor more than the last letters', async () => {
+  const page = await begun({ left: 60 })
+  await page.pass(page.left() / 1000 - 5, honest(page))
+  page.edit(1, 'TRUE')
+  await type(page, TEXT)
+  await page.pass(2)
+  assert.equal(page.kept[1], 'TRUE')
+  assert.ok(TEXT.startsWith(page.kept[2]) && page.kept[2].length >= TEXT.length - 2, `"${page.kept[2]}"`)
+  assert.ok(page.saves().length <= 18, `${page.saves().length} saves`)
+  assert.ok(page.saves().every(one => one.left > 0), 'nothing late')
+  assert.equal(page.loads, 1, 'on to the result')
+})
+
+test('typing on sends no save after the other, however slow the connection is', async () => {
+  for (const lag of [20, 150, 400]) {
+    const page = await begun({ left: 3600, lag })
+    const rate = async seconds => {
+      const before = page.saves().length
+      await type(page, 'x'.repeat(seconds * 5), 0.2)
+      return page.saves().length - before
+    }
+    const sent = await rate(60)
+    assert.ok(sent >= 15 && sent <= 21, `${sent} saves in a minute`)
+    page.now += page.left() - 12000
+    const last = await rate(11)
+    assert.ok(last >= 8 && last <= 16, `${last} saves in the last seconds`)
+  }
+})
+
+test('in the middle of the exam no edit waits for longer than three seconds', async () => {
+  const page = await begun({ left: 1800 })
+  let waiting = 0
+  for (let i = 0; i < 100; i += 1) {
+    page.edit(2, `letter ${i}`)
+    await page.pass(0.2, () => {
+      honest(page)()
+      waiting = same(page.kept, page.answers) ? 0 : waiting + 50
+      assert.ok(waiting <= 3300, `${waiting} ms`) // with the way to the server
+    })
+  }
+})
+
+test('the receipt of an older save does not make a newer edit look saved', async () => {
+  // The edit goes out after a pause, whenever the page happens to ask the server for news.
+  for (const begin of [0, 0.5, 1, 1.5, 2, 2.5]) {
+    const page = await begun({ left: 600 })
+    await page.pass(begin)
+    page.hold = one => one.action === 'save'
+    page.edit(1, 'NOT GIVEN')
+    await page.pass(0.5, honest(page))
+    const [old] = page.saves().slice(-1)
+    page.edit(1, 'TRUE')
+    await page.pass(0.5, honest(page))
+    assert.equal(page.saves().at(-1), old, 'one save at a time')
+    page.hold = () => false
+    page.kept = old.body.answers
+    old.reply(200, { ok: true, saved: '2026-12-23T00:00:03Z' })
+    await page.settled()
+    assert.equal(page.looksSaved(), false)
+    await page.pass(0.6, honest(page))
+    assert.equal(page.kept[1], 'TRUE', `${begin} s`)
+    assert.ok(page.looksSaved())
+  }
+})
+
+test('near the end nothing waits for a save which gets no answer, and the newer one stays', async () => {
+  const page = await begun({ left: 60 })
+  await page.pass(page.left() / 1000 - 8)
+  let stuck
+  page.hold = one => { if (one.action === 'save') stuck ||= one; return one === stuck }
+  page.edit(1, 'NOT GIVEN')
+  await page.pass(2.9, honest(page))
+  assert.ok(stuck)
+  page.edit(1, 'TRUE')
+  await type(page, TEXT.slice(0, 12))
+  await page.pass(0.6, honest(page))
+  assert.deepEqual([page.kept[1], page.kept[2], page.looksSaved()], ['TRUE', TEXT.slice(0, 12), true])
+  // The older one was held up on the network. It gets there last, and so does its receipt.
+  const newest = page.saves().at(-1).body
+  assert.ok(stuck.body.browser && stuck.body.browser === newest.browser && stuck.body.save < newest.save)
+  stuck.reply(200, { ok: true, saved: '2026-12-23T00:00:55Z' })
+  await page.settled()
+  assert.ok(page.looksSaved())
+})
+
+// Then the newest answers go out: after a receipt with the next pause, without a connection within a
+// quarter of the time which is left, and when the server was busy as soon as it answers again.
+for (const [outcome, within] of [['receipt', 0.6], ['no connection', 1.6], ['busy', 3.6]]) {
+  test(`at most two saves are on their way, and after ${outcome} comes the newest`, async () => {
+    const page = await begun({ left: 60 })
+    await page.pass(page.left() / 1000 - 11)
+    page.hold = one => one.action === 'save'
+    page.edit(1, 'TRUE')
+    await type(page, TEXT.slice(0, 12), 0.5)
+    const waiting = page.saves().filter(one => !one.done)
+    assert.equal(waiting.length, 2)
+    page.hold = () => false
+    for (const one of waiting) {
+      if (outcome === 'receipt') one.reply(200, { ok: true, saved: '2026-12-23T00:00:50Z' })
+      if (outcome === 'busy') one.reply(503, { ok: false, error: 'integrity_unavailable' })
+      if (outcome === 'no connection') one.fail()
+    }
+    await page.settled()
+    assert.equal(page.looksSaved(), false)
+    await page.pass(within, honest(page))
+    assert.deepEqual([page.kept[1], page.kept[2]], ['TRUE', TEXT.slice(0, 12)])
+  })
+}
+
+test('a save without an answer is given up after a while, and the newest goes out', async () => {
+  const page = await begun({ left: 1800 })
+  let stuck
+  page.hold = one => { if (one.action === 'save') stuck ||= one; return one === stuck }
+  page.edit(1, 'NOT GIVEN')
+  await page.pass(2)
+  page.edit(1, 'TRUE')
+  await page.pass(5, honest(page))
+  assert.equal(page.saves().at(-1), stuck)
+  await page.pass(5, honest(page))
+  assert.ok(stuck.stopped)
+  assert.deepEqual([page.kept[1], page.looksSaved()], ['TRUE', true])
+})
+
+test('handing in near the end does not wait for a save without an answer, and has the newest number', async () => {
+  const page = await begun({ left: 60 })
+  await page.pass(page.left() / 1000 - 12.6)
+  page.hold = one => one.action === 'save'
+  page.edit(1, 'NOT GIVEN')
+  await page.pass(5.5)
+  assert.ok(page.saves().some(one => !one.done))
+  page.edit(1, 'TRUE')
+  page.submit()
+  await page.pass(0.2)
+  const last = page.requests.at(-1)
+  assert.deepEqual([last.action, last.body.answers[1], page.kept[1]], ['submit', 'TRUE', 'TRUE'])
+  assert.ok(last.left > 5000, `${last.left} ms left`)
+  assert.ok(page.saves().every(one => one.body.browser === last.body.browser && one.body.save < last.body.save))
+  assert.equal(page.loads, 1)
+})
+
+test('once the time is up nothing more is saved, and the page asks for the result', async () => {
+  const page = await begun({ left: 20 })
+  page.hold = one => one.action === 'save'
+  page.edit(1, 'TRUE')
+  await page.pass(page.left() / 1000 + 0.3, honest(page))
+  assert.equal(page.label(), '等待收卷回执')
+  const sent = page.saves().length
+  await page.pass(10)
+  assert.equal(page.saves().length, sent)
+  assert.equal(page.loads, 1)
+})
+
+test('a save which failed is repeated without another edit', async () => {
+  const page = await begun({ left: 300 })
+  let tried = 0
+  page.hold = one => {
+    if (one.action !== 'save') return false
+    tried += 1
+    setImmediate(one.fail)
+    return true
+  }
+  page.edit(1, 'TRUE')
+  await page.pass(30, honest(page))
+  assert.ok(tried >= 5 && tried <= 22, `${tried} attempts in 30 s`)
+  assert.equal(page.looksSaved(), false)
+  page.hold = () => false
+  await page.pass(10, honest(page))
+  assert.deepEqual([page.kept[1], page.looksSaved()], ['TRUE', true])
+})
+
+test('what was sent before the page took over the draft of the server confirms no later edit', async () => {
+  const page = await begun({ left: 60 })
+  await page.pass(page.left() / 1000 - 11.5)
+  let stuck
+  page.hold = one => { if (one.action === 'save') stuck ||= one; return one === stuck }
+  page.edit(1, 'NOT GIVEN')
+  page.edit(1, 'TRUE')
+  page.edit(1, 'NOT GIVEN')
+  await page.pass(0.6)
+  assert.ok(stuck)
+  page.locked = true
+  await page.pass(3.2)
+  assert.equal(page.label(), '未确认的修改不计入草稿')
+  page.locked = false
+  await page.pass(3.2)
+  assert.equal(page.answers[1], 'FALSE', 'as the server has it')
+  page.hold = one => one.action === 'save'
+  for (const letters of ['a', 'ab', 'abc', 'abcd']) page.edit(2, letters) // as many as there were before
+  stuck.reply(200, { ok: true, saved: '2026-12-23T00:00:55Z' })
+  await page.pass(0.2)
+  assert.equal(page.looksSaved(), false)
+  page.hold = () => false
+  await page.pass(1.5, honest(page))
+  assert.equal(page.kept[2], 'abcd')
+})

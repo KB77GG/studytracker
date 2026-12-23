@@ -36,8 +36,11 @@
   let pending = !!previous?.pending, interrupted=!!previous?.dirty;
   let server = Date.parse(config.server), anchor = performance.now(), end = Date.parse(config.deadline);
   let audioEnd=Infinity;
+  // Edits are counted as long as the page lives. ``saved``: how many of them the server has.
   let edits=0, saved=0, answers={}, mounted=false, saving, playlist, flushing=false, recovery=false;
-  let offline=false, frozen=false, failed=false, writing=false;
+  let offline=false, frozen=false, failed=false;
+  const visit=crypto.randomUUID();  // with a number: which of two saves this page sent later
+  let sends=0, writing=0, late=0;
   let epoch=0, verifying=false, wakeTimer;
   let lacking=0;  // before the start: when to look again for a paper or recording which is gone
   const now = ()=>server+performance.now()-anchor;
@@ -103,7 +106,7 @@
       clearTimeout(saving);
       if (mounted) {
         interrupted ||= saved!==edits;
-        edits=saved=0;
+        saved=edits;
         mounted=false;
         savedLabel(interrupted?'未确认的修改不计入草稿':'以服务器草稿为准',interrupted);
       }
@@ -220,7 +223,8 @@
     setTimeout(leave,2500);
   }
   let chain=Promise.resolve();
-  function post(action,payload={}) {
+  // One request after the other, except for a save which goes out ``beside`` them.
+  function post(action,payload={},beside=false) {
     const generation=epoch;
     async function run() {
       checkGap();
@@ -305,6 +309,7 @@
         return null;
       }
     }
+    if (beside) return run();
     const result=chain.then(run);
     chain=result.catch(()=>{});
     return result;
@@ -440,7 +445,7 @@
     const unchanged=mounted && (keep || (Object.keys(data.answers).length===Object.keys(answers).length &&
       Object.keys(answers).every(key=>data.answers[key]===answers[key])));
     mounted=true;
-    if (!unchanged) { edits=saved=0; answers=data.answers; }
+    if (!unchanged) { saved=edits; answers=data.answers; }
     $('mark').innerHTML='<span></span>'.repeat(16);
     for (const item of $('mark').children) item.textContent=config.mark;
     $('manual').hidden=listening;
@@ -448,8 +453,7 @@
     if (!unchanged) DesktopExamPaper.render(data.units,base,answers,()=>{
       if (edits++===saved) checkpoint();
       savedLabel(offline?'修改未确认，等待重连':'尚未保存',true);
-      clearTimeout(saving);
-      saving=setTimeout(save,400);
+      saveSoon();
     });
     if (keep) savedLabel('保留未保存的输入，等待重试',true);
     else savedLabel(Object.keys(answers).length?'已恢复服务器草稿':'作答后自动保存到服务器');
@@ -475,19 +479,48 @@
     }
     void flush();
   }
+  // Comes back for what is still unsaved while the student types on: every three seconds, and
+  // near the end within a quarter of the time which is left. practice_shell.js does the same.
+  const quarter=()=>(end-now())/4;
+  const near=()=>quarter()<3000;
+  function insist() {
+    if (late) return;
+    late=setTimeout(()=>{
+      late=0;
+      if (saved===edits || done || failed || due()) return;
+      void save();
+      insist();
+    },Math.max(500,Math.min(3000,quarter())));
+  }
+  function saveSoon() {
+    clearTimeout(saving);
+    saving=setTimeout(save,400);
+    insist();
+  }
+  const sheet=()=>({answers:{...answers},browser:visit,save:++sends});
   async function save() {
-    if (writing || guarded() || busy || saved===edits || events.length || $('desk').hidden) return;
-    writing=true;
+    // Near the end nothing waits for a save without an answer: the newest one goes out beside it.
+    const beside=near();
+    if (writing>(beside?1:0) || guarded() || busy || saved===edits || events.length || $('desk').hidden) return;
+    writing++;
+    clearTimeout(late);
+    late=0;
+    insist();
     const revision=edits;
     savedLabel('正在保存到服务器…',true);
-    const result=await post('save',{answers:{...answers}});
-    writing=false;
+    const result=await post('save',sheet(),beside);
+    writing--;
     if (done || state.is_locked || frozen || !mounted) return;
-    if (result?.saved && revision===edits && !pending) {
-      saved=revision;
-      checkpoint();
-      savedLabel('已保存到服务器 · '+new Date(result.saved).toLocaleTimeString('zh-CN',{hour12:false}));
-    } else if (!pending) savedLabel('尚未保存，等待重试',true);
+    if (result?.saved) saved=Math.max(saved,revision);
+    if (pending) return;
+    if (saved!==edits) {
+      savedLabel('尚未保存，等待重试',true);
+      if (result?.saved) saveSoon();  // what was typed meanwhile waits for a pause again
+      return;
+    }
+    if (!result?.saved) return;  // the save beside this one had everything
+    checkpoint();
+    savedLabel('已保存到服务器 · '+new Date(result.saved).toLocaleTimeString('zh-CN',{hour12:false}));
   }
   $('manual').onclick=()=>{
     $('summary').textContent=$('count').textContent+'。'+(listening?'提交后进入阅读，不能返回听力。':'提交后整场结束。');
@@ -504,7 +537,7 @@
       pending=true;
       checkpoint();
       savedLabel('交卷待确认',true);
-      await post('submit',{answers:{...answers}});
+      await post('submit',sheet(),near());
     } else notice('请等待监考记录同步后再次交卷。');
     busy=false;
     if (!done) {
