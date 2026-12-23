@@ -754,12 +754,13 @@ function initReadingSplitter() {
   });
 }
 
-function updateExamSavedIndicator(label = "Saved") {
+function updateExamSavedIndicator(state) {
+  // Only the shell knows whether the server has confirmed the newest answers.
   const indicator = document.getElementById("examSavedIndicator");
-  if (indicator) indicator.textContent = label;
+  if (indicator) indicator.textContent = { saved: "Saved", error: "保存失败", restored: "Restored" }[state] || "Saving…";
 }
 
-async function persistExamDraft(reason = "local") {
+async function persistExamDraft(reason = "local", signal) {
   if (practiceRedo.resume?.persist && (practiceRedo.resume.blocked() || !practiceRedo.suppressDraftWrites())) {
     try { await practiceRedo.resume.persist(answers, reason, null, Array.from(flaggedQuestions)); }
     catch (_) { return false; }
@@ -774,26 +775,26 @@ async function persistExamDraft(reason = "local") {
     if (!serverDraft) return false;
   }
   if (!serverDraft || reason === "local") return true;
-  updateExamSavedIndicator("Saving…");
   const sent = { ...answers };
+  const number = serverDraft.number();
   try {
     const response = await fetch(persistenceContext.draft_url, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       keepalive: reason === "pagehide" || reason === "visibilitychange",
-      body: JSON.stringify({ answers: sent })
+      signal,
+      body: JSON.stringify({ answers: sent, ...number })
     });
     const data = await response.json();
-    if (!response.ok || !data.ok) {
-      if (data.submitted && data.next_url) window.location.replace(data.next_url);
-      throw new Error(data.error || "draft_save_failed");
+    if (data.submitted && data.next_url) {
+      window.location.replace(data.next_url);
+      return null;
     }
-    serverDraft.sent(sent);
-    updateExamSavedIndicator();
+    if (!response.ok || !data.ok) return false;
+    serverDraft.sent(sent, number);
     return true;
   } catch (_error) {
-    updateExamSavedIndicator("保存失败");
     return false;
   }
 }
@@ -804,8 +805,8 @@ function restoreExamDraft() {
     const saved = JSON.parse(localStorage.getItem(examDraftStorageKey) || "{}");
     if (saved && typeof saved === "object" && !Array.isArray(saved)) {
       Object.assign(answers, saved);
-      if (Object.values(saved).some(value => String(value || '').trim()) && practiceShellController?.markRestored?.()) {
-        updateExamSavedIndicator("Restored");
+      if ((!serverDraft || serverDraft.has(saved)) && Object.values(saved).some(value => String(value || '').trim())) {
+        practiceShellController?.markRestored?.();
       }
     }
   } catch (_error) {
@@ -872,27 +873,23 @@ function mergeReadingExamDraft(remote, known) {
   // Cache server-only fields for the next synchronous restore. A completed
   // submission removes this key and must never have it recreated by a late GET.
   if (document.getElementById("examFinishBtn")?.disabled) return;
-  if (Array.from(added).some(id => answers[id].trim()) && practiceShellController?.markRestored?.()) {
-    updateExamSavedIndicator("Restored");
-  }
   persistExamDraft();
 }
 
 const serverDraft = persistenceContext?.draft_url ? PracticeShell.serverDraft({
   url: persistenceContext.draft_url, key: examDraftStorageKey,
   skip: () => Boolean(historyAttemptId) || practiceRedo.skipRestore(),
-  merge: mergeReadingExamDraft
+  merge: mergeReadingExamDraft,
+  shown: () => practiceContext?.read_only ? {} : answers,
+  shell: () => practiceShellController
 }) : null;
 
-async function saveReadingExamDraft(reason) {
+async function saveReadingExamDraft(reason, signal) {
   // PUT replaces the whole draft. Only remote writes wait until it has been
   // read. Typing and the synchronous local save never wait for it.
-  if (!await serverDraft.read()) {
-    updateExamSavedIndicator("保存失败");
-    return false;
-  }
-  if (document.getElementById("examFinishBtn")?.disabled) return false;
-  return persistExamDraft(reason);
+  if (!await serverDraft.read()) return false;
+  if (document.getElementById("examFinishBtn")?.disabled) return null; // handing in sends them all
+  return persistExamDraft(reason, signal);
 }
 
 function escapeHtml(value) {
@@ -1810,10 +1807,13 @@ practiceShellController = practiceContext?.embed_review ? null : PracticeShell.i
     try { paperResume?.capture(); }
     catch (_) { practiceShellController.setStatus('保存失败，点击重试', 'error'); return false; }
   },
-  save: serverDraft ? saveReadingExamDraft : persistExamDraft
+  save: serverDraft ? saveReadingExamDraft : persistExamDraft,
+  onStatus: updateExamSavedIndicator,
+  remaining: examContext ? () => Date.parse(examContext.deadline_at) - window.examNow?.() : undefined,
+  ordered: Boolean(examContext && !practiceContext) // practice tasks take saves as they come
 });
 restoreExamDraft();
-serverDraft?.read();
+serverDraft?.read().then(read => { if (!read && examContext) practiceShellController.markDirty(); });
 initReadingSplitter();
 renderPassageTabs();
 updatePracticeHeader();
@@ -1854,7 +1854,9 @@ window.EXAM_CONTEXT = examContext;
   const finishBtn = document.getElementById('examFinishBtn');
   const sectionLabel = ctx.section_label || '本部分';
   const handIn = MockExamHandIn.create(ctx, {
-    payload: () => ({ answers, duration_seconds: Math.floor((Date.now() - startedAt) / 1000) }),
+    payload: () => ({
+      answers, duration_seconds: Math.floor((Date.now() - startedAt) / 1000), ...serverDraft.number()
+    }),
     confirmed() { serverDraft.forget(); localStorage.removeItem(examDraftStorageKey); },
     // Nothing is saved while the paper is being handed in.
     failed() { practiceShellController?.flush('hand-in'); }
@@ -1914,6 +1916,8 @@ window.EXAM_CONTEXT = examContext;
     checkingDraft = true;
     finishBtn.textContent = '正在核对草稿…';
     const ready = await serverDraft.refresh();
+    // While the question below is open nothing is saved, and the time may run out.
+    if (ready) await practiceShellController?.flush('hand-in');
     checkingDraft = false;
     if (handIn.begun() || !isLastPassage()) return;
     if (!ready) {

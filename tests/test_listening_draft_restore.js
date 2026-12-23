@@ -20,7 +20,7 @@ function open({here = {}, server, blocked} = {}) {
     Object.defineProperty(unit, 'value', {get: () => unit.text, set(value) { unit.text = value; unit.assigned += 1; }});
     return unit;
   });
-  const indicator = {textContent: 'Not saved'}, writes = [], reads = [];
+  const status = {dirty: 0, restored: 0}, writes = [], reads = [];
   const stored = new Map([['key', JSON.stringify(here)], ...(server ? [['key:server', JSON.stringify(server)]] : [])]);
   const guard = () => { if (blocked) throw Error('storage is off'); };
   const localStorage = {
@@ -28,7 +28,7 @@ function open({here = {}, server, blocked} = {}) {
   };
   const visible = {};
   const document = {
-    querySelectorAll: () => units, getElementById: () => indicator, visibilityState: 'visible',
+    querySelectorAll: () => units, getElementById: () => null, visibilityState: 'visible',
     addEventListener: (name, run) => { visible[name] = run; }
   };
   const fetch = async (_url, options) => {
@@ -44,7 +44,7 @@ function open({here = {}, server, blocked} = {}) {
     PracticeShell: {serverDraft: options => PracticeShell.serverDraft(options, win)}, document, localStorage, fetch,
     persistenceContext: {draft_url: '/draft/listening'}, historyAttemptId: '', storageKey: 'key', latestResults: [],
     practiceRedo: {skipRestore: () => Boolean(page.redone), suppressDraftWrites: () => false},
-    practiceShellController: {markRestored: () => true},
+    practiceShellController: {markRestored() { status.restored += 1; }, markDirty() { status.dirty += 1; }},
     window: {}, refreshAnsweredCount() {}, syncQuestionNav() {}
   });
   vm.runInContext(script + 'this.serverDraft = serverDraft;', page);
@@ -54,7 +54,7 @@ function open({here = {}, server, blocked} = {}) {
   page.restoreAnswers();
   page.serverDraft.read();
   return {
-    page, units, indicator, writes, reads, stored, type, shown, turn,
+    page, units, status, writes, reads, stored, type, shown, turn,
     save: () => page.persistAnswers('debounce'), comesBack: () => visible.visibilitychange()
   };
 }
@@ -70,7 +70,6 @@ test('nothing is sent before the draft has been read, then both computers count'
   assert.equal(await save, true);
   assert.deepEqual(f.shown(), ['window', 'river', 'orchard', '']);
   assert.deepEqual(f.writes, [all('window', 'river', 'orchard', '')]);
-  assert.equal(f.indicator.textContent, 'Saved');
 });
 
 test('a read which failed is repeated by the next save, which sends nothing without it', async () => {
@@ -82,7 +81,6 @@ test('a read which failed is repeated by the next save, which sends nothing with
   await f.turn();
   f.reads[1].reject(Error('restarting'));
   assert.equal(await first, false);
-  assert.equal(f.indicator.textContent, '保存失败');
   assert.deepEqual(f.writes, []);
   const second = f.save();
   await f.turn();
@@ -97,6 +95,7 @@ test('the first computer shows what was changed elsewhere since it sent its answ
   f.reads[0].resolve(all('door', '', 'orchard', ''));
   await f.turn();
   assert.deepEqual(f.shown(), ['door', '', 'orchard', '']);
+  assert.equal(f.status.dirty, 0, 'the server has all of it');
   await f.type(5, 'stone');
   assert.equal(await f.save(), true);
   assert.deepEqual(f.writes, [all('door', '', 'orchard', 'stone')]);
@@ -107,6 +106,7 @@ test('what this computer has not sent yet stays, also an answer which was cleare
   f.reads[0].resolve(all('window', 'river', 'orchard', ''));
   await f.turn();
   assert.deepEqual(f.shown(), ['', 'lake', 'orchard', '']);
+  assert.equal(f.status.dirty, 1, 'and is sent now');
 });
 
 test('a copy from before this rule: its answers stay, its blanks hide nothing', async () => {

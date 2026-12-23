@@ -120,23 +120,20 @@ const DRAFT_URL = {{ draft_url|tojson }};
     return { essay_task1: ta1?.value, essay_task2: ta2?.value };
   }
 
-  async function saveDraft(reason) {
-    const sent = shell.version();
-    saved.textContent = 'Saving…';
+  const number = PracticeShell.numbering();
+  async function saveDraft(reason, signal) {
     try {
       const resp = await fetch(DRAFT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         keepalive: reason === 'pagehide' || reason === 'visibilitychange',
-        body: JSON.stringify(payload()),
+        signal,
+        body: JSON.stringify({ ...payload(), ...number() }),
       });
       const data = await resp.json();
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'save_failed');
-      saved.textContent = sent === shell.version() ? 'Saved' : 'Not saved';
-      return true;
+      return Boolean(resp.ok && data.ok);
     } catch (err) {
-      saved.textContent = '保存失败';
       return false;
     }
   }
@@ -167,17 +164,19 @@ const DRAFT_URL = {{ draft_url|tojson }};
     confirmExit: true,
     initialSaved: true,
     debounceMs: SAVE_EVERY,
-    save: saveDraft
+    save: saveDraft,
+    // Only the shell knows whether the server has confirmed the newest text.
+    onStatus: state => { saved.textContent = { saving: 'Saving…', saved: 'Saved', error: '保存失败' }[state] || 'Not saved'; },
+    remaining: () => deadlineMs ? deadlineMs - examNow() : NaN,
+    ordered: true
   });
   essays.forEach((ta) => {
     updateCount(ta);
     ta.addEventListener('input', () => {
       updateCount(ta);
-      saved.textContent = 'Not saved';
       shell.markDirty();
     });
   });
-  setInterval(() => shell.flush('interval'), SAVE_EVERY);
   setInterval(tick, 1000);
   tick();
 })();
