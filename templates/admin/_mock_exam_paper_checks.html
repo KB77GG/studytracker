@@ -1,6 +1,6 @@
 {% if summary.reading.legacy_misgrades %}
 <div class="card" role="note">
-  <strong>阅读有 {{ summary.reading.legacy_misgrades }} 题疑似 NOT GIVEN 旧误判。</strong>
+  <strong>阅读第 {{ summary.reading.legacy_misgrades|join('、') }} 题疑似 NOT GIVEN 旧误判。</strong>
   <p>学生的作答存成了 NOT，标准答案是 NOT GIVEN，旧系统按错题计分。本场没有可证实的试卷版本，成绩没有自动改动，请老师核对。</p>
 </div>
 {% endif %}

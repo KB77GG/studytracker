@@ -61,7 +61,7 @@
               {{ row.reading.correct }}/{{ row.reading.total }}
               （{{ '%.1f'|format(row.reading.accuracy or 0) }}%）
               {% if row.reading.band is not none %}<br><small>Band {{ row.reading.band }}</small>{% endif %}
-              {% if row.reading.legacy_misgrades %}<br><small>{{ row.reading.legacy_misgrades }} 题疑似 NOT GIVEN 旧误判</small>{% endif %}
+              {% if row.reading.legacy_misgrades %}<br><small>{{ row.reading.legacy_misgrades|length }} 题疑似 NOT GIVEN 旧误判</small>{% endif %}
               {% if row.reading.auto_submitted %}<br><small style="color:#c0392b;">到时自动交</small>{% endif %}
             {% else %}<span style="color:#999;">—</span>{% endif %}
           </td>

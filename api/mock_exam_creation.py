@@ -10,6 +10,8 @@ from services import mock_exam_paper_copy as copies
 from services.exam_sprint_catalog import load_sprint_catalog
 from services.exam_sprint_papers import SprintPaperError, compose_sprint_paper, save_sprint_paper
 
+TRY = "无法由系统核对。开考前请在浏览器里打开，确认能播放或显示。"
+
 
 def _minutes(name, default):
     try:
@@ -23,7 +25,7 @@ def _whole(section, paper, test_id):
     if reason := copies.obstacle(section, copies.freeze(section, paper), test_id):
         raise SprintPaperError(f"所选试卷不能使用：{reason}。请换一套，或先改正题库。")
     for what in media.unknown(section, paper):
-        flash(f"{what}无法由系统核对。开考前请在浏览器里打开，确认能播放或显示。")
+        flash(what + TRY)
 
 
 def back_in_use(exam):
@@ -31,8 +33,10 @@ def back_in_use(exam):
 
     It is on in any case: students who sit it already may have to get back in.
     """
-    found = copies.obstacles(exam, library.load) if exam.is_active else []
-    return {"notice": f"已启用，但现在还不能开考：{'；'.join(found)}。"} if found else {}
+    found, unknown = copies.obstacles(exam, library.load) if exam.is_active else ([], [])
+    if found:
+        return {"notice": f"已启用，但现在还不能开考：{'；'.join(found)}。"}
+    return {"notice": f"已启用。{'、'.join(unknown)}{TRY}"} if unknown else {}
 
 
 def _selected_papers(catalogs, loaders):

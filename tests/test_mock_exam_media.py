@@ -266,7 +266,11 @@ class TeacherTest(FilesTest):
         self.assertEqual(self.teacher.post(url).get_json(), {"ok": True, "is_active": False})
         reply = self.teacher.post(url).get_json()  # those who sit it already have to get back in
         self.assertTrue(reply["is_active"])
-        self.assertIn("听力第 1 部分的录音缺失", reply["notice"])
+        self.assertIn("还不能开考：听力第 1 部分的录音缺失", reply["notice"])
+        self.recording("/assets/part1.mp3")
+        self.assertNotIn("notice", self.teacher.post(url).get_json())
+        reply = self.teacher.post(url).get_json()
+        self.assertIn("听力第 1 部分的录音（/assets/part1.mp3）无法由系统核对", reply["notice"])
 
 
 if __name__ == "__main__":
