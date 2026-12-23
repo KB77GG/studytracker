@@ -520,10 +520,13 @@ class ArrivalTest(Race, DuplicateTest):
         self.assertIn("请过几秒再试。没有作废任何场次。", voided.json["error"])
         self.assertEqual(self.stored(), ("in_progress", NEW))
 
-    def save_while_busy(self):
+    def while_busy(self, send):
         busy = OperationalError("", {}, Exception("database is locked"))
         with patch.object(sitting, "begin_write", side_effect=busy):
-            self.assertEqual(self.save().status_code, 503)
+            self.assertEqual(send().status_code, 503)
+
+    def save_while_busy(self):
+        self.while_busy(self.save)
 
     def test_answers_which_the_database_was_too_busy_to_take(self):
         self.save_while_busy()
@@ -534,6 +537,42 @@ class ArrivalTest(Race, DuplicateTest):
         self.early = self.order(self.other, [self.first])
         self.assertEqual(self.void().status_code, 200)
         self.assertEqual(self.stored(), ("replaced", NEW))
+
+    def write(self):
+        self.submit("listening")
+        self.page("reading")
+        self.submit("reading")
+        self.page("writing")
+
+    def essays_while_busy(self, action, *essays):
+        sent = dict(zip(("essay_task1", "essay_task2"), essays, strict=True))
+        url = f"{self.s.api_url}/{action}"
+        self.while_busy(lambda: self.page_of_the_student.post(url, json=sent))
+
+    def test_essays_which_the_database_was_too_busy_to_take(self):
+        self.write()
+        for count, action in enumerate(("save-writing-draft", "submit-writing"), start=1):
+            with self.subTest(action):
+                before, self.early = self.counted(), self.order(self.other, [self.first])
+                self.essays_while_busy(action, "One." * count, "Two words.")
+                self.assertEqual(self.void().json["code"], "changed")
+                facts = self.facts(self.first)
+                self.assertEqual(facts["status"], "in_progress")
+                self.assertEqual(facts["writing_essay_task1"], "One." * count)
+                self.assertEqual(facts["writing_task2_words"], 2)
+                self.assertEqual(self.counted(), before + 1)
+        self.early = self.order(self.other, [self.first])
+        self.assertEqual(self.void().status_code, 200)
+
+    def test_essays_which_the_database_has(self):
+        """Sent again by the page itself, or the same as before: nothing new for the teacher."""
+        self.write()
+        self.essays_while_busy("save-writing-draft", "One.", "")
+        self.post("save-writing-draft", essay_task1="One. And more.")
+        self.early = self.order(self.other, [self.first])
+        self.essays_while_busy("save-writing-draft", "One. And more. ", "")
+        self.assertEqual(self.void().status_code, 200)
+        self.assertEqual(self.facts(self.first)["writing_essay_task1"], "One. And more.")
 
     def test_what_was_handed_in_is_not_written_over(self):
         """Another tab still shows the section, and sends its old answers afterwards."""

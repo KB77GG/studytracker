@@ -684,6 +684,20 @@ class ArrivalTest(Race, ReplacementTest):
         self.assertEqual(self.replacing().status_code, 200)
         self.assertEqual(self.answers(), ("replaced", "FALSE"))
 
+    def test_essays_which_the_database_was_too_busy_to_take(self):
+        self.submit("listening")
+        self.page("reading")
+        self.submit("reading")
+        self.page("writing")
+        order = self.post_order(self.order())
+        url, essays = self.s.api_url + "/save-writing-draft", {"essay_task2": "Two words."}
+        busy = OperationalError("", {}, Exception("database is locked"))
+        with patch.object(sitting, "begin_write", side_effect=busy):
+            self.assertEqual(self.s.client.post(url, json=essays).status_code, 503)
+        self.assertEqual(order().status_code, 200)
+        old = self.old()
+        self.assertEqual((old["status"], old["writing_essay_task2"]), ("replaced", "Two words."))
+
 
 class RecordingTest(ReplacementTest):
     """The new paper takes a recording only when it is one which was checked, byte for byte."""

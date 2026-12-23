@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from services import mock_exam_arrivals as arrivals
 from services import mock_exam_sitting as sitting
+from services.mock_exam_writing import MAX_ESSAY_CHARS
 from tests import test_mock_exam_arrivals as base
 
 SENDS = Path(__file__).parent / "helpers" / "exam_last_seconds.js"
@@ -121,12 +122,20 @@ class LastSecondsTest(base.Race, base.WebPaperTest):
                 self.save(section, OLDEST, FIRST)  # stores what is known to be newer
                 self.assertEqual(self.restored(section), (IN_TIME, True))
                 self.assertEqual(self.stored(section), IN_TIME)
-        # Essays are not remembered, so an older copy is better than none.
         self.fresh_sitting()
         self.begin("writing")
         self.busy_save("writing", IN_TIME, SECOND)
+        self.busy_save("writing", OLDEST, FIRST)
         self.save("writing", OLDEST, FIRST)
-        self.assertEqual(self.stored("writing"), OLDEST)
+        self.assertEqual(self.stored("writing"), IN_TIME)
+
+    def test_an_essay_takes_no_more_room_than_in_the_database(self):
+        self.fresh_sitting()
+        self.begin("writing")
+        self.busy_save("writing", {"1": "a" * 3 * MAX_ESSAY_CHARS}, FIRST)
+        with self.s.app.app_context():
+            essays = arrivals.unsaved(self.row(), "writing")
+        self.assertEqual([len(essay) for essay in essays], [MAX_ESSAY_CHARS, 0])
 
     def test_an_older_save_never_stands_in_for_a_hand_in(self):
         self.begun("reading")

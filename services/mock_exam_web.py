@@ -85,6 +85,14 @@ def _writing(row, failure):
         raise Refused(failure) from error
 
 
+def _draft(section, answers):
+    """As it may be stored, which also limits its size. ValueError for unusable answers."""
+    if section not in runtime.OBJECTIVE_SECTIONS:
+        return [writing.clean_essay(essay) for essay in answers]
+    runtime.draft_payload(answers)
+    return answers
+
+
 @contextmanager
 def _receiving(row, section, answers, sent):
     """Answers which arrived in time are not lost when the database is too busy to take them."""
@@ -96,8 +104,7 @@ def _receiving(row, section, answers, sent):
     except Refused as refusal:
         if refusal.code == "not_saved" and deadline and arrived < deadline:
             with suppress(ValueError):
-                runtime.draft_payload(answers)
-                arrivals.remember(token, section, answers, arrived, sent)
+                arrivals.remember(token, section, _draft(section, answers), arrived, sent)
         raise
 
 
@@ -280,14 +287,16 @@ def submit_objective(row, section, answers, seconds, library, sent=None):
 
 
 def save_writing(row, essays, sent=None):
-    arrived, token = arrivals.arrived(), row.access_token
-    with _writing(row, "not_saved"):
+    token = row.access_token
+    with _receiving(row, "writing", essays, sent) as arrived:
         row = _locked(row)
         if row.writing_submitted_at:
             db.session.rollback()
             return {"already_submitted": True}
         row = _active(row, "writing")
-        if not arrivals.overtaken(token, "writing", sent):
+        if arrivals.overtaken(token, "writing", sent):
+            arrivals.catch_up(row, "writing")
+        else:
             writing.apply_writing_draft(row, *essays)
             saves.add(row, arrived)
         counts = {"task1_words": row.writing_task1_words, "task2_words": row.writing_task2_words}
@@ -298,8 +307,7 @@ def save_writing(row, essays, sent=None):
 
 def submit_writing(row, essays, seconds):
     """The essays are not marked here: a teacher reviews them."""
-    now = arrivals.arrived()
-    with _writing(row, "not_saved"):
+    with _receiving(row, "writing", essays, None) as now:
         row = _locked(row)
         if row.writing_submitted_at:
             db.session.rollback()

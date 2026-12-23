@@ -24,6 +24,7 @@ from flask import has_request_context, request
 
 from services import mock_exam_runtime as runtime
 from services import mock_exam_saves as saves
+from services import mock_exam_writing as writing
 
 # What may change a sitting. The web names it by token, the desktop by number.
 ADDRESS = re.compile(
@@ -202,20 +203,25 @@ def unsaved(row, section):
     return next(iter(_newest_in_time(row, section)), None)
 
 
+def _store(row, section, answers, at):
+    """False when the draft reads like this already."""
+    if section in runtime.OBJECTIVE_SECTIONS:
+        same = getattr(row, f"{section}_answers_json") == runtime.draft_payload(answers)
+        return not same and runtime.save_draft(row, section, answers, at)
+    before = row.writing_essay_task1 or "", row.writing_essay_task2 or ""
+    writing.apply_writing_draft(row, *answers)
+    return before != (row.writing_essay_task1, row.writing_essay_task2)
+
+
 def catch_up(row, section):
     """Before the draft counts: is it the newest which arrived in time? True when it was not."""
     found = _newest_in_time(row, section)
-    if not found or getattr(row, f"{section}_submitted_at"):
+    if not found or getattr(row, f"{section}_submitted_at") or not _store(row, section, *found):
         return False
-    answers, at = found
-    if getattr(row, f"{section}_answers_json") == runtime.draft_payload(answers):
-        return False
-    stored = runtime.save_draft(row, section, answers, at)
-    if stored:
-        saves.add(row, at)
-    return stored
+    saves.add(row, found[1])
+    return True
 
 
 def complete(row):
-    """Before the whole sitting becomes void: the same for each section."""
-    return any([catch_up(row, section) for section in runtime.OBJECTIVE_SECTIONS])
+    """Before the whole sitting becomes void: the same for each section, the essays included."""
+    return any([catch_up(row, section) for section in (*runtime.OBJECTIVE_SECTIONS, "writing")])
