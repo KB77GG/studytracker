@@ -124,7 +124,7 @@
     flag.title = '待回看';
     flag.setAttribute('aria-label', '待回看');
     $('#practiceExitDialog p').textContent = document.body.hasAttribute('data-desktop-reading')
-      ? '本次运行期间，返回学习桌后可继续作答。完全退出应用会清除未交卷的本机草稿。'
+      ? '草稿只在这台电脑上，换设备看不到，请在这里做完并交卷。返回学习桌后可以继续作答，完全退出应用会清除草稿。'
       : '答案、待回看标记和用时会保存在本机。用同一账号和浏览器重新打开，即可继续作答。';
     $('#readingSplitter').title = '拖动或按左右方向键调整宽度，双击或按 Home 键还原';
     $('#passagePanel').setAttribute('aria-label', '阅读原文');

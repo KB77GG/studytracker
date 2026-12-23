@@ -334,7 +334,7 @@
     back.setAttribute('aria-label', back.title);
     $('#practiceExitDialog p').textContent = '答案、待回看标记和播放进度保存在本机。使用同一账号和浏览器重新打开，可继续答题。';
     if (document.body.hasAttribute('data-desktop-listening')) {
-      $('#practiceExitDialog p').textContent = '本次运行期间会保留答案、待回看标记和播放进度。完全退出应用后会清除草稿。';
+      $('#practiceExitDialog p').textContent = '草稿和播放进度只在这台电脑上，换设备看不到，请在这里做完并交卷。返回学习桌后可以继续作答，完全退出应用会清除草稿。';
     }
     $('#spProgress').append($('#spActions'));
     $('#spActions').prepend('本机');

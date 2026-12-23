@@ -501,6 +501,11 @@ exports.crossed = async t => {
       await t.type('Monday');
       await t.sleep(500);
     }
+    // Leaving tells that nobody finds these answers on another device.
+    await t.click('[data-practice-back]');
+    await t.until(() => t.run("/换设备看不到/.test(document.querySelector('#practiceExitDialog[open]')?.textContent)"), 'leave');
+    await t.shot('crossed-leave-' + kind);
+    await t.click('[data-practice-exit-cancel]');
     const card = today.tasks.find(task => task.id === id);
     const {pathname} = new URL(t.wc.getURL());
     const sent = await mobile(t, `/${kind}/test/${pathname.split('/')[5]}/submit`,
