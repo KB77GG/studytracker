@@ -11,7 +11,8 @@
     integrity_unavailable:'暂时无法核验监考状态',device_conflict:'本场已绑定其他设备',
     locked:'阅读已锁定',away:'请返回考试窗口',material_unavailable:'试卷或录音暂不可用',
     prepare_required:'需要重新登记设备并确认承诺',page_changed:'考试页面已变化，请重新核验',
-    forbidden:'场次或账号不可用',desktop_not_enabled:'账号暂不可用',login_required:'登录已失效'
+    forbidden:'场次或账号不可用',desktop_not_enabled:'账号暂不可用',login_required:'登录已失效',
+    desktop_paused:'桌面端暂停使用，本场还没有开始计时'
   };
   if (config.receipt) {
     $('receipt').innerHTML = DesktopExamPaper.receipt(config.receipt);

@@ -59,6 +59,13 @@ async function shot(name) {
   const image = await wc.capturePage();
   fs.writeFileSync(path.join(out, name + '-' + input.size + '.png'), image.toPNG());
 }
+// The service stops and comes back with these settings, on the same port and database.
+async function restart(...flags) {
+  const file = path.join(path.dirname(process.env.D112_INPUT), 'restart.json');
+  fs.writeFileSync(file + '.part', JSON.stringify(flags));
+  fs.renameSync(file + '.part', file);
+  await until(() => !fs.existsSync(file), 'restart', 60000);
+}
 async function login() {
   await see('#username');
   await call((user, pass) => {
@@ -74,12 +81,13 @@ app.whenReady().then(async () => {
     requests.push([d.method, d.url.replace(origin, ''), d.statusCode]);
     if (d.statusCode >= 400) failures.push([d.method, d.url.replace(origin, ''), d.statusCode]);
   });
+  const scenario = require('./scenarios.cjs')[process.argv.at(-1)];
   open();
-  await login();
+  if (!scenario.signedOut) await login();
   await focus();
-  const ctx = {assert, sleep, run, call, until, see, text, click, key, type, shot, login, focus, requests, failures, consoleErrors,
+  const ctx = {assert, sleep, run, call, until, see, text, click, key, type, shot, login, focus, restart, requests, failures, consoleErrors,
     extra, origin, input, reopen: open, get win() { return win; }, get wc() { return wc; }};
-  const result = await require('./scenarios.cjs')[process.argv.at(-1)](ctx);
+  const result = await scenario(ctx);
   fs.writeFileSync(path.join(out, process.argv.at(-1) + '-' + input.size + '.json'), JSON.stringify(result ?? {}, null, 1));
   console.log('DRIVER_OK', process.argv.at(-1), JSON.stringify(result ?? {}));
   app.exit(0);

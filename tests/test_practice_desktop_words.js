@@ -101,6 +101,22 @@ test('task entry remains read-only, correction cannot reconstruct a pronunciatio
   assert.deepEqual(calls,[['state',true],['state',true]]);
 });
 
+test('a new batch which is refused tells why and leaves nothing to repeat', async () => {
+  for (const [code, status, reason] of [['desktop_paused', 403, /暂停使用/]]) {
+    for (const kind of ['sync', 'review/claim']) {
+      const {app,replies} = page();
+      replies.push({stage:'not_started'}, Object.assign(new Error(),{status,code,data:{}}));
+      await app.start();
+      await app.request(kind,{});
+      await new Promise(setImmediate);
+      assert.equal(app.model.state,'blocked');
+      assert.match(app.model.message,reason);
+      assert.match(app.model.message,/已保存的进度都在/);
+      assert.equal(app.storage.get('pending'),null);
+    }
+  }
+});
+
 function listening(app, mode = 'audio_to_en', url) {
   app.boot.api_base = '/practice/desktop/words/tasks/9';
   const audio = url ?? app.boot.api_base + '/audio/' + 'c'.repeat(64);

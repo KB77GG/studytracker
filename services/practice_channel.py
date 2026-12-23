@@ -8,7 +8,10 @@ from flask_login import current_user
 from models import User
 from services import practice_access
 
-CAPABILITIES = frozenset({"entry", "eligibility"})
+CAPABILITIES = frozenset({"entry", "eligibility", "pause"})
+
+# Why nothing new begins in the app: status of its pages and of its data.
+CLOSED = {"desktop_paused": (503, 403)}
 
 # SemVer core and numeric prerelease identifiers cannot contain leading zeroes.
 _NUMBER = r"(?:0|[1-9][0-9]*)"
@@ -46,6 +49,17 @@ def marked():
         enabled()
         and _CLIENT.fullmatch(request.headers.get("X-StudyTracker-Client", "")) is not None
     )
+
+
+def paused():
+    """Whether the operator holds the app back. Only the exact value False lets it go on."""
+    held = current_app.config.get("PRACTICE_DESKTOP_ADMISSION_PAUSED", False) is not False
+    return held and enabled()
+
+
+def closed():
+    """Why nothing new may begin in the app just now, or None. What has begun goes on."""
+    return "desktop_paused" if paused() else None
 
 
 def web_student_context():

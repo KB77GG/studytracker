@@ -299,6 +299,10 @@ class _AppCase(unittest.TestCase):
             "PRACTICE_DESKTOP_USER_IDS": listed_desktop,
             "PRACTICE_DESKTOP_ADMISSION_PAUSED": False,
         }
+        configs["desktop_closed"] = {
+            **configs["desktop_keys"],
+            "PRACTICE_DESKTOP_ADMISSION_PAUSED": True,
+        }
         configs["desktop_only"] = {
             **OFF,
             "PRACTICE_QR_LOGIN_ENABLED": True,
@@ -372,6 +376,14 @@ class ChannelInvarianceTest(_AppCase):
                     self.assertEqual(self.mini(key, config, DESKTOP_MARKERS), self.mini(key, config))
                     other, _ = self.mini(key, config)
                     self.assertEqual(other, mini, "mini program shapes changed")
+
+    def test_closing_the_desktop_channel_is_not_noticed_elsewhere(self):
+        for key in ("plain", "w5", "desktop", "both"):
+            web, mini = self.web(key, "desktop_keys"), self.mini(key, "desktop_keys")[0]
+            for markers in (None, DESKTOP_MARKERS):
+                with self.subTest(student=key, markers=bool(markers)):
+                    self.assertEqual(self.web(key, "desktop_closed", markers), web)
+                    self.assertEqual(self.mini(key, "desktop_closed", markers)[0], mini)
 
     def test_desktop_markers_change_nothing_for_students_not_admitted(self):
         for key, config in (("plain", "desktop_keys"), ("w5", "desktop_keys"), ("w5", "w5_on")):

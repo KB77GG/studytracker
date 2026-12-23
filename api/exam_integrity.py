@@ -305,6 +305,8 @@ def dashboard(exam_id):
 def _desktop_obstacle(exam):
     """What would stop every student at the start in the desktop app. Told before the exam."""
     if practice_channel.enabled() and desktop_exam_paper.supported(exam):
+        if practice_channel.paused():
+            return "桌面端已暂停使用，已经开考的学生不受影响"
         return recordings.obstacle(exam, library)
     return None
 

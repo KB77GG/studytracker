@@ -2,7 +2,7 @@
 
 目标：同一个学生开通 Electron 之后，普通浏览器打开的网页和已发布小程序的行为**完全不变**。没开通的学生，在任何配置、带任何伪造请求头的情况下都不受影响。
 
-D1.2 在独立 Mac 开发树启用旧规格的 entry、eligibility 两组共四项。暂停、最低版本、扫码和 dual_list 五项仍是待办。测试：`tests/test_practice_channel_isolation_app.py`。
+D1.2 在独立 Mac 开发树启用旧规格的 entry、eligibility 两组共四项。D2 启用暂停准入（第 5 节）。最低版本、扫码和 dual_list 四项仍是待办。测试：`tests/test_practice_channel_isolation_app.py`。
 
 D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格、扫码确认、暂停准入、过低版本和双名单行为（第 2–8 节）；D1 验收测试改为按能力逐项启用（第 10 节）。
 
@@ -62,12 +62,27 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 
 ## 5. 暂停准入
 
-- `PRACTICE_DESKTOP_ADMISSION_PAUSED = True` 时：
-  - 登录前的入口返回 503 暂停说明，不能新建扫码；
-  - 已登录的桌面会话访问学习桌接口返回 403 `desktop_paused`，客户端显示“暂停服务，请使用网页”，附网页地址；
-  - 还没被确认的桌面扫码请求作废（与 W4.1 的身份边界处理一致），手机端提示“桌面端已暂停”。
-- 暂停**只影响桌面渠道**：同一个学生的普通网页和小程序完全不变（`test_admission_pause_closes_desktop_channel_only` 同时比对网页和小程序）。
-- 暂停不删除任何数据，恢复后学生重新登录即可。
+`PRACTICE_DESKTOP_ADMISSION_PAUSED` 只有缺省或精确的 `False` 才算没有暂停，其他任何值都按暂停处理。暂停的含义是**不再开始新的，已经开始的做完**。需要立即全部停用时使用总开关 `PRACTICE_DESKTOP_ENABLED`。
+
+| 桌面端的操作 | 暂停期间 |
+|---|---|
+| 入口 | 503 暂停说明，附网页地址，不含学习数据。有已开考的场次时直接回到考场 |
+| 学习桌数据（目录、任务、最近、历史、模考列表） | 403 `desktop_paused`，学习桌随即回到入口说明 |
+| 打开练习、词汇、考试页面 | 回到入口说明 |
+| 已经打开的阅读和听力页 | 仍可播放录音、交卷、查回执 |
+| 已经打开的词汇页 | 当前一组可以做完并结算。领取新的复习组、第一次开始一项作业返回 403 |
+| 尚未开考的模考 | 不能准备和开始，不会开始计时 |
+| 已经开考的模考 | 两科照常进行到交卷和回执，中途重开应用也能回去。老师给已开考学生换的新卷同样可以开始 |
+| 桌面扫码 | 见第 7 节 |
+
+- 暂停**只影响桌面渠道**：同一个学生的普通网页和小程序完全不变（`test_admission_pause_closes_desktop_channel_only` 同时比对网页和小程序，`test_closing_the_desktop_channel_is_not_noticed_elsewhere` 覆盖四类学生的全部对照请求）。
+- 本场使用桌面试卷时，监考页会提示老师“桌面端已暂停使用”。
+- 暂停不删除任何数据，恢复后学生点“重新检查”即可继续。
+
+与 D0 稿不同的两处，请评审确认：
+
+1. `/api/practice/identity` 在暂停期间仍返回 200。已打开的页面靠它定时核对账号，返回 403 会把正在做题的学生清出页面。
+2. 暂停期间仍可登录。应用不保存登录状态，考试中途退出的学生须重新登录才能回到考场。没有进行中考试的学生登录后只看到暂停说明。
 
 ## 6. 过低版本
 
@@ -131,7 +146,7 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 |---|---|---|---|
 | D1.1 | `entry` | `test_entry_is_recognised_before_sign_in_without_granting_anything` | — |
 | D1.2 | `eligibility` | `test_desk_api_needs_both_desktop_marker_and_desktop_list`（D0 原有）、`test_unlisted_student_gets_a_closed_page_with_sign_out_and_no_data`、`test_only_listed_students_pass_and_the_list_is_read_on_every_request`（老师即使在名单里也拒绝；名单格式错误视为空；移出名单后下一个请求立即失效） | entry |
-| D1.3 | `pause` | `test_admission_pause_closes_desktop_channel_only`（D0 原有，D0.1 增加小程序比对） | eligibility |
+| D2 | `pause` | `test_admission_pause_closes_desktop_channel_only`（D0 原有，D0.1 增加小程序比对）。在途考试、已打开的页面另见 `tests/test_practice_desktop_admission_app.py`、`tests/desktop_receipt_cases.py` 和词汇、换卷两组 | eligibility |
 | D1.4 | `min_version` | `test_client_below_minimum_version_gets_upgrade_answer_only` | entry |
 | D1.5 | `qr` | `test_mini_program_capability_is_any_channel`（D0 原有）、`test_qr_started_on_desktop_needs_a_desktop_listed_phone_and_the_same_channel`（名单外手机被拒；缺少桌面请求头的消费返回 409 `channel_mismatch`；外部 `next` 不被采用；暂停后未确认的请求作废） | eligibility、pause |
 | D1.6 | `dual_list` | `test_each_list_keeps_its_own_surface` | eligibility |

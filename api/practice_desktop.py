@@ -6,7 +6,7 @@ from flask import Blueprint, g, make_response, redirect, render_template, reques
 
 from api import desktop_exam, desktop_listening, desktop_reading, desktop_words, study_desk
 from services import practice_access, practice_channel, web_session
-from services.desktop_exam import replaced_exam, running
+from services.desktop_exam import begun, next_paper, replaced_exam, running
 
 HOME = "/practice/desktop/"
 desktop = Blueprint("practice_desktop", __name__, url_prefix=HOME)
@@ -28,6 +28,18 @@ _READS = {
     "mock_exam_review.student_mock_exams",
 }
 _PHONE = {"practice_qr_login.scan", "practice_qr_login.confirm", "practice_qr_login.cancel"}
+_PAGES = {"practice_desktop.exam", "practice_desktop.reading", "practice_desktop.listening"}
+# What a page which is open needs to finish its work. Word study refuses new batches itself.
+_FINISH = {
+    "api_practice_identity",
+    "practice_desktop.reading_submission",
+    "practice_desktop.reading_submit",
+    "practice_desktop.listening_audio",
+    "practice_desktop.listening_submission",
+    "practice_desktop.listening_submit",
+    "practice_desktop.words_audio",
+    "practice_desktop.words_post",
+}
 _UI = re.compile(
     r"/static/(?:brand|css|js|vendor)/[a-zA-Z0-9_/-]+\.(?:css|js|svg|png|jpg|json|woff2)"
 )
@@ -91,26 +103,54 @@ def dedicated_server():
     elif request.method not in {"GET", "HEAD"}:
         return "", 405
 
-    error = practice_channel.denial()
+    error, closed = practice_channel.denial(), practice_channel.closed()
     if error:
         if endpoint == "practice_desktop.entry":
             if error == "login_required":
+                if closed:
+                    return _refuse(closed)
                 return render_template("login.html", next_url=HOME, desktop_home=HOME)
             return render_template("practice/desktop_closed.html", reason=error), 403
-        if endpoint in {"practice_desktop.reading", "practice_desktop.listening"} or (
-            endpoint == "practice_desktop.words_get" and not request.view_args["op"]
-        ):
+        if endpoint != "practice_desktop.exam" and _page():
             return redirect(HOME)
         return practice_access.deny(error, 401 if error == "login_required" else 403)
+    profile = practice_access.account_profile()
     if not endpoint.startswith("practice_desktop.exam"):
-        profile = practice_access.account_profile()
         active = running(profile.id)
         if endpoint == "practice_desktop.entry" and (exam := active or replaced_exam(profile.id)):
-            return redirect(HOME + f"exams/{exam}")
+            if not closed or begun(profile.id, exam):
+                return redirect(HOME + f"exams/{exam}")
         if active:
-            return practice_access.deny("exam_active",409)
+            return practice_access.deny("exam_active", 409)
+    if closed and not _goes_on(profile):
+        return _refuse(closed, next_paper(profile.id))
     request.desktop_admitted = True
     return None
+
+
+def _page():
+    """Whether this opens a page of its own, so that a refusal leads back to the entrance."""
+    words = request.endpoint == "practice_desktop.words_get" and not request.view_args["op"]
+    return words or request.endpoint in _PAGES
+
+
+def _goes_on(profile):
+    """Nothing new begins while the channel is closed. An exam or an open page goes on."""
+    if request.endpoint.startswith("practice_desktop.exam"):
+        return begun(profile.id, request.view_args["sid"])
+    return request.endpoint in _FINISH or (
+        request.endpoint == "practice_desktop.words_get" and not _page()
+    )
+
+
+def _refuse(reason, paper=None):
+    """``paper``: the student was in an exam and got another paper, which may still begin."""
+    page, data = practice_channel.CLOSED[reason]
+    if request.endpoint == "practice_desktop.entry":
+        return render_template("practice/desktop_closed.html", reason=reason, paper=paper), page
+    if _page():
+        return redirect(HOME)
+    return practice_access.deny(reason, data)
 
 
 @desktop.get("/")

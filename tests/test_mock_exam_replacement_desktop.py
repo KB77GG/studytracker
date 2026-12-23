@@ -117,6 +117,8 @@ class DesktopReplacementTest(Exam):
             self.assertNotIn(hint, page())
         listed.write_text(text)
         self.assertNotIn(hint, page())
+        with patch.dict(self.app.config, PRACTICE_DESKTOP_ADMISSION_PAUSED=True):
+            self.assertIn(f"{hint}：桌面端已暂停使用，已经开考的学生不受影响。", page())
 
     def test_from_every_stage_to_a_new_preparation_page(self):
         self.start()
@@ -149,6 +151,39 @@ class DesktopReplacementTest(Exam):
             "老师已为你更换试卷，原场不计成绩。准备好后再开始。", page.get_data(as_text=True)
         )
         self.assertEqual(self.delivery(), "waiting")
+
+    def test_new_paper_of_a_running_exam_begins_although_the_app_is_closed(self):
+        """The student was in an exam when a pause began, so the new paper is part of it."""
+        self.start()
+        paused = patch.dict(self.app.config, PRACTICE_DESKTOP_ADMISSION_PAUSED=True)
+        with paused:
+            target = f"{HOME}exams/{self.replace()['session_id']}"
+            self.assertEqual(self.get(HOME).location, self.path)
+            self.assertEqual(self.lead(), target)
+            self.path = target
+            self.assertEqual(self.get(target).status_code, 200)
+            self.post("event", 409, type="heartbeat", client_ts=1, queued_ms=0)
+            self.assertEqual(self.delivery(), "received")
+            again = self.get(HOME)  # the app was opened anew
+            self.assertEqual(again.status_code, 503)
+            self.assertIn(f'href="{target}"', again.get_data(as_text=True))
+            self.start()
+            self.assertEqual(self.get(HOME).location, target)
+
+    def test_new_paper_of_an_exam_which_had_not_begun_waits(self):
+        order = self.order()
+        with patch.dict(self.app.config, PRACTICE_DESKTOP_ADMISSION_PAUSED=True):
+            target = f"{HOME}exams/{self.replace(order=order)['session_id']}"
+            page = self.get(HOME)
+            self.assertEqual(page.status_code, 503)
+            self.assertNotIn("/exams/", page.get_data(as_text=True))
+            for path in (self.path, target):
+                self.assertEqual(self.get(path).location, HOME)
+            self.path = target
+            self.assertEqual(
+                self.post("prepare", 403, pledge=True, sound=True)["error"], "desktop_paused"
+            )
+        self.start()
 
     def twin(self):
         """A second sitting of the same student, from when a new name still opened one."""

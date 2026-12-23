@@ -86,6 +86,25 @@ def replaced_exam(profile_id):
     return found[0].old_session_id if found and stage(found[1]) else None
 
 
+def begun(profile_id, number):
+    """Whether this sitting has begun, or was put in the place of one of the student which had."""
+    if not re.fullmatch("[1-9][0-9]{0,14}", str(number)):
+        return False
+    row = db.session.scalar(
+        select(MockExamSession).filter_by(id=int(number), student_profile_id=profile_id)
+    )
+    while row and not row.listening_started_at:
+        link = arrangement.before(row)
+        row = link and db.session.get(MockExamSession, link.old_session_id)
+    return bool(row)
+
+
+def next_paper(profile_id):
+    """The new paper of a student who was in an exam, as long as it has not been begun."""
+    found = arrangement.waiting(profile_id, seen=True)
+    return found[1].id if found and stage(found[1]) and begun(profile_id, found[1].id) else None
+
+
 def playable(row):
     """Whether this app may run the exam: only with rules which it can enforce."""
     return integrity.policy_for(row)["mode"] == "enforce"

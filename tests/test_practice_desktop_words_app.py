@@ -31,6 +31,7 @@ from models import (
 from services import vocabulary_autonomous_review as review
 from services.task_date_gate import beijing_today
 from services.vocabulary_mastery import ensure_mastery, ensure_word_sense
+from tests.desktop_receipt_cases import CLOSED
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS as HEADERS
 from tests.test_practice_channel_isolation_app import LAB, _DesktopCase
 
@@ -404,6 +405,44 @@ class DesktopWordsTest(_DesktopCase):
                 session.review_date = beijing_today() + timedelta(days=days)
                 db.session.commit()
             self.call("review/settle", self.finish(batch), base=DAILY, status=403)
+
+    def batch_is_finished(self, settings, reason, status):
+        self.due()
+        with patch.dict(self.app.config, settings), self.no_writes():
+            for path in (self.page, DAILY):
+                self.assertEqual(self.read(self.client, path, 302).location, HOME)
+                refused = self.call("review/claim", {}, base=path, status=status)
+                self.assertEqual(refused["error"], reason)
+            self.assertEqual(self.call("sync", {})["stage"], "review_gate")
+            self.assertEqual(self.call("state", base=DAILY)["stage"], "review_home")
+        batch = self.call("review/claim", {})["review"]
+        with patch.dict(self.app.config, settings):
+            self.assertEqual(self.call("state")["stage"], "review")
+            self.call(
+                "review/answers",
+                {
+                    **fields(batch, "session_id session_token queue_token"),
+                    **fields(
+                        batch["items"][0],
+                        "review_item_id question_id word_id sense_id dimension",
+                    ),
+                    "response_kind": "answer",
+                    "attempt_id": reason,
+                    "answer": "太阳的",
+                },
+            )
+            self.call("review/settle", self.finish(batch))
+            self.assertEqual(self.call("state")["stage"], "not_started")
+            refused = self.call("sync", {}, status=status)  # the assignment itself
+            self.assertEqual(refused["error"], reason)
+
+    def test_open_page_finishes_its_batch_during_a_pause(self):
+        self.batch_is_finished(*CLOSED[0])
+
+    def test_assignment_goes_on_to_its_end_while_nothing_new_begins(self):
+        self.call("sync", {})
+        with patch.dict(self.app.config, CLOSED[0][0]), patch.object(self, "read"):
+            self.assertEqual(self.play(True, "reading")["correct_count"], 1)
 
     def play(self, desktop, goal):
         if desktop:

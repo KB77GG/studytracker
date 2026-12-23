@@ -1,9 +1,14 @@
 """Shared by the reading and listening suites: a review shows the receipt of its own card."""
 
 import json
+from unittest.mock import patch
 from uuid import uuid4
 
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB
+
+CLOSED = (  # settings which stop everything new in the app, and what its data then answers
+    ({"PRACTICE_DESKTOP_ADMISSION_PAUSED": True}, "desktop_paused", 403),
+)
 
 
 def damaged(node, path=()):
@@ -114,6 +119,24 @@ class ReceiptCases:
             headers={**DESKTOP_MARKERS, "X-Practice-Receipt": str(first)},
         )
         self.assertEqual(other.status_code, 409)
+
+    def test_open_page_is_handed_in_while_nothing_new_begins(self):
+        receipt = self.path + "/submission?round_id=" + self.body["round_id"]
+        for settings, reason, status in CLOSED:
+            with self.subTest(reason), patch.dict(self.app.config, settings):
+                for path in (self.path, self.route(self.sibling)):
+                    page = self.read(self.client, path, 302)
+                    self.assertEqual(page.location, "/practice/desktop/")
+                desk = self.read(self.client, "/api/practice/tasks", status)
+                self.assertEqual(desk.json["error"], reason)
+                # The page which is open asks who is signed in, plays and hands in.
+                self.read(self.client, "/api/practice/identity")
+                if self.kind == "listening":
+                    self.read(self.client, self.media)
+                first = self.send()  # the second time it is the same round again
+                saved = self.read(self.client, receipt).json
+                self.assertEqual(saved["attempt_id"], first["attempt_id"])
+        self.assertEqual(self.summary()[self.task][self.info]["attempt"], first["attempt_id"])
 
     def test_open_assignments_name_the_revision_which_would_open(self):
         rows = self.summary()

@@ -342,6 +342,82 @@ const pick = (t, name) => t.click('[data-filter="' + name + '"]');
 const focused = t => t.run("(e=>{const r=e.getBoundingClientRect(),b=document.querySelector('#taskTools').getBoundingClientRect();return {tag:e.tagName,id:e.id||e.dataset.taskId||e.dataset.filter,clear:r.top>=(e.closest('#taskResults')?b.bottom-1:0)&&r.bottom<=innerHeight,ring:getComputedStyle(e).outlineStyle}})(document.activeElement)");
 const apiRequests = t => t.requests.filter(r => r[1].startsWith('/')).length;
 
+const PAUSED = 'PRACTICE_DESKTOP_ADMISSION_PAUSED=1';
+const closedPage = (t, title) => t.until(() => t.call(name => location.pathname === '/practice/desktop/' && document.querySelector('h1')?.textContent === name, title), title);
+async function signIn(t) {
+  await t.call((user, pass) => {
+    document.querySelector('[name=username]').value = user;
+    document.querySelector('[name=password]').value = pass;
+    document.querySelector('form button[type=submit]').click();
+  }, t.input.username, t.input.password);
+}
+// The operator pauses the app while an assignment is open: it is handed in, nothing new opens.
+exports.paused = async t => {
+  const {assert, extra} = t, visit = path => t.call(p => location.assign(p), path);
+  const page = id => t.until(() => t.call(i => location.pathname.includes('/reading/' + i + '/'), id), 'paper');
+  await t.click(row(extra.twinB));
+  await page(extra.twinB);
+  const other = new URL(t.wc.getURL()).pathname;
+  await goHome(t);
+  await t.click(row(extra.twinA));
+  await t.see('input[data-qid="q3"]');
+  await fill(t, {q3: 'April'});
+  await t.restart(PAUSED);
+  for (let i = 0; i < 2; i++) { await t.run("dispatchEvent(new Event('focus'))"); await t.sleep(700); }
+  await fill(t, {q4: 'steel'});
+  await page(extra.twinA);
+  await handIn(t);
+  await t.shot('paused-handed-in');
+  await visit('/practice/desktop/');
+  await closedPage(t, '桌面端暂停使用');
+  await t.shot('paused');
+  await visit(other);
+  await t.sleep(500);
+  await closedPage(t, '桌面端暂停使用');
+  await t.click('a.quiet');
+  await t.see('[name=password]');
+  await t.shot('paused-signed-out');
+  await signIn(t);
+  await t.until(() => t.run("!!document.querySelector('a.quiet')"), 'signed in, still paused');
+  await t.restart();
+  await toDesk(t, () => t.click('main a'));
+  const done = await readRow(t, extra.twinA);
+  assert.match(done[2], /答对 1\/2/);
+  const answers = t.failures.filter(([, path]) => path === '/practice/desktop/').map(([, , code]) => code);
+  assert.deepEqual([...new Set(answers)], [503]);
+  return {done, answers};
+};
+// The same during an exam: it runs on, also after the app was quit and has asked for the account.
+const examRuns = t => t.until(() => t.run("!document.querySelector('#desk')?.hidden&&/\\d:\\d\\d/.test(document.querySelector('#clock').textContent)"), 'exam', 30000);
+exports.pausedexam = async t => {
+  await t.click('#examSchedule a');
+  await beginListening(t);
+  await t.restart(PAUSED);
+  const from = t.requests.length;
+  await t.until(() => t.requests.slice(from).some(([, path, code]) => path.endsWith('/event') && code === 200), 'heartbeat', 20000);
+  await examRuns(t);
+  return {clock: await t.text('#clock')};
+};
+exports.pausedexamagain = async t => {
+  const {assert} = t, out = {};
+  await closedPage(t, '桌面端暂停使用');
+  await t.shot('pausedexam-sign-in');
+  await signIn(t);
+  await t.until(() => t.run("location.pathname.includes('/exams/')"), 'back in the exam', 20000);
+  await examRuns(t);
+  out.clock = await t.text('#clock');
+  await t.see('#manual', 60000);
+  await t.click('#manual');
+  await t.click('#submit');
+  await t.until(() => t.run("document.querySelector('#mode')&&!document.querySelector('#intro').hidden"), 'reading intro', 20000);
+  await t.click('#pledge'); await t.click('#prepare'); await t.click('#start');
+  await examRuns(t);
+  await t.shot('pausedexam-reading');
+  out.failures = t.failures.filter(([, path, code]) => path.includes('/exams/') && code !== 409);
+  assert.deepEqual(out.failures, []);
+  return out;
+};
+exports.pausedexamagain.signedOut = true;
 exports.empty = async t => { const state = await board(t); await t.shot('empty'); t.assert.equal(state.count, ''); t.assert.equal(state.empty, '暂无待办任务');
   t.assert.equal(state.overflow, false); return state; };
 exports.single = async t => { const state = await board(t); await t.shot('single'); t.assert.equal(state.ids.length, 1); return state; };

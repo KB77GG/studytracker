@@ -207,16 +207,20 @@ def follow(row):
     return None
 
 
-def waiting(profile_id):
-    """The newest replacement which this student has not seen yet: (record, sitting) or None."""
+def waiting(profile_id, seen=False):
+    """The newest replacement which this student has not begun: (record, sitting) or None.
+
+    Only one which has not been seen yet, unless ``seen``.
+    """
     if not installed():
         return None
+    new = [] if seen else [MockExamReplacement.received_at.is_(None)]
     found = db.session.execute(
         select(MockExamReplacement, MockExamSession)
         .join(MockExamSession, MockExamSession.id == MockExamReplacement.new_session_id)
         .where(
             MockExamReplacement.student_profile_id == profile_id,
-            MockExamReplacement.received_at.is_(None),
+            *new,
             MockExamSession.status == MockExamSession.STATUS_IN_PROGRESS,
             MockExamSession.listening_started_at.is_(None),
         )

@@ -10,7 +10,10 @@
     img { width:48px }
     h1 { font-size:26px; margin:16px 0 0 }
     p { color:#536765; margin:6px 0 28px }
-    a { display:inline-block; padding:11px 28px; border-radius:10px; background:#006e67; color:white; text-decoration:none }
+    a, button { display:inline-block; padding:11px 28px; border:0; border-radius:10px; background:#006e67; color:white; font:inherit; text-decoration:none; cursor:pointer }
+    a.quiet { background:none; color:#536765; text-decoration:underline }
+    form { display:grid; gap:12px; width:260px; margin:0 auto }
+    input { box-sizing:border-box; width:100%; padding:10px 12px; border:1px solid #b7c6c4; border-radius:10px; background:white; font:inherit }
   </style>
 </head>
 <body>
@@ -29,6 +32,22 @@
     <h1>当前无法打开{{ '这篇阅读' if reason == 'reading_unavailable' else '这节听力' }}</h1>
     <p>请返回学习桌刷新任务，核对开放时间和完成状态。</p>
     <a href="/practice/desktop/">返回学习桌</a>
+    {% elif reason == 'desktop_paused' %}
+    <h1>桌面端暂停使用</h1>
+    <p>恢复前请用浏览器打开 studytracker.xin/practice 继续学习。<br>已提交的答卷和进度都在。</p>
+    {% if current_user.is_anonymous %}
+    <p>考试中途退出的同学，登录后继续考试。</p>
+    <form method="post" action="/login">
+      <input name="username" aria-label="账号" placeholder="账号" autocomplete="username" required>
+      <input type="password" name="password" aria-label="密码" placeholder="密码" autocomplete="current-password" required>
+      <button type="submit">登录并继续考试</button>
+    </form>
+    <a class="quiet" href="/practice/desktop/">重新检查</a>
+    {% else %}
+    {% if paper %}<p>老师已为你更换试卷，可以继续考试。</p>
+    <a href="/practice/desktop/exams/{{ paper }}">继续考试</a>{% else %}<a href="/practice/desktop/">重新检查</a>{% endif %}
+    <a class="quiet" href="/practice/desktop/logout">退出账号</a>
+    {% endif %}
     {% else %}
     <h1>{{ '尚未开通桌面学习桌' if reason == 'desktop_not_enabled' else '请使用有效的学生账号' }}</h1>
     <p>退出后可使用已开通的学生账号重新登录。</p>

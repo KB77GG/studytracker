@@ -11,6 +11,7 @@ from api import practice_vocabulary_review as daily
 from models import db
 from services import desktop_word_audio as audio
 from services import desktop_words as scope
+from services import practice_channel
 from services import practice_vocabulary_review_web as review_web
 from services import practice_vocabulary_web as web
 from services import vocabulary_autonomous_review as review
@@ -110,6 +111,13 @@ def _claim(student, task, op):
     return result
 
 
+def _begins(op, student, task, flow):
+    """Whether this opens a new batch of words, or the first one of an assignment."""
+    if op != "sync":
+        return op in ("review/claim", "review/continue")
+    return bool(task and not flow) and web.read_state(student, task)["stage"] == "not_started"
+
+
 def _data(op, student, task, flow):
     if op == "state":
         if task:
@@ -120,6 +128,8 @@ def _data(op, student, task, flow):
     if task and op != "settle" and not task_date_access(task).can_write:
         raise web.PracticeVocabularyError("task_completed_read_only", 403)
     batch = scope.validate(op, g.practice_payload, student, task, flow)
+    if (reason := practice_channel.closed()) and _begins(op, student, task, flow):
+        raise web.PracticeVocabularyError(reason, practice_channel.CLOSED[reason][1])
     if op in ("review/claim", "review/continue"):
         return _claim(student, task, op)
     audio.check_answer(op, flow, batch, g.practice_payload)

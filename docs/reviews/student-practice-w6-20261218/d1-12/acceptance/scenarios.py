@@ -121,6 +121,7 @@ PLANS = {
     "close": dict(mode="exam", seed=exam_seed, check=exam_check),
     "edited": dict(mode="exam", seed=edited_seed, check=edited_check),
     "hide": dict(mode="exam", seed=exam_seed, check=exam_check),
+    "pausedexam": dict(mode="exam", seed=exam_seed, check=exam_check, then="pausedexamagain"),
 }
 
 
@@ -275,7 +276,7 @@ PLANS["baseline"] = dict(mode="exam", seed=desk_seed(30), check=desk_check)
 PLANS["baseline100"] = dict(mode="exam", seed=desk_seed(100), check=desk_check)
 PLANS["twins"] = dict(mode="exam", seed=desk_seed(8), check=desk_check)
 for name, count in dict(
-    empty=0, single=1, list=30, list100=100, resume=30, reviews=8, withdrawn=8, bound=30
+    empty=0, single=1, list=30, list100=100, resume=30, reviews=8, withdrawn=8, bound=30, paused=8
 ).items():
     PLANS[name] = dict(mode="exam", seed=desk_seed(count), check=desk_check)
 

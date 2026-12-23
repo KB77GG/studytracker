@@ -12,6 +12,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -62,11 +63,24 @@ def build():
     return app
 
 
-def drive(app, scenario, size, reduced, data, limit):
+def wait(child, limit, restart):
+    """A scenario may ask for a restart of the service with other settings, as an operator does."""
+    ask, end = TEMP / "restart.json", time.monotonic() + limit
+    while child.poll() is None and time.monotonic() < end:
+        if ask.exists():
+            restart(json.loads(ask.read_text()))
+            ask.unlink()
+        time.sleep(0.1)
+    if child.poll() is None:
+        os.killpg(child.pid, signal.SIGKILL)
+    child.wait()
+
+
+def drive(app, scenario, size, reduced, data, limit, restart):
     home = TEMP / "electron-home"
-    (home / "profile").mkdir(parents=True)
+    (home / "profile").mkdir(parents=True, exist_ok=True)
     out = TEMP / "out"
-    out.mkdir()
+    out.mkdir(exist_ok=True)
     ticket = TEMP / "input.json"
     ticket.write_text(json.dumps(dict(data, out=str(out), size=size, build=str(app))))
     env = {
@@ -92,24 +106,21 @@ def drive(app, scenario, size, reduced, data, limit):
     if reduced:
         args.append("--force-prefers-reduced-motion")
     args += [str(HERE / "driver.cjs"), scenario]
-    child = subprocess.Popen(
-        args,
-        cwd=TEMP,
-        env=env,
-        start_new_session=True,
-        text=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    try:
-        stdout, stderr = child.communicate(timeout=limit)
-    except subprocess.TimeoutExpired:
-        os.killpg(child.pid, signal.SIGKILL)
-        stdout, stderr = child.communicate()
-    print(stdout, end="")
+    logs = [TEMP / "driver.out", TEMP / "driver.err"]
+    with logs[0].open("w") as stdout, logs[1].open("w") as stderr:
+        child = subprocess.Popen(
+            args,
+            cwd=TEMP,
+            env=env,
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=stdout,
+            stderr=stderr,
+        )
+        wait(child, limit, restart)
+    print(logs[0].read_text(errors="replace"), end="")
     if child.returncode:
-        print(stderr[-1500:])
+        print(logs[1].read_text(errors="replace")[-1500:])
     target = os.environ.get("D112_OUT")
     if target:
         Path(target).mkdir(parents=True, exist_ok=True)
@@ -141,20 +152,32 @@ def main():
             con.row_factory = sqlite3.Row
             extra = plan["seed"](con, case, ROOT) or {}
             con.commit()
-        code = drive(
-            app,
-            scenario,
-            size,
-            "--reduced" in sys.argv,
-            dict(
-                origin=f"http://127.0.0.1:{server.port}",
-                username=user["b"]["username"],
-                password=case.seed_manifest["password"],
-                teacher=case.seed_manifest["users"]["teacher"]["username"],
-                extra=extra,
-            ),
-            plan.get("limit", 110),
-        )
+
+        def restart(flags):
+            """Same database, port and secret, other settings."""
+            report["flags"] = [*plan.get("flags", []), *flags]
+            assert server.stop() == 0
+            server.start("F6", duration=report["serviceLimit"])
+
+        # "then": the same app is started a second time, on the same computer.
+        for name in filter(None, (scenario, plan.get("then"))):
+            code = drive(
+                app,
+                name,
+                size,
+                "--reduced" in sys.argv,
+                dict(
+                    origin=f"http://127.0.0.1:{server.port}",
+                    username=user["b"]["username"],
+                    password=case.seed_manifest["password"],
+                    teacher=case.seed_manifest["users"]["teacher"]["username"],
+                    extra=extra,
+                ),
+                plan.get("limit", 110),
+                restart,
+            )
+            if code:
+                break
         with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as con:
             con.row_factory = sqlite3.Row
             plan["check"](con, extra)
