@@ -8,12 +8,13 @@ pages themselves against it, so a change there without one here fails.
 import re
 from dataclasses import dataclass
 
+from services.mock_exam_sources import image
+
 SLOT = re.compile(r"\$([^$\s]+)\$")
 TWICE = re.compile(r"\$(\d+)\$([^$\n]{1,80})\$\1\$")  # one answer in two gaps: $5$ and $5$
 JOINER = re.compile(r"\b(and|or|to)\s*$", re.I)
 GAP = r"(?:【\s*】|\[\s*\])"
 PAIR = re.compile(rf"{GAP}\s*(and|or|to)\s*{GAP}", re.I)
-NOWHERE = re.compile(r"https?://[^/\s]*aliyuncs\.com/?")  # the source has this for "no image"
 PARAGRAPHS = re.compile(r"which\s+(?:paragraph|section)\s+contains")
 JUDGMENTS = {"Y", "YES", "N", "NO", "NG", "NOT", "NOT GIVEN", "T", "TRUE", "F", "FALSE"}
 STATEMENTS = re.compile(
@@ -56,14 +57,6 @@ def key(section, question):
     """The name under which the page sends the answer."""
     name = question.get("id")
     return _string(name or question.get("number")) if section == "listening" else _string(name)
-
-
-def image(section, group):
-    """The address of the image of a group as the page uses it."""
-    if group.get("img_local"):
-        return _string(group["img_local"])
-    address = _string(group.get("img_url"))
-    return "" if section == "listening" and NOWHERE.fullmatch(address) else address
 
 
 def heading(group):

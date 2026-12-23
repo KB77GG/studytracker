@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
+from services import mock_exam_sources as sources
 from services.question_type_review import reading_evidence
 
 UTC = timezone.utc  # noqa: UP017 - Python 3.10-compatible replacement.
@@ -257,24 +258,9 @@ def essay_tasks(payload: dict | None) -> list[dict]:
 
 
 def build_writing_review_tasks(payload: dict | None) -> list[dict]:
-    """[Task 1, Task 2]，给写作复盘补齐可直接渲染的本地题图地址。"""
-    tasks = []
-    for raw_task in essay_tasks(payload):
-        task = dict(raw_task)
-        image_path = str(task.get("image") or "").strip().replace("\\", "/")
-        parts = [part for part in image_path.split("/") if part]
-        if image_path and ".." not in parts:
-            if image_path.startswith("/static/"):
-                task["image_src"] = image_path
-            else:
-                image_path = image_path.lstrip("/")
-                if not image_path.startswith("writing_tests/"):
-                    image_path = f"writing_tests/{image_path}"
-                task["image_src"] = f"/static/{image_path}"
-        elif task:
-            task["image_src"] = ""
-        tasks.append(task)
-    return tasks
+    """[Task 1, Task 2]，补齐可直接渲染的题图地址，考试页和写作复盘共用。"""
+    tasks = essay_tasks(payload)
+    return [{**task, "image_src": sources.picture(task)} if task else {} for task in tasks]
 
 
 def legacy_not_given_misgrades(results: list) -> int:
@@ -424,16 +410,12 @@ def _unit_source(container: dict, kind: str) -> dict:
         for image in content.get("images") or []:
             if not isinstance(image, dict):
                 continue
-            asset = re.fullmatch(
-                r"(?:/static/)?(reading_tests/images/[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:png|jpe?g|webp|gif))",
-                str(image.get("url") or ""),
-                re.IGNORECASE,
-            )
-            if not asset:
+            src = sources.figure(image).replace("/static//static/", "/static/")
+            if not (sources.ASSET.fullmatch(src) or sources.OWN_IMAGE.fullmatch(src)):
                 continue
             position = image.get("after_paragraph")
             images.append({
-                "src": f"/static/{asset.group(1)}",
+                "src": src,
                 "alt": str(image.get("alt") or "Passage figure"),
                 "after_paragraph": source_positions.get(position) if type(position) is int else None,
             })
@@ -558,8 +540,6 @@ def build_question_index(payload: dict | None, kind: str) -> dict:
                 if part
             )
             group_options = _display_options((group.get("collect_option") or {}).get("list"))
-            image_local = str(group.get("img_local") or "").strip().lstrip("/")
-            image_url = str(group.get("img_url") or "").strip()
             meta = {
                 "unit_index": unit_index,
                 "unit_label": unit_label,
@@ -568,7 +548,7 @@ def build_question_index(payload: dict | None, kind: str) -> dict:
                 "instruction": _clean_instruction(group.get("desc") or group.get("question_title")),
                 "group_prompt": prompt,
                 "group_options": group_options,
-                "group_image_src": f"/static/{image_local}" if image_local else image_url,
+                "group_image_src": sources.image(kind, group),
                 "source": source,
             }
             for question in questions:

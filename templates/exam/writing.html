@@ -54,7 +54,7 @@
 <main class="exam-writing">
   <p class="exam-writing__intro">两篇作文均由老师人工评分。系统每 30 秒自动保存草稿；到时会自动提交。</p>
 
-  {% for task in test.tasks|sort(attribute='task') %}
+  {% for task in tasks %}
   <section class="writing-task">
     <div class="writing-task__head">
       <h2>Task {{ task.task }}<span style="font-weight:500; color:#64748b; font-size:14px;"> · {{ task.kind_name }}</span></h2>
@@ -62,8 +62,8 @@
     </div>
     <div class="writing-task__body">
       <p class="writing-task__prompt">{{ task.prompt }}</p>
-      {% if task.image and task.image is string %}
-      <img class="writing-task__img" src="{{ url_for('static', filename='writing_tests/' + task.image) }}" alt="Task {{ task.task }} 图表">
+      {% if task.image_src %}
+      <img class="writing-task__img" src="{{ task.image_src }}" alt="Task {{ task.task }} 图表">
       {% endif %}
       <div class="writing-task__editor">
         <textarea

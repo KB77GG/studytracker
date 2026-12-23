@@ -8633,7 +8633,10 @@ def admin_mock_exams_toggle_active(exam_id):
     exam = MockExam.query.get_or_404(exam_id)
     exam.is_active = not exam.is_active
     db.session.commit()
-    return jsonify({"ok": True, "is_active": bool(exam.is_active)})
+
+    from api.mock_exam_creation import back_in_use
+
+    return jsonify({"ok": True, "is_active": bool(exam.is_active), **back_in_use(exam)})
 
 
 # ---- Student: 模考流程 ----
@@ -8871,6 +8874,7 @@ def mock_exam_writing(exam_id, token):
         lambda exam, sess, paper, context: render_template(
             "exam/writing.html",
             test=paper,
+            tasks=_mock_review.build_writing_review_tasks(paper),
             exam=exam,
             session=sess,
             exam_context=context,

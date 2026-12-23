@@ -66,6 +66,29 @@ def inspect_paper(section, paper, test_id, code="paper_unavailable"):
         raise Unavailable(code, reason)
 
 
+def obstacle(section, paper, test_id):
+    """Why this section would not start, for teachers. None when it would.
+
+    The start itself looks at the recordings last and apart, since its page waits for them.
+    """
+    try:
+        inspect_paper(section, paper, test_id)
+    except Unavailable as refusal:
+        return refusal.reason
+    return media.lost_sound(paper) if section == "listening" else None
+
+
+def obstacles(exam, library):
+    """Why this exam would not start, section by section. Empty when it would."""
+    found = []
+    for section in configured(exam):
+        test_id = getattr(exam, f"{section}_test_id")
+        paper = freeze(section, library(section, test_id))
+        gone = f"找不到{check.NAMES[section]}试卷 {test_id}"
+        found.append(obstacle(section, paper, test_id) if paper else gone)
+    return [reason for reason in found if reason]
+
+
 def begun(row, section=None):
     sections = [section] if section else SECTIONS
     return any(
@@ -148,7 +171,7 @@ def bind(row, papers, now=None):
             raise Unavailable("paper_already_fixed")
         setattr(record, f"{section}_version", keep(section, paper))
     known = json.loads(record.media_json or "{}")
-    record.media_json = json.dumps({**known, **media.fingerprint(papers.values())})
+    record.media_json = json.dumps({**known, **media.fingerprint(papers)})
     db.session.flush()
     return record
 
