@@ -555,6 +555,7 @@
     let saving = null;
     let beside = false;
     let failed = false;
+    let awaited = false; // somebody waits until all is confirmed
     let bypassPopState = false;
     let pendingTarget = "back";
     // A page that keeps no answers (a classroom room, staff) shows this instead of a
@@ -626,8 +627,11 @@
           if (saved === false) setStatus("保存失败，点击重试", "error");
           return false;
         }
-      } while (dirty());
-      savedStatus();
+      } while (dirty() && awaited);
+      // Over a slow connection every save comes back to a newer edit. That one waits for a pause
+      // again, or a class which types would send one save after the other.
+      if (dirty()) saveSoon();
+      else savedStatus();
       return true;
     }
 
@@ -654,13 +658,15 @@
       beside = false;
     }
 
-    // Resolves to true once everything is confirmed, including what was edited meanwhile.
+    // Resolves to true once everything is confirmed, including what was edited meanwhile. Only an
+    // automatic save ("debounce") leaves that to the next one.
     async function flush(reason = "manual") {
       win.clearTimeout(saveTimer);
       if (noSaveNotice) return true;
       if (!dirty() && reason !== "force") return true;
+      if (reason !== "debounce") awaited = true;
       if (!saving) {
-        saving = saveAll(reason).finally(() => { saving = null; });
+        saving = saveAll(reason).finally(() => { saving = null; awaited = false; });
       } else if (closing(reason) && parting < edits) {
         // A closing page cannot wait for the save under way, which the browser may cut off.
         const saved = await saveOnce(reason);

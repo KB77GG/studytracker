@@ -35,7 +35,7 @@ async function begun(kind, options) {
   await page.pass(0.1)
   page.edit(1, 'FALSE')
   honest(page)()
-  await page.pass(kind === 'writing' ? 31 : 1, honest(page))
+  await page.pass((kind === 'writing' ? 31 : 1) + page.lag / 100, honest(page))
   assert.equal(page.label(), 'Saved')
   return page
 }
@@ -57,6 +57,26 @@ for (const kind of ALL) {
   })
 }
 
+// When the way to the server and back takes longer than the next letter, every save comes back to a
+// newer edit. A class which types must not send one save after the other for that.
+for (const kind of ALL) {
+  for (const lag of [20, 150, 400]) {
+    test(`${kind}: typing on over a connection with ${2 * lag} ms sends no save after the other`, async () => {
+      const page = await begun(kind, { left: 3600, lag })
+      const rate = async (seconds) => {
+        const before = saves(page).length
+        await type(page, 'x'.repeat(seconds * 5), 0.2)
+        return saves(page).length - before
+      }
+      const sent = await rate(60)
+      assert.ok(sent >= 1 && sent <= (kind === 'writing' ? 3 : 21), `${sent} saves in a minute`)
+      page.now += page.left() - 12000
+      const last = await rate(11)
+      assert.ok(last >= 8 && last <= 16, `${last} saves in the last seconds`)
+    })
+  }
+}
+
 for (const kind of PAPERS) {
   test(`${kind}: in the middle of the exam no edit waits for longer than three seconds, and few saves are sent`, async () => {
     const page = await begun(kind, { left: 1800 })
@@ -67,7 +87,7 @@ for (const kind of PAPERS) {
       await page.pass(0.2, () => {
         honest(page)()
         waiting = same(page.kept, page.answers()) ? 0 : waiting + 50
-        assert.ok(waiting <= 3200, `${waiting} ms`)
+        assert.ok(waiting <= 3300, `${waiting} ms`) // with the way to the server
       })
     }
     const sent = saves(page).length - before
@@ -87,8 +107,8 @@ for (const kind of PAPERS) {
     page.hold = () => false
     await page.settled()
     assert.notEqual(page.label(), 'Saved')
-    await page.pass(0.1, honest(page))
-    assert.equal(page.kept[1], 'TRUE', 'and the edit goes out at once')
+    await page.pass(0.6, honest(page))
+    assert.equal(page.kept[1], 'TRUE', 'and the edit goes out after a pause')
     assert.equal(page.label(), 'Saved')
   })
 
@@ -115,9 +135,9 @@ for (const kind of PAPERS) {
     assert.deepEqual(page.handedIn, { 1: 'TRUE', 2: TEXT.slice(0, 12) })
   })
 
-  // Once there is a connection again, the newest answers go out at once, or after a failure within
-  // a quarter of the time which is left.
-  for (const [status, within] of [[200, 0.2], [503, 1.6]]) {
+  // Once there is a connection again, the newest answers go out after a pause, or after a failure
+  // within a quarter of the time which is left.
+  for (const [status, within] of [[200, 0.6], [503, 1.6]]) {
     test(`${kind}: at most two saves are on their way, and after ${status} comes the newest`, async () => {
       const page = await begun(kind, { left: 60 })
       await page.pass(page.left() / 1000 - 12)
@@ -159,7 +179,7 @@ for (const kind of PAPERS) {
     await page.pass(20, honest(page))
     assert.deepEqual([saves(page).at(-1), stuck.done], [stuck, undefined])
     stuck.reply()
-    await page.pass(0.2, honest(page))
+    await page.pass(0.6, honest(page))
     assert.deepEqual([page.kept[1], page.label()], ['TRUE', 'Saved'])
   })
 
