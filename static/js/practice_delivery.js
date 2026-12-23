@@ -84,6 +84,12 @@
     function denied() {
       panel('需要重新核实权限', '本页未覆盖原答卷。请使用原账号重新登录并打开原作业，或向老师核实权限。', [home]);
     }
+    // A mock exam has begun meanwhile. The entrance of the app leads to it, the draft is kept.
+    function examining(response) {
+      if (!desktop || response.data.error !== 'exam_active') return false;
+      PracticeAccount.leaveDesk();
+      return true;
+    }
     // The desktop app shows no alerts, and an assignment is handed in only once there.
     function explain(code) {
       const told = {
@@ -107,7 +113,7 @@
       let response;
       try {
         response = await timed(path + '/submission?' + params, {credentials:'same-origin'});
-        if (!response.ok) return denied();
+        if (!response.ok) return examining(response) || denied();
         if (!response.data.received) {
           if (pending.material_version !== version) { clear(); return outdated(); }
           if (!resend) return retryPanel(true);
@@ -125,7 +131,7 @@
         clear();
         return superseded(response.data.error);
       }
-      if (!response.ok || !response.data.attempt_id || !response.data.submission) return denied();
+      if (!response.ok || !response.data.attempt_id || !response.data.submission) return examining(response) || denied();
       if (PracticeAccount.stale) return;
       clear();
       await restore(response);
@@ -154,7 +160,7 @@
       if (response.data.error === 'material_changed') { clear(); outdated(); return null; }
       if ([401,403].includes(response.status) || response.data.error === 'identity_changed') return denied();
       clear();
-      return response;
+      return examining(response) ? null : response;
     }
     return {
       send, summary, conflict, explain, waiting: () => Boolean(pending),

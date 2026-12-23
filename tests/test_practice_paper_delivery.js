@@ -22,7 +22,7 @@ function open(path, replies, stored = new Map()) {
   const context = {
     URL, URLSearchParams, AbortController, location, crypto: require('node:crypto').webcrypto,
     setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, performance: {now: () => 0},
-    alert: text => alerts.push(text), PracticeAccount: {owner: 'demo'},
+    alert: text => alerts.push(text), PracticeAccount: {owner: 'demo', leaveDesk: () => went.push('desk')},
     localStorage: {getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: k => stored.delete(k)},
     document: {createElement: element, getElementById: id => (id === 'paperDelivery' ? dialog : null),
       querySelectorAll: () => [{pause: () => { sounds = 0; }}], body: {append(node) { dialog = node; }}},
@@ -97,6 +97,18 @@ test('an answer which was lost, and handed in elsewhere since, is not asked for 
     assert.equal(later.paper.delivery.check(() => {}), false, 'the paper opens as usual');
     assert.equal(later.said(), null);
   }
+});
+
+test('a mock exam which has begun comes first, and the answers stay for later', async () => {
+  const busy = {status: 409, error: 'exam_active'};
+  const p = open(DESKTOP, [busy]);
+  assert.equal(await p.submit(), null, 'the page shows no error code');
+  assert.deepEqual([p.went, p.pending()], [['desk'], []]);
+  assert.ok([...p.stored.values()].some(value => value === JSON.stringify(MINE)), 'the draft is kept');
+  // It may have been received before the exam began: that is asked again afterwards.
+  const lost = open(DESKTOP, [{status: 0}, busy]);
+  await lost.submit();
+  assert.deepEqual([lost.went, lost.pending().length], [['desk'], 1]);
 });
 
 test('a wrong account keeps the answers which were not received', async () => {
