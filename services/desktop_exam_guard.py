@@ -178,8 +178,30 @@ def on_desktop(state):
     return bool(state and (state.current_page_id or "").startswith(PAGE))
 
 
+def allowed(row, section, page, device, at):
+    """Whether answers which met a busy database at this moment would have been taken.
+
+    For that the record must still be the one of that moment. The first request which gets through
+    asks before it reports anything of its own, and what a teacher allows holds from then on.
+    """
+    policy = policy_for(row)
+    state = db.session.scalar(integrity._state_query(row.exam_id, row.id))
+    if policy["mode"] != "enforce" or not state:
+        return False
+    guard = Guard(row, section, page, device, policy, at, state)
+    status = guard.status()
+    if not guard.known(status) or status["is_locked"] or status["hidden_at"]:
+        return False
+    changed = select(ExamIntegrityEvent.id).where(
+        ExamIntegrityEvent.state_id == state.id,
+        ExamIntegrityEvent.type.in_(("unlock", "reset-device", "exempt")),
+        ExamIntegrityEvent.created_at > at,
+    )
+    return db.session.scalar(changed.limit(1)) is None
+
+
 class Guard:
-    def __init__(self, row, section, page, device, policy, now):
+    def __init__(self, row, section, page, device, policy, now, state=None):
         self.row, self.section, self.device, self.policy, self.now = (
             row,
             section,
@@ -188,13 +210,23 @@ class Guard:
             now,
         )
         self.page = PAGE + page
-        self.state = integrity._get_or_create(db.session, row.exam_id, row.id)
+        self.state = state or integrity._get_or_create(db.session, row.exam_id, row.id)
 
     def status(self):
         return public(
             rules.serialize(
                 self.state, self.policy, device_id=self.device, section=self.section, now=self.now
             )
+        )
+
+    def known(self, status):
+        """Whether this is the page and the device which this section is taken on."""
+        return (
+            not status["device_conflict"]
+            and status["acked"]
+            and (status["exempt"] or status["device_bound"])
+            and self.state.current_page_id == self.page
+            and self.state.current_section == self.section
         )
 
     def record(self, kind, data=None, sent=None):
@@ -272,19 +304,12 @@ class Guard:
             self.record(event["type"], event, sent)
 
     def at_deadline(self, action, data):
-        state, status = self.state, self.status()
-        if (
-            status["device_conflict"]
-            or not status["acked"]
-            or not (status["exempt"] or status["device_bound"])
-            or state.current_page_id != self.page
-            or state.current_section != self.section
-        ):
+        if not self.known(self.status()):
             return
         self._gap()
         self.replay(action, data)
         end = getattr(self.row, self.section + "_deadline_at")
-        integrity.finish_departure(db.session, state, self.policy, self.section, end, self.now)
+        integrity.finish_departure(db.session, self.state, self.policy, self.section, end, self.now)
 
     def check(self, action, data):
         status = self.status()

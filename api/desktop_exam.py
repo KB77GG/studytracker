@@ -41,6 +41,7 @@ ACTIONS = {
     "save": {"answers"},
     "event": set(),
 }
+NUMBER = {"browser", "save"}
 
 
 def register(desktop):
@@ -163,6 +164,10 @@ def _valid(section, action, data):
         if action not in {"expire", "resume", "event"} or not guard.valid_trail(data["trail"]):
             return False
         data = {k: v for k, v in data.items() if k != "trail"}
+    if data.keys() & NUMBER:  # which save of the page this is
+        if "answers" not in ACTIONS[action] or not arrivals.number(data):
+            return False
+        data = {k: v for k, v in data.items() if k not in NUMBER}
     if action == "complete" and section != "listening":
         return False
     if action == "event":
@@ -184,20 +189,24 @@ def post(sid, section, action):
         return access.deny("invalid_request", 400)
     try:
         row = _resolve(sid)
-        if row and action in {"prepare", "start"}:
-            exam.listen_through(row, section)
-        if row and not arrivals.turn(row):
-            return access.deny("integrity_unavailable", 503)
-        row = row and _resolve(sid, True)
         if not row:
-            db.session.rollback()
             return access.deny()
-        result = exam.act(row, section, action, data, _device(), arrivals.arrived())
-        error = result.get("error")
-        if action == "event" and error == "not_started" and exam.playable(row):
-            arrangement.receive(row)  # only an open and visible preparation page asks
-        response = _bound(jsonify(ok=not error, **result), row)
-        db.session.commit()
+        if action in {"prepare", "start"}:
+            exam.listen_through(row, section)
+        with exam.receiving(row, section, data, _device()) as (arrived, stored):
+            if not arrivals.turn(row):
+                raise TimeoutError
+            row = _resolve(sid, True)
+            if not row:
+                db.session.rollback()
+                return access.deny()
+            result = exam.act(row, section, action, data, _device(), arrived)
+            error = result.get("error")
+            if action == "event" and error == "not_started" and exam.playable(row):
+                arrangement.receive(row)  # only an open and visible preparation page asks
+            response = _bound(jsonify(ok=not error, **result), row)
+            db.session.commit()
+            stored(result)
         return response, 409 if error else 200
     except Replaced as refusal:
         db.session.rollback()

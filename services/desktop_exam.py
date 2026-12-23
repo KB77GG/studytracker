@@ -3,12 +3,13 @@
 import hashlib
 import json
 import re
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from datetime import datetime, timedelta
 
 from flask import current_app
 from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from models import MockExam, MockExamSession, db
 from services import desktop_exam_guard as integrity
@@ -203,7 +204,6 @@ def _start(row, section, guard, paper, proof):
 def _finish(row, section, paper, now, answers=None):
     """``paper`` is the proven raw paper. Without one the answers are kept for a teacher."""
     if runtime.deadline_expired(row, section, now):
-        arrivals.catch_up(row, section)  # what the browser sent while the database was busy
         runtime.finalize_expired_section(row, row.exam, section, paper, now)
     else:
         grade = runtime.grade_objective_section(paper, answers, section) if paper else {}
@@ -226,6 +226,48 @@ def listen_through(row, section):
             papers.load(row.exam, section, version=integrity.pinned(row, section))
 
 
+def _would_count(section, page, device, at):
+    """For ``mock_exam_arrivals``: may these answers count, now that the database can be read?"""
+
+    def allowed(row, answers):
+        version = integrity.pinned(row, section)
+        paper = None
+        with suppress(papers.Unavailable):
+            paper = papers.load(row.exam, section, media=False, version=version, running=True)
+        return _acceptable(answers, paper if version else None) and integrity.allowed(
+            row, section, page, device, at
+        )
+
+    return allowed
+
+
+@contextmanager
+def receiving(row, section, data, device):
+    """Answers which arrived in time are not lost when the database is too busy to take them.
+
+    Yields the moment of their arrival, and what to call with the result once that is stored.
+    """
+    paper = row.access_token, section
+    deadline = getattr(row, section + "_deadline_at", None)
+    at, sent = arrivals.arrived(), arrivals.number(data)
+
+    def stored(result):
+        if "next" in result:
+            arrivals.forget(*paper)
+        else:
+            arrivals.written(*paper, at, sent if "saved" in result else None)
+
+    try:
+        yield at, stored
+    except (SQLAlchemyError, OSError):
+        if "answers" in data and deadline and at < deadline:
+            with suppress(ValueError):
+                runtime.draft_payload(data["answers"])
+                allowed = _would_count(section, data["page"], device, at)
+                arrivals.remember(*paper, data["answers"], at, sent, allowed)
+        raise
+
+
 def act(row, section, action, data, device, arrived=None):
     """``arrived``: answers count which were there before the deadline, however long they waited
     for the writer slot. Every other moment, the start of a clock included, is the present one.
@@ -242,6 +284,8 @@ def act(row, section, action, data, device, arrived=None):
             return {"next": current}
         return {"error": "wrong_section"}
     active = bool(getattr(row, section + "_started_at"))
+    if active:  # before anything is recorded: these answers were here first
+        arrivals.catch_up(row, section)
     if active and runtime.deadline_expired(row, section, sent):
         policy = integrity.policy_for(row)
         if policy["mode"] == "enforce":
@@ -299,11 +343,12 @@ def act(row, section, action, data, device, arrived=None):
     # Without the record, the library may hold other questions than those which were answered.
     if not _acceptable(answers, paper if version else None):
         return dict(info, error="invalid_answers")
+    if action == "save" and arrivals.overtaken(row.access_token, section, arrivals.number(data)):
+        return dict(info, saved=timestamp(now))  # what the page sent later is there already
     try:
         saved = runtime.save_draft(row, section, answers, sent)
     except ValueError:
         return dict(info, error="invalid_answers")
     if not saved or action == "submit":
         return _finish(row, section, paper.raw if paper and version else None, sent, answers)
-    arrivals.forget(row.access_token, section, sent)
     return dict(info, saved=timestamp(now))
