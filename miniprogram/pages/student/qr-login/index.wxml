@@ -1,6 +1,6 @@
 <view class="qr-page">
   <view class="qr-card" wx:if="{{phase === 'confirm'}}">
-    <text class="qr-title">确认在这台电脑登录刷题网页</text>
+    <text class="qr-title">确认在这台电脑登录{{place}}</text>
     <text class="qr-label">请核对电脑上显示的核对码</text>
     <text class="qr-short">{{shortCode}}</text>
     <text class="qr-account">登录账号：学生 {{account}}</text>

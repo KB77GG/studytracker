@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify, request
 
 from api.auth_utils import require_api_user
 from models import User, db
+from services import practice_channel
 from services import practice_qr_login as qr
 from services.classroom_passcode import client_key
 from services.web_session import finish
@@ -102,5 +103,9 @@ def cancel():
 
 @practice_qr_login_bp.app_context_processor
 def login_entry():
-    """``practice_qr_login_entry()`` for templates/login.html; None hides the option."""
-    return {"practice_qr_login_entry": qr.entry}
+    """``practice_qr_login_entry()`` for templates/login.html; None hides the option. The
+    desktop app has a switch of its own, which its entrance asks first."""
+    return {
+        "practice_qr_login_entry": qr.entry,
+        "practice_desktop_qr": practice_channel.qr_offered,
+    }

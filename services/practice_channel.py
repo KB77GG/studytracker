@@ -8,8 +8,10 @@ from flask_login import current_user
 from models import User
 from services import practice_access
 
-CAPABILITIES = frozenset({"entry", "eligibility", "pause", "min_version"})
+CAPABILITIES = frozenset({"entry", "eligibility", "pause", "min_version", "qr"})
 CLIENT = "X-StudyTracker-Client"
+HOME = "/practice/desktop/"
+WEB, DESKTOP = "web", "desktop"
 
 # Why nothing new begins in the app: status of its pages and of its data.
 CLOSED = {"desktop_paused": (503, 403), "client_upgrade_required": (426, 426)}
@@ -39,10 +41,19 @@ def enabled():
     return current_app.config.get("PRACTICE_DESKTOP_ENABLED") is True
 
 
-def admits(profile):
-    """Whether this student may use the desktop app at all, whatever the current request is."""
+def admits(user_id):
+    """Whether this account may use the desktop app at all, whatever the current request is."""
     users = practice_access.pilot_ids("PRACTICE_DESKTOP_USER_IDS")
-    return enabled() and profile.user_id is not None and str(profile.user_id) in users
+    return enabled() and user_id is not None and str(user_id) in users
+
+
+def qr_offered():
+    """Whether students of the app may sign in by QR code. Its switch is not the website's."""
+    return (
+        enabled()
+        and current_app.config.get("PRACTICE_DESKTOP_QR_ENABLED") is True
+        and bool(practice_access.pilot_ids("PRACTICE_DESKTOP_USER_IDS"))
+    )
 
 
 def _client():
@@ -63,6 +74,11 @@ def _order(version):
 
 def marked():
     return enabled() and _order(_client()) is not None
+
+
+def current():
+    """The channel of a request from a computer. On the ordinary hosts a marker means nothing."""
+    return DESKTOP if dedicated_host() and marked() else WEB
 
 
 def outdated():

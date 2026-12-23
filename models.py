@@ -3181,6 +3181,9 @@ class PracticeQrLogin(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     scan_digest = db.Column(db.String(64), nullable=False, unique=True)
     browser_digest = db.Column(db.String(64), nullable=False)
+    # Where it was started: "web" or "desktop". It can only be finished there. The default of
+    # the database serves code from before this column.
+    channel = db.Column(db.String(16), nullable=False, default="web", server_default="web")
     status = db.Column(db.String(16), nullable=False, default=STATUS_WAITING)
     expires_at = db.Column(db.DateTime, nullable=False, index=True)
     user_id = db.Column(db.Integer, index=True)

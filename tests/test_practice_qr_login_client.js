@@ -117,6 +117,24 @@ test('scan, show the short code and confirm through the Bearer request wrapper',
     assert.equal(calls.request.length, 2, 'a confirmed request is not cancelled on leaving')
 })
 
+test('the phone says what it signs in: the website, or the desktop app', async () => {
+    const wxml = require('node:fs').readFileSync(
+        require('node:path').join(__dirname, '../miniprogram/pages/student/qr-login/index.wxml'), 'utf8')
+    assert.ok(wxml.includes('确认在这台电脑登录{{place}}</text>'))
+    for (const [client, place, done] of [
+        [undefined, '刷题网页', '已确认。请回到电脑，网页会自动进入你的练习。'],
+        ['desktop', '桌面端', '已确认。请回到电脑，桌面端会自动进入你的学习桌。'],
+        ['other', '刷题网页', '已确认。请回到电脑，网页会自动进入你的练习。']
+    ]) {
+        const page = await confirmScreen({ client })
+        assert.equal(page.data.place, place)
+        reply = () => ({ statusCode: 200, data: { ok: true, state: 'confirmed' } })
+        await page.confirm()
+        assert.equal(page.data.message, done)
+        page.onUnload()
+    }
+})
+
 test('only scanning never confirms; leaving the confirm screen cancels', async () => {
     reset()
     reply = () => ({ statusCode: 200, data: { ok: true, short_code: 'ACEF', account: 'x', expires_in: 120 } })

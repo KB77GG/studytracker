@@ -41,6 +41,7 @@ Page({
         phase: 'scanning', // scanning | busy | confirm | done | cancelled | used | unknown | error
         shortCode: '',
         account: '',
+        place: '刷题网页', // 确认后登录到哪里，由服务器说明；旧服务器只有刷题网页
         remaining: 0,
         message: '',
         canReconfirm: false // 确认结果不确定、码还有效时，可以再确认一次
@@ -117,6 +118,7 @@ Page({
                 canReconfirm: this.confirmUnknown,
                 shortCode: res.short_code || '',
                 account: res.account || '',
+                place: res.client === 'desktop' ? '桌面端' : '刷题网页',
                 remaining: res.expires_in || 0
             })
             this.startClock()
@@ -174,7 +176,8 @@ Page({
         this.stopClock()
         this.code = ''
         if (outcome === 'confirmed') {
-            this.setData({ phase: 'done', message: '已确认。请回到电脑，网页会自动进入你的练习。' })
+            const next = this.data.place === '桌面端' ? '桌面端会自动进入你的学习桌' : '网页会自动进入你的练习'
+            this.setData({ phase: 'done', message: `已确认。请回到电脑，${next}。` })
         } else if (outcome === 'used') {
             this.setData({ phase: 'used', message: USED_ON_CONFIRM })
         } else {

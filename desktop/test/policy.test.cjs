@@ -55,12 +55,30 @@ test('only login can post a navigation and the desk can read its dependencies', 
   assert(!ok('/login', 'POST', 'xhr'));
   assert(!ok(entry, 'GET', 'subFrame'));
   assert(!ok('/api/practice/tasks', 'GET', 'subFrame'));
-  for (const path of ['/api/practice/tasks', entry, '/api/practice/qr-login/create', '/static/js/desk.js']) {
+  for (const path of ['/api/practice/tasks', entry, '/static/js/desk.js']) {
     for (const type of ['xhr', 'mainFrame']) assert(!ok(path, 'POST', type));
   }
   for (const path of ['/api/wechat/login', '/api/practice/qr-login/status', '/static/listening/sample.mp3']) {
     assert(!ok(path, 'GET', 'xhr'));
   }
+});
+
+test('the sign-in by QR code may be started, asked for and finished, and nothing else', () => {
+  const api = '/api/practice/qr-login/';
+  const ok = (path, method, type = 'xhr') => allowRequest(origin, origin + api + path, method, type);
+  for (const path of ['create', 'consume', 'browser/cancel']) {
+    assert(ok(path, 'POST'), path);
+    for (const method of ['GET', 'HEAD', 'PUT']) assert(!ok(path, method), method + path);
+    assert(!ok(path + '?next=/admin', 'POST'), path);
+    assert(!ok(path, 'POST', 'mainFrame'), path);
+  }
+  assert(ok('status?ticket=81', 'GET'));
+  for (const path of ['status', 'status?ticket=', 'status?ticket=x', 'status?ticket=01', 'status?ticket=1&x=1',
+    'status?ticket=1&ticket=1', 'status?ticket=1#x', 'status/?ticket=1']) assert(!ok(path, 'GET'), path);
+  assert(!ok('status?ticket=81', 'POST'));
+  assert(!ok('status?ticket=81', 'GET', 'mainFrame'));
+  // The phone's part is never sent from the app.
+  for (const path of ['scan', 'confirm', 'cancel', '', 'create/', 'CREATE', 'browser%2fcancel']) assert(!ok(path, 'POST'), path);
 });
 
 test('retry document has one fixed destination, no code or storage', () => {

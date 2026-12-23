@@ -422,6 +422,57 @@ exports.pausedexamagain = async t => {
   return out;
 };
 exports.pausedexamagain.signedOut = true;
+// The QR sign-in: the drawn code is read off the window, the phone is a request with a Bearer token.
+const code = async t => {
+  await t.until(() => t.run("/剩余 \\d+ 秒/.test(document.querySelector('#qrLoginTimer').textContent)"), 'code');
+  return require('./qr.cjs')(await t.run("document.querySelector('#qrLoginCode path').getAttribute('d')"));
+};
+const phone = async (t, who, action, value) => {
+  const reply = await fetch(t.origin + '/api/practice/qr-login/' + action, {method: 'POST', body: JSON.stringify({code: value}),
+    headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + t.extra.phones[who]}});
+  return {status: reply.status, ...await reply.json()};
+};
+const says = (t, text) => t.until(() => t.call(v => document.querySelector('#qrLoginStatus').textContent.includes(v), text), text, 30000);
+exports.qr = async t => {
+  const {assert} = t, out = {};
+  await t.see('#qrLoginToggle');
+  await t.shot('qr-entrance');
+  await t.click('#qrLoginToggle');
+  const first = await code(t);
+  await t.shot('qr-code');
+  const other = await phone(t, 'c', 'scan', first);
+  assert.deepEqual([other.status, other.error], [403, 'desktop_not_enabled']);
+  const scanned = await phone(t, 'b', 'scan', first);
+  assert.deepEqual([scanned.status, scanned.short_code], [200, await t.text('#qrLoginShort')]);
+  await says(t, '请在手机上点“确认登录”');
+  await t.shot('qr-scanned');
+  assert.equal((await phone(t, 'b', 'confirm', first)).status, 200);
+  await t.until(() => t.run("location.pathname==='/practice/desktop/'&&document.querySelector('#content')?.getAttribute('aria-busy')==='false'"), 'desk');
+  out.desk = await t.text('h1');
+  await t.shot('qr-desk');
+  assert.equal((await phone(t, 'b', 'scan', first)).error, 'used');
+
+  // The operator pauses the app while the next code is on the screen.
+  await t.run("location.assign('/practice/desktop/logout')");
+  await t.click('#qrLoginToggle');
+  const second = await code(t);
+  await t.restart(PAUSED);
+  await closedPage(t, '桌面端暂停使用');
+  assert.equal(await t.run("document.querySelector('#qrLogin')"), null);
+  await t.restart();
+  out.second = (await phone(t, 'b', 'scan', second)).error;
+  assert.equal(out.second, 'cancelled');
+  await t.click('a.quiet');
+  await t.click('#qrLoginToggle');
+  assert.notEqual(await code(t), second);
+  await t.click('#qrLoginBack');
+  await t.see('#username');
+  out.qr = t.requests.filter(([, path]) => path.includes('/qr-login/')).map(([method, path, status]) => [method, path.replace(/^.*qr-login|\d+$/g, ''), status].join(' '));
+  out.qr = [...new Set(out.qr)];
+  return out;
+};
+exports.qr.signedOut = true;
+
 exports.empty = async t => { const state = await board(t); await t.shot('empty'); t.assert.equal(state.count, ''); t.assert.equal(state.empty, '暂无待办任务');
   t.assert.equal(state.overflow, false); return state; };
 exports.single = async t => { const state = await board(t); await t.shot('single'); t.assert.equal(state.ids.length, 1); return state; };

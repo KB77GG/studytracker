@@ -1,5 +1,6 @@
 /*
- * Mini-program QR login on the pilot login page (/login?next=/practice&entry=qr).
+ * Mini-program QR login on the pilot login page (/login?next=/practice&entry=qr) and on the
+ * entrance of the desktop app.
  *
  * The server decides everything: this script only draws the code it is given, polls the
  * read-only status every 2 s (paused while the page is hidden, backing off on errors,
@@ -76,6 +77,7 @@
   var form = doc.querySelector('.auth-entry__form');
   var csrf = box.getAttribute('data-csrf') || '';
   var next = box.getAttribute('data-next') || '/practice';
+  var logout = box.getAttribute('data-logout') || '/logout';
   var ticket = null;
   var deadline = 0;
   var delay = POLL_MS;
@@ -157,9 +159,17 @@
 
   function busyLink(error) {
     if (error === 'signed_in' || error === 'classroom' || error === 'exam') {
-      return { href: '/logout', text: '退出当前会话' };
+      return { href: logout, text: '退出当前会话' };
     }
     return null;
+  }
+
+  // The desktop app takes no sign-in for now: its entrance says why and what to do instead.
+  function shut(reason) {
+    if (reason !== 'desktop_paused' && reason !== 'client_upgrade_required') return false;
+    stopTimers();
+    root.location.assign(next);
+    return true;
   }
 
   function schedule(ms) {
@@ -189,9 +199,11 @@
       credentials: 'same-origin',
       cache: 'no-store'
     }).then(function (response) {
+      if (response.status === 404) return { state: 'disabled' };
       if (!response.ok) throw new Error('status ' + response.status);
       return response.json();
     }).then(function (data) {
+      if (shut(data.state)) return;
       delay = nextDelay(delay, false);
       if (data.state === 'confirmed') return finish();
       if (data.signed_in && FINAL[data.state]) {
@@ -221,6 +233,7 @@
         root.location.assign(localTarget(data.redirect, '/practice'));
         return;
       }
+      if (shut(data.error)) return;
       finishing = false;
       stale();
       say(data.message || '登录未完成，请刷新二维码重新扫码。', true, busyLink(data.error));
@@ -253,6 +266,7 @@
     say('正在生成二维码…');
     send('/create', { next: next }).then(function (data) {
       if (!data.ok) {
+        if (shut(data.error)) return;
         say(data.message || '暂时无法生成二维码，请改用账号密码登录。', true, busyLink(data.error));
         return;
       }

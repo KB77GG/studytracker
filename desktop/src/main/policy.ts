@@ -38,6 +38,13 @@ function allowWords(path: string, method: string): boolean {
     ? action === 'review/continue' : /^(familiarity|answers|corrections|settle)$/.test(action)));
 }
 
+const qr = '/api/practice/qr-login/';
+function allowQr(url: URL, method: string): boolean {
+  const action = url.pathname.slice(qr.length);
+  if (method === 'GET') return action === 'status' && /^\?ticket=[1-9][0-9]{0,14}$/.test(url.search);
+  return method === 'POST' && !url.search && /^(?:create|consume|browser\/cancel)$/.test(action);
+}
+
 const passage = '/practice/desktop/reading/[1-9][0-9]{0,14}/ielts[1-9][0-9]?_test[1-4]_reading/[1-3]';
 const section = '/practice/desktop/listening/[1-9][0-9]{0,14}/ielts[1-9][0-9]?_test[1-4]/[1-4]';
 const audio = new RegExp('^' + section + '/audio/[a-f0-9]{64}$');
@@ -81,6 +88,7 @@ export function allowRequest(origin: string, raw: string, method: string, type: 
       return type === 'media' && !url.search && (method === 'GET' || method === 'HEAD');
     return type === 'xhr' && !url.search && allowWords(url.pathname, method);
   }
+  if (url.pathname.startsWith(qr)) return type === 'xhr' && allowQr(url, method);
   if (submit.test(url.pathname)) return type === 'xhr' && method === 'POST' && !url.search;
   if (receipt.test(url.pathname)) return type === 'xhr' && method === 'GET' &&
     (!url.search || /^\?round_id=[a-zA-Z0-9_-]{1,96}$/.test(url.search));

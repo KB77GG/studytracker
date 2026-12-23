@@ -5,10 +5,10 @@ import re
 from flask import Blueprint, g, make_response, redirect, render_template, request
 
 from api import desktop_exam, desktop_listening, desktop_reading, desktop_words, study_desk
-from services import practice_access, practice_channel, web_session
+from services import practice_access, practice_channel, practice_qr_login, web_session
 from services.desktop_exam import begun, next_paper, replaced_exam, running
 
-HOME = "/practice/desktop/"
+HOME = practice_channel.HOME
 desktop = Blueprint("practice_desktop", __name__, url_prefix=HOME)
 desktop_words.register(desktop)
 desktop_exam.register(desktop)
@@ -28,6 +28,12 @@ _READS = {
     "mock_exam_review.student_mock_exams",
 }
 _PHONE = {"practice_qr_login.scan", "practice_qr_login.confirm", "practice_qr_login.cancel"}
+_QR = {
+    "practice_qr_login.create",
+    "practice_qr_login.status",
+    "practice_qr_login.consume",
+    "practice_qr_login.browser_cancel",
+}
 _PAGES = {"practice_desktop.exam", "practice_desktop.reading", "practice_desktop.listening"}
 # What a page which is open needs to finish its work. Word study refuses new batches itself.
 _FINISH = {
@@ -58,6 +64,10 @@ def dedicated_server():
         return None
     if endpoint == "static" and _UI.fullmatch(request.path):
         return None
+    if endpoint in _QR and practice_channel.qr_offered():
+        if not practice_channel.marked():
+            return practice_access.deny("channel_mismatch", 409)
+        return None if practice_channel.web_student_context() else ("", 403)
     if endpoint not in _READS and endpoint != "login" and request.blueprint != desktop.name:
         # A protected paper-page denial normally renders the regular practice navigation.
         # On the dedicated host there is no regular-site navigation, including on errors.
@@ -110,6 +120,7 @@ def dedicated_server():
         if endpoint == "practice_desktop.entry":
             if error == "login_required":
                 if closed:
+                    practice_qr_login.abandon()  # opening the channel again must not revive it
                     return _refuse(closed)
                 return render_template("login.html", next_url=HOME, desktop_home=HOME)
             return render_template("practice/desktop_closed.html", reason=error), 403

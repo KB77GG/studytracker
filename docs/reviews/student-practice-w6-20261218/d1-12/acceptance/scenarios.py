@@ -1,6 +1,7 @@
 """Synthetic rows and read-only database checks for each Electron scenario."""
 
 import json
+from pathlib import Path
 
 
 def events(con):
@@ -272,8 +273,22 @@ def desk_check(con, extra):
     print("ROUNDS", con.execute("SELECT count(*) FROM practice_round").fetchone()[0])
 
 
+def phone_seed(con, case, root):
+    """Before the first change to the database, which the other process could not write to."""
+    out = case.data / "phones.json"
+    probe = str(Path(__file__).with_name("phones.py"))
+    case.run("probe", "--probe", probe, "--out", str(out), timeout=60)
+    return dict(desk_seed(2)(con, case, root), **json.loads(out.read_bytes()))
+
+
 PLANS["baseline"] = dict(mode="exam", seed=desk_seed(30), check=desk_check)
 PLANS["baseline100"] = dict(mode="exam", seed=desk_seed(100), check=desk_check)
+PLANS["qr"] = dict(
+    mode="exam",
+    seed=phone_seed,
+    check=desk_check,
+    flags=["PRACTICE_QR_LOGIN_ENABLED=1", "PRACTICE_DESKTOP_QR_ENABLED=1"],
+)
 PLANS["twins"] = dict(mode="exam", seed=desk_seed(8), check=desk_check)
 for name, count in dict(
     empty=0, single=1, list=30, list100=100, resume=30, reviews=8, withdrawn=8, bound=30, paused=8

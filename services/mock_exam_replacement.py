@@ -203,7 +203,7 @@ def _sits_at_desktop(row, state):
     if state and state.current_page_id:
         return desktop_guard.on_desktop(state)
     return (
-        practice_channel.admits(row.student_profile)
+        practice_channel.admits(row.student_profile.user_id)
         and desktop_papers.supported(row.exam)
         and desktop_guard.policy_for(row)["mode"] == "enforce"
     )

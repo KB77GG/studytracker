@@ -112,8 +112,8 @@ CENSUS = {
     ("api/miniprogram.py", '"practice_qr_login": practice_qr_login.eligible(user) is not None,'),
     ("api/practice_install.py", "practice_access.desk_user_ids() or practice_access.pwa_user_ids()"),
     ("api/practice_install.py", "and (study_desk.participant() or study_desk.pwa_participant())"),
-    ("services/practice_qr_login.py", "practice_access.desk_user_ids()"),
-    ("services/practice_qr_login.py", "if str(user.id) not in practice_access.desk_user_ids():"),
+    ("services/practice_qr_login.py", "return bool(practice_access.desk_user_ids())"),
+    ("services/practice_qr_login.py", "return str(user.id) in practice_access.desk_user_ids()"),
     ("services/practice_access.py", "def desk_user_ids() -> frozenset[str]:"),
     ("templates/practice/desk.html", "{% set install_offer = not subject and practice_install_eligible() %}"),
     ("templates/practice/_account.html", "and practice_install_eligible is defined and practice_install_eligible() %}"),
@@ -307,6 +307,7 @@ class _AppCase(unittest.TestCase):
         configs["desktop_only"] = {
             **OFF,
             "PRACTICE_QR_LOGIN_ENABLED": True,
+            "PRACTICE_DESKTOP_QR_ENABLED": True,
             "PRACTICE_DESKTOP_HOSTS": LAB_HOST,
             "PRACTICE_DESKTOP_ENABLED": True,
             "PRACTICE_DESKTOP_USER_IDS": listed_desktop,

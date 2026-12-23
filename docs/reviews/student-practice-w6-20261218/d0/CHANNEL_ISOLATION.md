@@ -2,7 +2,7 @@
 
 目标：同一个学生开通 Electron 之后，普通浏览器打开的网页和已发布小程序的行为**完全不变**。没开通的学生，在任何配置、带任何伪造请求头的情况下都不受影响。
 
-D1.2 在独立 Mac 开发树启用旧规格的 entry、eligibility 两组共四项。D2 启用暂停准入和最低版本（第 5、6 节）。扫码和 dual_list 三项仍是待办。测试：`tests/test_practice_channel_isolation_app.py`。
+D1.2 在独立 Mac 开发树启用旧规格的 entry、eligibility 两组共四项。D2 启用暂停准入、最低版本和扫码（第 5 至 7 节）。dual_list 一项仍是待办。测试：`tests/test_practice_channel_isolation_app.py`。
 
 D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格、扫码确认、暂停准入、过低版本和双名单行为（第 2–8 节）；D1 验收测试改为按能力逐项启用（第 10 节）。
 
@@ -20,7 +20,7 @@ D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格
 | 6 | `app.py:7889` | `/listening/tests` | 跟随 2 |
 | 7 | `app.py:7943` | `/reading/tests` | 跟随 2 |
 | 8 | `api/practice_install.py:14-49`，以及 `desk.html` / `_account.html` 的 `practice_install_eligible()` | iPad 安装入口、manifest、`/practice/app/` | **只认原 W5 / PWA 资格**，并且桌面渠道下永远为假 |
-| 9 | `services/practice_qr_login.py:111-125`，以及 `api/miniprogram.py:1740` | 扫码登录开关、资格；小程序首页能力字段 | 按发起扫码的浏览器所属渠道判定；小程序字段为“任一开放渠道可用” |
+| 9 | `services/practice_qr_login.py` 的 `enabled()`、`_admits()`、`eligible()`，以及 `api/miniprogram.py:1740` | 扫码登录开关、资格；小程序首页能力字段 | 按发起扫码的浏览器所属渠道判定；小程序字段为“任一开放渠道可用”。D2 已按此实现，见第 7 节 |
 | 10 | `templates/reading/test_practice.html` 的 `practice_install_eligible()` | PWA-2C 阅读工作台复用第 8 项资格，还须满足 2A、2B、2C 开关和应用内可写剑雅阅读入口。2E 可在同一入口交卷后和经授权的历史记录中精读 | 跟随 8，仅选择界面，不授予材料或作答权限 |
 | 11 | `templates/listening/test_practice.html` 的 `practice_install_eligible()` | PWA-2D 听力工作台复用第 8 项资格，要求 2A、2B、2D 开关及应用内可写剑雅或 9 分达人听力入口。学习桌按相同开关修正共用多选计数。2E.1 同一入口交卷后和历史复盘可练同义替换，答案句精听仅剑雅且须核对时间轴 | 跟随 8，仅选择界面，不授予材料或作答权限 |
 | 12 | `templates/listening/jijing_index.html` 的 `practice_install_eligible()` | 试点机经目录保留学习桌返回地址 | 跟随 8，仅控制入口 |
@@ -48,11 +48,11 @@ D1.2 另在 `api/practice_desktop.py` 的全局请求钩子校验桌面主机、
 1. 小程序蓝图及扫码手机端的 scan / confirm / cancel 路由保持原 Bearer 鉴权流程（缺凭证仍为 401），桌面标记不赋权。专属页面和数据不接受 Authorization、小程序身份、课堂或旧课堂标记。
 2. 本阶段只允许一个精确的 `PRACTICE_DESKTOP_HOSTS` 值，即 `127.0.0.1:<1024–65535 的规范十进制端口>`。仅 HTTP，逐字匹配 Host 含端口。仅当总开关严格为 True 且专属来源相符才开放桌面服务。缺配置、其他来源或关闭时，桌面入口和专属退出 404。普通主机的所有旧路径仍按原规则，即便带标记也一样。已配置专属主机关停时，仍带桌面头的请求不可借普通会话读取数据或进入普通登录。
 3. 在专属来源逐请求全匹配 `X-StudyTracker-Client: desktop/<SemVer>`，包括大小写、数字前导零与预发布标识规则。无标记或错误标记不能访问桌面页和数据，不能借用 W5 或 PWA 资格。主进程仅向批准的回环源和允许的请求注入该头。标记可伪造，仅用于渠道识别。
-4. 专属来源只提供账号表单、学生学习桌首页、退出、界面资源和只读数据。普通网页、PWA、安装、课堂、教师、家长、托福和扫码浏览器路由不开放。窗口不扩展到题库和做题。服务端目录测试走真实的 `/api/practice/library/reading` 和 `/api/practice/library/listening`，用临时合成试卷检查非空单元、题量与题号。无科目的路径不存在，404 不能证明校验生效。
+4. 专属来源只提供账号表单、学生学习桌首页、退出、界面资源和只读数据。普通网页、PWA、安装、课堂、教师、家长、托福不开放。扫码的四个浏览器路由仅在桌面扫码开关打开时开放（第 7 节）。窗口不扩展到题库和做题。服务端目录测试走真实的 `/api/practice/library/reading` 和 `/api/practice/library/listening`，用临时合成试卷检查非空单元、题量与题号。无科目的路径不存在，404 不能证明校验生效。
 
 ## 3. 登录前与退出
 
-匿名 GET `/practice/desktop/` 返回 200 专属账号登录页。复用账号密码表单与 `/login` 的验证及会话切换。成功只回到 `/practice/desktop/`，忽略所有传入的 next。扫码设计保留在第 7 节，本阶段无扫码文案、控件、脚本、CSRF 初始化或扫码请求，即使普通网页开启扫码也一样。登出 `/practice/desktop/logout` 复用 web_session 清理，关闭页也能退出，固定返回专属入口。页面、数据、拒绝和回跳均 no-store。匿名数据请求 401。
+匿名 GET `/practice/desktop/` 返回 200 专属账号登录页。复用账号密码表单与 `/login` 的验证及会话切换。成功只回到 `/practice/desktop/`，忽略所有传入的 next。桌面扫码开关（第 7 节）关闭时，入口无扫码文案、控件、脚本、CSRF 初始化或扫码请求，即使普通网页开启扫码也一样。登出 `/practice/desktop/logout` 复用 web_session 清理，关闭页也能退出，固定返回专属入口。页面、数据、拒绝和回跳均 no-store。匿名数据请求 401。
 
 ## 4. 账号资格与首页
 
@@ -91,14 +91,34 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 - **交卷不受版本门槛影响**：已打开的页面和已开考的模考照常提交、查回执，不返回 426。
 - 目前没有下载页，升级说明请学生向老师索取新版，并给出网页地址。有了自有下载页后再换成链接（Mac 未签名版需要手动下载，见 D1_PLAN）。
 
-## 7. 扫码确认
+## 7. 扫码登录
 
-在 W4 流程（`create → 手机 scan/confirm → 浏览器 consume`）的基础上：
+桌面扫码由独立开关 `PRACTICE_DESKTOP_QR_ENABLED` 控制，默认关闭，同时要求 `PRACTICE_QR_LOGIN_ENABLED`、桌面总开关和非空的桌面名单。网页已经开放扫码时，桌面入口不会跟着变化；单独关闭桌面扫码也不影响网页。账号密码登录始终保留。
 
-- `practice_qr_login` 表增加 `channel` 列（只增列，旧代码不读，默认 `web`）。`create` 时，如果请求带有效的桌面请求头，就记为 `desktop`。
-- 手机 `scan` / `confirm` 时，如果这次扫码的渠道是 `desktop`：确认者必须在桌面名单中，并且渠道没有暂停；否则返回 `desktop_not_enabled` / `desktop_paused`，不建立任何会话。
-- 浏览器 `consume` 时：除了 W4 已有的“必须是发起扫码的同一浏览器”，还要求渠道一致。不带桌面请求头的同一 cookie 罐消费桌面扫码，返回 409 `channel_mismatch`。
-- 小程序 `tasks/today` 返回的 `practice_qr_login` 能力值 = 这名学生在**任一**开放渠道可以完成扫码。已发布的旧版小程序不读这个字段。
+沿用 W4 流程（`create → 手机 scan/confirm → 浏览器 consume`），每个请求只属于发起它的渠道：
+
+| 步骤 | 规则 |
+|---|---|
+| 建码 `create` | 专属主机上带有效桌面标记的请求记为 `desktop`，其余记为 `web`。普通主机上的桌面标记不起作用。`practice_qr_login.channel` 只增列，数据库默认值为 `web`，旧代码不读该列也能照常写入 |
+| 手机 `scan` / `confirm` | 按该码的渠道核对名单。桌面码：不在桌面名单返回 `desktop_not_enabled`，该码仍可由正确的学生使用；暂停返回 `desktop_paused` 并作废该码。网页码的规则和响应不变 |
+| 轮询 `status` | 只读。桌面暂停或版本过低时返回对应原因，页面随即转到入口说明 |
+| 完成 `consume` | 除 W4 已有条件外要求渠道一致，否则返回 409 `channel_mismatch`，既不登录也不作废。完成前再次核对名单、账号、档案和微信绑定。固定回到 `/practice/desktop/`，忽略外部 `next` |
+| 小程序 `tasks/today` 的 `practice_qr_login` | 这名学生在**任一**开放渠道可以完成扫码。桌面暂停或关闭桌面扫码时，只有桌面资格的学生为 `false`。`api/miniprogram.py` 未改，已发布的旧版小程序不读这个字段 |
+
+- 暂停使所有未完成的桌面扫码请求失效，恢复后不会复活，须重新建码。暂停期间入口不提供扫码。
+- 专属主机上缺少桌面标记的扫码请求一律 409 `channel_mismatch`。客户端白名单只放行 `create`、`status`、`consume`、`browser/cancel` 四个地址。
+- 桌面码的 `scan` 响应多一个 `client: "desktop"`，小程序确认页据此显示“登录桌面端”。小程序改动须随下次发版上传才会生效，旧版忽略该字段。
+
+限制：
+
+- 不记得密码、平时只扫码的学生，在暂停期间重开应用需要老师协助登录。
+- 处理小程序请求的服务须有同样的桌面配置，否则桌面码按“暂未开放”作废。
+- 使用同一数据库的任何一个服务重启，都会作废两个渠道未完成的扫码请求（原有行为，见第 9 节 I2）。以后若改为不重启的后台开关，切换时须同时作废未完成的桌面请求。
+
+与 D0 稿不同的两处，请评审确认：
+
+1. 新增独立开关。D0 稿只有共用的 `PRACTICE_QR_LOGIN_ENABLED`，合入代码就会让已开放扫码的环境改变桌面入口，也无法只停桌面扫码（W6 计划第 291 行的要求）。规格测试正文未改，只在 `desktop_only` 配置中加入这个键。
+2. 暂停时，手机已确认但客户端尚未完成的请求也作废。D0 稿只写了未确认的请求。
 
 ## 8. 双名单行为
 
@@ -120,6 +140,7 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 | `PRACTICE_DESKTOP_ADMISSION_PAUSED` | False | 一键暂停桌面渠道（网页和小程序不受影响） |
 | `PRACTICE_DESKTOP_MIN_VERSION` | "" | 最低客户端版本（semver） |
 | `PRACTICE_DESKTOP_HOSTS` | "" | 专属服务的单一主机与端口，空或非法一律关闭 |
+| `PRACTICE_DESKTOP_QR_ENABLED` | False | 桌面入口的扫码登录，另需 `PRACTICE_QR_LOGIN_ENABLED` |
 
 **I2（后续运维设计）**：既有网页开关从环境变量读取，修改后必须重启；而重启会让 `practice_qr_login.ensure_schema` 取消所有渠道里未完成的扫码请求。
 - 如后续改用环境变量，需在运维说明里写明“改名单要选低峰时段重启”。
@@ -149,7 +170,7 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 | D1.2 | `eligibility` | `test_desk_api_needs_both_desktop_marker_and_desktop_list`（D0 原有）、`test_unlisted_student_gets_a_closed_page_with_sign_out_and_no_data`、`test_only_listed_students_pass_and_the_list_is_read_on_every_request`（老师即使在名单里也拒绝；名单格式错误视为空；移出名单后下一个请求立即失效） | entry |
 | D2 | `pause` | `test_admission_pause_closes_desktop_channel_only`（D0 原有，D0.1 增加小程序比对）。在途考试、已打开的页面另见 `tests/test_practice_desktop_admission_app.py`、`tests/desktop_receipt_cases.py` 和词汇、换卷两组 | eligibility |
 | D2 | `min_version` | `test_client_below_minimum_version_gets_upgrade_answer_only`。版本比较和在途内容另见 `tests/test_practice_desktop_admission_app.py` | entry |
-| D1.5 | `qr` | `test_mini_program_capability_is_any_channel`（D0 原有）、`test_qr_started_on_desktop_needs_a_desktop_listed_phone_and_the_same_channel`（名单外手机被拒；缺少桌面请求头的消费返回 409 `channel_mismatch`；外部 `next` 不被采用；暂停后未确认的请求作废） | eligibility、pause |
+| D2 | `qr` | `test_mini_program_capability_is_any_channel`（D0 原有）、`test_qr_started_on_desktop_needs_a_desktop_listed_phone_and_the_same_channel`（名单外手机被拒；缺少桌面请求头的消费返回 409 `channel_mismatch`；外部 `next` 不被采用；暂停后未确认的请求作废）。撤权、换号、换渠道和旧表升级另见 `tests/test_practice_desktop_qr_login_app.py` | eligibility、pause |
 | D1.6 | `dual_list` | `test_each_list_keeps_its_own_surface` | eligibility |
 
 D0 跳过的三项测试分别归入 D1.2、D1.3、D1.5，**不会再因为模块存在就一起启用**：只建立模块而不声明能力时，这三项继续跳过。

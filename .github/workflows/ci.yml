@@ -191,7 +191,7 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
           status=0
-          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_qr_login_app || status=1
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_qr_login_app tests.test_practice_desktop_qr_login_app || status=1
           node --test tests/test_practice_qr_login_client.js || status=1
           exit $status
       - name: Test W5 install, channel isolation, cross-device rounds and the C1 mini program contract (W6 D0/D0.1, synthetic accounts)
