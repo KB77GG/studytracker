@@ -100,6 +100,9 @@ exports.clock = async t => {
   await cdp('Page.addScriptToEvaluateOnNewDocument', {source: patch()});
   await t.focus();
   await t.until(() => t.run("location.pathname.includes('/exams/')"), 'back');
+  // On a quick machine the page is there before its clock has been moved.
+  if (!await t.run('!!Date.realNow')) t.wc.reload();
+  await t.until(() => t.run('!!Date.realNow'), 'moved clock');
   await t.see('#desk', 20000);
   out.moved = await t.run('Math.round((Date.realNow() - Date.now()) / 1000)');
   assert.equal(out.moved, 3600);
@@ -223,7 +226,7 @@ exports.lost = async t => {
   await t.click('#prepare');
   await lost();
   assert.match(await t.text('#blocked'), /试卷或录音暂不可用.*还没有开始计时。请告诉监考人员，试卷和录音恢复后这里会自动继续。/s);
-  assert.match((await staff.status(extra.shared, extra.exam)).trouble, /录音缺失或不能完整播放.*学生还没有开始计时/);
+  assert.match((await staff.status(extra.shared, extra.exam)).trouble, /听力第 1 部分的录音缺失.*学生还没有开始计时/);
   await t.shot('lost-waiting');
   await t.click('#retry');
   await t.until(async () => /还没有恢复，稍后会自动再试/.test(await t.text('#notice')), 'answer to a try by hand');
