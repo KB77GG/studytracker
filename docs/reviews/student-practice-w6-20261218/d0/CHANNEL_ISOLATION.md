@@ -2,7 +2,7 @@
 
 目标：同一个学生开通 Electron 之后，普通浏览器打开的网页和已发布小程序的行为**完全不变**。没开通的学生，在任何配置、带任何伪造请求头的情况下都不受影响。
 
-D1.2 在独立 Mac 开发树启用旧规格的 entry、eligibility 两组共四项。D2 启用暂停准入、最低版本和扫码（第 5 至 7 节）。dual_list 一项仍是待办。测试：`tests/test_practice_channel_isolation_app.py`。
+D1.2 在独立 Mac 开发树启用旧规格的 entry、eligibility 两组共四项。D2 启用暂停准入、最低版本、扫码和双名单（第 5 至 8 节），九项规格测试全部运行，无跳过。测试：`tests/test_practice_channel_isolation_app.py`。
 
 D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格、扫码确认、暂停准入、过低版本和双名单行为（第 2–8 节）；D1 验收测试改为按能力逐项启用（第 10 节）。
 
@@ -171,7 +171,7 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 | D2 | `pause` | `test_admission_pause_closes_desktop_channel_only`（D0 原有，D0.1 增加小程序比对）。在途考试、已打开的页面另见 `tests/test_practice_desktop_admission_app.py`、`tests/desktop_receipt_cases.py` 和词汇、换卷两组 | eligibility |
 | D2 | `min_version` | `test_client_below_minimum_version_gets_upgrade_answer_only`。版本比较和在途内容另见 `tests/test_practice_desktop_admission_app.py` | entry |
 | D2 | `qr` | `test_mini_program_capability_is_any_channel`（D0 原有）、`test_qr_started_on_desktop_needs_a_desktop_listed_phone_and_the_same_channel`（名单外手机被拒；缺少桌面请求头的消费返回 409 `channel_mismatch`；外部 `next` 不被采用；暂停后未确认的请求作废）。撤权、换号、换渠道和旧表升级另见 `tests/test_practice_desktop_qr_login_app.py` | eligibility、pause |
-| D1.6 | `dual_list` | `test_each_list_keeps_its_own_surface` | eligibility |
+| D2 | `dual_list` | `test_each_list_keeps_its_own_surface`。D1.2 起的行为已满足第 8 节的表，本项只启用测试 | eligibility |
 
 D0 跳过的三项测试分别归入 D1.2、D1.3、D1.5，**不会再因为模块存在就一起启用**：只建立模块而不声明能力时，这三项继续跳过。
 

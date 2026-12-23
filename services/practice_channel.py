@@ -8,7 +8,7 @@ from flask_login import current_user
 from models import User
 from services import practice_access
 
-CAPABILITIES = frozenset({"entry", "eligibility", "pause", "min_version", "qr"})
+CAPABILITIES = frozenset({"entry", "eligibility", "pause", "min_version", "qr", "dual_list"})
 CLIENT = "X-StudyTracker-Client"
 HOME = "/practice/desktop/"
 WEB, DESKTOP = "web", "desktop"
