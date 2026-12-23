@@ -393,7 +393,10 @@ class MediaTest(ReviewTest):
                 (static / name).write_bytes(b"original")
             for section, change in (
                 ("listening", lambda p: p["sections"][0].update(audio="part.wav")),
-                ("reading", lambda p: p["passages"][0].update(img_url="/static/charts/map.png")),
+                (
+                    "reading",
+                    lambda p: p["passages"][0]["groups"][0].update(img_local="charts/map.png"),
+                ),
                 ("writing", lambda p: p["tasks"][0].update(image="images/task.png")),
             ):
                 paper = json.loads(self.s.paper(section).read_text())

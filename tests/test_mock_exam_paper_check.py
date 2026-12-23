@@ -239,7 +239,7 @@ class ClockTest(WebPaperTest):
                 self.assertEqual(reply.status_code, 200)
                 page = reply.get_data(as_text=True)
                 self.assertIn("所选试卷不能使用", page)
-                self.assertIn(html.escape(check.problem(section, paper) or "有题图缺失"), page)
+                self.assertIn(html.escape(check.problem(section, paper) or "的题图缺失"), page)
         with self.s.app.app_context():
             self.assertEqual(MockExam.query.count(), before)
         self.assertEqual(teacher.post("/admin/mock-exams/create", data=form).status_code, 302)
@@ -382,6 +382,8 @@ class RuleTest(unittest.TestCase):
         rows = [self.choice(n, "A,C") for n in (1, 2, 3)]
         self.refuses("不在选项里", "listening", type=2, questions=rows, collect_option=letters)
 
+    NOWHERE = "https://img.oss-cn-beijing.aliyuncs.com/"  # how the source says "no image"
+
     def test_images(self):
         picture = "listening_tests/map.png"
         for section in ("listening", "reading"):
@@ -392,6 +394,10 @@ class RuleTest(unittest.TestCase):
             self.refuses("题图无法识别", section, **labels, img_local=[picture])
             drawn = {"content": [["Product", "$1$"], ["Place", "Promotion"]]}
             self.accepts(section, **labels, table=drawn)
+        self.accepts("listening", img_url=self.NOWHERE)  # the page leaves it out
+        self.refuses("缺少题图", "listening", **labels, img_url=self.NOWHERE)
+        self.refuses("题图无法识别", "reading", img_url=self.NOWHERE)
+        self.refuses("题图无法识别", "listening", img_url="maps/map.png")  # the page shows none
         letters = {"list": [{"title": k} for k in "ABC"]}
         rows = [self.choice(n, "B") for n in (1, 2, 3)]
         self.accepts(  # on a map a letter needs no words

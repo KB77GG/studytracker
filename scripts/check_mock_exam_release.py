@@ -190,23 +190,12 @@ def students(report, now):
         )
 
 
-def _unfit(exam, section):
-    """Why this section would not start, in the words which teachers get. Empty when it would."""
-    try:
-        paper = papers.current(exam, library.load, [section])[section]
-    except papers.Unavailable as refusal:
-        test_id = getattr(exam, f"{section}_test_id")
-        return refusal.reason or f"找不到{NAMES[section]}试卷 {test_id}"
-    part = media.lost_sound(paper) if section == "listening" else None
-    return f"听力第 {part} 部分没有录音文件" if part else ""
-
-
 def exams(report):
     """Every exam as its start will see it."""
     count, resting = Counter(), []
     report.head("模考试卷")
     for exam in MockExam.query.order_by(MockExam.id).all():
-        reasons = "；".join(filter(None, (_unfit(exam, k) for k in papers.configured(exam))))
+        reasons = "；".join(papers.obstacles(exam, library.load))
         count[exam.is_active, not reasons] += 1
         if reasons and exam.is_active:
             report.stop(f"考试 {exam.id} 正在启用，但不能开考：{reasons}")

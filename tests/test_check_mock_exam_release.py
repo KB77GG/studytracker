@@ -102,7 +102,7 @@ class ReleaseCheckTest(WebPaperTest):
         self.hours_ago(3)
         self.assertIn("启用中的有 1 场可以开考", self.look(0))
         self.paper("listening", lambda unit: unit.update(audio="part1.mp3"))
-        self.assertIn("正在启用，但不能开考：听力第 1 部分没有录音文件", self.look(1))
+        self.assertIn("正在启用，但不能开考：听力第 1 部分的录音缺失", self.look(1))
         recording = self.server / "static/listening/part1.mp3"
         recording.parent.mkdir()
         recording.write_bytes(b"synthetic")

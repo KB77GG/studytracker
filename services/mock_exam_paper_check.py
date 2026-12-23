@@ -9,6 +9,7 @@ import re
 
 from services import ielts_practice_scoring as scoring
 from services import mock_exam_paper_controls as page
+from services import mock_exam_sources as sources
 from services.ielts_exam_payload import build_simulation_payload
 
 UNITS = {"listening": "sections", "reading": "passages"}
@@ -19,7 +20,7 @@ FULL = {"listening": 4, "reading": 3}
 QUESTIONS = 40
 # Of a question or a passage. The page joins some with commas, and keeps them in plain objects.
 NAME = re.compile(r"(?!(?:__proto__|constructor|prototype)$)[\w.-]{1,128}", re.A)
-PICTURE = re.compile(r"https?://[^/\s]+/\S+|[^:?#]+\.(?:png|jpe?g|webp|gif|svg)", re.I)
+PICTURE = re.compile(r"https?://[^/\s]+/\S+|/[^:?#]+\.(?:png|jpe?g|webp|gif|svg)", re.I)
 LABEL = re.compile(r"\blabel\b[^.]*\b(?:map|plan|diagram)", re.I)
 CHART = re.compile(
     r"\b(?:chart|graph|table|diagram|map|plan|picture)s?\b[^.]*"
@@ -141,7 +142,7 @@ def _structure(section, paper, published=False):
 def _charts(paper, published):
     for task in paper["tasks"]:
         where, image = f" Task {task['task']} ", task.get("image")
-        if image and not PICTURE.fullmatch(_text(image)):
+        if image and not PICTURE.fullmatch(sources.picture(task)):
             raise Problem(where + "的题图无法识别")
         if task["task"] == 1 and not image and (published or CHART.search(task["prompt"])):
             raise Problem(where + "缺少题图")
@@ -197,7 +198,7 @@ def _groups(section, paper):
     shown = build_simulation_payload(paper, section)  # as the page receives it
     for unit, open_unit in zip(paper[UNITS[section]], shown[UNITS[section]], strict=True):
         figures = (unit["content"].get("images") or []) if section == "reading" else []
-        if not all(PICTURE.fullmatch(_text(figure.get("url"))) for figure in figures):
+        if not all(PICTURE.fullmatch(sources.figure(figure)) for figure in figures):
             raise Problem(f"第 {unit.get('passage')} 篇的插图无法识别")
         for group, open_group in zip(unit["groups"], open_unit["groups"], strict=True):
             _image(section, group)
@@ -206,13 +207,14 @@ def _groups(section, paper):
 
 def _image(section, group):
     where = f"第 {group['questions'][0]['number']} 题"
-    image = group.get("img_local") or group.get("img_url")
-    if page.image(section, group) and not PICTURE.fullmatch(_text(image)):
+    named, image = group.get("img_local") or group.get("img_url"), sources.image(section, group)
+    nowhere = section == "listening" and sources.NOWHERE.search(str(named))
+    if named and not nowhere and not PICTURE.fullmatch(image):
         raise Problem(where + "的题图无法识别")
     needed = section == "listening" and str(group.get("type")) in ("6", "7")
     if not (group.get("table") or {}).get("content"):  # some diagrams are drawn as a table
         needed = needed or LABEL.search(page.heading(group))
-    if needed and not page.image(section, group):
+    if needed and not image:
         raise Problem(where + "缺少题图")
 
 
@@ -226,7 +228,7 @@ def answerable(section, group, controls):
         part: (name, control) for name, control in controls.items() for part in name.split(",")
     }
     letters = scoring._reading_shared_expected(group) if section == "reading" else []
-    picture = bool(page.image(section, group))
+    picture = bool(sources.image(section, group))
     for question in group["questions"]:
         where = f"第 {question['number']} 题"
         if not scoring.split_alternatives(question.get("answer")):

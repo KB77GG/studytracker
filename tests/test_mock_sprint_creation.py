@@ -3,6 +3,7 @@
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from config import Config
@@ -26,6 +27,10 @@ class MockSprintCreationTest(unittest.TestCase):
         p = patch.dict(os.environ, {"EXAM_SPRINT_STATE_DIR": self.state})
         p.start()
         self.addCleanup(p.stop)
+        self.recordings = [Path(self.state, "assets", str(n) * 64 + ".mp3") for n in range(1, 5)]
+        for path in self.recordings:  # those of the fixture
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"synthetic")
         self.app = self.harness.app
         self.app.add_url_rule(
             "/admin/mock-exams/create",
@@ -126,8 +131,14 @@ class MockSprintCreationTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         with self.app.app_context():
             self.assertEqual(MockExam.query.count(), 0)
-        from pathlib import Path
+        self.assertFalse(Path(self.state, "papers").exists())
 
+    def test_a_paper_without_its_recording_is_not_composed(self):
+        self.recordings[2].unlink()
+        response = self.post()
+        self.assertIn("听力第 3 部分的录音缺失", response.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(MockExam.query.count(), 0)
         self.assertFalse(Path(self.state, "papers").exists())
 
     def test_defective_material_is_refused_while_the_teacher_can_still_choose(self):

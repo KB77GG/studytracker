@@ -4,6 +4,8 @@ from flask import current_app, flash, redirect, render_template, request, url_fo
 from flask_login import current_user
 
 from models import MockExam, db
+from services import mock_exam_library as library
+from services import mock_exam_media as media
 from services import mock_exam_paper_copy as copies
 from services.exam_sprint_catalog import load_sprint_catalog
 from services.exam_sprint_papers import SprintPaperError, compose_sprint_paper, save_sprint_paper
@@ -18,12 +20,19 @@ def _minutes(name, default):
 
 def _whole(section, paper, test_id):
     """Tell the teacher now what would stop the students at the start of the exam."""
-    try:
-        copies.inspect_paper(section, copies.freeze(section, paper), test_id)
-    except copies.Unavailable as error:
-        raise SprintPaperError(
-            f"所选试卷不能使用：{error.reason}。请换一套，或先改正题库。"
-        ) from error
+    if reason := copies.obstacle(section, copies.freeze(section, paper), test_id):
+        raise SprintPaperError(f"所选试卷不能使用：{reason}。请换一套，或先改正题库。")
+    for what in media.unknown(section, paper):
+        flash(f"{what}无法由系统核对。开考前请在浏览器里打开，确认能播放或显示。")
+
+
+def back_in_use(exam):
+    """What to tell the teacher who has switched this exam on or off.
+
+    It is on in any case: students who sit it already may have to get back in.
+    """
+    found = copies.obstacles(exam, library.load) if exam.is_active else []
+    return {"notice": f"已启用，但现在还不能开考：{'；'.join(found)}。"} if found else {}
 
 
 def _selected_papers(catalogs, loaders):
