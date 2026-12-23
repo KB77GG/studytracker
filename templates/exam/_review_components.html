@@ -2,12 +2,18 @@
 <figure class="review-source-figure"><img src="{{ image.src }}" alt="{{ image.alt }}" loading="lazy"></figure>
 {%- endmacro %}
 
-{% macro review_block(title, units, section) -%}
+{% macro paper_note(note) -%}
+{% if note %}<p class="review-paper-note" role="note">{{ note }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro review_block(title, units, section, note='') -%}
 <div class="card review-card">
   <div class="review-card__head">
     <h2>{{ title }}</h2>
     <div class="review-card__meta">
-      {% if section.submitted %}
+      {% if section.awaits_check %}
+        已交卷，待核对判分 · 用时 {{ section.duration_text }} · 交卷 {{ section.submitted_at_text }}
+      {% elif section.submitted %}
         原始分 <strong>{{ section.correct }}/{{ section.total }}</strong> ·
         正确率 {{ '%.1f'|format(section.accuracy or 0) }}% ·
         Band {{ section.band if section.band is not none else '—' }} ·
@@ -20,6 +26,7 @@
     </div>
   </div>
 
+  {{ paper_note(note) }}
   {% if units %}
     {% for unit in units %}
     <div class="review-unit">
@@ -124,7 +131,7 @@
 </div>
 {%- endmacro %}
 
-{% macro writing_block(writing_tasks, summary, session) -%}
+{% macro writing_block(writing_tasks, summary, session, note='') -%}
 <div class="card review-card">
   <div class="review-card__head">
     <h2>Writing</h2>
@@ -138,13 +145,16 @@
       {% endif %}
     </div>
   </div>
+  {{ paper_note(note) }}
   {% for index in [0, 1] %}
   <div class="review-essay">
     <h3>Task {{ index + 1 }}（{{ summary.writing.task1_words if index == 0 else summary.writing.task2_words }} 词）</h3>
-    {% if writing_tasks|length > index and writing_tasks[index].prompt %}
+    {% if writing_tasks[index] %}
       <p class="review-essay__prompt">{{ writing_tasks[index].prompt }}</p>
+    {% elif writing_tasks[1 - index] %}
+      <p class="review-essay__prompt" role="note">没有找到 Task {{ index + 1 }} 的题目。</p>
     {% endif %}
-    {% if writing_tasks|length > index and writing_tasks[index].image_src %}
+    {% if writing_tasks[index].image_src %}
       <figure class="review-essay__figure">
         <a href="{{ writing_tasks[index].image_src }}" target="_blank" rel="noopener" title="点击查看原图">
           <img src="{{ writing_tasks[index].image_src }}" alt="Writing Task {{ index + 1 }} 题目图表" loading="lazy">

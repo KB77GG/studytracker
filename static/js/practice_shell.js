@@ -531,7 +531,13 @@
     const retryButton = doc.querySelector("[data-practice-save-retry]");
     const dialog = doc.getElementById("practiceExitDialog");
     const context = resolveContext(win, options.fallbackUrl || settings.moduleRootUrl, options.fallbackMode, settings);
-    let dirty = false;
+    // Every edit is counted. The receipt of a save confirms the edits which were in it, so an
+    // edit made meanwhile stays unsaved and goes out in a save of its own.
+    let edits = 0;
+    let confirmed = 0;
+    let parting = 0; // the edits which a closing page sent
+    const dirty = () => confirmed < edits;
+    const closing = reason => reason === "pagehide" || reason === "visibilitychange";
     let saveTimer = 0;
     let saving = null;
     let bypassPopState = false;
@@ -566,42 +572,67 @@
       setStatus(`已保存 ${time}`, "saved");
     }
 
-    async function flush(reason = "manual") {
-      win.clearTimeout(saveTimer);
-      if (!dirty && reason !== "force") return true;
-      if (saving) return saving;
-      setStatus("保存中", "saving");
-      saving = Promise.resolve()
-        .then(() => (typeof options.save === "function" ? options.save(reason) : true))
-        .then((result) => {
-          if (result === false) throw new Error("save_failed");
-          dirty = false;
-          savedStatus();
-          return true;
-        })
-        .catch(() => {
+    async function saveOnce(reason) {
+      const sent = edits;
+      if (closing(reason)) parting = sent;
+      try {
+        if (typeof options.save === "function" && await options.save(reason) === false) return false;
+      } catch (_error) {
+        return false;
+      }
+      confirmed = Math.max(confirmed, sent);
+      return true;
+    }
+
+    async function saveAll(reason) {
+      do {
+        setStatus("保存中", "saving");
+        if (!await saveOnce(reason) && (dirty() || reason === "force")) {
           setStatus("保存失败，点击重试", "error");
           return false;
-        })
-        .finally(() => { saving = null; });
+        }
+      } while (dirty());
+      savedStatus();
+      return true;
+    }
+
+    // Resolves to true once everything is confirmed, including what was edited meanwhile.
+    async function flush(reason = "manual") {
+      win.clearTimeout(saveTimer);
+      if (!dirty() && reason !== "force") return true;
+      if (!saving) {
+        saving = saveAll(reason).finally(() => { saving = null; });
+      } else if (closing(reason) && parting < edits) {
+        // A closing page cannot wait for the save under way, which the browser may cut off.
+        const saved = await saveOnce(reason);
+        if (!saved) parting = 0;
+        else if (!saving && !dirty()) savedStatus();
+        return saved;
+      }
       return saving;
     }
 
-    function markDirty() {
-      dirty = true;
+    function saveSoon() {
       setStatus("保存中", "saving");
       win.clearTimeout(saveTimer);
       saveTimer = win.setTimeout(() => flush("debounce"), Number(options.debounceMs || 450));
     }
 
-    function markSaved() {
-      dirty = false;
-      savedStatus();
+    function markDirty() {
+      edits += 1;
+      saveSoon();
+    }
+
+    // ``upTo``: the version() which was submitted. What was edited since then is not saved yet.
+    function markSaved(upTo = edits) {
+      confirmed = Math.max(confirmed, upTo);
+      if (dirty()) saveSoon();
+      else savedStatus();
     }
 
     function markRestored(label = "已恢复草稿") {
       // A late read must not clear a newer edit, a running save, or its error.
-      if (dirty || saving || saveStatus?.dataset.tone === "error") return false;
+      if (dirty() || saving || saveStatus?.dataset.tone === "error") return false;
       setStatus(label);
       return true;
     }
@@ -624,7 +655,7 @@
     function requestExit(targetKind = "back") {
       pendingTarget = targetKind;
       const needsConfirmation = typeof options.confirmExit === "function"
-        ? options.confirmExit({ dirty, saving: Boolean(saving) })
+        ? options.confirmExit({ dirty: dirty(), saving: Boolean(saving) })
         : options.confirmExit;
       if (needsConfirmation && dialog && typeof dialog.showModal === "function") {
         dialog.showModal();
@@ -672,7 +703,86 @@
     });
 
     setStatus(options.initialSaved === true ? "已同步" : "尚未保存");
-    return { context, flush, leave, markDirty, markSaved, markRestored, setStatus };
+    return {
+      context, flush, leave, markDirty, markSaved, markRestored, setStatus, version: () => edits
+    };
+  }
+
+  /* The draft of a paper which the server keeps. Every save replaces all of it, and another
+     computer or tab may have saved as well. So the draft is read before anything is sent, and
+     again when the page comes back to the front.
+
+     ``merge(answers, known)`` shows what was read. An answer in the page which is not as the
+     server last had it (``known``) was not sent yet and stays. For the others the server is right.
+     ``skip`` says that there is nothing to read, as when a student starts over. */
+  function serverDraft({ url, key, skip, merge }, win = window) {
+    const name = `${key}:server`;
+    let known = readJson(win.localStorage, name) || {};
+    let receipts = 0;
+    let current = null; // the read under way, or the last one if it succeeded
+    let waiting = false;
+    let finished = false;
+
+    function keep(answers) {
+      known = answers;
+      if (!finished) writeJson(win.localStorage, name, answers);
+    }
+
+    async function load() {
+      if (finished || skip()) return true;
+      // A save which is confirmed while this read is under way may or may not be in it.
+      const before = known;
+      const confirmed = receipts;
+      const stop = new win.AbortController();
+      const timer = win.setTimeout(() => stop.abort(), 10000);
+      waiting = true;
+      try {
+        const response = await win.fetch(url, { credentials: "same-origin", signal: stop.signal });
+        if (response.status === 409) return true; // Handed in or void. The next save is told so.
+        const { ok, answers } = await response.json();
+        if (!response.ok || !ok || !answers || typeof answers !== "object" || Array.isArray(answers)) return false;
+        if (finished || skip()) return true;
+        merge(answers, before);
+        if (confirmed === receipts) keep(answers);
+        return true;
+      } catch (_error) {
+        return false;
+      } finally {
+        waiting = false;
+        win.clearTimeout(timer);
+      }
+    }
+
+    // Resolves to true once the draft has been read. After a failure the next caller tries again.
+    function read() {
+      current = current || load().then((done) => {
+        if (!done) current = null;
+        return done;
+      });
+      return current;
+    }
+
+    function refresh() {
+      if (!waiting) current = null;
+      return read();
+    }
+
+    win.document.addEventListener("visibilitychange", () => {
+      if (win.document.visibilityState === "visible") refresh();
+    });
+
+    return {
+      read,
+      refresh,
+      sent(answers) {
+        receipts += 1;
+        keep(answers);
+      },
+      forget() {
+        finished = true;
+        safeStorage(win.localStorage, "remove", name);
+      }
+    };
   }
 
   return {
@@ -690,6 +800,7 @@
     resolveContext,
     returnLabel,
     safeLocalUrl,
+    serverDraft,
     sourceModeForPath
   };
 }));

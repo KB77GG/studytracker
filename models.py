@@ -2836,6 +2836,36 @@ class MockExamReviewEditSession(db.Model, TimestampMixin):
     )
 
 
+class MockExamPaperCopy(db.Model):
+    """A paper as one or more sittings took it, answer corrections already applied."""
+
+    __tablename__ = "mock_exam_paper_copy"
+
+    version = db.Column(db.String(64), primary_key=True)  # sha256 of the content
+    section = db.Column(db.String(20), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class MockExamBinding(db.Model):
+    """The papers of one sitting, written in the transaction which starts its clock.
+
+    No foreign key: the existing exam tables stay as they are. ``session_key`` is a digest of the
+    access token, so that a reused row id can never inherit another sitting's papers.
+    """
+
+    __tablename__ = "mock_exam_binding"
+
+    session_id = db.Column(db.Integer, primary_key=True, autoincrement=False)
+    session_key = db.Column(db.String(64), nullable=False)
+    listening_version = db.Column(db.String(64))
+    reading_version = db.Column(db.String(64))
+    writing_version = db.Column(db.String(64))
+    media_json = db.Column(db.Text)  # local audio and images as they were at the start
+    confirmed_json = db.Column(db.Text)  # sections whose paper a teacher vouched for later
+    bound_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
 # ---- Optional exam integrity (no foreign keys to existing exam tables) ----
 
 

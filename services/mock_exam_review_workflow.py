@@ -233,14 +233,9 @@ def question_feedback(review: MockExamReview) -> dict:
 
 
 def review_payload(review: MockExamReview, *, writing_tasks: list | None = None) -> dict:
+    """``writing_tasks`` is Task 1 and Task 2 by their numbers, see ``essay_tasks``."""
     mock_session = review.session
-    writing_tasks = writing_tasks or []
-    prompts = []
-    for task in writing_tasks[:2]:
-        task = task if isinstance(task, dict) else {}
-        prompts.append(str(task.get("prompt") or ""))
-    while len(prompts) < 2:
-        prompts.append("")
+    prompts = [str(task.get("prompt") or "") for task in writing_tasks or ({}, {})]
     return {
         "id": review.id,
         "session_id": review.session_id,

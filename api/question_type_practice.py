@@ -68,6 +68,7 @@ from services.task_assignment_duplicates import (
 from services.task_date_gate import (
     TaskDateGateError,
     assert_task_write_allowed,
+    beijing_today,
     gate_error_payload,
     task_date_access,
     task_date_cutoff_local,
@@ -603,7 +604,7 @@ def catalog_api():
 
 
 def _assignment_inputs(data: dict, snapshot: dict) -> tuple[str, int, str]:
-    due_date = str(data.get("due_date") or date.today().isoformat()).strip()
+    due_date = str(data.get("due_date") or beijing_today().isoformat()).strip()
     try:
         due_date = date.fromisoformat(due_date).isoformat()
     except ValueError as exc:
@@ -839,6 +840,8 @@ def _exam_context(
             "minutes": int(task.planned_minutes or 20),
             "started_at": attempt.started_at.isoformat() + "Z" if attempt.started_at else None,
             "deadline_at": attempt.deadline_at.isoformat() + "Z" if attempt.deadline_at else None,
+            "now": datetime.utcnow().isoformat() + "Z",
+            "receipt_url": f"{base}/receipt?{urlencode({'token': token, **_navigation_args()})}",
             "start_url": (
                 f"{base}/start?token={token}" if snapshot["subject"] == SUBJECT_LISTENING else None
             ),
@@ -1045,6 +1048,22 @@ def task_submit(task_id: int):
         synced=True,
         result=grade,
         next_url=_task_result_url(task.id, token),
+    )
+
+
+@question_type_practice_bp.get("/api/question-type-practice/task/<int:task_id>/receipt")
+def task_receipt(task_id: int):
+    """Whether a paper has been handed in, and the time, for a page which cannot be sure."""
+    token = (request.args.get("token") or "").strip()
+    task, snapshot = _task_with_token(task_id, token)
+    if not task or not snapshot:
+        return jsonify(ok=False, error="task_not_found"), 404
+    attempt = QuestionTypePracticeAttempt.query.filter_by(task_id=task.id).first()
+    return jsonify(
+        ok=True,
+        submitted=bool(attempt and attempt.submitted_at),
+        next_url=_task_result_url(task.id, token),
+        now=datetime.utcnow().isoformat() + "Z",
     )
 
 

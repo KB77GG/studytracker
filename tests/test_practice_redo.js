@@ -5,6 +5,7 @@ const test = require('node:test')
 const vm = require('node:vm')
 const ROOT = process.env.PRACTICE_REDO_TEST_ROOT || path.resolve(__dirname, '..')
 const { create } = require(path.join(ROOT, 'static/js/practice_redo.js'))
+const { serverDraft } = require(path.join(ROOT, 'static/js/practice_shell.js'))
 
 function memoryStorage(entries = {}) {
   const values = new Map(Object.entries(entries))
@@ -134,6 +135,17 @@ function templateFunction(kind, name) {
     ? script.replace('{% if student_motion %}', '').replace('{% endif %}', '')
     : script
 }
+// The part of the page about drafts: saving, showing them again, and the one on the server.
+const DRAFTS = {
+  listening: ['async function persistAnswers(', 'function resultHtml('],
+  reading: ['async function persistExamDraft(', 'function escapeHtml(']
+}
+function runDrafts(kind, f) {
+  const source = fs.readFileSync(path.join(ROOT, `templates/${kind}/test_practice.html`), 'utf8')
+  const [first, after] = DRAFTS[kind], start = source.indexOf(first), { applyAnswerRows } = f.context
+  vm.runInContext(source.slice(start, source.indexOf(after, start)) + 'this.serverDraft = serverDraft', f.context)
+  Object.assign(f.context, { applyAnswerRows })
+}
 function pageHarness(kind, options = {}) {
   const f = fixture(options), elements = new Map(), applied = [], requests = [], answers = {}
   const submission = { answers: { '1': 'historical' }, results: [{ q: 1, status: 'correct' }], correct_count: 1, total_count: 1 }
@@ -146,24 +158,28 @@ function pageHarness(kind, options = {}) {
     test: { id: 'sample' }, testData: { id: 'sample', passages: [{ id: 'p1' }] },
     currentPassageId: 'p1', currentQuestionId: '1', latestResults: null, startedAt: Date.now(), practiceStartedAt: Date.now(),
     document: { body: { classList: { add: noop, remove: noop } }, getElementById(id) {
-      if (!elements.has(id)) elements.set(id, { textContent: '', innerHTML: '', disabled: false }); return elements.get(id)
+      if (!elements.has(id)) elements.set(id, { textContent: '', innerHTML: '', disabled: false, addEventListener: noop, querySelectorAll: () => [] })
+      return elements.get(id)
     }, querySelectorAll: () => [] },
+    PracticeShell: { serverDraft: settings => serverDraft(settings, {
+      fetch: (...args) => context.fetch(...args), localStorage: f.storage, document: { addEventListener: noop },
+      AbortController, setTimeout, clearTimeout
+    }) },
     fetch: async (url, settings) => { requests.push({ url, settings }); return { ok: true, json: async () => ({ ok: true, submission }) } },
     applyAnswerRows: rows => { applied.push(rows); Object.assign(answers, rows) }, answerSnapshot: () => answers,
-    applyServerResults: noop, setExperienceMode: noop, resultHtml: () => 'result', openReviewCard: noop, markUnit: noop, allQuestions: () => [],
+    applyServerResults: noop, setExperienceMode: noop, resultHtml: () => 'result', openReviewCard: noop, markUnit: noop, allQuestions: () => [{ id: 1 }],
     renderPassage: () => applied.push({ ...answers }), paintResults: noop, updateSummary: noop, setSyncStatus: noop,
     syncQuestionNav: noop, refreshAnsweredCount: noop, updateExamSavedIndicator: noop,
-    practiceShellController: { markSaved: noop, setStatus: noop }, window: { location: { replace: noop } } })
+    practiceShellController: { markSaved: noop, setStatus: noop }, serverDraft: null, window: { location: { replace: noop } } })
   return { ...f, context, applied, requests, answers, elements, submission }
 }
 for (const kind of ['listening', 'reading']) {
   const persistName = kind === 'listening' ? 'persistAnswers' : 'persistExamDraft'
-  const draftRestoreName = kind === 'listening' ? 'restoreServerAnswers' : 'restoreServerExamDraft'
   test(`${kind}: pagehide after redo cannot write old displayed answers back`, async () => {
     const f = pageHarness(kind)
     f.answers['1'] = 'stale displayed answer'
     f.controller.restart()
-    vm.runInContext(templateFunction(kind, persistName), f.context)
+    runDrafts(kind, f)
     assert.equal(await f.context[persistName]('pagehide'), true)
     assert.equal(f.storage.getItem('answers'), '{}')
     assert.equal(f.requests.length, 0)
@@ -172,7 +188,7 @@ for (const kind of ['listening', 'reading']) {
     const f = pageHarness(kind, { historyAttemptId: '17' })
     f.storage.setItem('answers', '{"1":"new draft"}')
     vm.runInContext(templateFunction(kind, 'loadExistingSubmission'), f.context)
-    vm.runInContext(templateFunction(kind, persistName), f.context)
+    runDrafts(kind, f)
     await f.context.loadExistingSubmission()
     assert.equal(f.requests[0].url, '/api/practice/history/attempt/17')
     assert.equal(f.answers['1'], 'historical')
@@ -186,19 +202,21 @@ for (const kind of ['listening', 'reading']) {
     f.controller.restart()
     f.context.practiceRedo = create(f.options)
     vm.runInContext(templateFunction(kind, 'loadExistingSubmission'), f.context)
-    vm.runInContext(templateFunction(kind, draftRestoreName), f.context)
+    runDrafts(kind, f)
     await f.context.loadExistingSubmission()
-    await f.context[draftRestoreName]()
+    assert.equal(await f.context.serverDraft.read(), true)
     assert.equal(f.requests.length, 0)
     assert.equal(f.applied.length, 0)
   })
-  for (const name of ['loadExistingSubmission', draftRestoreName]) test(`${kind}: late ${name} cannot overwrite redo`, async () => {
+  for (const name of ['loadExistingSubmission', 'draft of the server']) test(`${kind}: late ${name} cannot overwrite redo`, async () => {
     const f = pageHarness(kind, { persistenceContext: { draft_url: '/draft' } })
     let resolve, reads = 0
     const pending = new Promise(done => { resolve = done })
     f.context.fetch = async () => ({ ok: true, json: () => { reads++; return pending } })
-    vm.runInContext(templateFunction(kind, name), f.context)
-    const load = f.context[name]()
+    const submission = name === 'loadExistingSubmission'
+    if (submission) vm.runInContext(templateFunction(kind, name), f.context)
+    else runDrafts(kind, f)
+    const load = submission ? f.context[name]() : f.context.serverDraft.read()
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(reads, 1)
     f.controller.restart()
@@ -256,7 +274,7 @@ for (const kind of ['listening', 'reading']) {
     f.controller.restart()
     f.context.practiceRedo = create(f.options)
     f.answers['1'] = 'new attempt'
-    vm.runInContext(templateFunction(kind, persistName), f.context)
+    runDrafts(kind, f)
     assert.equal(await f.context[persistName]('local'), true)
     assert.deepEqual(JSON.parse(f.storage.getItem('answers')), { '1': 'new attempt' })
     assert.equal(f.context.practiceRedo.skipRestore(), true)
@@ -270,7 +288,7 @@ for (const kind of ['listening', 'reading']) {
     f.controller.restart()
     f.context.practiceRedo = create(f.options)
     f.answers['1'] = 'new specialty attempt'
-    vm.runInContext(templateFunction(kind, persistName), f.context)
+    runDrafts(kind, f)
     assert.equal(await f.context[persistName]('pagehide'), true)
     assert.equal(f.requests.length, 1)
     assert.equal(f.requests[0].url, '/specialty/draft')

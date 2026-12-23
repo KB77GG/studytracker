@@ -1,4 +1,8 @@
-{% macro review_paper(title, subject, source, section) -%}
+{% from "exam/_review_components.html" import paper_note, review_block %}
+{% macro review_paper(title, subject, source, section, units=[], note='') -%}
+{% if section.submitted and not source %}
+{{ review_block(title, units, section, note) }}
+{% else %}
 <section class="card review-card mock-review-paper" data-review-subject="{{ subject }}">
   <header class="review-card__head">
     <h2>{{ title }}</h2>
@@ -15,6 +19,7 @@
       {% endif %}
     </div>
   </header>
+  {{ paper_note(note if source else '') }}
   {% if source %}
     <p class="mock-review-paper__status" data-review-paper-status role="status">正在加载{{ '听力' if subject == 'listening' else '阅读' }}复盘…</p>
     <iframe class="mock-review-paper__frame" data-review-paper="{{ subject }}" data-mock-review-paper data-subject="{{ subject }}" src="{{ source }}" title="{{ title }} 原题、作答与解析" referrerpolicy="no-referrer"></iframe>
@@ -22,4 +27,5 @@
     <p class="review-empty">本项尚未提交。</p>
   {% endif %}
 </section>
+{% endif %}
 {%- endmacro %}

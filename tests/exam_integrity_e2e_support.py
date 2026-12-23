@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
+import os
+import re
 import secrets
 import sys
 import tempfile
@@ -72,7 +75,7 @@ def exam_payload(kind):
 
 
 class IntegritySandbox:
-    def __init__(self, create_integrity=True):
+    def __init__(self, create_integrity=True, library=False):
         self.stack = ExitStack()
         self.directory = self.stack.enter_context(
             tempfile.TemporaryDirectory(prefix="integrity-e2e-")
@@ -83,6 +86,9 @@ class IntegritySandbox:
                 "requests.sessions.Session.request",
                 side_effect=AssertionError("No external network"),
             )
+        )
+        self.stack.enter_context(
+            patch.dict(os.environ, {"EXAM_SPRINT_STATE_DIR": str(self.root / "state")})
         )
         config = types.ModuleType("config")
         config.Config = type(
@@ -114,17 +120,19 @@ class IntegritySandbox:
         self.app.template_folder = str(ROOT / "templates")
         self.app.static_folder = str(ROOT / "static")
         for kind in ("listening", "reading", "writing"):
-            self.stack.enter_context(
-                patch.object(
-                    self.module,
-                    f"_load_{kind}_test_payload",
-                    lambda _id, kind=kind: (exam_payload(kind), None, "synthetic-" + kind),
+            if library:  # real loaders on files which a test may edit
+                self.paper(kind).parent.mkdir(parents=True)
+                self.paper(kind).write_text(json.dumps(exam_payload(kind)))
+                name, value = f"_{kind}_test_root", lambda kind=kind: self.paper(kind).parent
+            else:
+                name = f"_load_{kind}_test_payload"
+                value = lambda _id, kind=kind: (  # noqa: E731
+                    exam_payload(kind),
+                    None,
+                    "synthetic-" + kind,
                 )
-            )
-        for module in ("api.mock_exam_student", "api.mock_exam_review"):
-            self.stack.enter_context(
-                patch(module + "._load_payload", side_effect=lambda kind, _id: exam_payload(kind))
-            )
+            self.stack.enter_context(patch.object(self.module, name, value))
+
         with self.app.app_context():
             tables = [
                 table
@@ -152,6 +160,9 @@ class IntegritySandbox:
             self.exam_id, self.teacher_id = exam.id, self.teacher.id
         self.client = self.app.test_client()
 
+    def paper(self, kind):
+        return self.root / "library" / kind / f"synthetic-{kind}.json"
+
     def close(self):
         with self.app.app_context():
             db.session.remove()
@@ -170,6 +181,23 @@ class IntegritySandbox:
         with self.app.app_context():
             self.session_id = MockExamSession.query.filter_by(access_token=self.token).one().id
         return self.process_url
+
+    def listening_context(self, client=None):
+        """What the open listening page knows, its start address included."""
+        page = (client or self.client).get(self.process_url + "/listening")
+        assert page.status_code == 200, page.data
+        found = re.search(r"const examContext = (.+);", page.get_data(as_text=True))
+        return json.loads(found[1])
+
+    def start_listening(self, client=None, url=None, **data):
+        url = url or self.listening_context(client)["start_url"]
+        return (client or self.client).post(url, json=data)
+
+    def teacher_client(self):
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.teacher_id), _fresh=True)
+        return client
 
     def expire(self, section, seconds=-1):
         with self.app.app_context():

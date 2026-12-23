@@ -4,6 +4,7 @@ from flask import current_app, flash, redirect, render_template, request, url_fo
 from flask_login import current_user
 
 from models import MockExam, db
+from services import mock_exam_paper_copy as copies
 from services.exam_sprint_catalog import load_sprint_catalog
 from services.exam_sprint_papers import SprintPaperError, compose_sprint_paper, save_sprint_paper
 
@@ -13,6 +14,16 @@ def _minutes(name, default):
         return min(180, max(1, int(request.form.get(name) or default)))
     except (TypeError, ValueError):
         return default
+
+
+def _whole(section, paper, test_id):
+    """Tell the teacher now what would stop the students at the start of the exam."""
+    try:
+        copies.inspect_paper(section, copies.freeze(section, paper), test_id)
+    except copies.Unavailable as error:
+        raise SprintPaperError(
+            f"所选试卷不能使用：{error.reason}。请换一套，或先改正题库。"
+        ) from error
 
 
 def _selected_papers(catalogs, loaders):
@@ -25,16 +36,20 @@ def _selected_papers(catalogs, loaders):
             papers[subject] = compose_sprint_paper(
                 current_app.root_path, subject, selections, catalog=catalogs[subject]
             )
+            _whole(subject, papers[subject], f"sprint_{subject}")
         elif mode == "existing":
             test_id = request.form.get(f"{subject}_test_id", "").strip()
-            if not test_id or not loaders[subject](test_id)[0]:
+            if not test_id or not (paper := loaders[subject](test_id)[0]):
                 raise SprintPaperError("请选择有效的听力和阅读题目。")
+            _whole(subject, paper, test_id)
             ids[subject] = test_id
         else:
             raise SprintPaperError("请选择有效的题库来源。")
     writing = request.form.get("writing_test_id", "").strip()
-    if writing and not loaders["writing"](writing)[0]:
-        raise SprintPaperError("所选写作题目不存在。")
+    if writing:
+        if not (paper := loaders["writing"](writing)[0]):
+            raise SprintPaperError("所选写作题目不存在。")
+        _whole("writing", paper, writing)
     return ids, papers, writing
 
 

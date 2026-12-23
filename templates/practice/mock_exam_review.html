@@ -26,10 +26,10 @@
     </label>
   </section>
 
-  {{ review_paper('Listening', 'listening', review_paper_urls.listening, summary.listening) }}
-  {{ review_paper('Reading', 'reading', review_paper_urls.reading, summary.reading) }}
+  {{ review_paper('Listening', 'listening', review_paper_urls.listening, summary.listening, listening_units, paper_notes.listening) }}
+  {{ review_paper('Reading', 'reading', review_paper_urls.reading, summary.reading, reading_units, paper_notes.reading) }}
   {% if has_writing %}
-    {{ writing_block(writing_tasks, summary, session) }}
+    {{ writing_block(writing_tasks, summary, session, paper_notes.writing) }}
   {% endif %}
 
   {% if teacher_review %}
