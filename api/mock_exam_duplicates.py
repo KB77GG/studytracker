@@ -2,13 +2,12 @@
 
 import re
 
-from flask import Blueprint, abort, jsonify, render_template, request, url_for
+from flask import Blueprint, abort, jsonify, render_template, url_for
 from flask_login import current_user, login_required
 
 from api.exam_integrity import _admin_json
 from api.mock_exam_replacement import _refused, _sitting
 from services import mock_exam_arrangement as arrangement
-from services import mock_exam_arrivals as arrivals
 from services import mock_exam_duplicates as duplicates
 from services import mock_exam_replacement as replacement
 from services.mock_exam_review import local_time_text
@@ -16,7 +15,6 @@ from services.web_privacy import no_store
 
 mock_exam_duplicates_bp = Blueprint("mock_exam_duplicates", __name__)
 _PATH = "/admin/mock-exams/<int:exam_id>/sessions/<int:session_id>/duplicates"
-_ANSWERS = re.compile(r".+/(?:draft|save|submit)[-/\w]*")
 _VERSION = re.compile(r"[a-f0-9]{24}")
 
 mock_exam_duplicates_bp.register_error_handler(replacement.Refused, _refused)
@@ -25,16 +23,6 @@ mock_exam_duplicates_bp.register_error_handler(replacement.Refused, _refused)
 @mock_exam_duplicates_bp.after_request
 def _private(response):
     return no_store(response)
-
-
-@mock_exam_duplicates_bp.after_app_request
-def _note_answers(response):
-    """Every page of an exam sends its answers through the line of arrivals."""
-    place = request.environ.get(arrivals.PLACE)
-    if place and place.at and response.status_code == 200 and _ANSWERS.fullmatch(request.path):
-        for number in filter(str.isdecimal, place.names):
-            duplicates.note(int(number), place.at)
-    return response
 
 
 def _detail(row):

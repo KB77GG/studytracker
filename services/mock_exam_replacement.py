@@ -21,6 +21,7 @@ from services import desktop_exam_guard as desktop_guard
 from services import desktop_exam_paper as desktop_papers
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
+from services import mock_exam_arrivals as arrivals
 from services import mock_exam_paper_copy as papers
 from services import mock_exam_recordings as recordings
 from services import mock_exam_setup as setups
@@ -97,6 +98,11 @@ def version(row):
     return hashlib.sha256(json.dumps(facts).encode()).hexdigest()[:24]
 
 
+def last_deadline(row):
+    """When the time of the last section is up. None as long as that has not begun."""
+    return getattr(row, f"{papers.configured(row.exam)[-1]}_deadline_at")
+
+
 def over(row, now):
     """The time of the last section is up, but nobody has handed in yet.
 
@@ -104,17 +110,16 @@ def over(row, now):
     Essays count once the page of the student hands them in, which it does by itself. When that
     fails, for example without a connection, the sitting is not finished and stays replaceable.
     """
-    last = papers.configured(row.exam)[-1]
-    deadline = getattr(row, f"{last}_deadline_at")
+    deadline = last_deadline(row)
     if not deadline or now < deadline:
         return None
-    if last != "writing":
+    if papers.configured(row.exam)[-1] != "writing":
         return "time_up"
     return "collecting" if now < deadline + HAND_IN else None
 
 
-def settled(row, now):
-    """Why this sitting on its own can no longer be declared void. None when it can."""
+def closed(row):
+    """Why nothing can be arranged for this sitting any more, whatever the time. None when it can."""
     if row.status == MockExamSession.STATUS_SUBMITTED:
         return "submitted"
     if arrangement.replaced(row):
@@ -122,14 +127,12 @@ def settled(row, now):
     if row.status != MockExamSession.STATUS_IN_PROGRESS:
         return "changed"
     profile = row.student_profile_id and db.session.get(StudentProfile, row.student_profile_id)
-    if not profile or profile.is_deleted:
-        return "unbound"
-    return over(row, now)
+    return "unbound" if not profile or profile.is_deleted else None
 
 
 def obstacle(row, now=None):
     """Why this sitting cannot be replaced, whatever the new paper is. None when it can."""
-    if code := settled(row, now or datetime.utcnow()):
+    if code := closed(row) or over(row, now or datetime.utcnow()):
         return code
     if len(arrangement.in_force(row)) > 1:
         return "several"
@@ -245,22 +248,15 @@ def replace(row, order, library):
     root, created = current_app.root_path, []
     try:
         _check(row, order, datetime.utcnow())
-        # Slow reads, such as the length of recordings, belong before the writer slot.
+        # Slow reads, such as the length of recordings, belong before the student has to wait.
         created = order.setup.store(root)
         exam = order.setup.exam(order.name, "", order.actor)
         _usable(row, exam, library, _rules(row, order))
-        row = sitting.locked(row)
-        if link := earlier(row, order.request_id):
-            db.session.rollback()
-            return link
-        now = datetime.utcnow()  # waiting for the slot may have taken the rest of the exam time
-        _check(row, order, now)
-        if code := desktop_guard.settle(row, now):
-            db.session.commit()  # the sitting goes on, and the proctor finds this on record
-            raise Refused(code)
-        order.setup.store(root)  # a failed attempt may have cleared the same paper meanwhile
-        link = _carry_out(row, order, library, now)
-        db.session.commit()
+        with arrivals.line_up([row]) as first:
+            if not first:
+                raise Refused("not_saved")
+            link = _in_turn(sitting.locked(row), order, library)
+            db.session.commit()
         return link
     except (SprintPaperError, SprintStoreError) as error:
         _undo(created)
@@ -272,6 +268,20 @@ def replace(row, order, library):
         _undo(created)
         current_app.logger.exception("Mock exam sitting was not replaced")
         raise Refused("not_saved") from error
+
+
+def _in_turn(row, order, library):
+    """Under the writer slot, and after everything which the student sent before."""
+    if link := earlier(row, order.request_id):
+        return link
+    now = datetime.utcnow()  # waiting for the slot may have taken the rest of the exam time
+    arrivals.complete(row)
+    _check(row, order, now)
+    if code := desktop_guard.settle(row, now):
+        db.session.commit()  # the sitting goes on, and the proctor finds this on record
+        raise Refused(code)
+    order.setup.store(current_app.root_path)  # a failed attempt may have cleared it meanwhile
+    return _carry_out(row, order, library, now)
 
 
 def _undo(created):

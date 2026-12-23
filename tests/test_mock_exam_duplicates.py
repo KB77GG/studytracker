@@ -11,23 +11,30 @@ from unittest.mock import patch
 
 from sqlalchemy.exc import OperationalError
 
+from api import mock_exam_student as routes
 from models import (
     ExamIntegrityEvent,
     ExamIntegrityState,
     MockExamDuplicate,
     MockExamReview,
+    MockExamSaveCount,
     MockExamSession,
     StudentProfile,
     User,
     db,
 )
+from scripts.create_mock_exam_replacement_table import create_tables
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
+from services import mock_exam_arrivals as arrivals
 from services import mock_exam_duplicates as duplicates
+from services import mock_exam_sitting as sitting
 from services.mock_exam_writing import apply_writing_draft
+from tests.arrival_race import Race
 from tests.test_mock_exam_replacement import FLAG, ReplacementTest
 
 NAME = "Synthetic Student (moved)"
+SAME, NEW = {"1": "TRUE"}, {"1": "FALSE"}
 
 
 class DuplicateTest(ReplacementTest):
@@ -35,7 +42,6 @@ class DuplicateTest(ReplacementTest):
 
     def setUp(self):
         super().setUp()
-        duplicates._answered.clear()  # the sittings of an earlier test had the same numbers
         self.begin("listening")
         self.assertEqual(self.draft("listening", {"1": "TRUE"}), 200)
         self.rename(NAME)
@@ -76,6 +82,11 @@ class DuplicateTest(ReplacementTest):
         with self.s.app.app_context():
             row = db.session.get(MockExamSession, number)
             return {c.name: getattr(row, c.name) for c in MockExamSession.__table__.columns}
+
+    def counted(self):
+        with self.s.app.app_context():
+            found = db.session.get(MockExamSaveCount, self.first)
+            return found.saves if found else 0
 
     def alter(self, number, **values):
         with self.s.app.app_context():
@@ -144,8 +155,27 @@ class PanelTest(DuplicateTest):
         for number in (self.first, self.other):
             self.assertIn(f'name="keep" value="{number}"', page)
             self.assertIn(f'name="void" value="{number}"', page)
-        duplicates._answered.clear()  # another process: the tables only know when a section began
+        with self.s.app.app_context():  # stored before anybody counted
+            db.session.delete(db.session.get(MockExamSaveCount, self.first))
+            db.session.commit()
         self.assertRegex(self.part(self.compare(), self.first), r"开始听力，之后保存过答案")
+
+    def test_the_count_belongs_to_one_sitting(self):
+        """SQLite hands out the number of a deleted one again."""
+        self.alter(self.first, started_at=datetime.utcnow() + timedelta(seconds=1))
+        self.assertRegex(self.part(self.compare(), self.first), r"开始听力，之后保存过答案")
+
+    def test_the_time_is_that_of_the_last_save(self):
+        past = datetime.utcnow() - timedelta(minutes=30)
+        self.alter(self.first, started_at=past, listening_started_at=past)
+        with self.s.app.app_context():
+            db.session.get(MockExamSaveCount, self.first).last_at = past + timedelta(minutes=9)
+            db.session.commit()
+        for busy in (False, True):
+            part = self.part(self.compare(), self.first)
+            self.assertRegex(part, r"最近作答</dt><dd>[-\d]+ [:\d]+ 保存答案")
+            self.assertEqual("学生可能正在这一场作答" in part, busy)
+            self.assertEqual(self.draft("listening", NEW), 200)
 
     def test_essays_under_way_are_counted_as_saved(self):
         now = datetime.utcnow()
@@ -345,6 +375,31 @@ class ChangeTest(DuplicateTest):
         self.send(order)
         self.refused("changed", order)  # done already, by whomever
 
+    def test_each_save_is_news(self):
+        """Also when the answers read the same again in the end."""
+        for changes in (("FALSE", "TRUE"), ("TRUE",)):
+            with self.subTest(changes):
+                order = self.order(self.other, [self.first])
+                for value in changes:
+                    self.assertEqual(self.draft("listening", {"1": value}), 200)
+                self.refused("changed", order)
+        self.send(self.order(self.other, [self.first]))
+        self.assertEqual(json.loads(self.facts(self.first)["listening_answers_json"]), SAME)
+
+    def test_each_essay_is_news(self):
+        self.submit("listening")
+        self.page("reading")
+        self.submit("reading")
+        self.page("writing")
+        essays = {"essay_task1": "A quiet room helps.", "essay_task2": ""}
+        self.post("save-writing-draft", **essays)
+        order = self.order(self.other, [self.first])
+        self.post("save-writing-draft", **essays | {"essay_task1": ""})
+        self.post("save-writing-draft", **essays)
+        self.refused("changed", order)
+        self.send(self.order(self.other, [self.first]))
+        self.assertEqual(self.facts(self.first)["writing_essay_task1"], essays["essay_task1"])
+
     def test_the_student_goes_on_in_the_sitting_to_keep(self):
         order = self.order()
         self.assertEqual(self.draft("listening", {"1": "FALSE"}), 200)
@@ -356,6 +411,11 @@ class ChangeTest(DuplicateTest):
     def test_a_section_handed_in_there_is_news(self):
         order = self.order()
         self.submit("listening")
+        self.refused("changed", order)
+
+    def test_the_profile_is_taken_away_meanwhile(self):
+        order = self.order()
+        self.alter(self.first, student_profile_id=None)
         self.refused("changed", order)
 
     def test_an_answer_which_waits_for_the_writer_too(self):
@@ -394,6 +454,96 @@ class ChangeTest(DuplicateTest):
         self.assertEqual(sorted(states), ["in_progress", "replaced"])
 
 
+class ArrivalTest(Race, DuplicateTest):
+    """The student writes in the sitting which the teacher declares void at the same moment."""
+
+    gate = (sitting, "begin_write")
+
+    def setUp(self):
+        super().setUp()
+        self.early = self.order(self.other, [self.first])
+        self.page_of_the_student, self.desk = self.s.app.test_client(), self.s.teacher_client()
+
+    def save(self):
+        url = self.s.api_url + "/draft/listening"
+        return self.page_of_the_student.put(url, json={"answers": NEW})
+
+    def void(self):
+        return self.desk.post(self.url() + "/duplicates", json=self.early)
+
+    def stored(self):
+        facts = self.facts(self.first)
+        return facts["status"], json.loads(facts["listening_answers_json"])
+
+    def test_answers_which_arrived_first_are_part_of_the_record(self):
+        for overtaken in (True, False):
+            with self.subTest(overtaken=overtaken):
+                saved, voided = self.race(self.save, self.void, overtaken)
+                self.assertEqual((saved.status_code, voided.status_code), (200, 409))
+                self.assertEqual(voided.json["code"], "changed")
+                self.assertEqual(self.stored(), ("in_progress", NEW))
+                self.early = self.order(self.other, [self.first])
+        self.assertEqual(self.void().status_code, 200)
+        self.assertEqual(self.stored(), ("replaced", NEW))
+
+    def test_answers_at_the_door_count_as_well(self):
+        """Nobody has looked up yet whose sitting it is: only the address of the page is known."""
+        self.gate = (routes, "_runtime_session")
+        saved, voided = self.race(self.save, self.void)
+        self.assertEqual((saved.status_code, voided.json["code"]), (200, "changed"))
+        self.assertEqual(self.stored(), ("in_progress", NEW))
+
+    def test_a_teacher_who_was_first_is_not_overtaken(self):
+        voided, saved = self.race(self.void, self.save)
+        self.assertEqual((voided.status_code, saved.status_code), (200, 409))
+        self.assertEqual(saved.json["code"], "duplicate")
+        self.assertEqual(self.stored(), ("replaced", SAME))
+
+    def test_a_sitting_which_was_handed_in_first(self):
+        with self.s.app.app_context():
+            db.session.get(MockExamSession, self.first).exam.writing_test_id = None
+            db.session.commit()
+        self.submit("listening")
+        self.page("reading")
+        self.early = self.order(self.other, [self.first])
+        url = self.s.api_url + "/submit-reading"
+        handed, voided = self.race(
+            lambda: self.page_of_the_student.post(url, json={"answers": SAME}), self.void
+        )
+        self.assertEqual((handed.status_code, voided.status_code), (200, 409))
+        self.assertEqual(self.facts(self.first)["status"], "submitted")
+
+    def test_nobody_waits_for_long(self):
+        with patch.object(arrivals, "WAIT", 0.2):
+            saved, voided = self.race(self.save, self.void)
+        self.assertEqual((saved.status_code, voided.status_code), (200, 503))
+        self.assertIn("请过几秒再试。没有作废任何场次。", voided.json["error"])
+        self.assertEqual(self.stored(), ("in_progress", NEW))
+
+    def save_while_busy(self):
+        busy = OperationalError("", {}, Exception("database is locked"))
+        with patch.object(sitting, "begin_write", side_effect=busy):
+            self.assertEqual(self.save().status_code, 503)
+
+    def test_answers_which_the_database_was_too_busy_to_take(self):
+        self.save_while_busy()
+        self.assertEqual((self.stored(), self.counted()), (("in_progress", SAME), 1))
+        self.assertEqual(self.void().json["code"], "changed")
+        # The teacher sees them now, and that something was saved.
+        self.assertEqual((self.stored(), self.counted()), (("in_progress", NEW), 2))
+        self.early = self.order(self.other, [self.first])
+        self.assertEqual(self.void().status_code, 200)
+        self.assertEqual(self.stored(), ("replaced", NEW))
+
+    def test_what_was_handed_in_is_not_written_over(self):
+        """Another tab still shows the section, and sends its old answers afterwards."""
+        self.submit("listening")
+        self.save_while_busy()
+        self.early = self.order(self.other, [self.first])
+        self.assertEqual(self.void().status_code, 200)
+        self.assertEqual(self.stored(), ("replaced", SAME))
+
+
 class NotHereTest(DuplicateTest):
     def refused_with(self, code, text, number=None):
         page = self.compare()
@@ -418,9 +568,14 @@ class NotHereTest(DuplicateTest):
         self.assertEqual(self.facts(self.first)["status"], "replaced")
 
     def test_time_is_up(self):
-        past = datetime.utcnow() - timedelta(minutes=1)
-        self.alter(self.other, writing_started_at=past, writing_deadline_at=past)
-        self.refused_with("collecting", "学生端正在交卷")
+        """The student has sat all of it, whether or not the essays were handed in."""
+        for minutes in (0, 1, 3, 3000):
+            with self.subTest(minutes=minutes):
+                past = datetime.utcnow() - timedelta(minutes=minutes)
+                self.alter(self.other, writing_started_at=past, writing_deadline_at=past)
+                self.refused_with("time_up", "最后一科的时间已到")
+        self.alter(self.other, writing_deadline_at=datetime.utcnow() + timedelta(minutes=1))
+        self.send(self.order())
 
     def test_whose_it_is_cannot_be_told(self):
         self.alter(self.other, student_profile_id=None)
@@ -489,14 +644,23 @@ class NotHereTest(DuplicateTest):
         self.assertIn("现在只能查看", page)
         self.assertNotIn('type="submit"', page)
         self.refused("disabled", order, 403)
+        self.assertEqual(self.draft("listening", NEW), 200)
+        self.assertEqual(self.counted(), 1, "that of setUp, with the switch on")
         self.s.app.config[FLAG] = True
-        with self.s.app.app_context():
-            db.session.remove()
-            MockExamDuplicate.__table__.drop(db.engine)
-            arrangement._INSTALLED.clear()
-        self.assertEqual(self.results().count("data-duplicates="), 2)
-        self.assertEqual(self.send(self.order(), 503)["code"], "not_installed")
-        self.assertEqual(self.facts(self.other)["status"], "in_progress")
+        for table, counted in ((MockExamSaveCount, 0), (MockExamDuplicate, 1)):
+            with self.subTest(table.__tablename__):
+                with self.s.app.app_context():
+                    db.session.remove()
+                    table.__table__.drop(db.engine)
+                    arrangement._INSTALLED.clear()
+                self.assertEqual(self.draft("listening", SAME), 200)
+                self.assertEqual(self.results().count("data-duplicates="), 2)
+                self.assertEqual(self.send(self.order(), 503)["code"], "not_installed")
+                self.assertEqual(self.facts(self.other)["status"], "in_progress")
+                with self.s.app.app_context():
+                    create_tables(db.engine.url.database)
+                self.assertEqual(self.counted(), counted)
+        self.send(self.order())
 
 
 class StudentTest(DuplicateTest):

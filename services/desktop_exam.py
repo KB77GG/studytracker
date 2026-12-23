@@ -21,6 +21,7 @@ from services import mock_exam_paper_copy as copies
 from services import mock_exam_review as review
 from services import mock_exam_review_workflow as workflow
 from services import mock_exam_runtime as runtime
+from services import mock_exam_saves as saves
 from services.exam_integrity_rules import timestamp
 
 LISTENING_END = ("submit", "listening")
@@ -351,4 +352,5 @@ def act(row, section, action, data, device, arrived=None):
         return dict(info, error="invalid_answers")
     if not saved or action == "submit":
         return _finish(row, section, paper.raw if paper and version else None, sent, answers)
+    saves.add(row, sent)
     return dict(info, saved=timestamp(now))

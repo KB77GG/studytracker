@@ -28,6 +28,7 @@ from models import (
     MockExamPaperCopy,
     MockExamReplacement,
     MockExamReview,
+    MockExamSaveCount,
     MockExamSession,
     StudentProfile,
     Task,
@@ -37,9 +38,12 @@ from models import (
 from scripts.create_mock_exam_replacement_table import create_tables
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
+from services import mock_exam_arrivals as arrivals
 from services import mock_exam_history as history
 from services import mock_exam_paper_check as check
 from services import mock_exam_recordings as recordings
+from services import mock_exam_sitting as sitting
+from tests.arrival_race import Race
 from tests.desktop_exam_fixture import checked
 from tests.exam_integrity_e2e_support import exam_payload
 from tests.test_mock_exam_paper_check import CASES, DAMAGE, damaged
@@ -226,6 +230,12 @@ class ReplacementTest(WebPaperTest):
             thread.join(30)
         return results
 
+    def counts(self, exams, sittings, records):
+        with self.s.app.app_context():
+            self.assertEqual(MockExam.query.count(), exams)
+            self.assertEqual(MockExamSession.query.count(), sittings)
+            self.assertEqual(MockExamReplacement.query.count(), records)
+
     def post_order(self, order):
         client = self.s.teacher_client()
         return lambda: client.post(self.base + "/replace", json=order)
@@ -289,12 +299,6 @@ class TransactionTest(ReplacementTest):
         base = f"/admin/mock-exams/{first['exam_id']}/sessions/{first['session_id']}"
         self.assertEqual(self.send(order, 409, base=base)["code"], "request_used")
         self.counts(exams=3, sittings=2, records=1)
-
-    def counts(self, exams, sittings, records):
-        with self.s.app.app_context():
-            self.assertEqual(MockExam.query.count(), exams)
-            self.assertEqual(MockExamSession.query.count(), sittings)
-            self.assertEqual(MockExamReplacement.query.count(), records)
 
     def test_two_teachers_and_repeated_clicks_at_the_same_time(self):
         one, two = self.order(), self.order()
@@ -611,6 +615,74 @@ class TransactionTest(ReplacementTest):
         wrong = self.base.replace(f"/{self.s.exam_id}/", f"/{self.template}/")
         self.assertEqual(self.teacher.get(wrong + "/replace").status_code, 404)
         self.counts(exams=2, sittings=1, records=0)
+
+
+class ArrivalTest(Race, ReplacementTest):
+    """What the student sent first is done first, whomever the database would serve first."""
+
+    gate = (sitting, "begin_write")
+
+    def setUp(self):
+        super().setUp()
+        self.begin("listening")
+        self.assertEqual(self.draft("listening", {"1": "TRUE"}), 200)
+        self.replacing = self.post_order(self.order())
+
+    def save(self):
+        url = self.s.api_url + "/draft/listening"
+        return self.s.app.test_client().put(url, json={"answers": {"1": "FALSE"}})
+
+    def answers(self):
+        with self.s.app.app_context():
+            row = db.session.get(MockExamSession, self.s.session_id)
+            return row.status, json.loads(row.listening_answers_json)["1"]
+
+    def test_answers_which_arrived_first_are_part_of_the_record(self):
+        saved, replaced = self.race(self.save, self.replacing)
+        self.assertEqual((saved.status_code, replaced.status_code), (200, 200))
+        self.assertEqual(self.answers(), ("replaced", "FALSE"))
+
+    def test_a_replacement_which_was_first(self):
+        replaced, saved = self.race(self.replacing, self.save)
+        self.assertEqual((replaced.status_code, saved.status_code), (200, 409))
+        self.assertEqual(saved.json["code"], "replaced")
+        self.assertEqual(self.answers(), ("replaced", "TRUE"))
+
+    def test_a_second_click_which_had_to_wait(self):
+        """Nothing was replaced yet when it arrived. It gets the outcome of the first one."""
+        replies = self.race(self.replacing, self.replacing)
+        self.assertEqual([reply.status_code for reply in replies], [200, 200])
+        self.assertEqual(replies[0].json, replies[1].json)
+        self.counts(exams=3, sittings=2, records=1)
+
+    def test_an_exam_which_was_handed_in_first(self):
+        self.submit("listening")
+        self.page("reading")
+        self.submit("reading")
+        self.page("writing")
+        url, essays = self.s.api_url + "/submit-writing", {"essay_task1": "One.", "essay_task2": ""}
+        client, order = self.s.app.test_client(), self.post_order(self.order())
+        handed, replaced = self.race(lambda: client.post(url, json=essays), order)
+        self.assertEqual((handed.status_code, replaced.status_code), (200, 409))
+        self.assertEqual(self.answers()[0], "submitted")
+
+    def test_nobody_waits_for_long(self):
+        before = self.everything()
+        with patch.object(arrivals, "WAIT", 0.2):
+            saved, replaced = self.race(self.save, self.replacing)
+        self.assertEqual((saved.status_code, replaced.status_code), (200, 503))
+        self.assertEqual(replaced.json["code"], "not_saved")
+        self.assertEqual(self.answers(), ("in_progress", "FALSE"))
+        self.assertEqual(self.everything()[1], before[1])
+        self.assertEqual(self.replacing().status_code, 200)
+
+    def test_answers_which_the_database_was_too_busy_to_take(self):
+        busy = OperationalError("", {}, Exception("database is locked"))
+        with patch.object(sitting, "begin_write", side_effect=busy):
+            self.assertEqual(self.save().status_code, 503)
+        self.assertEqual(self.answers(), ("in_progress", "TRUE"))
+        self.assertEqual(self.replacing().status_code, 200)
+        self.assertEqual(self.answers(), ("replaced", "FALSE"))
 
 
 class RecordingTest(ReplacementTest):
@@ -993,9 +1065,9 @@ class StudentTest(ReplacementTest):
         """The new sitting is in an exam of its own. The leftover one is still the same student's."""
         link, name = self.replace(), self.rename()
         number = self.twin(name)
-        for exam, sitting in ((self.s.exam_id, number), (link["exam_id"], link["session_id"])):
+        for exam, one in ((self.s.exam_id, number), (link["exam_id"], link["session_id"])):
             with self.subTest(exam=exam):
-                page = self.panel(f"/admin/mock-exams/{exam}/sessions/{sitting}")
+                page = self.panel(f"/admin/mock-exams/{exam}/sessions/{one}")
                 self.assertIn("2 个有效场次", page)
                 self.assertNotIn("data-replace-form", page)
 
@@ -1326,9 +1398,12 @@ class InstallationTest(ReplacementTest):
         self.send(order)
 
     def test_script_matches_the_models(self):
-        table, other = MockExamReplacement.__table__, MockExamDuplicate.__table__
+        table, *others = (
+            model.__table__ for model in (MockExamReplacement, MockExamDuplicate, MockExamSaveCount)
+        )
         with self.s.app.app_context():
-            wanted = [CreateTable(table), *map(CreateIndex, table.indexes), CreateTable(other)]
+            wanted = [CreateTable(table), *map(CreateIndex, table.indexes)]
+            wanted += map(CreateTable, others)
             wanted = [str(ddl.compile(db.engine)).strip() for ddl in wanted]
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "app.db"
@@ -1343,4 +1418,4 @@ class InstallationTest(ReplacementTest):
             create_tables(path)
             with closing(sqlite3.connect(path)) as conn:
                 names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master")}
-        self.assertLessEqual({"keep", "mock_exam_replacement", "mock_exam_duplicate"}, names)
+        self.assertLessEqual({"keep", table.name, *(other.name for other in others)}, names)

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Create only the tables which link a void mock exam sitting to the one which counts. Stdlib only.
+"""Create only the tables which replacing a mock paper and voiding a sitting need. Stdlib only.
 
-One is for replaced papers, the other for duplicate sittings. Run it on the server before
-MOCK_EXAM_REPLACEMENT_ENABLED is switched on: without the tables no sitting can be replaced or
-declared void, and everything else works as before. Use an explicit local SQLite path.
+Two of them link a void sitting to the one which counts: after its paper was replaced, or as a
+duplicate. The third one counts how often answers were stored for a sitting. Run it on the server
+before MOCK_EXAM_REPLACEMENT_ENABLED is switched on: without the tables no sitting can be replaced
+or declared void, and everything else works as before. Use an explicit local SQLite path.
 --dry-run does not open or create the DB. Existing tables are never altered, and the script never
 imports the application.
 """
@@ -17,6 +18,7 @@ STATEMENTS = [
     "CREATE TABLE IF NOT EXISTS mock_exam_replacement (\n\tid INTEGER NOT NULL, \n\told_session_id INTEGER NOT NULL, \n\tnew_session_id INTEGER NOT NULL, \n\tstudent_profile_id INTEGER NOT NULL, \n\trequest_id VARCHAR(64) NOT NULL, \n\tcreated_by INTEGER, \n\treason VARCHAR(200), \n\tpapers_json TEXT, \n\tcreated_at DATETIME NOT NULL, \n\tsent_at DATETIME NOT NULL, \n\tsent_count INTEGER NOT NULL, \n\treceived_at DATETIME, \n\tPRIMARY KEY (id), \n\tUNIQUE (old_session_id), \n\tUNIQUE (new_session_id), \n\tUNIQUE (request_id)\n)",
     "CREATE INDEX IF NOT EXISTS ix_mock_exam_replacement_student_profile_id ON mock_exam_replacement (student_profile_id)",
     "CREATE TABLE IF NOT EXISTS mock_exam_duplicate (\n\tvoid_session_id INTEGER NOT NULL, \n\tkept_session_id INTEGER NOT NULL, \n\tstudent_profile_id INTEGER NOT NULL, \n\tcreated_by INTEGER, \n\treason VARCHAR(200) NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tPRIMARY KEY (void_session_id)\n)",
+    "CREATE TABLE IF NOT EXISTS mock_exam_save_count (\n\tsession_id INTEGER NOT NULL, \n\tsaves INTEGER NOT NULL, \n\tlast_at DATETIME NOT NULL, \n\tPRIMARY KEY (session_id)\n)",
 ]
 
 

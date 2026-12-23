@@ -2940,6 +2940,20 @@ class MockExamDuplicate(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class MockExamSaveCount(db.Model):
+    """How often answers were stored for a sitting, and when the last of them arrived.
+
+    Written in the transaction which stores them, see ``services/mock_exam_saves.py``. The exam
+    tables only keep the answers themselves, and the times when a section began and ended.
+    """
+
+    __tablename__ = "mock_exam_save_count"
+
+    session_id = db.Column(db.Integer, primary_key=True, autoincrement=False)
+    saves = db.Column(db.Integer, nullable=False)
+    last_at = db.Column(db.DateTime, nullable=False)
+
+
 # ---- Optional exam integrity (no foreign keys to existing exam tables) ----
 
 

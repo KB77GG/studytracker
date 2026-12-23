@@ -22,6 +22,7 @@ from services import mock_exam_paper_check as check
 from services import mock_exam_paper_copy as papers
 from services import mock_exam_review_workflow as workflow
 from services import mock_exam_runtime as runtime
+from services import mock_exam_saves as saves
 from services import mock_exam_sitting as sitting
 from services import mock_exam_writing as writing
 
@@ -246,6 +247,8 @@ def save_draft(row, section, answers, library, sent=None):
             saved = not runtime.deadline_expired(row, section, arrived)
         else:
             saved = runtime.save_draft(row, section, answers, arrived)
+            if saved:
+                saves.add(row, arrived)
         if saved:
             db.session.commit()
             arrivals.written(token, section, arrived, sent)
@@ -286,6 +289,7 @@ def save_writing(row, essays, sent=None):
         row = _active(row, "writing")
         if not arrivals.overtaken(token, "writing", sent):
             writing.apply_writing_draft(row, *essays)
+            saves.add(row, arrived)
         counts = {"task1_words": row.writing_task1_words, "task2_words": row.writing_task2_words}
         db.session.commit()
         arrivals.written(token, "writing", arrived, sent)

@@ -5,7 +5,7 @@ after the deadline could overtake answers which had arrived in time. Every reque
 something for a sitting therefore stands in line from its first moment on, before anything is
 read for it, and changes the sitting once all earlier ones are done. A page which only shows
 the sitting keeps nobody waiting. It joins the line when it has to start or collect a section,
-or to read the answers from which the student goes on.
+or to read the answers from which the student goes on. So does a teacher who makes it void.
 
 On their way here, what one browser sends can overtake each other as well. Its pages number what
 they send, and nothing older replaces what the browser sent later.
@@ -15,6 +15,7 @@ This is memory of one process. Production runs exactly one, see CLAUDE.md.
 
 import re
 import threading
+from contextlib import contextmanager
 from datetime import datetime
 from io import BytesIO
 from operator import itemgetter
@@ -22,6 +23,7 @@ from operator import itemgetter
 from flask import has_request_context, request
 
 from services import mock_exam_runtime as runtime
+from services import mock_exam_saves as saves
 
 # What may change a sitting. The web names it by token, the desktop by number.
 ADDRESS = re.compile(
@@ -42,8 +44,8 @@ _newest = {}  # (token, section): {browser: number of the latest save which is n
 
 
 class Place:
-    def __init__(self, name):
-        self.names, self.at = {name}, None
+    def __init__(self, *names):
+        self.names, self.at = set(names), None
 
     def take(self):
         with _line:
@@ -111,6 +113,21 @@ def turn(row):
         place.take()
         place.names |= {row.access_token, str(row.id)}
         return _line.wait_for(place.first, WAIT)
+
+
+@contextmanager
+def line_up(rows):
+    """For a teacher who decides about these sittings: what their students sent before that is done
+    first, and what they send from now on waits. Yields False when it takes too long.
+    """
+    place = Place(*(name for row in rows for name in (row.access_token, str(row.id))))
+    place.take()
+    try:
+        with _line:
+            first = _line.wait_for(place.first, WAIT)
+        yield first
+    finally:
+        place.leave()
 
 
 def _put(found, key, value, most):
@@ -186,6 +203,19 @@ def unsaved(row, section):
 
 
 def catch_up(row, section):
-    """Before the draft counts: is it the newest which arrived in time?"""
-    if found := _newest_in_time(row, section):
-        runtime.save_draft(row, section, *found)
+    """Before the draft counts: is it the newest which arrived in time? True when it was not."""
+    found = _newest_in_time(row, section)
+    if not found or getattr(row, f"{section}_submitted_at"):
+        return False
+    answers, at = found
+    if getattr(row, f"{section}_answers_json") == runtime.draft_payload(answers):
+        return False
+    stored = runtime.save_draft(row, section, answers, at)
+    if stored:
+        saves.add(row, at)
+    return stored
+
+
+def complete(row):
+    """Before the whole sitting becomes void: the same for each section."""
+    return any([catch_up(row, section) for section in runtime.OBJECTIVE_SECTIONS])

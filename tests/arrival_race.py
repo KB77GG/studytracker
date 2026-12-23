@@ -5,7 +5,10 @@ from unittest.mock import patch
 
 
 class Race:
-    """``gate``: (module, name) of the function with which a request asks for the writer slot."""
+    """``gate``: (module, name) of the function with which a request asks for the writer slot.
+
+    With another function the first request is held there, long before it asks for the slot.
+    """
 
     gate = None
 
@@ -15,19 +18,19 @@ class Race:
         Then both want the writer slot. ``overtaken``: it is offered to the second one first.
         """
         module, name = self.gate
-        begin_write, replies, self.done = getattr(module, name), {}, []
+        go_on, replies, self.done = getattr(module, name), {}, []
         calls = {"first": first, "second": second}
         held = {who: threading.Event() for who in calls}
         free = {who: threading.Event() for who in calls}
         if overtaken:
             free["second"].set()
 
-        def offered():
+        def offered(*args):
             who = threading.current_thread().name
             if who in held:
                 held[who].set()
                 free[who].wait(20)
-            begin_write()
+            return go_on(*args)
 
         def run(who):
             try:

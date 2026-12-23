@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+from api import desktop_exam as routes
 from models import (
     ExamIntegrityEvent,
     ExamIntegrityPolicy,
@@ -207,17 +208,37 @@ class DesktopReplacementTest(Exam):
             self.addCleanup(forget, row.id)
             return row.id
 
-    def test_a_void_duplicate_gives_way_to_the_sitting_which_was_kept(self):
-        self.start()
-        self.post("save", answers={"q11": "Monday"})
-        before, twin = self.facts(), self.twin()
+    def void(self, twin):
+        """What a teacher sends who has just read the panel, to keep the twin."""
         url = self.base() + "/duplicates"
         page = self.teacher.get(url, base_url=WEB).get_data(as_text=True)
         version = re.search(rf'name="keep" value="{twin}" data-version="(\w+)"', page)[1]
         void = [{"id": self.sid, "reason": "entered twice"}]
-        reply = self.teacher.post(
-            url, base_url=WEB, json={"keep": twin, "version": version, "void": void}
-        )
+        data = {"keep": twin, "version": version, "void": void}
+        return lambda: self.teacher.post(url, base_url=WEB, json=data)
+
+    def test_no_save_of_the_app_gets_lost_when_a_sitting_becomes_void(self):
+        """Read by the teacher or not: also one which waits for the writer slot already."""
+        self.start()
+        self.post("save", answers={"q11": "Monday"})
+        twin = self.twin()
+        void = self.void(twin)
+        for answer in ("Friday", "Monday"):
+            self.post("save", answers={"q11": answer})
+        self.assertEqual(void().json["code"], "changed")
+        for gate in (self.gate, (routes, "_resolve")):  # the latter is still at the door
+            self.gate, void = gate, self.void(twin)
+            saved, voided = self.race(lambda: self.post("save", answers={"q11": "Sunday"}), void)
+            self.assertTrue(saved["saved"])
+            self.assertEqual((voided.status_code, voided.json["code"]), (409, "changed"))
+        self.assertEqual(self.void(twin)().status_code, 200)
+        self.assertEqual(json.loads(self.facts()["listening_answers_json"]), {"q11": "Sunday"})
+
+    def test_a_void_duplicate_gives_way_to_the_sitting_which_was_kept(self):
+        self.start()
+        self.post("save", answers={"q11": "Monday"})
+        before, twin = self.facts(), self.twin()
+        reply = self.void(twin)()
         self.assertEqual(reply.status_code, 200, reply.data)
         self.assertEqual(self.facts(), before | {"status": "replaced"})
         for action, body in (

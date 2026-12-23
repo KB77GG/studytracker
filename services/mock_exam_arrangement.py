@@ -89,6 +89,8 @@ def in_force(row):
     More than one means that a new name once opened a second sitting. Which of them the student
     really sat is for a person to decide, and so is a sitting without a profile under this name.
     """
+    if row.student_profile is None:  # taken away meanwhile: whose others are is unknown
+        return [row]
     exams, first = {row.exam_id}, row
     while first is not None and (link := before(first)):
         first = db.session.get(MockExamSession, link.old_session_id)

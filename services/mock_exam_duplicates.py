@@ -7,7 +7,6 @@ A void sitting keeps its answers and its proctoring record, see ``MockExamDuplic
 
 import hashlib
 import json
-import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -19,9 +18,11 @@ from models import MockExamDuplicate, MockExamReview, MockExamSession, User, db
 from services import desktop_exam_guard as desktop_guard
 from services import exam_integrity as integrity
 from services import mock_exam_arrangement as arrangement
+from services import mock_exam_arrivals as arrivals
 from services import mock_exam_paper_copy as papers
 from services import mock_exam_replacement as replacement
 from services import mock_exam_runtime as runtime
+from services import mock_exam_saves as saves
 from services import mock_exam_sitting as sitting
 from services.mock_exam_review import local_time_text
 
@@ -35,8 +36,7 @@ WHY_NOT = {
     "already_replaced": "已经换过卷",
     "void": "已经作废",
     "unbound": "没有绑定学生档案，不能确认是谁的考试",
-    "time_up": "最后一科的时间已到，按已保存的答案收卷，等同交卷",
-    "collecting": "写作时间刚到，学生端正在交卷，请过两分钟再看",
+    "time_up": "最后一科的时间已到，按考完处理",
     "locked": "考试已锁定，要先在监考页处理",
     "device": "有未处理的设备冲突，要先在监考页处理",
     "gap": "有待核实的中断记录，要先在监考页核实",
@@ -48,10 +48,7 @@ WRITTEN = (
     "writing_essay_task2",
 )
 RECENT = timedelta(minutes=5)
-MOST = 1000
-
-_lock = threading.Lock()
-_answered = {}  # {id of a sitting: when answers last arrived}, since this process started
+NEWS = "这名学生的场次刚刚有变化，请看过最新情况后再决定。"
 
 
 @dataclass(frozen=True)
@@ -64,30 +61,33 @@ class Order:
     actor: int
 
 
-def note(session_id, at):
-    """Answers arrived for this sitting. The exam tables only tell when a section began or ended."""
-    with _lock:
-        _answered.pop(session_id, None)
-        _answered[session_id] = at
-        while len(_answered) > MOST:
-            del _answered[next(iter(_answered))]
-
-
 def obstacle(row, now):
-    """Why this sitting cannot be declared void here, or None."""
-    return replacement.settled(row, now) or integrity.unresolved(db.session, row.exam_id, row.id)
+    """Why this sitting cannot be declared void here, or None.
+
+    With the time of the last section it is over, whether or not the essays were handed in. That
+    is stricter than for a new paper, see ``replacement.over``: this sitting may be the one which
+    the student really sat.
+    """
+    deadline = replacement.last_deadline(row)
+    return (
+        replacement.closed(row)
+        or ("time_up" if deadline and now >= deadline else None)
+        or integrity.unresolved(db.session, row.exam_id, row.id)
+    )
 
 
 def version(found, keep):
     """Changes with everything the teacher compared.
 
-    The student may go on writing in the sitting to keep. An answer in any other one is news.
+    The student may go on writing in the sitting to keep: a page which saves every few seconds
+    would let no teacher finish, and nothing is lost there. In any other one each save is news,
+    even if the answers read the same again in the end.
     """
     facts = [keep]
     for row in found:
         facts += [replacement.version(row), row.student_profile_id, row.student_name]
         if row.id != keep:
-            facts += [getattr(row, name) for name in WRITTEN]
+            facts += [saves.of(row)[0], *(getattr(row, name) for name in WRITTEN)]
     return hashlib.sha256(json.dumps(facts).encode()).hexdigest()[:24]
 
 
@@ -147,7 +147,7 @@ def _amount(row, section):
 
 def _did(row):
     """The last thing on record which the student did in this sitting: (when, what), or None."""
-    found = [(_answered.get(row.id), "保存答案")]
+    found = [(saves.of(row)[1], "保存答案")]
     for section, name in NAMES.items():
         later = "，之后保存过答案，时间没有记录" if any(_amount(row, section)) else ""
         found.append((getattr(row, f"{section}_started_at"), f"开始{name}{later}"))
@@ -214,20 +214,14 @@ def void(row, order):
     """Declare these sittings of one student void, all of them or none."""
     if not arrangement.enabled():
         raise _refused("disabled", "换卷功能没有开启，不能作废场次。")
-    if not arrangement.installed(MockExamDuplicate):
+    if not (arrangement.installed(MockExamDuplicate) and saves.installed()):
         raise _refused("not_installed", "作废场次所需的数据表还没有建立，请联系技术人员。")
     try:
-        row = sitting.locked(row)
-        now = datetime.utcnow()
-        found = {one.id: one for one in arrangement.in_force(row)}
-        _check(found, order, now)
-        for number in order.reasons:
-            if code := desktop_guard.settle(found[number], now):
-                db.session.commit()  # the sitting goes on, and the proctor finds this on record
-                raise _not_void(number, code)
-        for number, reason in order.reasons.items():
-            _retire(found[number], order, reason, now)
-        db.session.commit()
+        with arrivals.line_up(arrangement.in_force(row)) as first:
+            if not first:
+                raise _refused("not_saved", "学生刚发来的答案还没有保存完，请过几秒再试。")
+            _carry_out(sitting.locked(row), order)
+            db.session.commit()
     except replacement.Refused:
         db.session.rollback()
         raise
@@ -237,13 +231,28 @@ def void(row, order):
         raise _refused("not_saved", "没有保存成功，可以再试一次。") from error
 
 
+def _carry_out(row, order):
+    now = datetime.utcnow()
+    found = {one.id: one for one in arrangement.in_force(row)}
+    if any([arrivals.complete(found[number]) for number in order.reasons if number in found]):
+        db.session.commit()  # they belong to the record, and the teacher has not seen them yet
+        raise _refused("changed", NEWS)
+    _check(found, order, now)
+    for number in order.reasons:
+        if code := desktop_guard.settle(found[number], now):
+            db.session.commit()  # the sitting goes on, and the proctor finds this on record
+            raise _not_void(number, code)
+    for number, reason in order.reasons.items():
+        _retire(found[number], order, reason, now)
+
+
 def _not_void(number, code):
     return _refused(code, f"场次 {number} 不能作废：{WHY_NOT[code]}。")
 
 
 def _check(found, order, now):
     if version(found.values(), order.keep) != order.version:
-        raise _refused("changed", "这名学生的场次刚刚有变化，请看过最新情况后再决定。")
+        raise _refused("changed", NEWS)
     kept = found.get(order.keep)
     if kept is None or order.keep in order.reasons or not order.reasons.keys() <= found.keys():
         raise _refused("changed", "要保留或作废的场次对不上，请重新核对。")
