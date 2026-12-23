@@ -30,7 +30,8 @@ DIRS = frozenset(
         "writing_tests",
     )
 )
-MEDIA = (".mp3", ".m4a", ".wav", ".ogg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")
+MEDIA = (".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac")
+MEDIA += (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")
 PAGES = {
     "listening_index",
     "reading_test_index",
@@ -207,19 +208,22 @@ def _native_playback():
     )
 
 
+def _library(name):
+    """A file name below static/ as the library sees it. None for a file which is not in it."""
+    path = posixpath.normpath("/" + name.replace("\\", "/")).lower().lstrip("/")
+    return path if path.split("/")[0] in DIRS else None
+
+
+def raw(name):
+    """Whether nobody ever gets this file below static/, such as papers with their answers."""
+    path = _library(name)
+    return bool(path) and not path.endswith(MEDIA)
+
+
 def _asset():
     if request.endpoint == "exam_sprint.asset":
         return request.path
-    if request.endpoint != "static":
-        return None
-    path = (
-        posixpath.normpath("/" + request.view_args["filename"].replace("\\", "/"))
-        .lower()
-        .lstrip("/")
-    )
-    if path.split("/")[0] in DIRS:
-        return path
-    return None
+    return _library(request.view_args["filename"]) if request.endpoint == "static" else None
 
 
 def _link_token(task, fields):
@@ -365,45 +369,16 @@ def private(response):
     return response
 
 
-def mock_assets(payload, exam_session):
-    """A valid exam session gets only media explicitly present on its open paper."""
-    paths = set()
+def mock_assets(section, paper, exam_session):
+    """A valid exam session gets only the media for which the pages of its open paper ask."""
+    from services import mock_exam_media as media
+    from services import mock_exam_sources as sources
 
-    def collect(node):
-        if isinstance(node, dict):
-            for key, value in node.items():
-                if (
-                    key
-                    in {
-                        "audio",
-                        "img_url",
-                        "img_local",
-                        "local_path",
-                        "image",
-                        "image_src",
-                        "url",
-                        "group_image_src",
-                    }
-                    and isinstance(value, str)
-                    and value
-                ):
-                    path = urlsplit(value).path
-                    if not path.startswith("/"):
-                        if key == "audio":
-                            path = "/static/listening/" + path
-                        elif key == "image" and path.startswith("images/"):
-                            path = "/static/writing_tests/" + path
-                        else:
-                            path = "/static/" + path
-                    if path.lower().endswith(MEDIA):
-                        paths.add(_digest(path)[:32])
-                else:
-                    collect(value)
-        elif isinstance(node, list):
-            for child in node:
-                collect(child)
-
-    collect(payload)
+    try:
+        addresses = [address for _what, address in sources.files(section, paper)]
+    except (AttributeError, LookupError, TypeError):  # an old paper, no longer whole
+        addresses = []
+    paths = {_digest(path)[:32] for path in map(media.asked, addresses) if path}
     previous = session.get("paper_media")
     if (
         previous
@@ -417,7 +392,6 @@ def mock_assets(payload, exam_session):
         int(time.time()) + MEDIA_LIFETIME,
         sorted(paths),
     ]
-    return payload
 
 
 def _mock_asset():

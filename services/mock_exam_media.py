@@ -8,106 +8,110 @@ import json
 import posixpath
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from flask import current_app
 
 from services import mock_exam_paper_check as check
+from services import mock_exam_sources as sources
+from services import practice_materials as materials
 from services.exam_sprint import _asset_digest, state_directory
 
-KEYS = {"audio", "img_url", "img_local", "local_path", "image", "image_src", "url"}
-SOUND = (".mp3", ".wav", ".m4a", ".ogg")
-TYPES = (*SOUND, ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
 ASSETS = "/practice/sprint/assets/"
 ASSET = re.compile(r"[a-f0-9]{64}\.(mp3|png|jpg|jpeg|webp|gif)")  # like its route
 
 
-def address(key, value):
-    """The path on this site which a paper means by this value. None for everything else."""
-    parts = urlsplit(value)
-    path = parts.path
-    if parts.scheme or parts.netloc or not path.lower().endswith(TYPES):
+def asked(address):
+    """The path for which a browser asks this site. None when it asks another one."""
+    try:
+        parts = urlsplit(address)
+    except ValueError:
+        return ""
+    if parts.scheme or address.startswith("//"):
         return None
-    if key == "audio":
-        base = "/static/listening/"
-    elif key == "image" and path.startswith("images/"):
-        base = "/static/writing_tests/"
-    else:
-        base = "/static/"
-    return posixpath.normpath(posixpath.join(base, path))
+    return posixpath.normpath(unquote(parts.path))
 
 
-def _collect(node, found):
-    if isinstance(node, list):
-        for item in node:
-            _collect(item, found)
-    elif isinstance(node, dict):
-        for key, value in node.items():
-            if key in KEYS and isinstance(value, str):
-                found.add(address(key, value))
-            else:
-                _collect(value, found)
+def local(address):
+    """The file which a page gets from this address, whether it exists or not.
 
-
-def local(url):
-    """The file which the site serves here, whether it exists or not. None for other addresses."""
-    if url.startswith("/static/"):
-        return Path(current_app.static_folder) / url[len("/static/") :]
-    if url.startswith(ASSETS):
-        return state_directory(current_app.root_path) / "assets" / url[len(ASSETS) :]
+    None when only a browser can tell, because another site or another program serves it. An
+    empty path, which is no file, for an address at which this site never serves one.
+    """
+    path = asked(address)
+    if not path:
+        return None if path is None else Path()
+    if path.startswith("/static/"):
+        name = path[len("/static/") :]
+        return Path() if materials.raw(name) else Path(current_app.static_folder) / name
+    if path.startswith(ASSETS):
+        name = path[len(ASSETS) :]
+        found = state_directory(current_app.root_path) / "assets" / name
+        return found if ASSET.fullmatch(name) else Path()
     return None
 
 
-def _digest(url):
-    path = local(url)
+def _file(address):
+    """(whether it would be here, the file when it is there and not empty)."""
+    path = local(address)
     if path is None:
-        return None
-    if not path.is_file() or (url.startswith(ASSETS) and not ASSET.fullmatch(path.name)):
-        return ""
+        return False, None
+    try:
+        return True, path if path.is_file() and path.stat().st_size else None
+    except OSError:  # a name which no file can have
+        return True, None
+
+
+def _digest(address):
+    """None for a file which is not from here, empty for a missing or empty one."""
+    here, path = _file(address)
+    if not path:
+        return "" if here else None
     stat = path.stat()
-    if not stat.st_size:
-        return ""
     return _asset_digest(str(path), stat.st_size, stat.st_mtime_ns, stat.st_ino)
 
 
 def fingerprint(papers):
-    """{url: sha256} for every local file these papers name; empty for a missing or empty file."""
-    urls = set()
-    _collect(list(papers), urls)
+    """{address: sha256} for every file from here in ``papers``, {section: paper}."""
     found = {}
-    for url in sorted(filter(None, urls)):
-        try:
-            digest = _digest(url)
-        except OSError:
-            digest = ""
-        if digest is not None:
-            found[url] = digest
+    for section, paper in papers.items():
+        for _what, address in sources.files(section, paper):
+            try:
+                digest = _digest(address)
+            except OSError:
+                digest = ""
+            if digest is not None:
+                found[address] = digest
     return found
+
+
+def _first(section, places):
+    lost = (what for what, address in places if (found := _file(address))[0] and not found[1])
+    return next((f"{check.NAMES[section]}{what}缺失" for what in lost), None)
 
 
 def lost_image(section, paper):
     """What a teacher reads when an image of this paper is gone. Recordings are checked apart."""
-    gone = [url for url, digest in fingerprint([paper]).items() if not digest]
-    if any(not url.lower().endswith(SOUND) for url in gone):
-        return check.NAMES[section] + "有题图缺失"
-    return None
+    return _first(section, sources.images(section, paper))
+
+
+def lost_sound(paper):
+    """The same for the recordings of a listening paper."""
+    return _first("listening", sources.recordings(paper))
+
+
+def unknown(section, paper):
+    """What nobody can look up here. Somebody has to open it in a browser before the exam."""
+    return [
+        f"{check.NAMES[section]}{what}（{address}）"
+        for what, address in sources.files(section, paper)
+        if local(address) is None
+    ]
 
 
 def sound(part):
     """(whether its address is one of this site, the file when it is there and not empty)."""
-    value = part.get("audio")
-    url = address("audio", value) if isinstance(value, str) else None
-    path = url and local(url)
-    return bool(path), path if path and path.is_file() and path.stat().st_size else None
-
-
-def lost_sound(paper):
-    """The number of the first part whose recording is gone from here, or None."""
-    for number, part in enumerate(paper.get("sections") or [], 1):
-        here, path = sound(part)
-        if here and not path:
-            return number
-    return None
+    return _file(sources.recording(part))
 
 
 def differences(recorded):

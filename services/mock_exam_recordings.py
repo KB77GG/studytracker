@@ -100,7 +100,7 @@ def flaw(found):
         except (EOFError, OSError, ValueError, wave.Error):
             reason = "不能播放"
         return f"听力第 {number} 部分的录音{reason}"
-    return None if all(media.fingerprint(found.values()).values()) else "有文件缺失"
+    return None if all(media.fingerprint(found).values()) else "有文件缺失"
 
 
 def obstacle(exam, library):

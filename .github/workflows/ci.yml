@@ -283,6 +283,7 @@ jobs:
           python -m unittest \
             tests.test_mock_exam_paper_copy \
             tests.test_mock_exam_paper_check \
+            tests.test_mock_exam_media \
             tests.test_check_listening_recordings \
             tests.test_mock_exam_arrivals \
             tests.test_mock_exam_last_seconds -v

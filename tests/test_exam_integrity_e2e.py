@@ -157,8 +157,13 @@ D1_12_PAPER_RECORD = {
 # Tags which leave no trace in the page of an ordinary paper. Both render the same bytes there.
 D1_12_TAGS = {
     "exam/writing.html": [
-        ("{% for task in test.tasks|sort(attribute='task') %}", "{% for task in test.tasks %}"),
-        ("{% if task.image and task.image is string %}", "{% if task.image %}"),
+        ("{% for task in tasks %}", "{% for task in test.tasks %}"),
+        ("{% if task.image_src %}", "{% if task.image %}"),
+        # One address for the exam, the review and the check, see services/mock_exam_sources.py.
+        (
+            "{{ task.image_src }}",
+            "{{ url_for('static', filename='writing_tests/' + task.image) }}",
+        ),
     ],
 }
 

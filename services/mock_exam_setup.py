@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from models import MockExam, db
 from services import exam_sprint_papers as sprint
+from services import mock_exam_media as media
 from services import mock_exam_paper_copy as papers
 from services.exam_sprint_papers import SprintPaperError
 from services.mock_exam_paper_copy import SECTIONS
@@ -15,11 +16,15 @@ DEFAULT_MINUTES = {"listening": 32, "reading": 60, "writing": 60}
 
 @dataclass
 class Setup:
-    """``composed`` papers exist in memory only until ``store``."""
+    """``composed`` papers exist in memory only until ``store``.
+
+    ``unknown`` names recordings and images which somebody has to try in a browser.
+    """
 
     ids: dict
     minutes: dict
     composed: dict = field(default_factory=dict)
+    unknown: list = field(default_factory=list)
 
     def sections(self):
         return [k for k in SECTIONS if self.ids.get(k) or k in self.composed]
@@ -72,12 +77,9 @@ def _minutes(value, default):
 
 def _whole(section, paper, test_id):
     """Tell the teacher now what would stop the students at the start of the exam."""
-    try:
-        papers.inspect_paper(section, papers.freeze(section, paper), test_id)
-    except papers.Unavailable as error:
-        raise SprintPaperError(
-            f"所选试卷不能使用：{error.reason}。请换一套，或先改正题库。"
-        ) from error
+    if reason := papers.obstacle(section, papers.freeze(section, paper), test_id):
+        raise SprintPaperError(f"所选试卷不能使用：{reason}。请换一套，或先改正题库。")
+    return media.unknown(section, paper)
 
 
 def from_form(form, root, catalogs, library, kept=None):
@@ -93,13 +95,13 @@ def from_form(form, root, catalogs, library, kept=None):
             setup.composed[section] = sprint.compose_sprint_paper(
                 root, section, form.getlist(f"{section}_sprint_part"), catalog=catalogs[section]
             )
-            _whole(section, setup.composed[section], f"sprint_{section}")
+            setup.unknown += _whole(section, setup.composed[section], f"sprint_{section}")
         elif source == "existing" or (source == "keep" and kept.ids.get(section)):
             chosen = kept.ids[section] if source == "keep" else form.get(f"{section}_test_id", "")
             chosen = chosen.strip()
             if not chosen or not (paper := library(section, chosen)):
                 raise SprintPaperError("请选择有效的听力和阅读题目。")
-            _whole(section, paper, chosen)
+            setup.unknown += _whole(section, paper, chosen)
             setup.ids[section] = chosen
         else:
             raise SprintPaperError("请选择有效的题库来源。")
@@ -107,7 +109,7 @@ def from_form(form, root, catalogs, library, kept=None):
     if writing:
         if not (paper := library("writing", writing)):
             raise SprintPaperError("所选写作题目不存在。")
-        _whole("writing", paper, writing)
+        setup.unknown += _whole("writing", paper, writing)
         setup.ids["writing"] = writing
     return setup
 

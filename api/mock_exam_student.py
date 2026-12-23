@@ -205,7 +205,9 @@ def student_review_context(exam: MockExam, mock_session: MockExamSession) -> dic
     objective = review_papers.objective(mock_session, _load_payload)
     prompts = review_papers.load(mock_session, "writing", _load_payload)
     writing_tasks = review.build_writing_review_tasks(prompts.content)
-    mock_assets([writing_tasks, *(paper.content for paper, _ in objective.values())], mock_session)
+    shown = {section: paper for section, (paper, _) in objective.items()} | {"writing": prompts}
+    for section, paper in shown.items():
+        mock_assets(section, paper.content, mock_session)
     teacher_review = (
         review_workflow.review_payload(review_row, writing_tasks=writing_tasks)
         if review_row and review_row.status == MockExamReview.STATUS_PUBLISHED
@@ -327,8 +329,10 @@ def session_review_paper(exam_id: int, token: str, section: str):
     if not payload:
         abort(404)
     from services.practice_materials import mock_assets
+
+    mock_assets(section, payload, mock_session)
     return render_template(
         f"{section}/test_practice.html",
-        test=mock_assets(build_review_payload(payload, section), mock_session),
+        test=build_review_payload(payload, section),
         practice_context=_review_paper_context(exam, mock_session, section),
     )

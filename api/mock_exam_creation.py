@@ -4,6 +4,8 @@ from flask import current_app, flash, redirect, render_template, request, url_fo
 from flask_login import current_user
 
 from models import MockExam, db
+from services import mock_exam_library as library
+from services import mock_exam_paper_copy as copies
 from services import mock_exam_setup as setups
 from services.exam_sprint_catalog import load_sprint_catalog
 from services.exam_sprint_papers import SprintPaperError
@@ -27,6 +29,15 @@ def _create(setup, name, pincode):
     db.session.add(exam)
     db.session.commit()
     return exam
+
+
+def back_in_use(exam):
+    """What to tell the teacher who has switched this exam on or off.
+
+    It is on in any case: students who sit it already may have to get back in.
+    """
+    found = copies.obstacles(exam, library.load) if exam.is_active else []
+    return {"notice": f"已启用，但现在还不能开考：{'；'.join(found)}。"} if found else {}
 
 
 def create_mock_exam():
@@ -58,6 +69,8 @@ def create_mock_exam():
                 lambda section, test_id: loaders[section](test_id)[0],
             )
             exam = _create(setup, name, _pincode(request.form, _generate_mock_exam_pincode))
+            for what in setup.unknown:
+                flash(f"{what}无法由系统核对。开考前请在浏览器里打开，确认能播放或显示。")
             flash(f"模考「{exam.name}」已创建，pincode：{exam.pincode}")
             return redirect(url_for("admin_mock_exams_index"))
         except SprintPaperError as exc:

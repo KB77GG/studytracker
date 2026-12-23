@@ -8575,7 +8575,10 @@ def admin_mock_exams_toggle_active(exam_id):
     exam = MockExam.query.get_or_404(exam_id)
     exam.is_active = not exam.is_active
     db.session.commit()
-    return jsonify({"ok": True, "is_active": bool(exam.is_active)})
+
+    from api.mock_exam_creation import back_in_use
+
+    return jsonify({"ok": True, "is_active": bool(exam.is_active), **back_in_use(exam)})
 
 
 # ---- Student: 模考流程 ----
@@ -8776,6 +8779,7 @@ def _mock_exam_section_page(exam_id, token, section, render):
         return page, refusal.status
     if not paper:
         return redirect(process)
+    practice_materials.mock_assets(section, paper, sess)
     return render(exam, sess, paper, _exam_section_context(exam, sess, section, version))
 
 
@@ -8800,9 +8804,7 @@ def mock_exam_listening(exam_id, token):
         MockExamSession.SECTION_LISTENING,
         lambda _exam, sess, paper, context: render_template(
             "listening/test_practice.html",
-            test=practice_materials.mock_assets(
-                _build_simulation_payload(paper, "listening"), sess
-            ),
+            test=_build_simulation_payload(paper, "listening"),
             exam_context=context,
         ),
     )
@@ -8816,7 +8818,7 @@ def mock_exam_reading(exam_id, token):
         MockExamSession.SECTION_READING,
         lambda _exam, sess, paper, context: render_template(
             "reading/test_practice.html",
-            test=practice_materials.mock_assets(_build_simulation_payload(paper, "reading"), sess),
+            test=_build_simulation_payload(paper, "reading"),
             exam_context=context,
         ),
     )
@@ -8830,7 +8832,8 @@ def mock_exam_writing(exam_id, token):
         MockExamSession.SECTION_WRITING,
         lambda exam, sess, paper, context: render_template(
             "exam/writing.html",
-            test=practice_materials.mock_assets(paper, sess),
+            test=paper,
+            tasks=_mock_review.build_writing_review_tasks(paper),
             exam=exam,
             session=sess,
             exam_context=context,
@@ -8938,6 +8941,7 @@ def mock_exam_result(exam_id, token):
             return []
 
     writing = _mock_review_papers.load(sess, "writing", _mock_exam_library.load)
+    practice_materials.mock_assets("writing", writing.content, sess)
     return render_template(
         "exam/result.html",
         exam=exam,
@@ -8946,9 +8950,7 @@ def mock_exam_result(exam_id, token):
         reading_wrong=_wrong(sess.reading_wrong_numbers_json),
         overall_band=overall_band,
         has_writing=bool(exam.writing_test_id),
-        writing_tasks=practice_materials.mock_assets(
-            _mock_review.build_writing_review_tasks(writing.content), sess
-        ),
+        writing_tasks=_mock_review.build_writing_review_tasks(writing.content),
         writing_note=writing.note,
     )
 
