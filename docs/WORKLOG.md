@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-23 — 网页模考修复的上线分支（Claude）
+
+从 main `675e9426` 建 `claude/web-mock-exam-release` 并推送，内容是网页补丁、上线前的只读检查脚本和上线步骤，说明在那条分支的 `docs/reviews/web-mock-exam-release-20261223/README.md`。没有合并、部署或动生产库。
+
 ## 2026-12-23 — 网页补丁的旧浏览器问题（Claude）
 
 核对第一批上线影响时，用真实 Chromium 84 对照 main，发现网页补丁的两处写法会让旧浏览器的学生打不开阅读卷或存不上答案。已改两行、补测试、重新生成补丁，推送到 `claude/laughing-pasteur-il1c9z`，见[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md#旧浏览器)。旧补丁不要上线。没有合并、部署或动生产库。
