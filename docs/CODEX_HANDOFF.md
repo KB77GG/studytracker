@@ -1,5 +1,11 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-23 — Sage Path 第五轮审阅交付
+
+- 独立材料分支 [codex/sage-path-review-5-20261223](reviews/sage-path-review-5-20261223/README.md)，从 main@675e9426 干净检出。这里保留网页 c03a0c42 和开发 5b7820ec 的[分级结论](reviews/sage-path-review-5-20261223/REVIEW.md)、[复跑命令](reviews/sage-path-review-5-20261223/RUN.md)、原始脚本和脱敏合成观测。按入口同时取得两个候选的提交历史。
+- 25 个原件与原始目录逐字节一致。17 个脚本通过语法检查。以 A 指向本次交付目录，P 指向项目解释器，执行 `P="$P" bash "$A/checks/run.sh"` 16 项通过，`P="$P" sh "$A/dupproof/run.sh"` 3 项复现，`bash "$A/devproof/run.sh" "$PWD" "$P" 5b7820ec` 4 项按预期失败。均使用临时库和合成数据。
+- 先在独立网页分支修 W1、W2 并核对 W3、W4。开发分支分别修 DEV-1 到 DEV-3。全屏红钮、服务器自组卷和真实设备等尚待验证。仅交付审阅材料和交接文档，未合并、部署、连接生产、启用正式功能或发布小程序。
+
 ## 2026-12-15 16:51 — 第四次复审，旧版复习入口与继续复习断言
 
 - 实施树 `/Users/zhouxin/Desktop/studytracker/.tmp/vocabulary-no-zh-input-20261215`，`codex/vocabulary-no-zh-input-20261215` 以 `ee9786080abf1a532ecce43136b7bfe09c1a9c62` 为基线。原仅两份本地交接未暂存，无未跟踪，保留原内容。代码 `654c80fdefe9394b7550cb12f17024d7ed6375ff` 在 `api/vocab_review.py` 将 GET /due 接到与 /today 相同的版本兼容逻辑，在 `tests/test_vocabulary_autonomous_review.py` 扩展已有跨设备测试。另提交本节及日志、[复核说明和五轮累计差异](reviews/vocabulary-no-zh-input-20261215/README.md)、[微信一行断言](reviews/vocabulary-no-zh-input-20261215/wechat-due.patch)。只授权推送原审查分支。

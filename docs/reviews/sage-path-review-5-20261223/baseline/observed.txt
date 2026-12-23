@@ -1,0 +1,22 @@
+Chromium 149.0.7827.55
+WRITE {"method":"PUT","remaining":7.414,"status":200,"answers":{"1":"FALSE"}}
+STATE {"countdown":"00:07","label":"Saved","visible":true,"first":"FALSE","second":"","remaining_ms":7405}
+STATE {"countdown":"00:04","label":"Saved","visible":true,"first":"TRUE","second":"le","remaining_ms":4667}
+STATE {"countdown":"00:02","label":"Saved","visible":true,"first":"TRUE","second":"learning","remaining_ms":2835}
+STATE {"countdown":"00:01","label":"Saved","visible":true,"first":"TRUE","second":"learning matte","remaining_ms":1005}
+STATE {"countdown":"00:00","label":"Saved","visible":true,"first":"TRUE","second":"learning matters","remaining_ms":396}
+WRITE {"method":"PUT","remaining":-0.058,"status":409,"answers":{"1":"TRUE","2":"learning matters"}}
+WRITE {"method":"POST","remaining":-0.065,"status":200,"answers":{"1":"TRUE","2":"learning matters"}}
+RESULT {"score":[0,2],"answers":{"1":"FALSE"},"submitted":true,"auto":true}
+PRIVATE_CONFIG_OK: temporary SQLite, no .env/app.db, network calls=0
+Chromium 149.0.7827.55
+WRITE {"method":"PUT","remaining":7.425,"status":200,"answers":{"1":"FALSE"}}
+STATE {"countdown":"00:07","label":"Saved","visible":true,"first":"FALSE","second":"","remaining_ms":7407}
+STATE {"countdown":"00:04","label":"Saved","visible":true,"first":"TRUE","second":"le","remaining_ms":4772}
+STATE {"countdown":"00:03","label":"Saved","visible":true,"first":"TRUE","second":"learning","remaining_ms":3478}
+STATE {"countdown":"00:02","label":"Saved","visible":true,"first":"TRUE","second":"learning matte","remaining_ms":2186}
+STATE {"countdown":"00:01","label":"Saved","visible":true,"first":"TRUE","second":"learning matters","remaining_ms":1754}
+WRITE {"method":"PUT","remaining":1.302,"status":200,"answers":{"1":"TRUE","2":"learning matters"}}
+WRITE {"method":"POST","remaining":-0.054,"status":200,"answers":{"1":"TRUE","2":"learning matters"}}
+RESULT {"score":[2,2],"answers":{"1":"TRUE","2":"learning matters"},"submitted":true,"auto":true}
+PRIVATE_CONFIG_OK: temporary SQLite, no .env/app.db, network calls=0

@@ -1,0 +1,30 @@
+import json,sys,base64
+from datetime import datetime
+from tests.test_mock_exam_paper_copy import WebPaperTest
+
+def reply(**data):
+    print('BRIDGE '+json.dumps(data,ensure_ascii=True),flush=True)
+class Bridge(WebPaperTest):
+    def test_chromium(self):
+        path=self.s.paper('reading')
+        data=json.loads(path.read_text())
+        data['passages'][0]['groups'].append({
+            'group_id':'g2','type':3,'desc':'Write two words.',
+            'questions':[{'id':'2','number':2,'title':'This means ______.','answer':'learning matters'}]
+        })
+        path.write_text(json.dumps(data))
+        self.begin('reading')
+        self.s.expire('reading',8)
+        deadline=self.clock('reading')[1]
+        reply(path=self.s.process_url+'/reading')
+        for line in sys.stdin:
+            r=json.loads(line)
+            if r.get('stop'): break
+            if r.get('result'):
+                with self.s.app.app_context():
+                    row=self.row()
+                    reply(score=[row.reading_correct,row.reading_total],answers=json.loads(row.reading_answers_json or '{}'),submitted=bool(row.reading_submitted_at),auto=row.reading_auto_submitted)
+                continue
+            when=(deadline-datetime.utcnow()).total_seconds()
+            resp=self.s.client.open(r['url'],method=r['method'],data=r.get('body'),content_type=r.get('type'))
+            reply(body=base64.b64encode(resp.get_data()).decode(),status=resp.status_code,type=resp.content_type,remaining=round(when,3),location=resp.headers.get('Location'))
