@@ -282,7 +282,8 @@ class ReleaseCheckTest(WebPaperTest):
     def test_the_release_steps_take_along_what_it_needs(self):
         """It runs before the new code is there: from a folder with the files named in the steps."""
         self.hours_ago(3)
-        named = re.search(r"git archive FETCH_HEAD (.+?) \|", STEPS.read_text(encoding="utf-8"))
+        steps = STEPS.read_text(encoding="utf-8")
+        named = re.search(r'git archive "\$RELEASE" (.+?) \|', steps)
         taken = self.s.root / "taken"
         for name in named[1].split():
             target = taken / name
