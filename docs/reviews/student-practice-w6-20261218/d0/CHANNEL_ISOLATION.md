@@ -104,7 +104,7 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 | 手机 `scan` / `confirm` | 按该码的渠道核对名单。桌面码：不在桌面名单返回 `desktop_not_enabled`，该码仍可由正确的学生使用；暂停返回 `desktop_paused` 并作废该码。网页码的规则和响应不变 |
 | 轮询 `status` | 只读。桌面暂停或版本过低时返回对应原因，页面随即转到入口说明 |
 | 完成 `consume` | 除 W4 已有条件外要求渠道一致，否则返回 409 `channel_mismatch`，既不登录也不作废。完成前再次核对名单、账号、档案和微信绑定。固定回到 `/practice/desktop/`，忽略外部 `next` |
-| 小程序 `tasks/today` 的 `practice_qr_login` | 这名学生在**任一**开放渠道可以完成扫码。桌面暂停或关闭桌面扫码时，只有桌面资格的学生为 `false`。`api/miniprogram.py` 未改，已发布的旧版小程序不读这个字段 |
+| 小程序 `tasks/today` 的 `practice_qr_login` | 这名学生在**任一**开放渠道可以完成扫码。桌面暂停或关闭桌面扫码时，只有桌面资格的学生为 `false`。扫码没有改动 `api/miniprogram.py`，已发布的旧版小程序不读这个字段 |
 
 - 暂停使所有未完成的桌面扫码请求失效，恢复后不会复活，须重新建码。暂停期间入口不提供扫码。
 - 专属主机上缺少桌面标记的扫码请求一律 409 `channel_mismatch`。客户端白名单只放行 `create`、`status`、`consume`、`browser/cancel` 四个地址。
@@ -130,7 +130,7 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 | 只在桌面名单 | 普通网页（**没有** W5 学习桌，也没有安装入口） | 学习桌 | 不可用 |
 | 两个名单都在 | W5 学习桌 | 学习桌（不出现安装入口） | 可用 |
 
-两个渠道是同一个账号：数据和 `owner_key` 相同；同一天在多个设备上作答，按学生计算次数（`tests/test_practice_cross_device_rounds_app.py` 已覆盖）。
+两个渠道是同一个账号：数据和 `owner_key` 相同；同一天在多个设备上作答，按学生计算次数（`tests/test_practice_cross_device_rounds_app.py` 用两台电脑的网页核对，`tests/test_practice_cross_channel_app.py` 用网页、小程序和桌面端各自的真实请求核对）。
 
 ## 9. 配置键（默认全部关闭；本轮只在测试中使用）
 
