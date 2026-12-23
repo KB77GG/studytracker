@@ -54,6 +54,13 @@
       page.start();
       return true;
     }
+    // Finished on another device meanwhile. Nothing can be written any more, the result can be read.
+    if (error.code === 'task_completed_read_only' && !page.lastFailed?.readOnly) {
+      page.storage.remove('pending');
+      page.view.toast('这份作业已在其他设备完成，这里显示它的结果。');
+      page.start();
+      return true;
+    }
     if (!Object.hasOwn(notices, error.code)) return false;
     page.storage.remove('pending');
     page.storage.remove('feedback');

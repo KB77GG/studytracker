@@ -125,6 +125,22 @@ function listening(app, mode = 'audio_to_en', url) {
   return audio;
 }
 
+test('an assignment finished on another device opens with its result', async () => {
+  const done = () => Object.assign(new Error(),{status:403,code:'task_completed_read_only',data:{}});
+  const result = {stage:'result',settlement:{accuracy:50}};
+  for (const kind of ['answers','familiarity','settle']) {
+    const {app,calls,replies} = page();
+    app.model.state = 'question';
+    app.storage.put('feedback',{});
+    replies.push(done(),result);
+    await app.request(kind,{attempt_id:'here'});
+    for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls,[[kind,undefined],['state',true]]);
+    assert.deepEqual([app.model.state,app.model.data.settlement.accuracy],['result',50]);
+    assert.deepEqual([app.storage.get('pending'),app.storage.get('feedback')],[null,null]);
+  }
+});
+
 test('listening requires completed playback for answer and forgot, stale events never unlock', async () => {
   for (const mode of ['audio_to_zh','audio_to_en']) {
     const {app,calls} = page();

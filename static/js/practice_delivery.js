@@ -36,7 +36,7 @@
       return {ok:response.ok, status:response.status, json:async () => data, data};
     } finally { clearTimeout(cancel); }
   }
-  function create({key, kind, material, scope, version, task, owner, round, current, persist, writable, mismatch, inaccessible}) {
+  function create({key, kind, material, scope, version, task, owner, round, current, persist, writable, mismatch, inaccessible, superseded}) {
     const pendingKey = key + ':pending';
     const path = desktop ? location.pathname : '/api/' + kind + '/test/' + encodeURIComponent(material);
     const unit = kind === 'reading' ? 'passage' : 'section';
@@ -84,6 +84,19 @@
     function denied() {
       panel('需要重新核实权限', '本页未覆盖原答卷。请使用原账号重新登录并打开原作业，或向老师核实权限。', [home]);
     }
+    // The desktop app shows no alerts, and an assignment is handed in only once there.
+    function explain(code) {
+      const told = {
+        task_changed: ['作业已有变化', '老师可能调整了这份作业。本页的作答没有提交。', [home]]
+      };
+      told.stale_round = told.round_conflict = ['这份作业已经交过卷',
+        '成绩以已收到的那次为准，它可能来自手机或网页。本页的作答没有提交，也不计入成绩。',
+        [['查看已交的结果', () => location.reload()], home]];
+      if (!desktop || !told[code]) return false;
+      document.querySelectorAll('audio').forEach(a => a.pause());
+      panel(...told[code]);
+      return true;
+    }
     function retryPanel(checked) {
       panel(checked ? '暂未查到本轮交卷' : '交卷结果待确认',
         checked ? '本机已保留原答案。可重试本次交卷，不会另记一次。' : '请检查网络。恢复后先核对回执，再决定是否重发。',
@@ -107,6 +120,11 @@
         }
       } catch (_) { return retryPanel(false); }
       if (response.data.error === 'material_changed') return outdated();
+      // Another round counts by now. Asking for this one again could never succeed.
+      if (['stale_round', 'round_conflict', 'task_changed'].includes(response.data.error)) {
+        clear();
+        return superseded(response.data.error);
+      }
       if (!response.ok || !response.data.attempt_id || !response.data.submission) return denied();
       if (PracticeAccount.stale) return;
       clear();
@@ -139,7 +157,7 @@
       return response;
     }
     return {
-      send, summary, conflict, waiting: () => Boolean(pending),
+      send, summary, conflict, explain, waiting: () => Boolean(pending),
       check(callback) {
         restore = callback;
         if (pending) { recover(); return true; }

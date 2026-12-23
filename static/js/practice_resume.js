@@ -183,6 +183,7 @@
       // Keep the old draft snapshot but detach its pointer. Reload fetches the latest receipt.
       if (current()) localStorage.removeItem(key);
       stopped = true;
+      if (delivery?.explain(code)) return true;
       alert('账号或交卷记录已变化，本页没有覆盖新记录。请重新打开作业，如需另做一次，请点击重做。');
       location.replace(location.href);
       return true;
@@ -227,7 +228,7 @@
     }
     const delivery = window.PracticeDelivery?.create({
       key:prefix, kind, material, scope, version, task, owner, round:active.id,
-      current, persist, writable, mismatch, inaccessible
+      current, persist, writable, mismatch, inaccessible, superseded:conflict
     });
     return {
       delivery, outstanding, persist: writable ? persist : null,
