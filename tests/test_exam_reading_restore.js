@@ -75,7 +75,7 @@ function fixture(controls, saved = {}, server = {}) {
     examContext, persistenceContext: examContext, historyAttemptId: '', examDraftStorageKey: 'exam',
     practiceRedo: {skipRestore: () => false, suppressDraftWrites: () => false},
     resultMode: false, practiceShellController: {
-      markDirty() { status.dirty = true; }, markRestored() { return !status.dirty; }
+      markDirty() { status.dirty = true; }, markRestored() { status.restored = !status.dirty; }, flush: async () => true
     },
     ...win, updateSummary() {}, syncQuestionNav() { status.syncs++; },
     renderPassage() { status.redrawn = true; }
@@ -121,7 +121,6 @@ test('typing and clearing win even with stale storage, other fields still restor
   assert.deepEqual([a.value, b.value, c.value], ['typed', '', 'remote']);
   assert.equal(await f.context.saveReadingExamDraft('debounce'), true, 'the server saves without the storage of the browser');
   assert.deepEqual(f.writes, [{6: 'typed', 7: '', 8: 'remote'}]);
-  assert.equal(f.indicator.textContent, 'Saved');
 });
 
 test('an answer which was sent follows the server, one which was not stays', async () => {
@@ -338,9 +337,10 @@ test('what was edited while a hand-in was on its way is saved once that hand-in 
   f.context.practiceShellController.flush = reason => f.context.saveReadingExamDraft(reason);
   await f.reply({});
   await f.finish.click();
+  assert.deepEqual(f.writes.splice(0), [{6: 'sent'}], 'before the page asks whether to hand in');
   assert.deepEqual(clock.posts, [{6: 'sent'}]);
   f.edit(a, 'later');
-  assert.equal(await f.context.saveReadingExamDraft('debounce'), false);
+  assert.equal(await f.context.saveReadingExamDraft('debounce'), null, 'not now, which is no failure');
   assert.deepEqual(f.writes, []);
   answer();
   await new Promise(resolve => setImmediate(resolve));

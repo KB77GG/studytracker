@@ -100,6 +100,7 @@ jobs:
             tests/test_listening_draft_restore.js \
             tests/test_exam_reading_restore.js \
             tests/test_exam_hand_in.js \
+            tests/test_exam_last_seconds.js \
             tests/test_mock_exam_clock.js \
             tests/test_practice_redo.js \
             tests/test_practice_modes.js \
@@ -180,11 +181,41 @@ jobs:
       - name: Test verified small-class homework recipients and assignments
         run: python -m unittest tests.test_teacher_homework_recipients tests.test_teacher_group_homework tests.test_teacher_practice_access -v
       - name: Test submitted mock paper review access and saved results
-        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow tests.test_mock_exam_paper_copy tests.test_mock_exam_paper_check tests.test_mock_exam_review_versions tests.test_mock_exam_arrivals tests.test_check_mock_exam_release tests.test_reading_jijing_corrections tests.test_question_type_practice_routes -v
+        run: python -m unittest tests.test_mock_exam_student_review tests.test_mock_exam_review_workflow tests.test_mock_exam_paper_copy tests.test_mock_exam_paper_check tests.test_mock_exam_review_versions tests.test_mock_exam_arrivals tests.test_mock_exam_last_seconds tests.test_check_mock_exam_release tests.test_reading_jijing_corrections tests.test_question_type_practice_routes -v
       - name: Test optional exam integrity and unchanged exam journeys
         run: python -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes -v
       - name: Test recovery assistant and student journeys with isolated data
         run: python -m unittest tests.test_task_planner_recovery_e2e tests.test_task_planner_recovery_student_contract_e2e tests.test_task_daily_e2e tests.test_followup_retrain_e2e -v
+
+  # 网页模考最后几秒：在真实 Chromium 中边输入边到点，合成试卷和录音，只访问本机。
+  web-mock-exam-browser:
+    runs-on: ubuntu-latest
+    env:
+      TZ: UTC
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install app and browser test dependencies
+        run: |
+          python -m pip install \
+            'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
+            'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
+            'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1'
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test typing until the time of a web mock exam is up
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          PRACTICE_REQUIRE_BROWSER: "1"
+        run: |
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py \
+            tests.test_mock_exam_typing_browser
 
   task-planner:
     runs-on: ubuntu-latest

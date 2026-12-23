@@ -5,13 +5,13 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {serverDraft} = require('../static/js/practice_shell.js');
+const {numbering, serverDraft} = require('../static/js/practice_shell.js');
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
-function open({stored = {}, skip = () => false} = {}) {
+function open({stored = {}, skip = () => false, shown} = {}) {
   const store = new Map(Object.entries(stored).map(([key, value]) => [key, JSON.stringify(value)]));
-  const reads = [], merges = [], listeners = {}, timers = new Map();
+  const reads = [], merges = [], said = [], listeners = {}, timers = new Map();
   const win = {
     AbortController,
     document: {visibilityState: 'visible', addEventListener: (name, run) => { listeners[name] = run; }},
@@ -24,12 +24,17 @@ function open({stored = {}, skip = () => false} = {}) {
       signal.addEventListener('abort', () => reject(Error('aborted')));
       reads.push({
         url, fail: () => reject(Error('offline')),
-        reply: (answers, status = 200) => resolve({ok: status < 400, status, json: async () => ({ok: status < 400, answers})})
+        reply: (answers, status = 200, more = {}) => resolve({
+          ok: status < 400, status, json: async () => ({ok: status < 400, answers, ...more})
+        })
       });
     })
   };
-  const draft = serverDraft({url: '/draft', key: 'paper', skip, merge: (answers, known) => merges.push([answers, known])}, win);
-  return {draft, reads, merges, store, timers, win, known: () => JSON.parse(store.get('paper:server') || 'null'), show: () => listeners.visibilitychange()};
+  const page = {markDirty: () => said.push('dirty'), markRestored: () => said.push('restored')};
+  const draft = serverDraft({
+    url: '/draft', key: 'paper', skip, shown, shell: () => page, merge: (answers, known) => merges.push([answers, known])
+  }, win);
+  return {draft, reads, merges, said, store, timers, win, known: () => JSON.parse(store.get('paper:server') || 'null'), show: () => listeners.visibilitychange()};
 }
 
 test('all callers wait for one read, and it is not repeated', async () => {
@@ -117,4 +122,59 @@ test('once handed in, or started over, nothing comes back', async () => {
   assert.equal(await read, true);
   assert.equal(await g.draft.refresh(), true);
   assert.deepEqual([g.merges, g.known(), g.reads.length], [[], null, 1]);
+});
+
+test('what the server lacks goes out after a read, and only what it has is called restored', async () => {
+  const page = {1: 'a', 2: ''};
+  for (const [answers, more, said] of [
+    [{1: 'a'}, {}, ['restored']], [{1: 'a', 2: 'b'}, {}, ['dirty']], [{1: 'old'}, {}, ['dirty']], [{}, {}, ['dirty']],
+    [{1: 'a'}, {confirmed: true}, ['restored']], [{1: 'a'}, {confirmed: false}, ['dirty']]
+  ]) {
+    const f = open({shown: () => page});
+    const read = f.draft.read();
+    f.reads[0].reply(answers, 200, more);
+    assert.equal(await read, true);
+    assert.deepEqual([answers, f.said], [answers, said]);
+  }
+  // The page comes back to the front: "saved" stays unless something new was read.
+  const f = open({shown: () => page});
+  f.draft.sent({1: 'a'});
+  for (const [answers, said] of [[{1: 'a'}, []], [{1: 'a', 3: 'elsewhere'}, ['restored']]]) {
+    page[3] = undefined;
+    f.merges.push = () => { page[3] = answers[3]; };
+    const read = f.draft.refresh();
+    f.reads.at(-1).reply(answers);
+    await read;
+    assert.deepEqual(f.said, said);
+  }
+  const blank = open({shown: () => ({1: ''})});
+  const read = blank.draft.read();
+  blank.reads[0].reply({});
+  await read;
+  assert.deepEqual(blank.said, []);
+});
+
+test('the receipt of an older save, which was held up, does not undo what is known', () => {
+  const f = open();
+  const [older, newer] = [f.draft.number(), f.draft.number()];
+  f.draft.sent({1: 'newer'}, newer);
+  f.draft.sent({1: 'older'}, older);
+  assert.deepEqual([f.known(), f.draft.has({1: 'newer'}), f.draft.has({1: 'older'})], [{1: 'newer'}, true, false]);
+  f.draft.sent({1: 'handed in'});
+  assert.deepEqual(f.known(), {1: 'handed in'});
+});
+
+test('a browser counts what all of its pages send, and a page without storage counts for itself', () => {
+  const store = new Map();
+  const localStorage = {getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value)};
+  const [one, other] = [numbering({localStorage}), numbering({localStorage})];
+  const sent = [one(), one(), other(), one(), numbering({localStorage})()];
+  store.clear();
+  sent.push(other(), one());
+  assert.deepEqual(sent.map(number => number.save), [1, 2, 3, 4, 5, 4, 5]);
+  assert.equal(new Set(sent.map(number => number.browser)).size, 1);
+  const blocked = {getItem() { throw Error('blocked'); }, setItem() { throw Error('blocked'); }};
+  const [first, second] = [numbering({localStorage: blocked}), numbering({localStorage: blocked})];
+  assert.deepEqual([first().save, first().save, second().save], [1, 2, 1]);
+  assert.notEqual(first().browser, second().browser);
 });

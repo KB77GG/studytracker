@@ -4,7 +4,11 @@ SQLite gives its writer slot to whichever request happens to ask when it is free
 after the deadline could overtake answers which had arrived in time. Every request which sends
 something for a sitting therefore stands in line from its first moment on, before anything is
 read for it, and changes the sitting once all earlier ones are done. A page which only shows
-the sitting keeps nobody waiting. It joins the line when it has to start or collect a section.
+the sitting keeps nobody waiting. It joins the line when it has to start or collect a section,
+or to read the answers from which the student goes on.
+
+On their way here, what one browser sends can overtake each other as well. Its pages number what
+they send, and nothing older replaces what the browser sent later.
 
 This is memory of one process. Production runs exactly one, see CLAUDE.md.
 """
@@ -27,11 +31,12 @@ ADDRESS = re.compile(
 PLACE = "mock_exam.place"
 WAIT = 7  # seconds, longer than one request waits for a busy database
 LARGEST = 1_000_000  # bytes. A larger request is in line once the application has read it.
-MOST = 200  # sections whose newest answers met a busy database
+MOST = 200  # sections which are remembered at once
 
 _line = threading.Condition()
 _places = []
-_unsaved = {}
+_unsaved = {}  # (token, section): the newest answers when they met a busy database, their arrival
+_newest = {}  # (token, section): {browser: number of the latest save which is not lost}
 
 
 class Place:
@@ -106,26 +111,65 @@ def turn(row):
         return _line.wait_for(place.first, WAIT)
 
 
-def remember(token, section, answers, at):
+def _put(found, key, value, most):
+    """At the end, where the newest are. The oldest make room."""
+    found.pop(key, None)
+    found[key] = value
+    while len(found) > most:
+        found.pop(next(iter(found)))
+
+
+def number(data):
+    """(browser, number) of a save. None when the page did not say, then it counts as it comes."""
+    browser, save = data.get("browser"), data.get("save")
+    if isinstance(browser, str) and 0 < len(browser) <= 40 and type(save) is int and save > 0:
+        return browser, save
+    return None
+
+
+def overtaken(token, section, sent):
+    """Whether the same browser has sent something later, which is written or remembered."""
+    browser, save = sent or (None, 0)
+    return _newest.get((token, section), {}).get(browser, 0) > save
+
+
+def _count(token, section, sent):
+    if sent and not overtaken(token, section, sent):
+        browsers = _newest.get((token, section), {})
+        _put(browsers, *sent, 8)
+        _put(_newest, (token, section), browsers, MOST)
+
+
+def remember(token, section, answers, at, sent=None):
     """Answers which could not be written. The newest ones in time count at the deadline."""
     with _line:
-        if (token, section) in _unsaved and _unsaved[token, section][1] > at:
-            return
-        _unsaved.pop((token, section), None)
-        _unsaved[token, section] = answers, at
-        while len(_unsaved) > MOST:
-            _unsaved.pop(next(iter(_unsaved)))
+        _latest, before = _unsaved.get((token, section), (None, at))
+        if before <= at and not overtaken(token, section, sent):
+            _put(_unsaved, (token, section), (answers, at), MOST)
+            _count(token, section, sent)
 
 
-def forget(token, section, until=None):
-    """What arrived up to this moment has been written, or the section is over."""
+def written(token, section, at, sent=None):
+    """The database has everything which arrived up to this moment."""
     with _line:
-        found = _unsaved.get((token, section))
-        if found and (until is None or found[1] <= until):
+        if (token, section) in _unsaved and _unsaved[token, section][1] <= at:
             del _unsaved[token, section]
+        _count(token, section, sent)
+
+
+def forget(token, section):
+    """The section is over."""
+    with _line:
+        _unsaved.pop((token, section), None)
+        _newest.pop((token, section), None)
+
+
+def unsaved(row, section):
+    """The newest answers which arrived in time, unless the database has them. Else None."""
+    return _unsaved.get((row.access_token, section), (None, None))[0]
 
 
 def catch_up(row, section):
-    """Before the draft is handed in at the deadline: is it the newest which arrived in time?"""
+    """Before the draft counts: is it the newest which arrived in time?"""
     if found := _unsaved.get((row.access_token, section)):
         runtime.save_draft(row, section, *found)

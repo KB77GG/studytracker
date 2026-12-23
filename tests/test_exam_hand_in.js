@@ -66,12 +66,12 @@ function open(kind, seconds = 60, { absent = [], wrong = 0 } = {}) {
       options.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
       page.requests.push({ url, method: options.method || 'GET', body: options.body && JSON.parse(options.body), reply, reject })
     }),
-    PracticeShell: { init: options => { page.shell = shell.init(options, sandbox); return page.shell } },
+    PracticeShell: { numbering: () => () => ({}), init: options => { page.shell = shell.init(options, sandbox); return page.shell } },
     navigator: {}, sessionStorage: { getItem: () => null, setItem() {} },
     history: { state: {}, replaceState() {}, pushState() {} },
     examContext: context, examDraftStorageKey: 'exam', storageKey: 'exam', noteStorageKey: 'notes', flagStorageKey: 'flags',
     testData: { passages: parts }, currentPassageId: 'p2', renderPassage() {}, answers: { 1: 'TRUE' }, startedAt: start,
-    serverDraft: { refresh: () => page.draft(), forget() { page.forgotten = true } }, practiceShellController: { flush: async () => true },
+    serverDraft: { refresh: () => page.draft(), forget() { page.forgotten = true }, number: () => ({}) }, practiceShellController: { flush: async () => true },
     test: { sections: parts }, activeSectionIndex: 1, answerSnapshot: () => ({ 1: 'TRUE' }), practiceStartedAt: start,
     __simulationAudioComplete: true
   }

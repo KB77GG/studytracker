@@ -329,6 +329,31 @@ function savingPage(options = {}) {
   return page
 }
 
+test('typing without a pause is saved every three seconds, and a failed save waits for the next edit', async () => {
+  const ui = interactiveWindow(), timers = new Map(), saves = []
+  let now = 0, id = 0, works = true
+  ui.win.setTimeout = (run, ms) => { timers.set(++id, { run, at: now + ms }); return id }
+  ui.win.clearTimeout = which => timers.delete(which)
+  const controller = shell.init({ save: async () => { saves.push(now); return works } }, ui.win)
+  const pass = async (ms, each = () => {}) => {
+    for (const end = now + ms; now < end;) {
+      now += 100
+      each()
+      for (const [which, timer] of [...timers]) if (timer.at <= now) { timers.delete(which); timer.run() }
+      await new Promise(resolve => setImmediate(resolve))
+    }
+  }
+  await pass(12000, () => controller.markDirty())
+  await pass(1000)
+  assert.equal(saves.length, 4, saves.join())
+  assert.ok(saves.every((at, i) => at - (saves[i - 1] || 0) <= 3200), saves.join())
+  works = false
+  controller.markDirty()
+  await pass(60000)
+  assert.equal(saves.length, 5, 'only an exam repeats it by itself')
+  assert.equal(ui.status.dataset.tone, 'error')
+})
+
 test('a receipt confirms only what its save contained, and newer edits go out at once', async () => {
   for (const debounced of [true, false]) {
     const page = savingPage()
@@ -597,7 +622,7 @@ test('actual intensive guard distinguishes untouched, unsubmitted, pending and s
 // The part of a page about drafts, with its answers in ``context.answers``.
 const DRAFTS = {
   listening: ['async function persistAnswers(', 'function resultHtml('],
-  reading: ['async function persistExamDraft(', 'function escapeHtml(']
+  reading: ['function updateExamSavedIndicator(', 'function escapeHtml(']
 }
 
 function draftPage(subject, ui, extra) {
@@ -614,22 +639,23 @@ function draftPage(subject, ui, extra) {
       getElementById: id => id === 'examSavedIndicator' ? indicator
         : id === 'questionPanel' ? { addEventListener() {}, querySelectorAll: () => [] } : null
     },
-    updateExamSavedIndicator: (text = 'Saved') => { indicator.textContent = text },
     PracticeShell: { serverDraft: options => shell.serverDraft(options, ui.win) }, ...extra
   }
   Object.assign(ui.win, { fetch: (...request) => context.fetch(...request), AbortController })
   vm.createContext(context)
   vm.runInContext(template.slice(start, template.indexOf(after, start)) + 'this.serverDraft = serverDraft', context)
   context.applyAnswerRows = rows => Object.assign(context.answers, rows)
-  return { context, indicator }
+  return { context, indicator, onStatus: subject === 'listening' ? context.showSaved : context.updateExamSavedIndicator }
 }
 
 for (const subject of ['listening', 'reading']) {
   test(`${subject} local/server restoration reports a read and preserves a newer dirty save state`, async () => {
     const ui = interactiveWindow()
-    const controller = shell.init({ confirmExit: ({ dirty, saving }) => dirty || saving }, ui.win)
-    let resolveFetch
-    const { context, indicator } = draftPage(subject, ui, {
+    let resolveFetch, shown
+    const controller = shell.init({
+      confirmExit: ({ dirty, saving }) => dirty || saving, onStatus: state => shown.onStatus(state)
+    }, ui.win)
+    const { context, indicator } = shown = draftPage(subject, ui, {
       practiceShellController: controller, fetch: () => new Promise(resolve => { resolveFetch = resolve })
     })
     const restore = subject === 'listening' ? context.restoreAnswers : context.restoreExamDraft
@@ -637,12 +663,13 @@ for (const subject of ['listening', 'reading']) {
     restore()
     assert.equal(ui.status.textContent, '尚未保存', 'empty draft does not imply prior work')
     context.localStorage.setItem('draft', JSON.stringify({ q: 'previous answer' }))
-    context.localStorage.setItem('draft:server', JSON.stringify({ q: 'previous answer' }))
     restore()
+    assert.deepEqual([ui.status.textContent, indicator.textContent], ['尚未保存', 'Not saved'], 'nobody knows whether the server has it')
+    context.localStorage.setItem('draft:server', JSON.stringify({ q: 'previous answer' }))
+    const page = shown = draftPage(subject, ui, { practiceShellController: controller, fetch: context.fetch, answers: context.answers })
+    page.context[subject === 'listening' ? 'restoreAnswers' : 'restoreExamDraft']()
     assert.equal(ui.status.textContent, '已恢复草稿')
-    assert.equal(indicator.textContent, 'Restored')
-    const page = draftPage(subject, ui, { practiceShellController: controller, fetch: context.fetch, answers: context.answers })
-    page.indicator.textContent = 'Saving…'
+    assert.equal(page.indicator.textContent, 'Restored')
     const pending = page.context.serverDraft.read()
     controller.markDirty()
     resolveFetch({ ok: true, json: async () => ({ ok: true, answers: { q: 'server answer' } }) })

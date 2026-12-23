@@ -8911,7 +8911,12 @@ def _submit_mock_exam_objective(exam_id, token, section):
     def submit(sess, data):
         answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
         return _mock_exam_web.submit_objective(
-            sess, section, answers, _submitted_seconds(data), _mock_exam_library.load
+            sess,
+            section,
+            answers,
+            _submitted_seconds(data),
+            _mock_exam_library.load,
+            _mock_exam_arrivals.number(data),
         )
 
     return _mock_exam_write(exam_id, token, submit, "mock_exam_process")
@@ -8933,7 +8938,9 @@ def api_mock_exam_save_writing_draft(exam_id, token):
         exam_id,
         token,
         lambda sess, data: _mock_exam_web.save_writing(
-            sess, (data.get("essay_task1"), data.get("essay_task2"))
+            sess,
+            (data.get("essay_task1"), data.get("essay_task2")),
+            _mock_exam_arrivals.number(data),
         ),
     )
 

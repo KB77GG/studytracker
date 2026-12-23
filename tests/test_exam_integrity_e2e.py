@@ -93,7 +93,10 @@ LEAVES = "      practiceShellController?.markSaved(sent);\n      window.location
 STARTED = "      Date.parse(examContext.started_at),\n"
 NO_SUBMIT = "body.exam-mode .submit-btn { display: none; }\n"
 # The page reads the draft on the server before it sends one, which would replace it.
-READ_FIRST = "  restoreAnswers();\n  serverDraft?.read();\n"
+READ_FIRST = """  restoreAnswers();
+  serverDraft?.read().then(read => { if (!read && examContext) practiceShellController.markDirty(); });
+"""
+APPROVED_READ = "  restoreAnswers();\n  restoreServerAnswers();\n"
 READ_AGAIN = "    if (serverDraft && !await serverDraft.refresh()) throw new Error({});\n"
 D1_12_PAPER_RECORD = {
     "exam/process.html": [
@@ -112,7 +115,7 @@ D1_12_PAPER_RECORD = {
         (NO_SUBMIT, NO_SUBMIT + "body.exam-mode .bottom-nav { padding-right: 220px; }\n"),
         # The recording starts by the server's time, not by the clock of the student's computer.
         (STARTED + "      examNow()\n", STARTED + "      Date.now()\n"),
-        (READ_FIRST, READ_FIRST.replace("serverDraft?.read", "restoreServerAnswers")),
+        (READ_FIRST, APPROVED_READ),
         (READ_AGAIN.format("'draft_not_read'"), ""),
     ],
     "reading/test_practice.html": [
@@ -135,15 +138,16 @@ D1_12_TAGS = {
 
 # The script behind the hand-in button of each paper: an attempt which failed can be repeated,
 # and newer text is not taken for saved. And the draft of a listening or reading paper: what another
-# computer saved is not replaced. The tests in test_exam_hand_in.js, test_listening_draft_restore.js
-# and test_exam_reading_restore.js run them. Here the approved ones take their place again, so that
+# computer saved is not replaced, and only what the server has confirmed looks saved. The tests in
+# test_exam_hand_in.js, test_exam_last_seconds.js, test_listening_draft_restore.js and
+# test_exam_reading_restore.js run them. Here the approved ones take their place again, so that
 # every byte around still meets the SHA.
 HAND_IN = '{% include "exam/_hand_in.html" %}\n'
 
 
 def put_back(name, approved, text):
     """(the present script, the page with the approved one)."""
-    [(first, after)] = [place for place in PLACES[name] if place[0] in text]
+    [(first, after)] = [place for place in PLACES[name] if all(part in text for part in place)]
     start = text.index(first)
     end = text.index(after, start)
     return text[start:end], text[:start] + approved + text[end:]

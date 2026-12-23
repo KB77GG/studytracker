@@ -10,6 +10,7 @@
   const HUB_CONTEXT_PREFIX = "practice:hub-context:v2:";
   const LEGACY_CONTEXT_KEY = "practice:return-context:v1";
   const NAVIGATION_PARAMS = ["practice_return", "practice_exit", "practice_source", "practice_identity"];
+  const LIMIT = 15000; // for one save. The server itself waits for a busy database, but not as long.
   const PRACTICE_PAGE_PATH = /^(?:\/practices?(?:\/|$)|\/listening(?:\/|$)|\/reading(?:\/|$)|\/exam(?:\/|$)|\/writing(?:\/|$)|\/tasks\/question-types(?:\/|$))/;
 
   function safeStorage(storage, method, key, value) {
@@ -538,8 +539,17 @@
     let parting = 0; // the edits which a closing page sent
     const dirty = () => confirmed < edits;
     const closing = reason => reason === "pagehide" || reason === "visibilitychange";
+    const pause = Number(options.debounceMs || 450);
+    const longest = Math.max(pause, 3000); // for an edit to wait while the student types on
+    const timed = typeof options.remaining === "function"; // an exam, with the ms until its end
+    const quarter = () => timed ? options.remaining() / 4 : NaN;
+    // The server puts what it receives in order, so nothing has to wait for a save without an answer.
+    const ordered = options.ordered === true;
     let saveTimer = 0;
+    let lateTimer = 0;
     let saving = null;
+    let beside = false;
+    let failed = false;
     let bypassPopState = false;
     let pendingTarget = "back";
 
@@ -558,7 +568,9 @@
       else link.dataset.href = decorated.href;
     }, true);
 
-    function setStatus(label, tone = "") {
+    // ``onStatus`` hears "waiting" for an edit, "saving", "saved", "error" or "restored".
+    function setStatus(label, tone = "", state = tone) {
+      if (state) options.onStatus?.(state);
       if (!saveStatus) return;
       saveStatus.textContent = label;
       saveStatus.dataset.tone = tone;
@@ -572,13 +584,19 @@
       setStatus(`已保存 ${time}`, "saved");
     }
 
+    // ``save`` returns false when it failed, and null when nothing can be saved just now.
     async function saveOnce(reason) {
       const sent = edits;
       if (closing(reason)) parting = sent;
+      const stop = ordered ? new win.AbortController() : null;
+      const timer = stop && win.setTimeout(() => stop.abort(), LIMIT);
       try {
-        if (typeof options.save === "function" && await options.save(reason) === false) return false;
+        const result = typeof options.save === "function" ? await options.save(reason, stop?.signal) : true;
+        if (result === false || result === null) return result;
       } catch (_error) {
         return false;
+      } finally {
+        win.clearTimeout(timer);
       }
       confirmed = Math.max(confirmed, sent);
       return true;
@@ -587,13 +605,41 @@
     async function saveAll(reason) {
       do {
         setStatus("保存中", "saving");
-        if (!await saveOnce(reason) && (dirty() || reason === "force")) {
-          setStatus("保存失败，点击重试", "error");
+        win.clearTimeout(lateTimer);
+        lateTimer = 0;
+        if (timed) insist();
+        const saved = await saveOnce(reason);
+        failed = !saved && (dirty() || reason === "force");
+        if (failed) {
+          if (saved === false) setStatus("保存失败，点击重试", "error");
           return false;
         }
       } while (dirty());
       savedStatus();
       return true;
+    }
+
+    // Comes back for what is still unsaved when the student types without a pause. In an exam it
+    // does so within a quarter of the time which is left, and also after a save which failed. Near
+    // the end it does not wait for a save without an answer either: the newest answers go out
+    // beside it. Once the time is up it stops, nothing late would count.
+    function insist() {
+      if (lateTimer) return;
+      const most = failed ? 5000 : longest;
+      const soon = quarter();
+      lateTimer = win.setTimeout(() => {
+        lateTimer = 0;
+        if (!dirty() || quarter() <= 0) return;
+        if (!saving) flush("debounce");
+        else if (ordered && !beside && quarter() < longest) saveBeside();
+        if (timed) insist();
+      }, soon < most ? Math.max(500, soon) : most); // a whole class may be typing until the end
+    }
+
+    async function saveBeside() {
+      beside = true;
+      if (await saveOnce("beside") && !dirty()) savedStatus();
+      beside = false;
     }
 
     // Resolves to true once everything is confirmed, including what was edited meanwhile.
@@ -613,9 +659,10 @@
     }
 
     function saveSoon() {
-      setStatus("保存中", "saving");
+      setStatus("保存中", "saving", "waiting");
       win.clearTimeout(saveTimer);
-      saveTimer = win.setTimeout(() => flush("debounce"), Number(options.debounceMs || 450));
+      saveTimer = win.setTimeout(() => flush("debounce"), pause);
+      insist();
     }
 
     function markDirty() {
@@ -633,7 +680,7 @@
     function markRestored(label = "已恢复草稿") {
       // A late read must not clear a newer edit, a running save, or its error.
       if (dirty() || saving || saveStatus?.dataset.tone === "error") return false;
-      setStatus(label);
+      setStatus(label, "", "restored");
       return true;
     }
 
@@ -708,17 +755,32 @@
     };
   }
 
+  /* Two saves may overtake each other on the way, also those of a page which was closed and of the
+     one which followed it. The number says which one this browser sent later. */
+  function numbering(win = window) {
+    let last = { browser: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`, save: 0 };
+    return () => {
+      const { browser, save } = readJson(win.localStorage, "practice-save") || {};
+      if (browser && save >= last.save) last = { browser, save };
+      last = { browser: last.browser, save: last.save + 1 };
+      writeJson(win.localStorage, "practice-save", last);
+      return last;
+    };
+  }
+
   /* The draft of a paper which the server keeps. Every save replaces all of it, and another
      computer or tab may have saved as well. So the draft is read before anything is sent, and
      again when the page comes back to the front.
 
      ``merge(answers, known)`` shows what was read. An answer in the page which is not as the
      server last had it (``known``) was not sent yet and stays. For the others the server is right.
+     If the server then lacks some of what the page has (``shown``), the page's ``shell`` saves it.
      ``skip`` says that there is nothing to read, as when a student starts over. */
-  function serverDraft({ url, key, skip, merge }, win = window) {
+  function serverDraft({ url, key, skip, merge, shown = () => ({}), shell = () => null }, win = window) {
     const name = `${key}:server`;
     let known = readJson(win.localStorage, name) || {};
     let receipts = 0;
+    let newest = 0; // the number of the latest save which was confirmed
     let current = null; // the read under way, or the last one if it succeeded
     let waiting = false;
     let finished = false;
@@ -727,6 +789,8 @@
       known = answers;
       if (!finished) writeJson(win.localStorage, name, answers);
     }
+
+    const has = (answers, wanted) => Object.keys(wanted).every(id => (wanted[id] || "") === (answers[id] || ""));
 
     async function load() {
       if (finished || skip()) return true;
@@ -739,11 +803,15 @@
       try {
         const response = await win.fetch(url, { credentials: "same-origin", signal: stop.signal });
         if (response.status === 409) return true; // Handed in or void. The next save is told so.
-        const { ok, answers } = await response.json();
+        const { ok, answers, confirmed: stored } = await response.json();
         if (!response.ok || !ok || !answers || typeof answers !== "object" || Array.isArray(answers)) return false;
         if (finished || skip()) return true;
+        const had = { ...shown() };
         merge(answers, before);
         if (confirmed === receipts) keep(answers);
+        const news = !receipts || !has(had, answers);
+        if (stored === false || !has(answers, shown())) shell()?.markDirty();
+        else if (news && Object.values(answers).some(value => String(value || "").trim())) shell()?.markRestored();
         return true;
       } catch (_error) {
         return false;
@@ -774,7 +842,11 @@
     return {
       read,
       refresh,
-      sent(answers) {
+      number: numbering(win),
+      has: answers => has(known, answers),
+      sent(answers, { save = newest } = {}) {
+        if (save < newest) return; // an older receipt which was held up
+        newest = save;
         receipts += 1;
         keep(answers);
       },
@@ -797,6 +869,7 @@
     isPracticeModulePath,
     moduleExitUrl,
     navigate,
+    numbering,
     resolveContext,
     returnLabel,
     safeLocalUrl,
