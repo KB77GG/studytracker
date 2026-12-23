@@ -1,5 +1,15 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-23 — 网页补丁的旧浏览器问题（Claude 云端会话，已推送开发分支）
+
+- **`113a97ae` 及更早版本里的 `web-on-main.patch` 不要上线。** 旧浏览器的学生会打不开阅读卷，或者存不上答案、交不了卷。原因和对照结果见[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md#旧浏览器)。
+- **已修**：产品代码改了两行，提交 `83079643`，先补测试再修复。[网页补丁](reviews/student-practice-w6-20261218/d1-12/web-on-main.patch)已基于 `main@675e9426` 重新生成并单独验证。
+- **第五轮复审多一段**：`113a97ae..HEAD`，其余两段见下一条。
+- **上线影响已核对**：用 main 生成的场次换成补丁代码接着跑，再退回 main，结果见[升级核对](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md#升级核对)。
+- **发现但没有改**：听力整卷页在同类旧浏览器里打不开，线上现在就是这样；本分支的新版作业页和复盘页也有同类写法，例如 `paper.js` 的 `??=` 和 `reading_v2.js` 的 `.at()`，合并这部分之前要处理。
+- **下一步**：Codex 第五轮审阅；负责人决定是否从最新 main 建网页修复的上线分支。
+- 没有合并 main、部署、动生产库，没有打开任何开关。
+
 ## 2026-12-23 — 桌面渠道 D2 与跨端结算 D3（Claude 云端会话，已推送开发分支）
 
 - **从 [D2/D3 复验说明](reviews/student-practice-w6-20261218/d2/README.md)开始审阅**，规则见[渠道隔离设计](reviews/student-practice-w6-20261218/d0/CHANNEL_ISOLATION.md)第 5 至 9 节。分支 `claude/laughing-pasteur-il1c9z`，在第四轮补修 `841c1c41` 之后，产品代码到 `eda1366b`，用 `git log --stat 841c1c41..eda1366b` 看改动。
