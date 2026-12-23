@@ -451,9 +451,13 @@ exports.qr = async t => {
   out.desk = await t.text('h1');
   await t.shot('qr-desk');
   assert.equal((await phone(t, 'b', 'scan', first)).error, 'used');
+  await t.click('#who');
+  out.version = await t.text('#whoMenu p');
+  assert.match(out.version, /^桌面端 \S+\s*有新版 9\.0\.0，可向老师索取$/);
+  await t.shot('account-menu');
 
   // The operator pauses the app while the next code is on the screen.
-  await t.run("location.assign('/practice/desktop/logout')");
+  await t.click('#whoMenu a');
   await t.click('#qrLoginToggle');
   const second = await code(t);
   await t.restart(PAUSED);
@@ -472,6 +476,55 @@ exports.qr = async t => {
   return out;
 };
 exports.qr.signedOut = true;
+
+// The same assignments are open in the app when the student hands them in on the phone, with the
+// protocol of the published mini program: a Bearer token, the token of the task and no round.
+const mobile = async (t, path, body) => {
+  const reply = await fetch(t.origin.replace('127.0.0.1', 'localhost') + '/api' + path, {method: body ? 'POST' : 'GET',
+    body: body && JSON.stringify(body), headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + t.extra.phones.b}});
+  return {status: reply.status, ...await reply.json()};
+};
+exports.crossed = async t => {
+  const {assert, extra} = t, out = {};
+  const today = await mobile(t, '/miniprogram/student/tasks/today');
+  const papers = [['reading', extra.twinA, 'passage_number', {q3: 'April', q4: 'steel'}, {q3: 'May', q4: 'iron'}],
+    ['listening', extra.listen, 'section_number', null, {q11: 'Friday'}]];
+  for (const [kind, id, scope, mine, theirs] of papers) {
+    await goHome(t);
+    await t.click(row(id));
+    if (kind === 'reading') {
+      await t.see('input[data-qid="q3"]');
+      await fill(t, mine);
+    } else {
+      await t.see('#practiceView input:not([type=range])');
+      await t.run("document.querySelector('#practiceView input:not([type=range])').focus()");
+      await t.type('Monday');
+      await t.sleep(500);
+    }
+    const card = today.tasks.find(task => task.id === id);
+    const {pathname} = new URL(t.wc.getURL());
+    const sent = await mobile(t, `/${kind}/test/${pathname.split('/')[5]}/submit`,
+      {task_id: id, token: card[kind + '_token'], [scope]: 2, answers: theirs, duration_seconds: 9});
+    assert.equal(sent.status, 200, JSON.stringify(sent));
+    await t.click('#submitBtn');
+    await t.sleep(300);
+    await t.run("document.querySelector('#spConfirm')?.click()");
+    await t.until(() => t.run("/已经交过卷/.test(document.querySelector('#paperDelivery[open]')?.textContent)"), 'told');
+    assert.equal(await t.run('location.pathname'), pathname);
+    out[kind] = await t.text('#paperDelivery p');
+    await t.shot('crossed-' + kind);
+    const button = kind === 'reading' ? '查看已交的结果' : '返回学习桌';
+    const press = () => t.call(name => [...document.querySelectorAll('#paperDelivery button')].find(b => b.textContent === name).click(), button);
+    if (kind === 'reading') {
+      await press();
+      await t.until(() => t.run("!document.querySelector('#paperDelivery')&&/我的答案May/.test(document.querySelector('#spReview')?.textContent.replace(/\\s/g,''))"), 'receipt');
+      await t.shot('crossed-receipt');
+    } else await toDesk(t, press);
+  }
+  await goHome(t);
+  out.rows = [await readRow(t, extra.twinA), await readRow(t, extra.listen)].map(r => r[2]);
+  return out;
+};
 
 exports.empty = async t => { const state = await board(t); await t.shot('empty'); t.assert.equal(state.count, ''); t.assert.equal(state.empty, '暂无待办任务');
   t.assert.equal(state.overflow, false); return state; };
@@ -821,6 +874,77 @@ exports.words = async t => {
   assert.deepEqual([out.back.query, out.back.ids, out.back.focus], ['单词', [id], String(id)]);
   assert.equal(await t.run("document.querySelector('#dailyWords').getAttribute('href')"), '/practice/desktop/words/review');
   return out;
+};
+
+// Words and the daily review are open in the app. The student goes on with them on the phone, to the end.
+exports.crossedwords = async t => {
+  const {assert} = t, id = t.extra.words, home = `/miniprogram/student/tasks/${id}/`, review = '/miniprogram/student/vocabulary-review/';
+  const ask = async (path, body) => {
+    const reply = await mobile(t, path, body);
+    assert.ok(reply.ok, JSON.stringify(reply));
+    return reply;
+  };
+  const queue = () => ask(home + 'vocabulary-queue');
+  const answered = (item, wrong) => {
+    const {question_id, word_id, sense_id, dimension} = item, {prompt} = item.question;
+    const right = {月球的: 'lunar', 晴朗的: 'sunny', lunar: '月球的', sunny: '晴朗的'}[prompt.word || prompt.meaning];
+    return {question_id, word_id, sense_id, dimension, answer: wrong ? 'wrong' : right, input_mode: 'native'};
+  };
+  const answer = async wrong => {
+    const flow = await queue(), item = flow.current_question, retry = flow.phase === 'retry';
+    const {learning_question_id, queue_item_id} = item;
+    return ask('/dictation/submit', {...answered(item, wrong), learning_question_id, queue_item_id, retry, task_id: id,
+      queue_token: flow.queue_token, attempt_id: `phone:${learning_question_id}:${retry}`});
+  };
+  const press = text => t.call(name => [...document.querySelectorAll('button')].find(b => b.textContent.includes(name) && b.getClientRects().length).click(), text);
+  const choose = async () => {
+    await t.run("document.querySelector('[data-action^=select]').click()");
+    await press('提交答案');
+  };
+  const shows = async (text, name) => {
+    await t.until(() => t.call(value => document.body.innerText.replace(/\s+/g, ' ').includes(value), text), text);
+    assert.ok(!/保存失败|网络暂时不可用/.test(await t.run('document.body.innerText')));
+    if (name) await t.shot('crossedwords-' + name);
+  };
+  await setQuery(t, '单词');
+  await open(t, inList(id), '/practice/desktop/words/tasks/' + id);
+  await press('开始学习');
+  await shows('熟悉材料 当前 1 / 2');
+  const {familiarity, queue_token} = await queue();
+  for (const {word_id} of familiarity) await ask(home + 'vocabulary-learning/familiarity', {queue_token, word_id});
+  await press('下一词');
+  await shows('主动提取 0 / 2');
+  await answer(true);
+  await choose();
+  await shows('主动提取 1 / 2');
+  await shows('进度已在其他窗口或设备更新，已同步到最新位置', 'synchronised');
+  while ((await queue()).current_question) await answer(false);
+  const last = await ask(home + 'submit', {queue_token, duration_seconds: 40});
+  await choose();
+  await shows('这份作业已在其他设备完成', 'finished');
+  await shows('首答正确率 50% 1 / 2 首答正确');
+  // Both words are due again, and both devices have the batch open.
+  const {DatabaseSync} = require('node:sqlite'), con = new DatabaseSync(t.extra.db);
+  con.exec("PRAGMA busy_timeout=5000; UPDATE student_vocabulary_mastery SET meaning_recall_stage=0, meaning_recall_next_due_at=datetime('now','-2 days'), meaning_recall_last_answered_at=datetime('now','-3 days')");
+  con.close();
+  await t.click('[data-practice-back]');
+  await t.until(() => t.run("location.pathname==='/practice/desktop/'"), 'desk');
+  await t.click('#dailyWords');
+  await shows('有 2 项到期训练');
+  await press('开始复习');
+  await shows('今日复习 0 / 2');
+  const batch = await ask(review + 'today'), session = review + `sessions/${batch.session_id}/`, {session_token} = batch;
+  for (const [i, item] of batch.items.entries()) {
+    const {review_item_id} = item;
+    await ask(session + 'answers', {...answered(item), review_item_id, session_token, attempt_id: 'phone-review:' + review_item_id});
+    if (i) await ask(session + 'settle', {session_token, queue_token: batch.queue_token, duration_seconds: 5});
+    await choose();
+    await shows('这道题已在其他窗口或设备提交，以下是已保存的结果', 'review-' + (i + 1));
+    // The answer stays on the screen for a moment whatever is pressed.
+    await t.until(() => t.run("document.querySelector('[data-action=primary]')?.click(), !/以下是已保存的结果/.test(document.body.innerText)"), 'next');
+  }
+  await shows('今天暂没有到期的错词', 'review-result');
+  return {phone: [last.correct_count, last.total_count]};
 };
 
 // Codex D1–D4: a review keeps its own receipt, an old draft stays behind, a changed paper is not sent,
