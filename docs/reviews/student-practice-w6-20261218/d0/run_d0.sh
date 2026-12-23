@@ -116,8 +116,8 @@ step d0_new_tests 0 sandboxed "$PY" -B "$RUN" \
   tests.test_practice_channel_isolation_app \
   tests.test_practice_cross_device_rounds_app \
   tests.test_practice_install_gaps_app
-# The skips are the D1 capability gates (CHANNEL_ISOLATION.md); nothing else may be marked.
-must_log d0_new_tests_ok "$OUT/d0_new_tests.log" '^OK \(skipped=[0-9]+\)$'
+# Every capability of CHANNEL_ISOLATION.md is declared since D2, so nothing may be skipped.
+must_log d0_new_tests_ok "$OUT/d0_new_tests.log" '^OK$'
 # C1 (D1-0): the legacy contract in every view, both W5 states, and the real teacher web
 # page in Chromium. Every test must run and pass: no skip, no expected failure.
 step c1_contract_and_render_tests 0 sandboxed env PRACTICE_REQUIRE_BROWSER=1 PRACTICE_NODE="$NODE" \

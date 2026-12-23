@@ -931,7 +931,9 @@ C1_FIX_REASON = (
 )
 
 # Tables the candidate adds (their row counts are not compared with main, which lacks them).
-NEW_TABLES = {"classroom_grant", "practice_qr_login", "practice_round"}
+NEW_TABLES = {"classroom_grant", "practice_qr_login", "practice_round"} | {
+    "mock_exam_binding", "mock_exam_duplicate", "mock_exam_paper_copy", "mock_exam_replacement",
+}
 
 # Exact database differences (db digest key -> allowed atomic changes).
 DB = {
