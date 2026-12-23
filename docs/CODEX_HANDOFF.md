@@ -1,21 +1,30 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-23 — 第五轮复审补修：开发分支 DEV-1 至 DEV-3 和其余 P2（Claude 云端会话，已推送开发分支）
+
+- **从[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)开始审阅。** 分支 `claude/laughing-pasteur-il1c9z`，基线 `5b7820ec`，产品代码到 `32498a63`，每项单独提交，用 `git log --stat 5b7820ec..32498a63` 看改动。
+- **已修**：桌面考试遇到长写锁，准时的答案不丢；导入前就截断的热榜录音，不能换卷和开考；作废重复场次先等学生更早的保存写完，之后有变化就要重新核对；写作过时后不能作废；桌面端暂停或强制升级时，仍能看到别处已交的结果。
+- **验证**：GitHub Actions 运行 `51354120877`（`32498a63`）除仅提示的 `lint` 外全部通过，日志里没有意外跳过。本机结果和没有验证的部分见复验报告。
+- **新增一张表 `mock_exam_save_count`**，由 `scripts/create_mock_exam_replacement_table.py` 一起建。以前运行过这个脚本的也要再运行一次。没有这张表时不能作废重复场次，其余照常。
+- **网页修复是另一条分支**：`claude/web-mock-exam-release@45a0571d`，已单独交付第六轮复审，见下一条。同样的修复已同步到本分支。
+- **启用换卷或桌面模考前**：先生成录音清单，再用 `scripts/check_listening_recordings.py --state <热榜目录>/instance/exam_sprint` 查一遍热榜录音，见[题库导入手册](IMPORT_PIPELINES.md)。没有完整性依据的录音会被拦下。
+- **等负责人决定**：小程序和网页的提交时间一个存北京时间、一个存 UTC，仍没有改。
+- **下一步**：Codex 第六轮审阅两条分支；在 Mac 上点验原生全屏的红色按钮，并用新代码复跑换卷、暂停和跨端场景；建表、上线、启用都另行授权。
+- 没有合并 main、部署、动生产库、上传小程序，没有打开任何开关。
+
 ## 2026-12-23 — 网页模考修复的上线分支（Claude 云端会话，已推送）
 
-- **分支 `claude/web-mock-exam-release`**，基线 `main@675e9426`。`9c738263` 就是本分支的 [web-on-main.patch](reviews/student-practice-w6-20261218/d1-12/web-on-main.patch)，之后的提交只有只读检查脚本、它的测试和文档。
-- **从那条分支的 `docs/reviews/web-mock-exam-release-20261223/README.md` 开始看**：上线后有什么变化、上线步骤、回退、验证结果、没有验证的部分。
-- **两条分支分开审阅**：上线分支看 `675e9426..HEAD`；本分支的第五轮复审范围不变，见下面两条。
-- **下一步**：Codex 审阅；负责人确认后，由有服务器权限的人按步骤建表、上线。
+- **分支 `claude/web-mock-exam-release`**，基线 `main@675e9426`。`9c738263` 是第五轮审过的网页补丁，之后的提交处理第五轮的 W1–W5，改了网站代码，到 `45a0571d`。本分支的 [web-on-main.patch](reviews/student-practice-w6-20261218/d1-12/web-on-main.patch) 与它的代码相同。
+- **从那条分支的 `docs/reviews/web-mock-exam-release-20261223/FIXES.md` 开始审阅**，同目录的 `README.md` 是上线手册：停考、建表、上线、退回。
+- **下一步**：Codex 第六轮审阅；负责人确认后，由有服务器权限的人按步骤建表、上线。
 - 没有合并 main，没有部署，没有建表，没有打开任何开关。
 
 ## 2026-12-23 — 网页补丁的旧浏览器问题（Claude 云端会话，已推送开发分支）
 
-- **`113a97ae` 及更早版本里的 `web-on-main.patch` 不要上线。** 旧浏览器的学生会打不开阅读卷，或者存不上答案、交不了卷。原因和对照结果见[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md#旧浏览器)。
-- **已修**：产品代码改了两行，提交 `83079643`，先补测试再修复。[网页补丁](reviews/student-practice-w6-20261218/d1-12/web-on-main.patch)已基于 `main@675e9426` 重新生成并单独验证。
-- **第五轮复审多一段**：`113a97ae..HEAD`，其余两段见下一条。
-- **上线影响已核对**：用 main 生成的场次换成补丁代码接着跑，再退回 main，结果见[升级核对](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md#升级核对)。
+- **`5b7820ec` 及更早版本里的 `web-on-main.patch` 都不要上线。** 它们会显示 Saved 却丢答案，即第五轮的 W1。`113a97ae` 及更早的还会让旧浏览器的学生打不开阅读卷，或者存不上答案、交不了卷。原因和对照结果见[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md#旧浏览器)。
+- **已修**：产品代码改了两行，提交 `83079643`，先补测试再修复。
+- **退回旧版会改动一部分成绩**，以上线分支的手册为准，见[升级核对](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md#升级核对)。
 - **发现但没有改**：听力整卷页在同类旧浏览器里打不开，线上现在就是这样；本分支的新版作业页和复盘页也有同类写法，例如 `paper.js` 的 `??=` 和 `reading_v2.js` 的 `.at()`，合并这部分之前要处理。
-- **下一步**：Codex 第五轮审阅。上线分支已建，见上一条。
 - 没有合并 main、部署、动生产库，没有打开任何开关。
 
 ## 2026-12-23 — 桌面渠道 D2 与跨端结算 D3（Claude 云端会话，已推送开发分支）

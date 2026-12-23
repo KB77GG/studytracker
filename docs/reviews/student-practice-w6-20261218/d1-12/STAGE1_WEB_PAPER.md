@@ -65,7 +65,7 @@
 ## 审阅范围
 
 - 网页部分是提交 `a8158729`，桌面共用记录是紧随其后的 `539fd757`。本分支上两者要一起用。
-- 单独审阅网页请看 [web-on-main.patch](web-on-main.patch)。它是网页部分移植到 `main@675e9426`（2026-12-23 核对仍是最新主线）的完整差异，含上面三轮补修，已去掉桌面专用代码，CI 也已改好。`git apply` 可直接套用。主线之后若有新提交，需重新核对。
+- 单独审阅和上线网页，以分支 `claude/web-mock-exam-release` 为准，它基于 `main@675e9426`，已去掉桌面专用代码。[web-on-main.patch](web-on-main.patch) 是那条分支在 `45a0571d` 的全部代码，`git apply` 可直接套用。主线之后若有新提交，需重新核对。
 - 新增文件：`services/mock_exam_{web,sitting,arrivals,library,media,paper_check,paper_controls,review_papers}.py`、`static/js/mock_exam_{clock,hand_in}.js`、`scripts/create_mock_exam_paper_tables.py`、`templates/exam/paper_unavailable.html`、`templates/admin/_mock_exam_paper_checks.html`。`app.py` 的三科页面和提交路由改为薄封装，净减约 150 行。
 - 四个考试页仍受字节锁测试保护。第四轮改了草稿、共用脚本和交卷三段，核准后的文本存在 `tests/approved_exam_scripts.py`，其余部分逐字节不变。监考代码没有改。
 

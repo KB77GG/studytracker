@@ -135,29 +135,32 @@ COMMIT;
 
 | 项目 | 实测 |
 |---|---|
-| 网页听力播放中，确认到看见提示 | 2.9–3.8 秒 |
+| 网页听力播放中，确认到看见提示 | 2.8–3.8 秒 |
 | 网页学习桌 | 2.3–2.8 秒 |
 | 桌面听力播放中（Electron 45.8.2） | 2.1–2.5 秒 |
 | 断网重连后 | 0.1 秒以内 |
-| 每次查询当前安排 | 1 条数据库读取，已换卷时最多 8 条 |
-| 确认换卷 | 52–58 条，一个事务。比上一轮多出的是监考核对和新卷检查 |
+| 每次查询当前安排 | 1 条数据库读取，已换卷时最多 9 条 |
+| 确认换卷 | 59–65 条，一个事务。主要是监考核对和新卷检查 |
 | 监考页刷新 | 人数增加时不变。每名换卷学生多约 17 条，其中约一半是连接设置 |
 
 按 30 人同时在线估算，查询约每秒 7.5 次。生产服务器上没有压测。
 
 ## 验证
 
+下表是第五轮补修后的结果。
+
 | 命令（`D` 为本目录） | 结果 |
 |---|---|
-| `acceptance/run.sh units tests.test_mock_exam_replacement tests.test_mock_exam_replacement_desktop` | 56 + 15 项通过 |
-| `acceptance/run.sh units tests.test_mock_exam_duplicates` | 27 项通过 |
+| `acceptance/run.sh units tests.test_mock_exam_replacement tests.test_mock_exam_replacement_desktop` | 81 项通过 |
+| `acceptance/run.sh units tests.test_mock_exam_duplicates` | 41 项通过 |
+| `acceptance/run.sh units tests.test_mock_exam_imported_recordings` | 9 项通过 |
 | `acceptance/run.sh web replacement`、`web duplicates` 真实 Chromium | 通过，页面错误 0，弹窗 0，手机宽度无横向滚动 |
 | `acceptance/run.sh desk replaced 1280x840` 真实 Electron 窗口 | 通过 |
 | `acceptance/run.sh desk lost 1280x840` 新录音丢失再恢复 | 通过 |
 | 原有窗口场景 `edited close clock hide bound resume reviews withdrawn words list twins empty` | 12 项全部通过 |
 | 监考、批改、配卷、网页试卷固定、运行时各组 | 通过，项数见[复验报告](REVERIFICATION.md) |
-| `portable/run.sh units` | 402 项，395 通过，7 跳过 |
-| `portable/node.sh` | 339 通过，0 失败 |
+| `portable/run.sh units` | 425 项，423 通过，2 跳过 |
+| `portable/node.sh` | 353 通过，0 失败 |
 
 `acceptance/run.sh web` 需要设好 `NODE_PATH`（含 Playwright）和 `D112_CHROMIUM`（浏览器绝对路径）。窗口场景需要 `D112_ELECTRON`。
 

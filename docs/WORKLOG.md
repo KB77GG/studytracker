@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-23 — 第五轮复审补修，开发分支（Claude）
+
+先复现 Codex 的反例再修复，推送到 `claude/laughing-pasteur-il1c9z`，见[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)：桌面考试遇到长写锁时准时的答案不丢，导入前截断的热榜录音不能换卷和开考，作废重复场次先等学生更早的保存写完，桌面端暂停或强制升级时仍能看到已交的结果。新增一张表，建表脚本要再运行一次。网页部分在 `claude/web-mock-exam-release` 单独交付。没有合并、部署或动生产库，换卷和正式模考仍关闭。
+
 ## 2026-12-23 — 网页模考修复的上线分支（Claude）
 
 从 main `675e9426` 建 `claude/web-mock-exam-release` 并推送，内容是网页补丁、上线前的只读检查脚本和上线步骤，说明在那条分支的 `docs/reviews/web-mock-exam-release-20261223/README.md`。没有合并、部署或动生产库。
