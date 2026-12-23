@@ -2638,7 +2638,9 @@ def submit_task(task_id):
         web_only = web_practice_required(current_task)
         if web_only:
             return jsonify(web_only), 409
-        blocked = _task_gate_response(current_task)
+        # The settlement checks the date itself, after it has looked for a saved result:
+        # a phone which did not get the first answer asks again.
+        blocked = None if is_vocabulary_v2_task(current_task) else _task_gate_response(current_task)
         if blocked:
             return blocked
     if is_vocabulary_v2_task(current_task):

@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import timedelta
 from unittest.mock import patch
 
 import jwt
@@ -345,8 +346,28 @@ class VocabularyGroupLearningApiTest(unittest.TestCase):
             json={"queue_token": queue["queue_token"], "duration_seconds": 99},
             headers=self.headers,
         )
-        self.assertEqual(repeated.status_code, 403)
-        self.assertEqual(repeated.get_json()["error"], "task_completed_read_only")
+        # A phone which did not get the first answer: the saved result, and nothing counts twice.
+        self.assertEqual(repeated.status_code, 200)
+        self.assertEqual(repeated.get_json(), dict(settled.get_json(), already_settled=True))
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Task, self.task_id).actual_seconds, 3)
+
+    def test_http_an_unfinished_task_stays_closed_outside_its_dates(self):
+        queue_url = f"/api/miniprogram/student/tasks/{self.task_id}/vocabulary-queue"
+        token = self.client.get(queue_url, headers=self.headers).get_json()["queue_token"]
+        for days, error in ((-9, "task_expired"), (9, "task_not_open")):
+            with self.app.app_context():
+                task = db.session.get(Task, self.task_id)
+                task.date = (beijing_today() + timedelta(days=days)).isoformat()
+                db.session.commit()
+            response = self.client.post(
+                f"/api/miniprogram/student/tasks/{self.task_id}/submit",
+                json={"queue_token": token, "duration_seconds": 3},
+                headers=self.headers,
+            )
+            data = response.get_json()
+            self.assertEqual((response.status_code, data["error"]), (403, error))
+            self.assertTrue(data["message"] and data["status_label"] and data["read_only"])
 
     def test_http_forgotten_answer_recovers_exact_saved_attempt(self):
         queue_url = f"/api/miniprogram/student/tasks/{self.task_id}/vocabulary-queue"
