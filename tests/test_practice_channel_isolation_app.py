@@ -302,6 +302,7 @@ class _AppCase(unittest.TestCase):
         configs["desktop_closed"] = {
             **configs["desktop_keys"],
             "PRACTICE_DESKTOP_ADMISSION_PAUSED": True,
+            "PRACTICE_DESKTOP_MIN_VERSION": "9.0.0",
         }
         configs["desktop_only"] = {
             **OFF,

@@ -66,6 +66,8 @@ def dedicated_server():
         return response
     g.protected_material = True
     if not practice_channel.marked():
+        if practice_channel.outdated():
+            return _refuse(practice_channel.closed())
         return practice_access.deny("desktop_client_required") if endpoint in _READS else ("", 404)
     if endpoint == "practice_desktop.logout":
         return None

@@ -32,9 +32,9 @@
     <h1>当前无法打开{{ '这篇阅读' if reason == 'reading_unavailable' else '这节听力' }}</h1>
     <p>请返回学习桌刷新任务，核对开放时间和完成状态。</p>
     <a href="/practice/desktop/">返回学习桌</a>
-    {% elif reason == 'desktop_paused' %}
-    <h1>桌面端暂停使用</h1>
-    <p>恢复前请用浏览器打开 studytracker.xin/practice 继续学习。<br>已提交的答卷和进度都在。</p>
+    {% elif reason in ('desktop_paused', 'client_upgrade_required') %}
+    <h1>{{ '桌面端暂停使用' if reason == 'desktop_paused' else '请更新桌面端' }}</h1>
+    <p>{{ '恢复前' if reason == 'desktop_paused' else '这个版本不再开始新的练习。请向老师索取新版，更新前' }}请用浏览器打开 studytracker.xin/practice 继续学习。<br>已提交的答卷和进度都在。</p>
     {% if current_user.is_anonymous %}
     <p>考试中途退出的同学，登录后继续考试。</p>
     <form method="post" action="/login">

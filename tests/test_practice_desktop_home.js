@@ -147,6 +147,18 @@ test('nothing offers to continue a paper which would open empty', () => {
   assert.match(shownDesk(desk([1], 'v2', 'in_progress')), /继续阅读/);
 });
 
+test('a refusal while the desk loads leads back to the entrance, in the app alone', async () => {
+  const desk = readFileSync(require.resolve('../static/js/desk.js'), 'utf8');
+  const get = desk.slice(desk.indexOf('  const get = async'), desk.indexOf('  const read = k =>'));
+  for (const desktop of [true, false]) for (const status of [401, 403, 426, 500, 503]) {
+    let left = 0;
+    const context = {desktop, appWindow: true, owner: 'synthetic', location: {pathname: '/practice/app/'},
+      PracticeAccount: {leaveDesk: () => left++}, fetch: async () => ({status, ok: false})};
+    await assert.rejects(runInNewContext(get + 'get("/api/practice/tasks")', context), /load/);
+    assert.equal(left, Number(desktop && status < 500), desktop + ' ' + status);
+  }
+});
+
 test('a blank paper which waits for its receipt says so', () => {
   for (const revision of ['v1', 'v2']) for (const total of [13, null]) {
     const values = new Map(), {write, desk} = device(values);

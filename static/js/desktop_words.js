@@ -44,6 +44,7 @@
     desktop_mandatory_only: '可选巩固已在其他端开始，请先在那里完成。',
     review_session_unavailable: '本批复习已结束，请返回学习桌重新进入。',
     desktop_paused: '桌面端暂停使用，不再开始新的练习。已保存的进度都在，可在网页上继续。',
+    client_upgrade_required: '桌面端需要更新，更新前不再开始新的练习。已保存的进度都在，可在网页上继续。',
   };
   function blocked(page, error) {
     if (error.code === 'audio_unavailable') {

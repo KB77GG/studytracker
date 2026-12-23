@@ -1,4 +1,4 @@
-"""Pausing the desktop channel stops the next step, not the present one.
+"""Pausing the desktop channel or asking for a newer app stops the next step, not the present one.
 
 An exam which has begun goes on to its end, also after the app was opened anew. Assignments and
 word study: see the suites of those pages.
@@ -8,14 +8,16 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 from models import MockExamSession, User, db
+from services import practice_channel
 from tests.test_practice_channel_isolation_app import DESK_READS, DESKTOP_MARKERS, LAB
 from tests.test_practice_desktop_exam_app import Exam
 
 HOME = "/practice/desktop/"
 CLOSED = {  # why nothing new begins: settings, status of the entrance and of the data
     "desktop_paused": ({"PRACTICE_DESKTOP_ADMISSION_PAUSED": True}, 503, 403),
+    "client_upgrade_required": ({"PRACTICE_DESKTOP_MIN_VERSION": "0.1.1"}, 426, 426),
 }
-NOTICE = {"desktop_paused": "桌面端暂停使用"}
+NOTICE = {"desktop_paused": "桌面端暂停使用", "client_upgrade_required": "请更新桌面端"}
 
 
 class DesktopAdmissionTest(Exam):
@@ -91,6 +93,9 @@ class DesktopAdmissionTest(Exam):
     def test_exam_goes_on_during_a_pause(self):
         self.go_on("desktop_paused")
 
+    def test_exam_goes_on_with_an_older_app(self):
+        self.go_on("client_upgrade_required")
+
     def test_opened_anew_during_an_exam(self):
         """The app keeps no sign-in. Somebody in an exam gets back to it, nobody else gets in."""
         self.start()
@@ -125,6 +130,46 @@ class DesktopAdmissionTest(Exam):
                 self.read(self.client, "/api/practice/identity").json["owner_key"], self.owner
             )
             self.read(self.signed_in("w5"), "/api/practice/identity", 403)
+
+    def test_order_of_versions(self):
+        order = """0.0.9 0.1.0-0 0.1.0-9 0.1.0-10 0.1.0-a 0.1.0-a.1 0.1.0-a.b 0.1.0-d17.0
+            0.1.0 0.1.9 0.1.10 0.9.0 0.10.0 1.0.0-rc.1 1.0.0""".split()
+        client = self.app.test_client()
+
+        def status(version):
+            headers = {**DESKTOP_MARKERS, "X-StudyTracker-Client": "desktop/" + version}
+            return client.get(HOME, base_url=LAB, headers=headers).status_code
+
+        for place, least in enumerate(order):
+            with patch.dict(self.app.config, PRACTICE_DESKTOP_MIN_VERSION=least):
+                found = [status(version) for version in order]
+                self.assertEqual(found, [426] * place + [200] * (len(order) - place), least)
+                self.assertEqual(status(least + "+build.7"), 200)
+                self.assertEqual(status("9" * 5000 + ".0.0"), 200)
+        for least in ("", None):
+            with patch.dict(self.app.config, PRACTICE_DESKTOP_MIN_VERSION=least):
+                self.assertEqual({status(version) for version in order}, {200})
+
+    def test_unreadable_versions(self):
+        """An app of unknown age gets in nowhere. Nor does any, when the setting is a mistake."""
+        header = practice_channel.CLIENT
+        for name in ("desktop/", "desktop/1", "desktop/01.0.0", "desktop/1.0.0 ", "desktop/x"):
+            headers = {**self.headers, header: name}
+            for least, status in (("0.1.0", 426), ("", 404)):
+                with patch.dict(self.app.config, PRACTICE_DESKTOP_MIN_VERSION=least):
+                    self.read(self.client, HOME, status, headers)
+                    self.post("prepare", status, headers=headers, pledge=True, sound=True)
+        for other in ("", "web/9.9.9", "Desktop/9.9.9"):
+            headers = {**self.headers, header: other}
+            with patch.dict(self.app.config, PRACTICE_DESKTOP_MIN_VERSION="0.1.0"):
+                self.read(self.client, HOME, 404, headers)
+        for least in ("1", "latest", "0.1", " 0.0.1", 1):
+            with patch.dict(self.app.config, PRACTICE_DESKTOP_MIN_VERSION=least):
+                self.read(self.client, HOME, 426)
+
+    def test_paused_comes_before_an_old_version(self):
+        with self.closed("client_upgrade_required"), self.closed("desktop_paused"):
+            self.notice(self.client, "desktop_paused")
 
     def test_only_the_exact_value_opens_the_channel(self):
         for value in (True, None, 0, 1, "", "0", "False"):

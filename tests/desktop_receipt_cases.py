@@ -8,6 +8,7 @@ from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB
 
 CLOSED = (  # settings which stop everything new in the app, and what its data then answers
     ({"PRACTICE_DESKTOP_ADMISSION_PAUSED": True}, "desktop_paused", 403),
+    ({"PRACTICE_DESKTOP_MIN_VERSION": "0.1.1"}, "client_upgrade_required", 426),
 )
 
 

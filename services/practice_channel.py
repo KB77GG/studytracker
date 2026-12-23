@@ -8,16 +8,17 @@ from flask_login import current_user
 from models import User
 from services import practice_access
 
-CAPABILITIES = frozenset({"entry", "eligibility", "pause"})
+CAPABILITIES = frozenset({"entry", "eligibility", "pause", "min_version"})
+CLIENT = "X-StudyTracker-Client"
 
 # Why nothing new begins in the app: status of its pages and of its data.
-CLOSED = {"desktop_paused": (503, 403)}
+CLOSED = {"desktop_paused": (503, 403), "client_upgrade_required": (426, 426)}
 
 # SemVer core and numeric prerelease identifiers cannot contain leading zeroes.
 _NUMBER = r"(?:0|[1-9][0-9]*)"
 _PRE = rf"(?:{_NUMBER}|[0-9]*[a-zA-Z-][a-zA-Z0-9-]*)"
-_CLIENT = re.compile(
-    rf"desktop/{_NUMBER}\.{_NUMBER}\.{_NUMBER}(?:-{_PRE}(?:\.{_PRE})*)?"
+_VERSION = re.compile(
+    rf"{_NUMBER}\.{_NUMBER}\.{_NUMBER}(?:-{_PRE}(?:\.{_PRE})*)?"
     r"(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?"
 )
 
@@ -28,7 +29,7 @@ def dedicated_host():
     host = config.get("PRACTICE_DESKTOP_HOSTS")
     if not isinstance(host, str) or request.scheme != "http" or request.headers.get("Host") != host:
         return False
-    if not enabled() and "X-StudyTracker-Client" not in request.headers:
+    if not enabled() and CLIENT not in request.headers:
         return False
     match = re.fullmatch(r"127\.0\.0\.1:([1-9][0-9]{3,4})", host)
     return bool(match and 1024 <= int(match[1]) <= 65535)
@@ -44,11 +45,33 @@ def admits(profile):
     return enabled() and profile.user_id is not None and str(profile.user_id) in users
 
 
+def _client():
+    """The version which the app says it has, or None when the request is not from the app."""
+    name, _, version = request.headers.get(CLIENT, "").partition("/")
+    return version if name == "desktop" else None
+
+
+def _order(version):
+    """What SemVer compares, or None when this is no version. Build metadata does not count."""
+    if not isinstance(version, str) or not _VERSION.fullmatch(version):
+        return None
+    core, _, pre = version.partition("+")[0].partition("-")
+    # Without leading zeroes the longer number is the larger one, however long it may be.
+    parts = [(0, len(p), p) if p.isdigit() else (1, 0, p) for p in pre.split(".")]
+    return [(len(n), n) for n in core.split(".")], not pre, parts
+
+
 def marked():
-    return (
-        enabled()
-        and _CLIENT.fullmatch(request.headers.get("X-StudyTracker-Client", "")) is not None
-    )
+    return enabled() and _order(_client()) is not None
+
+
+def outdated():
+    """Whether this app is older than the oldest one still in use. The unreadable counts as old."""
+    least = current_app.config.get("PRACTICE_DESKTOP_MIN_VERSION")
+    if least in ("", None) or not enabled() or _client() is None:
+        return False
+    mine, least = _order(_client()), _order(least)
+    return mine is None or least is None or mine < least
 
 
 def paused():
@@ -59,7 +82,9 @@ def paused():
 
 def closed():
     """Why nothing new may begin in the app just now, or None. What has begun goes on."""
-    return "desktop_paused" if paused() else None
+    if paused():
+        return "desktop_paused"
+    return "client_upgrade_required" if outdated() else None
 
 
 def web_student_context():

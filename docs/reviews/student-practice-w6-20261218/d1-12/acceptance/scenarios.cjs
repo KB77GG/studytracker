@@ -342,7 +342,7 @@ const pick = (t, name) => t.click('[data-filter="' + name + '"]');
 const focused = t => t.run("(e=>{const r=e.getBoundingClientRect(),b=document.querySelector('#taskTools').getBoundingClientRect();return {tag:e.tagName,id:e.id||e.dataset.taskId||e.dataset.filter,clear:r.top>=(e.closest('#taskResults')?b.bottom-1:0)&&r.bottom<=innerHeight,ring:getComputedStyle(e).outlineStyle}})(document.activeElement)");
 const apiRequests = t => t.requests.filter(r => r[1].startsWith('/')).length;
 
-const PAUSED = 'PRACTICE_DESKTOP_ADMISSION_PAUSED=1';
+const PAUSED = 'PRACTICE_DESKTOP_ADMISSION_PAUSED=1', NEWER = 'PRACTICE_DESKTOP_MIN_VERSION=0.1.0';
 const closedPage = (t, title) => t.until(() => t.call(name => location.pathname === '/practice/desktop/' && document.querySelector('h1')?.textContent === name, title), title);
 async function signIn(t) {
   await t.call((user, pass) => {
@@ -379,12 +379,16 @@ exports.paused = async t => {
   await t.shot('paused-signed-out');
   await signIn(t);
   await t.until(() => t.run("!!document.querySelector('a.quiet')"), 'signed in, still paused');
+  await t.restart(NEWER);
+  await t.click('main a');
+  await closedPage(t, '请更新桌面端');
+  await t.shot('older-app');
   await t.restart();
   await toDesk(t, () => t.click('main a'));
   const done = await readRow(t, extra.twinA);
   assert.match(done[2], /答对 1\/2/);
   const answers = t.failures.filter(([, path]) => path === '/practice/desktop/').map(([, , code]) => code);
-  assert.deepEqual([...new Set(answers)], [503]);
+  assert.deepEqual([...new Set(answers)], [503, 426]);
   return {done, answers};
 };
 // The same during an exam: it runs on, also after the app was quit and has asked for the account.

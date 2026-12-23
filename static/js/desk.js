@@ -33,7 +33,7 @@
     const options = signal ? {cache:'no-store', signal} : {cache:'no-store'};
     if (appWindow && (desktop || location.pathname === '/practice/app/')) options.headers = {'X-Practice-Owner':owner};
     const response = await fetch(url, options);
-    if (desktop && [401, 403].includes(response.status)) PracticeAccount.leaveDesk();
+    if (desktop && [401, 403, 426].includes(response.status)) PracticeAccount.leaveDesk();
     if (!response.ok) throw Error('load');
     return response.json();
   };

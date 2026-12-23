@@ -102,7 +102,7 @@ test('task entry remains read-only, correction cannot reconstruct a pronunciatio
 });
 
 test('a new batch which is refused tells why and leaves nothing to repeat', async () => {
-  for (const [code, status, reason] of [['desktop_paused', 403, /暂停使用/]]) {
+  for (const [code, status, reason] of [['desktop_paused', 403, /暂停使用/], ['client_upgrade_required', 426, /需要更新/]]) {
     for (const kind of ['sync', 'review/claim']) {
       const {app,replies} = page();
       replies.push({stage:'not_started'}, Object.assign(new Error(),{status,code,data:{}}));

@@ -2,7 +2,7 @@
 
 目标：同一个学生开通 Electron 之后，普通浏览器打开的网页和已发布小程序的行为**完全不变**。没开通的学生，在任何配置、带任何伪造请求头的情况下都不受影响。
 
-D1.2 在独立 Mac 开发树启用旧规格的 entry、eligibility 两组共四项。D2 启用暂停准入（第 5 节）。最低版本、扫码和 dual_list 四项仍是待办。测试：`tests/test_practice_channel_isolation_app.py`。
+D1.2 在独立 Mac 开发树启用旧规格的 entry、eligibility 两组共四项。D2 启用暂停准入和最低版本（第 5、6 节）。扫码和 dual_list 三项仍是待办。测试：`tests/test_practice_channel_isolation_app.py`。
 
 D0.1 修订：补充了登录前的桌面入口识别、登录后的账号资格、扫码确认、暂停准入、过低版本和双名单行为（第 2–8 节）；D1 验收测试改为按能力逐项启用（第 10 节）。
 
@@ -86,9 +86,10 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 
 ## 6. 过低版本
 
-- `PRACTICE_DESKTOP_MIN_VERSION` 为空表示不限制。不为空时，请求头里的版本号按 semver 比较；无法解析的版本号视为过低（fail-closed）。
-- 过低时：HTML 入口返回 426 升级页，附自有下载页链接（Mac 未签名版需要手动下载，见 D1_PLAN）；JSON 接口返回 426 `client_upgrade_required`。
-- **交卷不受版本门槛影响**：正在作答的旧客户端提交答案时，仍然按普通交卷规则处理，不会因为版本过低丢失答案（有测试断言“交卷不返回 426”）。版本门槛只挡新的入口和读取。
+- `PRACTICE_DESKTOP_MIN_VERSION` 缺省或为空表示不限制。不为空时，按 SemVer 优先级与请求头里的版本号比较，正式版高于同号的预发布版，构建信息不参与比较。请求头或配置中的版本号无法解析时都按过低处理（fail-closed）。
+- 过低时与暂停一样：不再开始新的，已经开始的做完（第 5 节的表）。入口返回 426 升级说明，数据返回 426 `client_upgrade_required`。暂停和过低同时成立时先报暂停。
+- **交卷不受版本门槛影响**：已打开的页面和已开考的模考照常提交、查回执，不返回 426。
+- 目前没有下载页，升级说明请学生向老师索取新版，并给出网页地址。有了自有下载页后再换成链接（Mac 未签名版需要手动下载，见 D1_PLAN）。
 
 ## 7. 扫码确认
 
@@ -147,7 +148,7 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 | D1.1 | `entry` | `test_entry_is_recognised_before_sign_in_without_granting_anything` | — |
 | D1.2 | `eligibility` | `test_desk_api_needs_both_desktop_marker_and_desktop_list`（D0 原有）、`test_unlisted_student_gets_a_closed_page_with_sign_out_and_no_data`、`test_only_listed_students_pass_and_the_list_is_read_on_every_request`（老师即使在名单里也拒绝；名单格式错误视为空；移出名单后下一个请求立即失效） | entry |
 | D2 | `pause` | `test_admission_pause_closes_desktop_channel_only`（D0 原有，D0.1 增加小程序比对）。在途考试、已打开的页面另见 `tests/test_practice_desktop_admission_app.py`、`tests/desktop_receipt_cases.py` 和词汇、换卷两组 | eligibility |
-| D1.4 | `min_version` | `test_client_below_minimum_version_gets_upgrade_answer_only` | entry |
+| D2 | `min_version` | `test_client_below_minimum_version_gets_upgrade_answer_only`。版本比较和在途内容另见 `tests/test_practice_desktop_admission_app.py` | entry |
 | D1.5 | `qr` | `test_mini_program_capability_is_any_channel`（D0 原有）、`test_qr_started_on_desktop_needs_a_desktop_listed_phone_and_the_same_channel`（名单外手机被拒；缺少桌面请求头的消费返回 409 `channel_mismatch`；外部 `next` 不被采用；暂停后未确认的请求作废） | eligibility、pause |
 | D1.6 | `dual_list` | `test_each_list_keeps_its_own_surface` | eligibility |
 

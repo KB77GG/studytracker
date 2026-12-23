@@ -439,6 +439,9 @@ class DesktopWordsTest(_DesktopCase):
     def test_open_page_finishes_its_batch_during_a_pause(self):
         self.batch_is_finished(*CLOSED[0])
 
+    def test_open_page_of_an_older_app_finishes_its_batch(self):
+        self.batch_is_finished(*CLOSED[1])
+
     def test_assignment_goes_on_to_its_end_while_nothing_new_begins(self):
         self.call("sync", {})
         with patch.dict(self.app.config, CLOSED[0][0]), patch.object(self, "read"):
