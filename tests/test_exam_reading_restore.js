@@ -347,3 +347,30 @@ test('what was edited while a hand-in was on its way is saved once that hand-in 
   assert.equal(f.finish.disabled, false);
   assert.deepEqual(f.writes, [{6: 'later'}]);
 });
+
+/* Some students still have a browser of 2020: Chrome 84, or an iPad which was never updated. The
+   listening page is not in the list, practice_renderers.js and simulation_audio.js already need .at(). */
+
+test('a browser without Object.hasOwn merges, saves and hands in as well', async () => {
+  const open = async () => {
+    const f = fixture([field(6), field(7)], {6: 'sent'}, {6: 'sent'});
+    vm.runInContext('delete Object.hasOwn', f.context);
+    f.clock = handIn(f);
+    f.edit(f.panel.children[0], 'typed');
+    await f.reply({6: 'sent', 7: 'remote'});
+    return f;
+  };
+  const saving = await open(), leaving = await open();
+  assert.equal(await saving.context.saveReadingExamDraft('debounce'), true);
+  assert.deepEqual(saving.writes, [{6: 'typed', 7: 'remote'}]);
+  await leaving.finish.click();
+  assert.deepEqual(leaving.clock.posts, [{6: 'typed', 7: 'remote'}]);
+});
+
+test('nothing in the exam pages is newer than such a browser, which runs no line of a script with ||=', () => {
+  const newer = /(?:\|\||&&|\?\?)=|Object\.hasOwn|\.(?:at|replaceAll|findLast(?:Index)?|to(?:Sorted|Reversed|Spliced))\(|structuredClone\(|AbortSignal\.(?:timeout|any)|Promise\.any|\(\?<[=!]/;
+  const root = path.join(__dirname, '..');
+  const files = ['practice_shell', 'mock_exam_clock', 'mock_exam_hand_in', 'exam_guard'].map(name => `static/js/${name}.js`)
+    .concat('templates/reading/test_practice.html', fs.readdirSync(path.join(root, 'templates/exam')).map(name => `templates/exam/${name}`));
+  assert.deepEqual(files.filter(file => newer.test(fs.readFileSync(path.join(root, file), 'utf8'))), []);
+});

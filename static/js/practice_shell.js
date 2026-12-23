@@ -774,7 +774,7 @@
 
     // Resolves to true once the draft has been read. After a failure the next caller tries again.
     function read() {
-      current ||= load().then((done) => {
+      current = current || load().then((done) => {
         if (!done) current = null;
         return done;
       });

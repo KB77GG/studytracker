@@ -848,7 +848,7 @@ function mergeReadingExamDraft(remote, known) {
   for (const question of allQuestions()) {
     const id = String(question.id);
     if (typeof remote[id] !== "string" || remote[id] === answers[id]) continue;
-    if (Object.hasOwn(answers, id) && answers[id] !== known[id]) continue;
+    if (Object.prototype.hasOwnProperty.call(answers, id) && answers[id] !== known[id]) continue;
     answers[id] = remote[id];
     added.add(id);
   }
