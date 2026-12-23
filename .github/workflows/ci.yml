@@ -307,6 +307,7 @@ jobs:
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_mock_exam_replacement_desktop || status=1
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_desktop_exam_app || status=1
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_desktop_exam_last_seconds || status=1
+          python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_mock_exam_imported_recordings || status=1
           python docs/reviews/practice-web-batch1-20261126/run_tests.py tests.test_practice_desktop_admission_app || status=1
           exit $status
 

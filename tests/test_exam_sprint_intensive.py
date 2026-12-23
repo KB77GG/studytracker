@@ -18,6 +18,7 @@ from services.exam_sprint_intensive import (
     load_document,
     manifest_entry,
     mp3_duration,
+    mp3_measure,
     official_sentences,
     save_document,
     validate_document,
@@ -50,6 +51,26 @@ class Mp3DurationTests(unittest.TestCase):
         xing = bytearray(FRAME)
         xing[36:40] = b"Xing"
         self.assertAlmostEqual(mp3_duration(bytes(xing) + raw[20:]), mp3_seconds(raw), places=2)
+
+    def test_what_is_missing_between_the_frames(self):
+        """Before the first and after the last one there may be anything: tags, a cover, padding."""
+        second = FRAME * 38  # nearly
+        whole, empty = second * 10, bytes(len(second))
+        for name, raw, lost in (
+            ("whole", whole, 0),
+            (
+                "padding and a tag",
+                b"ID3\x03" + bytes(6) + empty * 3 + whole + b"TAG" + bytes(125),
+                0,
+            ),
+            ("something at the end", whole + empty * 3, 0),
+            ("one hole", second * 4 + empty * 3 + second * 3, 3),
+            ("two holes", second * 3 + empty * 2 + second + empty + second * 3, 3),
+        ):
+            with self.subTest(name):
+                duration, missing = mp3_measure(raw)
+                self.assertAlmostEqual(missing, lost, delta=0.05)
+                self.assertAlmostEqual(duration, 10 - missing if lost else 10, delta=0.1)
 
     def test_garbage_and_too_short_audio_are_rejected(self):
         for raw in (b"", b"not audio" * 100, FRAME * 3, "text"):

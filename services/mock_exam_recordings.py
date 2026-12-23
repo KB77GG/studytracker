@@ -1,11 +1,16 @@
-"""Whether a listening recording is whole, told by a list of recordings which were checked.
+"""Whether a listening recording is whole.
 
 The file alone cannot show that its end is missing: a cut MP3 decodes without an error, and its
 header may give no length or a wrong one. scripts/check_listening_recordings.py checks the
 originals and lists their digests and measured lengths. A recording is whole when it is one of
-these, byte for byte. Any other one waits for a check, and nothing is guessed from it.
+these, byte for byte.
 
-Only desktop exams and replacements ask for this. An exam in the browser starts as it always did.
+Weekly parts are new every week and not on the list. Their name is the digest of what was
+downloaded, which tells that the file has not changed since, not that the download was complete.
+So the transcript which came with the part or the count of its encoder has to agree with it, too.
+
+Any other recording waits for a check, and nothing is guessed from it. Only desktop exams and
+replacements ask for this. An exam in the browser starts as it always did.
 """
 
 import json
@@ -17,11 +22,14 @@ from flask import current_app
 
 from services import mock_exam_media as media
 from services import mock_exam_paper_copy as papers
+from services import recording_proof as proof
 from services.exam_sprint import _asset_digest, state_directory
-from services.exam_sprint_intensive import mp3_duration
+from services.exam_sprint_intensive import mp3_measure
 
 LIST = "data/listening_recordings.json"
 UNCHECKED = "待核，没有核验过的原件可以比对，不能确定是否完整"
+CHANGED = "和核验过的原件不一致"
+HEAD = 256 * 1024  # bytes, in which an MP3 has its tags and the first frame
 
 
 class Unproven(ValueError):
@@ -47,41 +55,53 @@ def _checked():
 
 
 def _imported(path):
-    """Imported ones are named after their content once the download was complete."""
+    """The weekly parts, each named after its content at the time of the import."""
     return path.parent == state_directory(current_app.root_path) / "assets"
 
 
 def _name(path):
-    try:
-        return path.relative_to(current_app.static_folder).as_posix()
-    except ValueError:
-        return ""
+    for folder in (current_app.static_folder, state_directory(current_app.root_path)):
+        if path.is_relative_to(folder):
+            return path.relative_to(folder).as_posix()
+    return ""
 
 
 @lru_cache(maxsize=256)
 def _measured(path, size, modified):
-    """How long the sound lasts which is in the file, whatever its header says."""
+    """(how long the sound lasts which is in the file, what is missing inside, what was counted)"""
     if path.suffix.lower() == ".wav":
         with wave.open(str(path), "rb") as sound:
-            return sound.getnframes() / sound.getframerate()
-    return mp3_duration(path.read_bytes())
+            return sound.getnframes() / sound.getframerate(), 0, None
+    raw = path.read_bytes()
+    return *mp3_measure(raw), proof.counted(raw)
 
 
-def seconds(path, running=False):
+def spoken(part):
+    """When the last sentence of a part ends, in seconds, or None. Weekly ones have a transcript."""
+    rows = part.get("transcript")
+    rows = rows if isinstance(rows, list) else []
+    end = proof.last(row.get("end_time") for row in rows if isinstance(row, dict))
+    return end and end / 1000
+
+
+def seconds(path, end=None, running=False):
     """How long the recording lasts, or Unproven. OSError and ValueError for an unusable file.
 
-    What already runs goes on with the file which is there.
+    ``end`` is when its last sentence ends. What already runs goes on with the file which is there.
     """
     stat = path.stat()
     digest = _asset_digest(str(path), stat.st_size, stat.st_mtime_ns, stat.st_ino)
-    known = _checked().get(_name(path), {})
+    known, imported = _checked().get(_name(path), {}), _imported(path)
     if digest in known:
         return known[digest][0]
-    whole = _imported(path) and path.stem == digest
-    if not (whole or running):
-        changed = known or _imported(path)
-        raise Unproven("和核验过的原件不一致" if changed else UNCHECKED)
-    return _measured(path, stat.st_size, stat.st_mtime_ns)
+    if not running and (known or imported and path.stem != digest):
+        raise Unproven(CHANGED)
+    if not (running or imported):
+        raise Unproven(UNCHECKED)
+    length, lost, counted = _measured(path, stat.st_size, stat.st_mtime_ns)
+    if not running and (reason := proof.against(length, counted, end, lost)):
+        raise Unproven("待核，" + reason)
+    return length
 
 
 def flaw(found):
@@ -93,7 +113,7 @@ def flaw(found):
     for number, part in enumerate(parts, 1):
         reason, (_here, path) = "缺失", media.sound(part)
         try:
-            if path and seconds(path):
+            if path and seconds(path, spoken(part)):
                 continue
         except Unproven as error:
             reason = str(error)
@@ -112,7 +132,7 @@ def obstacle(exam, library):
 
 
 def unchecked(paper):
-    """Whether this listening paper waits for a check, seen from names and sizes alone.
+    """Whether this listening paper waits for a check, seen from names, sizes and notes alone.
 
     For a list of many papers. ``flaw`` reads the files and decides.
     """
@@ -122,6 +142,12 @@ def unchecked(paper):
         if not path:
             return True
         sizes = {size for _seconds, size in known.get(_name(path), {}).values()}
-        if not _imported(path) and path.stat().st_size not in sizes:
+        noted = _imported(path) and (spoken(part) or _counted(path))
+        if not noted and path.stat().st_size not in sizes:
             return True
     return False
+
+
+def _counted(path):
+    with path.open("rb") as file:
+        return proof.counted(file.read(HEAD))

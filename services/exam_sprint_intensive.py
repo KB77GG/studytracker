@@ -103,11 +103,16 @@ def _skip_id3(raw: bytes) -> int:
     return 10 + size + (10 if raw[5] & 0x10 else 0)
 
 
-def mp3_duration(raw: bytes) -> float:
-    """Decode-free duration by walking every frame; a Xing/Info frame is not audio."""
+def mp3_measure(raw: bytes) -> tuple[float, float]:
+    """(duration, how much is missing inside), without decoding, by walking every frame.
+
+    A Xing/Info frame is not audio. Bytes between two frames which belong to neither are a hole,
+    as long as frames of that size would play.
+    """
     if not isinstance(raw, bytes) or not raw or len(raw) > MAX_AUDIO_BYTES:
         raise IntensiveError("audio_invalid")
     offset, frames, seconds, first = _skip_id3(raw), 0, 0.0, True
+    size = gap = hole = 0
     limit = len(raw) - 4
     while offset <= limit:
         header = _frame_header(raw, offset)
@@ -115,6 +120,7 @@ def mp3_duration(raw: bytes) -> float:
             if raw[offset : offset + 3] == b"TAG" and len(raw) - offset == 128:
                 break
             offset += 1
+            gap += 1
             continue
         length, samples, rate = header
         if offset + length > len(raw):
@@ -123,11 +129,16 @@ def mp3_duration(raw: bytes) -> float:
         if not (first and (b"Xing" in body or b"Info" in body)):
             frames += 1
             seconds += samples / rate
-        first = False
+        hole += 0 if first else gap
+        gap, size, first = 0, size + length, False
         offset += length
     if frames < 10 or not math.isfinite(seconds) or seconds <= 0:
         raise IntensiveError("audio_invalid")
-    return round(seconds, 3)
+    return round(seconds, 3), round(hole / size * seconds, 3)
+
+
+def mp3_duration(raw: bytes) -> float:
+    return mp3_measure(raw)[0]
 
 
 def file_sha256(path: Path) -> str:

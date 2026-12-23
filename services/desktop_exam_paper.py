@@ -230,7 +230,8 @@ def _load(exam, section, media, version, running):
         item = _fields(unit, "title question_name")
         if listening and media:
             path = _file(unit["audio"], True)
-            durations.append(recordings.seconds(path, running))
+            end = recordings.spoken(source)
+            durations.append(recordings.seconds(path, end, running))
             clips.append(path)
         elif not listening:
             content = unit["content"]

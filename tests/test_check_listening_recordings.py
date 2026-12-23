@@ -1,5 +1,6 @@
 """The list of checked recordings: real encoders and decoders, synthetic sound."""
 
+import hashlib
 import io
 import json
 import os
@@ -9,6 +10,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from flask import Flask
 
@@ -101,8 +103,8 @@ class CheckTest(unittest.TestCase):
                 self.assertEqual(recordings.seconds(path), row["seconds"])
                 stat = path.stat()
                 measured = recordings._measured(path, stat.st_size, stat.st_mtime_ns)
-                self.assertAlmostEqual(measured, seconds, delta=0.1)
-        self.assertIn("清单已有 6，可以加入 0，待核 0", self.run_script(code=0))
+                self.assertAlmostEqual(measured[0], seconds, delta=0.1)
+        self.assertIn("清单已有或不用加入 6，可以加入 0，待核 0", self.run_script(code=0))
 
     def test_damaged_original_is_not_listed(self):
         counted, plain = self.raw("counted.mp3"), self.raw("plain.mp3")
@@ -163,6 +165,68 @@ class CheckTest(unittest.TestCase):
         target.write_bytes(whole)
         self.run_script("--write", code=0)
         self.assertIn("listening_jijing/audio/part.mp3", self.list.read_text())
+
+    def weekly(self, sound):
+        """Weekly parts {name: (recording, end of its last sentence)}. {name: its new name}"""
+        assets, papers = self.root / "state/assets", self.root / "state/content/listening"
+        named = {}
+        for folder in (assets, papers):
+            folder.mkdir(parents=True, exist_ok=True)
+        for number, (name, (raw, end)) in enumerate(sound.items()):
+            named[name] = hashlib.sha256(raw).hexdigest() + ".mp3"
+            (assets / named[name]).write_bytes(raw)
+            row = {} if end is None else {"start_time": 400, "end_time": round(end * 1000)}
+            part = {"audio": {"local_path": script.WEEKLY + named[name]}, "content": [row]}
+            (papers / f"ninefen_{number}_p1.json").write_text(json.dumps(part))
+        return named
+
+    def test_weekly_parts_are_judged_as_the_exams_do(self):
+        """With recordings of a real encoder. The exam looks at the file itself, without a list."""
+        counted, plain = self.raw("counted.mp3"), self.raw("plain.mp3")
+        third = len(plain) // 3
+        good = {
+            "plain": (plain, 11.5),
+            "counted": (counted, None),
+            "variable": (self.raw("variable.mp3"), None),
+            "variable-plain": (self.raw("variable-plain.mp3"), 35),
+            "low": (self.raw("low.mp3"), 11.5),
+        }
+        bad = {
+            "cut": (counted[: len(counted) // 2], None, "文件头记录的是 12.0 秒"),
+            "cut-plain": (plain[: len(plain) // 2], 11.5, "最后一句在 11.5 秒"),
+            "hole": (plain[:third] + bytes(third) + plain[2 * third :], 7, "中间有 4.0 秒不能播放"),
+            "page": (b"<html>404</html>" * 99, 11.5, "没有可以播放的声音"),
+            "nothing-known": (plain[: len(plain) // 3], None, "没有原文时间轴，文件头也没有帧数"),
+        }
+        named = self.weekly(good | {name: case[:2] for name, case in bad.items()})
+        state = ["--state", str(self.root / "state")]
+        said = self.run_script(*state, code=1)
+        self.assertIn(f"不用加入 {len(good)}，可以加入 0，待核 {len(bad)}", said)
+        app = Flask(__name__, static_folder=str(self.static))
+        folder = self.root / "state/assets"
+        with app.app_context(), patch.dict(os.environ, EXAM_SPRINT_STATE_DIR=str(folder.parent)):
+            for name, (_raw, end, reason) in bad.items():
+                with self.subTest(name):
+                    self.assertRegex(said, f"待核  assets/{named[name]}：.*{reason}")
+                    self.assertRaises(ValueError, recordings.seconds, folder / named[name], end)
+            for name, (_raw, end) in good.items():
+                with self.subTest(name):
+                    self.assertNotIn(named[name], said)
+                    self.assertGreater(recordings.seconds(folder / named[name], end), 11.9)
+            heard = "assets/" + named["nothing-known"]
+            self.run_script(*state, "--write", "--accept", heard, code=1)
+            self.assertEqual(list(json.loads(self.list.read_text())["recordings"]), [heard])
+            self.assertAlmostEqual(recordings.seconds(self.root / "state" / heard), 4, delta=0.1)
+        self.assertNotIn(heard, self.run_script(*state, code=1))
+        # Another version of the same part brings the same recording, but a transcript without times.
+        part = {"audio": {"local_path": script.WEEKLY + named["variable-plain"]}, "content": [{}]}
+        for name in ("ninefen_0_p2.json", "ninefen_9_p2.json"):
+            (self.root / "state/content/listening" / name).write_text(json.dumps(part))
+            said = self.run_script(*state, code=1)
+            self.assertIn(f"待核  assets/{named['variable-plain']}：没有原文时间轴", said)
+            (self.root / "state/content/listening" / name).unlink()
+        (folder / named["plain"]).write_bytes(counted)
+        self.assertIn("导入以后变了", self.run_script(*state, code=1))
 
 
 if __name__ == "__main__":

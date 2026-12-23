@@ -4,12 +4,17 @@ Desktop exams and replacements accept a recording only when it is on data/listen
 byte for byte. Run this where the checked originals are, look at the report, then use --write and
 commit the list. On the server run it without --write: it tells which files differ.
 
-    python scripts/check_listening_recordings.py [--static DIR] [--write] [--accept NAME ...]
+    python scripts/check_listening_recordings.py [--static DIR] [--state DIR] [--write]
+                                                 [--accept NAME ...]
 
 A recording is whole when it decodes from end to end without an error, and something besides its
 sound says that nothing is missing: the last sentence of its transcript lies inside, or its header
 counts no more frames than there are. --accept is for one which somebody has heard to its end,
 whatever is said against it here.
+
+--state is the folder with the weekly parts. The exams check these themselves, by the same rules,
+so they are not listed. The report tells which of them no exam will take. Only what somebody has
+heard and names with --accept is added to the list.
 """
 
 import argparse
@@ -27,11 +32,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from services.exam_sprint_intensive import _frame_header, _skip_id3  # noqa: E402
+from services import recording_proof as proof  # noqa: E402
+from services.exam_sprint_intensive import mp3_measure  # noqa: E402
 
 LIST = "data/listening_recordings.json"
-SLACK = 1.0  # seconds: the last sentence of a transcript may end a little after the sound
-PADDING = 3000  # samples: an encoder adds and counts them at the ends, a decoder leaves them out
+WEEKLY = "/practice/sprint/assets/"
+HEAR = "。听到结尾确认完整后，可以用 --accept 加入"
 
 
 class Doubt(ValueError):
@@ -52,18 +58,28 @@ def named(static):
                 script = (static / "listening" / audio).with_suffix(".json")
                 rows = _json(script).get("parts") or [] if script.exists() else []
                 ends = [s.get("end") for row in rows for s in row.get("segments") or []]
-                found["listening/" + audio] = _last(ends)
+                found["listening/" + audio] = proof.last(ends)
     for path in sorted((static / "listening_jijing/parts").glob("*.json")):
         part = _json(path)
         if name := (part.get("audio") or {}).get("local_path"):
-            ends = [row.get("end_time") for row in part.get("content") or []]
-            end = _last(ends)
-            found["listening_jijing/" + name] = end and end / 1000
+            found["listening_jijing/" + name] = _spoken(part)
     return found
 
 
-def _last(ends):
-    return max((end for end in ends if isinstance(end, int | float)), default=None)
+def _spoken(part):
+    end = proof.last(row.get("end_time") for row in part.get("content") or [])
+    return end and end / 1000
+
+
+def weekly(state):
+    """The same for the weekly parts, {name below state/: …}"""
+    found = {}
+    for path in sorted((state / "content/listening").glob("*_p[1-4].json")):
+        part = _json(path)
+        name = str((part.get("audio") or {}).get("local_path") or "")
+        if name.startswith(WEEKLY):
+            found.setdefault("assets/" + name.removeprefix(WEEKLY), []).append(_spoken(part))
+    return {name: max(ends) if all(ends) else None for name, ends in found.items()}
 
 
 def _decoded(path):
@@ -85,19 +101,6 @@ def _decoded(path):
     return samples / int(found["streams"][0]["sample_rate"]), error[:160]
 
 
-def _counted(raw):
-    """The least which the frame count in the header of an MP3 stands for, in seconds, or None."""
-    at = _skip_id3(raw)
-    header = _frame_header(raw, at)
-    if not header:
-        return None
-    _length, samples, rate = header
-    mark = max(raw.find(b"Xing", at, at + 64), raw.find(b"Info", at, at + 64))
-    if mark < 0 or not raw[mark + 7] & 1:
-        return None
-    return (int.from_bytes(raw[mark + 8 : mark + 12], "big") * samples - PADDING) / rate
-
-
 def check(path, end, accepted=False):
     """The entry for the list. Doubt when the recording cannot be shown to be whole."""
     if not path.is_file() or not path.stat().st_size:
@@ -107,18 +110,10 @@ def check(path, end, accepted=False):
         seconds, error = _decoded(path)
     except (EOFError, KeyError, OSError, subprocess.SubprocessError, wave.Error) as problem:
         raise Doubt(f"不能解码（{type(problem).__name__}）") from problem
-    counted = _counted(raw) if path.suffix.lower() == ".mp3" else None
-    against = None
-    if error:
-        against = "解码出错：" + error
-    elif counted and seconds < counted:
-        against = f"只有 {seconds:.1f} 秒，文件头记录的是 {counted:.1f} 秒"
-    elif end and seconds < end - SLACK:
-        against = f"只有 {seconds:.1f} 秒，最后一句在 {end:.1f} 秒"
-    elif not (end or counted):
-        against = "没有原文时间轴，文件头也没有帧数"
+    counted = proof.counted(raw) if path.suffix.lower() == ".mp3" else None
+    against = "解码出错：" + error if error else proof.against(seconds, counted, end)
     if against and not accepted:
-        raise Doubt(against + "。听到结尾确认完整后，可以用 --accept 加入")
+        raise Doubt(against + HEAR)
     return {
         "sha256": hashlib.sha256(raw).hexdigest(),
         "bytes": len(raw),
@@ -127,24 +122,40 @@ def check(path, end, accepted=False):
     }
 
 
-def review(static, known, accepted=(), jobs=2):
-    """({name: new entry}, {name: why not}, how many were on the list already)"""
+def check_weekly(path, end, accepted=False):
+    """The entry for one which an exam would refuse. None for one which it takes."""
+    if not path.is_file():
+        raise Doubt("文件缺失")
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != path.stem:
+        raise Doubt("导入以后变了，请重新下载")
+    try:
+        seconds, lost = mp3_measure(raw)
+    except ValueError as problem:
+        raise Doubt("没有可以播放的声音") from problem
+    against = proof.against(seconds, proof.counted(raw), end, lost)
+    if against and not accepted:
+        raise Doubt(against + HEAR)
+    return check(path, end, accepted) if against else None
+
+
+def review(places, known, accepted=(), jobs=2):
+    """({name: new entry}, {name: why not}, how many need none), for {name: (path, end, check)}"""
     fresh, doubts, kept = {}, {}, 0
 
-    def look(name, end):
-        path = static / name
+    def look(name, place):
+        path, end, verdict = place
         if path.is_file():
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             if any(row["sha256"] == digest for row in known.get(name, [])):
                 return name, None
         try:
-            return name, check(path, end, name in accepted)
+            return name, verdict(path, end, name in accepted)
         except Doubt as doubt:
             return name, str(doubt)
 
-    names = named(static)
     with ThreadPoolExecutor(jobs) as pool:
-        for name, result in pool.map(look, names, names.values()):
+        for name, result in pool.map(look, places, places.values()):
             if result is None:
                 kept += 1
             elif isinstance(result, str):
@@ -174,19 +185,23 @@ def write(path, content):
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--static", type=Path, default=ROOT / "static")
+    parser.add_argument("--state", type=Path)
     parser.add_argument("--list", type=Path, default=ROOT / LIST)
     parser.add_argument("--accept", action="append", default=[], metavar="NAME")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--write", action="store_true")
     options = parser.parse_args(arguments)
     known = _json(options.list)["recordings"] if options.list.exists() else {}
-    fresh, doubts, kept = review(options.static, known, options.accept, options.jobs)
+    places = {k: (options.static / k, end, check) for k, end in named(options.static).items()}
+    if state := options.state:
+        places |= {k: (state / k, end, check_weekly) for k, end in weekly(state).items()}
+    fresh, doubts, kept = review(places, known, options.accept, options.jobs)
     say = partial(print, sep="")
     for name, doubt in sorted(doubts.items()):
         say("待核  ", name, "：", doubt)
     for name in sorted(fresh):
         say("清单里没有这一版  " if name in known else "可以加入  ", name)
-    say(f"清单已有 {kept}，可以加入 {len(fresh)}，待核 {len(doubts)}")
+    say(f"清单已有或不用加入 {kept}，可以加入 {len(fresh)}，待核 {len(doubts)}")
     if options.write and fresh:
         write(options.list, add(known, fresh))
         say("已写入 ", options.list)

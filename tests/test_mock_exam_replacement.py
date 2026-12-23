@@ -669,18 +669,20 @@ class RecordingTest(ReplacementTest):
         self.replace()
 
     def test_imported_recording_is_checked_by_its_name(self):
-        """Weekly parts are named after the content of the finished download."""
+        """Weekly parts are named after the content of the download. See also
+        test_mock_exam_imported_recordings."""
         raw = FRAME * 200
         folder = self.s.root / "state/assets"
         folder.mkdir(parents=True)
         song = folder / (hashlib.sha256(raw).hexdigest() + ".mp3")
         song.write_bytes(raw[: len(raw) // 2])
-        self.add_paper("listening", audio="/practice/sprint/assets/" + song.name)
+        spoken = [{"en_text": "Synthetic.", "start_time": 0, "end_time": 5000}]
+        self.add_paper("listening", audio="/practice/sprint/assets/" + song.name, transcript=spoken)
         self.begin("listening")
         self.refuses("和核验过的原件不一致")
         song.write_bytes(raw)
         with self.s.app.app_context():
-            self.assertAlmostEqual(recordings.seconds(song), 200 * 1152 / 44100, places=2)
+            self.assertAlmostEqual(recordings.seconds(song, 5), 200 * 1152 / 44100, places=2)
         self.replace()
 
     def test_panel_marks_papers_which_wait_for_a_check(self):
