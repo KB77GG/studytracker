@@ -1,0 +1,261 @@
+'use strict'
+
+/* What the student writes until the end of a web mock exam reaches the server in time, and the bar
+   says "Saved" for nothing which the server has not confirmed. The server itself takes no late
+   answers: tests/test_mock_exam_last_seconds.py sends it what these pages send. */
+
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const { open } = require('./helpers/exam_page')
+
+const PAPERS = ['listening', 'reading']
+const ALL = [...PAPERS, 'writing']
+const TEXT = 'learning matters'
+const same = (kept, shown) => Object.keys(shown).every(id => (kept[id] || '') === (shown[id] || ''))
+const saves = page => page.saves()
+const first = page => page.kind === 'writing' ? 'essay_task1' : '1'
+const second = page => page.kind === 'writing' ? 'essay_task2' : '2'
+
+// The bar looks at ease only while the server has all which the page shows.
+const honest = page => () => {
+  if (page.looksSaved()) assert.ok(same(page.kept, page.answers()), `"${page.label()}" with ${page.left()} ms left`)
+}
+
+// One letter after the other, without a pause in which the page could save.
+async function type(page, text, every = 0.3) {
+  for (let i = 1; i <= text.length; i += 1) {
+    await page.pass(every, honest(page))
+    page.edit(2, text.slice(0, i))
+    honest(page)()
+  }
+}
+
+async function begun(kind, options) {
+  const page = open(kind, options)
+  await page.pass(0.1)
+  page.edit(1, 'FALSE')
+  honest(page)()
+  await page.pass(kind === 'writing' ? 31 : 1, honest(page))
+  assert.equal(page.label(), 'Saved')
+  return page
+}
+
+for (const kind of ALL) {
+  test(`${kind}: typing until the time is up loses neither an earlier change nor more than the last letters`, async () => {
+    const page = await begun(kind, { left: 60 })
+    await page.pass(page.left() / 1000 - 5, honest(page))
+    page.edit(1, 'TRUE')
+    await type(page, TEXT)
+    const written = TEXT.length
+    await page.pass(2, honest(page))
+    assert.equal(page.kept[first(page)], 'TRUE')
+    const reached = page.kept[second(page)]
+    assert.ok(TEXT.startsWith(reached) && reached.length >= written - 2, `"${reached}"`)
+    assert.ok(saves(page).filter(one => one.left > 0).length <= 16, `${saves(page).length} saves`)
+    assert.equal(page.requests.filter(one => one.url === '/submit').length, 1)
+    assert.equal(page.handedIn[first(page)], 'TRUE')
+  })
+}
+
+for (const kind of PAPERS) {
+  test(`${kind}: in the middle of the exam no edit waits for longer than three seconds, and few saves are sent`, async () => {
+    const page = await begun(kind, { left: 1800 })
+    const before = saves(page).length
+    let waiting = 0
+    for (let i = 0; i < 100; i += 1) {
+      page.edit(2, `letter ${i}`)
+      await page.pass(0.2, () => {
+        honest(page)()
+        waiting = same(page.kept, page.answers()) ? 0 : waiting + 50
+        assert.ok(waiting <= 3200, `${waiting} ms`)
+      })
+    }
+    const sent = saves(page).length - before
+    assert.ok(sent >= 6 && sent <= 7, `${sent} saves in 20 s`)
+  })
+
+  test(`${kind}: the receipt of an older save does not make a newer edit look saved`, async () => {
+    const page = await begun(kind, { left: 600 })
+    page.hold = one => one.method === 'PUT'
+    page.edit(1, 'NOT GIVEN')
+    await page.pass(1, honest(page))
+    const [old] = saves(page).slice(-1)
+    page.edit(1, 'TRUE')
+    assert.notEqual(page.label(), 'Saved')
+    old.reply()
+    page.kept = old.body.answers
+    page.hold = () => false
+    await page.settled()
+    assert.notEqual(page.label(), 'Saved')
+    await page.pass(0.1, honest(page))
+    assert.equal(page.kept[1], 'TRUE', 'and the edit goes out at once')
+    assert.equal(page.label(), 'Saved')
+  })
+
+  test(`${kind}: near the end nothing waits for a save which gets no answer, and the newer one stays`, async () => {
+    const page = await begun(kind, { left: 60 })
+    await page.pass(page.left() / 1000 - 8)
+    let stuck
+    page.hold = one => { if (one.method === 'PUT') stuck ||= one; return one === stuck }
+    page.edit(1, 'NOT GIVEN')
+    await page.pass(2.9, honest(page))
+    assert.ok(stuck)
+    page.edit(1, 'TRUE')
+    await type(page, TEXT.slice(0, 12))
+    await page.pass(0.5, honest(page))
+    assert.deepEqual([page.kept[1], page.kept[2], page.label()], ['TRUE', TEXT.slice(0, 12), 'Saved'])
+    // The older one was held up on the network. It gets there last, and so does its receipt.
+    const newest = saves(page).at(-1).body
+    assert.ok(stuck.body.browser && stuck.body.browser === newest.browser && stuck.body.save < newest.save)
+    stuck.reply()
+    await page.settled()
+    assert.equal(page.label(), 'Saved')
+    assert.equal(JSON.parse(page.store.get('exam:server'))[1], 'TRUE', 'what the server had last')
+    await page.pass(3, honest(page))
+    assert.deepEqual(page.handedIn, { 1: 'TRUE', 2: TEXT.slice(0, 12) })
+  })
+
+  // Once there is a connection again, the newest answers go out at once, or after a failure within
+  // a quarter of the time which is left.
+  for (const [status, within] of [[200, 0.2], [503, 1.6]]) {
+    test(`${kind}: at most two saves are on their way, and after ${status} comes the newest`, async () => {
+      const page = await begun(kind, { left: 60 })
+      await page.pass(page.left() / 1000 - 12)
+      page.hold = one => one.method === 'PUT'
+      page.edit(1, 'TRUE')
+      await type(page, TEXT.slice(0, 12), 0.5)
+      const open = saves(page).filter(one => !one.done)
+      assert.equal(open.length, 2)
+      page.hold = () => false
+      for (const one of open) one.reply(status)
+      await page.settled()
+      assert.notEqual(page.label(), 'Saved')
+      await page.pass(within, honest(page))
+      assert.deepEqual([page.kept[1], page.kept[2], page.label()], ['TRUE', TEXT.slice(0, 12), 'Saved'])
+    })
+  }
+
+  test(`${kind}: a save without an answer is given up after a while, and the newest goes out`, async () => {
+    const page = await begun(kind, { left: 1800 })
+    let stuck
+    page.hold = one => { if (one.method === 'PUT') stuck ||= one; return one === stuck }
+    page.edit(1, 'NOT GIVEN')
+    await page.pass(2)
+    page.edit(1, 'TRUE')
+    await page.pass(12, honest(page))
+    assert.deepEqual([saves(page).at(-1), page.label()], [stuck, 'Saving…'], 'the server may still wait for its database')
+    await page.pass(7, honest(page))
+    assert.ok(stuck.stopped)
+    assert.deepEqual([page.kept[1], page.label()], ['TRUE', 'Saved'])
+  })
+
+  test(`${kind}: a practice task takes one save after the other, as they come`, async () => {
+    const page = await begun(kind, { left: 30, task: { task_type: 'question_type_practice' } })
+    let stuck
+    page.hold = one => { if (one.method === 'PUT') stuck ||= one; return one === stuck }
+    page.edit(1, 'NOT GIVEN')
+    await page.pass(2)
+    page.edit(1, 'TRUE')
+    await page.pass(20, honest(page))
+    assert.deepEqual([saves(page).at(-1), stuck.done], [stuck, undefined])
+    stuck.reply()
+    await page.pass(0.2, honest(page))
+    assert.deepEqual([page.kept[1], page.label()], ['TRUE', 'Saved'])
+  })
+
+  test(`${kind}: nothing is unsaved while the page asks whether to hand in`, async () => {
+    const page = await begun(kind, { left: 60 })
+    await page.pass(page.left() / 1000 - 3)
+    let asked = 0
+    page.ask = () => {
+      asked += 1
+      assert.equal(page.kept[1], 'TRUE')
+      page.now += 4000 // no timer runs until the student has answered
+      return true
+    }
+    page.edit(1, 'TRUE')
+    page.finish()
+    await page.pass(0.4)
+    assert.equal(asked, 1)
+    await page.pass(1)
+    assert.equal(page.handedIn[1], 'TRUE')
+    const [draft, last] = [saves(page).at(-1).body, page.requests.at(-1).body]
+    assert.deepEqual([last.browser, last.save], [draft.browser, draft.save + 1], 'one order for all')
+  })
+
+  test(`${kind}: once the time is up nothing is repeated, whatever became of the last save and the hand-in`, async () => {
+    const page = await begun(kind, { left: 20 })
+    page.hold = () => true
+    page.edit(1, 'TRUE')
+    const fail = () => page.requests.forEach(one => { if (!one.done) { one.done = true; one.reject(new Error('offline')) } })
+    for (let step = 0; step < 100; step += 1) {
+      await page.pass(0.2)
+      fail()
+    }
+    assert.ok(page.left() < 0)
+    const sent = saves(page).length
+    for (let step = 0; step < 100; step += 1) {
+      await page.pass(0.2)
+      fail()
+    }
+    const again = page.requests.filter(one => one.url === '/receipt').length
+    assert.ok(again >= 1, 'handing in goes on')
+    assert.ok(saves(page).length - sent <= again, `${saves(page).length - sent} saves`)
+  })
+
+  test(`${kind}: a save which failed is repeated without another edit`, async () => {
+    const page = await begun(kind, { left: 120 })
+    page.hold = one => one.method === 'PUT'
+    page.edit(1, 'TRUE')
+    await page.pass(1)
+    saves(page).at(-1).reject(new Error('offline'))
+    await page.settled()
+    assert.equal(page.label(), '保存失败')
+    const tried = saves(page).length
+    for (let second = 0; second < 30; second += 1) {
+      await page.pass(1, honest(page))
+      for (const one of saves(page)) if (!one.done) { one.done = true; one.reject(new Error('offline')) }
+      await page.settled()
+    }
+    const again = saves(page).length - tried
+    assert.ok(again >= 3 && again <= 10, `${again} attempts in 30 s`)
+    page.hold = () => false
+    await page.pass(10, honest(page))
+    assert.equal(page.kept[1], 'TRUE')
+    assert.equal(page.label(), 'Saved')
+  })
+
+  test(`${kind}: what this browser could not send before is sent after a reload`, async () => {
+    const here = { exam: { 1: 'TRUE', 2: '' }, 'exam:server': { 1: 'FALSE', 2: '' } }
+    const page = open(kind, { left: 60, here, kept: { 1: 'FALSE', 2: '' } })
+    honest(page)()
+    await page.pass(2, honest(page))
+    assert.equal(page.kept[1], 'TRUE')
+    assert.equal(page.label(), 'Saved')
+
+    const sent = open(kind, { left: 60, here: { ...here, exam: here['exam:server'] }, kept: { 1: 'FALSE', 2: '' } })
+    await sent.pass(5, honest(sent))
+    assert.deepEqual([sent.label(), saves(sent).length], ['Restored', 0], 'nothing to send')
+  })
+
+  test(`${kind}: a draft which could not be read is read again without an edit`, async () => {
+    const here = { exam: { 1: 'TRUE', 2: '' }, 'exam:server': { 1: 'TRUE', 2: '' } }
+    const page = open(kind, { left: 60, here, kept: { 1: 'TRUE', 2: 'later' }, hold: () => true })
+    page.requests[0].reject(new Error('offline'))
+    page.hold = () => false
+    await page.pass(6)
+    assert.equal(page.answers()[2], 'later')
+    honest(page)()
+  })
+}
+
+test('writing: the bar says when an essay waits, and the last minute is saved more often', async () => {
+  const page = await begun('writing', { left: 3600 })
+  page.edit(1, 'A first')
+  assert.equal(page.label(), 'Not saved')
+  const before = saves(page).length
+  await type(page, 'x'.repeat(300), 0.2)
+  const sent = saves(page).length - before
+  assert.ok(sent >= 1 && sent <= 3, `${sent} saves in a minute`)
+  honest(page)()
+})

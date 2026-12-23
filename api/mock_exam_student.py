@@ -11,6 +11,7 @@ from datetime import datetime
 from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 
 from models import MockExam, MockExamReview, MockExamSession, db
+from services import mock_exam_arrivals as arrivals
 from services import mock_exam_review as review
 from services import mock_exam_review_papers as review_papers
 from services import mock_exam_review_workflow as review_workflow
@@ -104,7 +105,7 @@ def save_objective_draft(exam_id: int, token: str, section: str):
     data = request.get_json(silent=True) or {}
     try:
         mock_session, saved = web.save_draft(
-            mock_session, section, data.get("answers"), _load_payload
+            mock_session, section, data.get("answers"), _load_payload, arrivals.number(data)
         )
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
@@ -132,18 +133,24 @@ def save_objective_draft(exam_id: int, token: str, section: str):
     "/api/exam/<int:exam_id>/session/<token>/draft/<section>"
 )
 def load_objective_draft(exam_id: int, token: str, section: str):
-    """Return only the student's saved answers; never return grading data."""
+    """Return only the student's saved answers; never return grading data.
+
+    ``confirmed`` is false when the newest ones are not stored yet. A page which goes on from
+    them saves them again.
+    """
     _exam, mock_session, error = _runtime_session(exam_id, token)
     if error:
         return jsonify({"ok": False, "error": error[0]}), error[1]
     if section not in runtime.OBJECTIVE_SECTIONS:
         return jsonify({"ok": False, "error": "unsupported_section"}), 404
+    answers, stored = web.read_draft(mock_session, section)
     if getattr(mock_session, f"{section}_submitted_at", None):
         return jsonify({"ok": False, "error": "section_already_submitted"}), 409
     return jsonify(
         {
             "ok": True,
-            "answers": runtime.parse_draft(mock_session, section),
+            "answers": answers,
+            "confirmed": stored,
             "started_at": (
                 getattr(mock_session, f"{section}_started_at").isoformat() + "Z"
                 if getattr(mock_session, f"{section}_started_at", None)

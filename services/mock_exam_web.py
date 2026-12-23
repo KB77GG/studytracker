@@ -82,7 +82,7 @@ def _writing(row, failure):
 
 
 @contextmanager
-def _receiving(row, section, answers):
+def _receiving(row, section, answers, sent):
     """Answers which arrived in time are not lost when the database is too busy to take them."""
     token, arrived = row.access_token, arrivals.arrived()
     deadline = getattr(row, f"{section}_deadline_at")
@@ -93,7 +93,7 @@ def _receiving(row, section, answers):
         if refusal.code == "not_saved" and deadline and arrived < deadline:
             with suppress(ValueError):
                 runtime.draft_payload(answers)
-                arrivals.remember(token, section, answers, arrived)
+                arrivals.remember(token, section, answers, arrived, sent)
         raise
 
 
@@ -208,14 +208,33 @@ def _finish(row, section):
     arrivals.forget(token, section)
 
 
-def save_draft(row, section, answers, library):
-    """(row, saved). An expired section is handed in instead. ValueError for unusable answers."""
-    with _receiving(row, section, answers) as arrived:
+def read_draft(row, section):
+    """(answers, whether they are stored): what counts as long as nothing else is sent."""
+    if not arrivals.turn(row):
+        raise Refused("not_saved")
+    db.session.refresh(row)
+    if newest := arrivals.unsaved(row, section):
+        return newest, False
+    return runtime.parse_draft(row, section), True
+
+
+def save_draft(row, section, answers, library, sent=None):
+    """(row, saved). An expired section is handed in instead. ValueError for unusable answers.
+
+    ``sent``: its number, see ``mock_exam_arrivals``. What was overtaken by something newer is
+    done with once that is stored.
+    """
+    with _receiving(row, section, answers, sent) as arrived:
         row = _active(row, section)
         token = row.access_token
-        if saved := runtime.save_draft(row, section, answers, arrived):
+        if arrivals.overtaken(token, section, sent):
+            arrivals.catch_up(row, section)
+            saved = not runtime.deadline_expired(row, section, arrived)
+        else:
+            saved = runtime.save_draft(row, section, answers, arrived)
+        if saved:
             db.session.commit()
-            arrivals.forget(token, section, arrived)
+            arrivals.written(token, section, arrived, sent)
         else:
             db.session.rollback()
     if not saved:
@@ -223,9 +242,9 @@ def save_draft(row, section, answers, library):
     return row, saved
 
 
-def submit_objective(row, section, answers, seconds, library):
+def submit_objective(row, section, answers, seconds, library, sent=None):
     """Mark the answers, or keep them for a teacher when the paper cannot be proven."""
-    with _receiving(row, section, answers) as arrived:
+    with _receiving(row, section, answers, sent) as arrived:
         row = sitting.locked(row)
         if getattr(row, f"{section}_submitted_at"):
             db.session.rollback()
@@ -243,14 +262,19 @@ def submit_objective(row, section, answers, seconds, library):
     return {"result": grade, "auto_submitted": late, "pending_check": not paper}
 
 
-def save_writing(row, essays):
+def save_writing(row, essays, sent=None):
+    arrived, token = arrivals.arrived(), row.access_token
     with _writing(row, "not_saved"):
         row = sitting.locked(row)
         if row.writing_submitted_at:
             db.session.rollback()
             return {"already_submitted": True}
-        counts = writing.apply_writing_draft(_active(row, "writing"), *essays)
+        row = _active(row, "writing")
+        if not arrivals.overtaken(token, "writing", sent):
+            writing.apply_writing_draft(row, *essays)
+        counts = {"task1_words": row.writing_task1_words, "task2_words": row.writing_task2_words}
         db.session.commit()
+        arrivals.written(token, "writing", arrived, sent)
     return counts
 
 

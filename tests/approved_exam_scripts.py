@@ -1,18 +1,22 @@
 """Scripts of the web exam papers as they were approved with 2G.
 
 The byte-for-byte check in test_exam_integrity_e2e.py puts them back in place of the present ones.
-Those have tests of their own: test_exam_hand_in.js, test_listening_draft_restore.js and
-test_exam_reading_restore.js.
+Those have tests of their own: test_exam_hand_in.js, test_exam_last_seconds.js,
+test_listening_draft_restore.js and test_exam_reading_restore.js.
 """
 
 # Where a script begins, and what comes after it. A page has one "draft".
 PLACES = {
     "draft": [
         ("async function persistAnswers(", "function resultHtml("),
-        ("async function persistExamDraft(", "function escapeHtml("),
+        ("function updateExamSavedIndicator(", "function escapeHtml("),
     ],
     "shell": [
-        ("practiceShellController = practiceContext?.embed_review", "initReadingSplitter();\n")
+        ("practiceShellController = practiceContext?.embed_review", "initReadingSplitter();\n"),
+        (
+            "practiceShellController = practiceContext?.embed_review",
+            "render();\nif (examContext) {",
+        ),
     ],
     "hand-in": [("  const ctx = window.EXAM_CONTEXT;\n", "})();\n</script>")],
 }
@@ -120,6 +124,16 @@ async function restoreServerAnswers() {
 }
 
 """,
+        "shell": r"""practiceShellController = practiceContext?.embed_review ? null : PracticeShell.init({
+  fallbackUrl: persistenceContext?.exit_url || "{{ url_for('listening_test_index') }}",
+  fallbackMode: isMockExamReview ? 'mock_exam_review' : examContext ? 'mock_exam_process' : practiceContext ? 'task_detail' : 'listening_tests',
+  confirmExit: ({ dirty, saving }) => !practiceContext?.read_only && Boolean(
+    dirty || saving || (examContext?.started_at && examContext?.deadline_at)
+  ),
+  initialSaved: false,
+  save: persistAnswers
+});
+""",
         "hand-in": r"""  const ctx = window.EXAM_CONTEXT;
   let deadlineMs = ctx.deadline_at ? Date.parse(ctx.deadline_at) : 0;
   const countdown = document.getElementById('examCountdown');
@@ -218,7 +232,12 @@ async function restoreServerAnswers() {
 """,
     },
     "reading": {
-        "draft": r"""async function persistExamDraft(reason = "local") {
+        "draft": r"""function updateExamSavedIndicator(label = "Saved") {
+  const indicator = document.getElementById("examSavedIndicator");
+  if (indicator) indicator.textContent = label;
+}
+
+async function persistExamDraft(reason = "local") {
   if (practiceContext?.read_only || practiceRedo.suppressDraftWrites()) return true;
   try {
     localStorage.setItem(examDraftStorageKey, JSON.stringify(answers));

@@ -2052,7 +2052,7 @@ function answerSnapshot() {
   return rows;
 }
 
-async function persistAnswers(reason = 'local') {
+async function persistAnswers(reason = 'local', signal) {
   if (practiceContext?.read_only || practiceRedo.suppressDraftWrites()) return true;
   try {
     refreshAnsweredCount();
@@ -2062,30 +2062,36 @@ async function persistAnswers(reason = 'local') {
     if (!serverDraft) return false;
   }
   if (!serverDraft || reason === 'local') return true;
-  const indicator = document.getElementById('examSavedIndicator');
-  if (indicator) indicator.textContent = 'Saving…';
   try {
-    if (!await serverDraft.read()) throw new Error('draft_not_read');
+    if (!await serverDraft.read()) return false;
+    if (document.getElementById('examFinishBtn')?.disabled) return null; // handing in sends them all
     const snapshot = answerSnapshot();
+    const number = serverDraft.number();
     const response = await fetch(persistenceContext.draft_url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
       keepalive: reason === 'pagehide' || reason === 'visibilitychange',
-      body: JSON.stringify({ answers: snapshot })
+      signal,
+      body: JSON.stringify({ answers: snapshot, ...number })
     });
     const data = await response.json();
-    if (!response.ok || !data.ok) {
-      if (data.submitted && data.next_url) window.location.replace(data.next_url);
-      throw new Error(data.error || 'draft_save_failed');
+    if (data.submitted && data.next_url) {
+      window.location.replace(data.next_url);
+      return null;
     }
-    serverDraft.sent(snapshot);
-    if (indicator) indicator.textContent = 'Saved';
+    if (!response.ok || !data.ok) return false;
+    serverDraft.sent(snapshot, number);
     return true;
   } catch (_error) {
-    if (indicator) indicator.textContent = '保存失败';
     return false;
   }
+}
+
+// The bar of an exam. Only the shell knows whether the server has confirmed the newest answers.
+function showSaved(state) {
+  const indicator = document.getElementById('examSavedIndicator');
+  if (indicator) indicator.textContent = { saved: 'Saved', error: '保存失败', restored: 'Restored' }[state] || 'Saving…';
 }
 
 function saveAnswers() {
@@ -2118,9 +2124,8 @@ function restoreAnswers() {
   let rows = {};
   try { rows = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (err) { rows = {}; }
   applyAnswerRows(rows);
-  if (Object.values(rows).some(value => String(value || '').trim()) && practiceShellController?.markRestored?.()) {
-    const indicator = document.getElementById('examSavedIndicator');
-    if (indicator) indicator.textContent = 'Restored';
+  if ((!serverDraft || serverDraft.has(rows)) && Object.values(rows).some(value => String(value || '').trim())) {
+    practiceShellController?.markRestored?.();
   }
 }
 
@@ -2131,17 +2136,15 @@ function mergeServerAnswers(server, known) {
   const rows = { ...server, ...Object.fromEntries(unsent) };
   if (Object.keys(shown).every(id => shown[id] === (rows[id] || ''))) return;
   applyAnswerRows(rows);
-  if (practiceShellController?.markRestored?.()) {
-    const indicator = document.getElementById('examSavedIndicator');
-    if (indicator) indicator.textContent = 'Restored';
-  }
   persistAnswers('local');
 }
 
 const serverDraft = persistenceContext?.draft_url ? PracticeShell.serverDraft({
   url: persistenceContext.draft_url, key: storageKey,
   skip: () => Boolean(historyAttemptId) || practiceRedo.skipRestore(),
-  merge: mergeServerAnswers
+  merge: mergeServerAnswers,
+  shown: () => practiceContext?.read_only ? {} : answerSnapshot(),
+  shell: () => practiceShellController
 }) : null;
 
 function resultHtml(correct, total, wrongLabels, syncedText = '') {
@@ -2671,7 +2674,7 @@ function render() {
   lockReadOnlyReviewControls();
   PracticeRenderers.initMapViewers(document, experienceCapabilities);
   restoreAnswers();
-  serverDraft?.read();
+  serverDraft?.read().then(read => { if (!read && examContext) practiceShellController.markDirty(); });
   switchSection(0, false);
   loadExistingSubmission();
 }
@@ -2725,7 +2728,10 @@ practiceShellController = practiceContext?.embed_review ? null : PracticeShell.i
     dirty || saving || (examContext?.started_at && examContext?.deadline_at)
   ),
   initialSaved: false,
-  save: persistAnswers
+  save: persistAnswers,
+  onStatus: showSaved,
+  remaining: examContext ? () => Date.parse(examContext.deadline_at) - window.examNow?.() : undefined,
+  ordered: Boolean(examContext && !practiceContext) // practice tasks take saves as they come
 });
 render();
 if (examContext) {
@@ -2751,7 +2757,8 @@ window.EXAM_CONTEXT = examContext;
   const handIn = MockExamHandIn.create(ctx, {
     payload: () => ({
       answers: answerSnapshot(),
-      duration_seconds: Math.max(0, Math.round((Date.now() - practiceStartedAt) / 1000))
+      duration_seconds: Math.max(0, Math.round((Date.now() - practiceStartedAt) / 1000)),
+      ...serverDraft.number()
     }),
     confirmed() {
       serverDraft.forget();
@@ -2817,6 +2824,8 @@ window.EXAM_CONTEXT = examContext;
     checkingDraft = true;
     finishBtn.textContent = '正在核对草稿…';
     const ready = await serverDraft.refresh();
+    // While the question below is open nothing is saved, and the time may run out.
+    if (ready) await practiceShellController?.flush('hand-in');
     checkingDraft = false;
     if (handIn.begun() || !isLastPart()) return;
     if (!ready) {
