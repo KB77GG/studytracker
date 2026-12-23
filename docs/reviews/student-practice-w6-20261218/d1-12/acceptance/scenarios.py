@@ -122,7 +122,10 @@ PLANS = {
     "close": dict(mode="exam", seed=exam_seed, check=exam_check),
     "edited": dict(mode="exam", seed=edited_seed, check=edited_check),
     "hide": dict(mode="exam", seed=exam_seed, check=exam_check),
-    "pausedexam": dict(mode="exam", seed=exam_seed, check=exam_check, then="pausedexamagain"),
+    # The student is back about 8 seconds after the start, which must not be the end of a part.
+    "pausedexam": dict(
+        mode="exam", seed=exam_seed, check=exam_check, then="pausedexamagain", track=6
+    ),
 }
 
 
