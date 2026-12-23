@@ -45,7 +45,9 @@
             {% endif %}
           </td>
           <td>
-            {% if row.listening.submitted %}
+            {% if row.listening.awaits_check %}
+              <span class="badge badge-warning">待核对判分</span>
+            {% elif row.listening.submitted %}
               {{ row.listening.correct }}/{{ row.listening.total }}
               （{{ '%.1f'|format(row.listening.accuracy or 0) }}%）
               {% if row.listening.band is not none %}<br><small>Band {{ row.listening.band }}</small>{% endif %}
@@ -53,10 +55,13 @@
             {% else %}<span style="color:#999;">—</span>{% endif %}
           </td>
           <td>
-            {% if row.reading.submitted %}
+            {% if row.reading.awaits_check %}
+              <span class="badge badge-warning">待核对判分</span>
+            {% elif row.reading.submitted %}
               {{ row.reading.correct }}/{{ row.reading.total }}
               （{{ '%.1f'|format(row.reading.accuracy or 0) }}%）
               {% if row.reading.band is not none %}<br><small>Band {{ row.reading.band }}</small>{% endif %}
+              {% if row.reading.legacy_misgrades %}<br><small>{{ row.reading.legacy_misgrades }} 题疑似 NOT GIVEN 旧误判</small>{% endif %}
               {% if row.reading.auto_submitted %}<br><small style="color:#c0392b;">到时自动交</small>{% endif %}
             {% else %}<span style="color:#999;">—</span>{% endif %}
           </td>

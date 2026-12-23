@@ -55,11 +55,13 @@
   </div>
   {% endif %}
 
-  {{ review_block('Listening', listening_units, summary.listening) }}
-  {{ review_block('Reading', reading_units, summary.reading) }}
+  {% include "admin/_mock_exam_paper_checks.html" %}
+
+  {{ review_block('Listening', listening_units, summary.listening, paper_notes.listening) }}
+  {{ review_block('Reading', reading_units, summary.reading, paper_notes.reading) }}
 
   {% if has_writing %}
-  {{ writing_block(writing_tasks, summary, session) }}
+  {{ writing_block(writing_tasks, summary, session, paper_notes.writing) }}
   {% endif %}
 </div>
 

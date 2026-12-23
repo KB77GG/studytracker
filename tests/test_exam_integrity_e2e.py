@@ -8,6 +8,7 @@ from flask import template_rendered
 
 from models import ExamIntegrityState, MockExamSession, db
 from services import exam_integrity
+from tests.approved_exam_scripts import APPROVED, PLACES
 from tests.exam_integrity_e2e_support import ROOT, IntegritySandbox
 
 BASELINE_SHA = {
@@ -16,6 +17,136 @@ BASELINE_SHA = {
     "reading/test_practice.html": "5d998b3c9ff56cd6f28f738eb4205d97c1cfe7135c198a483f13e24a8b7c1e81",
     "exam/writing.html": "2da9eedc76cd1d4cfa024480ff888fbbe45ffe78d113bd4148c344b564edd91d",
 }
+
+
+# D1.12 paper record: wording only, no request, timer or monitoring line. A section handed in
+# without a proven paper has no score yet, and a failed audio check after the start must not
+# say that the exam has not begun.
+# The check of the recordings before listening: as reviewed now, and as approved before.
+RECORDING_MAY_COME_BACK = r"""let simulationAudioCheck = 0;
+let simulationAudioRetry = 0;
+
+function simulationAudioLater() {
+  clearTimeout(simulationAudioRetry);
+  simulationAudioRetry = setTimeout(() => initializeSimulationAudio(true), 10000);
+}
+
+/* A recording which is missing may come back. The page then goes on by itself, up to the button. */
+async function initializeSimulationAudio(quiet) {
+  if (!examContext) return;
+  const gate = document.getElementById('simulationAudioGate');
+  const gateState = document.getElementById('simulationAudioGateState');
+  const startButton = document.getElementById('simulationAudioStart');
+  const check = ++simulationAudioCheck;
+  clearTimeout(simulationAudioRetry);
+  if (quiet !== true) {
+    gate.hidden = false;
+    gateState.textContent = `正在检查 ${simulationResourceRows().length} 个 Part 的音频资源…`;
+    startButton.disabled = true;
+    startButton.textContent = '请稍候';
+  }
+  try {
+    const resources = await SimulationAudio.preflightResources(simulationResourceRows());
+    if (check !== simulationAudioCheck) return;
+    simulationAudioResources = resources;
+    const seconds = simulationAudioResources.reduce((sum, row) => sum + row.duration, 0);
+    gateState.textContent = `音频已准备：${simulationAudioResources.length} 个 Part，共 ${formatClock(seconds)}。`;
+    startButton.disabled = false;
+    startButton.textContent = examContext.started_at ? '恢复 Listening' : '开始 Listening';
+    startButton.onclick = beginSimulationPlayback;
+  } catch (error) {
+    if (check !== simulationAudioCheck) return;
+    console.warn('Listening recording is not available', error);
+    gateState.textContent = `录音暂时不能播放，正在自动重试。${examContext.started_at ? '计时照常，已保存的答案不会丢，请马上告诉老师。' : '还没有开始计时，请告诉老师。'}`;
+    startButton.disabled = false;
+    startButton.textContent = '重新检查';
+    startButton.onclick = initializeSimulationAudio;
+    simulationAudioLater();
+  }
+}"""
+RECORDING_CHECKED_ONCE = r"""async function initializeSimulationAudio() {
+  if (!examContext) return;
+  const gate = document.getElementById('simulationAudioGate');
+  const gateState = document.getElementById('simulationAudioGateState');
+  const startButton = document.getElementById('simulationAudioStart');
+  gate.hidden = false;
+  gateState.textContent = `正在检查 ${simulationResourceRows().length} 个 Part 的音频资源…`;
+  startButton.disabled = true;
+  startButton.textContent = '请稍候';
+  try {
+    simulationAudioResources = await SimulationAudio.preflightResources(simulationResourceRows());
+    const seconds = simulationAudioResources.reduce((sum, row) => sum + row.duration, 0);
+    gateState.textContent = `音频已准备：${simulationAudioResources.length} 个 Part，共 ${formatClock(seconds)}。`;
+    startButton.disabled = false;
+    startButton.textContent = examContext.started_at ? '恢复 Listening' : '开始 Listening';
+    startButton.onclick = beginSimulationPlayback;
+  } catch (error) {
+    gateState.textContent = `音频检查失败：${error.message || error}。正式模拟尚未开始。`;
+    startButton.disabled = false;
+    startButton.textContent = '重新检查';
+    startButton.onclick = initializeSimulationAudio;
+  }
+}"""
+# The receipt of a submission confirms what was submitted, not what was written since then.
+SUBMITTED = "  const sent = practiceShellController?.version?.();\n"
+LEAVES = "      practiceShellController?.markSaved(sent);\n      window.location"
+STARTED = "      Date.parse(examContext.started_at),\n"
+NO_SUBMIT = "body.exam-mode .submit-btn { display: none; }\n"
+# The page reads the draft on the server before it sends one, which would replace it.
+READ_FIRST = "  restoreAnswers();\n  serverDraft?.read();\n"
+READ_AGAIN = "    if (serverDraft && !await serverDraft.refresh()) throw new Error({});\n"
+D1_12_PAPER_RECORD = {
+    "exam/process.html": [
+        (
+            "return section.submitted_at ? '已交卷，成绩待老师核对' : '';",
+            "return '';",
+        )
+    ],
+    "listening/test_practice.html": [
+        (RECORDING_MAY_COME_BACK, RECORDING_CHECKED_ONCE),
+        ("    simulationAudioLater();\n  }\n}\n", "  }\n}\n"),
+        (SUBMITTED, ""),
+        (LEAVES, LEAVES.replace("sent", "")),
+        ("markSaved(sent);\n  } catch (err)", "markSaved();\n  } catch (err)"),
+        # The button to hand in stands in the bar at the bottom now, which kept a place free for it.
+        (NO_SUBMIT, NO_SUBMIT + "body.exam-mode .bottom-nav { padding-right: 220px; }\n"),
+        # The recording starts by the server's time, not by the clock of the student's computer.
+        (STARTED + "      examNow()\n", STARTED + "      Date.now()\n"),
+        (READ_FIRST, READ_FIRST.replace("serverDraft?.read", "restoreServerAnswers")),
+        (READ_AGAIN.format("'draft_not_read'"), ""),
+    ],
+    "reading/test_practice.html": [
+        (SUBMITTED, ""),
+        (LEAVES, LEAVES.replace("sent", "")),
+        ("markSaved(sent);\n    syncQuestionNav();", "markSaved();\n    syncQuestionNav();"),
+        (READ_AGAIN.format('"草稿读取失败"'), ""),
+    ],
+}
+
+
+# Tags which leave no trace in the page of an ordinary paper. Both render the same bytes there.
+D1_12_TAGS = {
+    "exam/writing.html": [
+        ("{% for task in test.tasks|sort(attribute='task') %}", "{% for task in test.tasks %}"),
+        ("{% if task.image and task.image is string %}", "{% if task.image %}"),
+    ],
+}
+
+
+# The script behind the hand-in button of each paper: an attempt which failed can be repeated,
+# and newer text is not taken for saved. And the draft of a listening or reading paper: what another
+# computer saved is not replaced. The tests in test_exam_hand_in.js, test_listening_draft_restore.js
+# and test_exam_reading_restore.js run them. Here the approved ones take their place again, so that
+# every byte around still meets the SHA.
+HAND_IN = '{% include "exam/_hand_in.html" %}\n'
+
+
+def put_back(name, approved, text):
+    """(the present script, the page with the approved one)."""
+    [(first, after)] = [place for place in PLACES[name] if place[0] in text]
+    start = text.index(first)
+    end = text.index(after, start)
+    return text[start:end], text[:start] + approved + text[end:]
 
 
 class ExamIntegrityRealFlowTest(unittest.TestCase):
@@ -34,7 +165,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
     def objective(self, s, section, locked=False, expired=False):
         self.assert_page(s, s.process_url + "/" + section, guard=locked)
         if section == "listening":
-            response = s.client.post(s.api_url + "/start-listening", json={})
+            response = s.start_listening()
             self.assertTrue(response.get_json()["ok"])
         if locked:
             with s.app.app_context():
@@ -196,6 +327,31 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 for snippet, count in [(motion_head, 1), (scroll, 2), (award, 1)]:
                     self.assertEqual(source.count(snippet), count)
                     source = source.replace(snippet, "")
+            served = response.get_data(as_text=True)
+            # The source check in test_exam_sprint_intensive_pipeline cannot follow includes.
+            for name in ("listening_intensive", "intensiveData", "exam_sprint_intensive"):
+                self.assertNotIn(name, served)
+            if suffix:
+                with s.app.test_request_context(s.process_url + suffix):
+                    button_script = s.app.jinja_env.from_string(HAND_IN).render(captured[-1])
+                    button_script += "\n"
+                self.assertEqual((source.count(HAND_IN), served.count(button_script)), (1, 1))
+                source, served = source.replace(HAND_IN, ""), served.replace(button_script, "")
+                for name, approved in APPROVED[suffix[1:]].items():
+                    with s.app.test_request_context(s.process_url + suffix):
+                        page = s.app.jinja_env.from_string
+                        script, source = put_back(name, approved, source)
+                        rendered = page(approved + "|").render(captured[-1])[:-1]
+                        sent, served = put_back(name, rendered, served)
+                        self.assertEqual(sent, page(script + "|").render(captured[-1])[:-1])
+            for reviewed, approved in D1_12_TAGS.get(template_name, []):
+                self.assertEqual(source.count(reviewed), 1)
+                source = source.replace(reviewed, approved)
+            for reviewed, approved in D1_12_PAPER_RECORD.get(template_name, []):
+                self.assertEqual(source.count(reviewed), 1)
+                self.assertEqual(served.count(reviewed), 1)
+                source = source.replace(reviewed, approved)
+                served = served.replace(reviewed, approved)
             # Reviewed upstream sources keep this test usable in shallow CI clones.
             # Listening/reading track the reviewed 2026-11-27 batch1 integration
             # (exit/save state and analysis readiness); integrity includes are
@@ -205,7 +361,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             )
             with s.app.test_request_context(s.process_url + suffix):
                 baseline = s.app.jinja_env.from_string(source).render(captured[-1])
-            self.assertEqual(response.get_data(as_text=True), baseline, template_name)
+            self.assertEqual(served, baseline, template_name)
             if suffix in {"/listening", "/reading"}:
                 # Both pages must still display the note on assigned practice.
                 note = "老师布置 · 7 天有效 · 12月20日 03:00 截止"

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ exam.name }} · 模考</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/exam.css') }}">
+</head>
+<body class="exam-app-bg">
+  <main class="exam-process">
+    <section class="exam-card">
+      <header class="exam-card__head"><h2>试卷暂时打不开</h2></header>
+      <div class="exam-card__body">
+        <p role="alert">{{ refusal.message }}</p>
+        <button type="button" class="exam-btn-dark" onclick="location.reload()">重新打开</button>
+        <a class="exam-btn-outline" href="{{ process_url }}">返回模考首页</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

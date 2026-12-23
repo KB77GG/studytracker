@@ -8,8 +8,10 @@ from sqlalchemy.orm.exc import StaleDataError
 from werkzeug.exceptions import NotFound
 
 from models import MockExamReview, MockExamSession, User, db
-from services import mock_exam_review as objective_review
+from services import mock_exam_review_papers as review_papers
 from services import mock_exam_review_workflow as workflow
+from services import mock_exam_sitting as sitting
+from services.mock_exam_library import load as _load_payload
 from services.web_privacy import no_store
 
 mock_exam_review_bp = Blueprint("mock_exam_review", __name__)
@@ -36,50 +38,6 @@ def _require_json():
     return None
 
 
-def _load_payload(kind: str, test_id: str | None):
-    if not test_id:
-        return None
-    try:
-        from app import (
-            _load_listening_test_payload,
-            _load_reading_test_payload,
-            _load_writing_test_payload,
-        )
-
-        loader = {
-            "listening": _load_listening_test_payload,
-            "reading": _load_reading_test_payload,
-            "writing": _load_writing_test_payload,
-        }[kind]
-        payload, _path, _safe = loader(test_id)
-        return payload
-    except (ImportError, KeyError, RuntimeError, TypeError):
-        return None
-
-
-def _writing_tasks(mock_session: MockExamSession) -> list:
-    payload = _load_payload("writing", mock_session.exam.writing_test_id)
-    return (payload or {}).get("tasks") or []
-
-
-def _objective_units(mock_session: MockExamSession) -> tuple[list, list]:
-    exam = mock_session.exam
-    listening_payload = _load_payload("listening", exam.listening_test_id)
-    reading_payload = _load_payload("reading", exam.reading_test_id)
-    listening_index = objective_review.build_question_index(listening_payload, "listening")
-    reading_index = objective_review.build_question_index(reading_payload, "reading")
-    return (
-        objective_review.build_review_units(
-            objective_review.parse_json_list(mock_session.listening_results_json),
-            listening_index,
-        ),
-        objective_review.build_review_units(
-            objective_review.parse_json_list(mock_session.reading_results_json),
-            reading_index,
-        ),
-    )
-
-
 def _get_submitted_review(exam_id: int, session_id: int):
     mock_session = MockExamSession.query.filter_by(id=session_id, exam_id=exam_id).first()
     if not mock_session:
@@ -92,17 +50,19 @@ def _get_submitted_review(exam_id: int, session_id: int):
 
 def _editor_context(review: MockExamReview) -> dict:
     mock_session = review.session
-    listening_units, reading_units = _objective_units(mock_session)
+    objective = review_papers.objective(mock_session, _load_payload)
+    prompts = review_papers.prompts(mock_session, _load_payload)
     return {
         "review": review,
         "mock_session": mock_session,
         "exam": mock_session.exam,
         "review_payload": workflow.review_payload(
             review,
-            writing_tasks=_writing_tasks(mock_session),
+            writing_tasks=prompts.tasks,
         ),
-        "listening_units": listening_units,
-        "reading_units": reading_units,
+        "listening_units": objective["listening"][1],
+        "reading_units": objective["reading"][1],
+        "prompt_version": prompts.check,
         "score_options": workflow.score_options(),
     }
 
@@ -125,7 +85,18 @@ def _expected_version(data: dict):
         return None
 
 
+def _editing(review_id: int):
+    """The review as it stands now, held until this transaction ends."""
+    found = _scope_or_forbidden(review_id)
+    if found[1] is None:
+        sitting.begin_write()
+        found = _scope_or_forbidden(review_id)
+    return found
+
+
 def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool = False):
+    """The prompts are read once: checked, published and kept is one and the same paper."""
+    prompts = review_papers.prompts(review.session, _load_payload)
     if review.status == MockExamReview.STATUS_PUBLISHED and not publish:
         return {"ok": False, "status": 409, "payload": {"ok": False, "error": "read_only"}}
     expected = _expected_version(data)
@@ -138,12 +109,23 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool 
             "payload": {
                 "ok": False,
                 "error": "version_conflict",
-                "current": workflow.review_payload(review, writing_tasks=_writing_tasks(review.session)),
+                "current": workflow.review_payload(review, writing_tasks=prompts.tasks),
             },
         }
     fields = data.get("fields") if isinstance(data.get("fields"), dict) else data
     has_writing = bool(review.session.exam.writing_test_id)
     if publish:
+        if prompts.check and data.get("prompt_confirmed") != prompts.check:
+            return {
+                "ok": False,
+                "status": 409,
+                "payload": {
+                    "ok": False,
+                    "error": "prompt_unverified",
+                    "message": prompts.hint(data.get("prompt_confirmed")),
+                    "prompt_version": prompts.check,
+                },
+            }
         result = workflow.publish_review(
             review,
             fields,
@@ -159,6 +141,9 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool 
         )
     if not result["ok"]:
         return {"ok": False, "status": 422, "payload": {"ok": False, "errors": result["errors"]}}
+    if publish and prompts.check:
+        who = {"name": review.reviewer_name, "by": review.last_saved_by}
+        review_papers.confirm_prompts(review.session, who, prompts)
     review.version += 1
     try:
         db.session.commit()
@@ -171,10 +156,7 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool 
             "payload": {
                 "ok": False,
                 "error": "version_conflict",
-                "current": workflow.review_payload(
-                    current or review,
-                    writing_tasks=_writing_tasks((current or review).session),
-                ),
+                "current": workflow.review_payload(current or review, writing_tasks=prompts.tasks),
             },
         }
     return {
@@ -182,7 +164,7 @@ def _review_update_payload(review: MockExamReview, data: dict, *, publish: bool 
         "status": 200,
         "payload": {
             "ok": True,
-            "review": workflow.review_payload(review, writing_tasks=_writing_tasks(review.session)),
+            "review": workflow.review_payload(review, writing_tasks=prompts.tasks),
         },
     }
 
@@ -293,7 +275,7 @@ def editor(review_id: int):
 
 @mock_exam_review_bp.post("/mock-review/<int:review_id>/save")
 def save_review(review_id: int):
-    review, error_response, error_status = _scope_or_forbidden(review_id)
+    review, error_response, error_status = _editing(review_id)
     if error_response is not None:
         return error_response, error_status
     data = request.get_json(silent=True) or {}
@@ -306,7 +288,7 @@ def save_review(review_id: int):
 
 @mock_exam_review_bp.post("/mock-review/<int:review_id>/publish")
 def publish_review(review_id: int):
-    review, error_response, error_status = _scope_or_forbidden(review_id)
+    review, error_response, error_status = _editing(review_id)
     if error_response is not None:
         return error_response, error_status
     if review.status == MockExamReview.STATUS_PUBLISHED:

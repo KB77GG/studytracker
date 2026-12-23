@@ -3758,9 +3758,9 @@
               "id": 31054,
               "number": 30,
               "title": "Bondi beach area holds many contemporary hotels",
-              "answer": "C",
+              "answer": "NOT GIVEN",
               "answers": [
-                "C"
+                "NOT GIVEN"
               ],
               "options": [
                 {
@@ -3777,7 +3777,7 @@
                 }
               ],
               "input_mode": "choice",
-              "analysis": "题干中提到了Bondi beach area是否有许多现代酒店。我们可以通过定位词\"commercial area\"和\"hotels\"来找到答案。在原文中，有一句话提到了Bondi Beach有一个商业区，其中包括许多受欢迎的咖啡馆、餐厅和酒店。所以，原文中确实提到了许多酒店。因此，答案是\"C\"。",
+              "analysis": "G 段说商业区里有许多受欢迎的咖啡馆、餐馆和酒店。句末的 contemporary 修饰 beach，描述的是海滩。原文没有说明酒店是否现代化，因此选 NOT GIVEN。",
               "central_sentences": [
                 {
                   "index": 4329,
@@ -3807,26 +3807,6 @@
                     }
                   ],
                   "locating_word": "Bondi beach area"
-                },
-                {
-                  "syn_ary": [
-                    {
-                      "synonym": "hotels",
-                      "target_sen": [
-                        {
-                          "index": 132,
-                          "score": 0,
-                          "length": 6,
-                          "end_time": 0,
-                          "lyc_index": 0,
-                          "start_time": 0,
-                          "target_sen": "Bondi Beach has a commercial area along Campbell Parade and adjacent side streets, featuring many popular cafes, restaurants, and hotels, with views of the contemporary beach.",
-                          "target_para": "G"
-                        }
-                      ]
-                    }
-                  ],
-                  "locating_word": "contemporary hotels"
                 }
               ]
             },

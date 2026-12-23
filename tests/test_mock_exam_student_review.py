@@ -132,7 +132,9 @@ class MockExamStudentReviewRouteTest(unittest.TestCase):
                         "groups": [
                             {
                                 "desc": "Write ONE WORD ONLY.",
-                                "questions": [{"id": 1, "number": 1, "start": 1, "end": 3}],
+                                "questions": [
+                                    {"id": 1, "number": 1, "start": 1, "end": 3, "answer": "alpha"}
+                                ],
                             }
                         ],
                     }
@@ -154,6 +156,7 @@ class MockExamStudentReviewRouteTest(unittest.TestCase):
                                         "id": 2,
                                         "number": 2,
                                         "title": "Question stem.",
+                                        "answer": "NG",
                                         "central_sentences": {"sentences": ["Source sentence."]},
                                     }
                                 ],

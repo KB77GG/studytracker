@@ -1,9 +1,14 @@
 import unittest
+from unittest.mock import patch
 
 from flask import Flask
 
 from api.mock_exam_student import mock_exam_student_bp
 from models import MockExam, MockExamSession, db
+from services import mock_exam_paper_copy as papers
+from tests.exam_integrity_e2e_support import exam_payload
+
+PAPERS = {section: exam_payload(section) for section in ("listening", "reading")}
 
 
 class MockExamRuntimeRouteTest(unittest.TestCase):
@@ -44,6 +49,11 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
             db.session.commit()
             self.exam_id = exam.id
         self.client = self.app.test_client()
+        self.enterContext(
+            patch("api.mock_exam_student._load_payload", side_effect=lambda kind, _id: PAPERS[kind])
+        )
+        displayed = papers.set_version({k: papers.freeze(k, v) for k, v in PAPERS.items()})
+        self.start = f"start-listening?paper={displayed}"
 
     def tearDown(self):
         with self.app.app_context():
@@ -51,7 +61,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
             db.drop_all()
 
     def test_preflight_start_is_idempotent_and_server_owned(self):
-        url = f"/api/exam/{self.exam_id}/session/runtime-token/start-listening"
+        url = f"/api/exam/{self.exam_id}/session/runtime-token/{self.start}"
         first = self.client.post(url, json={}).get_json()
         second = self.client.post(url, json={}).get_json()
         self.assertTrue(first["ok"])
@@ -67,7 +77,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
             )
 
     def test_verified_audio_duration_sets_runtime_and_completion_is_idempotent(self):
-        start_url = f"/api/exam/{self.exam_id}/session/runtime-token/start-listening"
+        start_url = f"/api/exam/{self.exam_id}/session/runtime-token/{self.start}"
         complete_url = f"/api/exam/{self.exam_id}/session/runtime-token/complete-listening-audio"
         started = self.client.post(start_url, json={"audio_duration_seconds": 1519.2}).get_json()
         self.assertTrue(started["ok"])
@@ -84,7 +94,7 @@ class MockExamRuntimeRouteTest(unittest.TestCase):
         self.assertEqual(first["deadline_at"], second["deadline_at"])
 
     def test_draft_round_trip_returns_only_student_answers_and_clock(self):
-        start_url = f"/api/exam/{self.exam_id}/session/runtime-token/start-listening"
+        start_url = f"/api/exam/{self.exam_id}/session/runtime-token/{self.start}"
         draft_url = f"/api/exam/{self.exam_id}/session/runtime-token/draft/listening"
         self.client.post(start_url, json={})
         saved = self.client.put(draft_url, json={"answers": {"1": "alpha"}})

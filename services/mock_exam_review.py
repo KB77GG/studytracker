@@ -1,8 +1,7 @@
 """模考复盘（教师后台）的纯逻辑 helper（不依赖 Flask 请求上下文）。
 
-交卷时已经把逐题判分结果写进 ``MockExamSession.*_results_json``。正常复盘只还原这份快照；
-另提供一个窄范围检测器，供路由幂等修复旧版 ``NOT``/``NOT GIVEN`` 控件值造成的历史误判。
-除此之外不重新判分。
+交卷时已经把逐题判分结果写进 ``MockExamSession.*_results_json``。复盘只还原这份快照，
+不重新判分。旧版 ``NOT``/``NOT GIVEN`` 控件值造成的历史误判只数出题数，提示老师核对。
 """
 
 from __future__ import annotations
@@ -15,7 +14,6 @@ from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-from services.ielts_practice_scoring import grade_reading_test_answers
 from services.question_type_review import reading_evidence
 
 UTC = timezone.utc  # noqa: UP017 - Python 3.10-compatible replacement.
@@ -242,15 +240,26 @@ def parse_json_dict(blob) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def build_writing_review_tasks(payload: dict | None) -> list[dict]:
-    """给写作复盘补齐可直接渲染的本地题图地址。"""
-    if not isinstance(payload, dict):
-        return []
+def essay_tasks(payload: dict | None) -> list[dict]:
+    """[Task 1, Task 2]，按题目自己的编号取，与卷内顺序无关。
 
+    作文按任务编号保存，所以找不到的那一题留空 {}，不拿另一题顶上。同一编号出现两次时，
+    无法知道当时考的是哪一题，也留空。
+    """
+    tasks = payload.get("tasks") if isinstance(payload, dict) else None
+    tasks = [task for task in tasks if isinstance(task, dict)] if isinstance(tasks, list) else []
+    found = []
+    for number in ("1", "2"):
+        same = [task for task in tasks if str(task.get("task")) == number]
+        whole = len(same) == 1 and str(same[0].get("prompt") or "").strip()
+        found.append(same[0] if whole else {})
+    return found
+
+
+def build_writing_review_tasks(payload: dict | None) -> list[dict]:
+    """[Task 1, Task 2]，给写作复盘补齐可直接渲染的本地题图地址。"""
     tasks = []
-    for raw_task in payload.get("tasks") or []:
-        if not isinstance(raw_task, dict):
-            continue
+    for raw_task in essay_tasks(payload):
         task = dict(raw_task)
         image_path = str(task.get("image") or "").strip().replace("\\", "/")
         parts = [part for part in image_path.split("/") if part]
@@ -262,14 +271,15 @@ def build_writing_review_tasks(payload: dict | None) -> list[dict]:
                 if not image_path.startswith("writing_tests/"):
                     image_path = f"writing_tests/{image_path}"
                 task["image_src"] = f"/static/{image_path}"
-        else:
+        elif task:
             task["image_src"] = ""
         tasks.append(task)
     return tasks
 
 
-def has_legacy_not_given_misgrade(results: list) -> bool:
-    """识别题库 key=NOT/text=GIVEN 造成的历史误判，不触碰其他历史成绩。"""
+def legacy_not_given_misgrades(results: list) -> int:
+    """旧系统把 key=NOT / text=GIVEN 的选项判错的题数。只供提示，不据此改成绩。"""
+    count = 0
     for result in results:
         if not isinstance(result, dict):
             continue
@@ -280,27 +290,8 @@ def has_legacy_not_given_misgrade(results: list) -> bool:
             marks = int(result.get("marks") or 1)
         except (TypeError, ValueError):
             continue
-        if answer in {"NG", "NOTGIVEN"} and value == "NOT" and awarded < marks:
-            return True
-    return False
-
-
-def repair_legacy_not_given_grade(session, reading_payload: dict | None) -> bool:
-    """按保存答案幂等修复旧版 ``NOT``/``NOT GIVEN`` 误判。"""
-    saved_results = parse_json_list(session.reading_results_json)
-    if not reading_payload or not has_legacy_not_given_misgrade(saved_results):
-        return False
-    answers = parse_json_dict(session.reading_answers_json)
-    if not answers:
-        return False
-    grade = grade_reading_test_answers(reading_payload, answers)
-    session.reading_correct = grade["correct"]
-    session.reading_total = grade["total"]
-    session.reading_accuracy = grade["accuracy"]
-    session.reading_ielts_score = grade["ielts_score"]
-    session.reading_results_json = json.dumps(grade["results"], ensure_ascii=False)
-    session.reading_wrong_numbers_json = json.dumps(grade["wrong_numbers"], ensure_ascii=False)
-    return True
+        count += answer in {"NG", "NOTGIVEN"} and value == "NOT" and awarded < marks
+    return count
 
 
 def local_time_text(value: datetime | None, fmt: str = "%Y-%m-%d %H:%M") -> str:
@@ -693,6 +684,7 @@ def _section_summary(
 ):
     return {
         "submitted": bool(submitted_at),
+        "awaits_check": bool(submitted_at) and total is None,
         "submitted_at_text": local_time_text(submitted_at),
         "correct": correct,
         "total": total,
@@ -740,7 +732,12 @@ def summarize_session(sess) -> dict:
         "started_at_text": local_time_text(sess.started_at),
         "finished_at_text": local_time_text(sess.finished_at),
         "listening": listening,
-        "reading": reading,
+        "reading": {
+            **reading,
+            "legacy_misgrades": legacy_not_given_misgrades(
+                parse_json_list(getattr(sess, "reading_results_json", None))
+            ),
+        },
         "writing": {
             "submitted": bool(sess.writing_submitted_at),
             "submitted_at_text": local_time_text(sess.writing_submitted_at),

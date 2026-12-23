@@ -326,9 +326,13 @@ class MockExamReviewWorkflowTest(unittest.TestCase):
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(conflict.get_json()["error"], "version_conflict")
 
+        # This older sitting has no record of its writing prompts: a teacher checks them first.
+        unchecked = self.client.post(clean_url + "/publish", json={"version": 2, "fields": fields})
+        self.assertEqual(unchecked.status_code, 409)
+        self.assertEqual(unchecked.get_json()["error"], "prompt_unverified")
         published = self.client.post(
             clean_url + "/publish",
-            json={"version": 2, "fields": fields},
+            json={"version": 2, "fields": fields, "prompt_confirmed": "missing"},
         )
         self.assertEqual(published.status_code, 200)
         self.assertEqual(published.get_json()["review"]["status"], "published")
@@ -494,7 +498,10 @@ class MockExamReviewWorkflowTest(unittest.TestCase):
             "task2_tr": "6", "task2_cc": "6", "task2_lr": "6", "task2_gra": "6",
             "overall_feedback": "Published feedback.",
         }
-        response = self.client.post(clean_url + "/publish", json={"version": 1, "fields": fields})
+        response = self.client.post(
+            clean_url + "/publish",
+            json={"version": 1, "fields": fields, "prompt_confirmed": "missing"},
+        )
         self.assertEqual(response.status_code, 200)
 
         self._login(self.student_id)
