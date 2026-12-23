@@ -130,6 +130,12 @@ class ReleaseCheckTest(WebPaperTest):
 
         self.paper("reading", other)
         self.assertIn("阅读：1 场对不上现行题库", self.look(0))
+        self.assertNotIn("旧误判", said)
+        marked_wrong = [{"answer": "NG", "value": "NOT", "marks": 1, "awarded": 0}]
+        self.sql(
+            f"UPDATE mock_exam_session SET reading_results_json = '{json.dumps(marked_wrong)}'"
+        )
+        self.assertIn("阅读：1 场有疑似 NOT GIVEN 旧误判", self.look(0))
         self.sql("UPDATE mock_exam_session SET listening_total = NULL")
         self.assertIn("听力：1 场等老师核对试卷后判分", self.look(0))
         with patch.object(check.reviews, "objective", side_effect=KeyError):

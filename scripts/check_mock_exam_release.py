@@ -43,6 +43,7 @@ from scripts.create_mock_exam_paper_tables import STATEMENTS
 from services import mock_exam_library as library
 from services import mock_exam_media as media
 from services import mock_exam_paper_copy as papers
+from services import mock_exam_review as review
 from services import mock_exam_review_papers as reviews
 from services.exam_sprint_papers import load_sprint_paper
 from services.exam_sprint_store import resolve_ninefen_document_path
@@ -220,9 +221,11 @@ def exams(report):
 def finished(report):
     """Every old sitting as its review will show it, and what teachers have to do."""
     rows = MockExamSession.query.filter_by(status=MockExamSession.STATUS_SUBMITTED).all()
-    states, ticks = Counter(), 0
+    states, ticks, misgraded = Counter(), 0, 0
     report.head("旧场次")
     for row in rows:
+        results = review.parse_json_list(row.reading_results_json)
+        misgraded += bool(review.legacy_not_given_misgrades(results))
         try:
             for section, (paper, _units) in reviews.objective(row, library.load).items():
                 states[section, paper.state] += 1
@@ -239,6 +242,8 @@ def finished(report):
             report.say(f"{name}：{hidden} 场对不上现行题库，复盘只显示作答和结果，成绩不变。")
         if waiting := shown.get("waiting"):
             report.say(f"{name}：{waiting} 场等老师核对试卷后判分。")
+    if misgraded:
+        report.say(f"阅读：{misgraded} 场有疑似 NOT GIVEN 旧误判。上线后只提示，不再自动更正。")
     if ticks:
         report.say(f"{ticks} 份写作批改还没有发布。发布前要先核对题目并勾选。")
 
