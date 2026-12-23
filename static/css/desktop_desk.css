@@ -6,6 +6,7 @@ body[data-desktop-home] {
   .brand span,.desk-name {font:700 23px/1.2 var(--sage-reader); color:var(--sage-saved); letter-spacing:-.04em}
   .desk-name {display:none}
   &[data-rail=closed] .desk-name {display:block; flex:none; padding-right:20px; border-right:1px solid var(--line)}
+  #whoMenu p {margin:0; padding:9px 10px 7px; border-top:1px solid var(--line); color:var(--ink-2); font-size:.8rem; overflow-wrap:anywhere}
   #desk .sp-app-header {min-height:78px; padding:16px 0; gap:20px}
   #desk h1 {font-size:20px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   #desk time {font-size:14px}

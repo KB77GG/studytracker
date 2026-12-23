@@ -4,6 +4,7 @@ An exam which has begun goes on to its end, also after the app was opened anew. 
 word study: see the suites of those pages.
 """
 
+import re
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -166,6 +167,21 @@ class DesktopAdmissionTest(Exam):
         for least in ("1", "latest", "0.1", " 0.0.1", 1):
             with patch.dict(self.app.config, PRACTICE_DESKTOP_MIN_VERSION=least):
                 self.read(self.client, HOME, 426)
+
+    def test_the_account_menu_names_the_version(self):
+        """For whoever helps the student. A newer app is only mentioned, nothing is held back."""
+
+        def menu(newest, version="0.1.0-d17.0"):
+            headers = {**DESKTOP_MARKERS, "X-StudyTracker-Client": "desktop/" + version}
+            with patch.dict(self.app.config, PRACTICE_DESKTOP_LATEST_VERSION=newest):
+                page = self.read(self.client, HOME, 200, headers).get_data(as_text=True)
+            return re.search(r"<p>桌面端 (.*?)</p>", page)[1]
+
+        for newest in ("", None, "0.1.0-d16.9", "0.1.0-d17.0", "0.1.0-d17.0+a", "latest", 1):
+            self.assertEqual(menu(newest), "0.1.0-d17.0", newest)
+        for newest in ("0.1.0-d17.1", "0.1.0", "1.0.0"):
+            self.assertEqual(menu(newest), f"0.1.0-d17.0<br>有新版 {newest}，可向老师索取")
+        self.assertEqual(menu("0.1.0", "0.1.0"), "0.1.0")
 
     def test_paused_comes_before_an_old_version(self):
         with self.closed("client_upgrade_required"), self.closed("desktop_paused"):

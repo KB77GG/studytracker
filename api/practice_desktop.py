@@ -170,7 +170,8 @@ def _refuse(reason, paper=None):
 def entry():
     if request.query_string:
         return redirect(HOME)
-    return study_desk.page(app_window=True, desktop_home=HOME)
+    version = practice_channel.version()
+    return study_desk.page(app_window=True, desktop_home=HOME, desktop_version=version)
 
 
 @desktop.get("/logout")

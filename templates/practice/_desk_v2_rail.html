@@ -44,6 +44,8 @@
       <template id="accountActions">
       {% if desktop_home %}
       <a href="{{ home }}logout">{{ icon('ArrowLeft') }}退出账号</a>
+      {% set version, newer = desktop_version %}
+      <p>桌面端 {{ version }}{% if newer %}<br>有新版 {{ newer }}，可向老师索取{% endif %}</p>
       {% else %}
       <a href="{{ home }}#settings">{{ icon('Settings') }}账号设置</a>
       <a href="/student/today">{{ icon('Calendar') }}今日计划</a>

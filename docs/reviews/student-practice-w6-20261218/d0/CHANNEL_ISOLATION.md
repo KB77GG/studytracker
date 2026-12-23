@@ -90,6 +90,7 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 - 过低时与暂停一样：不再开始新的，已经开始的做完（第 5 节的表）。入口返回 426 升级说明，数据返回 426 `client_upgrade_required`。暂停和过低同时成立时先报暂停。
 - **交卷不受版本门槛影响**：已打开的页面和已开考的模考照常提交、查回执，不返回 426。
 - 目前没有下载页，升级说明请学生向老师索取新版，并给出网页地址。有了自有下载页后再换成链接（Mac 未签名版需要手动下载，见 D1_PLAN）。
+- 学习桌的账号菜单写明本机的桌面端版本，方便老师排查。`PRACTICE_DESKTOP_LATEST_VERSION` 填了更新的版本号时，再加一行“有新版，可向老师索取”。它只提示，不限制任何功能；缺省、写错或不高于本机版本时不提示。
 
 ## 7. 扫码登录
 
@@ -139,6 +140,7 @@ D1.2 的桌面投影严格只读。沿用原列表的学生归属、日期状态
 | `PRACTICE_DESKTOP_USER_IDS` | "" | 十进制 CSV，与 W5 名单相互独立；格式错误时视为空 |
 | `PRACTICE_DESKTOP_ADMISSION_PAUSED` | False | 一键暂停桌面渠道（网页和小程序不受影响） |
 | `PRACTICE_DESKTOP_MIN_VERSION` | "" | 最低客户端版本（semver） |
+| `PRACTICE_DESKTOP_LATEST_VERSION` | "" | 最新客户端版本，只用于账号菜单里的新版提示 |
 | `PRACTICE_DESKTOP_HOSTS` | "" | 专属服务的单一主机与端口，空或非法一律关闭 |
 | `PRACTICE_DESKTOP_QR_ENABLED` | False | 桌面入口的扫码登录，另需 `PRACTICE_QR_LOGIN_ENABLED` |
 

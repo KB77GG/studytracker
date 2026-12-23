@@ -90,6 +90,13 @@ def outdated():
     return mine is None or least is None or mine < least
 
 
+def version():
+    """This app's version, and the newest one if the operator has named one that is newer."""
+    newest = current_app.config.get("PRACTICE_DESKTOP_LATEST_VERSION")
+    mine, latest = _order(_client()), _order(newest)
+    return _client(), newest if latest and mine < latest else None
+
+
 def paused():
     """Whether the operator holds the app back. Only the exact value False lets it go on."""
     held = current_app.config.get("PRACTICE_DESKTOP_ADMISSION_PAUSED", False) is not False
