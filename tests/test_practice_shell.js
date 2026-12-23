@@ -354,9 +354,10 @@ test('typing without a pause is saved every three seconds, and a failed save wai
   assert.equal(ui.status.dataset.tone, 'error')
 })
 
-test('a receipt confirms only what its save contained, and newer edits go out at once', async () => {
+test('a receipt confirms only what its save contained, and newer edits go out after the next pause', async () => {
+  const page = savingPage()
   for (const debounced of [true, false]) {
-    const page = savingPage()
+    page.sent.length = page.receipts.length = 0
     page.write('old')
     page.pause()
     await settled()
@@ -366,16 +367,29 @@ test('a receipt confirms only what its save contained, and newer edits go out at
     assert.deepEqual(page.sent, ['old'], 'one save at a time')
     page.receipts[0](true)
     await settled()
-    assert.deepEqual(page.sent, ['old', 'latest'])
+    assert.deepEqual(page.sent, ['old'], 'nor one after the other while the student types')
     assert.equal(page.status.textContent, '保存中')
     page.back.fire('click')
-    assert.equal(page.dialog.shown, 1, 'the newest edit is still unsaved')
+    assert.equal(page.dialog.shown, debounced ? 1 : 2, 'the newest edit is still unsaved')
+    page.pause()
+    await settled()
+    assert.deepEqual(page.sent, ['old', 'latest'])
     page.receipts[1](true)
     await settled()
     assert.match(page.status.textContent, /^已保存 /)
     page.pause()
     await settled()
     assert.equal(page.sent.length, 2, 'nothing is sent twice')
+    // Who waits for all of it does not wait for a pause. Afterwards the pauses count again.
+    page.write('more')
+    const all = page.shell.flush()
+    await settled()
+    page.write('all')
+    page.receipts[2](true)
+    await settled()
+    assert.deepEqual(page.sent.slice(2), ['more', 'all'])
+    page.receipts[3](true)
+    assert.equal(await all, true)
   }
 })
 
@@ -704,8 +718,10 @@ for (const subject of ['listening', 'reading']) {
     }
     receipts[0]()
     await settled()
-    assert.deepEqual(bodies, [{ q1: 'old' }, { q1: 'latest' }])
     assert.equal(ui.status.textContent, '保存中')
+    pause()
+    await settled()
+    assert.deepEqual(bodies, [{ q1: 'old' }, { q1: 'latest' }])
     receipts[1]()
     await settled()
     assert.match(ui.status.textContent, /^已保存 /)
