@@ -11,6 +11,8 @@ from services.exam_sprint_catalog import load_sprint_catalog
 from services.exam_sprint_papers import SprintPaperError
 from services.mock_exam_sitting import begin_write
 
+TRY = "无法由系统核对。开考前请在浏览器里打开，确认能播放或显示。"
+
 
 def _pincode(form, generate):
     pincode = form.get("pincode", "").strip().upper() or generate()
@@ -36,8 +38,10 @@ def back_in_use(exam):
 
     It is on in any case: students who sit it already may have to get back in.
     """
-    found = copies.obstacles(exam, library.load) if exam.is_active else []
-    return {"notice": f"已启用，但现在还不能开考：{'；'.join(found)}。"} if found else {}
+    found, unknown = copies.obstacles(exam, library.load) if exam.is_active else ([], [])
+    if found:
+        return {"notice": f"已启用，但现在还不能开考：{'；'.join(found)}。"}
+    return {"notice": f"已启用。{'、'.join(unknown)}{TRY}"} if unknown else {}
 
 
 def create_mock_exam():
@@ -70,7 +74,7 @@ def create_mock_exam():
             )
             exam = _create(setup, name, _pincode(request.form, _generate_mock_exam_pincode))
             for what in setup.unknown:
-                flash(f"{what}无法由系统核对。开考前请在浏览器里打开，确认能播放或显示。")
+                flash(what + TRY)
             flash(f"模考「{exam.name}」已创建，pincode：{exam.pincode}")
             return redirect(url_for("admin_mock_exams_index"))
         except SprintPaperError as exc:

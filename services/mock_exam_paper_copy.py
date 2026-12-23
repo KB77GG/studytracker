@@ -79,15 +79,19 @@ def obstacle(section, paper, test_id):
     return media.lost_sound(paper) if section == "listening" else None
 
 
-def obstacles(exam, library):
-    """Why this exam would not start, section by section. Empty when it would."""
-    found = []
-    for section in configured(exam):
-        test_id = getattr(exam, f"{section}_test_id")
-        paper = freeze(section, library(section, test_id))
-        gone = f"找不到{check.NAMES[section]}试卷 {test_id}"
-        found.append(obstacle(section, paper, test_id) if paper else gone)
-    return [reason for reason in found if reason]
+def readiness(section, test_id, library):
+    """(why this section would not start, what a person has to look at first), for teachers."""
+    paper = freeze(section, library(section, test_id))
+    if not paper:
+        return f"找不到{check.NAMES[section]}试卷 {test_id}", []
+    reason = obstacle(section, paper, test_id)
+    return reason, [] if reason else media.unknown(section, paper)
+
+
+def obstacles(exam, library, look=readiness):
+    """The same for a whole exam: ([reason], [what to look at])."""
+    found = [look(k, getattr(exam, f"{k}_test_id"), library) for k in configured(exam)]
+    return [why for why, _ in found if why], [what for _, unknown in found for what in unknown]
 
 
 def begun(row, section=None):

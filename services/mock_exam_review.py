@@ -263,9 +263,9 @@ def build_writing_review_tasks(payload: dict | None) -> list[dict]:
     return [{**task, "image_src": sources.picture(task)} if task else {} for task in tasks]
 
 
-def legacy_not_given_misgrades(results: list) -> int:
-    """旧系统把 key=NOT / text=GIVEN 的选项判错的题数。只供提示，不据此改成绩。"""
-    count = 0
+def legacy_not_given_misgrades(results: list) -> list[str]:
+    """旧系统把 key=NOT / text=GIVEN 的选项判错的题号。只供提示，不据此改成绩。"""
+    found = []
     for result in results:
         if not isinstance(result, dict):
             continue
@@ -276,8 +276,9 @@ def legacy_not_given_misgrades(results: list) -> int:
             marks = int(result.get("marks") or 1)
         except (TypeError, ValueError):
             continue
-        count += answer in {"NG", "NOTGIVEN"} and value == "NOT" and awarded < marks
-    return count
+        if answer in {"NG", "NOTGIVEN"} and value == "NOT" and awarded < marks:
+            found.append(str(result.get("q") or "?"))
+    return found
 
 
 def local_time_text(value: datetime | None, fmt: str = "%Y-%m-%d %H:%M") -> str:

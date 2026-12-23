@@ -341,19 +341,20 @@ class ReviewUnitsTest(unittest.TestCase):
         self.assertEqual(review.parse_json_dict("[]"), {})
         self.assertEqual(review.parse_json_dict("{not json"), {})
 
-    def test_only_legacy_split_not_given_misgrades_are_counted(self):
-        def result(answer, value, awarded):
-            return {"answer": answer, "value": value, "marks": 1, "awarded": awarded}
+    def test_only_legacy_split_not_given_misgrades_are_named(self):
+        def result(number, answer, value, awarded):
+            return {"q": number, "answer": answer, "value": value, "marks": 1, "awarded": awarded}
 
         found = [
-            result("NG", "NOT", 0),
-            result("NOT GIVEN", "not", 0),
-            result("NG", "NOT", 1),
-            result("N", "YES", 0),
-            result("NG", "NO", 0),
+            result("30", "NG", "NOT", 0),
+            result("31", "NOT GIVEN", "not", 0),
+            result("32", "NG", "NOT", 1),
+            result("33", "N", "YES", 0),
+            result("34", "NG", "NO", 0),
+            result(None, "NG", "NOT", 0),
             "damaged",
         ]
-        self.assertEqual(review.legacy_not_given_misgrades(found), 2)
+        self.assertEqual(review.legacy_not_given_misgrades(found), ["30", "31", "?"])
 
 
 class SummaryTest(unittest.TestCase):

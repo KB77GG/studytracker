@@ -144,7 +144,13 @@ class ObjectivePagesTest(FilesTest):
     RECORDINGS = ("part1.mp3", "Part 2.MP3", "ielts20/part.m4a", "part.aac", "part1.mp3?v=2")
     RECORDINGS += ("Part%202.MP3", "../listening/part1.mp3")
     RECORDINGS += ("/static/listening/part1.mp3", ASSETS + KEPT + ".mp3")
-    RECORDINGS += ("paper.json", "absent.aac", "/static/listening/absent.flac", "empty.mp3", "ABSENT.MP3")
+    RECORDINGS += (
+        "paper.json",
+        "absent.aac",
+        "/static/listening/absent.flac",
+        "empty.mp3",
+        "ABSENT.MP3",
+    )
     RECORDINGS += (ASSETS + GONE + ".mp3", ASSETS + "part1.mp3", ELSEWHERE + "part1.mp3")
     RECORDINGS += ("//example.com/part1.mp3", "/static/listening/", "/assets/absent.mp3")
 
@@ -221,7 +227,9 @@ class ObjectivePagesTest(FilesTest):
                     continue
             with self.subTest(name):
                 self.fresh_sitting()
-                self.s.paper(name[0]).write_text(json.dumps({**paper, "id": f"synthetic-{name[0]}"}))
+                self.s.paper(name[0]).write_text(
+                    json.dumps({**paper, "id": f"synthetic-{name[0]}"})
+                )
                 self.begin(name[0])
                 for source in wanted:
                     self.assertTrue(self.gets(source), source)
@@ -291,7 +299,11 @@ class TeacherTest(FilesTest):
         self.assertEqual(self.teacher.post(url).get_json(), {"ok": True, "is_active": False})
         reply = self.teacher.post(url).get_json()  # those who sit it already have to get back in
         self.assertTrue(reply["is_active"])
-        self.assertIn("听力第 1 部分的录音缺失", reply["notice"])
+        self.assertIn("还不能开考：听力第 1 部分的录音缺失", reply["notice"])
+        self.recording("/assets/part1.mp3")
+        self.assertNotIn("notice", self.teacher.post(url).get_json())
+        reply = self.teacher.post(url).get_json()
+        self.assertIn("听力第 1 部分的录音（/assets/part1.mp3）无法由系统核对", reply["notice"])
 
 
 if __name__ == "__main__":

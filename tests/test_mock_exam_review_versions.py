@@ -353,8 +353,8 @@ class OlderReviewTest(ReviewTest):
         self.assertIn("ORIGINAL ANSWER", pages["admin"])
         for page in pages.values():
             self.assertNotIn("REVISED ANSWER", page)
-        for name in ("admin", "list"):
-            self.assertIn("NOT GIVEN 旧误判", pages[name])
+        self.assertIn("阅读第 1 题疑似 NOT GIVEN 旧误判", pages["admin"])
+        self.assertIn("1 题疑似 NOT GIVEN 旧误判", pages["list"])
         self.assertNotIn("NOT GIVEN 旧误判", pages["review"])
 
     def views_of_results(self):

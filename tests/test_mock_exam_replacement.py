@@ -457,7 +457,7 @@ class TransactionTest(ReplacementTest):
                 for order in ({}, {"mode": "choose", "form": chosen}):
                     error = self.refused("paper", order=self.order(**order))
                     self.assertIn("原场继续，没有任何改动", error)
-                    self.assertIn(check.problem(section, paper) or "有题图缺失", error)
+                    self.assertIn(check.problem(section, paper) or "题图缺失", error)
                 path.write_text(whole)
         self.replace()
 
@@ -486,13 +486,14 @@ class TransactionTest(ReplacementTest):
                 damage()
                 self.refused("paper")
                 self.recording.write_bytes(whole)
+        [group] = exam_payload("listening")["sections"][0]["groups"]
         for unit in (
             {"audio": ""},
             {"audio": None},
             {"audio": "https://elsewhere.invalid/a.mp3"},
             {"audio": "/elsewhere/a.mp3"},
             {"audio": "/practice/sprint/assets/recording.wav"},  # there, but not served
-            {"img_local": "/static/listening_tests/images/not-there.png"},
+            {"groups": [group | {"img_local": "listening_tests/images/not-there.png"}]},
         ):
             with self.subTest(unit):
                 self.add_paper("listening", **unit)
