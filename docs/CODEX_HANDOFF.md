@@ -1,5 +1,19 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-23 — 第四轮复审 6 类 P1、1 项 P2 补修，重复场次处理（Claude 云端会话，已推送开发分支）
+
+- **从[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)开始审阅。** 分支 `claude/laughing-pasteur-il1c9z`，基线 `134933a9`，产品代码到 `ff3cf7ed`，用 `git log --stat 134933a9..ff3cf7ed` 看改动。报告里有审阅方反例的前后对照。
+- **已修**：准时的答案不再被超时收卷抢先；保存回执只确认对应的版本；交卷失败可以重试；试卷按学生页面的真实控件核对；作文按任务编号配题；题目标识对不上就不判分；录音按原件清单逐字节核对。阅读机经 92-58 第 30 题已校订为 NOT GIVEN，没有重判旧成绩。
+- **新功能**：同一学生有多个有效场次时，老师可以[核对并作废重复场次](reviews/student-practice-w6-20261218/d1-12/STAGE3_REPLACEMENT.md#核对并作废重复场次)。新增表 `mock_exam_duplicate`，由 `scripts/create_mock_exam_replacement_table.py` 一起建。
+- **自查另外修好**：倒计时按服务器时间；换电脑后旧草稿不再盖掉已保存的答案；交卷按钮不再盖住「下一题」；「今天」一律按北京时间。
+- **CI**：84 个从未运行的 Python 测试模块和全部前端测试已接入，新增 `mock-exams`、`pages-and-tasks`、`desktop-main-process` 三个任务。新增测试文件必须写进 `ci.yml`，否则 `tests.test_ci_runs_every_test` 会失败。
+- **网页补丁已重新生成**：[web-on-main.patch](reviews/student-practice-w6-20261218/d1-12/web-on-main.patch)，基于 `main@675e9426`，单独套用并跑完 main 自己的 CI 步骤。main 有新提交时要重新核对。
+- **启用换卷或桌面模考前必须先生成录音清单**：在有原始录音的电脑上运行 `scripts/check_listening_recordings.py --write` 并提交 `data/listening_recordings.json`，见[题库导入手册](IMPORT_PIPELINES.md)。没有清单时这两处会拒绝，网页普通模考不受影响。服务器不再需要 `ffprobe`。
+- **等负责人决定**：小程序的提交时间存北京时间，网页存 UTC，待批列表里网页提交会显得早 8 小时；历史数据已混存，没有改。
+- **请老师核对**：阅读机经 92-58 第 32 题，以及缺题目文字的 4 份听力机经，位置见复验报告。
+- **下一步**：Codex 第五轮审阅；在 Mac 上点验原生全屏的红色按钮，并用新代码复跑一次换卷；网页修复上线、建表、启用换卷都另行授权。
+- 没有合并 main、部署、动生产库，也没有开启正式模考或换卷。线上仍有 W1–W5 和本轮的 A、B，修复上线前，有人在网页模考时不要向主线推送试卷变更。
+
 ## 2026-12-23 — 第四轮复审交接，供 Claude 直接拉取
 
 - **先看[第四轮复审入口](reviews/student-practice-w6-20261218/d1-12/codex-review-4/README.md)**。原交接包的 7 个文件均已原样放进本目录，含[报告](reviews/student-practice-w6-20261218/d1-12/codex-review-4/Sage-Path-98b67c8b-REVIEW.md)、Q30 校订补丁和 5 个复现脚本。报告末尾的未推送状态指复审时点。本次只交付材料和记录，未套用补丁。

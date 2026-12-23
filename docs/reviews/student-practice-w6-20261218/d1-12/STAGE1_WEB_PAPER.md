@@ -38,6 +38,19 @@
 | 旧作文题目缺失 | 发布提示与实际情况不符 | 按缺失、只剩一题、刚变化、未核对分别提示 |
 | 试卷记录缺失后的其他科目 | 单独固定，老师不知道 | 成绩明细写明是哪几科 |
 
+## 第四轮复审补修（基线 `134933a9`）
+
+| 问题 | 修复前 | 修复后 |
+|---|---|---|
+| 准时的答案与超时收卷同时到达 | 数据库先处理谁不一定，可能收走旧稿 | 按到达服务器的先后处理，由 `services/mock_exam_arrivals.py` 排队 |
+| 保存回执 | 旧回执把新修改也标成「已保存」 | 回执只确认它那一版，新修改立即补传 |
+| 交卷失败 | 按钮能点，却不再发送 | 先查回执，没有收到才重发 |
+| 试卷检查 | 缺题、标识不可用、选项选不出来也能开考 | 按学生页面的真实控件逐题核对 |
+| 作文配题 | 按排列位置，倒序或缺题时配错 | 按任务编号 |
+| 题目标识变化后老师确认判分 | 正确答案被写成空白 | 对不上就保持待核对并列出差异 |
+| 倒计时 | 跟着学生电脑的时钟 | 按服务器时间 |
+| 换电脑后的草稿 | 旧草稿可能盖掉别处已保存的答案 | 先读服务器草稿，只合并本机改过的题 |
+
 ## 现在的规则
 
 - **一场考试只有一份试卷记录。** 它和开始计时写在同一个事务里，网页和桌面共用。先取得写入权再读状态，所以并发开考只固定一次。
@@ -52,9 +65,9 @@
 ## 审阅范围
 
 - 网页部分是提交 `a8158729`，桌面共用记录是紧随其后的 `539fd757`。本分支上两者要一起用。
-- 单独审阅网页请看 [web-on-main.patch](web-on-main.patch)。它是网页部分移植到 `main@675e9426`（2026-12-22 核对仍是最新主线）的完整差异，含上面两轮补修，已去掉桌面专用代码，CI 也已改好。`git apply` 可直接套用。主线之后若有新提交，需重新核对。
-- 新增文件：`services/mock_exam_{web,sitting,library,media,paper_check,review_papers}.py`、`scripts/create_mock_exam_paper_tables.py`、`templates/exam/paper_unavailable.html`、`templates/admin/_mock_exam_paper_checks.html`。`app.py` 的三科页面和提交路由改为薄封装，净减约 150 行。
-- `exam/process.html` 改了一句提示文字，`listening/test_practice.html` 改了开考前的录音检查。都在字节锁测试里逐字登记，没有改计时和监考代码。
+- 单独审阅网页请看 [web-on-main.patch](web-on-main.patch)。它是网页部分移植到 `main@675e9426`（2026-12-23 核对仍是最新主线）的完整差异，含上面三轮补修，已去掉桌面专用代码，CI 也已改好。`git apply` 可直接套用。主线之后若有新提交，需重新核对。
+- 新增文件：`services/mock_exam_{web,sitting,arrivals,library,media,paper_check,paper_controls,review_papers}.py`、`static/js/mock_exam_{clock,hand_in}.js`、`scripts/create_mock_exam_paper_tables.py`、`templates/exam/paper_unavailable.html`、`templates/admin/_mock_exam_paper_checks.html`。`app.py` 的三科页面和提交路由改为薄封装，净减约 150 行。
+- 四个考试页仍受字节锁测试保护。第四轮改了草稿、共用脚本和交卷三段，核准后的文本存在 `tests/approved_exam_scripts.py`，其余部分逐字节不变。监考代码没有改。
 
 ## 验证
 

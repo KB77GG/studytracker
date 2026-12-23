@@ -133,14 +133,15 @@ COMMIT;
 
 | 命令（`D` 为本目录） | 结果 |
 |---|---|
-| `acceptance/run.sh units tests.test_mock_exam_replacement tests.test_mock_exam_replacement_desktop` | 54 + 13 项通过 |
-| `acceptance/run.sh web` 真实 Chromium 全流程 | 通过，页面错误 0，弹窗 0，手机宽度无横向滚动 |
+| `acceptance/run.sh units tests.test_mock_exam_replacement tests.test_mock_exam_replacement_desktop` | 56 + 15 项通过 |
+| `acceptance/run.sh units tests.test_mock_exam_duplicates` | 27 项通过 |
+| `acceptance/run.sh web replacement`、`web duplicates` 真实 Chromium | 通过，页面错误 0，弹窗 0，手机宽度无横向滚动 |
 | `acceptance/run.sh desk replaced 1280x840` 真实 Electron 窗口 | 通过 |
 | `acceptance/run.sh desk lost 1280x840` 新录音丢失再恢复 | 通过 |
 | 原有窗口场景 `edited close clock hide bound resume reviews withdrawn words list twins empty` | 12 项全部通过 |
 | 监考、批改、配卷、网页试卷固定、运行时各组 | 通过，项数见[复验报告](REVERIFICATION.md) |
-| `portable/run.sh units` | 329 项，324 通过，5 跳过 |
-| `portable/node.sh` | 246 通过，0 失败 |
+| `portable/run.sh units` | 402 项，395 通过，7 跳过 |
+| `portable/node.sh` | 339 通过，0 失败 |
 
 `acceptance/run.sh web` 需要设好 `NODE_PATH`（含 Playwright）和 `D112_CHROMIUM`（浏览器绝对路径）。窗口场景需要 `D112_ELECTRON`。
 

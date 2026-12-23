@@ -1,5 +1,9 @@
 # 工作日志（跨账号 / 跨任务 / 跨机器进度同步）
 
+## 2026-12-23 — 第四轮复审 6 类 P1、1 项 P2 补修，重复场次处理（Claude）
+
+每项先复现再修复，推送到 `claude/laughing-pasteur-il1c9z`，见[复验报告](reviews/student-practice-w6-20261218/d1-12/REVERIFICATION.md)。应用了阅读第 30 题校订，新增老师核对并作废重复场次，84 个从未运行的测试模块接入 CI，网页补丁已重新生成。待办：在有原始录音的电脑上生成录音清单，决定提交时间怎么统一，请老师核对 5 处题库疑点，点验 Mac 原生全屏红色按钮。没有合并、部署或动生产库，换卷和正式模考仍关闭。
+
 ## 2026-12-23 — 第四轮复审材料入库
 
 基于 `98b67c8b` 添加[Claude 交接入口](reviews/student-practice-w6-20261218/d1-12/codex-review-4/README.md)、报告、Q30 校订补丁及复现脚本。补丁适用性检查通过，12 项 Python 和 1 项 Node 观察复现关键问题。未应用补丁、改业务代码、合并 main 或部署。详见 [CODEX_HANDOFF.md](CODEX_HANDOFF.md)。
