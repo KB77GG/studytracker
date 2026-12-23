@@ -158,7 +158,8 @@
       ms = seconds == null ? elapsed() : seconds * 1000;
       active.base = submission?.attempt_count;
       active.task = submission?.task_id;
-      if (writable && attemptId) {
+      // After a conflict the receipt is that of another round. What was written here is not part of it.
+      if (writable && attemptId && !stopped) {
         try { localStorage.setItem(historyKey(attemptId), JSON.stringify({prefix})); } catch (_) {}
       }
       since = null;

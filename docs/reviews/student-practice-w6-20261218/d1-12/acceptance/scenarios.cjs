@@ -486,6 +486,18 @@ const mobile = async (t, path, body) => {
 };
 exports.crossed = async t => {
   const {assert, extra} = t, out = {};
+  const shown = {
+    async reading() {
+      const text = await t.run("document.querySelector('#spReview').textContent.replace(/\\s/g,'')");
+      assert.match(text, /第4题.*我的答案iron/);  // at the question which the student had before
+      return text.slice(0, 60);
+    },
+    async listening() {
+      const [value, text] = await t.run("[document.querySelector('#practiceView input:not([type=range])').value, document.querySelector('#resultBox').textContent.replace(/\\s+/g,' ').trim()]");
+      assert.equal(value, 'Friday');
+      return text;
+    }
+  };
   const today = await mobile(t, '/miniprogram/student/tasks/today');
   const papers = [['reading', extra.twinA, 'passage_number', {q3: 'April', q4: 'steel'}, {q3: 'May', q4: 'iron'}],
     ['listening', extra.listen, 'section_number', null, {q11: 'Friday'}]];
@@ -518,15 +530,19 @@ exports.crossed = async t => {
     assert.equal(await t.run('location.pathname'), pathname);
     out[kind] = await t.text('#paperDelivery p');
     await t.shot('crossed-' + kind);
-    const button = kind === 'reading' ? '查看已交的结果' : '返回学习桌';
-    const press = () => t.call(name => [...document.querySelectorAll('#paperDelivery button')].find(b => b.textContent === name).click(), button);
-    if (kind === 'reading') {
-      await press();
-      await t.until(() => t.run("!document.querySelector('#paperDelivery')&&/我的答案May/.test(document.querySelector('#spReview')?.textContent.replace(/\\s/g,''))"), 'receipt');
-      await t.shot('crossed-receipt');
-    } else await toDesk(t, press);
+    // The app closes at this moment. The page cannot open again, and still shows the result.
+    const [flag, title] = kind === 'reading' ? [PAUSED, '桌面端暂停使用'] : [NEWER, '请更新桌面端'];
+    await t.restart(flag);
+    await t.call(name => [...document.querySelectorAll('#paperDelivery button')].find(b => b.textContent === name).click(), '查看已交的结果');
+    await t.until(() => t.run("!document.querySelector('#paperDelivery')&&!!document.body.dataset.receipt"), 'receipt');
+    assert.equal(await t.run('location.pathname'), pathname);
+    out[kind + 'Shown'] = await shown[kind](t);
+    await t.shot('crossed-receipt-' + kind);
+    await t.call(path => location.assign(path), pathname);
+    await closedPage(t, title);
+    await t.restart();
+    await toDesk(t, () => t.click('main a'));
   }
-  await goHome(t);
   out.rows = [await readRow(t, extra.twinA), await readRow(t, extra.listen)].map(r => r[2]);
   return out;
 };

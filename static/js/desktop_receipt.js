@@ -62,10 +62,11 @@
     const response = await fetch(url, {cache: 'no-store', credentials: 'same-origin',
       headers: {'X-Practice-Receipt': String(shown)}});
     if (response.status !== 409) return response;
-    return new Promise(() => {
+    return new Promise(resolve => {
       notice(`本页打开的是回执 #${shown}，打开期间又交了一次。`, () => {
         accept(null);
-        location.reload();
+        // This page may not open again just now, when the app is paused or has to be updated.
+        resolve(fetch(url, {cache: 'no-store', credentials: 'same-origin'}));
       });
     });
   }

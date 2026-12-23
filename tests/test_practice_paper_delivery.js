@@ -13,7 +13,7 @@ const MINE = {q3: 'April', q4: 'steel'};
 
 function open(path, replies, stored = new Map()) {
   let dialog = null, sounds = 1;
-  const alerts = [], went = [], asked = [];
+  const alerts = [], went = [], asked = [], urls = [];
   const element = tag => ({tag, children: [], style: {}, textContent: '', open: false,
     append(...nodes) { this.children.push(...nodes); }, replaceChildren() { this.children = []; },
     showModal() { this.open = true; }, remove() { dialog = null; }});
@@ -28,6 +28,7 @@ function open(path, replies, stored = new Map()) {
       querySelectorAll: () => [{pause: () => { sounds = 0; }}], body: {append(node) { dialog = node; }}},
     fetch: async (url, options) => {
       asked.push(options.method || 'GET');
+      urls.push(url);
       const {status = 200, ...data} = replies.shift();
       if (!status) throw new TypeError('offline');
       return {ok: status < 400, status, json: async () => data};
@@ -39,7 +40,7 @@ function open(path, replies, stored = new Map()) {
     {task_type: 'assigned_task', can_write: true}, null, 'v1');
   const settle = () => new Promise(resolve => setImmediate(resolve));
   return {
-    paper, stored, alerts, went, asked, settle, sounds: () => sounds,
+    paper, stored, alerts, went, asked, urls, settle, sounds: () => sounds, account: context.PracticeAccount,
     pending: () => [...stored.keys()].filter(key => key.endsWith(':pending')),
     said: () => dialog && dialog.children.map(node => node.textContent),
     press(label) { dialog.children.find(node => node.textContent === label).onclick(); return settle(); },
@@ -61,11 +62,68 @@ test('the app says that another round counts, and waits for the student', async 
     assert.deepEqual(p.went, [], 'the answers stay in sight until the student goes on');
     assert.equal(p.sounds(), 0);
     assert.deepEqual([p.alerts, p.pending()], [[], []]);
-    await p.press('查看已交的结果');
     await p.press('返回学习桌');
-    assert.deepEqual(p.went, ['reload', '/practice/desktop/']);
+    assert.deepEqual(p.went, ['/practice/desktop/']);
     assert.equal(p.stored.has('paper-v2:demo:reading:ielts11_test1_reading:8:2'), false, 'no draft is offered again');
   }
+});
+
+// Opening the page anew would lead to the entrance while the app is paused or has to be updated.
+const THEIRS = {ok: true, received: true, attempt_id: 31, material_version: 'v1',
+  submission: {task_id: 8, attempt_count: 1, answers: {q3: 'May', q4: 'iron'}}};
+async function refused(...replies) {
+  const p = open(DESKTOP, [{status: 409, error: 'stale_round'}, ...replies]);
+  p.shown = [];
+  p.paper.delivery.check(async response => {
+    const data = await response.json();
+    p.shown.push(data);
+    p.paper.finish(data.submission, data.attempt_id);
+  });
+  await p.submit();
+  await p.press('查看已交的结果');
+  await p.settle();
+  return p;
+}
+
+test('the result which counts is shown by the page which is open', async () => {
+  const p = await refused(THEIRS);
+  assert.deepEqual([p.shown, p.said(), p.went], [[THEIRS], null, []]);
+  assert.deepEqual([p.asked, p.urls[1]], [['POST', 'GET'], DESKTOP + '/submission'], 'the latest one, not that of this round');
+  assert.ok([...p.stored.values()].includes(JSON.stringify(MINE)), 'what was written here is kept');
+  assert.equal([...p.stored.keys()].some(key => key.startsWith('paper-history')), false, 'and does not belong to that receipt');
+});
+
+test('a result which cannot be read right now is asked for again', async () => {
+  for (const failure of [{status: 0}, {status: 503, error: 'integrity_unavailable'}]) {
+    const p = await refused(failure, failure, THEIRS);
+    for (let i = 0; i < 2; i++) {
+      assert.deepEqual([p.said()[0], p.said().slice(2)], ['暂时打不开已交的结果', ['再试一次', '返回学习桌']]);
+      assert.match(p.said()[1], /成绩已经收到/);
+      await p.press('再试一次');
+      await p.settle();
+    }
+    assert.deepEqual([p.shown.length, p.said(), p.went], [1, null, []]);
+  }
+});
+
+test('the page says what else may have happened meanwhile', async () => {
+  const exam = await refused({status: 409, error: 'exam_active'});
+  assert.deepEqual([exam.shown, exam.went], [[], ['desk']]);
+  const other = await refused({status: 403, error: 'desktop_not_enabled'});
+  assert.deepEqual([other.shown, other.said()[0]], [[], '需要重新核实权限']);
+  const taken = await refused({ok: true, received: false, submission: null});
+  assert.deepEqual([taken.shown, taken.said()[0]], [[], '作业已有变化']);
+});
+
+test('nothing is shown once another account has signed in', async () => {
+  const p = open(DESKTOP, [{status: 409, error: 'stale_round'}, THEIRS]);
+  let shown = 0;
+  p.paper.delivery.check(() => { shown++; });
+  await p.submit();
+  p.account.stale = true;
+  await p.press('查看已交的结果');
+  await p.settle();
+  assert.deepEqual([shown, p.asked], [0, ['POST', 'GET']]);
 });
 
 test('the app does not claim a result when the assignment itself was changed', async () => {

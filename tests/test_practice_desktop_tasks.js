@@ -253,15 +253,17 @@ test('a review shows the receipt which was chosen, or says that there is a newer
   assert.deepEqual(before.calls, ['9']);
   assert.equal(before.window.DesktopReceipt.expected(before.store), 9);
 
-  // Redone while the page was open: the server refuses, and the page never gets another round.
+  // Redone while the page was open: the server refuses, and the page gets no other round unasked.
   const during = receiptPage(9);
   during.server.latest = 12;
-  let arrived = false;
-  during.open(9).then(() => { arrived = true; });
+  let arrived = null;
+  during.open(9).then(response => { arrived = response.status; });
   await settle();
-  assert.deepEqual([arrived, during.dialogs.length, during.calls], [false, 1, ['9']]);
+  assert.deepEqual([arrived, during.dialogs.length, during.calls], [null, 1, ['9']]);
+  // The page stays: it might not open again, when the app is paused or has to be updated.
   during.press('查看最新一次');
-  assert.deepEqual(during.moves, ['reload']);
+  await settle();
+  assert.deepEqual([arrived, during.calls, during.moves], [200, ['9', undefined], []]);
   assert.equal(during.window.DesktopReceipt.expected(during.store), null);
   assert.equal((await during.open(12)).status, 200);
 

@@ -90,6 +90,24 @@
       PracticeAccount.leaveDesk();
       return true;
     }
+    // This page may not open again just now, when the app is paused or has to be updated.
+    // Its receipt can always be read, so the result is shown here.
+    async function received() {
+      panel('正在打开已交的结果', '请稍候。');
+      let response;
+      try {
+        response = await timed(path + '/submission', {credentials:'same-origin'});
+        if (response.status >= 500) throw Error();
+      } catch (_) {
+        return panel('暂时打不开已交的结果', '成绩已经收到，不受影响。请检查网络后再试。',
+          [['再试一次', received], home]);
+      }
+      if (!response.ok) return examining(response) || denied();
+      if (!response.data.attempt_id || !response.data.submission) return explain('task_changed');
+      if (PracticeAccount.stale) return;
+      close();
+      await restore(response);
+    }
     // The desktop app shows no alerts, and an assignment is handed in only once there.
     function explain(code) {
       const told = {
@@ -97,7 +115,7 @@
       };
       told.stale_round = told.round_conflict = ['这份作业已经交过卷',
         '成绩以已收到的那次为准，它可能来自手机或网页。本页的作答没有提交，也不计入成绩。',
-        [['查看已交的结果', () => location.reload()], home]];
+        [['查看已交的结果', received], home]];
       if (!desktop || !told[code]) return false;
       document.querySelectorAll('audio').forEach(a => a.pause());
       panel(...told[code]);

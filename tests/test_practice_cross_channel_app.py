@@ -9,6 +9,7 @@ from threading import Barrier, Thread
 from unittest.mock import patch
 from uuid import uuid4
 
+from tests.desktop_receipt_cases import CLOSED
 from tests.test_practice_channel_isolation_app import DESKTOP_MARKERS, LAB
 from tests.test_practice_desktop_listening_app import DesktopListeningTest as _Listening
 from tests.test_practice_desktop_reading_app import DesktopReadingTest as _Reading
@@ -135,6 +136,25 @@ class Channels:
                 path = f"/student/{self.kind}/cambridge/{self.task}?token={self.token(self.task)}"
                 self.assertEqual(self.mobile(path)["submission"]["answers"], self.right)
 
+    def test_an_open_page_reads_the_result_of_another_while_nothing_new_begins(self):
+        """The app is paused, or has to be updated: its page would not open a second time."""
+        for settings, reason, _ in CLOSED:
+            with self.subTest(reason):
+                self.reset()
+                data = self.hand_in("published", self.right)[1]
+                counted = self.kept()
+                with patch.dict(self.app.config, settings):
+                    status, refused = self.hand_in("desktop", self.wrong)
+                    self.assertEqual((status, refused["error"]), (409, "stale_round"))
+                    page = self.read(self.client, self.path, 302)
+                    self.assertEqual(page.location, "/practice/desktop/")
+                    receipt = self.read(self.client, self.path + "/submission").get_json()
+                self.assertEqual(receipt["attempt_id"], data["attempt_id"])
+                self.assertEqual(receipt["submission"]["answers"], self.right)
+                self.assertEqual(receipt["material_version"], self.version)
+                self.assertTrue(receipt["review"])
+                self.assertEqual(self.kept(), counted)
+
     def test_a_redo_elsewhere_is_a_second_round_and_the_app_follows(self):
         for channel in ("web", "phone"):
             with self.subTest(channel):
@@ -156,27 +176,50 @@ class Channels:
                 self.assertEqual((status, data["error"]), (409, "stale_round"))
                 self.assertEqual(self.kept(), counted)
 
+    def at_once(self, answers, task=None):
+        """What each channel is told, and which ones were counted. All hand in at one moment."""
+        token, together, replies = self.token(task or self.task), Barrier(len(answers)), {}
+
+        def send(channel):
+            together.wait(10)
+            replies[channel] = self.hand_in(channel, answers[channel], task, token=token)
+
+        threads = [Thread(target=send, args=(channel,)) for channel in answers]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+        self.assertEqual(replies.keys(), answers.keys())
+        for channel, (status, data) in replies.items():
+            if status != 200:
+                self.assertEqual((status, data["error"]), (409, "stale_round"), channel)
+        new = [c for c, (s, data) in replies.items() if s == 200 and not data.get("replayed")]
+        return replies, new
+
     def test_all_at_the_same_moment_count_once(self):
-        tokens = {task: self.token(task) for task in (self.task, self.sibling)}
-        for task in tokens:
-            together, replies = Barrier(len(CHANNELS)), {}
-
-            def send(channel, task=task, together=together, replies=replies):
-                together.wait(10)
-                replies[channel] = self.hand_in(channel, self.right, task, token=tokens[task])
-
-            threads = [Thread(target=send, args=(channel,)) for channel in CHANNELS]
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join(30)
-            self.assertEqual(replies.keys(), set(CHANNELS))
-            new = [c for c, (s, data) in replies.items() if s == 200 and not data.get("replayed")]
+        for task in (self.task, self.sibling):
+            replies, new = self.at_once(dict.fromkeys(CHANNELS, self.right), task)
             self.assertEqual(len(new), 1, replies)
-            for channel, (status, data) in replies.items():
-                if channel != new[0] and status != 200:
-                    self.assertEqual((status, data["error"]), (409, "stale_round"), channel)
             self.assertEqual(self.kept(task)[1], 1)
+
+    def test_other_answers_at_the_same_moment(self):
+        """The first one counts. Only the published phone, which knows no rounds, adds another."""
+        key = min(self.right)
+        for channels in (("web", "phone", "desktop"), CHANNELS):
+            for _ in range(2):
+                self.reset()
+                answers = {channel: {**self.right, key: channel} for channel in channels}
+                replies, new = self.at_once(answers)
+                known = [channel for channel in new if channel != "published"]
+                self.assertLessEqual(len(known), 1, replies)
+                self.assertEqual(self.kept()[1], len(new))
+                self.assertEqual(len(new) - len(known), "published" in channels)
+                refused = {c for c, (status, _) in replies.items() if status == 409}
+                self.assertEqual(refused, set(channels) - set(new))
+                receipt = self.read(self.client, self.path + "/submission").get_json()
+                last = receipt["submission"]["answers"][key]
+                self.assertIn(last, new)
+                self.assertEqual(replies[last][1]["attempt_id"], receipt["attempt_id"])
 
     def reset(self):
         """The assignment as before the first round."""
