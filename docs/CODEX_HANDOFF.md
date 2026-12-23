@@ -1,5 +1,13 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-23 — 网页模考修复的上线分支（未合并、未部署）
+
+- **分支**：`claude/web-mock-exam-release`，基线 `main@675e9426`，已推送。`9c738263` 是网页补丁，与开发分支 `claude/laughing-pasteur-il1c9z@413536d1` 里的 `web-on-main.patch` 逐字节一致。之后的提交只有只读检查脚本 `scripts/check_mock_exam_release.py`、它的测试和文档，不改网站代码。
+- **范围**：只有网页模考和平时练习共用的保存功能。不含换卷、作废重复场次、桌面端、扫码登录，没有小程序改动。没有新依赖，不改现有的表。
+- **上线前必须做**：先建 `mock_exam_paper_copy`、`mock_exam_binding` 两张表，部署脚本不会建，忘了建新的考试就不能开始。变化、步骤、回退、验证结果和未验证项都在[上线步骤](reviews/web-mock-exam-release-20261223/README.md)。
+- **外部状态**：没有合并主线，没有部署，没有建表，没有连过生产服务器和生产库。
+- **下一步**：Codex 审阅本分支，负责人确认后由有服务器权限的人从步骤 1 开始。
+
 ## 2026-12-15 16:51 — 第四次复审，旧版复习入口与继续复习断言
 
 - 实施树 `/Users/zhouxin/Desktop/studytracker/.tmp/vocabulary-no-zh-input-20261215`，`codex/vocabulary-no-zh-input-20261215` 以 `ee9786080abf1a532ecce43136b7bfe09c1a9c62` 为基线。原仅两份本地交接未暂存，无未跟踪，保留原内容。代码 `654c80fdefe9394b7550cb12f17024d7ed6375ff` 在 `api/vocab_review.py` 将 GET /due 接到与 /today 相同的版本兼容逻辑，在 `tests/test_vocabulary_autonomous_review.py` 扩展已有跨设备测试。另提交本节及日志、[复核说明和五轮累计差异](reviews/vocabulary-no-zh-input-20261215/README.md)、[微信一行断言](reviews/vocabulary-no-zh-input-20261215/wechat-due.patch)。只授权推送原审查分支。
