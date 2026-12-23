@@ -40,6 +40,9 @@ function loadPage(subject, response) {
       if (requestPath.endsWith('utils/practice-table.js')) {
         return { tableLayout: () => ({}) }
       }
+      if (requestPath.endsWith('utils/practice-round.js')) {
+        return require('../miniprogram/utils/practice-round.js')
+      }
       throw new Error(`Unexpected require: ${requestPath}`)
     },
     wx: {
@@ -76,7 +79,9 @@ function loadPage(subject, response) {
   page.buildReviewState = () => ({ resultMap: {}, wrongKeys: [] })
   page.buildResultDisplay = () => ({ correct: 1, total: 1, accuracy: 100 })
   page.buildProgress = () => ({ answeredCount: 1, totalCount: 1, percent: 100 })
-  page.fetchCambridgeTask = async () => { calls.refreshes += 1 }
+  const reload = subject === 'reading' ? 'fetchReadingTask' : 'fetchCambridgeTask'
+  assert.equal(typeof page[reload], 'function')
+  page[reload] = async () => { calls.refreshes += 1 }
   return { page, calls }
 }
 

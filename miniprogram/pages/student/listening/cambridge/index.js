@@ -1,6 +1,7 @@
 const app = getApp()
 const { request, isTaskDateGateError } = require('../../../../utils/request.js')
 const { tableLayout: buildPracticeTableLayout } = require('../../../../utils/practice-table.js')
+const { countedAlready } = require('../../../../utils/practice-round.js')
 
 const SPEED_OPTIONS = [
     { label: '0.75x', value: 0.75 },
@@ -825,10 +826,12 @@ Page({
                     })
                     return
                 }
+                const counted = countedAlready(res)
                 wx.showModal({
-                    title: '提交失败',
-                    content: res.error === 'invalid_token' ? '任务令牌已失效，请从首页重新打开。' : '提交失败，请稍后重试。',
-                    showCancel: false
+                    title: counted ? '本次没有提交' : '提交失败',
+                    content: counted || (res.error === 'invalid_token' ? '任务令牌已失效，请从首页重新打开。' : '提交失败，请稍后重试。'),
+                    showCancel: false,
+                    complete: () => counted && this.fetchCambridgeTask()
                 })
                 return
             }

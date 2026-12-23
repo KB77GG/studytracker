@@ -1,6 +1,7 @@
 const app = getApp()
 const { request, isTaskDateGateError } = require('../../../../utils/request.js')
 const { tableLayout: buildPracticeTableLayout } = require('../../../../utils/practice-table.js')
+const { countedAlready } = require('../../../../utils/practice-round.js')
 
 Page({
     data: {
@@ -577,14 +578,16 @@ Page({
                         title: '当前不可提交',
                         content: res.message || locked.dateStatusText,
                         showCancel: false,
-                        complete: () => this.fetchCambridgeTask()
+                        complete: () => this.fetchReadingTask()
                     })
                     return
                 }
+                const counted = countedAlready(res)
                 wx.showModal({
-                    title: '提交失败',
-                    content: res.error === 'invalid_token' ? '任务令牌已失效，请从首页重新打开。' : '提交失败，请稍后重试。',
-                    showCancel: false
+                    title: counted ? '本次没有提交' : '提交失败',
+                    content: counted || (res.error === 'invalid_token' ? '任务令牌已失效，请从首页重新打开。' : '提交失败，请稍后重试。'),
+                    showCancel: false,
+                    complete: () => counted && this.fetchReadingTask()
                 })
                 return
             }

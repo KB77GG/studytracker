@@ -122,9 +122,15 @@ Page({
             wx.redirectTo({ url: `/pages/student/vocabulary-review/index?returnTaskId=${this.data.taskId}` })
             return true
         }
-        if (code === 'state_conflict' || code === 'question_not_current' || code === 'queue_changed') {
+        if (code === 'state_conflict' || code === 'question_not_current' || code === 'queue_changed'
+            || code === 'task_already_completed') {
             wx.showToast({ title: '学习状态已更新，正在恢复', icon: 'none' })
             this.fetchQueue()
+            return true
+        }
+        // Finished on the computer meanwhile, or the time is over: nothing more is saved from here.
+        if (code === 'task_completed_read_only' || code === 'task_expired' || code === 'task_not_open') {
+            this.fetchTaskAccess()
             return true
         }
         return false

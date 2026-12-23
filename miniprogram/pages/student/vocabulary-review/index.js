@@ -14,6 +14,18 @@ const DIMENSION_LABELS = {
     context_use: '语境运用'
 }
 
+// The batch went on, or ended, on another device or in the browser.
+const WENT_ON = new Set([
+    'review_item_already_answered',
+    'review_item_not_in_session',
+    'review_question_changed',
+    'review_queue_changed',
+    'review_session_not_active',
+    'review_session_incomplete',
+    'review_policy_changed',
+    'review_claim_changed'
+])
+
 Page({
     data: {
         loading: true,
@@ -104,6 +116,15 @@ Page({
             })
     },
 
+    // Once for each answer: a batch which cannot be settled must not ask round in circles.
+    catchUp(err) {
+        if (this.caughtUp || !WENT_ON.has(err && err.message)) return false
+        this.caughtUp = true
+        wx.showToast({ title: '复习进度已在其他设备更新', icon: 'none' })
+        this.fetchSession()
+        return true
+    },
+
     showItem(index) {
         const item = this.data.items[index]
         if (!item) return
@@ -172,6 +193,7 @@ Page({
             return
         }
         this.setData({ submitting: true })
+        this.caughtUp = false
         const attemptId = `wx-vocabulary-review:${this.data.sessionId}:${item.review_item_id}`
         request(`/miniprogram/student/vocabulary-review/sessions/${this.data.sessionId}/answers`, {
             method: 'POST',
@@ -213,7 +235,7 @@ Page({
         }).catch((err) => {
             console.warn('submit autonomous vocabulary review failed', err)
             this.setData({ submitting: false })
-            wx.showToast({ title: '提交失败，请重试', icon: 'none' })
+            if (!this.catchUp(err)) wx.showToast({ title: '提交失败，请重试', icon: 'none' })
         })
     },
 
@@ -257,7 +279,7 @@ Page({
         }).catch((err) => {
             console.warn('settle autonomous vocabulary review failed', err)
             this.setData({ settling: false })
-            wx.showToast({ title: '结算失败，请重试', icon: 'none' })
+            if (!this.catchUp(err)) wx.showToast({ title: '结算失败，请重试', icon: 'none' })
         })
     },
 
