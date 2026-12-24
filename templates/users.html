@@ -72,7 +72,7 @@
     <div class="users-section-header">
       <div>
         <h2>学生档案管理</h2>
-        <p>学生创建后可通过微信小程序绑定使用，无需设置账号密码。</p>
+        <p>学生创建后在微信小程序里绑定。还要在网页上做题的，绑定后到下面的“系统用户管理”里点“改密”，设一个网页密码。</p>
       </div>
       <span class="users-count-pill">{{ students|length }} 位学生</span>
     </div>
@@ -136,7 +136,7 @@
     <div class="users-section-header">
       <div>
         <h2>系统用户管理</h2>
-        <p>管理教师、助教、管理员等后台账号，并维护教师排课系统关联 ID。</p>
+        <p>管理教师、助教、管理员等后台账号和学生的网页密码，并维护教师排课系统关联 ID。</p>
       </div>
       <span class="users-count-pill">{{ users|length }} 个账号</span>
     </div>
@@ -184,6 +184,9 @@
                 <strong>{{ u.display_name or u.username }}</strong>
                 {% if u.display_name and u.display_name != u.username %}
                 <span>{{ u.username }}</span>
+                {% endif %}
+                {% if u.role == 'student' and u.password_hash in ['N/A', '', none] %}
+                <span>没有网页密码</span>
                 {% endif %}
               </div>
             </td>

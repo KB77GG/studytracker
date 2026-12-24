@@ -190,6 +190,20 @@ class AutoStudentAccountsTest(unittest.TestCase):
         self._login_as(self.assistant)
         self.assertEqual(self._create().status_code, 200)
 
+    def test_admins_see_which_students_cannot_sign_in_on_the_web(self):
+        """An account which came from WeChat has no password until an admin sets one."""
+        self.old_student.password_hash = "N/A"
+        db.session.commit()
+        page = self.client.get("/users").get_data(as_text=True)
+        self.assertEqual(page.count("没有网页密码"), 1)
+        row = page[page.index(f'<tr data-user-id="{self.old_student.id}">') :]
+        self.assertIn("没有网页密码", row[: row.index("</tr>")])
+        reply = self.client.post(
+            f"/api/users/{self.old_student.id}/password", json={"new_password": "synthetic-1"}
+        )
+        self.assertEqual(reply.status_code, 200)
+        self.assertNotIn("没有网页密码", self.client.get("/users").get_data(as_text=True))
+
     def test_empty_names_are_rejected_without_writes(self):
         for payload in ({}, {"full_name": None}, {"full_name": ""}, {"full_name": " \t "}):
             with self.subTest(payload=payload):
