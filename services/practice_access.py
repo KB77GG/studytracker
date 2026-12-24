@@ -309,8 +309,8 @@ def staff_can_review(task):
     )
 
 
-def deny(code="forbidden", status=403):
-    return jsonify(ok=False, error=code), status
+def deny(code="forbidden", status=403, **more):
+    return jsonify(ok=False, error=code, **more), status
 
 
 def assigned_task(kind, test_id, fields, *, write=False):

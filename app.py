@@ -4139,7 +4139,10 @@ def tasks_page():
                 paper_student = practice_access.unique_profile(student)
                 if not paper_student and StudentProfile.query.filter_by(full_name=student).first():
                     db.session.rollback()
-                    return practice_access.deny("student_identity_ambiguous", 409)
+                    return practice_access.deny(
+                        "student_identity_ambiguous", 409,
+                        message="有同名的学生档案（可能是已经删除的），分不清要布置给谁。请联系管理员处理",
+                    )
             plan_item = _create_plan_item_shadow_for_task(
                 profile=paper_student,
                 student_name=student,

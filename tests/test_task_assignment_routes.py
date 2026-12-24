@@ -509,6 +509,22 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
             self.assertEqual(second.get_json()["error"], "duplicate_assignment_conflict")
             self.assertEqual(second.get_json()["students"][0]["matches"][0]["overlap_type"], "exact")
 
+    def test_a_paper_for_one_of_two_namesakes_says_what_is_wrong(self):
+        with self.app.app_context():
+            db.session.add(StudentProfile(full_name=self.student_name, is_deleted=True))
+            db.session.commit()
+        reply = self._post(
+            task_source="reading",
+            category="雅思-阅读-整套",
+            detail="",
+            reading_test_id="ielts14_test4_reading",
+        )
+        self.assertEqual((reply.status_code, reply.json["error"]), (409, "student_identity_ambiguous"))
+        # The page shows the message, and the bare code only when there is none.
+        self.assertIn("同名的学生档案", reply.json["message"])
+        with self.app.app_context():
+            self.assertEqual(Task.query.count(), 0)
+
     def test_legacy_schema_ensures_task_assignment_safety_columns_and_indexes(self):
         with self.app.app_context():
             db.session.remove()
