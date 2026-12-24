@@ -4,14 +4,16 @@
   const source = new URL(atlas.dataset.schools, document.baseURI);
   fetch(source, { credentials: 'omit' })
     .then((response) => {
-      if (!response.ok) throw Error('School data unavailable');
+      if (!response.ok) throw Error(response.status);
       return response.json();
     })
     .then(start)
-    .catch(() => {
+    .catch((error) => {
       atlas.classList.remove('ready');
       atlas.querySelector('.tools').hidden = atlas.querySelector('.details').hidden = true;
-      atlas.querySelector('#mapHint').textContent = '航线暂时不可用，仍可正常登录';
+      // A server without the list only has the map to show, which is no failure.
+      atlas.querySelector('#mapHint').textContent =
+        error.message === '404' ? '' : '航线暂时不可用，仍可正常登录';
     });
   function start(allSchools) {
     const byId = Object.fromEntries(allSchools.map((s) => [s.id, s]));
@@ -214,8 +216,8 @@
     });
     function updatePins(s) {
       const which = slotOf(s);
-      $('#secondary').replaceChildren();
-      $('#leaders').replaceChildren();
+      $('#secondary').textContent = '';
+      $('#leaders').textContent = '';
       slots.forEach(([x, y, id], i) => {
         const a = i === which ? s : byId[id],
           b = pins[i];
@@ -273,7 +275,7 @@
       advanceTimer = setTimeout(advance, 3250);
     }
     function advance() {
-      if (atlas.querySelector('.relay:is(:hover,:focus-visible)') || atlas.querySelector('select:focus')) {
+      if (atlas.querySelector('.relay:hover, .relay:focus, select:focus')) {
         advanceTimer = setTimeout(advance, 450);
         return;
       }
@@ -347,7 +349,7 @@
         schedule();
       }).observe(atlas);
     }
-    reduce.addEventListener('change', (e) => {
+    reduce.addEventListener?.('change', (e) => {
       paused = e.matches;
       showState();
       if (paused) draw(1);
@@ -381,7 +383,7 @@
     }
     function listSchools() {
       const q = input.value.trim().toLowerCase();
-      rows.replaceChildren();
+      rows.textContent = '';
       const visible = allSchools.filter(
         (s) =>
           (group === 'any' || s.uk === (group === 'uk')) &&
@@ -433,7 +435,7 @@
       button.onclick = () => filter(group);
     }
     function openSchools() {
-      if (dialog.open) return;
+      if (dialog.open || !dialog.showModal) return;
       input.value = '';
       filter('any');
       dialog.showModal();
@@ -457,6 +459,7 @@
     };
     atlas.classList.add('ready');
     $('.tools').hidden = $('.details').hidden = false;
+    $('#all').hidden = !dialog.showModal;
     if (edition) {
       $('#mapHint').textContent = allSchools.every((s) => s.src)
         ? '点击校徽，查看航线和 QS 排名'
