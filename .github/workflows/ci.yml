@@ -286,7 +286,8 @@ jobs:
             tests.test_mock_exam_media \
             tests.test_check_listening_recordings \
             tests.test_mock_exam_arrivals \
-            tests.test_mock_exam_last_seconds -v
+            tests.test_mock_exam_last_seconds \
+            tests.test_check_mock_exam_release -v
       - name: Test replacing a paper and voiding duplicate sittings
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
