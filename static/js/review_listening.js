@@ -63,7 +63,7 @@
       .filter(r => interval(r?.start, r?.end) && r.start >= start && r.end <= end && evidence.has(text(r.en)))
       .map(r => ({start: r.start, end: r.end, en: text(r.en), cn: text(r.cn) || evidence.get(text(r.en))}))
       .sort((a, b) => a.start - b.start);
-    if (!sentences.length || sentences[0].start !== start || sentences.at(-1).end !== end ||
+    if (!sentences.length || sentences[0].start !== start || sentences[sentences.length - 1].end !== end ||
         new Set(sentences.map(r => r.en)).size !== evidence.size) {
       return unavailable('本题原文与答案句时间未对齐，可在原文中核对。');
     }
@@ -227,7 +227,7 @@
       }
     });
     function reveal(show, typed) {
-      answer.replaceChildren();
+      answer.textContent = '';
       answer.hidden = !show;
       get('reveal').textContent = show ? '隐藏原文' : '显示原文';
       get('reveal').setAttribute('aria-expanded', String(show));

@@ -140,7 +140,7 @@
     if (target) {
       const before = target.raw.slice(0, target.raw.indexOf(marker));
       const ownLabels = Array.from(before.matchAll(/\[\[LABEL:([^\]]+)\]\]/g)).map((item) => item[1].trim());
-      label = ownLabels.at(-1) || "";
+      label = ownLabels[ownLabels.length - 1] || "";
       if (label) labelIndex = targetIndex;
       if (!label && /:\s*$/.test(before.replace(/\[\[LABEL:[^\]]+\]\]/g, "").trim())) {
         label = plainText(before).replace(/:\s*$/, "");
@@ -149,7 +149,7 @@
         for (let index = targetIndex - 1; index >= 0 && target.line - cells[index].line <= 4; index -= 1) {
           const candidate = cells[index];
           if (candidate.column !== target.column || !isPureLabelCell(candidate)) continue;
-          label = candidate.labels.at(-1);
+          label = candidate.labels[candidate.labels.length - 1];
           labelIndex = index;
           break;
         }

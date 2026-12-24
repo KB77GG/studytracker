@@ -25,7 +25,6 @@ function harness({eligible = true, script = true} = {}) {
       if (typeof node === 'string') this.text = node + this.text;
       else this.children.unshift(node);
     }
-    replaceChildren(...nodes) { this.text = ''; this.children = nodes; }
     setAttribute(key, value) { this.attrs[key] = String(value); }
     focus() { document.activeElement = this; }
     closest() { return null; }

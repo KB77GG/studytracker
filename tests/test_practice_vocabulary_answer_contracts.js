@@ -106,7 +106,6 @@ function renderHarness() {
     get textContent() { return this._text + this.children.map(x => x.textContent).join(''); }
     get childNodes() { return this.children; }
     append(...children) { this.children.push(...children); }
-    replaceChildren(...children) { this._text = ''; this.children = children; }
     setAttribute(key, value) { this.attrs[key] = String(value); }
     focus() {}
     closest() { return null; }

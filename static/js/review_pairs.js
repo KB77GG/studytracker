@@ -11,7 +11,8 @@
     for (const quote of quotes) {
       const tokens = words(quote);
       if (tokens.length < 5) continue;
-      const full = normalize(quote.slice(0, tokens.at(-1).index + tokens.at(-1)[0].length));
+      const last = tokens[tokens.length - 1];
+      const full = normalize(quote.slice(0, last.index + last[0].length));
       const hits = lines.filter(line => normalize(line).includes(full));
       if (hits.length === 1) return hits[0];
     }
@@ -76,7 +77,7 @@
       $('phrase').textContent = selected.phrase?.value || '点选原文中的表达';
       for (const key of ['cue','phrase']) $(key).classList.toggle('pp-placeholder',!selected[key]);
       feedback.hidden = true;
-      feedback.replaceChildren();
+      feedback.textContent = '';
       $('check').textContent = pairs.length ? '核对表达' : analysis ? '对照解析' : '自主核对';
       desktop?.progress();
       $('clear').disabled = !selected.cue && !selected.phrase;
@@ -166,7 +167,8 @@
       $('next').hidden = pairs.length < 2;
       $('search').value='';
       search();
-      stem.replaceChildren(...prompt.split('\n').filter(Boolean).map((text,i)=>row(text,'cue',i===0)));
+      stem.textContent = '';
+      stem.append(...prompt.split('\n').filter(Boolean).map((text,i)=>row(text,'cue',i===0)));
       if(custom){
         const field = make('input');
         field.dataset.pair='keyword';
@@ -175,7 +177,8 @@
         field.placeholder='输入题图或表格中的关键词';
         field.setAttribute('aria-label','自填题目关键词');
         field.oninput=()=>paint('cue',field.value.trim()?{value:field.value.trim()}:null);
-        stem.replaceChildren(field);
+        stem.textContent = '';
+        stem.append(field);
       }
       paint('phrase',null);
       paint('cue',null);
@@ -198,7 +201,7 @@
       const cue=selected.cue?.value, phrase=selected.phrase?.value;
       const result=verdict(cue,phrase,pair);
       feedback.hidden=false;
-      feedback.replaceChildren();
+      feedback.textContent = '';
       const labels={
         incomplete:'先在题目和原文各选一处表达。',
         same:'两边是同一个表达。试试找出意思相近、用词不同的说法。',

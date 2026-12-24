@@ -11,12 +11,14 @@ const [resume, delivery] = ['practice_resume', 'practice_delivery'].map(name =>
 const WEB = '/reading/test/ielts11_test1_reading', DESKTOP = '/practice/desktop/reading/8/ielts11_test1_reading/2';
 const MINE = {q3: 'April', q4: 'steel'};
 
-function open(path, replies, stored = new Map()) {
+// `browser` is what a newer one adds to an element: a dialog, for instance.
+const DIALOG = {open: false, showModal() { this.open = true; }};
+function open(path, replies, stored = new Map(), browser = DIALOG) {
   let dialog = null, sounds = 1;
   const alerts = [], went = [], asked = [], urls = [];
-  const element = tag => ({tag, children: [], style: {}, textContent: '', open: false,
-    append(...nodes) { this.children.push(...nodes); }, replaceChildren() { this.children = []; },
-    showModal() { this.open = true; }, remove() { dialog = null; }});
+  const element = tag => ({tag, children: [], style: {}, text: '', ...browser,
+    set textContent(value) { this.text = value; this.children = []; }, get textContent() { return this.text; },
+    append(...nodes) { this.children.push(...nodes); }, remove() { dialog = null; }});
   const location = {pathname: path, search: '?token=t', href: 'http://localhost' + path,
     replace: to => went.push(to), reload: () => went.push('reload')};
   const context = {
@@ -42,7 +44,7 @@ function open(path, replies, stored = new Map()) {
   return {
     paper, stored, alerts, went, asked, urls, settle, sounds: () => sounds, account: context.PracticeAccount,
     pending: () => [...stored.keys()].filter(key => key.endsWith(':pending')),
-    said: () => dialog && dialog.children.map(node => node.textContent),
+    said: () => dialog && dialog.children.map(node => node.textContent), style: () => dialog.style.cssText,
     press(label) { dialog.children.find(node => node.textContent === label).onclick(); return settle(); },
     // As the pages do: whatever is not a receipt goes to the paper's own rule first.
     async submit() {
@@ -174,4 +176,20 @@ test('a wrong account keeps the answers which were not received', async () => {
   await p.submit();
   assert.equal(p.said()[0], '需要重新核实权限');
   assert.equal(p.pending().length, 1);
+});
+
+test('an iPad which has no dialogs hands in as well, with the words laid over the paper', async () => {
+  const received = {...THEIRS, submission: {task_id: 8, attempt_count: 1, answers: MINE}};
+  const p = open(WEB, [received], new Map(), {});
+  const response = await p.submit();
+  assert.deepEqual([(await response.json()).attempt_id, p.said(), p.pending()], [31, null, []]);
+
+  const lost = open(WEB, [{status: 0}, {status: 0}, received], new Map(), {}), shown = [];
+  lost.paper.delivery.check(async reply => shown.push((await reply.json()).attempt_id));
+  await lost.submit();
+  assert.deepEqual([lost.said()[0], lost.pending().length], ['交卷结果待确认', 1]);
+  for (const edge of ['top', 'right', 'bottom', 'left']) assert.match(lost.style(), new RegExp(`;${edge}:0`));
+  await lost.press('核对回执');
+  await lost.settle();
+  assert.deepEqual([shown, lost.said(), lost.pending()], [[31], null, []]);
 });

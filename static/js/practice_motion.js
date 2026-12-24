@@ -80,8 +80,8 @@
     toast.append(text);
     // Vocabulary already has a completion caption. Restore it on dismissal.
     const caption = title?.textContent;
-    if (title) title.replaceChildren(toast);
-    else row.append(toast);
+    if (title) title.textContent = '';
+    (title || row).append(toast);
     enter(toast);
 
     function close() {

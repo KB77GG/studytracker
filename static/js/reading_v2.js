@@ -106,7 +106,7 @@
     const scope = document.createElement('span');
     scope.id = 'spScope';
     scope.textContent = (readingTaskId ? '作业' : '自主练习') + ' · 第 ' + range[0].number +
-      '–' + range.at(-1).number + ' 题';
+      '–' + range[range.length - 1].number + ' 题';
     bar.append(scope, panes);
     bar.insertAdjacentHTML('beforeend', '<button id="spHint" hidden title="划词与高亮" aria-label="划词与高亮">' +
       icon('Highlighter') + '<span>选词高亮</span></button>');
@@ -244,7 +244,7 @@
         $('[data-reading-pane-button="questions"]').textContent = '解析';
       } else {
         $('#previousQuestion').disabled = active(chips[0].dataset.questionNav);
-        $('#nextQuestion').disabled = active(chips.at(-1).dataset.questionNav);
+        $('#nextQuestion').disabled = active(chips[chips.length - 1].dataset.questionNav);
       }
       syncPane();
     }

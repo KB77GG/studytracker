@@ -14,8 +14,10 @@
     tip.hidden = true;
     menu.hidden = !open;
     account.setAttribute('aria-expanded', String(open));
-    menu.replaceChildren(...(open ? [actions.cloneNode(true)] : []));
-    if (open) menu.querySelector('a').focus();
+    menu.textContent = '';
+    if (!open) return;
+    menu.append(actions.cloneNode(true));
+    menu.querySelector('a').focus();
   }
   account.onclick = () => showMenu(menu.hidden);
   function dismiss(event) {

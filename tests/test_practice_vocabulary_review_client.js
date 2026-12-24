@@ -20,7 +20,6 @@ function harness(respond, { boot = {}, session = storage(), local = storage() } 
     get textContent() { return this._text + this.children.map(child => child.textContent).join(''); }
     get childNodes() { return this.children; }
     append(...children) { children.forEach(child => { child.parent = this; this.children.push(child); }); }
-    replaceChildren(...children) { this._text = ''; this.children = []; this.append(...children); }
     setAttribute(key, value) { this.attrs[key] = String(value); if (key.startsWith('data-')) this.dataset[key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(value); }
     matches(selector) {
       return selector.split(',').some(raw => {

@@ -285,7 +285,7 @@
       const keepFocus = active && (active.closest('.pv-head') || active.closest('dialog'));
       const task = model.data.task || {},
         chips = document.getElementById('pv-chips');
-      chips.replaceChildren();
+      chips.textContent = '';
       if (task.goal_label) chips.append(el('span', 'pv-chip pv-chip--goal', task.goal_label));
       const flow = model.data.flow;
       if (flow && flow.group_count && !flow.completed)
@@ -317,7 +317,8 @@
         wrap.append(content);
         content = wrap;
       }
-      this.stage.replaceChildren(content);
+      this.stage.textContent = '';
+      this.stage.append(content);
       if (model.state === 'familiarity' || /(?:question|feedback|correction)$/.test(model.state))
         root.PracticeMotion?.enter(content);
       this.stage.setAttribute('aria-busy', String(model.busy));
@@ -339,8 +340,9 @@
           'hint',
           model.state === 'familiarity' ? '← 回看已浏览的词 · Enter 下一词' : '作答后自动保存',
         );
+      this.bar.textContent = '';
+      this.bar.append(left, hint, right);
       if (model.data.review_only && root.PracticeVocabularyReview?.controls(model, left, right, hint)) {
-        this.bar.replaceChildren(left, hint, right);
         this.busy(model.busy);
         return;
       }
@@ -376,7 +378,6 @@
         right.append(primary);
       } else if (['result', 'blocked', 'read_only', 'locked_future'].includes(model.state))
         right.append(button(model.data.return_label || '返回任务列表', 'back', 'pv-btn pv-btn--primary'));
-      this.bar.replaceChildren(left, hint, right);
       this.busy(model.busy);
     }
     busy(value) {

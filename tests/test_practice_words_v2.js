@@ -32,7 +32,7 @@ async function desk({hash = '#words', tasks = [], skip = '', disabled = []} = {}
     value: '', innerHTML: '', textContent: '', dataset: {}, isConnected: true,
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
     focus() { ui.focused = this; }, scrollIntoView() { ui.scrolled = this; },
-    replaceChildren() { this.innerHTML = ''; }, ...attrs
+    ...attrs
   });
   const root = node({
     dispatchEvent() {},

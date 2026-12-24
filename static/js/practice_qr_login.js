@@ -128,7 +128,8 @@
     dark.setAttribute('fill', '#142d39');
     svg.appendChild(bg);
     svg.appendChild(dark);
-    code.replaceChildren(svg);
+    code.textContent = '';
+    code.appendChild(svg);
     code.classList.remove('is-stale');
   }
 

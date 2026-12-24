@@ -78,7 +78,6 @@ function element(extra = {}) {
     addEventListener: (name, callback) => { (listeners[name] ||= []).push(callback) },
     fire(name, event = {}) { (listeners[name] || []).forEach(callback => callback({ target: this, preventDefault() {}, ...event })) },
     append() {},
-    replaceChildren() {},
     querySelector: () => null,
     querySelectorAll: () => [],
     matches: selector => selector.includes('input'),

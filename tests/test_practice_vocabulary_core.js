@@ -1151,10 +1151,6 @@ function renderHarness() {
     append(...children) {
       this.children.push(...children);
     }
-    replaceChildren(...children) {
-      this._text = '';
-      this.children = children;
-    }
     setAttribute(key, value) {
       this.attrs[key] = String(value);
     }

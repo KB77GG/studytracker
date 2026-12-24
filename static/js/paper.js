@@ -270,7 +270,7 @@
     const note = rows.map(({numbers, points}) => {
       const sequential = numbers.every((n, i) => Number(n) === Number(numbers[0]) + i);
       const range = numbers.length > 1 && sequential
-        ? numbers[0] + '–' + numbers.at(-1) : numbers.join('、');
+        ? numbers[0] + '–' + numbers[numbers.length - 1] : numbers.join('、');
       return '第 ' + range + (numbers.length > 1 ? ' 题共用一组' : ' 题') + '，得 ' + points;
     }).join('。');
     return {leads: rows.map(group => group.lead), currentLead: current?.lead, points: current?.points, note};
@@ -298,7 +298,7 @@
     const items=allQuestions().map(status);
     const selected=items.find(x=>idOf(x.q)===String(currentQuestionId)) || items[0];
     if(!selected)return;
-    filter??=initialReviewFilter(pageParams,items);
+    filter=filter??initialReviewFilter(pageParams,items);
     const {q,row,value,state}=selected;
     const id=idOf(q), group=activeUnit().groups.find(g=>g.questions?.some(x=>idOf(x)===id));
     const count=mode=>items.filter(x=>matches(x,mode)).length;

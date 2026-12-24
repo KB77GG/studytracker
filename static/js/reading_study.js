@@ -222,7 +222,7 @@
       return;
     }
     $("#analysisBody").innerHTML = '<div class="loading">正在打开解析…</div>';
-    owner.exposures ||= new Map();
+    owner.exposures = owner.exposures || new Map();
     if (!owner.exposures.has(id)) {
       const pending = fetchJson("/api/reading-study/attempts", jsonOptions("POST", taskFields({
         passage_id: pid, sentence_id: id, action: "skip", marks: []

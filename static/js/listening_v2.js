@@ -474,7 +474,7 @@
       title.textContent = name + '  /  Test ' + parts[3] + '  /  听力' +
         (reviewing() ? '复盘' : ' ' + sectionName(section));
       $('#spScope').textContent = (listeningTaskId ? '作业' : '自主练习') +
-        ' · 第 ' + list[0].number + '–' + list.at(-1).number + ' 题';
+        ' · 第 ' + list[0].number + '–' + list[list.length - 1].number + ' 题';
       for (const [index, tab] of [...tabs.children].entries()) {
         tab.setAttribute('aria-pressed', String(activeSectionIndex === index));
       }
@@ -488,7 +488,7 @@
       current?.classList.add('lv-current');
       const buttons = [...chips.values()];
       $('#previousQuestion').disabled = buttons[0] === chips.get(currentQuestionId);
-      $('#nextQuestion').disabled = buttons.at(-1) === chips.get(currentQuestionId);
+      $('#nextQuestion').disabled = buttons[buttons.length - 1] === chips.get(currentQuestionId);
     }
 
     const refresh = SagePaper.refresh;

@@ -67,7 +67,7 @@
     return {
       complete: true,
       sectionIndex: Math.max(0, durations.length - 1),
-      offsetSeconds: finiteDuration(durations.at(-1))
+      offsetSeconds: finiteDuration(durations[durations.length - 1])
     };
   }
 

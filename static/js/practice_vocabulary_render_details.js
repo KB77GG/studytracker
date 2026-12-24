@@ -271,7 +271,7 @@
       });
     }
     if (!steps.childNodes.length) {
-      node.replaceChildren();
+      node.textContent = '';
       node.hidden = true;
       return;
     }
@@ -287,9 +287,11 @@
       bar = el('div', 'pv-railbar');
       bar.dataset.phase = phase;
       bar.append(el('span'));
-      node.replaceChildren(steps, bar);
+      node.textContent = '';
+      node.append(steps, bar);
     } else {
-      node.children[0].replaceChildren(...steps.childNodes);
+      node.children[0].textContent = '';
+      node.children[0].append(...steps.childNodes);
     }
     bar.setAttribute('role', 'progressbar');
     bar.setAttribute('aria-label', '当前阶段进度');

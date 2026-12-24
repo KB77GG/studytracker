@@ -118,6 +118,10 @@ RECORDING_CHECKED_ONCE = r"""async function initializeSimulationAudio() {
 SUBMITTED = "  const sent = practiceShellController?.version?.();\n"
 LEAVES = "      practiceShellController?.markSaved(sent);\n      window.location"
 STARTED = "      Date.parse(examContext.started_at),\n"
+# The same characters are replaced. replaceAll is a year newer than some browsers in use.
+ESCAPED = "function escapeHtml(value) {\n  return String(value ?? '')\n"
+ESCAPES = [("/&/g", "'&'", "'&amp;'"), ("/</g", "'<'", "'&lt;'"), ("/>/g", "'>'", "'&gt;'")]
+ESCAPES += [('/"/g', "'\"'", "'&quot;'"), ("/'/g", '"\'"', "'&#039;'")]
 NO_SUBMIT = "body.exam-mode .submit-btn { display: none; }\n"
 # The page reads the draft on the server before it sends one, which would replace it.
 READ_FIRST = """  restoreAnswers();
@@ -144,6 +148,10 @@ D1_12_PAPER_RECORD = {
         (STARTED + "      examNow()\n", STARTED + "      Date.now()\n"),
         (READ_FIRST, APPROVED_READ),
         (READ_AGAIN.format("'draft_not_read'"), ""),
+        (
+            ESCAPED + "\n".join(f"    .replace({now}, {to})" for now, _, to in ESCAPES),
+            ESCAPED + "\n".join(f"    .replaceAll({was}, {to})" for _, was, to in ESCAPES),
+        ),
     ],
     "reading/test_practice.html": [
         (SUBMITTED, ""),

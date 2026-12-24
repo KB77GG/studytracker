@@ -126,7 +126,7 @@
         const [, ,kind,id,task,unit,extra]=key.split(':');
         const n=Number(unit);
         if (task !== 'free' || extra || !labels[kind]) continue;
-        if (appView && (!Object.hasOwn(labels,kind) || !id || !Number.isSafeInteger(n) || n < 0)) continue;
+        if (appView && (!Object.keys(labels).includes(kind) || !id || !Number.isSafeInteger(n) || n < 0)) continue;
         const d=draft(kind,id,null,n);
         if (d && (d.redo || !result(kind,id,n))) list.push({...d,url:paper(kind,id,n),draft:d});
       }

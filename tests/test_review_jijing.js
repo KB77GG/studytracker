@@ -22,7 +22,7 @@ function setup() {
   function element() {
     return {
       children: [], append(item) { this.children.push(item); },
-      replaceChildren() { this.children = []; },
+      set textContent(value) { this.children = []; },
       get childElementCount() { return this.children.length; },
       remove() {}
     };

@@ -5,7 +5,7 @@
     box.id = 'paperDelivery';
     box.style.cssText = 'max-width:min(30rem,88vw);padding:22px;border:1px solid #d4ded8;border-radius:16px;color:#183e34;background:#fffefb;line-height:1.65';
     box.oncancel = e => e.preventDefault();
-    box.replaceChildren();
+    box.textContent = '';
     for (const [tag, text] of [['strong', title], ['p', message]]) {
       const el = document.createElement(tag);
       el.textContent = text;
@@ -20,7 +20,9 @@
     }
     if (!box.open) {
       document.body.append(box);
-      box.showModal();
+      if (box.showModal) box.showModal();
+      // An iPad before iPadOS 15.4 has no dialogs. The words cover the paper there.
+      else box.style.cssText += ';position:fixed;top:0;right:0;bottom:0;left:0;z-index:999;max-width:none;border-radius:0;overflow:auto';
     }
   }
   function close() { document.getElementById('paperDelivery')?.remove(); }

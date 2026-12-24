@@ -32,7 +32,7 @@
       if (!line) continue;
       const start = source.indexOf(line, cursor);
       cursor = start + line.length;
-      const last = rows.at(-1);
+      const last = rows[rows.length - 1];
       if (last && /\b(?:Mr|Mrs|Ms|Dr|Prof|St|e\.g|i\.e|U\.S|U\.K)\.$/.test(last.line)) {
         last.line = source.slice(last.start, cursor);
       } else rows.push({line, start, refs: []});
@@ -140,7 +140,7 @@
   }
 
   function renderReference(box, current, q, result) {
-    box.replaceChildren();
+    box.textContent = '';
     const section = (title, body) => box.append(element('h4', title), element('p', body));
     for (const ref of current.refs) {
       if (fold(ref.quote) !== fold(current.line)) section('本题定位片段', ref.quote);
@@ -232,7 +232,7 @@
         addWords?.(reference, rows[index].line);
         if (desktop) return desktop.compare();
         scroll.scrollTop += Math.max(0, check.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 80);
-      } else reference.replaceChildren();
+      } else reference.textContent = '';
     }
     function select(next) {
       if (!rows[next]) return;

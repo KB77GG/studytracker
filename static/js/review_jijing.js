@@ -14,7 +14,7 @@
     }
     if (tab.classList.contains('active')) showTab('practice');
     tab.hidden = true;
-    root.replaceChildren();
+    root.textContent = '';
   }
 
   function setCurrent(current) {

@@ -155,7 +155,7 @@
         tasks.hidden = !data.review_enabled;
         if (data.review_enabled && !review.firstElementChild) {
           review.innerHTML = `<a href="/practice/vocabulary/review?return_to=%2Fpractice%2Fapp%2F%23words">${icon('RotateCcw')}今日错词复习${icon('ChevronRight')}</a>`;
-        } else if (!data.review_enabled) review.replaceChildren();
+        } else if (!data.review_enabled) review.innerHTML = '';
       }
       find('wordsTotal').textContent = '共 ' + data.total + ' 个';
       status.textContent = (filtered ? '找到 ' + data.filtered + ' 个' : '按最近收录排序') +

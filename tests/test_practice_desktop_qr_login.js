@@ -16,7 +16,6 @@ function element(attributes = {}) {
     getAttribute: name => attributes[name] ?? null,
     setAttribute(name, value) { attributes[name] = value },
     appendChild(child) { this.children.push(child) },
-    replaceChildren(...children) { this.children = children },
     addEventListener: (name, listener) => { events[name] = listener },
     click: () => events.click(),
     classList: {add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c),
