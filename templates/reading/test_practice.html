@@ -594,7 +594,7 @@ body[data-experience-mode="simulation"] .group {
     {% if not exam_context %}
     <div>
       <div class="score-summary" id="scoreSummary" data-capability="showAnsweredSummary">已答 <strong>0</strong> / 40</div>
-      <div class="sync-status" id="syncStatus" data-capability="showPracticeSyncStatus">登录学生账号后，提交会同步到练习记录和报告</div>
+      <div class="sync-status" id="syncStatus" data-capability="showPracticeSyncStatus">{% if paper_owner and not paper_mode %}提交后{% else %}登录学生账号后，提交{% endif %}会同步到练习记录和报告</div>
     </div>
     {% endif %}
     <div class="practice-bottom-nav">

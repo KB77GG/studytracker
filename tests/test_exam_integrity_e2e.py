@@ -173,6 +173,13 @@ D1_12_TAGS = {
             "{{ url_for('static', filename='writing_tests/' + task.image) }}",
         ),
     ],
+    # Nobody who is signed in is told to sign in. An exam says what it said before.
+    "reading/test_practice.html": [
+        (
+            "{% if paper_owner and not paper_mode %}提交后{% else %}登录学生账号后，提交{% endif %}会",
+            "登录学生账号后，提交会",
+        ),
+    ],
 }
 
 

@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from app import app
 from services import classroom_passcode
+from tests import test_practice_channel_isolation_app as channel
 
 
 class ClassroomPasscodeRouteTest(unittest.TestCase):
@@ -66,6 +67,20 @@ class ClassroomPasscodeRouteTest(unittest.TestCase):
                 self.assertEqual(refused.status_code, 403)
                 self.assertIn(classroom_passcode.UNSET_MESSAGE, refused.get_data(as_text=True))
             self.assertFalse(self.room_open())
+
+
+class RoomPaperTest(channel._AppCase):
+    def test_only_the_room_is_told_to_sign_in(self):
+        paper, told = "/reading/test/ielts10_test1_reading", "登录学生账号后，提交会同步"
+        room, student = self.app.test_client(), self.app.test_client()
+        with patch.dict(self.app.config, CLASSROOM_PASSCODE="synthetic-room"):
+            room.post("/classroom", data={"passcode": "synthetic-room"})
+            self.assertIn(told, room.get(paper).get_data(as_text=True))
+        with student.session_transaction() as session:
+            session.update(_user_id=str(self.ids["plain"]), _fresh=True)
+        page = student.get(paper).get_data(as_text=True)
+        self.assertIn("提交后会同步到练习记录和报告", page)
+        self.assertNotIn(told, page)
 
 
 if __name__ == "__main__":
