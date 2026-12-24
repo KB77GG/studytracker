@@ -358,7 +358,12 @@ def private(response):
             and (request.endpoint in PAGES or request.blueprint in MODULES)
             and not (_asset() or "/api/" in request.path or request.endpoint.startswith("api_"))
         ):
-            response.set_data(render_template("practice/access.html", denied=True))
+            # Whoever is not signed in has to do that first. No link has expired.
+            reason = (response.get_json(silent=True) or {}).get("error")
+            page = render_template(
+                "practice/access.html", denied=reason != "material_access_required"
+            )
+            response.set_data(page)
             response.mimetype = "text/html"
         response.headers["Cache-Control"] = "private, no-store, max-age=0"
         response.headers["Referrer-Policy"] = "same-origin"

@@ -119,6 +119,8 @@ class PracticeNavigationBatch2Test(unittest.TestCase):
                 self.assertEqual(response.status_code, 200 if path == "/practice" else 403)
                 html = response.get_data(as_text=True)
                 self.assertIn("账号登录", html)
+                self.assertIn("请使用已绑定档案的学生账号登录", html)
+                self.assertNotIn("链接可能已失效", html)
                 self.assertNotIn(self.parent_name, html)
                 self.assertNotIn("学生：", html)
                 self.assertNotIn(self.student_name, html)
@@ -133,6 +135,14 @@ class PracticeNavigationBatch2Test(unittest.TestCase):
         self.assertIn("学生：" + self.student_name, header)
         self.assertIn('"identity_mode": "student_account"', html)
         self.assertEqual(Elements(header).with_attr("data-practice-module-exit")[0]["href"], "/student/today")
+
+    def test_a_student_who_is_signed_in_is_not_told_to_sign_in(self):
+        self.account(self.student_id)
+        response = self.client.get("/reading/test/no_such_paper")
+        self.assertEqual(response.status_code, 404)
+        html = response.get_data(as_text=True)
+        self.assertIn("链接可能已失效", html)
+        self.assertNotIn("请使用已绑定档案的学生账号登录", html)
 
     def test_parent_without_verified_student_never_appears_as_student_identity(self):
         self.account(self.parent_id)
