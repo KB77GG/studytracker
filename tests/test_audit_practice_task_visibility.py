@@ -135,6 +135,8 @@ class TaskVisibilityAuditTest(unittest.TestCase):
             conn.execute("ALTER TABLE task RENAME TO task_before")
             conn.execute(f"CREATE TABLE task AS SELECT {keep} FROM task_before")
             conn.execute("DROP TABLE task_before")
+            conn.execute("DROP TABLE practice_round")
+            conn.execute("UPDATE task SET listening_resource_type = 'jijing' WHERE id % 2")
             conn.commit()
         finally:
             conn.close()

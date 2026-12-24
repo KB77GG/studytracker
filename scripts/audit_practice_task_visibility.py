@@ -4,14 +4,16 @@ Before W0-W3 a student saw every task whose student_name equalled their own name
 task belongs to the student of its study plan, else to the bound practice_student_id,
 else (legacy) to the only profile with that name. This script counts the differences.
 
-Run it on the Mac against a copy of the production database, never on the server:
+Run it on a copy of the production database. On the server, scripts/check_practice_release.py
+shows the same counts for the tasks of the last weeks.
 
     sqlite3 app.db ".backup /tmp/visibility-audit.db"
     python scripts/audit_practice_task_visibility.py /tmp/visibility-audit.db [--since 2026-09-01]
 
-The file is opened read-only and copied into memory before anything is queried; columns
-that the deployed schema adds later are added to the copy only. Output is aggregate
-counts. --ids N lists up to N task ids per category for follow-up (no names).
+The file is opened read-only. What the rule reads is copied into memory in a few short reads,
+never the answers, so a site at work is not kept waiting. Tables and columns that the deployed
+schema adds later are added to the copy only. Output is aggregate counts. --ids N lists up to N
+task ids per category for follow-up (no names).
 """
 
 from __future__ import annotations
@@ -29,10 +31,19 @@ if str(ROOT) not in sys.path:
 
 from flask import Flask  # noqa: E402
 from sqlalchemy.dialects import sqlite  # noqa: E402
-from sqlalchemy.orm import joinedload  # noqa: E402
+from sqlalchemy.orm import joinedload, lazyload  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
-from models import PlanItem, StudentProfile, StudyPlan, Task, User, db  # noqa: E402
+from models import (  # noqa: E402
+    ListeningTestSubmission,
+    PlanItem,
+    PracticeRound,
+    PracticeSubmissionAttempt,
+    StudentProfile,
+    StudyPlan,
+    Task,
+    db,
+)
 from services import practice_access  # noqa: E402
 
 SAME = "unchanged: same single student"
@@ -41,23 +52,45 @@ MOVED = "moved: owner's name differs from task.student_name"
 NOBODY = "nobody before or after"
 HIDDEN = "hidden: "
 
+# What practice_access reads of these: whose submission it was. Each is looked up by the first.
+EVIDENCE = {
+    PracticeSubmissionAttempt: ("task_id", "id"),
+    PracticeRound: ("attempt_id", "student_id"),
+    ListeningTestSubmission: ("task_id", "student_name"),
+}
 
-def _memory_copy(path: str) -> sqlite3.Connection:
-    source = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
-    memory = sqlite3.connect(":memory:", check_same_thread=False)
-    try:
-        source.backup(memory)
-    finally:
-        source.close()
-    for model in (Task, StudentProfile, StudyPlan, PlanItem, User):
+
+def _memory_copy(path, days) -> sqlite3.Connection:
+    memory = sqlite3.connect(":memory:", uri=True, check_same_thread=False, isolation_level=None)
+    memory.execute("ATTACH ? AS site", (f"{Path(path).resolve().as_uri()}?mode=ro",))
+
+    def present(table):
+        return {row[1] for row in memory.execute(f"PRAGMA site.table_info({table.name})")}
+
+    wanted = {
+        Task: "WHERE (:since IS NULL OR date >= :since) AND (:until IS NULL OR date < :until)",
+        PlanItem: "WHERE id IN (SELECT plan_item_id FROM main.task)",
+        StudyPlan: "",
+        StudentProfile: "",
+    }
+    for model, where in wanted.items():
         table = model.__table__
-        present = {row[1] for row in memory.execute(f"PRAGMA table_info({table.name})")}
-        if not present:
+        there = present(table)
+        if not there:
             raise SystemExit(f"table {table.name} is missing: is this the StudyTracker database?")
+        name = table.name
+        memory.execute(f"CREATE TABLE {name} AS SELECT * FROM site.{name} {where}", days)
         for column in table.columns:
-            if column.name not in present:
+            if column.name not in there:
                 kind = column.type.compile(dialect=sqlite.dialect())
-                memory.execute(f"ALTER TABLE {table.name} ADD COLUMN {column.name} {kind}")
+                memory.execute(f"ALTER TABLE {name} ADD COLUMN {column.name} {kind}")
+    for model, columns in EVIDENCE.items():
+        name, names = model.__table__.name, ", ".join(columns)
+        memory.execute(f"CREATE TABLE {name} ({names})")
+        if present(model.__table__):  # the practice rounds come with the release
+            memory.execute(f"INSERT INTO {name} SELECT {names} FROM site.{name}")
+        memory.execute(f"CREATE INDEX of_{name} ON {name} ({columns[0]})")
+    memory.execute("DETACH site")
     return memory
 
 
@@ -80,8 +113,9 @@ def _hidden_reason(task: Task, profiles_by_id) -> str:
     return HIDDEN + "name shared with another or deleted profile"
 
 
-def audit(path: str, *, since: str | None = None, ids: int = 0) -> dict:
-    memory = _memory_copy(path)
+def audit(path, *, since: str | None = None, until: str | None = None, ids: int = 0) -> dict:
+    """The tasks dated from ``since`` until the day before ``until``, both YYYY-MM-DD."""
+    memory = _memory_copy(path, {"since": since, "until": until})
     app = Flask(__name__)
     app.config.update(
         SQLALCHEMY_DATABASE_URI="sqlite://",
@@ -94,23 +128,22 @@ def audit(path: str, *, since: str | None = None, ids: int = 0) -> dict:
         original = practice_access.unique_profile
         practice_access.unique_profile = unique
         try:
-            return _count(since, ids)
+            return _count(ids)
         finally:
             practice_access.unique_profile = original
             db.session.remove()
             memory.close()
 
 
-def _count(since, ids):
+def _count(ids):
     profiles = StudentProfile.query.all()
     by_id = {p.id: p for p in profiles}
     live_by_name = defaultdict(list)
     for profile in profiles:
         if not profile.is_deleted:
             live_by_name[profile.full_name].append(profile)
-    query = Task.query.options(joinedload(Task.plan_item).joinedload(PlanItem.plan))
-    if since:
-        query = query.filter(Task.date >= since)
+    plans = joinedload(Task.plan_item).joinedload(PlanItem.plan)
+    query = Task.query.options(lazyload("*"), plans)
     categories, students, examples = Counter(), defaultdict(set), defaultdict(list)
     for task in query.yield_per(2000):
         before = {p.id for p in live_by_name.get(task.student_name, [])}
@@ -139,6 +172,7 @@ def _count(since, ids):
         "tasks": sum(categories.values()),
         "categories": dict(categories),
         "students": {key: len(value) for key, value in students.items()},
+        "profiles": {key: sorted(value) for key, value in students.items()},
         "examples": dict(examples),
     }
 
