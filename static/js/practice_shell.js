@@ -732,7 +732,9 @@
     }
 
     backButtons.forEach((button) => {
-      button.textContent = `← ${returnLabel(context.sourceMode)}`;
+      const label = returnLabel(context.sourceMode);
+      if (button.textContent.trim() === "×") button.setAttribute("aria-label", label); // no room for words
+      else button.textContent = `← ${label}`;
       button.addEventListener("click", (event) => {
         event.preventDefault();
         requestExit("back");

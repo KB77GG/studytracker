@@ -265,6 +265,18 @@ test('opening an untouched task neither claims a save nor blocks returning', asy
   assert.equal(saves, 0)
 })
 
+test('a round button with a cross keeps the cross and says where it leads', () => {
+  const ui = interactiveWindow(), said = {}
+  ui.back.setAttribute = (name, value) => { said[name] = value }
+  shell.init({}, ui.win)
+  assert.equal(ui.back.textContent, '← 返回练习中心')
+  assert.deepEqual(said, {})
+  ui.back.textContent = '×'
+  shell.init({}, ui.win)
+  assert.equal(ui.back.textContent, '×')
+  assert.deepEqual(said, { 'aria-label': '返回练习中心' })
+})
+
 test('only an actual save receives a saved time, while restored state starts as synced', async () => {
   const ui = interactiveWindow()
   const controller = shell.init({ initialSaved: true, save: () => true }, ui.win)
