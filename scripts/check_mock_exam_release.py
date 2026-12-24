@@ -169,15 +169,15 @@ def code(report, root, base, release, folder):
 # ---- The site, without app.py ----
 
 
-def _composed(root, environment):
-    """The folder which the site is told for its composed papers. See config.py."""
-    file = root / ".env"
+def settings(root, main):
+    """{name: value} as config.py finds them when the site starts. ``main`` is its process."""
+    file, found = root / ".env", {}
     lines = file.read_text(encoding="utf-8").splitlines() if file.exists() else []
+    environment = (main / "environ").read_bytes().decode("utf-8", "replace").split("\0")
     for line in [*environment, *lines]:
         name, _sign, value = line.partition("=")
-        if name.strip() == STATE:
-            return value.strip().strip("'").strip('"')
-    return ""
+        found.setdefault(name.strip(), value.strip().strip("'").strip('"'))
+    return found
 
 
 def running(report, pid, root, database):
@@ -186,7 +186,7 @@ def running(report, pid, root, database):
     main = PROC / str(pid)
     try:
         where = (main / "cwd").resolve(strict=True)
-        environment = (main / "environ").read_bytes().decode("utf-8", "replace").split("\0")
+        folder = settings(root, main).get(STATE)
         workers = [n for file in main.glob("task/*/children") for n in file.read_text().split()]
         files = [
             link.resolve() for n in (pid, *workers) for link in (PROC / str(n) / "fd").iterdir()
@@ -205,7 +205,6 @@ def running(report, pid, root, database):
         report.stop(f"正在运行的网站用的数据库是 {'、'.join(map(str, opened))}，不是 {database}")
     else:
         report.say("它现在没有打开数据库，刚重启过时会这样。")
-    folder = _composed(root, environment)
     return str(where / folder) if folder else ""
 
 
@@ -425,9 +424,9 @@ def finished(report):
         report.say(f"{ticks} 份写作批改还没有发布。发布前要先核对题目并勾选。")
 
 
-def main(arguments=None):
+def options(about):
     parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=about, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
         "--app", required=True, type=Path, help="the folder which the site runs from"
@@ -439,23 +438,34 @@ def main(arguments=None):
     parser.add_argument(
         "--window", action="store_true", help="right before the restart: no exam may be open"
     )
+    return parser
+
+
+def main(arguments=None):
+    return look(options(__doc__), arguments, "网页模考上线检查（只读）")
+
+
+def look(parser, arguments, title, more=lambda *_: None):
+    """``more`` is what another release has to look at besides. See check_practice_release.py."""
     args = parser.parse_args(arguments)
     root = args.app.resolve()
     database = (args.database or root / "app.db").resolve()
     if not (root / "static").is_dir() or not database.is_file():
         parser.error("no site or no database there")
     report = Report()
-    print("网页模考上线检查（只读）")
+    print(title)
     with tempfile.TemporaryDirectory() as folder:
         try:
             changed = code(report, root, args.base, args.release, Path(folder))
+            here = commit(root, "HEAD") == commit(root, args.release)
         except Unreadable as error:
             report.stop(f"读不到代码版本，后面的都没有检查：{error}")
             return report.end()
         composed = running(report, args.pid, root, database)
         with patch.dict(os.environ, {STATE: composed}), site(root, database).app_context():
             everything(report, root, database, changed, args.window)
-    if not args.window:
+            more(report, args, root, database)
+    if not args.window and not here:
         print("\n上线前，还要在没有人考试的时候加 --window 再查一次。")
     return report.end()
 

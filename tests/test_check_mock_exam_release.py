@@ -42,8 +42,10 @@ def git(folder, *command):
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
 
 
-class ReleaseCheckTest(WebPaperTest):
+class Server(WebPaperTest):
     """A server with a copy of the code: the commit before the release, and the release."""
+
+    check = check
 
     @classmethod
     def setUpClass(cls):
@@ -145,7 +147,7 @@ class ReleaseCheckTest(WebPaperTest):
         named = self.arguments() | {f"--{name}": value for name, value in changed.items()}
         command = [str(part) for pair in named.items() for part in pair]
         with contextlib.redirect_stdout(out):
-            found = check.main([*command, *options])
+            found = self.check.main([*command, *options])
         said = out.getvalue()
         self.assertEqual(hashlib.sha256(self.database.read_bytes()).digest(), before)
         for private in ("Synthetic Student", self.s.token, "TEST1", "never-shown"):
@@ -154,6 +156,32 @@ class ReleaseCheckTest(WebPaperTest):
         self.assertEqual("✗" in said, bool(status), said)
         return said
 
+    def taken_along(self, steps, name, *options):
+        """It runs before the new code is there: from a folder with the files named in the steps.
+
+        That folder, and what starts the check there.
+        """
+        named = re.search(r'git archive "\$RELEASE" (.+?) \|', steps.read_text(encoding="utf-8"))
+        taken = self.s.root / "taken"
+        for path in named[1].split():
+            target = taken / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            copy = shutil.copytree if (ROOT / path).is_dir() else shutil.copy
+            copy(ROOT / path, target)
+        reader = taken / "scripts/check_mock_exam_release.py"
+        reader.write_text(reader.read_text().replace('Path("/proc")', f'Path("{self.proc}")'))
+        git(self.server, "checkout", "-q", "--detach", self.release)
+        shutil.copy(reader, self.server / "scripts")
+        self.release = self.commit()
+        git(self.server, "checkout", "-q", "--detach", self.base)
+        arguments = [str(part) for pair in self.arguments().items() for part in pair]
+        command = [sys.executable, "-W", "ignore", str(taken / "scripts" / name), *arguments]
+        return taken, lambda: subprocess.run(
+            [*command, *options], capture_output=True, text=True, check=False
+        )
+
+
+class ReleaseCheckTest(Server):
     def test_students_in_an_exam_stop_the_release(self):
         self.assertIn("听力还没有开始", self.look(1))
         self.begin("reading")
@@ -280,30 +308,15 @@ class ReleaseCheckTest(WebPaperTest):
         self.assertEqual(own["reading"](odd[0])[0]["source"], "exam_sprint_paper")
 
     def test_the_release_steps_take_along_what_it_needs(self):
-        """It runs before the new code is there: from a folder with the files named in the steps."""
         self.hours_ago(3)
-        steps = STEPS.read_text(encoding="utf-8")
-        named = re.search(r'git archive "\$RELEASE" (.+?) \|', steps)
-        taken = self.s.root / "taken"
-        for name in named[1].split():
-            target = taken / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            copy = shutil.copytree if (ROOT / name).is_dir() else shutil.copy
-            copy(ROOT / name, target)
-        script = taken / "scripts/check_mock_exam_release.py"
-        script.write_text(script.read_text().replace('Path("/proc")', f'Path("{self.proc}")'))
-        git(self.server, "checkout", "-q", "--detach", self.release)
-        shutil.copy(script, self.server / "scripts")
-        self.release = self.commit()
-        git(self.server, "checkout", "-q", "--detach", self.base)
-        named = [str(part) for pair in self.arguments().items() for part in pair]
-        command = [sys.executable, "-W", "ignore", str(script), *named]
-        done = subprocess.run(command, capture_output=True, text=True)
+        taken, run = self.taken_along(STEPS, "check_mock_exam_release.py")
+        done = run()
         self.assertIn(CLEAN, done.stdout, done.stderr)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
 
-        (taken / "services/mock_exam_media.py").open("a").write("# another version\n")
-        done = subprocess.run(command, capture_output=True, text=True)
+        with (taken / "services/mock_exam_media.py").open("a") as module:
+            module.write("# another version\n")
+        done = run()
         self.assertIn("检查用的代码不是", done.stdout, done.stderr)
         self.assertEqual(done.returncode, 1)
 
