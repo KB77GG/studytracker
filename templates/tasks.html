@@ -774,7 +774,7 @@
           <div class="percent-input"><input type="number" class="accuracy-input" value="{{ '' if is_reading_study and t.accuracy is none else '%.1f'|format(t.accuracy or 0) }}" min="0" max="100" step="0.1" aria-label="{{ '首次标注得分' if is_reading_study else '正确率' }}" {{ 'disabled readonly' if is_reading_study else '' }}><span class="accuracy-suffix">{{ '分' if is_reading_study else '%' }}</span></div>
           {% if t.listening_test %}<div class="progress-hint">原始分 {{ t.listening_test.correct_count }}/{{ t.listening_test.total_count }} · IELTS {{ t.listening_test.ielts_score }}</div>{% elif t.reading_test %}<div class="progress-hint">阅读原始分 {{ t.reading_test.correct_count }}/{{ t.reading_test.total_count }} · IELTS {{ t.reading_test.ielts_score }}</div>{% endif %}
         </td>
-        <td class="task-note">{{ t.note }}</td>
+        <td class="task-note">{{ t.note or '' }}</td>
         <td class="task-controls">
           <select class="status-select" {{ 'disabled' if is_reading_study else '' }}>
             <option value="pending" {{ 'selected' if t.status=='pending' else '' }}>未开始</option>

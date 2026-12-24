@@ -301,6 +301,9 @@ class LegacyTaskAssignmentRouteTest(unittest.TestCase):
         self.assertNotIn("listeningExerciseSegments", first_html)
         self.assertNotIn("LAZY_SEGMENT_SENTINEL", first_html)
 
+        # The edit dialog reads the note from this cell, so a word for nothing would be saved.
+        self.assertEqual(first_html.count('<td class="task-note"></td>'), 10)
+
         second = self.client.get("/tasks?page=2&page_size=10")
         self.assertEqual(second.status_code, 200, second.get_data(as_text=True))
         self.assertEqual(second.get_data(as_text=True).count('<tr data-id="'), 10)
