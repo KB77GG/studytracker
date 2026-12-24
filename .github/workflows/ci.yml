@@ -161,7 +161,7 @@ jobs:
         run: python -m unittest tests.test_exam_sprint_assignments tests.test_exam_sprint_student tests.test_mock_sprint_creation -v
       - name: Test automatic student and parent accounts
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: python -m unittest tests.test_auto_student_accounts -v
+        run: python -m unittest tests.test_auto_student_accounts tests.test_wechat_unreachable -v
       - name: Test practice center and reading study entry with isolated data
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |

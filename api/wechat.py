@@ -15,6 +15,15 @@ def _get_wechat_config():
     # Fallback to previous constants if present in config (avoid hardcoding secrets)
     return appid, secret
 
+def _answer(ask, url, **options):
+    """WeChat's answer. When there is none, only the kind of failure is logged: the text of
+    the error repeats the address, and with it the app secret or the access token."""
+    try:
+        return ask(url, timeout=5, **options).json()
+    except (requests.RequestException, ValueError) as error:
+        current_app.logger.error("WeChat did not answer: %s", type(error).__name__)
+        return {"errcode": -1, "errmsg": "wechat_unreachable"}
+
 def _get_access_token():
     now = time.time()
     if _token_cache["value"] and now < _token_cache["expires_at"]:
@@ -25,16 +34,15 @@ def _get_access_token():
         current_app.logger.warning("WECHAT_APPID/WECHAT_SECRET not configured")
         return None
 
-    resp = requests.get(
+    data = _answer(
+        requests.get,
         "https://api.weixin.qq.com/cgi-bin/token",
         params={
             "grant_type": "client_credential",
             "appid": appid,
             "secret": secret,
         },
-        timeout=5,
     )
-    data = resp.json()
     if "access_token" in data:
         _token_cache["value"] = data["access_token"]
         _token_cache["expires_at"] = now + int(data.get("expires_in", 7200)) - 200
@@ -54,12 +62,11 @@ def send_subscribe_message_result(
         "page": page,
         "data": data,
     }
-    resp = requests.post(
+    res = _answer(
+        requests.post,
         f"https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token={token}",
         json=payload,
-        timeout=5,
     )
-    res = resp.json()
     if res.get("errcode") == 0:
         return {"ok": True}
     current_app.logger.error("Send subscribe fail: %s", res)
@@ -84,8 +91,7 @@ def get_wechat_session(code):
         "js_code": code,
         "grant_type": "authorization_code"
     }
-    resp = requests.get(url, params=params)
-    return resp.json()
+    return _answer(requests.get, url, params=params)
 
 @wechat_bp.route("/login", methods=["POST"])
 def wechat_login():
