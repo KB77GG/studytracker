@@ -6,7 +6,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from app import app
-from services import classroom_passcode
+from services import classroom_passcode, practice_materials
 from tests import test_practice_channel_isolation_app as channel
 
 
@@ -46,6 +46,12 @@ class ClassroomPasscodeRouteTest(unittest.TestCase):
         other = app.test_client()
         self.assertEqual(self.post(self.code, "203.0.113.10", other).status_code, 302)
         self.assertTrue(self.room_open(other))
+
+    def test_the_page_says_what_a_teacher_has_to_know(self):
+        page = self.client.get("/classroom").get_data(as_text=True)
+        hours = practice_materials.ROOM_LIFETIME // 3600
+        self.assertIn(f"{hours} 小时内有效，会退出当前登录的账号", page)
+        self.assertNotIn("inputmode", page)  # with digits only a phone could not type every code
 
     def test_success_clears_earlier_failures(self):
         for _ in range(classroom_passcode.FAILURE_LIMIT - 1):
