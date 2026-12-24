@@ -1294,3 +1294,22 @@ body:not(.paused) #toggle svg:last-child,
     gap: 13px;
   }
 }
+/* Safari before 14.1 and Chrome before 84 have no gap between flex items. They lack inset too. */
+@supports not (inset: 0) {
+  .brand > * + *,
+  .field > * + *,
+  .links > * + *,
+  .tools > * + *,
+  .detail-row > * + *,
+  .region > * + *,
+  .browse > * + * {
+    margin-left: 12px;
+  }
+  .primary svg,
+  .catalog svg {
+    margin-left: 9px;
+  }
+  .field #passwordToggle {
+    margin-left: auto;
+  }
+}

@@ -537,7 +537,7 @@ body.result-mode .practice-bottom-nav__flag { display: none; }
 @media (min-width: 981px) {
   body.practice-reading-page { overflow: hidden; }
   body.practice-reading-page { --practice-bottom-height: 78px; }
-  body.practice-reading-page .topbar { position: fixed; inset: 0 0 auto; }
+  body.practice-reading-page .topbar { position: fixed; top: 0; right: 0; left: 0; }
   body.practice-reading-page .page {
     height: calc(100vh - var(--practice-shell-height) - var(--practice-bottom-height));
     margin-top: var(--practice-shell-height);
@@ -683,3 +683,24 @@ body.practice-reading-page.exam-mode .reading-splitter { display: none; }
   .map-canvas img { transition: none !important; }
 }
 [data-capability][hidden] { display: none !important; }
+
+/* Safari before 14.1 and Chrome before 84 have no gap between flex items. They lack inset too. */
+@supports not (inset: 0) {
+  .practice-shell__heading > * + *,
+  .practice-shell__facts > * + *,
+  .practice-listening-topline > * + *,
+  .player-shell-actions > * + *,
+  .topbar-actions > * + *,
+  .practice-bottom-nav > * + *,
+  .practice-bottom-score > * + *,
+  .section-type-summary > * + *,
+  .passage-meta > * + *,
+  .type-badges > * + *,
+  .tabs > * + *,
+  .choice-option > input + *,
+  .inline-answer > * + * { margin-left: 8px; }
+  .question-nav > * + *,
+  .question-nav__chips > * + *,
+  .question-nav-group > * + *,
+  .question-nav-group__chips > * + * { margin-left: 4px; }
+}

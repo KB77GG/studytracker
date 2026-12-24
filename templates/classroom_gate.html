@@ -151,5 +151,10 @@
     text-decoration: none;
     font-weight: 600;
   }
+  /* Safari before 14.1 and Chrome before 84 have no gap between flex items. They lack inset too. */
+  @supports not (inset: 0) {
+    .classroom-gate__brand > * + * { margin-left: 12px; }
+    .classroom-gate__form > * + * { margin-top: 10px; }
+  }
 </style>
 {% endblock %}

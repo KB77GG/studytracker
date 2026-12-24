@@ -545,6 +545,13 @@ a.practice-resource:hover {
     white-space: normal;
   }
 }
+/* Safari before 14.1 and Chrome before 84 have no gap between flex items. They lack inset too. */
+@supports not (inset: 0) {
+  .practice-vocabulary-review-entry > * + * { margin-left: 10px; }
+  .practice-task__by { margin-right: 10px; }
+  .practice-task__meta span { margin: 0 5px; }
+  .practice-task__status::before { margin-right: 4px; }
+}
 </style>
 
 {% include "practice/_motion.html" %}

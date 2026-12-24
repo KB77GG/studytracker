@@ -774,4 +774,13 @@
   [data-practice-workspace-header] .practice-workspace__subjects { width: 100%; justify-content: space-between; }
   [data-practice-workspace-header] .practice-workspace__subjects a { min-width: 0; padding: 0 5px; font-size: 13px; }
 }
+/* Safari before 14.1 and Chrome before 84 have no gap between flex items. They lack inset too. */
+@supports not (inset: 0) {
+  .practice-workspace__brand > * + *,
+  .practice-workspace__brand-nav > * + *,
+  .practice-workspace__book-progress > * + * { margin-left: 12px; }
+  .practice-workspace__account > *,
+  .practice-workspace__page-heading h2 { margin-right: 12px; }
+  .practice-workspace__test-list > * + * { margin-top: 14px; }
+}
 </style>
