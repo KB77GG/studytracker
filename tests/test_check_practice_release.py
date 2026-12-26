@@ -183,7 +183,9 @@ class PracticeReleaseTest(first.Server):
                 self.assertIn(text, self.look(1))
         self.running(environ=SECRET + "PRACTICE_VOCABULARY_WEB_ENABLED=1\0" + PASSCODE)
         self.assertIn("？ 微信小程序密钥用的是公开代码里的那个", self.look(0))
-        self.assertIn("读不到网站的设置", self.look(1, pid=0))
+        said = self.look(1, pid=0)  # where the site cannot be confirmed, nothing else is said
+        self.assertIn("读不到正在运行的网站（进程 0）", said)
+        self.assertNotIn("设置", said)
 
     def test_settings_in_the_file_of_the_site(self):
         """See config.py: what the service is started with counts first, then this file."""

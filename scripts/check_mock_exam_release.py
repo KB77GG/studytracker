@@ -181,30 +181,38 @@ def settings(root, main):
 
 
 def running(report, pid, root, database):
-    """The site which is up has to be the one looked at. The folder of its composed papers."""
+    """The serving worker's composed papers folder, or None if the site cannot be confirmed."""
     report.head("正在运行的网站")
     main = PROC / str(pid)
     try:
         where = (main / "cwd").resolve(strict=True)
         folder = settings(root, main).get(STATE)
         workers = [n for file in main.glob("task/*/children") for n in file.read_text().split()]
-        files = [
-            link.resolve() for n in (pid, *workers) for link in (PROC / str(n) / "fd").iterdir()
-        ]
+        if len(workers) != 1:
+            report.stop(f"应有 1 个工作进程，实际发现 {len(workers)} 个。请核对服务状态")
+            return None
+        files = [link.resolve() for link in (PROC / workers[0] / "fd").iterdir()]
     except OSError as error:
         report.stop(f"读不到正在运行的网站（进程 {pid}）：{type(error).__name__}")
-        return ""
+        return None
     if where == root:
         report.say(f"正在运行的网站在 {where}。")
     else:
         report.stop(f"正在运行的网站在 {where}，不是 {root}")
-    opened = {file for file in files if file.suffix == ".db"}
-    if database in opened:
-        report.say(f"它用的数据库就是 {database}。")
-    elif opened:
-        report.stop(f"正在运行的网站用的数据库是 {'、'.join(map(str, opened))}，不是 {database}")
-    else:
-        report.say("它现在没有打开数据库，刚重启过时会这样。")
+        return None
+    opened = {
+        file for file in files if file == database or file.suffix in {".db", ".sqlite", ".sqlite3"}
+    }
+    if not opened:
+        report.stop("工作进程现在没有打开数据库，无法确认。请等网站正常访问数据库后重查")
+        return None
+    if len(opened) > 1:
+        report.stop("工作进程打开了多个数据库，无法确认。请先核对数据库路径")
+        return None
+    if database not in opened:
+        report.stop(f"正在运行的网站用的数据库是 {next(iter(opened))}，不是 {database}")
+        return None
+    report.say(f"它用的数据库就是 {database}。")
     return str(where / folder) if folder else ""
 
 
@@ -462,6 +470,8 @@ def look(parser, arguments, title, more=lambda *_: None):
             report.stop(f"读不到代码版本，后面的都没有检查：{error}")
             return report.end()
         composed = running(report, args.pid, root, database)
+        if composed is None:
+            return report.end()
         with patch.dict(os.environ, {STATE: composed}), site(root, database).app_context():
             everything(report, root, database, changed, args.window)
             more(report, args, root, database)

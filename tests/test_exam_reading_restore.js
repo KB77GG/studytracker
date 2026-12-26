@@ -38,7 +38,7 @@ function fixture(controls, saved = {}, server = {}) {
   const indicator = {};
   const finish = {};
   const storage = {value: JSON.stringify(saved), server: JSON.stringify(server)};
-  const slot = key => key === 'exam:server' ? 'server' : 'value';
+  const slot = key => key === 'exam:server' ? 'server' : key === 'exam' ? 'value' : key;
   const read = {};
   read.promise = new Promise((resolve, reject) => Object.assign(read, {resolve, reject}));
   const writes = [];
@@ -95,6 +95,27 @@ function fixture(controls, saved = {}, server = {}) {
   }
   return {context, ready, read, reply, edit, panel, status, indicator, storage, finish, writes};
 }
+
+test('on upgrade an old reading cache without a receipt cannot overwrite a different server draft', async () => {
+  const a = field(6, 'FALSE'), b = field(7, ''), c = field(8, 'old');
+  const f = fixture([a, b, c], {6: 'FALSE', 7: '', 8: 'old'}, null);
+  await f.reply({6: 'TRUE', 7: 'filled', 8: ''});
+  assert.deepEqual([a.value, b.value, c.value], ['TRUE', 'filled', '']);
+  assert.deepEqual(JSON.parse(f.storage.value), {6: 'TRUE', 7: 'filled', 8: ''});
+  assert.equal(f.status.dirty, false);
+  assert.deepEqual(f.writes, []);
+});
+
+test('old reading cache: a new edit, a new clear and a local-only field survive a slow first read', async () => {
+  const a = field(6), b = field(7), c = field(8);
+  const f = fixture([a, b, c], {6: 'old', 7: 'old', 8: 'offline'}, null);
+  f.edit(a, 'new');
+  f.edit(b, '');
+  await f.reply({6: 'other', 7: 'other', 9: 'remote'});
+  assert.deepEqual(f.context.answers, {6: 'new', 7: '', 8: 'offline', 9: 'remote'});
+  assert.equal(await f.context.saveReadingExamDraft('debounce'), true);
+  assert.deepEqual(f.writes, [f.context.answers]);
+});
 
 test('empty or identical reads leave the actual focused control and selection alone', async () => {
   for (const incoming of [{}, {6: 'existing'}]) {

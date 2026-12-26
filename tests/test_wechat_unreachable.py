@@ -36,6 +36,11 @@ class Answer:
 
 class WeChatOutOfReach(unittest.TestCase):
     def setUp(self):
+        network = patch.object(
+            requests.Session, "request", side_effect=AssertionError("unexpected network call")
+        )
+        network.start()
+        self.addCleanup(network.stop)
         self.app = Flask(__name__)
         self.app.config.update(
             SECRET_KEY="synthetic-signing-key-with-enough-bytes",
@@ -52,6 +57,7 @@ class WeChatOutOfReach(unittest.TestCase):
         context.push()
         self.addCleanup(context.pop)
         db.create_all()
+        self.addCleanup(db.engine.dispose)
         self.addCleanup(db.drop_all)
         self.addCleanup(db.session.remove)
         self.teacher = User(
@@ -83,6 +89,7 @@ class WeChatOutOfReach(unittest.TestCase):
         said = response.get_data(as_text=True) + "\n".join(logs.output)
         self.assertNotIn(SECRET, said)
         self.assertNotIn(TOKEN, said)
+        self.assertNotIn("synthetic-code", said)
         return response
 
     def homework(self):
@@ -130,6 +137,72 @@ class WeChatOutOfReach(unittest.TestCase):
                     self.assertTrue(wechat.send_subscribe_message("open", "template", {"a": 1}))
         self.assertEqual((asked.call_count, sent.call_count), (1, 2))
         self.assertEqual(sent.call_args.kwargs["json"]["touser"], "open")
+
+    def test_login_errors_only_expose_a_numeric_code_and_local_message(self):
+        for code, expected in [(40029, 40029), (TOKEN, -1)]:
+            rejected = Answer({"errcode": code, "errmsg": SECRET, "session_key": TOKEN})
+            with (
+                self.subTest(code=code),
+                patch.object(wechat.requests, "get", return_value=rejected),
+            ):
+                reply = self.post("/api/wechat/login", {"code": "synthetic-code"})
+                self.assertEqual(reply.status_code, 400)
+                self.assertEqual(reply.get_json()["error"], "wechat_api_error")
+                self.assertEqual(reply.get_json()["details"]["errcode"], expected)
+        self.assertEqual(User.query.count(), 2)
+
+    def test_login_non_object_json_is_a_clean_failure(self):
+        with patch.object(wechat.requests, "get", return_value=Answer([SECRET])):
+            reply = self.post("/api/wechat/login", {"code": "synthetic-code"})
+        self.assertEqual(reply.status_code, 400)
+        self.assertEqual(reply.get_json()["error"], "wechat_api_error")
+
+    def test_login_internal_errors_do_not_echo_the_exception(self):
+        given = Answer({"openid": "synthetic-openid"})
+        with patch.object(wechat.requests, "get", return_value=given):
+            with patch.object(wechat, "issue_token", side_effect=RuntimeError(SECRET)):
+                reply = self.post("/api/wechat/login", {"code": "synthetic-code"})
+        self.assertEqual(reply.status_code, 500)
+        self.assertEqual(reply.get_json()["error"], "server_error")
+
+    def test_login_success_still_returns_the_existing_student(self):
+        given = Answer({"openid": "synthetic-openid", "session_key": SECRET})
+        with patch.object(wechat.requests, "get", return_value=given):
+            reply = self.client.post("/api/wechat/login", json={"code": "synthetic-code"})
+        self.assertEqual(reply.status_code, 200)
+        self.assertTrue(reply.get_json()["token"])
+        self.assertFalse(reply.get_json()["user"]["is_new"])
+        self.assertNotIn(SECRET, reply.get_data(as_text=True))
+        self.assertEqual(User.query.count(), 2)
+
+    def test_bad_token_reply_stops_the_push_and_hides_the_payload(self):
+        for payload in [
+            {"errcode": 40013, "errmsg": SECRET},
+            {"access_token": TOKEN, "expires_in": SECRET},
+        ]:
+            with (
+                self.subTest(fields=list(payload)),
+                patch.object(wechat.requests, "get", return_value=Answer(payload)),
+            ):
+                with patch.object(wechat.requests, "post") as send:
+                    with self.assertLogs(level=logging.WARNING) as logs:
+                        result = wechat.send_subscribe_message_result("open", "template", {})
+                    send.assert_not_called()
+                    self.assertEqual(result, {"ok": False, "error": "missing_access_token"})
+                    self.assertNotIn(SECRET, str(logs.output))
+                    self.assertNotIn(TOKEN, str(logs.output))
+
+    def test_push_rejection_keeps_the_code_but_drops_the_payload(self):
+        given = Answer({"access_token": TOKEN})
+        rejected = Answer({"errcode": 43101, "errmsg": TOKEN, "extra": SECRET})
+        with patch.object(wechat.requests, "get", return_value=given):
+            with patch.object(wechat.requests, "post", return_value=rejected):
+                with self.assertLogs(level=logging.WARNING) as logs:
+                    result = wechat.send_subscribe_message_result("open", "template", {})
+        self.assertEqual(result["errcode"], 43101)
+        self.assertEqual(result["error"], "send_failed")
+        self.assertNotIn(SECRET, str((result, logs.output)))
+        self.assertNotIn(TOKEN, str((result, logs.output)))
 
 
 if __name__ == "__main__":

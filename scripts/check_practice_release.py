@@ -98,10 +98,7 @@ def additions(report, database, started):
 
 def settings(report, args, root):
     report.head("设置（只看有没有，不显示内容）")
-    try:
-        given = first.settings(root, first.PROC / str(args.pid))
-    except OSError as error:
-        return report.stop(f"读不到网站的设置：{type(error).__name__}")
+    given = first.settings(root, first.PROC / str(args.pid))
     base, release = (first.git(root, "show", f"{c}:config.py") for c in (args.base, args.release))
     before, after = base.decode(), release.decode()
 
@@ -129,7 +126,6 @@ def settings(report, args, root):
         report.stop(f"新功能的设置已经写在服务器上：{'、'.join(opened)}。这次先去掉")
     else:
         report.say("学习桌、扫码登录、换卷等新功能都没有打开。")
-    return None
 
 
 class Visits(NamedTuple):

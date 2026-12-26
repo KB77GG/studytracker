@@ -1190,7 +1190,7 @@ if (window.location.protocol === 'file:') {
 <script src="{{ url_for('static', filename='js/listening_clip_player.js') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_renderers.js') }}"></script>
 {% include "practice/_navigation_defaults.html" %}
-<script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_redo.js') }}"></script>
 <script>
 const pageParams = new URLSearchParams(window.location.search);
@@ -2242,6 +2242,7 @@ function mergeServerAnswers(server, known) {
 
 const serverDraft = persistenceContext?.draft_url ? PracticeShell.serverDraft({
   url: persistenceContext.draft_url, key: storageKey,
+  submitting: () => document.getElementById(examContext ? 'examFinishBtn' : 'resetBtn')?.disabled,
   skip: () => Boolean(historyAttemptId) || practiceRedo.skipRestore(),
   merge: mergeServerAnswers,
   shown: () => practiceContext?.read_only ? {} : answerSnapshot(),
@@ -2315,7 +2316,10 @@ async function syncListeningTestSubmission(baseHtml) {
       if (practiceRedo.resume?.conflict(data.error)) return;
       throw new Error(data.error || 'sync_failed');
     }
-    if (data.synced || data.next_url) practiceRedo.submitted(data.submission, data.attempt_id);
+    if (data.synced || data.next_url) {
+      practiceRedo.submitted(data.submission, data.attempt_id);
+      serverDraft?.forget();
+    }
     if (practiceRedo.resume?.delivery?.summary(data)) return;
     if (practiceContext?.task_type === 'question_type_practice' && data.next_url) {
       practiceShellController?.markSaved(sent);

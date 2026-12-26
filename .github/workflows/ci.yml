@@ -156,12 +156,14 @@ jobs:
             'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
             'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
             'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1' 'pytest>=7'
+      - name: Test WeChat login and notification error handling with mock responses
+        run: python -m unittest tests.test_wechat_unreachable -v
       - name: Test sprint assignment and mock HTTP journeys
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_exam_sprint_assignments tests.test_exam_sprint_student tests.test_mock_sprint_creation -v
       - name: Test automatic student and parent accounts
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: python -m unittest tests.test_auto_student_accounts tests.test_wechat_unreachable -v
+        run: python -m unittest tests.test_auto_student_accounts -v
       - name: Test practice center and reading study entry with isolated data
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
