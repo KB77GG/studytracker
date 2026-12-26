@@ -21,6 +21,7 @@ from models import (
 )
 from services import cambridge_answer_corrections as corrections
 from services import mock_exam_paper_copy as papers
+from services import mock_exam_sitting as sitting
 from services.ielts_practice_scoring import grade_listening_test_answers
 from tests.exam_integrity_e2e_support import IntegritySandbox, exam_payload
 
@@ -201,6 +202,68 @@ class FixedPaperTest(WebPaperTest):
         self.assertEqual(self.submit("reading", 409)["code"], "section_not_active")
         self.submit("listening")
         self.assertTrue(self.submit("listening")["already_submitted"])
+
+
+class InactiveExamTest(WebPaperTest):
+    """Stopping admission closes even old links without interrupting a running clock."""
+
+    def activate(self, active):
+        self.change(lambda row: setattr(row.exam, "is_active", active))
+
+    def test_only_a_new_section_needs_the_exam_to_be_open(self):
+        ready = self.s.listening_context()["start_url"]
+        self.activate(False)
+        self.assertIn("暂停", self.page("listening", 403))
+        self.assertEqual(self.start(ready, status=403)["code"], "exam_inactive")
+        self.assertEqual(self.clock(), (None, None))
+        with self.s.app.app_context():
+            self.assertFalse(papers.versions(self.row()))
+        self.activate(True)
+        self.start(ready)
+        for section, following in (("listening", "reading"), ("reading", "writing")):
+            before = self.clock(section)
+            self.activate(False)
+            self.assertIn(STEM, self.page(section))
+            if section == "listening":
+                self.start(ready)
+            self.assertEqual(self.clock(section), before)
+            self.assertEqual(self.draft(section, {"1": "TRUE"}), 200)
+            self.submit(section)
+            self.assertEqual(self.score(section), (1, 1))
+            self.assertIn("暂停", self.page(following, 403))
+            self.assertEqual(self.clock(following), (None, None))
+            self.activate(True)
+            self.page(following)
+        self.activate(False)
+        self.page("writing")
+        essays = {"essay_task1": "First.", "essay_task2": "Second."}
+        self.post("save-writing-draft", **essays)
+        self.post("submit-writing", **essays)
+        self.page("result")
+
+    def test_pause_committed_while_waiting_is_seen_under_the_writer_lock(self):
+        begin = sitting.begin_write
+
+        def pause_then_lock():
+            with closing(sqlite3.connect(db.engine.url.database)) as other, other:
+                other.execute("UPDATE mock_exam SET is_active = 0")
+            begin()
+
+        ready = self.s.listening_context()["start_url"]
+        with patch.object(sitting, "begin_write", pause_then_lock):
+            self.assertEqual(self.start(ready, status=403)["code"], "exam_inactive")
+        self.assertEqual(self.clock(), (None, None))
+        self.activate(True)
+        self.start(ready)
+        self.submit("listening")
+        for section in ("reading", "writing"):
+            with patch.object(sitting, "begin_write", pause_then_lock):
+                self.assertIn("暂停", self.page(section, 403))
+            self.assertEqual(self.clock(section), (None, None))
+            self.activate(True)
+            self.page(section)
+            if section == "reading":
+                self.submit(section)
 
 
 class WaitingTest(WebPaperTest):

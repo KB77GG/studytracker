@@ -98,6 +98,13 @@ READ_FIRST = """  restoreAnswers();
 """
 APPROVED_READ = "  restoreAnswers();\n  restoreServerAnswers();\n"
 READ_AGAIN = "    if (serverDraft && !await serverDraft.refresh()) throw new Error({});\n"
+FORGET_CHOICE = (
+    """    if (data.synced || data.next_url) {
+      practiceRedo.submitted();
+      serverDraft?.forget();
+    }""",
+    "    if (data.synced || data.next_url) practiceRedo.submitted();",
+)
 D1_12_PAPER_RECORD = {
     "exam/process.html": [
         (
@@ -106,6 +113,7 @@ D1_12_PAPER_RECORD = {
         )
     ],
     "listening/test_practice.html": [
+        FORGET_CHOICE,
         (RECORDING_MAY_COME_BACK, RECORDING_CHECKED_ONCE),
         ("    simulationAudioLater();\n  }\n}\n", "  }\n}\n"),
         (SUBMITTED, ""),
@@ -119,6 +127,7 @@ D1_12_PAPER_RECORD = {
         (READ_AGAIN.format("'draft_not_read'"), ""),
     ],
     "reading/test_practice.html": [
+        FORGET_CHOICE,
         (SUBMITTED, ""),
         (LEAVES, LEAVES.replace("sent", "")),
         ("markSaved(sent);\n    syncQuestionNav();", "markSaved();\n    syncQuestionNav();"),
@@ -148,6 +157,8 @@ D1_12_TAGS = {
 # test_exam_reading_restore.js run them. Here the approved ones take their place again, so that
 # every byte around still meets the SHA.
 HAND_IN = '{% include "exam/_hand_in.html" %}\n'
+SHELL = "url_for('static', filename='js/practice_shell.js')"
+VERSIONED_SHELL = "url_for('static', filename='js/practice_shell.js', v='20261226')"
 
 
 def put_back(name, approved, text):
@@ -281,6 +292,15 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
         self.objective(s, "reading")
         self.writing(s)
 
+    def test_draft_pages_require_the_new_practice_shell(self):
+        # The previous URL can still serve code without serverDraft, numbering or version.
+        pages = ("reading/test_practice", "listening/test_practice", "listening/player", "exam/writing")
+        for name in pages:
+            with self.subTest(template=name):
+                page = (ROOT / "templates" / (name + ".html")).read_text()
+                self.assertEqual(page.count("js/practice_shell.js"), 1)
+                self.assertEqual(page.count('<script src="{{ ' + VERSIONED_SHELL + ' }}"></script>'), 1)
+
     def test_default_off_four_templates_are_byte_identical_to_plan_baseline(self):
         s = self.make_sandbox()
         cases = [
@@ -341,6 +361,13 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             for name in ("listening_intensive", "intensiveData", "exam_sprint_intensive"):
                 self.assertNotIn(name, served)
             if suffix:
+                # Check the exact new URL before comparing the original bytes and SHA.
+                self.assertEqual(source.count(VERSIONED_SHELL), 1)
+                source = source.replace(VERSIONED_SHELL, SHELL)
+                old_url = 'src="/static/js/practice_shell.js"'
+                new_url = 'src="/static/js/practice_shell.js?v=20261226"'
+                self.assertEqual(served.count(new_url), 1)
+                served = served.replace(new_url, old_url)
                 with s.app.test_request_context(s.process_url + suffix):
                     button_script = s.app.jinja_env.from_string(HAND_IN).render(captured[-1])
                     button_script += "\n"

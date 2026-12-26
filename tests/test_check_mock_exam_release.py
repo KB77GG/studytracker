@@ -434,21 +434,49 @@ class ReleaseCheckTest(WebPaperTest):
 
     def test_the_running_site(self):
         self.hours_ago(3)
-        self.assertIn(f"正在运行的网站在 {self.server}", self.look(0))
+        # The check reports real paths. On macOS the default temp directory can start
+        # with /var even though the worker's cwd resolves to /private/var.
+        site = self.server.resolve()
+        self.assertIn(f"正在运行的网站在 {site}", self.look(0))
         self.assertIn("读不到正在运行的网站（进程 0）", self.look(1, pid=0))
         elsewhere = self.s.root / "elsewhere"
         elsewhere.mkdir()
         self.running(cwd=elsewhere)
-        self.assertIn(f"正在运行的网站在 {elsewhere}，不是 {self.server}", self.look(1))
+        self.assertIn(f"正在运行的网站在 {elsewhere.resolve()}，不是 {site}", self.look(1))
         other = elsewhere / "app.db"
         other.write_bytes(b"")
         self.running(database=other)
-        self.assertIn(f"正在运行的网站用的数据库是 {other}", self.look(1))
+        self.assertIn(f"正在运行的网站用的数据库是 {other.resolve()}", self.look(1))
+
+    def test_database_must_be_confirmed_in_the_serving_worker(self):
+        self.hours_ago(3)
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        (self.proc / "101/fd/7").unlink()
+        for options in ([], ["--window"]):
+            self.assertIn("没有打开数据库", self.look(1, *options))
+        # A descriptor in the master process is not proof of what serves students.
+        (self.proc / "100/fd/7").symlink_to(self.database)
+        self.assertIn("没有打开数据库", self.look(1, "--window"))
+
+    def test_ambiguous_database_or_worker_stops_the_check(self):
+        self.hours_ago(3)
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        other = self.s.root / "other.db"
+        other.touch()
+        (self.proc / "101/fd/8").symlink_to(other)
+        self.assertIn("多个数据库", self.look(1, "--window"))
+        (self.proc / "101/fd/8").unlink()
+        (self.proc / "102/fd").mkdir(parents=True)
+        (self.proc / "102/fd/7").symlink_to(self.database)
+        for children in ("101 102 ", ""):
+            (self.proc / "100/task/100/children").write_text(children)
+            self.assertIn("工作进程", self.look(1, "--window"))
 
     # ---- The window without exams ----
 
     def test_the_window(self):
         """Nobody may come in between the last look and the restart."""
+        ready = self.s.listening_context()["start_url"]
         self.hours_ago(3)
         said = self.look(0)
         self.assertIn("正在启用的考试：1", said)
@@ -458,6 +486,9 @@ class ReleaseCheckTest(WebPaperTest):
         said = self.look(0, "--window")
         self.assertNotIn("再查一次", said)
         self.assertIn("没有启用中的考试", said)
+        self.assertEqual(self.start(ready, status=403)["code"], "exam_inactive")
+        self.assertEqual(self.clock(), (None, None))
+        self.assertIn(CLEAN, self.look(0, "--window"))
 
     def test_the_other_exams(self):
         self.hours_ago(3)

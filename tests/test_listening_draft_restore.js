@@ -109,11 +109,33 @@ test('what this computer has not sent yet stays, also an answer which was cleare
   assert.equal(f.status.dirty, 1, 'and is sent now');
 });
 
-test('a copy from before this rule: its answers stay, its blanks hide nothing', async () => {
+test('on upgrade an old listening answer needs an explicit choice to replace a different server answer', async () => {
   const f = open({here: all('window', '', '', '')});
   f.reads[0].resolve(all('door', 'river', '', ''));
   await f.turn();
-  assert.deepEqual(f.shown(), ['window', 'river', '', '']);
+  assert.deepEqual(f.shown(), ['door', 'river', '', '']);
+  assert.equal(f.status.dirty, 0);
+  assert.deepEqual(f.writes, []);
+});
+
+test('old listening cache: a clear and typing during a slow retry win, and a local-only answer survives', async () => {
+  const f = open({here: all('window', 'old', 'old', 'local')});
+  f.reads[0].reject(Error('offline'));
+  await f.turn();
+  await f.type(3, '');
+  const save = f.save();
+  await f.type(4, 'typed');
+  f.reads[1].resolve(all('door', 'river', 'orchard'));
+  assert.equal(await save, true);
+  assert.deepEqual(f.writes, [all('door', '', 'typed', 'local')]);
+});
+
+test('an empty but confirmed receipt means this is a new unsent edit, not a legacy cache', async () => {
+  const f = open({here: all('offline'), server: {}});
+  f.reads[0].resolve(all('door'));
+  await f.turn();
+  assert.equal(f.shown()[0], 'offline');
+  assert.equal(f.status.dirty, 1);
 });
 
 test('the answer being written is left alone', async () => {

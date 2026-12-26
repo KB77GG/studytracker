@@ -9,7 +9,7 @@ const {numbering, serverDraft} = require('../static/js/practice_shell.js');
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
-function open({stored = {}, skip = () => false, shown} = {}) {
+function open({stored = {}, skip = () => false, shown, merge, submitting} = {}) {
   const store = new Map(Object.entries(stored).map(([key, value]) => [key, JSON.stringify(value)]));
   const reads = [], merges = [], said = [], listeners = {}, timers = new Map();
   const win = {
@@ -32,10 +32,85 @@ function open({stored = {}, skip = () => false, shown} = {}) {
   };
   const page = {markDirty: () => said.push('dirty'), markRestored: () => said.push('restored')};
   const draft = serverDraft({
-    url: '/draft', key: 'paper', skip, shown, shell: () => page, merge: (answers, known) => merges.push([answers, known])
+    url: '/draft', key: 'paper', skip, shown, submitting, shell: () => page,
+    merge: merge || ((answers, known) => merges.push([answers, known]))
   }, win);
   return {draft, reads, merges, said, store, timers, win, known: () => JSON.parse(store.get('paper:server') || 'null'), show: () => listeners.visibilitychange()};
 }
+
+function upgrade(stored = {paper: {1: 'local'}}) {
+  const answers = {...stored.paper};
+  const f = open({
+    stored, shown: () => answers, submitting: () => f.busy,
+    merge(remote, before) {
+      for (const [id, value] of Object.entries(remote)) {
+        if (!(id in answers) || answers[id] === before[id]) answers[id] = value;
+      }
+    }
+  });
+  f.answers = answers;
+  f.win.document.body = {append(box) { f.notice = box; }};
+  f.win.document.createElement = () => ({
+    style: {}, dataset: {}, children: [], append(...nodes) { this.children.push(...nodes); },
+    addEventListener(name, fn) { this[name] = fn; }, remove() { f.notice = null; }
+  });
+  f.restore = () => f.notice.children.at(-1).click();
+  return f;
+}
+
+test('an undecided conflict survives closing the tab, and restore reads other answers again first', async () => {
+  const f = upgrade();
+  const first = f.draft.read();
+  f.reads[0].reply({1: 'server', 2: 'one'});
+  assert.equal(await first, true);
+  assert.deepEqual(f.answers, {1: 'server', 2: 'one'});
+  assert.ok(f.store.has('paper:choice'));
+  const g = upgrade({paper: f.answers, 'paper:server': f.known(), 'paper:choice': JSON.parse(f.store.get('paper:choice'))});
+  const reopen = g.draft.read();
+  g.reads[0].reply(f.answers);
+  await reopen;
+  const pick = g.restore();
+  g.reads[1].reply({1: 'server', 2: 'other device'});
+  await pick;
+  assert.deepEqual(g.answers, {1: 'local', 2: 'other device'});
+  assert.equal(g.store.has('paper:choice'), false);
+  assert.equal(g.said.at(-1), 'dirty');
+});
+
+test('restoring is blocked during submission and a failed refresh never accepts stale answers', async () => {
+  const f = upgrade();
+  const first = f.draft.read();
+  f.reads[0].reply({1: 'server'});
+  await first;
+  f.busy = true;
+  await f.restore();
+  assert.equal(f.reads.length, 1);
+  assert.equal(f.answers[1], 'server');
+  f.busy = false;
+  const offline = f.restore();
+  f.reads[1].fail();
+  await offline;
+  assert.equal(f.answers[1], 'server');
+  assert.ok(f.notice);
+  const retry = f.restore();
+  f.reads[2].reply({1: 'newer'});
+  await retry;
+  assert.equal(f.answers[1], 'newer');
+  assert.ok(!f.said.includes('dirty'));
+  f.draft.forget();
+  assert.equal(f.store.has('paper:choice'), false);
+  assert.equal(f.notice, null);
+});
+
+test('a change back to the previous receipt during a refresh is still a new edit', async () => {
+  const f = upgrade({paper: {1: 'edited'}, 'paper:server': {1: 'previous'}});
+  const read = f.draft.read();
+  f.answers[1] = 'previous';
+  f.reads[0].reply({1: 'edited'});
+  await read;
+  assert.deepEqual(f.answers, {1: 'previous'});
+  assert.ok(f.said.includes('dirty'));
+});
 
 test('all callers wait for one read, and it is not repeated', async () => {
   const f = open();

@@ -774,6 +774,43 @@
     };
   }
 
+  // Don't interrupt audio or a running clock with a modal. Answers are text, never markup.
+  function showDraftChoice(doc, rows, choose) {
+    if (!doc.body || !rows.length) return null;
+    const box = doc.createElement("details");
+    box.dataset.draftChoice = "";
+    box.style.cssText = "position:fixed;top:72px;right:12px;z-index:1000;max-width:calc(100vw - 24px);" +
+      "box-sizing:border-box;padding:10px 14px;border:1px solid #97c5bc;border-radius:12px;" +
+      "background:#fff;color:#193e39;box-shadow:0 4px 16px #193e3920;font:14px/1.6 system-ui,sans-serif";
+    const summary = doc.createElement("summary");
+    summary.style.cursor = "pointer";
+    summary.textContent = `已显示服务器答案 · 查看 ${rows.length} 处草稿差异`;
+    const list = doc.createElement("div");
+    list.style.cssText = "overflow:auto;max-height:30vh;overflow-wrap:anywhere;margin:8px 0";
+    for (const {id, local, remote} of rows) {
+      const item = doc.createElement("div");
+      item.textContent = `题号 ${id}　服务器 ${remote || "（空）"}　原本机 ${local}`;
+      list.append(item);
+    }
+    box.append(summary, list);
+    for (const restore of [false, true]) {
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.textContent = restore ? "恢复本机旧答案" : "保留当前答案";
+      button.style.cssText = "cursor:pointer;padding:7px 10px;border-radius:8px;margin:3px;border:1px solid #277c78;" +
+        (restore ? "background:white;color:#215f59" : "background:#215f59;color:white");
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        const ok = await choose(restore);
+        button.disabled = false;
+        if (ok === false) button.textContent = "核对失败，重试恢复";
+      });
+      box.append(button);
+    }
+    doc.body.append(box);
+    return box;
+  }
+
   /* The draft of a paper which the server keeps. Every save replaces all of it, and another
      computer or tab may have saved as well. So the draft is read before anything is sent, and
      again when the page comes back to the front.
@@ -782,9 +819,17 @@
      server last had it (``known``) was not sent yet and stays. For the others the server is right.
      If the server then lacks some of what the page has (``shown``), the page's ``shell`` saves it.
      ``skip`` says that there is nothing to read, as when a student starts over. */
-  function serverDraft({ url, key, skip, merge, shown = () => ({}), shell = () => null }, win = window) {
+  function serverDraft({ url, key, skip, merge, shown = () => ({}), shell = () => null, submitting = () => false }, win = window) {
     const name = `${key}:server`;
-    let known = readJson(win.localStorage, name) || {};
+    const receipt = readJson(win.localStorage, name);
+    const valid = value => value && typeof value === "object" && !Array.isArray(value);
+    let known = valid(receipt) ? receipt : {};
+    // Old clients left no receipt. Capture their cache BEFORE any typing, even if the first
+    // read fails. A real empty receipt means the local answers are new, not an old cache.
+    let legacy = valid(receipt) ? null : readJson(win.localStorage, key);
+    const choiceKey = `${key}:choice`;
+    let choices = readJson(win.localStorage, choiceKey);
+    let notice = null;
     let receipts = 0;
     let newest = 0; // the number of the latest save which was confirmed
     let current = null; // the read under way, or the last one if it succeeded
@@ -793,27 +838,93 @@
 
     function keep(answers) {
       known = answers;
+      legacy = null;
       if (!finished) writeJson(win.localStorage, name, answers);
+    }
+
+    function dismiss() {
+      notice?.remove();
+      notice = null;
+      choices = null;
+      safeStorage(win.localStorage, "remove", choiceKey);
+    }
+
+    async function choose(restore) {
+      if (!restore) return dismiss();
+      if (finished || skip() || submitting()) return;
+      // A PUT sends the entire paper. Another device may have filled in other questions
+      // while the student was comparing answers. Retain the choice if this GET fails.
+      if (!await refresh()) return false;
+      if (finished || skip() || submitting() || !choices) return;
+      const rows = choices;
+      dismiss();
+      const now = { ...shown() };
+      const next = { ...now };
+      for (const {id, local, remote} of rows) {
+        // Never undo input made while looking at the difference or a newer server receipt.
+        if (now[id] === remote && known[id] === remote) next[id] = local;
+      }
+      if (!has(now, next)) {
+        merge(next, now);
+        if (!has(now, shown())) shell()?.markDirty();
+      }
+    }
+
+    function reconcile(answers, before, initial, had) {
+      if (valid(legacy)) {
+        choices = [];
+        for (const [id, local] of Object.entries(legacy)) {
+          const remote = answers[id];
+          if (typeof remote !== "string" || typeof local !== "string") continue;
+          // Unchanged old fields follow the server. A local-only field or an edit during
+          // this read stays with the student, including an intentional clear.
+          before[id] = local;
+          if (local && local !== remote && initial[id] === local && had[id] === local) choices.push({id, local, remote});
+        }
+        // Cache the differences before merge writes the server values into the local draft.
+        if (choices.length) writeJson(win.localStorage, choiceKey, choices);
+      }
+      for (const id of Object.keys(had)) {
+        if (had[id] !== initial[id]) before[id] = initial[id];
+      }
+      merge(answers, before);
+      if (!Array.isArray(choices)) return;
+      const page = shown();
+      choices = choices.filter(row => row && typeof row.local === "string" && typeof row.remote === "string"
+        && page[row.id] === row.remote && answers[row.id] === row.remote);
+      if (!choices.length) return dismiss();
+      writeJson(win.localStorage, choiceKey, choices);
+      const expanded = notice?.open;
+      notice?.remove();
+      notice = showDraftChoice(win.document, choices, choose);
+      if (notice && expanded) notice.open = true;
     }
 
     const has = (answers, wanted) => Object.keys(wanted).every(id => (wanted[id] || "") === (answers[id] || ""));
 
     async function load() {
-      if (finished || skip()) return true;
+      if (finished || skip()) {
+        dismiss();
+        return true;
+      }
       // A save which is confirmed while this read is under way may or may not be in it.
-      const before = known;
+      const before = { ...known };
+      const initial = { ...shown() };
       const confirmed = receipts;
       const stop = new win.AbortController();
       const timer = win.setTimeout(() => stop.abort(), 10000);
       waiting = true;
       try {
         const response = await win.fetch(url, { credentials: "same-origin", signal: stop.signal });
-        if (response.status === 409) return true; // Handed in or void. The next save is told so.
+        if (response.status === 409) {
+          dismiss();
+          return true; // Handed in or void. The next save is told so.
+        }
         const { ok, answers, confirmed: stored } = await response.json();
         if (!response.ok || !ok || !answers || typeof answers !== "object" || Array.isArray(answers)) return false;
         if (finished || skip()) return true;
         const had = { ...shown() };
-        merge(answers, before);
+        reconcile(answers, before, initial, had);
         if (confirmed === receipts) keep(answers);
         const news = !receipts || !has(had, answers);
         if (stored === false || !has(answers, shown())) shell()?.markDirty();
@@ -858,6 +969,7 @@
       },
       forget() {
         finished = true;
+        dismiss();
         safeStorage(win.localStorage, "remove", name);
       }
     };

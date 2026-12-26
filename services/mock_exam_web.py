@@ -26,6 +26,7 @@ from services import mock_exam_writing as writing
 
 # The exam pages show ``error`` as it comes, so it says what to do next.
 REFUSALS = {
+    "exam_inactive": (403, "老师已暂停本场模考，暂时不能开始这一科。请联系老师。"),
     "paper_unavailable": (404, "本场试卷目前不完整，还没有开始计时。请联系老师。"),
     "paper_changed": (409, "试卷刚刚更新，还没有开始计时。请刷新页面，看到新试卷后再开始。"),
     "page_outdated": (409, "本场已经在别处开始，这个页面的试卷已过期。请刷新页面继续作答。"),
@@ -115,7 +116,14 @@ def open_section(row, section, library):
     return paper, None
 
 
+def _require_open_exam(row):
+    """A session link outlives admission. Recheck under the writer slot before a new clock."""
+    if not row.exam.is_active:
+        raise Refused("exam_inactive")
+
+
 def _candidate(row, library):
+    _require_open_exam(row)
     try:
         found = papers.current(row.exam, library)
     except papers.Unavailable as refusal:
@@ -127,6 +135,7 @@ def _begin(row, section, library):
     with _writing(row, "paper_not_kept"):
         row = sitting.locked(row)
         if not getattr(row, f"{section}_started_at"):
+            _require_open_exam(row)
             if section not in papers.versions(row):
                 papers.bind(row, papers.current(row.exam, library, [section]))
             papers.secure(row, section, library)
@@ -149,6 +158,8 @@ def start_listening(row, version, audio_seconds, library):
             raise Refused("section_already_submitted")
         if row.current_section not in {"intro", "listening"}:
             raise Refused("section_not_available")
+        if not row.listening_started_at or not row.listening_deadline_at:
+            _require_open_exam(row)
         if row.listening_started_at:
             bound = papers.versions(row)
             if bound and version != papers.digest(bound):

@@ -1,6 +1,8 @@
 # 网页模考修复：上线手册
 
-分支 `claude/web-mock-exam-release`，基线 `main@675e9426`。还没有合并和部署，没有动生产库。等 Codex 复审和负责人确认以后再用。改了什么、怎么验证的，见[修复说明](FIXES.md)。
+第一批基于 `claude/web-mock-exam-release@45a0571d`，原主线 `675e9426`。本页包含后续修正的步骤，旧提交没有这些保护。只有在修正已提交并推送、最终提交通过复审和负责人明确批准后才可执行。先确认发布分支、完整提交号及实际主线。若先上了独立的微信修复，须在保留该修复的新基线上重测，同步替换下文上线和回退基线。第二批的预检、代码与回退基线也要据此更新。
+
+首批不改变学生登录方式，不需要批量设置密码。两批手册使用同名的 `RELEASE`、`CHECK` 和 `look`，请分开终端。只分享脱敏汇总，原始日志、口令、会话链接和学生资料留在受控环境。原修复细节见[修复说明](FIXES.md)。
 
 范围是网页模考，以及平时练习共用的保存功能。不含换卷、作废重复场次、桌面端和扫码登录，没有小程序改动，没有新依赖。现有的表不改，新增 `mock_exam_paper_copy`、`mock_exam_binding` 两张表。部署脚本不会建表，要先手工建。
 
@@ -22,27 +24,38 @@
 
 **平时练习**
 - 阅读机经 92-58 第 30 题的答案由 C 改为 NOT GIVEN，网页和小程序都一样。其他题的判分不变，旧记录不变。
+- 升级前留下的未交听读草稿缺少同步记录时，同一道题有不同答案，默认显示服务器版本。点开差异可恢复本机旧答案，已继续修改的题目不回填。浏览器允许本地存储时，未处理的差异可在本机重开后继续核对，交卷前请完成选择。未发生冲突的本机答案继续保存。
 
 ## 上线
 
-全程在服务器上用同一个终端，第 4 步除外。部署会重启网站，全站短暂不可用。
+第 4 步在有写权限的电脑上进行，其他步骤用同一服务器终端。网站和小程序共用后端，重启会短暂中断两端的保存与提交。事先通知老师和学生避开提交高峰，等保存成功后退出旧页面，能交完的先交完。请勿清除浏览器数据。
 
 ### 1. 提前检查
 
-上线前几天做一次，当天再做一次。
+上线前几天做一次，当天再做一次。以下命令使用 Bash。前置步骤失败立即停下，不要沿用上一次的检查目录。
 
 ```sh
-cd /root/apps/studytracker
-RELEASE=审阅通过的提交号
-git fetch -q origin claude/web-mock-exam-release
-CHECK=$(mktemp -d /root/mock-exam-release.XXXXXX)
-git archive "$RELEASE" scripts services data/cambridge_content_corrections models.py practice_tables.py | tar -x -C "$CHECK"
+BRANCH=第一批最终审阅分支
+RELEASE=审阅通过的完整提交号
+CHECK=
+prepare_mock_check() {
+    local folder
+    cd /root/apps/studytracker || return 1
+    git fetch -q origin "$BRANCH" || return 1
+    test "$(git rev-parse FETCH_HEAD)" = "$RELEASE" || return 1
+    folder=$(mktemp -d /root/mock-exam-release.XXXXXX) || return 1
+    (set -o pipefail
+     git archive "$RELEASE" scripts services data/cambridge_content_corrections models.py practice_tables.py | tar -x -C "$folder"
+    ) || return 1
+    CHECK=$folder
+}
 look() {
+    test -n "$CHECK" || return 1
     .venv/bin/python "$CHECK/scripts/check_mock_exam_release.py" --app /root/apps/studytracker \
         --base 675e9426 --release "$RELEASE" \
         --pid "$(systemctl show studytracker -p MainPID --value)" "$@"
 }
-look
+prepare_mock_check && look
 ```
 
 - 新代码放在单独的目录，不碰正在运行的网站。脚本只读，不打印姓名、口令和答案。数据库如果是 WAL 模式，SQLite 自己可能在旁边建 `-wal`、`-shm` 文件。
@@ -58,17 +71,17 @@ look
 | 读不到代码版本 | 提交号写错了，或者没有取到新代码 |
 | 服务器上不是上线前的版本；有文件被改过；有同名文件挡住部署 | 先弄清是谁改的，不要覆盖 |
 | 检查用的代码不是这次的 | 重新执行上面的命令，另取一份 |
-| 读不到正在运行的网站；网站的目录或数据库不是这一个 | 停下，先弄清网站从哪里运行 |
+| 无法确认运行网站、工作进程或数据库 | 停下。只接受 1 个工作进程，且它唯一明确打开目标库。刚重启可先通过正常只读页面访问数据库再重查。仍无法确认时不备份、不建表、不切换 |
 | 某科还剩 N 分钟、还没有开始、时间已到还没有收卷；入学测试或托福模考有人在做 | 等考完再来。时间已到的，学生重新打开考试页就会收卷 |
 | 考试 N 正在启用，但不能开考 | 按提示补录音或题图，或者停用后另建一场 |
 | 场次 N 的复盘打不开；新表结构不一致；磁盘空间不够 | 停下，把整段输出发给开发 |
 
 ### 2. 停考
 
-1. 提前告诉老师时间。这段时间不考试，包括入学测试和托福模考；不新建、不改考试；不导入、不改试卷。
-2. 到时间后运行 `look`，确认没有人在考，记下“正在启用的考试”后面的编号。“旧的没有考完”的场次，请老师确认没有人还开着页面，脚本看不出来。
-3. 老师在“模考配卷”页把这些考试全部停用。停用后学生进不了场。
-4. 再运行一次，应当只剩“两张新表还没有建”：
+1. 安排三种考试都空闲的时段，包括入学测试和托福模考。期间不新建或修改考试，不导入或修改试卷。让在考学生先完成所有科目，保留保存、交卷和收卷通道。
+2. 运行 `look`。核对在考、待收卷、科目间等待和“旧的没有考完”的场次，向老师确认旧页面无人继续作答。记录原来启用的考试编号。逐项完成人工标记的录音和题图检查。
+3. 在“模考配卷”页停用这些考试。**第一次切换时旧服务仍能让已登录的学生从旧链接开始计时。** 在确认无人考试后，由获授权的运维在入口临时限制外部考试访问，涵盖旧会话、新开科、入学测试和托福入口，保留管理员检查通道。确认外部无法新开考，等待在途请求结束。若无法隔离或发现仍有人作答，暂停上线并优先保证学生完成考试。新版停用后也允许已开科继续保存和交卷。
+4. 维持隔离至试考通过。再次检查，首次建表前只允许“两张新表还没有建”这一项。预检是当时的快照，无法替代入口隔离。
 
 ```sh
 look --window
@@ -88,9 +101,16 @@ BACKUP=/root/backups/web-mock-exam-$(date +%Y%m%d-%H%M%S)
 
 ### 4. 部署（有写权限的电脑）
 
+先在服务器终端最后执行一次 `look --window`。必须返回成功，确认没有新的考试、在途请求或未处理的人工检查。任一步失败立即停下。部署和推送需另行明确授权。
+
 ```sh
-git fetch origin main claude/web-mock-exam-release
-git push origin 审阅通过的提交号:main
+BRANCH=第一批最终审阅分支
+RELEASE=审阅通过的完整提交号
+git fetch origin main "$BRANCH" &&
+    test "$(git rev-parse origin/main)" = "$(git rev-parse 675e9426)" &&
+    test "$(git rev-parse "origin/$BRANCH")" = "$RELEASE" &&
+    git merge-base --is-ancestor origin/main "$RELEASE" &&
+    git push origin "$RELEASE:refs/heads/main"
 ```
 
 - 推送到 `main` 会自动部署。
@@ -106,7 +126,7 @@ git rev-parse HEAD    # 应当是刚推送的提交号
 systemctl show studytracker -p ActiveState -p SubState -p NRestarts -p ExecMainStartTimestamp
 look --window
 .venv/bin/python "$CHECK/scripts/mock_exam_release_backup.py" compare --database app.db --with "$BACKUP/app.db"
-journalctl -u studytracker --since '10 min ago' -p warning --no-pager | tail -20
+journalctl -u studytracker --since '10 min ago' -p warning --no-pager --quiet | wc -l
 ```
 
 应当是“没有发现要先处理的问题”和“成绩都没有变”。检查只看新表的结构，网站能不能写进去要靠试考确认。老师新建一场试考，用测试学生走一遍：
@@ -117,12 +137,21 @@ journalctl -u studytracker --since '10 min ago' -p warning --no-pager | tail -20
 4. 老师：场次页能看到分数和作文，批改后能发布，学生能看到。
 5. 停用这场试考。
 
+在允许的测试身份和设备上再确认以下项目。任一步失败先保持考试入口受限并排查。
+
+- 原来有浏览缓存的设备重开听力、阅读、精听和写作页。确认获取了带 `?v=20261226` 的新版脚本，题目能作答。已打开的旧标签页不会自动更新。若代理忽略查询参数，先处理该脚本缓存。
+- 普通阅读和听力保存后重开，专项作业续答、交卷和回看，精听保存。跨设备用测试草稿确认旧端重开不会覆盖另一设备的答案。
+- 使用已发布的小程序检查登录、一次作业提交和记录回读。对照脚本只比较指定的模考听读成绩，不能代替这些检查。
+
 ### 6. 恢复考试
 
-老师把第 2 步记下的考试逐一启用。提示“还不能开考”的，按提示处理后再用。全部正常以后删掉检查用的目录，备份留着，什么时候删由负责人决定。
+老师只把第 2 步记下的考试逐一启用。提示“还不能开考”的，按提示处理后再用。核验通过再由运维解除临时入口限制。全部正常以后删掉本次检查目录，备份留着，什么时候删由负责人决定。
 
 ```sh
-rm -rf -- "${CHECK:?}"
+case "$CHECK" in
+    /root/mock-exam-release.??????) rm -rf -- "$CHECK" && CHECK= ;;
+    *) echo '检查目录与本手册不符，停止清理' ;;
+esac
 ```
 
 ## 出了问题
@@ -158,14 +187,19 @@ BEFORE=/root/backups/web-mock-exam-back-$(date +%Y%m%d-%H%M%S)
 .venv/bin/python "$CHECK/scripts/mock_exam_release_backup.py" make --database app.db --to "$BEFORE"
 ```
 
-4. 在有写权限的电脑上：
+4. 在有写权限的电脑的独立干净工作树上，确认没有新提交、基线正确，且已单独批准回退。若主线有后续提交、包含合并提交或出现冲突，停下重新审阅回退方案。
 
 ```sh
-git fetch origin main
-git switch -c rollback-web-mock-exam origin/main
-git revert --no-edit 675e9426..审阅通过的提交号
-git diff --stat 675e9426    # 主线没有别的新提交时，应当没有输出
-git push origin HEAD:main
+RELEASE=审阅通过的完整提交号
+git fetch origin main &&
+    test "$(git rev-parse origin/main)" = "$RELEASE" &&
+    test -z "$(git status --porcelain)" &&
+    git merge-base --is-ancestor 675e9426 "$RELEASE" &&
+    test -z "$(git rev-list --merges "675e9426..$RELEASE")" &&
+    git switch -c rollback-web-mock-exam origin/main &&
+    git revert --no-edit "675e9426..$RELEASE" &&
+    git diff --exit-code --stat 675e9426 &&
+    git push origin HEAD:refs/heads/main
 ```
 
 5. 部署成功后，列出和退回前不同的成绩，交给负责人。旧成绩要有人打开才会被改，所以过几天再运行一次：
@@ -174,7 +208,7 @@ git push origin HEAD:main
 .venv/bin/python "$CHECK/scripts/mock_exam_release_backup.py" compare --database app.db --with "$BEFORE/app.db"
 ```
 
-两张新表留着，旧版用不到，再次上线还要用。
+两张新表留着，旧版用不到，再次上线还要用。回退也要复验普通练习和小程序，确认正常后按第 6 步恢复入口。不得为了回退代码而恢复整库。
 
 ### 恢复备份
 
