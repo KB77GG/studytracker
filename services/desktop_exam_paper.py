@@ -32,9 +32,9 @@ class Unavailable(ValueError):
 
 
 def supported(exam):
+    """Whether the app can show these papers. The teacher may have stopped the exam all the same."""
     return (
         exam
-        and exam.is_active
         and not exam.writing_test_id
         and all(
             PATTERNS[k].fullmatch(getattr(exam, k + "_test_id") or "")

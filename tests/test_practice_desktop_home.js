@@ -132,6 +132,19 @@ function shownDesk(selected) {
   return (view.home([]) + nodes.recent.innerHTML).replace(/\s+/g, ' ');
 }
 
+test('an exam which the teacher has stopped is on the desk, without a way in', () => {
+  const window = {};
+  runInNewContext(readFileSync(require.resolve('../static/js/desktop_desk.js'), 'utf8'), {window});
+  const row = (state, started = false) => window.DesktopDesk.schedule(
+    [{id: 7, exam_name: '合成模考', desktop_exam: state, desktop_started: started}], false, String, () => '');
+  assert.match(row('stopped'), /合成模考.*<small>老师已暂停本场模考</s);
+  assert.doesNotMatch(row('stopped') + row(null), /<a\b|href=/);
+  assert.match(row(null), /仅支持有效的雅思听读双科场次/);
+  for (const [state, started, text] of [['listening', false, '考前检查'], ['reading', false, '继续模考'], ['finished', true, '查看成绩']]) {
+    assert.match(row(state, started), new RegExp('href="/practice/desktop/exams/7".*' + text, 's'));
+  }
+});
+
 test('nothing offers to continue a paper which would open empty', () => {
   for (const [revision, answers] of [['v1', {q1: 'old'}], ['v2', {}], [null]]) {
     const values = new Map(), {write, desk, open} = device(values);

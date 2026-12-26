@@ -149,6 +149,8 @@ function teacher(t) {
   return {
     login: () => send('POST', '/login', new URLSearchParams({username: t.input.teacher, password: t.input.password}).toString(), 'application/x-www-form-urlencoded'),
     status: async (exam, sid) => JSON.parse((await send('GET', at(exam, sid) + '/replacement')).text).replacement,
+    // The button at the exam stops it, or opens it again.
+    toggle: async exam => JSON.parse((await send('POST', '/admin/mock-exams/' + exam + '/toggle-active')).text).is_active,
     async replace(exam, sid, papers) {
       const panel = (await send('GET', at(exam, sid) + '/replace')).text;
       const [, version, request_id] = panel.match(/data-version="(\w+)" data-request="(\w+)"/);
@@ -247,6 +249,64 @@ exports.lost = async t => {
   await t.click('#start');
   await t.see('#desk', 20000);
   await t.until(() => t.run("!document.querySelector('#audio').paused"), 'playing');
+  out.failures = t.failures.filter(([, path, code]) => path.includes('/exams/') && code !== 409);
+  assert.deepEqual(out.failures, []);
+  return out;
+};
+// The teacher stops the exam: the section which runs goes on, the next one waits until it is open again.
+exports.stopped = async t => {
+  const {assert, extra} = t, out = {}, staff = teacher(t);
+  const toggle = async active => assert.equal(await staff.toggle(extra.shared), active);
+  const waits = () => t.until(async () => /老师已暂停本场模考/.test(await t.text('#reason')) && t.run("!document.querySelector('#blocked').hidden&&document.querySelector('#intro').hidden"), 'told', 9000);
+  const held = async () => { t.win.close(); await t.sleep(400); return !t.win.isDestroyed(); };
+  await staff.login();
+  await t.click('#examSchedule a');
+  await beginListening(t);
+  await toggle(false);
+  await t.sleep(1500);
+  assert.equal(await held(), true);
+  assert.deepEqual(await t.run("[document.querySelector('#audio').paused,document.querySelector('#desk').hidden]"), [false, false]);
+  await t.see('#manual', 40000);
+  await t.click('#manual'); await t.click('#submit');
+  await waits();
+  assert.equal(await t.text('#help'), '听力已交卷，阅读还没有开始计时。请联系老师，恢复后这里会自动继续。');
+  assert.equal(await t.text('#clock'), '');
+  await t.shot('stopped-waiting');
+  // No clock runs, so the student may leave. The desk names the exam and has no way into it.
+  await t.click('#leave');
+  await t.until(() => t.run(HOME), 'desk');
+  assert.match(await t.text('#examSchedule'), /老师已暂停本场模考/);
+  assert.equal(await t.run("document.querySelectorAll('#examSchedule a').length"), 0);
+  await t.shot('stopped-desk');
+  await toggle(true);
+  t.wc.reload();
+  await t.until(() => t.run(onExam(extra.exam)), 'back in the exam', 12000);
+  // Stopped while the student reads the rules: the next step says so, and the page goes on by itself.
+  await toggle(false);
+  await t.click('#pledge'); await t.click('#prepare');
+  await waits();
+  await toggle(true);
+  await t.until(() => t.run(onExam(extra.exam)), 'open again', 12000);
+  await t.click('#pledge'); await t.click('#prepare'); await t.click('#start');
+  await t.see('#desk', 20000);
+  await toggle(false);
+  await t.call(id => {
+    const field = document.querySelector('#desk [data-answer]');
+    field.value = id;
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+  }, 'synthetic');
+  await t.until(async () => /^已保存到服务器/.test(await t.text('#save')), 'saved');
+  assert.equal(await held(), true);
+  // The app is closed and opened: the running section comes first.
+  t.win.destroy();
+  t.reopen();
+  await t.focus();
+  await t.until(() => t.run("location.pathname.includes('/exams/')&&!document.querySelector('#desk').hidden"), 'the running section', 20000);
+  assert.equal(await t.call(() => document.querySelector('#desk [data-answer]').value), 'synthetic');
+  await t.click('#manual'); await t.click('#submit');
+  await t.see('#receipt', 20000);
+  await t.shot('stopped-receipt');
+  out.guard = await t.text('#guard');
   out.failures = t.failures.filter(([, path, code]) => path.includes('/exams/') && code !== 409);
   assert.deepEqual(out.failures, []);
   return out;

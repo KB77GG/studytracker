@@ -104,7 +104,22 @@ def replaced_check(con, extra):
     assert [(e[0], e[1]) for e in events(con)].count(("listening", "replaced")) == 2
 
 
+def stopped_seed(con, case, root):
+    extra = exam_seed(con, case, root)
+    return dict(extra, shared=con.execute("SELECT exam_id FROM mock_exam_session").fetchone()[0])
+
+
+def stopped_check(con, extra):
+    rows = con.execute(
+        "SELECT s.status,s.listening_auto_submitted,s.reading_auto_submitted,e.is_active"
+        " FROM mock_exam_session s JOIN mock_exam e ON e.id=s.exam_id"
+    ).fetchall()
+    print("SITTINGS", json.dumps([tuple(r) for r in rows]))
+    assert [tuple(r) for r in rows] == [("submitted", 0, 0, 0)]
+
+
 PLANS = {
+    "stopped": dict(mode="exam", seed=stopped_seed, check=stopped_check, track=6),
     "replaced": dict(
         mode="exam",
         seed=replaced_seed,

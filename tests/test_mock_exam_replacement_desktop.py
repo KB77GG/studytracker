@@ -120,6 +120,8 @@ class DesktopReplacementTest(Exam):
         self.assertNotIn(hint, page())
         with patch.dict(self.app.config, PRACTICE_DESKTOP_ADMISSION_PAUSED=True):
             self.assertIn(f"{hint}：桌面端已暂停使用，已经开考的学生不受影响。", page())
+            self.let(False)
+            self.assertNotIn(hint, page())  # nobody is to start it now
 
     def test_from_every_stage_to_a_new_preparation_page(self):
         self.start()
@@ -170,6 +172,20 @@ class DesktopReplacementTest(Exam):
             self.assertIn(f'href="{target}"', again.get_data(as_text=True))
             self.start()
             self.assertEqual(self.get(HOME).location, target)
+
+    def test_a_student_who_waits_in_a_stopped_exam_gets_another_paper(self):
+        self.start()
+        self.finish_audio()
+        self.post("submit", answers={})
+        self.section = "reading"
+        self.let(False)
+        self.assert_waits()
+        target = f"{HOME}exams/{self.replace()['session_id']}"
+        beat = {"type": "heartbeat", "client_ts": 1, "queued_ms": 0}
+        self.assertEqual(self.post("event", 409, **beat)["error"], "replaced")
+        self.assertEqual(self.lead(), target)
+        self.path, self.section = target, "listening"
+        self.start()
 
     def test_new_paper_of_an_exam_which_had_not_begun_waits(self):
         order = self.order()
@@ -290,7 +306,9 @@ class DesktopReplacementTest(Exam):
         )
 
     def test_unreadable_paper_is_refused_before_anything_changes(self):
-        self.unreadable_paper_is_refused()  # before the first page of the app is open, too
+        for active in (False, True):  # before the first page of the app is open, too
+            self.let(active)
+            self.unreadable_paper_is_refused()
         self.start()
         self.unreadable_paper_is_refused()
         self.post("save", answers={"q11": "Monday"})

@@ -1,7 +1,7 @@
 'use strict'
 
-/* The running reading section of a desktop exam: static/js/desktop_exam.js as it is, on a clock and
-   a network which the test controls. Time passes in steps of 50 ms. */
+/* The reading section of a desktop exam: static/js/desktop_exam.js as it is, on a clock and a
+   network which the test controls. Time passes in steps of 50 ms. */
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -29,11 +29,16 @@ function element() {
 
 /* ``left``: seconds until the deadline. ``kept``: the draft on the server. ``lag``: ms for each way.
    A request which ``hold`` picks waits for its ``reply``. One which ``mute`` picks reaches the
-   server, and only the answer waits, for its ``deliver``. */
-function open({ left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => false, mute = () => false } = {}) {
+   server, and only the answer waits, for its ``deliver``. ``running: false``: the clock has not
+   started. Then ``stopped`` says whether the teacher has stopped the exam, and ``watch`` whether
+   the page asks the server for news. */
+function open({
+  left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => false, mute = () => false,
+  running = true, stopped = false, watch = false
+} = {}) {
   const page = {
     now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, mute, order: {}, over: false,
-    away: false, locked: false, refusal: '', loads: 0
+    away: false, locked: false, refusal: '', loads: 0, stopped
   }
   const deadline = START + left * 1000
   const get = id => (page.elements[id] ||= element())
@@ -47,6 +52,11 @@ function open({ left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => 
 
   // What the real one does, see tests/test_desktop_exam_last_seconds.py.
   function serve({ action, body }) {
+    if (!running) {
+      if (page.stopped) return [409, { ok: false, error: 'exam_inactive' }]
+      if (action !== 'prepare') return [409, { ok: false, error: 'not_started' }]
+      return [200, { ok: true, server: stamp(page.now), started: null, deadline: null, guard: guard(), proof: 'proof' }]
+    }
     if (page.over || page.now >= deadline) {
       page.over = true
       return [200, { ok: true, next: 'finished', auto: true }]
@@ -102,8 +112,8 @@ function open({ left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => 
 
   const store = new Map()
   const config = {
-    section: 'reading', owner: 'owner', started: stamp(START - 60000), server: stamp(START),
-    deadline: stamp(deadline), guard: guard(), clock: 0, mark: ''
+    section: 'reading', owner: 'owner', started: running ? stamp(START - 60000) : null, server: stamp(START),
+    deadline: running ? stamp(deadline) : null, guard: guard(), clock: 0, mark: '', stopped, watch
   }
   const events = {}
   const sandbox = {

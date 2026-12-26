@@ -334,10 +334,10 @@ def student_mock_exams():
     for mock_session in sessions:
         review = mock_session.review
         if getattr(request, "desktop_admitted", False):
-            from services.desktop_exam import stage
+            from services.desktop_exam import stage, stopped
 
             row = workflow.student_session_summary(mock_session, review)
-            row["desktop_exam"] = stage(mock_session)
+            row["desktop_exam"] = "stopped" if stopped(mock_session) else stage(mock_session)
             row["desktop_started"] = bool(
                 mock_session.reading_started_at
                 if row["desktop_exam"] == "reading"

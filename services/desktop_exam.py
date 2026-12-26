@@ -10,8 +10,9 @@ from flask import current_app
 from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import joinedload
 
-from models import MockExam, MockExamSession, db
+from models import MockExamSession, db
 from services import desktop_exam_guard as integrity
 from services import desktop_exam_paper as papers
 from services import mock_exam_arrangement as arrangement
@@ -28,7 +29,8 @@ LISTENING_END = ("submit", "listening")
 ANSWER_KEY = re.compile(r"[\w.,-]{1,256}")
 
 
-def stage(row):
+def place(row):
+    """The section at which this sitting is, or "finished". None: it is not one for the app."""
     if (
         not row
         or not papers.supported(row.exam)
@@ -64,15 +66,32 @@ def stage(row):
     return "listening"
 
 
+def stopped(row):
+    """The teacher has stopped the exam, and the section at which this sitting is has not begun.
+
+    One which runs goes on until it is handed in, as in the browser, see ``mock_exam_web``.
+    """
+    section = place(row)
+    return (
+        section in runtime.OBJECTIVE_SECTIONS
+        and not row.exam.is_active
+        and not getattr(row, section + "_started_at")
+    )
+
+
+def stage(row):
+    """What the student can do now: the ``place`` of the sitting, or None."""
+    return None if stopped(row) else place(row)
+
+
 def running(profile_id):
     rows = db.session.scalars(
         select(MockExamSession)
-        .join(MockExam)
+        .options(joinedload(MockExamSession.exam))
         .filter(
             MockExamSession.student_profile_id == profile_id,
             MockExamSession.status == "in_progress",
             MockExamSession.listening_started_at.is_not(None),
-            MockExam.is_active.is_(True),
         )
         .order_by(MockExamSession.started_at.desc(), MockExamSession.id.desc())
     )
@@ -212,7 +231,7 @@ def _finish(row, section, paper, now, answers=None):
         runtime.persist_section_grade(row, section, grade, answers, int(elapsed), False, now=now)
     if row.status == "submitted":
         workflow.ensure_review_draft(row)
-    return {"next": stage(row), "auto": getattr(row, section + "_auto_submitted")}
+    return {"next": place(row), "auto": getattr(row, section + "_auto_submitted")}
 
 
 def _acceptable(answers, paper):
@@ -275,7 +294,7 @@ def act(row, section, action, data, device, arrived=None):
     """
     now = datetime.utcnow()
     sent = min(arrived or now, now) if action in {"save", "submit"} else now
-    current = stage(row)
+    current = place(row)
     if current != section:
         if (
             current
@@ -284,6 +303,8 @@ def act(row, section, action, data, device, arrived=None):
         ):
             return {"next": current}
         return {"error": "wrong_section"}
+    if stopped(row):
+        return {"error": "exam_inactive"}
     active = bool(getattr(row, section + "_started_at"))
     if active:  # before anything is recorded: these answers were here first
         arrivals.catch_up(row, section)

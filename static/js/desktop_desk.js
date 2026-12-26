@@ -54,7 +54,7 @@
         : m.desktop_exam === 'reading' ? (started ? '阅读 · 进行中' : '准备阅读') : '';
       const title = html(m.exam_name || '雅思听读模考');
       const text = `<i>${icon(finished ? 'Check' : 'Monitor')}</i><span class="tt"><b title="${title}">${title}</b>
-        <small>${status || '桌面端仅支持有效的雅思听读双科场次'}</small></span>`;
+        <small>${status || (m.desktop_exam === 'stopped' ? '老师已暂停本场模考' : '桌面端仅支持有效的雅思听读双科场次')}</small></span>`;
       if (!status) return `<div class="task">${text}</div>`;
       const action = finished ? '查看成绩' : started || m.desktop_exam === 'reading' ? '继续模考' : '考前检查';
       const emphasis = primary && !finished ? ' main-action' : '';

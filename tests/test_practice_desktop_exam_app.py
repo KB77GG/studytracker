@@ -182,18 +182,122 @@ class Exam(Race, _DesktopCase):
             self.post("submit", 403, answers={})
             self.read(self.client, audio + "1", 403, self.headers)
 
+    # -- the teacher stops the exam ----------------------------------------------------------
+    def let(self, active):
+        """What the button at the exam does. False: the teacher stops it."""
+        with self.app.app_context():
+            db.session.get(MockExam, self.exam).is_active = active
+            db.session.commit()
+
+    def shown(self):
+        """(what the app holds its window by, whether the exam is stopped, the section)."""
+        page = self.read(self.client, self.path, 200, self.headers)
+        text = re.search(r"data-exam='([^']*)'", page.get_data(as_text=True))[1]
+        data = json.loads(html.unescape(text))
+        return page.headers.get("X-Desktop-Exam"), data.get("stopped", False), data["section"]
+
+    def on_the_desk(self):
+        found = self.read(self.client, "/api/practice/mock-exams").json["sessions"]
+        return next(row["desktop_exam"] for row in found if row["id"] == self.sid)
+
+    def entrance(self):
+        page = self.client.get("/practice/desktop/", base_url=LAB, headers=DESKTOP_MARKERS)
+        return page.location or page.status_code
+
+    def assert_goes_on(self, answers):
+        """The section which runs, with all that belongs to it. Nothing else is open meanwhile."""
+        self.assertEqual(self.shown(), ("active", False, self.section))
+        self.assertEqual(self.post("resume")["section"], self.section)
+        self.assertFalse(self.send("heartbeat", 1)["is_locked"])
+        self.assertIn("saved", self.post("save", answers=answers))
+        self.assertEqual(self.entrance(), self.path)
+        self.read(self.client, "/api/practice/tasks", 409)
+
+    def assert_waits(self):
+        """The section which comes next. Its clock does not start, and the student may leave."""
+        self.assertEqual(self.shown(), ("finished", True, self.section))
+        for action, body in (
+            ("prepare", {"pledge": True, "sound": self.section == "listening"}),
+            ("start", {"proof": "none"}),
+            ("event", {"type": "heartbeat", "client_ts": 1, "queued_ms": 0}),
+        ):
+            self.assertEqual(self.post(action, 409, **body)["error"], "exam_inactive")
+        self.assertEqual(self.on_the_desk(), "stopped")
+        self.assertEqual(self.entrance(), 200)
+        self.read(self.client, "/api/practice/tasks")
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            self.assertIsNone(getattr(row, self.section + "_started_at"))
+
+    def test_a_stopped_exam_goes_on_with_the_section_which_runs(self):
+        """As in the browser. The next one waits until the teacher opens the exam again."""
+        self.start()
+        self.let(False)
+        self.assert_goes_on({"q11": "Monday"})
+        self.read(self.client, self.path + "/listening/audio/1", 200, self.headers).close()
+        self.finish_audio()
+        done = self.post("submit", answers={"q11": "Monday", "q13,q14": "A,C"})
+        self.assertEqual((done["next"], done["auto"]), ("reading", False))
+        self.section = "reading"
+        self.assert_waits()
+        page = self.read(self.client, self.path, 200, self.headers).get_data(as_text=True)
+        self.assertIn('<a id="leave" href="/practice/desktop/" hidden>', page)  # until it is told
+        self.let(True)
+        self.assertEqual(self.shown(), ("active", False, "reading"))
+        self.assertEqual(self.entrance(), self.path)
+        self.start()
+        self.let(False)
+        self.assert_goes_on({"q1": "April"})
+        self.assertEqual(self.post("submit", answers={"q1": "April"})["next"], "finished")
+        self.assertEqual(self.shown(), ("finished", False, "finished"))
+        self.assertEqual(self.on_the_desk(), "finished")
+        self.assertEqual(self.reading_score(), 1)
+
+    def test_a_stopped_exam_is_collected_at_the_deadline(self):
+        self.reading()
+        self.post("save", answers={"q1": "April"})
+        self.let(False)
+        self.pass_deadline()
+        self.assertEqual(self.entrance(), self.path)  # also when the app was closed meanwhile
+        self.assertEqual(self.shown()[0], "active")
+        self.assertEqual(self.post("expire"), {"ok": True, "next": "finished", "auto": True})
+        self.assertEqual(self.reading_score(), 1)
+        self.assertEqual(self.entrance(), 200)
+
+    def test_a_stopped_exam_does_not_begin(self):
+        proof = self.prepare()["proof"]
+        self.let(False)
+        self.assert_waits()
+        self.assertEqual(self.post("start", 409, proof=proof)["error"], "exam_inactive")
+        self.let(True)
+        self.post("start", proof=proof)
+
+    def test_stopped_while_the_start_waits_for_the_database(self):
+        """The teacher was first."""
+        proof, begin = self.prepare()["proof"], routes.begin_write
+
+        def after_the_teacher():
+            with closing(sqlite3.connect(self.engine.url.database)) as other:
+                other.execute("UPDATE mock_exam SET is_active = 0 WHERE id = ?", (self.exam,))
+                other.commit()
+            return begin()
+
+        with patch.object(routes, "begin_write", after_the_teacher):
+            self.assertEqual(self.post("start", 409, proof=proof)["error"], "exam_inactive")
+        self.assert_waits()
+
     def test_reject_writing_inactive_and_invalid(self):
-        for field, value in (
-            ("writing_test_id", "any"),
-            ("is_active", False),
-            ("listening_test_id", "toefl_1"),
+        for field, value, status in (
+            ("writing_test_id", "any", 403),
+            ("is_active", False, 409),
+            ("listening_test_id", "toefl_1", 403),
         ):
             with self.app.app_context():
                 row = db.session.get(MockExam, self.exam)
                 previous = getattr(row, field)
                 setattr(row, field, value)
                 db.session.commit()
-            self.prepare(status=403)
+            self.prepare(status=status)
             with self.app.app_context():
                 row = db.session.get(MockExam, self.exam)
                 setattr(row, field, previous)

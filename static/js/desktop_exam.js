@@ -12,7 +12,8 @@
     locked:'阅读已锁定',away:'请返回考试窗口',material_unavailable:'试卷或录音暂不可用',
     prepare_required:'需要重新登记设备并确认承诺',page_changed:'考试页面已变化，请重新核验',
     forbidden:'场次或账号不可用',desktop_not_enabled:'账号暂不可用',login_required:'登录已失效',
-    desktop_paused:'桌面端暂停使用，本场还没有开始计时',client_upgrade_required:'请先更新桌面端，本场还没有开始计时'
+    desktop_paused:'桌面端暂停使用，本场还没有开始计时',client_upgrade_required:'请先更新桌面端，本场还没有开始计时',
+    exam_inactive:'老师已暂停本场模考'
   };
   if (config.receipt) {
     $('receipt').innerHTML = DesktopExamPaper.receipt(config.receipt);
@@ -43,6 +44,7 @@
   let sends=0, writing=[], late=0;  // ``writing``: the saves without an answer yet, the oldest first
   let epoch=0, verifying=false, wakeTimer;
   let lacking=0;  // before the start: when to look again for a paper or recording which is gone
+  let stopped=false;  // before the start: the teacher has stopped the exam
   const now = ()=>server+performance.now()-anchor;
   const due = ()=>active && now()>=end;
   function checkpoint() {
@@ -95,10 +97,13 @@
     $('blocked').classList.toggle('locked',reason==='locked');
     if (frozen) return stoppedAtDeadline();
     lacking=reason==='material_unavailable' && !active ? performance.now()+8000 : 0;
+    stopped=reason==='exam_inactive';
+    if (stopped) $('leave').hidden=false;
     $('reason').textContent=messages[reason] || '无法确认考试状态';
     $('help').textContent=(reason==='locked' ? state.locked_reason+'。请联系监考人员解锁。' :
       reason==='device_conflict' ? '请使用原设备，或联系监考人员重置设备登记。' :
       reason==='login_required' ? '请在原设备重新打开应用，用原账号登录后继续。' :
+      stopped ? (listening ? '' : '听力已交卷，阅读')+'还没有开始计时。请联系老师，恢复后这里会自动继续。' :
       lacking ? '还没有开始计时。请告诉监考人员，试卷和录音恢复后这里会自动继续。' : '请稍后重试或联系监考人员。')+
       (active?'考试仍在计时，到时按服务器已保存的答案收卷。':'');
     if (reason==='locked') {
@@ -251,8 +256,10 @@
         });
         const data=await response.json();
         if (data.error==='replaced' || data.error==='duplicate') { replaced(data.error==='duplicate'); return null; }
-        if (data.error==='not_started') {
+        if (data.error==='not_started' || data.error==='exam_inactive') {
           if (offline) { offline=false; notice('连接已恢复。'); }
+          if (data.error==='exam_inactive') stop(data.error);
+          else if (stopped) { done=true; location.reload(); }  // the teacher has opened it again
           return null;
         }
         if (data.next) {
@@ -583,6 +590,7 @@
   report(state);
   if (failed) stop('integrity_unavailable');
   else if (active) void resume();
+  else if (config.stopped) stop('exam_inactive');
   else if (state.mode!=='enforce') stop(state.mode || 'integrity_unavailable');
   else if (state.device_conflict) stop("device_conflict");
   else intro();
@@ -600,7 +608,7 @@
       lacking=performance.now()+8000;
       return await prepare();
     }
-    if (!active && !done && config.watch) return await waiting();
+    if (!active && !done && (config.watch || stopped)) return await waiting();
     if (!active || done) return;
     checkGap();
     clock();

@@ -86,16 +86,17 @@ def _resolve(sid, write=False):
     )
     if row and arrangement.replaced(row):
         raise Replaced(row)
-    if not exam.stage(row) or exam.running(profile.id) not in (None, row.id):
+    if not exam.place(row) or exam.running(profile.id) not in (None, row.id):
         return None
     return row
 
 
 def _bound(response, row):
-    if row.listening_started_at and row.status == "in_progress":
-        response.headers["X-Desktop-Exam"] = "active"
-    elif row.status == "submitted":
+    """The app holds its window to a running exam, but not while a stopped one waits."""
+    if row.status == "submitted" or exam.stopped(row):
         response.headers["X-Desktop-Exam"] = "finished"
+    elif row.listening_started_at and row.status == "in_progress":
+        response.headers["X-Desktop-Exam"] = "active"
     return response
 
 
@@ -119,9 +120,10 @@ def page(sid):
         return _onward(replaced.row)
     if not row:
         return access.deny()
-    section = exam.stage(row)
+    section = exam.place(row)
     data = exam.clock(row, section, datetime.utcnow())
     data.update(
+        stopped=exam.stopped(row),
         mark=f"SP · {row.exam_id} / {row.id}",
         name=row.exam.name,
         owner=access.owner_key(),

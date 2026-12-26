@@ -60,7 +60,7 @@
     <h2 id="reason"></h2>
     <p id="help"></p>
     <button id="retry">重新核验</button>
-    {% if data.section=='listening' and not data.started %}<a href="/practice/desktop/">返回学习桌</a>{% endif %}
+    <a id="leave" href="/practice/desktop/"{% if data.section!='listening' or data.started %} hidden{% endif %}>返回学习桌</a>
   </section>
 </main>
 <dialog id="confirm">
