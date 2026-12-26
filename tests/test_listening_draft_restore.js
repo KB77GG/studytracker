@@ -28,7 +28,7 @@ function open({here = {}, server, blocked} = {}) {
   };
   const visible = {};
   const document = {
-    querySelectorAll: () => units, getElementById: () => null, visibilityState: 'visible',
+    querySelectorAll: () => units, querySelector: () => null, getElementById: () => null, visibilityState: 'visible',
     addEventListener: (name, run) => { visible[name] = run; }
   };
   const fetch = async (_url, options) => {

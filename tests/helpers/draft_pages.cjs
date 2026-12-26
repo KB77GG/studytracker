@@ -34,7 +34,13 @@ const look = page => page.evaluate(([one, two]) => {
   const fields = [...document.querySelectorAll(one)]
   const first = fields.find(field => field.type === 'radio') ? fields.find(field => field.checked) : fields[0]
   const notice = document.querySelector('[data-draft-choice]')
+  const box = notice?.getBoundingClientRect()
+  const covered = [...document.querySelectorAll('.exam-mode-shell *, .topbar *')].filter(node => {
+    const { left, right, top, bottom } = node.getBoundingClientRect()
+    return box && !notice.contains(node) && left < box.right && right > box.left && top < box.bottom && bottom > box.top
+  })
   return {
+    covered: covered.map(node => node.id || node.className || node.tagName),
     answers: [first ? first.value : '', document.querySelector(two).value],
     label: (document.querySelector('[data-practice-save-status]') || document.querySelector('#examSavedIndicator'))
       .textContent.replace(/\d\d:\d\d/, 'HH:MM'),
@@ -43,7 +49,7 @@ const look = page => page.evaluate(([one, two]) => {
 }, [FIRST, SECOND])
 
 async function run(browser) {
-  const seen = {}, context = await browser.newContext()
+  const seen = {}, context = await browser.newContext(where === 'tab' ? {} : { viewport: { width: 390, height: 844 } })
   const older = await context.newPage()
   await open(older)
   const held = stored(older)

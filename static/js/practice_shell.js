@@ -790,10 +790,12 @@
 
   // Don't interrupt audio or a running clock with a modal. Answers are text, never markup.
   function showDraftChoice(doc, rows, choose) {
-    if (!doc.body || !rows.length) return null;
+    // Below the bar at the top: that one has the volume, the time and what is saved.
+    const bar = doc.querySelector(".topbar") || doc.querySelector(".exam-mode-shell");
+    if (!bar || !rows.length) return null;
     const box = doc.createElement("details");
     box.dataset.draftChoice = "";
-    box.style.cssText = "position:fixed;top:72px;right:12px;z-index:1000;max-width:calc(100vw - 24px);" +
+    box.style.cssText = "position:absolute;top:calc(100% + 8px);right:12px;z-index:1000;max-width:calc(100vw - 24px);" +
       "box-sizing:border-box;padding:10px 14px;border:1px solid #97c5bc;border-radius:12px;" +
       "background:#fff;color:#193e39;box-shadow:0 4px 16px #193e3920;font:14px/1.6 system-ui,sans-serif";
     const summary = doc.createElement("summary");
@@ -821,7 +823,7 @@
       });
       box.append(button);
     }
-    doc.body.append(box);
+    bar.append(box);
     return box;
   }
 

@@ -49,7 +49,7 @@ function upgrade(stored = {paper: {1: 'local'}}) {
     }
   });
   f.answers = answers;
-  f.win.document.body = {append(box) { f.notice = box; }};
+  f.win.document.querySelector = () => ({append(box) { f.notice = box; }});
   f.win.document.createElement = () => ({
     style: {}, dataset: {}, children: [], append(...nodes) { this.children.push(...nodes); },
     addEventListener(name, fn) { this[name] = fn; }, remove() { f.notice = null; }

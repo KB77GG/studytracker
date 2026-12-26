@@ -45,7 +45,7 @@ async function open(task, store = new Map(), { read = true } = {}) {
     },
     document: {
       visibilityState: 'visible', addEventListener: (name, run) => { events[name] = run },
-      body: { append: box => { page.notice = box } },
+      querySelector: () => ({ append: box => { page.notice = box } }),
       createElement: () => ({
         style: {}, dataset: {}, children: [], append(...nodes) { this.children.push(...nodes) },
         addEventListener(name, run) { this[name] = run }, remove() { page.notice = null }
