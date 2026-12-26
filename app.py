@@ -3257,6 +3257,8 @@ def _build_parent_report(
     credential (W4.3-1). In a staff member's copy, tasks they may review get a read-only
     entry; the guardian's copy has none. A namesake's work is not in it: what carries only a
     name that two students have is left out, and staff are told how much that is."""
+    from services.pieces_of_work import pieces_of_work
+
     def _in_range(range_start: date, range_end: date):
         return (Task.date >= range_start.isoformat(), Task.date <= range_end.isoformat())
 
@@ -3283,41 +3285,22 @@ def _build_parent_report(
             .all()
         )
 
-        filtered_items = [
-            item
-            for item in items
-            if item.review_status
-            in (
-                PlanItem.REVIEW_APPROVED,
-                PlanItem.REVIEW_PARTIAL,
-                PlanItem.REVIEW_REJECTED,
-            )
-        ]
-        completed_legacy = [task for task in legacy_tasks if (task.status or "").lower() == "done"]
-        total_items = len(items) + len(legacy_tasks)
-        reviewed_items = len(filtered_items) + len(completed_legacy)
-
-        planned_total = sum(item.planned_minutes for item in items) + sum(
-            int(task.planned_minutes or 0) for task in legacy_tasks
-        )
-        actual_total = sum((item.actual_seconds or 0) for item in items) + sum(
-            int(task.actual_seconds or 0) for task in legacy_tasks
-        )
+        work = pieces_of_work(items, legacy_tasks)
+        total_items = len(work)
+        reviewed_items = sum(piece.finished for piece in work)
+        planned_total = sum(piece.planned_minutes for piece in work)
+        actual_total = sum(piece.actual_seconds for piece in work)
         manual_total = sum((item.manual_minutes or 0) * 60 for item in items)
 
         module_breakdown = defaultdict(lambda: {"planned": 0, "actual": 0})
+        for piece in work:
+            module_breakdown[piece.module]["planned"] += piece.planned_minutes
+            module_breakdown[piece.module]["actual"] += int(piece.actual_seconds / 60)
         daily = defaultdict(list)
         for item in items:
-            module_breakdown[item.module]["planned"] += item.planned_minutes
-            module_breakdown[item.module]["actual"] += int(
-                (item.actual_seconds or 0) / 60
-            )
             daily[item.plan.plan_date].append(item)
         legacy_daily = defaultdict(list)
         for task in legacy_tasks:
-            module = (task.category or "").strip() or "旧版任务"
-            module_breakdown[module]["planned"] += int(task.planned_minutes or 0)
-            module_breakdown[module]["actual"] += int((task.actual_seconds or 0) / 60)
             try:
                 task_day = datetime.strptime(task.date or "", "%Y-%m-%d").date()
             except ValueError:

@@ -166,6 +166,30 @@ class ParentReportOwnershipTest(unittest.TestCase):
         self.assertEqual(self.titles(str(subject)), {"own task", "own renamed"})
         self.assertEqual(report["total_items"], 2)
 
+    def test_homework_and_its_place_in_the_plan_count_once(self):
+        """A task from a teacher has an item in the plan. Both are listed, as one piece of work."""
+        for days in (0, 8):
+            both = self.item(self.child, "own item", days, module="reading", actual_seconds=600)
+            self.task("own task", days, item=both, status="done", actual_seconds=900)
+            longer = self.item(self.child, "own longer", days, module="reading")
+            longer.actual_seconds, longer.review_status = 1200, PlanItem.REVIEW_PARTIAL
+            self.task("own shorter", days, item=longer, actual_seconds=60)
+            self.item(self.child, "own plan", days, module="reading", planned_minutes=10)
+            self.task("own paper", days, planned_minutes=5, status="done", actual_seconds=60)
+        report = self.week(self.child)
+        self.assertEqual((report["total_items"], report["reviewed_items"]), (4, 3))
+        self.assertEqual(report["completion_rate"], 75)
+        self.assertEqual(report["planned_minutes_total"], 25 + 25 + 10 + 5)
+        self.assertEqual(report["actual_minutes_total"], 15 + 20 + 1)
+        self.assertEqual(
+            report["module_breakdown"],
+            {"reading": {"planned": 60, "actual": 35}, "x": {"planned": 5, "actual": 1}},
+        )
+        self.assertEqual(set(report["comparison"].values()), {0})
+        listed = {"own item", "own task", "own longer", "own shorter", "own plan", "own paper"}
+        for page in self.reports(self.child):
+            self.assertLessEqual(listed, self.titles(page))
+
     def test_the_page_of_the_student(self):
         """Every kind of homework goes by the same rule, on the web as in the mini program."""
         account = self.add(
