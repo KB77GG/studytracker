@@ -17,6 +17,7 @@ from sqlalchemy.exc import OperationalError
 from models import MockExamReview, MockExamSession, db
 from services import exam_integrity as service
 from services import mock_exam_arrivals as arrivals
+from services import mock_exam_saves as saves
 from services import mock_exam_web as web
 from tests import test_practice_desktop_exam_app as base
 
@@ -301,6 +302,39 @@ class DesktopLastSecondsTest(base.Exam):
         other = {**self.headers, "X-Desktop-Device": OTHER}
         self.lost(answers=LATE, headers=other)
         self.assertEqual(self.post("resume")["answers"], IN_TIME)
+
+    # -- a teacher who compares sittings ---------------------------------------------------
+    def saves(self):
+        with self.app.app_context():
+            return saves.of(db.session.get(MockExamSession, self.sid))[0]
+
+    def test_an_edit_is_on_record_although_the_answers_are_the_old_ones_again(self):
+        """See ``mock_exam_duplicates``. Only what may count is an edit, a repetition is none."""
+        self.app.config["MOCK_EXAM_REPLACEMENT_ENABLED"] = True
+        self.addCleanup(self.app.config.pop, "MOCK_EXAM_REPLACEMENT_ENABLED")
+        mine, other = {}, {"page": "e" * 32}
+        many = [(OLD, mine)] * arrivals.FEW
+        for name, sent, more in (
+            ("changed and changed back", [(IN_TIME, mine), (OLD, mine)], 1),
+            ("the old ones are repeated", [(OLD, mine), (OLD, mine)], 0),
+            ("a page which may not write", [(IN_TIME, other), (OLD, mine)], 0),
+            ("more than are remembered", [(IN_TIME, mine), *many], 1),
+            ("repeated more often than that", [(OLD, mine), *many], 0),
+            ("really changed", [(OLD, mine), (IN_TIME, mine)], 1),
+        ):
+            with self.subTest(name):
+                self.begun()
+                before = self.saves()
+                for answers, page in sent:
+                    self.lost(answers=answers, **page)
+                self.assertLessEqual(max(map(len, arrivals._unsaved.values())), arrivals.FEW)
+                self.assertEqual(self.saves(), before)
+                self.beat()
+                self.assertEqual(self.saves(), before + more)
+                self.assertEqual(self.draft(), sent[-1][0])
+                self.assertEqual(arrivals._unsaved, {})
+                self.beat()
+                self.assertEqual(self.saves(), before + more)
 
     # -- the proctoring record -------------------------------------------------------------
     def test_a_departure_which_is_reported_later_does_not_undo_them(self):

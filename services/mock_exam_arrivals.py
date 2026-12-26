@@ -18,7 +18,8 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime
 from io import BytesIO
-from operator import itemgetter
+from operator import attrgetter
+from typing import Any, NamedTuple
 
 from flask import has_request_context, request
 
@@ -40,7 +41,7 @@ FEW = 8  # answers of one section, in case the newest ones do not count
 
 _line = threading.Condition()
 _places = []
-_unsaved = {}  # (token, section): [(arrival, answers, whether they may count)], the newest last
+_unsaved = {}  # (token, section): [Waiting], the newest last
 _newest = {}  # (token, section): {browser: number of the latest save which is not lost}
 
 
@@ -160,24 +161,44 @@ def _count(token, section, sent):
         _put(_newest, (token, section), browsers, MOST)
 
 
+class Waiting(NamedTuple):
+    """Answers which could not be written."""
+
+    at: datetime  # their arrival
+    answers: Any
+    allowed: Any = None  # (row, answers) -> whether they may count, where only the database knows
+    edited: datetime = datetime.min  # until when others, which are not kept, read differently
+
+    def counts(self, row):
+        return not self.allowed or self.allowed(row, self.answers)
+
+
 def remember(token, section, answers, at, sent=None, allowed=None):
     """Answers which could not be written. The newest ones in time count at the deadline.
 
-    ``allowed(row, answers)``: whether they may, where only the database knows. As long as it
-    cannot be asked, the older ones are kept as well.
+    As long as the database cannot be asked whether they are allowed to, the older ones are kept
+    as well. Of those which make room, only stays that the student had written something else.
     """
+    key, new = (token, section), Waiting(at, answers, allowed)
     with _line:
+        kept, gone = _unsaved.get(key, []), [new]
         if not overtaken(token, section, sent):
-            others = _unsaved.get((token, section), ())
-            found = [one for one in others if allowed or one[0] > at] + [(at, answers, allowed)]
-            _put(_unsaved, (token, section), sorted(found, key=itemgetter(0))[-FEW:], MOST)
+            found = sorted([*kept, new], key=attrgetter("at"))
+            first = max(0, len(found) - FEW) if allowed else found.index(new)
+            kept, gone = found[first:], found[:first]
             _count(token, section, sent)
+        if kept:
+            first = kept[0]
+            # One which was overtaken on its way arrives later, but was written before.
+            edits = [min(one.at, first.at) for one in gone if one.answers != first.answers]
+            kept[0] = first._replace(edited=max([*edits, *(one.edited for one in (first, *gone))]))
+            _put(_unsaved, key, kept, MOST)
 
 
 def written(token, section, at, sent=None):
     """The database has everything which arrived up to this moment, as far as it counts."""
     with _line:
-        later = [found for found in _unsaved.pop((token, section), ()) if found[0] > at]
+        later = [one for one in _unsaved.pop((token, section), ()) if one.at > at]
         if later:
             _unsaved[token, section] = later
         _count(token, section, sent)
@@ -191,16 +212,27 @@ def forget(token, section):
 
 
 def _newest_in_time(row, section):
-    """(answers, arrival), or nothing when the database has the newest which count."""
-    for at, answers, allowed in reversed(_unsaved.get((row.access_token, section), ())):
-        if not allowed or allowed(row, answers):
-            return answers, at
-    return ()
+    """The newest which count, or None when the database has them."""
+    waiting = reversed(_unsaved.get((row.access_token, section), ()))
+    return next((one for one in waiting if one.counts(row)), None)
 
 
 def unsaved(row, section):
     """The newest answers which arrived in time, unless the database has them. Else None."""
-    return next(iter(_newest_in_time(row, section)), None)
+    found = _newest_in_time(row, section)
+    return found and found.answers
+
+
+def _edited(row, section, newest):
+    """Whether they read differently for a while, although the newest are what the draft says.
+
+    What was counted before, see ``mock_exam_saves``, is not counted again.
+    """
+    since = saves.of(row)[1] or datetime.min
+    return any(
+        one.edited > since or (one.at > since and one.answers != newest.answers and one.counts(row))
+        for one in _unsaved.get((row.access_token, section), ())
+    )
 
 
 def _store(row, section, answers, at):
@@ -214,11 +246,15 @@ def _store(row, section, answers, at):
 
 
 def catch_up(row, section):
-    """Before the draft counts: is it the newest which arrived in time? True when it was not."""
+    """Before the draft counts: is it the newest which arrived in time? True when it was not, or
+    when the student has changed it since, and changed it back.
+    """
     found = _newest_in_time(row, section)
-    if not found or getattr(row, f"{section}_submitted_at") or not _store(row, section, *found):
+    if not found or getattr(row, f"{section}_submitted_at"):
         return False
-    saves.add(row, found[1])
+    if not _store(row, section, found.answers, found.at) and not _edited(row, section, found):
+        return False
+    saves.add(row, found.at)
     return True
 
 

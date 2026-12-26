@@ -273,6 +273,16 @@ class ArrivalTest(Race, WebPaperTest):
                 self.page("reading", 302)
                 self.assertEqual(self.kept("reading"), (IN_TIME, True))
 
+    def test_no_answers_at_all_are_answers_as_well(self):
+        """The student has taken everything back, and loads the page again."""
+        self.begun("reading")
+        self.busy("reading", "draft", {})
+        reply = self.s.client.get(self.s.api_url + "/draft/reading").get_json()
+        self.assertEqual(reply["answers"], {})
+        self.end()
+        self.page("reading", 302)
+        self.assertEqual(self.kept("reading"), ({}, True))
+
     def test_receipt_tells_what_became_of_a_hand_in(self):
         def receipt(section, status=200):
             reply = self.s.client.get(f"{self.s.api_url}/receipt/{section}")

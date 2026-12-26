@@ -538,6 +538,79 @@ class ArrivalTest(Race, DuplicateTest):
         self.assertEqual(self.void().status_code, 200)
         self.assertEqual(self.stored(), ("replaced", NEW))
 
+    def sent_while_busy(self, *saves):
+        """What the page of the student sends now, [(which of its saves it is, the answers)].
+
+        The database takes none of it.
+        """
+        url = self.s.api_url + "/draft/listening"
+        self.sent_before = getattr(self, "sent_before", 0) + 100
+        for number, answers in saves:
+            save = {"browser": "synthetic", "save": self.sent_before + number}
+            body = {"answers": answers, **save}
+            self.while_busy(lambda sent=body: self.page_of_the_student.put(url, json=sent))
+
+    def assert_seen_again(self):
+        """The teacher's comparison is out of date, once. The answers read as before."""
+        before = self.counted()
+        self.assertEqual(self.void().json["code"], "changed")
+        self.assertEqual((self.stored(), self.counted()), (("in_progress", SAME), before + 1))
+        self.assertIn("保存答案", self.part(self.compare(), self.first))
+        self.sent_while_busy((1, SAME))
+        self.assertEqual(self.void().json["code"], "changed")  # still the old comparison
+        self.assertEqual(self.counted(), before + 1, "a repetition is no edit")
+        self.early = self.order(self.other, [self.first])
+
+    def test_an_edit_which_was_taken_back_while_the_database_was_busy(self):
+        """Another answer for a while, and in the end the old one, which the database has."""
+        for how, sent in {
+            "at once": [(1, NEW), (2, SAME)],
+            "with a repetition": [(1, NEW), (2, SAME), (3, SAME)],
+            "with many": [(1, NEW), *((number, SAME) for number in range(2, 30))],
+            "the newer one was faster on its way": [(2, SAME), (1, NEW)],
+            "the newest one was, and the others come late": [(3, SAME), (1, NEW), (2, SAME)],
+        }.items():
+            with self.subTest(how):
+                self.sent_while_busy(*sent)
+                self.assert_seen_again()
+        self.assertEqual(self.void().status_code, 200)
+        self.assertEqual(self.stored(), ("replaced", SAME))
+
+    def test_the_same_answers_sent_again_are_no_edit(self):
+        """The page repeats what it got no receipt for. The teacher's comparison still holds."""
+        self.sent_while_busy(*((number, SAME) for number in range(1, 12)))
+        before = self.counted()
+        self.assertEqual(self.void().status_code, 200)
+        self.assertEqual((self.stored(), self.counted()), (("replaced", SAME), before))
+
+    def test_an_edit_stays_on_record_when_the_order_fails(self):
+        """The database is too busy for the teacher as well, or breaks before the commit."""
+        self.sent_while_busy((1, NEW), (2, SAME))
+        self.while_busy(self.void)
+        with patch.object(db.session, "commit", side_effect=OperationalError("", {}, Exception())):
+            self.assertEqual(self.void().status_code, 503)
+        self.assert_seen_again()
+        self.assertEqual(self.void().status_code, 200)
+
+    def test_what_the_student_does_in_between_does_not_hide_an_edit(self):
+        """The page is loaded again and reads what counts. Then it goes on."""
+        url = self.s.api_url + "/draft/listening"
+        self.sent_while_busy((1, NEW), (2, SAME))
+        reply = self.page_of_the_student.get(url).json
+        self.assertEqual(reply["answers"], SAME)
+        self.assert_seen_again()
+        self.sent_while_busy((3, NEW))
+        body = {"answers": SAME, "browser": "synthetic", "save": 4}
+        self.assertEqual(self.page_of_the_student.put(url, json=body).status_code, 200)
+        self.assertEqual(self.void().json["code"], "changed")
+
+    def test_the_sitting_to_keep_may_change(self):
+        """There, one more save asks for no second look. Nothing is lost in it."""
+        self.early = self.order(self.first, [self.other])
+        self.sent_while_busy((1, NEW), (2, SAME))
+        self.assertEqual(self.void().status_code, 200)
+        self.assertEqual(self.stored(), ("in_progress", SAME))
+
     def write(self):
         self.submit("listening")
         self.page("reading")
@@ -573,6 +646,19 @@ class ArrivalTest(Race, DuplicateTest):
         self.essays_while_busy("save-writing-draft", "One. And more. ", "")
         self.assertEqual(self.void().status_code, 200)
         self.assertEqual(self.facts(self.first)["writing_essay_task1"], "One. And more.")
+
+    def test_essays_which_were_changed_and_changed_back(self):
+        self.write()
+        self.post("save-writing-draft", essay_task1="One.")
+        self.early = self.order(self.other, [self.first])
+        for first in ("One. And more.", "One.", " One. "):
+            self.essays_while_busy("save-writing-draft", first, "")
+        before = self.counted()
+        self.assertEqual(self.void().json["code"], "changed")
+        self.assertEqual(self.facts(self.first)["writing_essay_task1"], "One.")
+        self.assertEqual(self.counted(), before + 1)
+        self.early = self.order(self.other, [self.first])
+        self.assertEqual(self.void().status_code, 200)
 
     def test_what_was_handed_in_is_not_written_over(self):
         """Another tab still shows the section, and sends its old answers afterwards."""

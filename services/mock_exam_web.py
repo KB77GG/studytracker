@@ -246,7 +246,7 @@ def read_draft(row, section):
     if not arrivals.turn(row):
         raise Refused("not_saved")
     db.session.refresh(row)
-    if newest := arrivals.unsaved(row, section):
+    if (newest := arrivals.unsaved(row, section)) is not None:
         return newest, False
     return runtime.parse_draft(row, section), True
 
