@@ -704,7 +704,7 @@ class PracticeReleaseTest(first.Server):
         self.running(environ=SECRET + WECHAT + PASSCODE, database=database)
         commands = re.search(r"### 1\. .*?```sh\n(.+?)```", steps, re.S)[1]
         for written, here in (
-            ("BASE=45e2ff65", f"BASE={self.base}"),
+            ("BASE=c49fb3a9", f"BASE={self.base}"),
             ("RELEASE=审阅通过的完整提交号", f"RELEASE={release}"),
             ("/root/apps/studytracker", str(self.server)),
             ("/root/web-practice-release.", f"{self.s.root}/look."),

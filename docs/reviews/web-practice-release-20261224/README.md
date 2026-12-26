@@ -2,7 +2,7 @@
 
 分支 `claude/laughing-pasteur-il1c9z`。这一批还没有合并和部署，没有动生产库。
 
-**顺序。** 第一批网页模考修复已经在 12-26 上线（`main@f1160de9`）。先单独上[网页保存和账号绑定修复](../web-save-fix-20261226/README.md)（`45e2ff65`），再上这一批。本手册按这个顺序写，`BASE` 是 `45e2ff65`。保存修复复审后如果换了提交，先合进本分支，再把本手册、`scripts` 和 `tests` 里的 `45e2ff65`（用 `git grep 45e2ff65` 找）都换成新的，重新测试。
+**顺序。** 第一批网页模考修复已经在 12-26 上线（`main@f1160de9`）。先单独上[网页保存和账号绑定修复](../web-save-fix-20261226/README.md)（`c49fb3a9`），再上这一批。本手册按这个顺序写，`BASE` 是 `c49fb3a9`。保存修复复审后如果换了提交，先合进本分支，再把本手册、`scripts` 和 `tests` 里的 `c49fb3a9`（用 `git grep c49fb3a9` 找）都换成新的，重新测试。
 
 上线的是学生的网页练习、老师的课堂模式和作业归属。学习桌、扫码登录、单人换卷和桌面端的代码也在这个分支里，开关都关着，老师和学生看不到。没有新依赖。新表和新列由网站启动时自己补，不用手工建。小程序不用一起发布，现在的版本照常用。
 
@@ -55,7 +55,7 @@
 现在就可以做，看看有多少事要准备。上线当天再做一次。`BASE` 是上线前的 main，`RELEASE` 是这次要上线的提交。
 
 ```sh
-BASE=45e2ff65
+BASE=c49fb3a9
 BRANCH=claude/laughing-pasteur-il1c9z
 RELEASE=审阅通过的完整提交号
 CHECK=
@@ -186,7 +186,7 @@ END
 ### 5. 部署（有写权限的电脑）
 
 ```sh
-BASE=45e2ff65
+BASE=c49fb3a9
 BRANCH=claude/laughing-pasteur-il1c9z
 RELEASE=审阅通过的完整提交号
 git fetch origin main "$BRANCH" &&
@@ -268,7 +268,7 @@ BEFORE=/root/backups/web-practice-back-$(date +%Y%m%d-%H%M%S)
 只退这一批，网页模考和保存的修复都还在。在有写权限的电脑上，用一个没有改动的检出：
 
 ```sh
-BASE=45e2ff65
+BASE=c49fb3a9
 RELEASE=这次上线的完整提交号
 git fetch origin main &&
     test "$(git rev-parse origin/main)" = "$RELEASE" &&
@@ -285,7 +285,7 @@ git fetch origin main &&
 
 ### 退回以后
 
-1. 在服务器上运行 `git diff --stat 45e2ff65`，应当没有输出。再运行 `look --window`：退回是一个新的提交，所以会说服务器上不是上线前的版本，这一条是预期的，其他各项应当正常。
+1. 在服务器上运行 `git diff --stat c49fb3a9`，应当没有输出。再运行 `look --window`：退回是一个新的提交，所以会说服务器上不是上线前的版本，这一条是预期的，其他各项应当正常。
 2. 对照成绩。这个脚本只比较网页模考的听力和阅读成绩：
 
 ```sh
