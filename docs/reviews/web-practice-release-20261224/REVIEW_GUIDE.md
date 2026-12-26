@@ -65,7 +65,7 @@
 
 **1. 第一批上线时，两张新表建了吗？** 仓库里没有记录。没有建的话，学生点开始会看到“本场试卷暂时无法保存，还没有开始计时。请稍后重试。”；正在做的一科能交卷，但成绩待核对，下一科开不了。这是在 `f1160de9` 的代码上实际试出来的。
 
-在网站目录里运行下面这行，它只读，应当列出两张表：
+请有服务器权限的人在网站目录里运行下面这行。它只读，应当列出两张表：
 
 ```sh
 .venv/bin/python -c "import sqlite3; print([r[0] for r in sqlite3.connect('file:app.db?mode=ro', uri=True).execute(\"select name from sqlite_master where name in ('mock_exam_binding', 'mock_exam_paper_copy')\")])"
@@ -95,5 +95,5 @@ journalctl -u studytracker --since '2026-12-26' --no-pager | grep -iE 'error|war
 ## 边界
 
 - 只审阅，或者在单独的分支上放报告和反例。只用合成数据。
-- 不合并 main，不部署，不碰生产库，不上传小程序，不打开任何开关。
+- 不向 main 合并或推送，不部署，不改生产库，不上传小程序，不打开任何开关。上面两条服务器命令只读，由有权限的人运行。
 - 仓库是公开的。报告里不要写口令、密钥、学生信息，也不要写监考问题的具体触发方法。
