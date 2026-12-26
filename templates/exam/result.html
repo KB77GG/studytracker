@@ -146,7 +146,7 @@
     <button class="exam-bottombar__exit" type="button" data-practice-module-exit>Exit</button>
   </footer>
   {% include "practice/_navigation_defaults.html" %}
-  <script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226-3') }}"></script>
   <script>PracticeShell.installListContext(window.PRACTICE_NAVIGATION_DEFAULTS); PracticeShell.init({fallbackUrl: {{ url_for('practice_library')|tojson }}, fallbackMode: 'practice_library', initialSaved: true});</script>
 </body>
 </html>

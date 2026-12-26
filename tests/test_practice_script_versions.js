@@ -12,24 +12,34 @@ const { open } = require('./helpers/exam_page')
 
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')
 
-// These pages need the newest script, so its address names a version. Once the script has changed,
-// give it a new one in all of them, and note both here.
-const SCRIPTS = {
-  'js/practice_shell.js': {
-    version: '20261226-3',
-    sha256: 'febcab0552abeed5d34ccbd2001dc75977a1cb6d9a940b282c29f15094680ee0',
-    pages: ['exam/writing', 'listening/player', 'listening/test_practice', 'reading/test_practice']
-  }
+// Files which have changed since browsers first kept them: [version, SHA-256]. A page names the
+// version which it was made for. Once such a file has changed again, give it a new one on every
+// page, and note both here. (js/practice_vocabulary_*.js wait for the first opening of their page.)
+const FILES = {
+  'css/practice_shell.css': ['20261226-3', '2c36a2f52afe5c7f099bae00bd586920b7d8aaaf36f106772a6bb93fdb9d0d28'],
+  'js/listening_intensive.js': ['20261226-3', '64eeba764e12f573ca2f94dc65d315e8eb93c85d2f90adcc198f9827f5a0b66c'],
+  'js/mock_sprint_picker.js': ['20261226-3', 'f103240f34b60be4fdd2b1dcc5af9381178256886821073082605d52ae853e33'],
+  'js/practice_motion.js': ['20261226-3', '2692b6732f85597d32811cbaef095acdf68624166c60270e4d4c8aa1d43639ad'],
+  'js/practice_redo.js': ['20261226-3', '93da35940c81e8f17220c20290f05df7d95509bb013005083bec7cc3f491c2d2'],
+  'js/practice_renderers.js': ['20261226-3', '04b2a7d130bac3a0097b473da4031fcc36437f437dcc0cba2030b765a425620b'],
+  'js/practice_shell.js': ['20261226-3', 'febcab0552abeed5d34ccbd2001dc75977a1cb6d9a940b282c29f15094680ee0'],
+  'js/reading_study.js': ['20261226-3', '91cf520c2b7e35008ff96efbf6572ade7334d145e351a926f34e329fb848539c'],
+  'js/simulation_audio.js': ['20261226-3', 'fa560bb31c04da7cc2f6c192147d2c464d126adb5d57f33ae34e003af926d100']
 }
+// Only the desktop app shows this page. It has a cache of its own, and never had an older one.
+const DESKTOP = ['practice/desktop_exam.html']
+const pages = fs.readdirSync(path.join(__dirname, '../templates'), { recursive: true })
+  .filter(page => page.endsWith('.html') && !DESKTOP.includes(page))
 
-for (const [name, { version, sha256, pages }] of Object.entries(SCRIPTS)) {
+for (const [name, [version, sha256]] of Object.entries(FILES)) {
   test(`${name}: no page gets an older one than it was made for`, () => {
     const now = createHash('sha256').update(read(`static/${name}`)).digest('hex')
     assert.equal(now, sha256, `${name} has changed since version ${version}`)
-    for (const page of pages) {
-      const tags = [...read(`templates/${page}.html`).matchAll(/filename='([^']+)'([^)]*)\)/g)].filter(tag => tag[1] === name)
-      assert.deepEqual(tags.map(tag => tag[2]), [`, v='${version}'`], page)
-    }
+    const older = pages.flatMap(page => {
+      const source = read(`templates/${page}`), right = [`filename='${name}', v='${version}')`, `/static/${name}?v=${version}"`]
+      return source.split(name).length - 1 === right.reduce((n, tag) => n + source.split(tag).length - 1, 0) ? [] : [page]
+    })
+    assert.deepEqual(older, [])
   })
 }
 

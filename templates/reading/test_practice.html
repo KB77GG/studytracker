@@ -426,7 +426,7 @@ body.result-mode .analysis { display: block; }
   .btn { width: 100%; }
 }
 </style>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_shell.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_shell.css', v='20261226-3') }}">
 {% if exam_context %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/exam.css') }}">
 <style>
@@ -631,10 +631,10 @@ body[data-experience-mode="simulation"] .group {
 <script src="{{ url_for('static', filename='js/practice_table.js') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_scoring.js') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_modes.js') }}"></script>
-<script src="{{ url_for('static', filename='js/practice_renderers.js') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_renderers.js', v='20261226-3') }}"></script>
 {% include "practice/_navigation_defaults.html" %}
 <script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226-3') }}"></script>
-<script src="{{ url_for('static', filename='js/practice_redo.js') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_redo.js', v='20261226-3') }}"></script>
 <script>
 const pageParams = new URLSearchParams(window.location.search);
 const examContext = {{ exam_context|default(none)|tojson }};

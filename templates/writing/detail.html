@@ -214,7 +214,7 @@
 <script src="{{ url_for('static', filename='js/practice_workspace.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/writing-library-detail.js') }}" defer></script>
 {% include "practice/_navigation_defaults.html" %}
-<script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226-3') }}"></script>
 <script>PracticeShell.init({fallbackUrl: {{ url_for('writing_library.index')|tojson }}, fallbackMode: 'writing_library', initialSaved: true});</script>
 </body>
 </html>

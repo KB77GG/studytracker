@@ -200,9 +200,9 @@ D1_12_TAGS = {
 # test_exam_reading_restore.js run them. Here the approved ones take their place again, so that
 # every byte around still meets the SHA.
 HAND_IN = '{% include "exam/_hand_in.html" %}\n'
-SHELL = "url_for('static', filename='js/practice_shell.js')"
-SHELL_VERSION = "20261226-3"  # see test_practice_script_versions.js
-VERSIONED_SHELL = f"url_for('static', filename='js/practice_shell.js', v='{SHELL_VERSION}')"
+# In the address of each file which has changed since, see test_practice_script_versions.js.
+VERSION = "20261226-3"
+VERSIONED_SHELL = f"url_for('static', filename='js/practice_shell.js', v='{VERSION}')"
 
 
 def put_back(name, approved, text):
@@ -404,14 +404,12 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             # The source check in test_exam_sprint_intensive_pipeline cannot follow includes.
             for name in ("listening_intensive", "intensiveData", "exam_sprint_intensive"):
                 self.assertNotIn(name, served)
+            # Check the exact new URL before comparing the original bytes and SHA.
+            self.assertEqual(source.count(VERSIONED_SHELL), 1)
+            self.assertEqual(served.count(f'src="/static/js/practice_shell.js?v={VERSION}"'), 1)
+            source = source.replace(f"', v='{VERSION}')", "')")
+            served = served.replace(f'?v={VERSION}"', '"')
             if suffix:
-                # Check the exact new URL before comparing the original bytes and SHA.
-                self.assertEqual(source.count(VERSIONED_SHELL), 1)
-                source = source.replace(VERSIONED_SHELL, SHELL)
-                old_url = 'src="/static/js/practice_shell.js"'
-                new_url = f'src="/static/js/practice_shell.js?v={SHELL_VERSION}"'
-                self.assertEqual(served.count(new_url), 1)
-                served = served.replace(new_url, old_url)
                 with s.app.test_request_context(s.process_url + suffix):
                     button_script = s.app.jinja_env.from_string(HAND_IN).render(captured[-1])
                     button_script += "\n"
@@ -460,7 +458,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 tag = '{% include "' + review + '" %}'
                 self.assertEqual(source.count(tag), 1)
                 assets = (ROOT / "templates" / review).read_text().rstrip("\n")
-                source = source.replace(tag, assets)
+                source = source.replace(tag, assets.replace(f'?v={VERSION}"', '"'))
             # Reviewed upstream sources keep this test usable in shallow CI clones.
             # Full normalized source pins for 2G. The other two pages still
             # use ecc06f23. The independent 2g/exam_render.py check against

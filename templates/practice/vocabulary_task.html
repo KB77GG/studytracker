@@ -56,7 +56,7 @@
   </dialog>
   <noscript>请启用 JavaScript 后继续背单词。{% if boot_data.desktop %}<a href="{{ boot_data.return_url }}">返回学习桌</a>{% else %}<a href="/practice">返回练习中心</a>{% endif %}</noscript>
   <script id="pv-boot" type="application/json">{{ boot_data | tojson }}</script>
-  {% if boot_data.desktop %}<script src="{{ url_for('static', filename='js/desktop_words.js') }}"></script>{% else %}<script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>{% endif %}
+  {% if boot_data.desktop %}<script src="{{ url_for('static', filename='js/desktop_words.js') }}"></script>{% else %}<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226-3') }}"></script>{% endif %}
   {% for name in ['core', 'transport', 'timing', 'render_details', 'review', 'render', 'events', 'recovery', 'page'] %}{% if study_v2 and name == 'page' %}
   <script src="{{ url_for('static', filename='js/word_study_v2.js') }}" defer></script>
   {% endif %}

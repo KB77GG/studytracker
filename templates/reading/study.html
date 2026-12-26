@@ -111,9 +111,9 @@
     } | tojson }};
   </script>
   <script src="{{ url_for('static', filename='js/reading_study_marking.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/reading_study.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/reading_study.js', v='20261226-3') }}" defer></script>
   {% include "practice/_navigation_defaults.html" %}
-  <script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226-3') }}"></script>
   <script>PracticeShell.init({fallbackUrl: {{ practice_url|tojson }}, fallbackMode: {{ ('practice_library' if task|default(none) else 'reading_tests')|tojson }}, initialSaved: true});</script>
 </body>
 </html>

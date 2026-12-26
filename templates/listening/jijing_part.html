@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ part.in_book }} {{ part.test_name }} {{ part.part_title }} - 听力机经</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_shell.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_shell.css', v='20261226-3') }}">
 {% set destination = request.args.get('practice_return', '').partition('#') %}
 {%- set return_tab = destination[2].partition('?')[0] %}
 {%- set jijing_history = jijing_history_attempt and request.args.getlist('history_attempt') == [jijing_history_attempt|string]
@@ -609,9 +609,9 @@ table.practice-table {
 <script src="/static/js/review_pairs.js?v=pwa2e1"></script>
 <script src="/static/js/review_jijing.js?v=pwa2e1"></script>
 {% else %}<script src="{{ url_for('static', filename='js/listening_clip_player.js') }}"></script>
-<script src="{{ url_for('static', filename='js/listening_intensive.js') }}"></script>
+<script src="{{ url_for('static', filename='js/listening_intensive.js', v='20261226-3') }}"></script>
 {% endif %}{% include "practice/_navigation_defaults.html" %}
-<script src="{{ url_for('static', filename='js/practice_shell.js') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226-3') }}"></script>
 <script>
 const pageParams = new URLSearchParams(window.location.search);
 const listeningTaskId = pageParams.get('task_id') || '';

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const crypto = require('node:crypto').webcrypto;
 const source = fs.readFileSync(path.join(__dirname, '../static/js/practice_resume.js'), 'utf8');
+const redo = require('../static/js/practice_redo.js');
 
 function tab(values, owner = 'profile-a') {
   const listeners = {};
@@ -127,6 +128,33 @@ test('two tabs cannot overwrite saved answers, flags, a pending send or a newer 
   const fresh=open();
   assert.equal(d.restart(),false);
   assert.equal(open().key,fresh.key);
+});
+
+// The page hands this round to the script for a redo. A copy from before the rounds would only
+// empty the answers and go on with the same one, after a receipt too.
+test('a redo begins a new round, and a receipt ends the present one', async () => {
+  const values = new Map(), left = [];
+  const open = () => {
+    const page = tab(values), resume = page.create('reading','r','1',1,null,null,'v1');
+    return {resume, control: redo.create({
+      resume, storage: page.ctx.localStorage, storageKey: resume.key, flagStorageKey: resume.key + ':flags', taskId: '1',
+      location: {href:'http://localhost/reading/test/r?task_id=1', replace: url => left.push(url)}, confirm: () => true
+    })};
+  };
+  const first = open();
+  await first.resume.persist({a:'one'}, 'local', null, ['a']);
+  assert.equal(first.control.restart(), true);
+  assert.equal(left.length, 1);
+  assert.deepEqual(JSON.parse(values.get(first.resume.key)), {a:'one'}, 'the older round stays');
+  const second = open();
+  assert.notEqual(second.resume.key, first.resume.key);
+  assert.equal(second.control.skipRestore(), true);
+  await second.resume.persist({a:'two'}, 'local', null, []);
+  assert.equal(second.control.suppressDraftWrites(), false);
+  second.control.submitted({task_id:1, attempt_count:2}, 9);
+  assert.equal(second.control.suppressDraftWrites(), true);
+  await assert.rejects(second.resume.persist({a:'three'}, 'local'), /draft_conflict/);
+  assert.ok(!open().control.skipRestore(), 'the receipt is shown again');
 });
 
 test('a new material version cannot automatically claim old answers', async () => {
