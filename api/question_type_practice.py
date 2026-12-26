@@ -22,11 +22,13 @@ from flask import (
 from flask_login import current_user, login_required
 
 from models import QuestionTypePracticeAttempt, StudentProfile, Task, User, db
+from services import question_type_drafts as drafts
 from services.homework_policy import assignment_note
 from services.ielts_practice_scoring import (
     grade_listening_test_answers,
     grade_reading_test_answers,
 )
+from services.mock_exam_sitting import begin_write
 from services.practice_navigation import safe_local_target
 from services.question_type_assignments import (
     assignment_url,
@@ -73,6 +75,7 @@ from services.task_date_gate import (
     task_date_cutoff_local,
     task_workflow_status,
 )
+from services.web_privacy import no_store
 
 question_type_practice_bp = Blueprint("question_type_practice", __name__)
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -483,7 +486,7 @@ def _finalize(
 def _attempt_payload(attempt: QuestionTypePracticeAttempt) -> dict:
     return {
         "status": attempt.status,
-        "answers": _json_object(attempt.answers_json),
+        **drafts.stored(attempt),
         "started_at": attempt.started_at.isoformat() + "Z" if attempt.started_at else None,
         "deadline_at": attempt.deadline_at.isoformat() + "Z" if attempt.deadline_at else None,
         "submitted_at": attempt.submitted_at.isoformat() + "Z" if attempt.submitted_at else None,
@@ -898,16 +901,14 @@ def task_page(task_id: int):
     )
 
 
-@question_type_practice_bp.route(
-    "/api/question-type-practice/task/<int:task_id>/draft", methods=["GET", "PUT"]
-)
+@question_type_practice_bp.get("/api/question-type-practice/task/<int:task_id>/draft")
 def task_draft(task_id: int):
     token = (request.args.get("token") or "").strip()
     task, snapshot = _task_with_token(task_id, token)
     if not task or not snapshot:
         return jsonify(ok=False, error="task_not_found"), 404
     access = task_date_access(task) if not _is_staff() else None
-    if request.method == "GET" and access is not None and access.state != "today":
+    if access is not None and access.state != "today":
         attempt = QuestionTypePracticeAttempt.query.filter_by(task_id=task.id).first()
         payload = access.as_dict()
         payload["read_only"] = True
@@ -921,38 +922,51 @@ def task_draft(task_id: int):
             return jsonify(gate_error_payload(error)), error.status_code
     attempt = _attempt(task, snapshot)
     if attempt.submitted_at:
-        return (
-            jsonify(
-                ok=False,
-                error="already_submitted",
-                submitted=True,
-                next_url=_task_result_url(task.id, token),
-            ),
-            409,
-        )
-    if request.method == "GET":
-        return jsonify(ok=True, **_attempt_payload(attempt))
-    if _expired(attempt):
+        return _draft_closed(task, token, "already_submitted")
+    # A browser which may keep this lets the saves to the same address through one by one.
+    return no_store(jsonify(ok=True, **_attempt_payload(attempt)))
+
+
+def _draft_closed(task: Task, token: str, error: str, **more):
+    next_url = _task_result_url(task.id, token)
+    return jsonify(ok=False, error=error, submitted=True, next_url=next_url, **more), 409
+
+
+@question_type_practice_bp.put("/api/question-type-practice/task/<int:task_id>/draft")
+def save_task_draft(task_id: int):
+    arrived = datetime.utcnow()  # what was here in time counts, however busy the database is
+    token = (request.args.get("token") or "").strip()
+    task, snapshot = _task_with_token(task_id, token)
+    if not task or not snapshot:
+        return jsonify(ok=False, error="task_not_found"), 404
+    begin_write()
+    if not _is_staff():
+        try:
+            assert_task_write_allowed(task)
+        except TaskDateGateError as error:
+            return jsonify(gate_error_payload(error)), error.status_code
+    attempt = _attempt(task, snapshot)
+    if attempt.submitted_at:
+        return _draft_closed(task, token, "already_submitted")
+    if _expired(attempt, arrived):
         grade = _finalize(task, snapshot, attempt, _json_object(attempt.answers_json))
-        return (
-            jsonify(
-                ok=False,
-                error="time_expired",
-                submitted=True,
-                result=grade,
-                next_url=_task_result_url(task.id, token),
-            ),
-            409,
-        )
-    answers = (request.get_json(silent=True) or {}).get("answers")
+        return _draft_closed(task, token, "time_expired", result=grade)
+    data = request.get_json(silent=True)
+    answers = data.get("answers") if isinstance(data, dict) else None
     if not isinstance(answers, dict) or len(answers) > 2000:
         return jsonify(ok=False, error="invalid_answers"), 400
+    if found := drafts.refusal(attempt, data):
+        if drafts.named(data):
+            return jsonify(ok=False, error="draft_changed", **found), 409
+        # A page from before this rule would send them again, as its newest ones.
+        return jsonify(ok=True, superseded=True)
     attempt.answers_json = json.dumps(answers, ensure_ascii=False)
     if not attempt.started_at and snapshot["pace"] != PACE_EXAM:
         _start_non_listening_exam(attempt, task)
-    db.session.commit()
+    version = drafts.commit(attempt, data)
     return jsonify(
         ok=True,
+        version=version,
         saved_at=datetime.utcnow().isoformat() + "Z",
         deadline_at=attempt.deadline_at.isoformat() + "Z" if attempt.deadline_at else None,
     )

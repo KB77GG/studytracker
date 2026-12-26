@@ -201,7 +201,8 @@ D1_12_TAGS = {
 # every byte around still meets the SHA.
 HAND_IN = '{% include "exam/_hand_in.html" %}\n'
 SHELL = "url_for('static', filename='js/practice_shell.js')"
-VERSIONED_SHELL = "url_for('static', filename='js/practice_shell.js', v='20261226')"
+SHELL_VERSION = "20261226-3"  # see test_practice_script_versions.js
+VERSIONED_SHELL = f"url_for('static', filename='js/practice_shell.js', v='{SHELL_VERSION}')"
 
 
 def put_back(name, approved, text):
@@ -408,7 +409,7 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 self.assertEqual(source.count(VERSIONED_SHELL), 1)
                 source = source.replace(VERSIONED_SHELL, SHELL)
                 old_url = 'src="/static/js/practice_shell.js"'
-                new_url = 'src="/static/js/practice_shell.js?v=20261226"'
+                new_url = f'src="/static/js/practice_shell.js?v={SHELL_VERSION}"'
                 self.assertEqual(served.count(new_url), 1)
                 served = served.replace(new_url, old_url)
                 with s.app.test_request_context(s.process_url + suffix):

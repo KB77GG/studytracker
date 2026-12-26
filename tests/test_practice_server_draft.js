@@ -49,7 +49,7 @@ function upgrade(stored = {paper: {1: 'local'}}, label) {
     }
   });
   f.answers = answers;
-  f.win.document.body = {append(box) { f.notice = box; }};
+  f.win.document.querySelector = () => ({append(box) { f.notice = box; }});
   f.win.document.createElement = () => ({
     style: {}, dataset: {}, children: [], append(...nodes) { this.children.push(...nodes); },
     addEventListener(name, fn) { this[name] = fn; }, remove() { f.notice = null; }
@@ -237,6 +237,16 @@ test('what the server lacks goes out after a read, and only what it has is calle
   blank.reads[0].reply({});
   await read;
   assert.deepEqual(blank.said, []);
+});
+
+test('an answer which the draft of an exam lacks stays in the page and goes out again', async () => {
+  // Only the draft of a practice task names its version, and can tell that another page removed it.
+  const answers = {1: 'a', 2: 'b'};
+  const f = upgrade({paper: answers, 'paper:server': answers});
+  const read = f.draft.read();
+  f.reads[0].reply({1: 'a'});
+  assert.equal(await read, true);
+  assert.deepEqual([f.answers, f.said], [answers, ['dirty']]);
 });
 
 test('the receipt of an older save, which was held up, does not undo what is known', () => {

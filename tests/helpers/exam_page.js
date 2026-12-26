@@ -42,11 +42,15 @@ function element(id) {
 }
 
 /* ``left``: seconds until the deadline. ``kept``: the draft on the server. ``here``: what this browser
-   has stored. ``lag``: ms for each way. A request which ``hold`` picks waits for its ``reply``.
-   ``task``: a practice task with a deadline, which has the same page. */
-function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => false, task = null } = {}) {
+   has stored. ``lag``: ms for each way. A request which ``hold`` picks waits for its ``reply``. One
+   which ``mute`` picks reaches the server, and only the answer waits, for its ``deliver``.
+   ``task``: a practice task with a deadline, which has the same page. ``template`` may change the
+   page, as for one from before a release. */
+function open(kind, {
+  left = 60, kept = {}, here = {}, lag = 20, hold = () => false, mute = () => false, task = null, template = text => text
+} = {}) {
   const page = {
-    kind, now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, handedIn: null, order: {},
+    kind, now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, mute, handedIn: null, order: {}, from: null,
     ask: () => true
   }
   const deadline = START + left * 1000
@@ -64,28 +68,36 @@ function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => fa
     deadline_at: new Date(deadline).toISOString()
   }
 
-  // What the real one does, see test_mock_exam_arrivals.py.
+  const given = () => JSON.stringify(Object.entries(page.kept).filter(([, value]) => value).sort())
+
+  // What the real one does, see test_mock_exam_arrivals.py and test_question_type_drafts.py.
   function serve({ url, method, body }) {
     const late = page.now >= deadline
     if (url === '/submit') {
       page.handedIn ||= late ? page.kept : body.answers || body
       return [200, { ok: true, next_url: '/next' }]
     }
-    if (method === 'GET') return [200, { ok: true, answers: page.kept, submitted: Boolean(page.handedIn) }]
+    const known = task ? { version: given(), writer: null } : {}
+    if (method === 'GET') return [200, { ok: true, answers: page.kept, submitted: Boolean(page.handedIn), ...known }]
     if (late || page.handedIn) {
       page.handedIn ||= page.kept
       return [409, { ok: false, error: 'time_expired', submitted: true, next_url: '/next' }]
     }
-    if (!(page.order[body.browser] > body.save)) {
+    const older = page.order[body.browser] > body.save
+    if (task && body.page && (older || (body.base !== given() && body.page !== page.from))) {
+      return [409, { ok: false, error: 'draft_changed', superseded: older, answers: { ...page.kept }, ...known }]
+    }
+    if (!older) {
       page.order[body.browser] = body.save
       page.kept = body.answers || body
+      page.from = body.page
     }
-    return [200, { ok: true }]
+    return [200, { ok: true, ...(task && { version: given() }) }]
   }
 
-  function fetch(url, { method = 'GET', body, signal } = {}) {
+  function fetch(url, { method = 'GET', body, signal, cache } = {}) {
     return new Promise((resolve, reject) => {
-      const request = { url, method, body: body && JSON.parse(body), left: deadline - page.now, reject }
+      const request = { url, method, body: body && JSON.parse(body), cache, left: deadline - page.now, reject }
       request.reply = (status = 200, data = { ok: status < 400 }) => {
         request.done = true
         resolve({ ok: status < 400, status, json: async () => data })
@@ -98,16 +110,18 @@ function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => fa
       if (page.hold(request)) return
       later(() => {
         const answer = serve(request)
-        later(() => request.reply(...answer), page.lag)
+        request.deliver = () => request.reply(...answer)
+        if (!page.mute(request)) later(request.deliver, page.lag)
       }, page.lag)
     })
   }
 
-  const events = {}
+  const events = {}, turned = []
   const sandbox = {
     document: {
       getElementById: get, querySelectorAll: selector => selector === '.answer-unit' ? units : [],
-      querySelector: () => null, addEventListener() {}, visibilityState: 'visible', activeElement: null
+      querySelector: () => null, visibilityState: 'visible', activeElement: null,
+      addEventListener: (name, run) => { if (name === 'visibilitychange') turned.push(run) }
     },
     addEventListener: (name, run) => { events[name] = run }, scrollTo() {}, AbortController, console, URL, URLSearchParams,
     MutationObserver: class { constructor(changed) { this.changed = changed } observe(node) { node.watchers.push(this.changed) } },
@@ -138,7 +152,7 @@ function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => fa
   }
   vm.createContext(sandbox)
   const [name, parts] = PAGES[kind]
-  const source = read(`templates/${name}`)
+  const source = template(read(`templates/${name}`))
   const run = text => vm.runInContext(text.replace(/\{\{[^}]*\}\}/g, ''), sandbox)
   get('examSavedIndicator').textContent = source.match(/id="examSavedIndicator">([^<]*)</)[1]
   for (const [first, after] of parts) {
@@ -154,6 +168,8 @@ function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => fa
   return Object.assign(page, {
     store, settled, close: () => events.pagehide(), finish: () => get('examFinishBtn').fire('click'), label: () => get('examSavedIndicator').textContent,
     looksSaved: () => !get('examSavedIndicator').classes.has('is-open'),
+    // The student comes back to the page from somewhere else.
+    front: () => turned.forEach(run => run()),
     left: () => deadline - page.now, saves: () => page.requests.filter(one => one.url === '/draft' && one.method !== 'GET'),
     // What the page would hand in now.
     answers: () => kind === 'writing' ? { essay_task1: get('essayTask1').value, essay_task2: get('essayTask2').value }

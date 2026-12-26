@@ -553,7 +553,7 @@
     let saveTimer = 0;
     let lateTimer = 0;
     let saving = null;
-    let beside = false;
+    let sending = []; // the saves without an answer yet, the oldest first
     let failed = false;
     let awaited = false; // somebody waits until all is confirmed
     let bypassPopState = false;
@@ -603,6 +603,8 @@
       if (closing(reason)) parting = sent;
       const stop = ordered ? new win.AbortController() : null;
       const timer = stop && win.setTimeout(() => stop.abort(), LIMIT);
+      const one = { reason, sent, stop };
+      sending.push(one);
       try {
         const result = typeof options.save === "function" ? await options.save(reason, stop?.signal) : true;
         if (result === false || result === null) return result;
@@ -610,6 +612,7 @@
         return false;
       } finally {
         win.clearTimeout(timer);
+        sending = sending.filter(other => other !== one);
       }
       confirmed = Math.max(confirmed, sent);
       return true;
@@ -647,15 +650,19 @@
         lateTimer = 0;
         if (!dirty() || quarter() <= 0) return;
         if (!saving) flush("debounce");
-        else if (ordered && !beside && quarter() < longest) saveBeside();
+        else if (ordered && quarter() < longest) saveBeside();
         if (timed) insist();
       }, soon < most ? Math.max(500, soon) : most); // a whole class may be typing until the end
     }
 
+    // Answers which are on their way go out once more, as the first save may be lost. Newer ones
+    // always go out. They contain what the older saves have, so the oldest of those makes room:
+    // a browser opens no more than six connections to a site.
     async function saveBeside() {
-      beside = true;
+      if (sending.filter(one => one.sent === edits).length > 1) return;
+      const others = sending.filter(one => one.reason === "beside");
+      if (others.length > 2) others[0].stop.abort();
       if (await saveOnce("beside") && !dirty()) savedStatus();
-      beside = false;
     }
 
     // Resolves to true once everything is confirmed, including what was edited meanwhile. Only an
@@ -782,25 +789,34 @@
     };
   }
 
+  const unique = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+
   /* Two saves may overtake each other on the way, also those of a page which was closed and of the
      one which followed it. The number says which one this browser sent later. */
   function numbering(win = window) {
-    let last = { browser: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`, save: 0 };
-    return () => {
+    let last = { browser: unique(), save: 0 };
+    function current() {
       const { browser, save } = readJson(win.localStorage, "practice-save") || {};
       if (browser && save >= last.save) last = { browser, save };
-      last = { browser: last.browser, save: last.save + 1 };
+      return last;
+    }
+    function next() {
+      last = { browser: current().browser, save: last.save + 1 };
       writeJson(win.localStorage, "practice-save", last);
       return last;
-    };
+    }
+    next.browser = () => current().browser;
+    return next;
   }
 
   // Don't interrupt audio or a running clock with a modal. Answers are text, never markup.
   function showDraftChoice(doc, rows, choose, label) {
-    if (!doc.body || !rows.length) return null;
+    // Below the bar at the top: that one has the volume, the time and what is saved.
+    const bar = doc.querySelector(".topbar") || doc.querySelector(".exam-mode-shell");
+    if (!bar || !rows.length) return null;
     const box = doc.createElement("details");
     box.dataset.draftChoice = "";
-    box.style.cssText = "position:fixed;top:72px;right:12px;z-index:1000;max-width:calc(100vw - 24px);" +
+    box.style.cssText = "position:absolute;top:calc(100% + 8px);right:12px;z-index:1000;max-width:calc(100vw - 24px);" +
       "box-sizing:border-box;padding:10px 14px;border:1px solid #97c5bc;border-radius:12px;" +
       "background:#fff;color:#193e39;box-shadow:0 4px 16px #193e3920;font:14px/1.6 system-ui,sans-serif";
     const summary = doc.createElement("summary");
@@ -828,7 +844,7 @@
       });
       box.append(button);
     }
-    doc.body.append(box);
+    bar.append(box);
     return box;
   }
 
@@ -840,7 +856,11 @@
      server last had it (``known``) was not sent yet and stays. For the others the server is right.
      If the server then lacks some of what the page has (``shown``), the page's ``shell`` saves it.
      ``skip`` says that there is nothing to read, as when a student starts over.
-     ``label`` gives the number which the paper shows for the key of an answer. */
+     ``label`` gives the number which the paper shows for the key of an answer.
+
+     For a practice task the server also names each draft (``version``) and says whose save it was
+     (``writer``). It refuses a save which is older than its draft or did not know of it, see
+     services/question_type_drafts.py. */
   function serverDraft({
     url, key, skip, merge, shown = () => ({}), shell = () => null, submitting = () => false, label = () => ""
   }, win = window) {
@@ -854,14 +874,20 @@
     const choiceKey = `${key}:choice`;
     let choices = readJson(win.localStorage, choiceKey);
     let notice = null;
+    const next = numbering(win);
+    const page = unique();
+    let base; // the version of ``known``
+    let tried = []; // {answers, save}: what this page sent and has no receipt for, the oldest first
     let receipts = 0;
-    let newest = 0; // the number of the latest save which was confirmed
+    let newest = 0; // the number of the latest save which was answered
     let current = null; // the read under way, or the last one if it succeeded
+    let begun = false; // it has been read once
     let waiting = false;
     let finished = false;
 
-    function keep(answers) {
+    function keep(answers, version) {
       known = answers;
+      base = version;
       legacy = null;
       if (!finished) writeJson(win.localStorage, name, answers);
     }
@@ -883,18 +909,41 @@
       const rows = choices;
       dismiss();
       const now = { ...shown() };
-      const next = { ...now };
+      const wanted = { ...now };
       for (const {id, local, remote} of rows) {
         // Never undo input made while looking at the difference or a newer server receipt.
-        if (now[id] === remote && known[id] === remote) next[id] = local;
+        if (now[id] === remote && known[id] === remote) wanted[id] = local;
       }
-      if (!has(now, next)) {
-        merge(next, now);
+      if (!has(now, wanted)) {
+        merge(wanted, now);
         if (!has(now, shown())) shell()?.markDirty();
       }
     }
 
-    function reconcile(answers, before, initial, had) {
+    /* This page and somebody else changed the same answers. The later ones count. One browser
+       numbers what it sends: an answer is as old as the first save which had it, since the last
+       change. Of another device nothing is known: what the server has is shown then, and the own
+       answer can be restored. */
+    function follow(answers, before, had, { writer, refused }) {
+      const same = (one, other) => (one || "") === (other || "");
+      const rows = [];
+      for (const [id, remote] of Object.entries(answers)) {
+        const local = had[id];
+        if (same(remote, before[id]) || same(remote, local)) continue;
+        const first = tried.reduce((found, one) => (same(one.answers[id], local) ? found || one : null), null);
+        const older = writer?.browser === next.browser() ? first && first.save < writer.save : refused ? first : writer;
+        if (tried.some(one => same(one.answers[id], remote))) before[id] = remote; // sent from here
+        else if (older) {
+          if (local && !same(local, before[id])) rows.push({id, local, remote});
+          before[id] = local;
+        }
+      }
+      if (rows.length) choices = (Array.isArray(choices) ? choices : []).concat(rows);
+    }
+
+    function reconcile(answers, before, initial, had, news = {}) {
+      // What another page took away, when a student started over, is an empty answer.
+      if (news.version) Object.keys(before).forEach(id => { if (!(id in answers)) answers[id] = ""; });
       if (valid(legacy)) {
         choices = [];
         for (const [id, local] of Object.entries(legacy)) {
@@ -907,7 +956,7 @@
         }
         // Cache the differences before merge writes the server values into the local draft.
         if (choices.length) writeJson(win.localStorage, choiceKey, choices);
-      }
+      } else follow(answers, before, had, news);
       for (const id of Object.keys(had)) {
         if (had[id] !== initial[id]) before[id] = initial[id];
       }
@@ -939,17 +988,21 @@
       const timer = win.setTimeout(() => stop.abort(), 10000);
       waiting = true;
       try {
-        const response = await win.fetch(url, { credentials: "same-origin", signal: stop.signal });
+        const response = await win.fetch(url, {
+          credentials: "same-origin",
+          cache: "no-store", // else the browser lets the saves to this address through one by one
+          signal: stop.signal
+        });
         if (response.status === 409) {
           dismiss();
           return true; // Handed in or void. The next save is told so.
         }
-        const { ok, answers, confirmed: stored } = await response.json();
+        const { ok, answers, confirmed: stored, version, writer } = await response.json();
         if (!response.ok || !ok || !answers || typeof answers !== "object" || Array.isArray(answers)) return false;
         if (finished || skip()) return true;
         const had = { ...shown() };
-        reconcile(answers, before, initial, had);
-        if (confirmed === receipts) keep(answers);
+        reconcile(answers, before, initial, had, { version, writer });
+        if (confirmed === receipts) keep(answers, version);
         const news = !receipts || !has(had, answers);
         if (stored === false || !has(answers, shown())) shell()?.markDirty();
         else if (news && Object.values(answers).some(value => String(value || "").trim())) shell()?.markRestored();
@@ -963,9 +1016,12 @@
     }
 
     // Resolves to true once the draft has been read. After a failure the next caller tries again.
-    function read() {
+    // A save beside another one, near the end, waits for no second look at the draft.
+    function read(reason) {
+      if (reason === "beside") return Promise.resolve(begun);
       current = current || load().then((done) => {
-        if (!done) current = null;
+        if (done) begun = true;
+        else current = null;
         return done;
       });
       return current;
@@ -976,6 +1032,65 @@
       return read();
     }
 
+    // The later one of two answers counts, whichever comes first. False for the other.
+    function answered(save, answers, version) {
+      if (save < newest) return false;
+      newest = save;
+      receipts += 1;
+      keep(answers, version);
+      return true;
+    }
+
+    function sent(answers, { save = newest } = {}, version) {
+      if (answered(save, answers, version)) tried = tried.filter(one => one.save > save);
+    }
+
+    function put(answers, number, reason, signal) {
+      const alike = tried[tried.length - 1]?.answers;
+      if (!alike || !has(alike, answers) || !has(answers, alike)) {
+        tried = tried.slice(-7).concat({ answers, save: number.save });
+      }
+      return win.fetch(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        keepalive: reason === "pagehide" || reason === "visibilitychange",
+        signal,
+        body: JSON.stringify({ answers, ...number, page, base })
+      });
+    }
+
+    // For the shell: true once the server has all answers, false when that failed, and null when
+    // nothing can be saved just now. After a refusal the page has what the server has, and only
+    // what is newer here goes out again.
+    async function save(reason, signal) {
+      try {
+        for (let turn = 0; turn < 3; turn += 1) {
+          const answers = { ...shown() };
+          const number = next();
+          const response = await put(answers, number, reason, signal);
+          const data = await response.json();
+          if (data.submitted && data.next_url) {
+            win.location.replace(data.next_url);
+            return null;
+          }
+          if (response.ok && data.ok) {
+            sent(answers, number, data.version);
+            return true;
+          }
+          if (data.error !== "draft_changed" || !valid(data.answers)) return false;
+          if (finished || submitting()) return null;
+          const had = { ...shown() };
+          const before = { ...known };
+          if (!answered(number.save, data.answers, data.version)) return true; // a later save is stored
+          reconcile(data.answers, before, had, had, { ...data, refused: true });
+          if (has(data.answers, shown())) return true;
+        }
+      } catch (_error) { /* offline, or given up */ }
+      return false;
+    }
+
     win.document.addEventListener("visibilitychange", () => {
       if (win.document.visibilityState === "visible") refresh();
     });
@@ -983,14 +1098,10 @@
     return {
       read,
       refresh,
-      number: numbering(win),
+      save,
+      number: next,
       has: answers => has(known, answers),
-      sent(answers, { save = newest } = {}) {
-        if (save < newest) return; // an older receipt which was held up
-        newest = save;
-        receipts += 1;
-        keep(answers);
-      },
+      sent, // pages from before ``save`` report their receipts
       forget() {
         finished = true;
         dismiss();

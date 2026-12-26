@@ -633,7 +633,7 @@ body[data-experience-mode="simulation"] .group {
 <script src="{{ url_for('static', filename='js/practice_modes.js') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_renderers.js') }}"></script>
 {% include "practice/_navigation_defaults.html" %}
-<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226-3') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_redo.js') }}"></script>
 <script>
 const pageParams = new URLSearchParams(window.location.search);
@@ -775,28 +775,7 @@ async function persistExamDraft(reason = "local", signal) {
     if (!serverDraft) return false;
   }
   if (!serverDraft || reason === "local") return true;
-  const sent = { ...answers };
-  const number = serverDraft.number();
-  try {
-    const response = await fetch(persistenceContext.draft_url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      keepalive: reason === "pagehide" || reason === "visibilitychange",
-      signal,
-      body: JSON.stringify({ answers: sent, ...number })
-    });
-    const data = await response.json();
-    if (data.submitted && data.next_url) {
-      window.location.replace(data.next_url);
-      return null;
-    }
-    if (!response.ok || !data.ok) return false;
-    serverDraft.sent(sent, number);
-    return true;
-  } catch (_error) {
-    return false;
-  }
+  return serverDraft.save(reason, signal);
 }
 
 function restoreExamDraft() {
@@ -889,7 +868,7 @@ const serverDraft = persistenceContext?.draft_url ? PracticeShell.serverDraft({
 async function saveReadingExamDraft(reason, signal) {
   // PUT replaces the whole draft. Only remote writes wait until it has been
   // read. Typing and the synchronous local save never wait for it.
-  if (!await serverDraft.read()) return false;
+  if (!await serverDraft.read(reason)) return false;
   if (document.getElementById("examFinishBtn")?.disabled) return null; // handing in sends them all
   return persistExamDraft(reason, signal);
 }
@@ -1815,7 +1794,7 @@ practiceShellController = practiceContext?.embed_review ? null : PracticeShell.i
   save: serverDraft ? saveReadingExamDraft : persistExamDraft,
   onStatus: updateExamSavedIndicator,
   remaining: examContext ? () => Date.parse(examContext.deadline_at) - window.examNow?.() : undefined,
-  ordered: Boolean(examContext && !practiceContext) // practice tasks take saves as they come
+  ordered: Boolean(examContext)
 });
 restoreExamDraft();
 serverDraft?.read().then(read => { if (!read && examContext) practiceShellController.markDirty(); });
