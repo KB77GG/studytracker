@@ -86,8 +86,9 @@ class BrowserTest(base.BusyTest):
 
     def test_a_save_which_was_held_up_replaces_nothing_and_its_page_follows(self):
         offer = ["题号 1　服务器 TRUE　原本机 FALSE"]
-        # ``covered``: what the offer hides of the bar at the top. That has the volume and the time.
-        saved = {"label": "已保存 HH:MM", "covered": []}
+        # The offer has to be seen. ``covered``: what it hides of the bar at the top, which has the
+        # volume and the time.
+        saved = {"label": "已保存 HH:MM", "covered": [], "inView": True}
         followed = {"answers": ["TRUE", ""], "offers": offer, **saved}
         for subject in ("listening", "reading"):
             with self.subTest(subject, where="another tab"):

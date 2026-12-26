@@ -41,6 +41,7 @@ const look = page => page.evaluate(([one, two]) => {
   })
   return {
     covered: covered.map(node => node.id || node.className || node.tagName),
+    inView: !box || (box.width > 200 && box.left >= 0 && box.right <= innerWidth && box.top > 0 && box.bottom <= innerHeight),
     answers: [first ? first.value : '', document.querySelector(two).value],
     label: (document.querySelector('[data-practice-save-status]') || document.querySelector('#examSavedIndicator'))
       .textContent.replace(/\d\d:\d\d/, 'HH:MM'),
