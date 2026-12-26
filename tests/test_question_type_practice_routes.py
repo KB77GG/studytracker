@@ -40,6 +40,8 @@ def server_in(zone):
 
 
 class QuestionTypePracticeRouteTest(unittest.TestCase):
+    database = "sqlite:///:memory:"
+
     def setUp(self):
         self._audio_tmp = tempfile.TemporaryDirectory()
         self._audio_env_before = os.environ.get("STUDYTRACKER_AUDIO_ROOT")
@@ -51,7 +53,7 @@ class QuestionTypePracticeRouteTest(unittest.TestCase):
         self.app.config.update(
             TESTING=True,
             SECRET_KEY="question-type-route-test",
-            SQLALCHEMY_DATABASE_URI="sqlite:///:memory:",
+            SQLALCHEMY_DATABASE_URI=self.database,
             SQLALCHEMY_TRACK_MODIFICATIONS=False,
         )
         db.init_app(self.app)

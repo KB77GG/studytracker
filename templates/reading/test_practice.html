@@ -728,28 +728,7 @@ async function persistExamDraft(reason = "local", signal) {
     if (!serverDraft) return false;
   }
   if (!serverDraft || reason === "local") return true;
-  const sent = { ...answers };
-  const number = serverDraft.number();
-  try {
-    const response = await fetch(persistenceContext.draft_url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      keepalive: reason === "pagehide" || reason === "visibilitychange",
-      signal,
-      body: JSON.stringify({ answers: sent, ...number })
-    });
-    const data = await response.json();
-    if (data.submitted && data.next_url) {
-      window.location.replace(data.next_url);
-      return null;
-    }
-    if (!response.ok || !data.ok) return false;
-    serverDraft.sent(sent, number);
-    return true;
-  } catch (_error) {
-    return false;
-  }
+  return serverDraft.save(reason, signal);
 }
 
 function restoreExamDraft() {
@@ -1723,7 +1702,7 @@ practiceShellController = practiceContext?.embed_review ? null : PracticeShell.i
   save: serverDraft ? saveReadingExamDraft : persistExamDraft,
   onStatus: updateExamSavedIndicator,
   remaining: examContext ? () => Date.parse(examContext.deadline_at) - window.examNow?.() : undefined,
-  ordered: Boolean(examContext && !practiceContext) // practice tasks take saves as they come
+  ordered: Boolean(examContext)
 });
 restoreExamDraft();
 serverDraft?.read().then(read => { if (!read && examContext) practiceShellController.markDirty(); });

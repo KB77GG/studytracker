@@ -47,7 +47,7 @@ function element(id) {
    ``task``: a practice task with a deadline, which has the same page. */
 function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => false, mute = () => false, task = null } = {}) {
   const page = {
-    kind, now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, mute, handedIn: null, order: {},
+    kind, now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, mute, handedIn: null, order: {}, from: null,
     ask: () => true
   }
   const deadline = START + left * 1000
@@ -65,28 +65,36 @@ function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => fa
     deadline_at: new Date(deadline).toISOString()
   }
 
-  // What the real one does, see test_mock_exam_arrivals.py.
+  const given = () => JSON.stringify(Object.entries(page.kept).filter(([, value]) => value).sort())
+
+  // What the real one does, see test_mock_exam_arrivals.py and test_question_type_drafts.py.
   function serve({ url, method, body }) {
     const late = page.now >= deadline
     if (url === '/submit') {
       page.handedIn ||= late ? page.kept : body.answers || body
       return [200, { ok: true, next_url: '/next' }]
     }
-    if (method === 'GET') return [200, { ok: true, answers: page.kept, submitted: Boolean(page.handedIn) }]
+    const known = task ? { version: given(), writer: null } : {}
+    if (method === 'GET') return [200, { ok: true, answers: page.kept, submitted: Boolean(page.handedIn), ...known }]
     if (late || page.handedIn) {
       page.handedIn ||= page.kept
       return [409, { ok: false, error: 'time_expired', submitted: true, next_url: '/next' }]
     }
-    if (!(page.order[body.browser] > body.save)) {
+    const older = page.order[body.browser] > body.save
+    if (task && (older || (body.base !== given() && body.page !== page.from))) {
+      return [409, { ok: false, error: 'draft_changed', superseded: older, answers: { ...page.kept }, ...known }]
+    }
+    if (!older) {
       page.order[body.browser] = body.save
       page.kept = body.answers || body
+      page.from = body.page
     }
-    return [200, { ok: true }]
+    return [200, { ok: true, ...(task && { version: given() }) }]
   }
 
-  function fetch(url, { method = 'GET', body, signal } = {}) {
+  function fetch(url, { method = 'GET', body, signal, cache } = {}) {
     return new Promise((resolve, reject) => {
-      const request = { url, method, body: body && JSON.parse(body), left: deadline - page.now, reject }
+      const request = { url, method, body: body && JSON.parse(body), cache, left: deadline - page.now, reject }
       request.reply = (status = 200, data = { ok: status < 400 }) => {
         request.done = true
         resolve({ ok: status < 400, status, json: async () => data })

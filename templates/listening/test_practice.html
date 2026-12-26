@@ -2062,30 +2062,9 @@ async function persistAnswers(reason = 'local', signal) {
     if (!serverDraft) return false;
   }
   if (!serverDraft || reason === 'local') return true;
-  try {
-    if (!await serverDraft.read(reason)) return false;
-    if (document.getElementById('examFinishBtn')?.disabled) return null; // handing in sends them all
-    const snapshot = answerSnapshot();
-    const number = serverDraft.number();
-    const response = await fetch(persistenceContext.draft_url, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
-      keepalive: reason === 'pagehide' || reason === 'visibilitychange',
-      signal,
-      body: JSON.stringify({ answers: snapshot, ...number })
-    });
-    const data = await response.json();
-    if (data.submitted && data.next_url) {
-      window.location.replace(data.next_url);
-      return null;
-    }
-    if (!response.ok || !data.ok) return false;
-    serverDraft.sent(snapshot, number);
-    return true;
-  } catch (_error) {
-    return false;
-  }
+  if (!await serverDraft.read(reason)) return false;
+  if (document.getElementById('examFinishBtn')?.disabled) return null; // handing in sends them all
+  return serverDraft.save(reason, signal);
 }
 
 // The bar of an exam. Only the shell knows whether the server has confirmed the newest answers.
@@ -2735,7 +2714,7 @@ practiceShellController = practiceContext?.embed_review ? null : PracticeShell.i
   save: persistAnswers,
   onStatus: showSaved,
   remaining: examContext ? () => Date.parse(examContext.deadline_at) - window.examNow?.() : undefined,
-  ordered: Boolean(examContext && !practiceContext) // practice tasks take saves as they come
+  ordered: Boolean(examContext)
 });
 render();
 if (examContext) {

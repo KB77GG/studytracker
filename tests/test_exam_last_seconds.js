@@ -10,6 +10,9 @@ const { open } = require('./helpers/exam_page')
 
 const PAPERS = ['listening', 'reading']
 const ALL = [...PAPERS, 'writing']
+// A practice task with a deadline has the same pages. Its server also refuses what is older.
+const PRACTICE = { task: { task_type: 'question_type_practice' } }
+const EVERY = [...ALL.map(kind => [kind, kind, {}]), ...PAPERS.map(kind => [`${kind} practice`, kind, PRACTICE])]
 const TEXT = 'learning matters'
 const same = (kept, shown) => Object.keys(shown).every(id => (kept[id] || '') === (shown[id] || ''))
 const saves = page => page.saves()
@@ -40,9 +43,9 @@ async function begun(kind, options) {
   return page
 }
 
-for (const kind of ALL) {
-  test(`${kind}: typing until the time is up loses neither an earlier change nor more than the last letters`, async () => {
-    const page = await begun(kind, { left: 60 })
+for (const [name, kind, more] of EVERY) {
+  test(`${name}: typing until the time is up loses neither an earlier change nor more than the last letters`, async () => {
+    const page = await begun(kind, { left: 60, ...more })
     await page.pass(page.left() / 1000 - 5, honest(page))
     page.edit(1, 'TRUE')
     await type(page, TEXT)
@@ -54,6 +57,9 @@ for (const kind of ALL) {
     assert.ok(saves(page).filter(one => one.left > 0).length <= 16, `${saves(page).length} saves`)
     assert.equal(page.requests.filter(one => one.url === '/submit').length, 1)
     assert.equal(page.handedIn[first(page)], 'TRUE')
+    // A browser which may keep the draft would let the requests to its address through one by one.
+    const kept = page.requests.filter(one => one.url === '/draft' && one.cache !== 'no-store')
+    assert.equal(kept.length, kind === 'writing' ? saves(page).length : 0)
   })
 }
 
@@ -81,9 +87,9 @@ for (const kind of ALL) {
 const isSave = one => one.url === '/draft' && one.method !== 'GET'
 const underWay = page => saves(page).filter(one => !one.done)
 
-for (const kind of ALL) {
-  test(`${kind}: a later edit goes out although two saves of the one before have no receipt yet`, async () => {
-    const page = await begun(kind, { left: 60 })
+for (const [name, kind, more] of EVERY) {
+  test(`${name}: a later edit goes out although two saves of the one before have no receipt yet`, async () => {
+    const page = await begun(kind, { left: 60, ...more })
     await page.pass(page.left() / 1000 - (kind === 'writing' ? 7 : 5), honest(page))
     page.mute = isSave
     page.edit(1, 'NOT GIVEN')
@@ -104,8 +110,8 @@ for (const kind of ALL) {
     assert.equal(page.handedIn[first(page)], 'TRUE')
   })
 
-  test(`${kind}: without a single receipt all counts which was written until the last second`, async () => {
-    const page = await begun(kind, { left: 60 })
+  test(`${name}: without a single receipt all counts which was written until the last second`, async () => {
+    const page = await begun(kind, { left: 60, ...more })
     await page.pass(page.left() / 1000 - 11, honest(page))
     page.mute = isSave
     const before = saves(page).length
@@ -125,8 +131,8 @@ for (const kind of ALL) {
     assert.ok(sent <= 16, `${sent} saves`)
   })
 
-  test(`${kind}: the same answers are on their way twice at most`, async () => {
-    const page = await begun(kind, { left: 60 })
+  test(`${name}: the same answers are on their way twice at most`, async () => {
+    const page = await begun(kind, { left: 60, ...more })
     await page.pass(page.left() / 1000 - 11, honest(page))
     page.hold = isSave
     page.edit(1, 'TRUE')
@@ -140,8 +146,8 @@ for (const kind of ALL) {
     assert.deepEqual([page.kept[first(page)], page.label()], ['TRUE', 'Saved'])
   })
 
-  test(`${kind}: a save which is given up after a newer one was confirmed is no failure`, async () => {
-    const page = await begun(kind, { left: 120 })
+  test(`${name}: a save which is given up after a newer one was confirmed is no failure`, async () => {
+    const page = await begun(kind, { left: 120, ...more })
     await page.pass(page.left() / 1000 - (kind === 'writing' ? 45 : 26))
     let stuck
     page.hold = one => { if (isSave(one)) stuck ||= one; return one === stuck }
@@ -190,6 +196,31 @@ for (const kind of PAPERS) {
   })
 }
 
+for (const [name, kind, more] of EVERY.filter(([, kind]) => kind !== 'writing')) {
+  test(`${name}: near the end nothing waits for a save which gets no answer, and the newer one stays`, async () => {
+    const page = await begun(kind, { left: 60, ...more })
+    await page.pass(page.left() / 1000 - 8)
+    let stuck
+    page.hold = one => { if (one.method === 'PUT') stuck ||= one; return one === stuck }
+    page.edit(1, 'NOT GIVEN')
+    await page.pass(2.9, honest(page))
+    assert.ok(stuck)
+    page.edit(1, 'TRUE')
+    await type(page, TEXT.slice(0, 12))
+    await page.pass(0.5, honest(page))
+    assert.deepEqual([page.kept[1], page.kept[2], page.label()], ['TRUE', TEXT.slice(0, 12), 'Saved'])
+    // The older one was held up on the network. It gets there last, and so does its receipt.
+    const newest = saves(page).at(-1).body
+    assert.ok(stuck.body.browser && stuck.body.browser === newest.browser && stuck.body.save < newest.save)
+    stuck.reply()
+    await page.settled()
+    assert.equal(page.label(), 'Saved')
+    assert.equal(JSON.parse(page.store.get('exam:server'))[1], 'TRUE', 'what the server had last')
+    await page.pass(3, honest(page))
+    assert.deepEqual(page.handedIn, { 1: 'TRUE', 2: TEXT.slice(0, 12) })
+  })
+}
+
 for (const kind of PAPERS) {
   test(`${kind}: in the middle of the exam no edit waits for longer than three seconds, and few saves are sent`, async () => {
     const page = await begun(kind, { left: 1800 })
@@ -225,29 +256,6 @@ for (const kind of PAPERS) {
     assert.equal(page.label(), 'Saved')
   })
 
-  test(`${kind}: near the end nothing waits for a save which gets no answer, and the newer one stays`, async () => {
-    const page = await begun(kind, { left: 60 })
-    await page.pass(page.left() / 1000 - 8)
-    let stuck
-    page.hold = one => { if (one.method === 'PUT') stuck ||= one; return one === stuck }
-    page.edit(1, 'NOT GIVEN')
-    await page.pass(2.9, honest(page))
-    assert.ok(stuck)
-    page.edit(1, 'TRUE')
-    await type(page, TEXT.slice(0, 12))
-    await page.pass(0.5, honest(page))
-    assert.deepEqual([page.kept[1], page.kept[2], page.label()], ['TRUE', TEXT.slice(0, 12), 'Saved'])
-    // The older one was held up on the network. It gets there last, and so does its receipt.
-    const newest = saves(page).at(-1).body
-    assert.ok(stuck.body.browser && stuck.body.browser === newest.browser && stuck.body.save < newest.save)
-    stuck.reply()
-    await page.settled()
-    assert.equal(page.label(), 'Saved')
-    assert.equal(JSON.parse(page.store.get('exam:server'))[1], 'TRUE', 'what the server had last')
-    await page.pass(3, honest(page))
-    assert.deepEqual(page.handedIn, { 1: 'TRUE', 2: TEXT.slice(0, 12) })
-  })
-
   // Once there is a connection again, the newest answers go out after a pause, or after a failure
   // within a quarter of the time which is left.
   for (const [status, within] of [[200, 0.6], [503, 1.6]]) {
@@ -279,20 +287,6 @@ for (const kind of PAPERS) {
     assert.deepEqual([saves(page).at(-1), page.label()], [stuck, 'Saving…'], 'the server may still wait for its database')
     await page.pass(7, honest(page))
     assert.ok(stuck.stopped)
-    assert.deepEqual([page.kept[1], page.label()], ['TRUE', 'Saved'])
-  })
-
-  test(`${kind}: a practice task takes one save after the other, as they come`, async () => {
-    const page = await begun(kind, { left: 30, task: { task_type: 'question_type_practice' } })
-    let stuck
-    page.hold = one => { if (one.method === 'PUT') stuck ||= one; return one === stuck }
-    page.edit(1, 'NOT GIVEN')
-    await page.pass(2)
-    page.edit(1, 'TRUE')
-    await page.pass(20, honest(page))
-    assert.deepEqual([saves(page).at(-1), stuck.done], [stuck, undefined])
-    stuck.reply()
-    await page.pass(0.6, honest(page))
     assert.deepEqual([page.kept[1], page.label()], ['TRUE', 'Saved'])
   })
 
