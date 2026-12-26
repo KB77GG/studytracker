@@ -1,15 +1,15 @@
 'use strict'
 
-/* A student in the desktop exam who changes the first answer five seconds before the end and then
+/* A student in the desktop exam who changes the first answer some seconds before the end and then
    types without a pause, for tests/test_desktop_exam_typing_browser.py.
 
-   node <this file> '{"url", "cookie", "headers", "stop"}'   stops when so many seconds are left
+   node <this file> '{"url", "cookie", "headers", "start", "stop"}'   in seconds before the end
    Prints what the page showed, every 50 ms. */
 
 const { chromium } = require('playwright')
 
-const { url, cookie, headers, stop } = JSON.parse(process.argv[2])
-const TEXT = 'copper bowls which were emptied at sunrise' // more than fits into five seconds
+const { url, cookie, headers, start, stop } = JSON.parse(process.argv[2])
+const TEXT = 'copper bowls which were emptied at sunrise' // more than fits into eight seconds
 const states = []
 
 function watch() {
@@ -32,7 +32,7 @@ async function type(page) {
   await page.goto(url)
   await page.locator('#desk').waitFor()
   await page.evaluate(watch)
-  await page.waitForFunction(() => window.timeLeft() < 5000)
+  await page.waitForFunction(ms => window.timeLeft() < ms, start * 1000)
   await page.locator('[data-answer="q1"]').fill('April')
   await page.locator('[data-answer="q2"]').focus()
   for (const letter of TEXT) {

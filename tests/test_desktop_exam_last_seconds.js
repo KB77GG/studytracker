@@ -11,6 +11,9 @@ const { open } = require('./helpers/desktop_exam_page')
 const TEXT = 'learning matters'
 const same = (kept, shown) => Object.keys(shown).every(id => (kept[id] || '') === (shown[id] || ''))
 
+const isSave = one => one.action === 'save'
+const underWay = page => page.saves().filter(one => !one.done)
+
 const honest = page => () => {
   if (page.looksSaved()) assert.ok(same(page.kept, page.answers), `"${page.label()}" with ${page.left()} ms left`)
 }
@@ -119,17 +122,92 @@ test('near the end nothing waits for a save which gets no answer, and the newer 
   assert.ok(page.looksSaved())
 })
 
+// Every save reaches the server at once here, only the receipts take their time. The student goes on.
+test('a later edit goes out although two saves of the one before have no receipt yet', async () => {
+  const page = await begun({ left: 60 })
+  await page.pass(page.left() / 1000 - 5, honest(page))
+  page.mute = isSave
+  page.edit(1, 'NOT GIVEN')
+  await page.pass(page.left() / 1000 - 3, honest(page))
+  assert.equal(underWay(page).length, 2)
+  page.edit(1, 'TRUE')
+  await page.pass(0.9, honest(page))
+  assert.equal(page.kept[1], 'TRUE')
+  // The receipts of the older ones are here first, and say nothing about the newer one.
+  const [older, ...rest] = underWay(page)
+  older.deliver()
+  await page.settled()
+  assert.equal(page.looksSaved(), false)
+  for (const one of rest) one.deliver()
+  await page.settled()
+  assert.ok(page.looksSaved())
+  await page.pass(3)
+  assert.deepEqual([page.kept[1], page.loads], ['TRUE', 1])
+})
+
+test('without a single receipt all counts which was written until the last second', async () => {
+  const page = await begun({ left: 60 })
+  await page.pass(page.left() / 1000 - 8, honest(page)) // none is given up before the end
+  page.mute = isSave
+  const before = page.saves().length
+  page.edit(1, 'TRUE')
+  let written = ''
+  while (page.left() > 1100) {
+    page.edit(2, written += 'x')
+    await page.pass(0.3, () => {
+      honest(page)()
+      assert.ok(underWay(page).length <= 4, 'a browser opens only six connections')
+      assert.doesNotMatch(page.label() + page.notice(), /等待重试|连接中断/, 'a newer save made room for itself')
+    })
+  }
+  await page.pass(3)
+  assert.deepEqual([page.kept[1], page.kept[2]], ['TRUE', written])
+  const sent = page.saves().length - before
+  assert.ok(sent <= 16, `${sent} saves`)
+})
+
+test('what makes room for a newer save has reached the server already, also over a slow connection', async () => {
+  const page = await begun({ left: 60 })
+  await page.pass(page.left() / 1000 - 12, honest(page))
+  page.lag = 1500
+  page.edit(1, 'TRUE')
+  const typed = []
+  while (page.left() > 300) {
+    page.edit(2, 'x'.repeat(typed.push(page.left())))
+    await page.pass(0.3, honest(page))
+  }
+  await page.pass(5)
+  assert.ok(page.requests.some(one => one.stopped))
+  // On its way for a second and a half, after the half second between two saves.
+  const intime = typed.filter(left => left > 2200).length
+  assert.deepEqual([page.kept[1], page.kept[2].length >= intime], ['TRUE', true], `${page.kept[2].length} of ${intime}`)
+})
+
+test('the same answers are on their way twice at most', async () => {
+  const page = await begun({ left: 60 })
+  await page.pass(page.left() / 1000 - 11, honest(page))
+  page.hold = isSave
+  page.edit(1, 'TRUE')
+  await page.pass(6, honest(page))
+  assert.equal(underWay(page).length, 2)
+  // One of them is lost. The other may be lost as well.
+  underWay(page)[1].fail()
+  page.hold = () => false
+  await page.pass(2, honest(page))
+  assert.deepEqual([page.kept[1], page.looksSaved()], ['TRUE', true])
+})
+
 // Then the newest answers go out: after a receipt with the next pause, without a connection within a
 // quarter of the time which is left, and when the server was busy as soon as it answers again.
 for (const [outcome, within] of [['receipt', 0.6], ['no connection', 1.6], ['busy', 3.6]]) {
-  test(`at most two saves are on their way, and after ${outcome} comes the newest`, async () => {
+  test(`at most four saves are on their way, and after ${outcome} comes the newest`, async () => {
     const page = await begun({ left: 60 })
     await page.pass(page.left() / 1000 - 11)
     page.hold = one => one.action === 'save'
     page.edit(1, 'TRUE')
     await type(page, TEXT.slice(0, 12), 0.5)
-    const waiting = page.saves().filter(one => !one.done)
-    assert.equal(waiting.length, 2)
+    const waiting = underWay(page)
+    assert.ok(waiting.length > 2 && waiting.length <= 4, `${waiting.length} saves`)
     page.hold = () => false
     for (const one of waiting) {
       if (outcome === 'receipt') one.reply(200, { ok: true, saved: '2026-12-23T00:00:50Z' })
@@ -202,6 +280,22 @@ test('a save which failed is repeated without another edit', async () => {
   page.hold = () => false
   await page.pass(10, honest(page))
   assert.deepEqual([page.kept[1], page.looksSaved()], ['TRUE', true])
+})
+
+test('a refusal is shown as what it is, also when the save goes out beside another request', async () => {
+  for (const left of [600, 9]) {
+    for (const [refusal, text] of [
+      ['device_conflict', '本场已绑定其他设备'], ['material_unavailable', '试卷或录音暂不可用'],
+      ['integrity_unavailable', '暂时无法核验监考状态'], ['login_required', '登录已失效']
+    ]) {
+      const page = await begun({ left })
+      page.refusal = refusal
+      page.edit(1, 'TRUE')
+      await page.pass(0.6, honest(page))
+      assert.deepEqual([page.elements.blocked.hidden, page.elements.reason?.textContent], [false, text])
+      assert.doesNotMatch(page.notice() + page.label(), /连接/)
+    }
+  }
 })
 
 test('what was sent before the page took over the draft of the server confirms no later edit', async () => {

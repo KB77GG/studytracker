@@ -40,7 +40,7 @@
   let edits=0, saved=0, answers={}, mounted=false, saving, playlist, flushing=false, recovery=false;
   let offline=false, frozen=false, failed=false;
   const visit=crypto.randomUUID();  // with a number: which of two saves this page sent later
-  let sends=0, writing=0, late=0;
+  let sends=0, writing=[], late=0;  // ``writing``: the saves without an answer yet, the oldest first
   let epoch=0, verifying=false, wakeTimer;
   let lacking=0;  // before the start: when to look again for a paper or recording which is gone
   const now = ()=>server+performance.now()-anchor;
@@ -223,8 +223,8 @@
     setTimeout(leave,2500);
   }
   let chain=Promise.resolve();
-  // One request after the other, except for a save which goes out ``beside`` them.
-  function post(action,payload={},beside=false) {
+  // One request after the other, except for one which goes out ``beside`` them, until ``quit`` ends it.
+  function post(action,payload={},beside=false,quit=null) {
     const generation=epoch;
     async function run() {
       checkGap();
@@ -243,9 +243,10 @@
           if (trail.length) payload.trail=trail;
         }
         if (action==='event' && !payload.type) return null;
+        const limit=AbortSignal.timeout(8000);
         const response=await fetch(base+'/'+action,{
           method:'POST',headers:{'Content-Type':'application/json','X-Practice-Owner':owner},
-          cache:'no-store', signal:AbortSignal.timeout(8000),
+          cache:'no-store', signal:quit?AbortSignal.any([limit,quit.signal]):limit,
           body:JSON.stringify({page,...payload})
         });
         const data=await response.json();
@@ -301,6 +302,7 @@
         } else if (action==='save' || action==='prepare') notice();
         return data;
       } catch {
+        if (quit?.signal.aborted) return null;
         offline=true;
         if (active && !frozen && !pending && saved===edits) savedLabel('连接中断 · 以服务器草稿为准',true);
         notice(pending?'连接中断，交卷待确认。恢复后将核对结果，请勿重复提交。':
@@ -499,17 +501,22 @@
   }
   const sheet=()=>({answers:{...answers},browser:visit,save:++sends});
   async function save() {
-    // Near the end nothing waits for a save without an answer: the newest one goes out beside it.
+    // Near the end nothing waits for a save without an answer. The same answers go out once more, as
+    // the first save may be lost. Newer ones always go out. They contain what the older saves have,
+    // so the oldest of those makes room: a browser opens no more than six connections to a site.
     const beside=near();
-    if (writing>(beside?1:0) || guarded() || busy || saved===edits || events.length || $('desk').hidden) return;
-    writing++;
+    if (guarded() || busy || saved===edits || events.length || $('desk').hidden) return;
+    if (writing.length && !beside || writing.filter(one=>one.revision===edits).length>1) return;
+    if (writing.length>3) writing[0].quit.abort();
+    const revision=edits, quit=new AbortController(), one={revision,quit};
+    writing.push(one);
     clearTimeout(late);
     late=0;
     insist();
-    const revision=edits;
     savedLabel('正在保存到服务器…',true);
-    const result=await post('save',sheet(),beside);
-    writing--;
+    const result=await post('save',sheet(),beside,quit);
+    writing=writing.filter(other=>other!==one);
+    if (quit.signal.aborted) return;
     if (done || state.is_locked || frozen || !mounted) return;
     if (result?.saved) saved=Math.max(saved,revision);
     if (pending) return;

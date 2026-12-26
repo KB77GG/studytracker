@@ -28,11 +28,12 @@ function element() {
 }
 
 /* ``left``: seconds until the deadline. ``kept``: the draft on the server. ``lag``: ms for each way.
-   A request which ``hold`` picks waits for its ``reply``. */
-function open({ left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => false } = {}) {
+   A request which ``hold`` picks waits for its ``reply``. One which ``mute`` picks reaches the
+   server, and only the answer waits, for its ``deliver``. */
+function open({ left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => false, mute = () => false } = {}) {
   const page = {
-    now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, order: {}, over: false,
-    away: false, locked: false, loads: 0
+    now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, mute, order: {}, over: false,
+    away: false, locked: false, refusal: '', loads: 0
   }
   const deadline = START + left * 1000
   const get = id => (page.elements[id] ||= element())
@@ -54,6 +55,7 @@ function open({ left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => 
       server: stamp(page.now), started: stamp(START - 60000), deadline: stamp(deadline), guard: guard()
     }
     if (action === 'expire') return [409, { ok: false, error: 'not_expired', ...info }]
+    if (page.refusal) return [409, { ok: false, error: page.refusal }]
     if (page.locked && action !== 'event') return [409, { ok: false, error: 'locked', ...info }]
     if (action === 'resume') return [200, { ok: true, ...info, units: [], durations: [], answers: { ...page.kept } }]
     if (action === 'save' || action === 'submit') {
@@ -83,15 +85,17 @@ function open({ left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => 
         request.done = true
         reject(new Error('offline'))
       }
-      signal.stop = () => {
+      signal.addEventListener('abort', () => {
         request.stopped = !request.done
         request.fail()
-      }
+      })
       page.requests.push(request)
       if (page.hold(request)) return
       later(() => {
+        if (request.stopped) return // given up on the way
         const answer = serve(request)
-        later(() => request.reply(...answer), page.lag)
+        request.deliver = () => request.reply(...answer)
+        if (!page.mute(request)) later(request.deliver, page.lag)
       }, page.lag)
     })
   }
@@ -113,7 +117,11 @@ function open({ left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => 
     Date: class extends Date { static now() { return page.now } },
     performance: { now: () => page.now - START },
     setTimeout: later, clearTimeout: cancel, setInterval: (run, ms) => later(run, ms, ms), clearInterval: cancel,
-    AbortSignal: { timeout: ms => { const signal = {}; later(() => signal.stop?.(), ms); return signal } },
+    AbortController, AbortSignal: { any: signals => AbortSignal.any(signals), timeout: ms => {
+      const stop = new AbortController()
+      later(() => stop.abort(), ms)
+      return stop.signal
+    } },
     addEventListener: (name, run) => { events[name] = run },
     dispatchEvent: () => false, // the app keeps the monitoring events
     Event: class {}, fetch, console,
@@ -134,6 +142,7 @@ function open({ left = 60, kept = { 1: 'FALSE', 2: '' }, lag = 20, hold = () => 
     settled, left: () => deadline - page.now,
     label: () => get('save').textContent,
     looksSaved: () => get('save').textContent.startsWith('已保存'),
+    notice: () => get('notice').textContent,
     saves: () => page.requests.filter(one => one.action === 'save'),
     edit(id, value) {
       page.answers[id] = value

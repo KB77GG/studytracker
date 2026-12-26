@@ -34,7 +34,7 @@ class DesktopTypingTest(base.Exam):
 
     def setUp(self):
         super().setUp()
-        self.accepted, self.hold = [], 0
+        self.accepted, self.hold, self.slow = [], 0, 0
         self.server = web.Loopback(("127.0.0.1", 0), web.Quiet)
         self.server.set_app(self.way)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -43,7 +43,8 @@ class DesktopTypingTest(base.Exam):
         self.origin = f"127.0.0.1:{self.server.server_port}"
 
     def way(self, environ, start_response):
-        """To the application and back. ``hold``: seconds which the network holds up one save."""
+        """To the application and back. ``hold``: seconds which the network holds up one save.
+        ``slow``: seconds which every receipt takes. The answers are here at once."""
         if re.fullmatch(r"/static/(js|css)/\w+\.\w+", environ["PATH_INFO"]):
             # The static folder of these tests has only their papers.
             name = environ["PATH_INFO"]
@@ -57,25 +58,28 @@ class DesktopTypingTest(base.Exam):
             return self.app(environ, start_response)
         body = environ["wsgi.input"].read(int(environ["CONTENT_LENGTH"]))
         environ["wsgi.input"], answers = io.BytesIO(body), json.loads(body)["answers"]
-        if self.hold and answers["q1"] == "April":
+        changed = answers["q1"] == "April"
+        if self.hold and changed:
             held, self.hold = self.hold, 0
             time.sleep(held)
         reply = b"".join(self.app(environ, start_response))
         if json.loads(reply).get("saved"):
             self.accepted.append(answers)
+        if changed:
+            time.sleep(self.slow)
         return [reply]
 
-    def type(self, stop=0, hold=0):
+    def type(self, stop=0, hold=0, slow=0, start=5):
         self.again()
         self.reading()
         self.post("save", answers={"q1": "wrong"})
-        self.accepted, self.hold = [], hold
-        self.nearly_over(8)
+        self.accepted, self.hold, self.slow = [], hold, slow
+        self.nearly_over(start + 3)
         cookie = self.client.get_cookie("session", domain="127.0.0.1").value
         headers = {**DESKTOP_MARKERS, "X-Desktop-Device": "a" * 32}
         page = dict(url=f"http://{self.origin}{self.path}", cookie=cookie, headers=headers)
         done = subprocess.run(
-            ["node", str(TYPES), json.dumps(page | {"stop": stop})],
+            ["node", str(TYPES), json.dumps(page | {"stop": stop, "start": start})],
             capture_output=True,
             text=True,
             timeout=60,
@@ -84,10 +88,18 @@ class DesktopTypingTest(base.Exam):
         return json.loads(done.stdout)
 
     def test_only_what_counts_looks_saved(self):
-        # Typing on until the end, stopping in time, and with a save which the network holds up.
-        for stop, hold in ((0, 0), (1.2, 0), (0, 2.5)):
-            with self.subTest(stop=stop, hold=hold):
-                states = [state for state in self.type(stop, hold) if state["left"] > 0]
+        # Typing on until the end, stopping in time, with a save which the network holds up, and
+        # without a receipt before the end: for more saves than a browser has connections.
+        for stop, hold, slow, start in (
+            (0, 0, 0, 5),
+            (1.2, 0, 0, 5),
+            (0, 2.5, 0, 5),
+            (0, 0, 9, 8),
+            (0, 0, 6, 5),
+        ):
+            with self.subTest(stop=stop, hold=hold, slow=slow):
+                states = self.type(stop, hold, slow, start)
+                states = [state for state in states if state["left"] > 0]
                 for state in states:
                     if re.match("已保存", state["label"]):
                         self.assertIn(state["answers"], self.accepted, state)
@@ -103,7 +115,7 @@ class DesktopTypingTest(base.Exam):
                     self.assertRegex(states[-1]["label"], "^已保存")
                     self.assertEqual(kept["q2"], second)
                 self.assertEqual(self.proctored(), (False, 0, 0))
-                print(stop, hold, kept, len(self.accepted), "saves", flush=True)
+                print(stop, hold, slow, kept, len(self.accepted), "saves", flush=True)
 
 
 for name in dir(DesktopTypingTest):  # those of the base run in their own module
