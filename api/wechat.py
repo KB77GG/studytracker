@@ -333,14 +333,8 @@ def bind_role():
             return jsonify({"ok": True, "role": "parent"})
         
         elif role == "teacher":
-            teacher_name = data.get("name")
-            if not teacher_name:
-                return jsonify({"ok": False, "error": "missing_name"}), 400
-            # 仅设置角色和显示名，排课ID由后台管理员填入
-            user.role = User.ROLE_TEACHER
-            user.display_name = teacher_name
-            db.session.commit()
-            return jsonify({"ok": True, "role": "teacher"})
+            # 老师用管理员建的账号和密码绑定，见 bind_existing_account
+            return jsonify({"ok": False, "error": "teacher_account_required"}), 403
 
         else:
             return jsonify({"ok": False, "error": "invalid_role"}), 400

@@ -159,6 +159,8 @@ jobs:
             'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1' 'pytest>=7'
       - name: Test WeChat login and notification error handling with mock responses
         run: python -m unittest tests.test_wechat_unreachable -v
+      - name: Test binding by account and what a parent may see
+        run: python -m unittest tests.test_account_binding -v
       - name: Test sprint assignment and mock HTTP journeys
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m unittest tests.test_exam_sprint_assignments tests.test_exam_sprint_student tests.test_mock_sprint_creation -v
