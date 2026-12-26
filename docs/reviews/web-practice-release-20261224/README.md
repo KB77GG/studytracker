@@ -1,10 +1,10 @@
 # 网页刷题改版：上线手册
 
-分支 `claude/laughing-pasteur-il1c9z`，接在第一批网页模考修复 `45a0571d` 后面。**第一批先上线，运行正常以后再上这一批。** 还没有合并和部署，没有动生产库。
+分支 `claude/laughing-pasteur-il1c9z`，接在线上的 `main@f1160de9` 后面。第一批网页模考修复已经在 12-26 上线。这一批还没有合并和部署，没有动生产库。
 
 上线的是学生的网页练习、老师的课堂模式和作业归属。学习桌、扫码登录、单人换卷和桌面端的代码也在这个分支里，开关都关着，老师和学生看不到。没有新依赖。新表和新列由网站启动时自己补，不用手工建。小程序不用一起发布，现在的版本照常用。
 
-以前的审阅文档写过“不要将该分支整体合入 main”。这份手册按整个分支上线来写，推送之前要由负责人明确说可以。
+以前的审阅文档写过“不要将该分支整体合入 main”。这份手册按整个分支上线来写。复审通过，并且负责人明确说可以，才能推送。
 
 ## 先定一件事：学生用什么登录网页
 
@@ -45,29 +45,44 @@
 
 ## 上线
 
-第 5 步在有写权限的电脑上做，其他都在服务器上用同一个终端做。部署会重启网站，全站短暂不可用。
+第 5 步在有写权限的电脑上做，其他都在服务器上用同一个终端做。命令用 Bash，不要和第一批手册共用终端，变量是同名的。部署会重启网站，全站短暂不可用。
 
 ### 1. 提前检查
 
-现在就可以做，看看有多少事要准备。上线当天再做一次。
+现在就可以做，看看有多少事要准备。上线当天再做一次。`BASE` 是上线前的 main，`RELEASE` 是这次要上线的提交。
 
 ```sh
-cd /root/apps/studytracker
-RELEASE=这次上线的提交号
-git fetch -q origin claude/laughing-pasteur-il1c9z
-CHECK=$(mktemp -d /root/web-practice-release.XXXXXX)
-git archive "$RELEASE" scripts services data/cambridge_content_corrections models.py practice_tables.py | tar -x -C "$CHECK"
+BASE=f1160de9
+BRANCH=claude/laughing-pasteur-il1c9z
+RELEASE=审阅通过的完整提交号
+CHECK=
+prepare_check() {
+    local folder
+    cd /root/apps/studytracker || return 1
+    git fetch -q origin "$BRANCH" || return 1
+    if [ "$(git rev-parse FETCH_HEAD)" != "$RELEASE" ]; then
+        echo "分支上最新的提交不是 $RELEASE，先核对"
+        return 1
+    fi
+    folder=$(mktemp -d /root/web-practice-release.XXXXXX) || return 1
+    (set -o pipefail
+     git archive "$RELEASE" scripts services data/cambridge_content_corrections models.py practice_tables.py | tar -x -C "$folder"
+    ) || return 1
+    CHECK=$folder
+}
 look() {
+    test -n "$CHECK" || return 1
     .venv/bin/python "$CHECK/scripts/check_practice_release.py" --app /root/apps/studytracker \
-        --base 45a0571d --release "$RELEASE" --log /var/log/nginx/access.log* \
+        --base "$BASE" --release "$RELEASE" --log /var/log/nginx/access.log* \
         --pid "$(systemctl show studytracker -p MainPID --value)" "$@"
 }
-look
+prepare_check && look
 ```
 
 - 脚本只读，不碰正在运行的网站。只打印编号和数量，不打印姓名、口令、答案和日志内容。
 - 前半部分和第一批的检查一样，处理办法看[第一批手册](../web-mock-exam-release-20261223/README.md)第 1 步的表。
-- 第一批还没有上线时，会多出两条 `✗`：服务器不是上线前的版本，两张新表还没有建。后面的数字照样能用。
+- 提示“还没有建：mock_exam_paper_copy、mock_exam_binding”时，说明第一批上线时漏了建表，学生现在开始不了新的考试。不要等这一批，先做第 4 步的备份，再运行 `.venv/bin/python "$CHECK/scripts/create_mock_exam_paper_tables.py" --database app.db`，不用重启。
+- 提示服务器上不是上线前的版本时，说明 main 又有了新提交。先把它合进本分支，重新测试，再把 `BASE` 换成新的提交。
 - 账号编号和档案编号就是“用户管理”页上两张表的 ID。
 - 提示没有读到访问日志时，把 `look` 里的 `/var/log/nginx/access.log*` 换成服务器上真正的位置。
 
@@ -101,7 +116,7 @@ look
 
 选没有课、没有人做题的时间。
 
-1. 按第一批手册第 2 步停考：确认没有人在考，记下正在启用的考试，全部停用。这段时间不导入、不改试卷，也不布置作业。
+1. 停考。确认没有人在考，记下正在启用的考试，在“模考配卷”页全部停用。停用以后，没有开始的科目开不了，已经开始的一科可以做完交卷。停用管不到入学测试和托福模考，请老师这段时间不要安排。这段时间也不导入、不改试卷，不布置作业。
 2. 再检查一次：
 
 ```sh
@@ -138,12 +153,18 @@ END
 ### 5. 部署（有写权限的电脑）
 
 ```sh
-git fetch origin main claude/laughing-pasteur-il1c9z
-git push origin 这次上线的提交号:main
+BASE=f1160de9
+BRANCH=claude/laughing-pasteur-il1c9z
+RELEASE=审阅通过的完整提交号
+git fetch origin main "$BRANCH" &&
+    test "$(git rev-parse origin/main)" = "$(git rev-parse "$BASE")" &&
+    test "$(git rev-parse "origin/$BRANCH")" = "$RELEASE" &&
+    git merge-base --is-ancestor origin/main "$RELEASE" &&
+    git push origin "$RELEASE:refs/heads/main" || echo '没有推送，停下核对'
 ```
 
 - 推送到 `main` 会自动部署。
-- 被拒绝说明主线有了新提交。停下，先把主线合进本分支，重新测试，再从第 1 步开始。
+- 显示“没有推送”，多半是主线有了新提交，或者提交号不对。主线有新提交时，先把它合进本分支，重新测试，再从第 1 步开始。
 - 最后一个提交的说明里不能有 `[skip ci]`，否则不会部署。
 
 ### 6. 检查和试用
@@ -159,7 +180,7 @@ journalctl -u studytracker --since '10 min ago' --no-pager | grep -iE 'error|war
     sed -E 's/(secret|token)=[^ &"]+/\1=已遮住/g' | tail -20
 ```
 
-应当是“没有发现要先处理的问题”“都已经在了”和“成绩都没有变”。然后用测试学生和测试老师走一遍：
+应当是“没有发现要先处理的问题”“都已经在了”和“成绩都没有变”。提示没有打开数据库时，在网页或小程序里登录一次再查。最后一条命令列出日志里的报错，只在服务器上看，不要整段发出来。然后用测试学生和测试老师走一遍：
 
 1. **没有登录。** 用无痕窗口打开 `/practice`，应当是登录页。再打开 `/static/reading_tests/ielts13_test1_reading.json`，应当只有一行 `raw_material`。如果看到了题目和答案，说明 nginx 直接发出了文件，没有经过网站的检查，请把 nginx 的设置发给开发。这不用退回，旧版本来就能看到。
 2. **学生。** 登录后做一篇阅读，等到显示“已保存”，刷新后答案还在，交卷后有分数。再做一份听力，录音能听到。
@@ -169,13 +190,16 @@ journalctl -u studytracker --since '10 min ago' --no-pager | grep -iE 'error|war
 
 ### 7. 恢复
 
-1. 老师把停用的考试逐一启用。
+1. 老师把第 3 步记下的考试逐一启用。
 2. 学生如果还开着升级前的旧页面，会提示“提交同步失败：material_access_required”。答案还在那一页。请他在同一个浏览器里另开一页登录，再回到旧页面点提交。
 3. 头几天每天运行一次 `look`，看有没有新出现的登录不了的学生。
 4. 全部正常以后删掉检查用的目录。备份留着，什么时候删由负责人决定。
 
 ```sh
-rm -rf -- "${CHECK:?}"
+case "$CHECK" in
+    /root/web-practice-release.??????) rm -rf -- "$CHECK" && CHECK= ;;
+    *) echo '检查目录和手册不符，没有删除' ;;
+esac
 ```
 
 ## 出了问题
@@ -190,16 +214,22 @@ rm -rf -- "${CHECK:?}"
 - 没有登录又能打开题库了。旧版只认姓名，同名的学生会看到同一份作业。
 - 课堂要重新用口令打开。
 
-退回只回到第一批，网页模考的修复还在。在有写权限的电脑上：
+退回只回到第一批，网页模考的修复还在。在有写权限的电脑上，用一个没有改动的检出：
 
 ```sh
-git fetch origin main
-git switch -c rollback-web-practice origin/main
-git restore --source=45a0571d --staged --worktree :/
-git commit -m "退回到第一批 45a0571d"
-git diff --stat 45a0571d    # 应当没有输出
-git push origin HEAD:main
+BASE=f1160de9
+RELEASE=这次上线的完整提交号
+git fetch origin main &&
+    test "$(git rev-parse origin/main)" = "$RELEASE" &&
+    test -z "$(git status --porcelain)" &&
+    git switch -c rollback-web-practice origin/main &&
+    git restore --source="$BASE" --staged --worktree :/ &&
+    git commit -m "退回到第一批 $BASE" &&
+    git diff --exit-code --stat "$BASE" &&
+    git push origin HEAD:refs/heads/main || echo '没有推送，停下核对'
 ```
+
+显示“没有推送”时不要继续。上线以后主线又有了别的提交时，不能这样退回，请发给开发。
 
 新表和新列留着，旧版用不到。以后再次上线，要由开发另外准备一个提交，不能重新推送原来的提交号。
 
@@ -216,7 +246,7 @@ git push origin HEAD:main
 
 ## 以后再定
 
-1. 学习桌、扫码登录、单人换卷和桌面端什么时候打开。每一项单独决定，打开前各自试用。
+1. 学习桌、扫码登录、单人换卷和桌面端什么时候打开。每一项单独决定，打开前各自试用。桌面端打开前还要先改一处：老师停用考试时，桌面端正在做的一科会立刻中断，网页上可以做完。
 2. 题型专项和 7 天冲刺阅读的作业链接，要不要也像听力机经那样不登录就能做。
 3. 课堂模式继续用口令，还是改成老师登录后才能打开。
 4. 登录页要不要放学校标志和排名，涉及商标和广告合规。

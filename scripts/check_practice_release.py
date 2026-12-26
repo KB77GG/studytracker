@@ -2,7 +2,7 @@
 """What stands in the way of the web practice release on a server. Run it before and after.
 
     .venv/bin/python scripts/check_practice_release.py --app /root/apps/studytracker \\
-        --base 45a0571d --release COMMIT --log /var/log/nginx/access.log* \\
+        --base f1160de9 --release COMMIT --log /var/log/nginx/access.log* \\
         --pid "$(systemctl show studytracker -p MainPID --value)"
 
 First all that scripts/check_mock_exam_release.py looks at, then what only this release changes:
