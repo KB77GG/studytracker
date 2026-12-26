@@ -12,7 +12,7 @@ REVIEWS = Path(__file__).resolve().parents[1] / "docs/reviews"
 # The manual, the commit which is live before it, and where the commands for out and back begin.
 MANUALS = [
     ("web-save-fix-20261226", "f1160de9", "### 4. 部署", "## 退回\n"),
-    ("web-practice-release-20261224", "20776473", "### 5. 部署", "### 退回\n"),
+    ("web-practice-release-20261224", "45e2ff65", "### 5. 部署", "### 退回\n"),
 ]
 ENV = {
     **os.environ,
