@@ -3,7 +3,7 @@
 
     curl -s -o /dev/null "https://studytracker.xin/login?look-123"
     .venv/bin/python scripts/check_practice_release.py --app /root/apps/studytracker \\
-        --base f1160de9 --release COMMIT --log /var/log/nginx/access.log* --mark look-123 \\
+        --base 20776473 --release COMMIT --log /var/log/nginx/access.log* --mark look-123 \\
         --pid "$(systemctl show studytracker -p MainPID --value)"
 
 First all that scripts/check_mock_exam_release.py looks at, then what only this release changes:

@@ -292,7 +292,8 @@ jobs:
             tests.test_mock_exam_last_seconds \
             tests.test_question_type_drafts \
             tests.test_check_mock_exam_release \
-            tests.test_check_practice_release -v
+            tests.test_check_practice_release \
+            tests.test_release_steps -v
       - name: Test replacing a paper and voiding duplicate sittings
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
