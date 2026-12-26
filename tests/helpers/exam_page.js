@@ -44,8 +44,11 @@ function element(id) {
 /* ``left``: seconds until the deadline. ``kept``: the draft on the server. ``here``: what this browser
    has stored. ``lag``: ms for each way. A request which ``hold`` picks waits for its ``reply``. One
    which ``mute`` picks reaches the server, and only the answer waits, for its ``deliver``.
-   ``task``: a practice task with a deadline, which has the same page. */
-function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => false, mute = () => false, task = null } = {}) {
+   ``task``: a practice task with a deadline, which has the same page. ``template`` may change the
+   page, as for one from before a release. */
+function open(kind, {
+  left = 60, kept = {}, here = {}, lag = 20, hold = () => false, mute = () => false, task = null, template = text => text
+} = {}) {
   const page = {
     kind, now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, mute, handedIn: null, order: {}, from: null,
     ask: () => true
@@ -81,7 +84,7 @@ function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => fa
       return [409, { ok: false, error: 'time_expired', submitted: true, next_url: '/next' }]
     }
     const older = page.order[body.browser] > body.save
-    if (task && (older || (body.base !== given() && body.page !== page.from))) {
+    if (task && body.page && (older || (body.base !== given() && body.page !== page.from))) {
       return [409, { ok: false, error: 'draft_changed', superseded: older, answers: { ...page.kept }, ...known }]
     }
     if (!older) {
@@ -149,7 +152,7 @@ function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => fa
   }
   vm.createContext(sandbox)
   const [name, parts] = PAGES[kind]
-  const source = read(`templates/${name}`)
+  const source = template(read(`templates/${name}`))
   const run = text => vm.runInContext(text.replace(/\{\{[^}]*\}\}/g, ''), sandbox)
   get('examSavedIndicator').textContent = source.match(/id="examSavedIndicator">([^<]*)</)[1]
   for (const [first, after] of parts) {
