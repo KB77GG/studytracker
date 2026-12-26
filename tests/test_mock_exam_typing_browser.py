@@ -59,7 +59,7 @@ class TypingTest(base.LastSecondsTest):
 
     def setUp(self):
         super().setUp()
-        self.accepted, self.hold = [], 0
+        self.accepted, self.hold, self.slow = [], 0, 0
         self.server = Loopback(("127.0.0.1", 0), Quiet)
         self.server.set_app(self.way)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -67,7 +67,8 @@ class TypingTest(base.LastSecondsTest):
         self.addCleanup(self.server.shutdown)
 
     def way(self, environ, start_response):
-        """To the application and back. ``hold``: seconds which the network holds up one save."""
+        """To the application and back. ``hold``: seconds which the network holds up one save.
+        ``slow``: seconds which every receipt takes. The answers are here at once."""
         if environ["PATH_INFO"].endswith("/audio.wav"):
             start_response("200 OK", [("Content-Type", "audio/wav")])
             return [recording()]
@@ -75,7 +76,8 @@ class TypingTest(base.LastSecondsTest):
             return self.s.app(environ, start_response)
         body = environ["wsgi.input"].read(int(environ["CONTENT_LENGTH"]))
         environ["wsgi.input"], answers = io.BytesIO(body), json.loads(body)["answers"]
-        if self.hold and answers["1"] == "TRUE":
+        changed = answers["1"] == "TRUE"
+        if self.hold and changed:
             held, self.hold = self.hold, 0
             time.sleep(held)
         answers = {key: value for key, value in answers.items() if value}
@@ -85,31 +87,41 @@ class TypingTest(base.LastSecondsTest):
                 self.accepted.append(answers)
             return start_response(status, headers, *more)
 
-        return [b"".join(self.s.app(environ, answer))]
+        receipt = [b"".join(self.s.app(environ, answer))]
+        if changed:
+            time.sleep(self.slow)
+        return receipt
 
-    def type(self, section, stop=0, hold=0):
+    def type(self, section, stop=0, hold=0, slow=0, start=5):
         self.fresh_sitting()
         self.second_question(section)
         self.begin(section)
-        self.accepted, self.hold = [], hold
-        self.s.expire(section, 8)
+        self.accepted, self.hold, self.slow = [], hold, slow
+        self.s.expire(section, start + 3)
         url = f"http://127.0.0.1:{self.server.server_port}{self.s.process_url}/{section}"
         done = subprocess.run(
-            ["node", str(TYPES), url, str(stop)], capture_output=True, text=True, timeout=60
+            ["node", str(TYPES), url, str(stop), str(start)],
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         return json.loads(done.stdout)
 
     def test_only_what_counts_looks_saved(self):
-        # Typing on until the end, stopping in time, and with a save which the network holds up.
-        for section, stop, hold in (
-            ("reading", 0, 0),
-            ("listening", 0, 0),
-            ("reading", 1.2, 0),
-            ("reading", 0, 2.5),
+        # Typing on until the end, stopping in time, with a save which the network holds up, and
+        # without a receipt before the end: for more saves than a browser has connections.
+        for section, stop, hold, slow, start in (
+            ("reading", 0, 0, 0, 5),
+            ("listening", 0, 0, 0, 5),
+            ("reading", 1.2, 0, 0, 5),
+            ("reading", 0, 2.5, 0, 5),
+            ("reading", 0, 0, 12, 11),
+            ("listening", 0, 0, 6, 5),
         ):
-            with self.subTest(section, stop=stop, hold=hold):
-                states = [state for state in self.type(section, stop, hold) if state["left"] > 0]
+            with self.subTest(section, stop=stop, hold=hold, slow=slow):
+                states = self.type(section, stop, hold, slow, start)
+                states = [state for state in states if state["left"] > 0]
                 for state in states:
                     if state["label"] == "Saved":
                         shown = {key: value for key, value in state["answers"].items() if value}
@@ -124,7 +136,7 @@ class TypingTest(base.LastSecondsTest):
                 self.assertEqual(self.score(section), (1 + right, 2))
                 if stop:
                     self.assertEqual((states[-1]["label"], kept["2"]), ("Saved", second))
-                print(section, stop, hold, kept, len(self.accepted), "saves", flush=True)
+                print(section, stop, hold, slow, kept, len(self.accepted), "saves", flush=True)
 
 
 for name in dir(TypingTest):  # those of the base run in their own module

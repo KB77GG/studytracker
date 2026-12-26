@@ -1,15 +1,15 @@
 'use strict'
 
-/* A student in Chromium who changes the first answer five seconds before the end of a web mock exam
+/* A student in Chromium who changes the first answer some seconds before the end of a web mock exam
    and then types without a pause, for tests/test_mock_exam_typing_browser.py.
 
-   node <this file> URL [SECONDS]   stops when so many seconds are left, else when the time is up
+   node <this file> URL [STOP] [START]   from START seconds before the end (5) to STOP seconds (0)
    Prints what the page showed, every 50 ms. */
 
 const { chromium } = require('playwright')
 
-const [url, stop = '0'] = process.argv.slice(2)
-const TEXT = 'learning matters for everyone in a quiet room' // more than fits into five seconds
+const [url, stop = '0', start = '5'] = process.argv.slice(2)
+const TEXT = 'learning matters for everyone in a quiet room' // more than fits into eleven seconds
 const states = []
 
 function watch() {
@@ -27,21 +27,27 @@ async function type(page) {
   const left = () => page.evaluate(() => Date.parse(examContext.deadline_at) - examNow()).catch(() => 0)
   // The first late request ends the section: the page's own, or a save which came after the end.
   const over = page.waitForResponse(
-    reply => reply.url().includes('/submit-') || reply.status() === 409, { timeout: 30000 }
+    reply => /\/submit[-?]/.test(reply.url()) || reply.status() === 409, { timeout: 30000 }
   )
-  const listening = url.endsWith('/listening')
+  over.catch(() => {}) // the reason why a page stops earlier comes from below
+  const listening = await page.goto(url) && await page.locator('#simulationAudioStart').count() > 0
   const first = answer => listening
     ? page.locator(`[data-id="1"] input[value="${answer}"]`).check({ force: true })
     : page.locator('input[data-qid="1"]').fill(answer)
   page.on('console', message => {
     if (message.text().startsWith('STATE ')) states.push(JSON.parse(message.text().slice(6)))
   })
-  await page.goto(url)
   if (listening) await page.locator('#simulationAudioStart').click() // it goes on, its time is running
   await first('FALSE')
   await page.waitForFunction(() => document.querySelector('#examSavedIndicator').textContent === 'Saved')
   await page.evaluate(watch)
-  await page.waitForFunction(() => Date.parse(examContext.deadline_at) - examNow() < 5000)
+  // The page comes back to the front and reads the draft. Of an answer which it may keep, the
+  // browser lets only one request at a time through to the same address.
+  await Promise.all([
+    page.waitForResponse(reply => reply.request().method() === 'GET' && reply.url().includes('/draft')),
+    page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  ])
+  await page.waitForFunction(ms => Date.parse(examContext.deadline_at) - examNow() < ms, start * 1000)
   await first('TRUE')
   await page.locator('input[data-id="2"], input[data-qid="2"]').focus()
   for (const letter of TEXT) {

@@ -77,6 +77,119 @@ for (const kind of ALL) {
   }
 }
 
+// Every save reaches the server at once here, only the receipts take their time. The student goes on.
+const isSave = one => one.url === '/draft' && one.method !== 'GET'
+const underWay = page => saves(page).filter(one => !one.done)
+
+for (const kind of ALL) {
+  test(`${kind}: a later edit goes out although two saves of the one before have no receipt yet`, async () => {
+    const page = await begun(kind, { left: 60 })
+    await page.pass(page.left() / 1000 - (kind === 'writing' ? 7 : 5), honest(page))
+    page.mute = isSave
+    page.edit(1, 'NOT GIVEN')
+    await page.pass(page.left() / 1000 - 3, honest(page))
+    assert.equal(underWay(page).length, 2)
+    page.edit(1, 'TRUE')
+    await page.pass(0.9, honest(page))
+    assert.equal(page.kept[first(page)], 'TRUE')
+    // The receipts of the older ones are here first, and say nothing about the newer one.
+    const [older, ...rest] = underWay(page)
+    older.deliver()
+    await page.settled()
+    assert.notEqual(page.label(), 'Saved')
+    for (const one of rest) one.deliver()
+    await page.settled()
+    assert.equal(page.label(), 'Saved')
+    await page.pass(3)
+    assert.equal(page.handedIn[first(page)], 'TRUE')
+  })
+
+  test(`${kind}: without a single receipt all counts which was written until the last second`, async () => {
+    const page = await begun(kind, { left: 60 })
+    await page.pass(page.left() / 1000 - 11, honest(page))
+    page.mute = isSave
+    const before = saves(page).length
+    page.edit(1, 'TRUE')
+    let written = ''
+    while (page.left() > 1100) {
+      page.edit(2, written += 'x')
+      await page.pass(0.3, () => {
+        honest(page)()
+        assert.ok(underWay(page).length <= 4, 'a browser opens only six connections')
+        assert.notEqual(page.label(), '保存失败', 'a newer save made room for itself')
+      })
+    }
+    await page.pass(3)
+    assert.deepEqual([page.handedIn[first(page)], page.handedIn[second(page)]], ['TRUE', written])
+    const sent = saves(page).length - before
+    assert.ok(sent <= 16, `${sent} saves`)
+  })
+
+  test(`${kind}: the same answers are on their way twice at most`, async () => {
+    const page = await begun(kind, { left: 60 })
+    await page.pass(page.left() / 1000 - 11, honest(page))
+    page.hold = isSave
+    page.edit(1, 'TRUE')
+    await page.pass(6, honest(page))
+    assert.equal(underWay(page).length, 2)
+    // One of them is lost. The other may be lost as well.
+    underWay(page)[1].reject(new Error('offline'))
+    underWay(page)[1].done = true
+    page.hold = () => false
+    await page.pass(2, honest(page))
+    assert.deepEqual([page.kept[first(page)], page.label()], ['TRUE', 'Saved'])
+  })
+
+  test(`${kind}: a save which is given up after a newer one was confirmed is no failure`, async () => {
+    const page = await begun(kind, { left: 120 })
+    await page.pass(page.left() / 1000 - (kind === 'writing' ? 45 : 26))
+    let stuck
+    page.hold = one => { if (isSave(one)) stuck ||= one; return one === stuck }
+    page.edit(1, 'NOT GIVEN')
+    await page.pass(kind === 'writing' ? 13 : 3)
+    assert.ok(stuck && !stuck.stopped)
+    page.edit(1, 'TRUE')
+    const labels = new Set()
+    await page.pass(page.left() / 1000 - 9, () => { honest(page)(); labels.add(page.label()) })
+    assert.ok(stuck.done, 'given up')
+    assert.deepEqual([page.kept[first(page)], page.label(), labels.has('保存失败')], ['TRUE', 'Saved', false])
+  })
+}
+
+for (const kind of PAPERS) {
+  test(`${kind}: while the paper is handed in no draft goes out beside it`, async () => {
+    const page = await begun(kind, { left: 60 })
+    page.hold = one => one.url === '/submit'
+    page.edit(1, 'TRUE')
+    page.finish()
+    await page.pass(1)
+    const [handing, ...more] = page.requests.slice(page.requests.findIndex(one => one.url === '/submit'))
+    assert.deepEqual([handing.body.answers[1], more], ['TRUE', []])
+    page.edit(1, 'FALSE') // too late, it is not in what was handed in
+    page.close()
+    await page.pass(5)
+    assert.deepEqual([saves(page).at(-1).left > handing.left, page.kept[1]], [true, 'TRUE'])
+  })
+
+  test(`${kind}: near the end a second look at the draft keeps no edit back`, async () => {
+    const page = await begun(kind, { left: 60 })
+    await page.pass(page.left() / 1000 - 6, honest(page))
+    page.hold = one => one.method === 'GET'
+    page.front()
+    page.edit(1, 'TRUE')
+    await page.pass(5.5, honest(page))
+    assert.equal(page.kept[1], 'TRUE')
+  })
+
+  test(`${kind}: a page which could not read the draft yet replaces nothing, not even at the end`, async () => {
+    const page = open(kind, { left: 8, kept: { 1: 'FALSE', 2: 'written on another computer' }, hold: one => one.method === 'GET' })
+    page.edit(1, 'TRUE')
+    await page.pass(10)
+    assert.equal(saves(page).length, 0)
+    assert.deepEqual(page.handedIn, { 1: 'FALSE', 2: 'written on another computer' })
+  })
+}
+
 for (const kind of PAPERS) {
   test(`${kind}: in the middle of the exam no edit waits for longer than three seconds, and few saves are sent`, async () => {
     const page = await begun(kind, { left: 1800 })
@@ -138,14 +251,14 @@ for (const kind of PAPERS) {
   // Once there is a connection again, the newest answers go out after a pause, or after a failure
   // within a quarter of the time which is left.
   for (const [status, within] of [[200, 0.6], [503, 1.6]]) {
-    test(`${kind}: at most two saves are on their way, and after ${status} comes the newest`, async () => {
+    test(`${kind}: at most four saves are on their way, and after ${status} comes the newest`, async () => {
       const page = await begun(kind, { left: 60 })
       await page.pass(page.left() / 1000 - 12)
       page.hold = one => one.method === 'PUT'
       page.edit(1, 'TRUE')
       await type(page, TEXT.slice(0, 12), 0.5)
-      const open = saves(page).filter(one => !one.done)
-      assert.equal(open.length, 2)
+      const open = underWay(page)
+      assert.ok(open.length > 2 && open.length <= 4, `${open.length} saves`)
       page.hold = () => false
       for (const one of open) one.reply(status)
       await page.settled()

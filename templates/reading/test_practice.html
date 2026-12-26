@@ -841,7 +841,7 @@ const serverDraft = persistenceContext?.draft_url ? PracticeShell.serverDraft({
 async function saveReadingExamDraft(reason, signal) {
   // PUT replaces the whole draft. Only remote writes wait until it has been
   // read. Typing and the synchronous local save never wait for it.
-  if (!await serverDraft.read()) return false;
+  if (!await serverDraft.read(reason)) return false;
   if (document.getElementById("examFinishBtn")?.disabled) return null; // handing in sends them all
   return persistExamDraft(reason, signal);
 }

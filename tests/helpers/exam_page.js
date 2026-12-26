@@ -42,11 +42,12 @@ function element(id) {
 }
 
 /* ``left``: seconds until the deadline. ``kept``: the draft on the server. ``here``: what this browser
-   has stored. ``lag``: ms for each way. A request which ``hold`` picks waits for its ``reply``.
+   has stored. ``lag``: ms for each way. A request which ``hold`` picks waits for its ``reply``. One
+   which ``mute`` picks reaches the server, and only the answer waits, for its ``deliver``.
    ``task``: a practice task with a deadline, which has the same page. */
-function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => false, task = null } = {}) {
+function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => false, mute = () => false, task = null } = {}) {
   const page = {
-    kind, now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, handedIn: null, order: {},
+    kind, now: START, timers: [], started: 0, requests: [], elements: {}, kept, lag, hold, mute, handedIn: null, order: {},
     ask: () => true
   }
   const deadline = START + left * 1000
@@ -98,16 +99,18 @@ function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => fa
       if (page.hold(request)) return
       later(() => {
         const answer = serve(request)
-        later(() => request.reply(...answer), page.lag)
+        request.deliver = () => request.reply(...answer)
+        if (!page.mute(request)) later(request.deliver, page.lag)
       }, page.lag)
     })
   }
 
-  const events = {}
+  const events = {}, turned = []
   const sandbox = {
     document: {
       getElementById: get, querySelectorAll: selector => selector === '.answer-unit' ? units : [],
-      querySelector: () => null, addEventListener() {}, visibilityState: 'visible', activeElement: null
+      querySelector: () => null, visibilityState: 'visible', activeElement: null,
+      addEventListener: (name, run) => { if (name === 'visibilitychange') turned.push(run) }
     },
     addEventListener: (name, run) => { events[name] = run }, scrollTo() {}, AbortController, console, URL, URLSearchParams,
     MutationObserver: class { constructor(changed) { this.changed = changed } observe(node) { node.watchers.push(this.changed) } },
@@ -154,6 +157,8 @@ function open(kind, { left = 60, kept = {}, here = {}, lag = 20, hold = () => fa
   return Object.assign(page, {
     store, settled, close: () => events.pagehide(), finish: () => get('examFinishBtn').fire('click'), label: () => get('examSavedIndicator').textContent,
     looksSaved: () => !get('examSavedIndicator').classes.has('is-open'),
+    // The student comes back to the page from somewhere else.
+    front: () => turned.forEach(run => run()),
     left: () => deadline - page.now, saves: () => page.requests.filter(one => one.url === '/draft' && one.method !== 'GET'),
     // What the page would hand in now.
     answers: () => kind === 'writing' ? { essay_task1: get('essayTask1').value, essay_task2: get('essayTask2').value }

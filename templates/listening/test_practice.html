@@ -2063,7 +2063,7 @@ async function persistAnswers(reason = 'local', signal) {
   }
   if (!serverDraft || reason === 'local') return true;
   try {
-    if (!await serverDraft.read()) return false;
+    if (!await serverDraft.read(reason)) return false;
     if (document.getElementById('examFinishBtn')?.disabled) return null; // handing in sends them all
     const snapshot = answerSnapshot();
     const number = serverDraft.number();

@@ -548,7 +548,7 @@
     let saveTimer = 0;
     let lateTimer = 0;
     let saving = null;
-    let beside = false;
+    let sending = []; // the saves without an answer yet, the oldest first
     let failed = false;
     let awaited = false; // somebody waits until all is confirmed
     let bypassPopState = false;
@@ -591,6 +591,8 @@
       if (closing(reason)) parting = sent;
       const stop = ordered ? new win.AbortController() : null;
       const timer = stop && win.setTimeout(() => stop.abort(), LIMIT);
+      const one = { reason, sent, stop };
+      sending.push(one);
       try {
         const result = typeof options.save === "function" ? await options.save(reason, stop?.signal) : true;
         if (result === false || result === null) return result;
@@ -598,6 +600,7 @@
         return false;
       } finally {
         win.clearTimeout(timer);
+        sending = sending.filter(other => other !== one);
       }
       confirmed = Math.max(confirmed, sent);
       return true;
@@ -635,15 +638,19 @@
         lateTimer = 0;
         if (!dirty() || quarter() <= 0) return;
         if (!saving) flush("debounce");
-        else if (ordered && !beside && quarter() < longest) saveBeside();
+        else if (ordered && quarter() < longest) saveBeside();
         if (timed) insist();
       }, soon < most ? Math.max(500, soon) : most); // a whole class may be typing until the end
     }
 
+    // Answers which are on their way go out once more, as the first save may be lost. Newer ones
+    // always go out. They contain what the older saves have, so the oldest of those makes room:
+    // a browser opens no more than six connections to a site.
     async function saveBeside() {
-      beside = true;
+      if (sending.filter(one => one.sent === edits).length > 1) return;
+      const others = sending.filter(one => one.reason === "beside");
+      if (others.length > 2) others[0].stop.abort();
       if (await saveOnce("beside") && !dirty()) savedStatus();
-      beside = false;
     }
 
     // Resolves to true once everything is confirmed, including what was edited meanwhile. Only an
@@ -833,6 +840,7 @@
     let receipts = 0;
     let newest = 0; // the number of the latest save which was confirmed
     let current = null; // the read under way, or the last one if it succeeded
+    let begun = false; // it has been read once
     let waiting = false;
     let finished = false;
 
@@ -939,9 +947,12 @@
     }
 
     // Resolves to true once the draft has been read. After a failure the next caller tries again.
-    function read() {
+    // A save beside another one, near the end, waits for no second look at the draft.
+    function read(reason) {
+      if (reason === "beside") return Promise.resolve(begun);
       current = current || load().then((done) => {
-        if (!done) current = null;
+        if (done) begun = true;
+        else current = null;
         return done;
       });
       return current;
