@@ -10,7 +10,7 @@ from functools import wraps
 
 from flask import current_app, g, jsonify, request, session
 from flask_login import current_user
-from sqlalchemy import Integer, and_, inspect, or_, select, text, type_coerce, union_all
+from sqlalchemy import Integer, and_, false, inspect, or_, select, text, type_coerce, union_all
 
 from models import (
     ListeningTestSubmission,
@@ -464,26 +464,47 @@ def parent_visible(name, task=None):
     # never expose a named account's work when a parent link is ambiguous.
     profiles = StudentProfile.query.filter_by(full_name=name).limit(2).all()
     if not profiles:
-        return not task or (task.practice_student_id is None and task.plan_item_id is None)
+        return not task or (
+            task.student_name == name
+            and task.practice_student_id is None
+            and task.plan_item_id is None
+        )
     if len(profiles) != 1 or profiles[0].is_deleted:
         return False
     return not task or owns(task, profiles[0])
 
 
-def owns_item(item, profile):
-    if (
-        not item
-        or item.is_deleted
-        or not item.plan
-        or item.plan.is_deleted
-        or not profile
-        or profile.is_deleted
-        or item.plan.student_id != profile.id
-    ):
-        return False
-    return all(
-        not is_paper(t) or owns(t, profile) for t in Task.query.filter_by(plan_item_id=item.id)
+def name_only(name):
+    """A filter for tasks that say whose they are by a name and nothing else."""
+    return and_(
+        Task.student_name == name, Task.practice_student_id.is_(None), Task.plan_item_id.is_(None)
     )
+
+
+def unclear(profile):
+    """A filter for tasks that may be this student's or a namesake's. Staff have to find out."""
+    return false() if unique_profile(profile.full_name) else name_only(profile.full_name)
+
+
+def owned_items(items, profile):
+    """The plan items of this student, without those that hold somebody else's paper."""
+    if not profile or profile.is_deleted:
+        return []
+    mine = [
+        item
+        for item in items
+        if not item.is_deleted
+        and item.plan
+        and not item.plan.is_deleted
+        and item.plan.student_id == profile.id
+    ]
+    linked = Task.query.filter(Task.plan_item_id.in_([item.id for item in mine]))
+    others = {t.plan_item_id for t in linked if is_paper(t) and not owns(t, profile)}
+    return [item for item in mine if item.id not in others]
+
+
+def owns_item(item, profile):
+    return bool(item and owned_items([item], profile))
 
 
 def reassign(task, name, ensure_plan):

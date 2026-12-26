@@ -3255,7 +3255,11 @@ def _build_parent_report(
 ):
     """The weekly report. It is for reading: it holds no answering entry and no student
     credential (W4.3-1). In a staff member's copy, tasks they may review get a read-only
-    entry; the guardian's copy has none."""
+    entry; the guardian's copy has none. A namesake's work is not in it: what carries only a
+    name that two students have is left out, and staff are told how much that is."""
+    def _in_range(range_start: date, range_end: date):
+        return (Task.date >= range_start.isoformat(), Task.date <= range_end.isoformat())
+
     def _collect_stats(range_start: date, range_end: date):
         items = (
             PlanItem.query.join(StudyPlan)
@@ -3270,11 +3274,10 @@ def _build_parent_report(
             .order_by(StudyPlan.plan_date.asc(), PlanItem.order_index.asc())
             .all()
         )
+        items = practice_access.owned_items(items, student)
         legacy_tasks = (
             Task.query.filter(
-                Task.student_name == student.full_name,
-                Task.date >= range_start.isoformat(),
-                Task.date <= range_end.isoformat(),
+                practice_access.owner_filter(student), *_in_range(range_start, range_end)
             )
             .order_by(Task.date.asc(), Task.id.asc())
             .all()
@@ -3369,6 +3372,11 @@ def _build_parent_report(
 
     # Current week stats
     cur = _collect_stats(start_date, end_date)
+    unclear_tasks = 0
+    if staff_view:
+        unclear_tasks = Task.query.filter(
+            practice_access.unclear(student), *_in_range(start_date, end_date)
+        ).count()
 
     # Previous period for comparison
     prev_end = start_date - timedelta(days=1)
@@ -3449,6 +3457,7 @@ def _build_parent_report(
         "daily_items": dict(sorted(cur["daily"].items())),
         "legacy_daily_tasks": dict(sorted(cur["legacy_daily"].items())),
         "legacy_tasks": cur["legacy_tasks"],
+        "unclear_tasks": unclear_tasks,
         "planned_minutes_total": cur["planned_total"],
         "actual_minutes_total": round(cur["actual_total"] / 60),
         "manual_minutes_total": round(cur["manual_total"] / 60),
@@ -5691,9 +5700,10 @@ def _build_stage_report_payload(student: StudentProfile, start_date: date, end_d
         .order_by(StudyPlan.plan_date.asc(), PlanItem.order_index.asc())
         .all()
     )
+    items = practice_access.owned_items(items, student)
     item_ids = {item.id for item in items}
     legacy_filters = [
-        Task.student_name == student.full_name,
+        practice_access.owner_filter(student),
         Task.date >= start_date.isoformat(),
         Task.date <= end_date.isoformat(),
     ]

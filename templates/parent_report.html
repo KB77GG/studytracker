@@ -146,6 +146,9 @@
 
 <section class="card">
   <h3>听力/阅读自动评分任务</h3>
+  {% if unclear_tasks %}
+    <p class="muted">另有 {{ unclear_tasks }} 份作业只写了姓名，同名的档案不止一份，没有列入。请管理员核实是给谁的。</p>
+  {% endif %}
   {% if legacy_daily_tasks %}
     {% for day, tasks in legacy_daily_tasks.items() %}
       <article class="daily-card">

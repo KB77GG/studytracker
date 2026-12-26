@@ -48,7 +48,7 @@ from services.vocabulary_attempt_reporting import dictation_attempt_display
 from services.web_practice_reporting import web_practice_task_report
 from services.web_practice_tasks import web_practice_payload, web_practice_required
 from services.reading_study_task_views import belongs_to_profile as reading_study_belongs_to_profile
-from services import practice_access, practice_materials, practice_qr_login
+from services import parent_access, practice_access, practice_materials, practice_qr_login
 from services.exam_sprint_student import load_student_ninefen_reading, sprint_reading_image_url
 from .wechat import send_subscribe_message, send_subscribe_message_result
 from .ielts_eval import run_ielts_eval, run_quick_reply
@@ -3026,8 +3026,8 @@ def get_parent_children():
     
     children = []
     for link in links:
-        # 尝试关联 StudentProfile
-        profile = StudentProfile.query.filter_by(full_name=link.student_name).first()
+        # 有同名档案时说不清是哪一个孩子，不关联
+        profile = practice_access.unique_profile(link.student_name)
         children.append({
             "name": link.student_name,
             "relation": link.relation,
@@ -3047,9 +3047,11 @@ def get_child_report():
     if not student_id:
         return jsonify({"ok": False, "error": "missing_student_id"}), 400
         
-    # 验证权限：确保该家长绑定了这个孩子
-    # ... (省略严格验证，假设前端传来的 student_id 是合法的)
-    
+    # 只能看自己绑定的孩子
+    student = parent_access.profile_of(request.current_api_user, student_id)
+    if not student:
+        return jsonify({"ok": False, "error": "student_not_bound"}), 403
+
     target_date = beijing_today()
     if date_str:
         try:
@@ -3058,8 +3060,9 @@ def get_child_report():
             pass
             
     plan = StudyPlan.query.filter_by(
-        student_id=student_id, 
-        plan_date=target_date
+        student_id=student.id,
+        plan_date=target_date,
+        is_deleted=False
     ).first()
     
     report_data = {
@@ -3071,7 +3074,7 @@ def get_child_report():
     if plan:
         completed_count = 0
         total_count = 0
-        for item in plan.items:
+        for item in practice_access.owned_items(plan.items, student):
             total_count += 1
             if item.student_status == PlanItem.STUDENT_SUBMITTED or item.review_status == PlanItem.REVIEW_APPROVED:
                 completed_count += 1
@@ -3443,12 +3446,7 @@ def get_parent_task_detail(task_id):
     if not task:
         return jsonify({"ok": False, "error": "task_not_found"}), 404
 
-    link = ParentStudentLink.query.filter_by(
-        parent_id=user.id,
-        student_name=task.student_name,
-        is_active=True,
-    ).first()
-    if not link or not practice_access.parent_visible(task.student_name, task):
+    if not parent_access.may_see(user, task):
         return jsonify({"ok": False, "error": "student_not_bound"}), 403
 
     report = _parent_task_report(task, include_items=True)
@@ -3476,32 +3474,25 @@ def get_parent_task_detail(task_id):
 @require_api_user(User.ROLE_PARENT)
 def get_parent_stats():
     """获取指定学生的统计数据"""
-    from models import Task
-    
     user = request.current_api_user
     student_name = request.args.get("student_name")
     
     if not student_name:
         return jsonify({"ok": False, "error": "missing_student_name"}), 400
         
-    # 验证绑定关系
-    link = ParentStudentLink.query.filter_by(
-        parent_id=user.id,
-        student_name=student_name,
-        is_active=True
-    ).first()
-    
-    if not link or not practice_access.parent_visible(student_name):
+    # 验证绑定关系；有同名档案、说不清是哪个孩子时也不展示
+    child = parent_access.child_of(user, student_name)
+    if not child:
         return jsonify({"ok": False, "error": "student_not_bound"}), 403
-        
+
+    own_tasks = child.tasks()
     today = beijing_today()
     
     # 1. 今日任务概览
-    today_tasks = Task.query.filter_by(
-        student_name=student_name,
-        date=today.isoformat()
-    ).all()
-    
+    today_tasks = Task.query.filter(
+        own_tasks, Task.date == today.isoformat()
+    ).order_by(Task.id).all()
+
     today_task_items = []
     today_states = []
     for t in today_tasks:
@@ -3526,7 +3517,7 @@ def get_parent_stats():
     
     # 2. 最近动态 (最近完成的5个任务)
     recent_tasks = Task.query.filter(
-        Task.student_name == student_name,
+        own_tasks,
         Task.status == "done"
     ).order_by(Task.date.desc(), Task.id.desc()).limit(5).all()
     
@@ -3560,10 +3551,7 @@ def get_parent_stats():
         day = today - timedelta(days=i)
         day_str = day.isoformat()
 
-        day_tasks = Task.query.filter_by(
-            student_name=student_name,
-            date=day_str
-        ).all()
+        day_tasks = Task.query.filter(own_tasks, Task.date == day_str).all()
 
         weekly_rows.append({
             "date": day.strftime("%m-%d"),
@@ -3576,9 +3564,9 @@ def get_parent_stats():
     # 3. 学科分布统计 (最近30天)
     thirty_days_ago = today - timedelta(days=30)
     recent_30day_tasks = Task.query.filter(
-        Task.student_name == student_name,
+        own_tasks,
         Task.date >= thirty_days_ago.isoformat()
-    ).all()
+    ).order_by(Task.id).all()
 
     subject_stats = summarize_subjects([t.category for t in recent_30day_tasks])
     
@@ -3588,20 +3576,14 @@ def get_parent_stats():
     try:
         from models import PlanItemSession
         from datetime import datetime
-        
-        # 获取学生档案
-        student_profile = StudentProfile.query.filter_by(
-            full_name=student_name,
-            is_deleted=False
-        ).first()
-        
-        if student_profile:
+
+        if child.profile:
             # 查找活跃的计时会话（最近10分钟内启动且未结束）
             # 注意：started_at 由 start_timer 用 datetime.utcnow() 写入，
             # 故阈值也必须用 utcnow()，否则本地时区(UTC+8)会差 8 小时导致永远查不到。
             ten_min_ago = datetime.utcnow() - timedelta(minutes=10)
             active_session = PlanItemSession.query.join(PlanItem).join(StudyPlan).filter(
-                StudyPlan.student_id == student_profile.id,
+                StudyPlan.student_id == child.profile.id,
                 PlanItemSession.started_at >= ten_min_ago,
                 PlanItemSession.ended_at.is_(None)
             ).first()
@@ -3615,7 +3597,7 @@ def get_parent_stats():
     feedback_list = []
     feedback_total = 0
     try:
-        feedback_query = ClassFeedback.query.filter_by(student_name=student_name)
+        feedback_query = ClassFeedback.query.filter(child.feedback())
         feedback_total = feedback_query.count()
         feedback_items = feedback_query.order_by(ClassFeedback.created_at.desc()).limit(3).all()
         feedback_list = [_serialize_class_feedback(item) for item in feedback_items]
@@ -3653,12 +3635,8 @@ def get_parent_feedback():
     if not student_name:
         return jsonify({"ok": False, "error": "missing_student_name"}), 400
 
-    link = ParentStudentLink.query.filter_by(
-        parent_id=user.id,
-        student_name=student_name,
-        is_active=True
-    ).first()
-    if not link:
+    child = parent_access.child_of(user, student_name)
+    if not child:
         return jsonify({"ok": False, "error": "student_not_bound"}), 403
 
     limit = request.args.get("limit", 30)
@@ -3669,7 +3647,7 @@ def get_parent_feedback():
     limit = max(1, min(limit, 100))
 
     try:
-        query = ClassFeedback.query.filter_by(student_name=student_name)
+        query = ClassFeedback.query.filter(child.feedback())
         total = query.count()
         items = query.order_by(ClassFeedback.created_at.desc()).limit(limit).all()
         feedback_list = [_serialize_class_feedback(item) for item in items]
@@ -3698,12 +3676,8 @@ def get_parent_feedback_detail():
         if not feedback:
             return jsonify({"ok": False, "error": "feedback_not_found"}), 404
 
-        link = ParentStudentLink.query.filter_by(
-            parent_id=user.id,
-            student_name=feedback.student_name,
-            is_active=True
-        ).first()
-        if not link:
+        child = parent_access.child_of(user, feedback.student_name)
+        if not child or not child.fits(feedback.scheduler_student_id):
             return jsonify({"ok": False, "error": "student_not_bound"}), 403
 
         return jsonify({"ok": True, "feedback": _serialize_class_feedback(feedback)})
@@ -3961,16 +3935,14 @@ def _collect_student_openids(student_id, student_name):
     profile = None
     if student_id:
         profile = StudentProfile.query.filter_by(scheduler_student_id=student_id).first()
-    if not profile and student_name:
-        profile = StudentProfile.query.filter_by(full_name=student_name).first()
+    # 有同名档案、说不清是哪个孩子时，不按姓名发给学生和家长
+    child = parent_access.child(profile.full_name if profile else student_name, student_id)
+    profile = profile or (child and child.profile)
     if profile:
         if profile.user and profile.user.wechat_openid:
             openids.append(profile.user.wechat_openid)
-        links = ParentStudentLink.query.filter_by(student_name=profile.full_name, is_active=True).all()
-        for link in links:
-            parent = User.query.get(link.parent_id)
-            if parent and parent.wechat_openid:
-                openids.append(parent.wechat_openid)
+        if child:
+            openids.extend(child.openids())
     return list(dict.fromkeys(openids))
 
 
@@ -4315,22 +4287,17 @@ def submit_class_feedback():
     push_sent = 0
     push_error = None
 
-    openids = []
     target_name = student_name
     if not target_name and profile:
         target_name = profile.full_name
 
-    if target_name:
-        links = ParentStudentLink.query.filter_by(student_name=target_name, is_active=True).all()
-        for link in links:
-            parent = User.query.get(link.parent_id)
-            if parent and parent.wechat_openid:
-                openids.append(parent.wechat_openid)
-
-    openids = list(dict.fromkeys(openids))
+    child = parent_access.child(target_name, scheduler_student_id)
+    openids = child.openids() if child else []
 
     if not template_id:
         push_error = "missing_template_id"
+    elif target_name and not child:
+        push_error = "ambiguous_student"
     elif not openids:
         push_error = "no_parent_openid"
     else:

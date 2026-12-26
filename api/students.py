@@ -19,6 +19,7 @@ from models import (
 
 from . import api_bp
 from .auth_utils import can_view_all_schedules, require_api_user
+from services import practice_access
 from services.task_date_gate import (
     TaskDateGateError,
     add_task_date_access,
@@ -133,12 +134,9 @@ def api_me():
         
         updated = False
         for link in links:
-            # Find student profile by name
-            kid = StudentProfile.query.filter_by(
-                full_name=link.student_name,
-                is_deleted=False
-            ).first()
-            
+            # Nobody can tell which of two namesakes is the child
+            kid = practice_access.unique_profile(link.student_name)
+
             if kid:
                 if not kid.guardian_view_token:
                     kid.guardian_view_token = token_urlsafe(16)
