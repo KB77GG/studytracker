@@ -2962,12 +2962,12 @@ def student_today():
         Task.listening_exercise_id.isnot(None),
     ).all()
     question_type_tasks = Task.query.filter(
-        Task.student_name == profile.full_name,
+        practice_access.owner_filter(profile),
         Task.date == today.isoformat(),
         Task.grading_mode == "question_type_practice",
     ).order_by(Task.id.asc()).all()
     writing_tasks = Task.query.filter(
-        Task.student_name == profile.full_name,
+        practice_access.owner_filter(profile),
         Task.date == today.isoformat(),
         Task.grading_mode == WRITING_TASK_TYPE,
     ).order_by(Task.id.asc()).all()

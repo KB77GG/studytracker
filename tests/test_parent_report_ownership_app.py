@@ -1,4 +1,4 @@
-"""The weekly report holds the work of its student, not that of a namesake.
+"""The weekly report and the student's page hold the student's work, not a namesake's.
 
 The guardian's copy, the teacher's copy and the comparison with the week before use the same
 records. Run with docs/reviews/practice-web-batch1-20261126/run_tests.py.
@@ -165,6 +165,28 @@ class ParentReportOwnershipTest(unittest.TestCase):
         [subject] = report["subject_rows"]
         self.assertEqual(self.titles(str(subject)), {"own task", "own renamed"})
         self.assertEqual(report["total_items"], 2)
+
+    def test_the_page_of_the_student(self):
+        """Every kind of homework goes by the same rule, on the web as in the mini program."""
+        account = self.add(
+            User(username=f"s-{self.name}", password_hash="x", role=User.ROLE_STUDENT)
+        )
+        self.child.user_id = account.id
+        db.session.commit()
+        namesake = self.profile(self.name)
+        for mode in ("question_type_practice", "writing_practice"):
+            for owner, profile in (("own", self.child), ("other", namesake)):
+                word = mode.split("_")[0]
+                item = self.item(profile, "x")
+                self.task(f"{owner} {word}", item=item, grading_mode=mode)
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"], session["_fresh"] = str(account.id), True
+        g.pop("_login_user", None)
+        page = client.get("/student/today")
+        self.assertEqual(page.status_code, 200)
+        titles = self.titles(unescape(page.get_data(as_text=True)))
+        self.assertEqual(titles, {"own question", "own writing"})
 
 
 if __name__ == "__main__":
