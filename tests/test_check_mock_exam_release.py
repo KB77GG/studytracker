@@ -153,7 +153,7 @@ class Server(WebPaperTest):
         for private in ("Synthetic Student", self.s.token, "TEST1", "never-shown"):
             self.assertNotIn(private, said)
         self.assertEqual(found, status, said)
-        self.assertEqual("✗" in said, bool(status), said)
+        self.assertEqual("✗ " in said or "！ " in said, bool(status), said)
         return said
 
     def taken_along(self, steps, name, *options):

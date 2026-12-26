@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """What stands in the way of the web practice release on a server. Run it before and after.
 
+    curl -s -o /dev/null "https://studytracker.xin/login?look-123"
     .venv/bin/python scripts/check_practice_release.py --app /root/apps/studytracker \\
-        --base f1160de9 --release COMMIT --log /var/log/nginx/access.log* \\
+        --base f1160de9 --release COMMIT --log /var/log/nginx/access.log* --mark look-123 \\
         --pid "$(systemctl show studytracker -p MainPID --value)"
 
 First all that scripts/check_mock_exam_release.py looks at, then what only this release changes:
@@ -10,16 +11,16 @@ the tables which its start adds, the settings, the students who practise on the 
 to sign in, and the homework which a student or a parent would no longer see.
 
 It only reads, and prints ids and numbers: no names, no value of a setting, no line of the log.
-Exit status 1 means that something has to be dealt with first.
+Exit status 1 means that something has to be dealt with first, or that nobody can tell from here.
 """
 
 import gzip
 import re
 import sqlite3
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import closing
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from glob import glob
 from pathlib import Path
 from typing import NamedTuple
@@ -50,16 +51,22 @@ ADDED = (ClassroomGrant, PracticeRound, PracticeQrLogin)  # by the start, see ap
 SETTING = re.compile(r'(?:environ\.get|_env_bool)\(\s*"(\w+)"')
 ON_THE_WEB = "网页端自主"  # how the note of free practice on the web begins
 # address - user [time] "request" status size "page it came from" "browser"
-REQUEST = re.compile(
-    r'(\S+) .*?\[([^]]+)\] "(GET|POST) ([^ "]+)[^"]*" (\d+) \S+ "([^"]*)" "([^"]*)"'
-)
-OF_PRACTICE = re.compile(r"/(?:reading|listening|practice)/")
+REQUEST = re.compile(r'(\S+) .*?\[[^]]+\] "([A-Z]+) ([^ "]+)[^"]*" (\d+) \S+ "([^"]*)" "([^"]*)"')
+WHEN = re.compile(r"\[(\d\d/[A-Z][a-z]{2}/\d{4}:\d\d:\d\d:\d\d [+-]\d{4})\]")
+ANSWERED = {"200", "204", "206", "304"}
+OF_PRACTICE = re.compile(r"(?:reading|listening|practice)/")
+QUESTION_TYPE = "/practice/question-types/task/"  # the number of the homework follows
 PAPER = re.compile(
-    r"/(?:(?:reading|listening)/(?:test|jijing)|practice/(?:question-types/task|sprint/reading))/"
-    r"[^/]+"
+    rf"(?:/(?:reading|listening)/(?:test|jijing)/|{QUESTION_TYPE}|/practice/sprint/reading/)[^/]+"
 )
 # Of the pages for homework only these two kinds still open by their link alone.
-SIGN_IN = re.compile(r"/(?:listening/(?!jijing/)|reading/(?!study/)).+")
+SIGN_IN = re.compile(
+    rf"(?:/listening/(?!jijing/)|/reading/(?!study/)|{QUESTION_TYPE}|/practice/sprint/reading/).+"
+)
+SENTENCE = re.compile(r"/api/student/listening/task/(\d+)/")  # intensive listening
+ONLY_ON_THE_WEB = ("writing_practice", "question_type_practice")  # and the papers of the sprint
+APART = timedelta(hours=1)  # at most, between the last line of a log and the first of the next
+WEEK = timedelta(days=7)
 READY, NO_PASSWORD, NO_ACCOUNT = "能登录", "只有微信登录，没有网页密码", "档案没有绑定账号"
 MOST = 50  # pieces of homework to list one by one
 HIDDEN = {
@@ -129,74 +136,195 @@ def settings(report, args, root):
         report.say("学习桌、扫码登录、换卷等新功能都没有打开。")
 
 
-class Visits(NamedTuple):
-    """What the log of nginx tells. A paper is (address, browser, page, homework).
+class Visit(NamedTuple):
+    at: datetime
+    who: tuple  # (address, browser). Students with the same device in one school share them
+    method: str
+    asked: str
+    status: str
+    page: str  # which it came from
 
-    Students with the same kind of device in one school have the same address and browser.
-    """
 
-    oldest: date | None  # of its days. None: there is no log which can be read
-    opened: dict  # {paper: when it was last opened}
-    handed: dict  # {paper: when it was last handed in}
-    tasks: set  # homework which was answered on a page that will ask for an account
+class Page(NamedTuple):
+    path: str
+    part: int  # section or passage: each has answers of its own. 0: the whole paper
+    task: int  # homework, or 0
+
+
+class Visits:
+    """What the log of nginx tells. A paper is (who, Page)."""
+
+    def __init__(self):
+        self.oldest = None  # None: there is no log which can be read
+        self.since = None  # nothing is missing from then on. None: not known to be of this site
+        self.opened = Counter()  # {paper: how many are open, that is, not handed in since}
+        self.used = {}  # {paper: when it was last in use while it was open}
+        self.unseen = {}  # the same, where the log does not show that it was opened
+        self.tasks = set()  # homework which was answered on a page that will ask for an account
+        self.lost = 0  # answers handed in on such a page, nobody can tell which
+
+    def add(self, visit):
+        asked, page = _page(visit.asked), _page(visit.page)
+        answers = visit.method == "POST" and asked.path.startswith("/api/")
+        handed = answers and asked.path.endswith("/submit")
+        if visit.method == "GET" and PAPER.fullmatch(asked.path):
+            paper = visit.who, asked
+            # Homework is of one student, who has loaded the page again. Anything else may be open
+            # on a second device of the same kind.
+            self.opened[paper] = 1 if asked.task else self.opened[paper] + 1
+            self.used[paper] = visit.at
+            self.unseen.pop(paper, None)  # a picture may be there before the page is complete
+        elif PAPER.fullmatch(page.path):
+            self._at_work(visit, page, handed)
+        if answers and page.task and SIGN_IN.fullmatch(page.path):
+            self.tasks.add(page.task)
+        elif answers and page.path in ("", "-", "/"):  # the browser keeps the page to itself
+            self._without_page(visit, asked.path, handed)
+
+    def _at_work(self, visit, page, handed):
+        paper = visit.who, page
+        if handed:
+            self.used.setdefault(paper, visit.at)
+            self.unseen.pop(paper, None)
+            self.opened[paper] -= 1
+            if self.opened[paper] < 1:
+                del self.opened[paper]
+        elif paper in self.opened:
+            self.used[paper] = visit.at
+        elif paper not in self.used:  # else it was handed in, and is only looked at
+            self.unseen[paper] = visit.at
+
+    def _without_page(self, visit, path, handed):
+        if sentence := SENTENCE.match(path):
+            self.tasks.add(int(sentence[1]))
+        path = path[len("/api") : -len("/submit")]
+        if handed and SIGN_IN.fullmatch(path):
+            name = path.rpartition("/")[2]
+            own = [page for who, page in self.used if who == visit.who]
+            same = [page for page in own if page.path.endswith(f"/{name}")]
+            self.tasks.update(page.task for page in same if page.task)
+            self.lost += not same
 
 
 def _page(address):
-    """(path, homework) of an address on the site."""
-    parts = urlsplit(address)
-    number = parse_qs(parts.query).get("task_id", [""])[0]
-    return parts.path, int(number) if number.isascii() and number.isdecimal() else None
+    """An address on the site, as far as it says whose answers these are."""
+    try:
+        parts = urlsplit(address)
+    except ValueError:
+        return Page("", 0, 0)
+    given = parse_qs(parts.query)
+    numbers = [given.get(name, [""])[0] for name in ("section", "passage", "task_id")]
+    if parts.path.startswith(QUESTION_TYPE):
+        numbers[2] = parts.path[len(QUESTION_TYPE) :]
+    section, passage, task = (int(n) if n.isascii() and n.isdecimal() else 0 for n in numbers)
+    return Page(parts.path, section or passage, task)
 
 
-def visits(patterns):
-    oldest, opened, handed, tasks = None, {}, {}, set()
-    for name in {name for pattern in patterns for name in glob(pattern)}:
-        reader = gzip.open if name.endswith(".gz") else open
-        with reader(name, "rt", encoding="utf-8", errors="replace") as log:
-            for number, line in enumerate(log):
-                if number and not OF_PRACTICE.search(line):
-                    continue  # the first line of a file says from when it is
-                if not (found := REQUEST.match(line)):
-                    continue
-                address, at, method, asked, status, page, browser = found.groups()
-                at = datetime.strptime(at, "%d/%b/%Y:%H:%M:%S %z").astimezone(timezone.utc)
-                at = at.replace(tzinfo=None)
-                oldest = min(oldest or at.date(), at.date())
-                (path, _), (came, task) = _page(asked), _page(page)
-                if status not in {"200", "304"}:
-                    continue
-                if method == "GET" and PAPER.fullmatch(path):
-                    paper = (address, browser, *_page(asked))
-                    opened[paper] = max(opened.get(paper, at), at)
-                elif method == "POST" and path.startswith("/api/"):
-                    if path.endswith("/submit"):
-                        paper = (address, browser, came, task)
-                        handed[paper] = max(handed.get(paper, at), at)
-                    if task and SIGN_IN.fullmatch(came):
-                        tasks.add(task)
-    return Visits(oldest, opened, handed, tasks)
+def _when(line):
+    """None: this is no line of a log of nginx."""
+    if not (found := WHEN.search(line)):
+        return None
+    at = datetime.strptime(found[1], "%d/%b/%Y:%H:%M:%S %z").astimezone(timezone.utc)
+    return at.replace(tzinfo=None)
+
+
+def _visit(line):
+    """None: it is not in the usual format."""
+    at, found = _when(line), REQUEST.match(line)
+    if not at or not found:
+        return None
+    address, method, asked, status, page, browser = found.groups()
+    return Visit(at, (address, browser), method, asked, status, page)
+
+
+def _open(name):
+    how = {"mode": "rt", "encoding": "utf-8", "errors": "replace"}
+    return gzip.open(name, **how) if name.endswith(".gz") else open(name, **how)
+
+
+def _begins(name):
+    with _open(name) as log:
+        return next(filter(None, map(_when, log)), None)
+
+
+def visits(patterns, mark=None):
+    """``mark`` is what a visit made just now had in its address. The log which shows it is that
+    of this site, is written now, and has the usual format."""
+    seen, ends, marked = Visits(), {}, []
+    names = {name for pattern in patterns for name in glob(pattern)}
+    begins = {name: at for name in names if (at := _begins(name))}
+    for name in sorted(begins, key=begins.get):
+        line = ""
+        with _open(name) as log:
+            for line in log:
+                own = bool(mark) and mark in line
+                if (own or OF_PRACTICE.search(line)) and (visit := _visit(line)):
+                    if own:
+                        marked.append(name)
+                    if visit.status in ANSWERED:
+                        seen.add(visit)
+        ends[name] = _when(line) or begins[name]
+    seen.opened.update(dict.fromkeys(seen.unseen, 1))
+    seen.used.update(seen.unseen)
+    seen.oldest = min(begins.values(), default=None)
+    if marked:
+        current = marked[0]  # access.log. Then come access.log.1 and access.log.2.gz
+        own = [name for name in begins if name.startswith(current)]
+        seen.oldest, seen.since = min(begins[name] for name in own), begins[current]
+        for name in sorted(own, key=ends.get, reverse=True):
+            if ends[name] >= seen.since - APART:
+                seen.since = min(seen.since, begins[name])
+    return seen
+
+
+def _doubt(seen, now, reach):
+    """Why the log does not say everything since then. Empty: it does."""
+    if not seen.oldest:
+        return "没有读到访问日志（--log）"
+    if not seen.since:
+        return "访问日志里没有刚才那一次访问（--mark），可能不是这个网站的，或者没有在写"
+    start = seen.since if reach == first.QUIET else seen.oldest
+    if start > now - reach:
+        return f"访问日志只有最近 {_long(now - start)}的"
+    return ""
+
+
+def _long(time):
+    minutes, day = time // timedelta(minutes=1), time // timedelta(days=1)
+    if day:
+        return f"{day} 天"
+    return f"{minutes} 分钟" if minutes < 120 else f"{minutes // 60} 小时"
 
 
 def working(report, seen, now, window):
     """An open page keeps the code it came with. Another version of the site may refuse its answers,
     and does not find those which it has kept in the browser."""
     report.head("正在网页上做题")
-    if not seen.oldest:
-        return report.ask("没有读到访问日志（--log），看不出现在有没有人在做，请自己确认")
-    lately = [
-        at
-        for paper, at in seen.opened.items()
-        if at > now - first.QUIET and seen.handed.get(paper, at) <= at
-    ]
+    if doubt := _doubt(seen, now, first.QUIET):
+        report.unsure(f"现在有没有人在做题：{doubt}")
+    lately = {
+        paper: seen.used[paper] for paper in seen.opened if seen.used[paper] > now - first.QUIET
+    }
     if not lately:
-        return report.say("两小时内没有人打开过卷子，或者打开以后都交了。")
+        return doubt or report.say("两小时内没有人打开过卷子，或者打开以后都交了。")
     text = (
-        f"两小时内打开过、之后没有交的卷子有 {len(lately)} 份，"
-        f"最近一份在 {(now - max(lately)) // timedelta(minutes=1)} 分钟前打开"
+        f"两小时内打开过、之后没有交的卷子有 {sum(seen.opened[paper] for paper in lately)} 份，"
+        f"最近一次在 {(now - max(lately.values())) // timedelta(minutes=1)} 分钟前"
     )
     if window:
         return report.stop(f"{text}。请等学生交完")
     return report.say(f"{text}。")
+
+
+def typing(report, now, window):
+    """What is typed on the pages for writing is kept nowhere until it is finished."""
+    attempt = WritingTypingAttempt
+    count = attempt.query.filter(
+        attempt.status == attempt.STATUS_IN_PROGRESS, attempt.started_at > now - first.QUIET
+    ).count()
+    if count:
+        text = f"写作打字：{count} 篇在两小时内开始，还没有完成"
+        report.stop(f"{text}。请等学生做完") if window else report.say(f"{text}。")
 
 
 def _entry(profile):
@@ -214,12 +342,13 @@ def _entry(profile):
 
 
 def _practised(seen, now):
-    """(names, profile ids) of the students who practised on the web lately."""
+    """(names, profile ids) of the students who need the web: they practised there lately, or have
+    homework which cannot be done anywhere else."""
     since, day = now - LATELY, (beijing_today() - LATELY).isoformat()
     exam = QuestionTypePracticeAttempt
     rows = [
         db.session.query(Task.student_name).filter(
-            Task.note.startswith(ON_THE_WEB), Task.date >= day
+            Task.date >= day, db.or_(Task.note.startswith(ON_THE_WEB), _only_on_the_web())
         ),
         db.session.query(exam.student_name).filter(
             db.or_(exam.started_at > since, exam.submitted_at > since)
@@ -234,29 +363,65 @@ def _practised(seen, now):
     return names, {n for (n,) in typed.filter(WritingTypingAttempt.started_at > since).distinct()}
 
 
+def _only_on_the_web():
+    sprint = Task.reading_test_id.startswith("ninefen_")
+    return db.func.coalesce(db.or_(Task.grading_mode.in_(ONLY_ON_THE_WEB), sprint), False)
+
+
+def _on_either():
+    """Names of the students who may do their homework on the web or in the mini program."""
+    paper = db.or_(
+        db.func.coalesce(Task.reading_test_id, "") != "",
+        db.and_(
+            db.func.coalesce(Task.listening_exercise_id, "") != "",
+            db.func.coalesce(Task.listening_resource_type, "") != "jijing",
+        ),
+    )
+    ahead = db.session.query(Task.student_name).filter(
+        Task.date >= beijing_today().isoformat(),
+        db.func.coalesce(Task.grading_mode, "") != "reading_study",
+        paper,
+    )
+    return {name for (name,) in ahead.distinct()}
+
+
 def entries(report, seen, now):
     """From this release on, practice on the web needs an account which can sign in there."""
-    names, numbers = _practised(seen, now)
+    (names, numbers), either = _practised(seen, now), _on_either()
     everybody = StudentProfile.query.filter_by(is_deleted=False).all()
-    states, all_states = defaultdict(list), defaultdict(int)
+    states, perhaps, all_states = defaultdict(list), defaultdict(list), defaultdict(int)
     for profile in everybody:
         state, where = _entry(profile)
         all_states[state] += 1
         if profile.full_name in names or profile.id in numbers:
             states[state].append(where)
+        elif profile.full_name in either:
+            perhaps[state].append(where)
     report.head("网页登录")
     count, ready = sum(map(len, states.values())), len(states[READY])
-    report.say(f"最近 {LATELY.days} 天，{count} 名学生在网页上做过练习，其中 {ready} 名能登录。")
-    if seen.oldest:
-        report.say(
-            f"（在网页上交老师布置的卷子，从访问日志里数，"
-            f"最早到 {seen.oldest.month} 月 {seen.oldest.day} 日。）"
-        )
+    report.say(
+        f"最近 {LATELY.days} 天，{count} 名学生在网页上做过练习，或者有只能在网页上做的作业"
+        f"（写作、题型专项、7 天冲刺阅读），其中 {ready} 名能登录。"
+    )
+    if doubt := _doubt(seen, now, WEEK):
+        report.unsure(f"在网页上交过作业的学生有没有数全：{doubt}")
     else:
-        report.ask("没有读到访问日志（--log），只在网页上交老师布置的卷子的学生没有数进来")
+        when = seen.oldest + timedelta(hours=8)
+        report.say(
+            "（在网页上交老师布置的剑桥、机经和精听，从访问日志里数，"
+            f"最早到 {when.month} 月 {when.day} 日。）"
+        )
+    if seen.lost:
+        report.unsure(f"是谁在网页上交的作业：有 {seen.lost} 次，日志里看不出是哪一份")
     for state, where in states.items():
         if state != READY:
             report.stop(f"{len(where)} 名上线后登录不了（{state}）：{_grouped(where)}")
+    for state, where in perhaps.items():
+        if state != READY:
+            report.ask(
+                f"另有 {len(where)} 名今天和以后有剑桥、阅读机经或精听作业，现在登录不了网页"
+                f"（{state}）：{_grouped(where)}。在小程序里做的不受影响，在网页上做的要先能登录"
+            )
     if lost := names - {profile.full_name for profile in everybody}:
         report.say(f"另有 {len(lost)} 个姓名没有对应的学生档案，可能已经改名或删除。")
     listed = "；".join(f"{state} {n} 名" for state, n in all_states.items())
@@ -376,11 +541,13 @@ def namesakes(report):
 
 
 def more(report, args, root, database):
-    now, seen = datetime.now(timezone.utc).replace(tzinfo=None), visits(args.log)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    seen = visits(args.log, args.mark)
     head, release = (first.commit(root, name) for name in ("HEAD", args.release))
     additions(report, database, head == release)
     settings(report, args, root)
     working(report, seen, now, args.window)
+    typing(report, now, args.window)
     entries(report, seen, now)
     homework(report, database)
     parents(report)
@@ -390,6 +557,7 @@ def more(report, args, root, database):
 def main(arguments=None):
     parser = first.options(__doc__)
     parser.add_argument("--log", nargs="+", default=[], help="the access logs of nginx")
+    parser.add_argument("--mark", help="what a visit made to the site just now had in its address")
     return first.look(parser, arguments, "网页刷题改版上线检查（只读）", more)
 
 

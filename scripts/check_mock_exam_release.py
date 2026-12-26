@@ -79,7 +79,7 @@ class Unreadable(Exception):
 
 class Report:
     def __init__(self):
-        self.problems = self.questions = 0
+        self.problems = self.unknown = self.questions = 0
 
     def head(self, title):
         print(f"\n{title}")
@@ -91,15 +91,22 @@ class Report:
         self.problems += 1
         print(f"  ✗ {text}")
 
+    def unsure(self, text):
+        """Nobody can tell from here. That is no reason to go on."""
+        self.unknown += 1
+        print(f"  ！ 无法确认{text}")
+
     def ask(self, text):
         self.questions += 1
         print(f"  ？ {text}")
 
     def end(self):
         found = f"有 {self.problems} 件事要先处理" if self.problems else "没有发现要先处理的问题"
+        if self.unknown:
+            found += f"，有 {self.unknown} 处无法确认，核实以前不要上线，见标 ！ 的"
         more = f"有 {self.questions} 处要人工确认，见标 ？ 的。" if self.questions else ""
         print(f"\n结论：{found}。{more}")
-        return 1 if self.problems else 0
+        return 1 if self.problems or self.unknown else 0
 
 
 # ---- The code of the site, and the release ----

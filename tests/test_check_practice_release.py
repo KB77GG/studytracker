@@ -3,7 +3,12 @@
 import contextlib
 import gzip
 import io
+import os
+import re
+import shutil
 import sqlite3
+import subprocess
+import sys
 import unittest
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
@@ -41,6 +46,15 @@ WECHAT = "WECHAT_SECRET=never-shown-2\0"
 PASSCODE = "CLASSROOM_PASSCODE=never-shown-3"
 IPAD, PHONE = "Mozilla/5.0 (iPad)", "Mozilla/5.0 (iPhone) MicroMessenger miniProgram"
 SITE, WECHAT_PAGE = "https://studytracker.xin", "https://servicewechat.com/wx00/105/page-frame.html"
+MARK = "look-synthetic"
+VISIT = (0, f"GET /login?{MARK}", "-", "curl/8")  # what the steps do right before each look
+CURL = """\
+#!/bin/sh
+for asked; do :; done
+at=$(LC_ALL=C date '+%d/%b/%Y:%H:%M:%S %z')
+printf '127.0.0.1 - - [%s] "GET %s HTTP/2.0" 200 5 "-" "curl"\\n' "$at" "${{asked#{site}}}" >> {log}
+"""
+WHO_IS_THERE, WHO_WAS_THERE = "现在有没有人在做题", "在网页上交过作业的学生有没有数全"
 
 
 def day(days):
@@ -62,7 +76,7 @@ class PracticeReleaseTest(first.Server):
         self.hours_ago(3)
         self.log = self.s.root / "log" / "access.log"
         self.log.parent.mkdir()
-        self.seen()
+        self.seen(VISIT)
         self.sql("DROP TABLE practice_round", "DROP TABLE practice_qr_login")
         self.sql("DROP TABLE classroom_grant")
         with closing(sqlite3.connect(self.database)) as connection, connection:
@@ -84,10 +98,10 @@ class PracticeReleaseTest(first.Server):
                 model.__table__.create(db.engine)
         first.git(self.server, "checkout", "-q", "--detach", self.release)
 
-    def seen(self, *requests, name="access.log"):
+    def seen(self, *requests, name="access.log", since=400):
         """Requests as nginx writes them down: (hours ago, request, page, browser, status)."""
         lines = []
-        for hours, request, page, browser, *status in [(400, "GET /", "-", IPAD), *requests]:
+        for hours, request, page, browser, *status in [(since, "GET /", "-", IPAD), *requests]:
             at = datetime.now(timezone(timedelta(hours=8))) - timedelta(hours=hours)
             lines.append(
                 f'192.0.2.7 - - [{at:%d/%b/%Y:%H:%M:%S %z}] "{request} HTTP/2.0" '
@@ -98,7 +112,7 @@ class PracticeReleaseTest(first.Server):
         path.write_bytes(gzip.compress(text) if name.endswith(".gz") else text)
 
     def look(self, status, *options, log=True, **changed):
-        more = ("--log", f"{self.log}*") if log else ()
+        more = ("--log", f"{self.log}*", "--mark", MARK) if log else ()
         said = super().look(status, *options, *more, **changed)
         self.assertNotIn("192.0.2.7", said)
         self.assertNotIn("token", said)
@@ -230,11 +244,13 @@ class PracticeReleaseTest(first.Server):
                 row.status, row.started_at = "completed", now - timedelta(days=days)
                 db.session.add(row)
             db.session.commit()
+        self.task(name("b"), reading_test_id="x")
         number = self.task(name("e"), when=-3, reading_test_id="x")
         page = f"{SITE}/reading/test/x?task_id={number}&token=t&passage=2"
-        self.seen((30, "POST /api/reading/test/x/submit", page, IPAD))
+        self.seen((30, "POST /api/reading/test/x/submit", page, IPAD), VISIT)
         said = self.look(1)
-        self.assertIn("最近 60 天，5 名学生在网页上做过练习，其中 1 名能登录", said)
+        self.assertIn("最近 60 天，5 名学生在网页上做过练习，", said)
+        self.assertIn("其中 1 名能登录。", said)
         for state, where in (
             ("只有微信登录，没有网页密码", f"账号 {wechat}"),
             ("档案没有绑定账号", f"档案 {alone}"),
@@ -242,6 +258,7 @@ class PracticeReleaseTest(first.Server):
             ("绑定的不是学生账号", f"账号 {teacher}"),
         ):
             self.assertIn(f"✗ 1 名上线后登录不了（{state}）：{where}\n", said)
+        self.assertNotIn("？ 另有", said)
         self.assertIn("另有 1 个姓名没有对应的学生档案", said)
         self.assertIn("全部 7 份学生档案：", said)  # one of them is that of the exams
         self.assertIn("只有微信登录，没有网页密码 2 名", said)
@@ -249,6 +266,52 @@ class PracticeReleaseTest(first.Server):
 
     def profile_of(self, name):
         return StudentProfile.query.filter_by(full_name=name).one().id
+
+    def test_homework_which_can_only_be_done_on_the_web(self):
+        """Who has not been there yet will have to sign in all the same."""
+        account = self.student("Synthetic Student a", password="N/A")[1]
+        for fields in (
+            {"grading_mode": "writing_practice"},
+            {"grading_mode": "question_type_practice", "listening_resource_type": "jijing"},
+            {"grading_mode": "reading_test", "reading_test_id": "ninefen_x"},
+        ):
+            for when, status in ((3, 1), (0, 1), (-59, 1), (-61, 0)):
+                with self.subTest(fields=fields, when=when):
+                    number = self.task("Synthetic Student a", when=when, **fields)
+                    said = self.look(status)
+                    self.assertIn(f"最近 60 天，{status} 名学生在网页上做过练习，或者有只能", said)
+                    self.assertEqual(f"没有网页密码）：账号 {account}\n" in said, bool(status))
+                    self.sql(f"DELETE FROM task WHERE id = {number}")
+
+    def test_homework_which_the_mini_program_can_do_too(self):
+        """Nobody knows where these students will do it. That does not stop the release."""
+        account = self.student("Synthetic Student a", password="N/A")[1]
+        self.student("Synthetic Student b")
+        alone = self.student("Synthetic Student c", password=None)[0]
+        test, sentences = {"reading_test_id": "x"}, {"listening_exercise_id": "x"}
+        for fields, when, asked in (
+            (test, 0, True),
+            (test, 3, True),
+            (sentences, 0, True),
+            (test, -1, False),
+            ({**test, "grading_mode": "reading_study"}, 0, False),
+            ({**sentences, "listening_resource_type": "jijing"}, 0, False),
+            ({"note": "x"}, 0, False),
+        ):
+            with self.subTest(fields=fields, when=when):
+                for letter in "abc":
+                    self.task(f"Synthetic Student {letter}", when=when, **fields)
+                said = self.look(0)
+                self.assertIn("最近 60 天，0 名学生", said)
+                for text in (
+                    f"没有网页密码）：账号 {account}。",
+                    f"没有绑定账号）：档案 {alone}。",
+                ):
+                    self.assertEqual(text in said, asked)
+                self.assertEqual(
+                    said.count("  ？ 另有 1 名今天和以后有剑桥、阅读机经或精听作业"), 2 * asked
+                )
+                self.sql("DELETE FROM task")
 
     def test_homework_which_was_answered_on_the_web(self):
         """The mini program sends to the same address. Its students have an account already."""
@@ -266,15 +329,21 @@ class PracticeReleaseTest(first.Server):
             ("POST /api/reading-study/attempts", f"{SITE}/reading/study/x{link}", PHONE),
         ):
             with self.subTest(request=request, page=page, status=status):
-                self.seen((30, request, page, browser, *status))
+                self.seen((30, request, page, browser, *status), VISIT)
                 self.assertIn("0 名学生在网页上做过练习", self.look(0))
         segment = f"POST /api/student/listening/task/{number}/segment/1"
         for request, page in (
             (submit, f"{SITE}/reading/test/x{link}&passage=1"),
             (submit, f"{SITE}/reading/jijing/x{link}"),
             (segment, f"{SITE}/listening/x{link}"),
+            (submit, f"{SITE}/practice/sprint/reading/x{link}"),
+            (
+                f"POST /api/question-type-practice/task/{number}/submit",
+                f"{SITE}/practice/question-types/task/{number}",
+            ),
         ):
             with self.subTest(request=request):
+                self.seen(VISIT)
                 self.seen((30, request, page, IPAD), name="access.log.2.gz")
                 self.assertIn(f"没有网页密码）：账号 {wechat}\n", self.look(1))
 
@@ -284,38 +353,219 @@ class PracticeReleaseTest(first.Server):
         """An open page keeps the old code. The new server takes nothing from it without a login."""
         page = "/reading/test/x?task_id=1&token=t"
         opened = (1.5, f"GET {page}", "-", IPAD)
-        self.seen(opened)
+        self.seen(opened, VISIT)
         said = self.look(0)
-        self.assertIn("没有交的卷子有 1 份，最近一份在 90 分钟前打开。", said)
+        self.assertIn("没有交的卷子有 1 份，最近一次在 90 分钟前。", said)
         self.sql("UPDATE mock_exam SET is_active = 0")
         self.assertIn("✗ 两小时内打开过、之后没有交的卷子有 1 份", self.look(1, "--window"))
         submit = ("POST /api/reading/test/x/submit", SITE + page, IPAD)
+        sound = ("GET /static/x.mp3", SITE + page, IPAD, 206)
         for others in (
             [(1.5, "GET /reading/tests", "-", IPAD)],
             [(3, *opened[1:])],
             [(1.5, *opened[1:], 403)],
             [opened, (1, *submit)],
+            # Homework is of one student: this one has loaded the page again.
+            [opened, (1.4, *opened[1:]), (1, *submit)],
+            # Looking at the results, and listening once more.
+            [opened, (1, *submit), (0.5, *sound)],
+            # It was opened before the log begins.
+            [(1.4, *sound), (1, *submit)],
+            [(1, *submit), (0.5, *sound)],
         ):
             with self.subTest(others=others):
-                self.seen(*others)
+                self.seen(*others, VISIT)
                 self.assertIn("两小时内没有人打开过卷子", self.look(0, "--window"))
         for others in (
+            [(1.5, *opened[1:], 304)],
+            [(1.5, *sound), opened],  # a picture was there before the page was complete
             [opened, (1, *submit), (0.5, *opened[1:])],
             [opened, (1, *submit, 409)],
             # The same kind of tablet in the same school: somebody else handed something in.
             [opened, (1, submit[0], f"{SITE}/reading/test/x?task_id=2&token=t", IPAD)],
             [opened, (1, submit[0], f"{SITE}/reading/test/y", IPAD)],
             [opened, (1, *submit), (1.5, *opened[1:3], PHONE)],
+            # Nobody can say which paper this was.
+            [opened, (1, submit[0], "-", IPAD)],
         ):
             with self.subTest(others=others):
-                self.seen(*others)
+                self.seen(*others, VISIT)
                 self.assertIn("没有交的卷子有 1 份", self.look(1, "--window"))
 
+    def test_the_answers_of_each_part_are_kept_by_themselves(self):
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        for paper, api in (
+            ("/listening/test/x?{}", "listening/test/x"),
+            ("/listening/test/x?task_id=1&token=t&{}", "listening/test/x"),
+            ("/reading/test/x?{}", "reading/test/x"),
+            ("/reading/test/x?task_id=1&token=t&{}", "reading/test/x"),
+            ("/practice/sprint/reading/ninefen_x?task_id=1&token=t&{}", "reading/test/ninefen_x"),
+        ):
+            part = "section={}" if "listening" in paper else "passage={}"
+            one, two, whole = (paper.format(part.format(n)) for n in (1, 2, ""))
+            submit = (0.2, f"POST /api/{api}/submit", SITE + two, IPAD)
+            for still_open in (one, whole):
+                with self.subTest(still_open=still_open):
+                    opened = [(0.7, f"GET {page}", "-", IPAD) for page in (still_open, two)]
+                    self.seen(*opened, submit, VISIT)
+                    self.assertIn("没有交的卷子有 1 份", self.look(1, "--window"))
+                    self.seen(*opened, submit, (0.1, submit[1], SITE + still_open, IPAD), VISIT)
+                    self.assertIn("两小时内没有人打开过卷子", self.look(0, "--window"))
+
+    def test_question_types_are_homework_too(self):
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        page = "/practice/question-types/task/7"
+        opened = (5, f"GET {page}", "-", IPAD)
+        draft = (0.5, f"PUT /api{page.replace('types', 'type-practice')}/draft", SITE + page, IPAD)
+        submit = (0.4, "POST /api/question-type-practice/task/7/submit", SITE + page, IPAD)
+        self.seen(opened, draft, VISIT)
+        self.assertIn("有 1 份，最近一次在 30 分钟前", self.look(1, "--window"))
+        result = (0.3, f"GET {page}/result", "-", IPAD)
+        self.seen(opened, (1, *opened[1:]), draft, submit, result, VISIT)
+        self.look(0, "--window")
+
+    def test_a_class_with_one_kind_of_tablet(self):
+        """Free practice has no number of its own. As many as were opened have to come back."""
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        opened = (1.5, "GET /listening/test/x?section=1", "-", IPAD)
+        submit = "POST /api/listening/test/x/submit", f"{SITE}/listening/test/x?section=1", IPAD
+        self.seen(opened, opened, opened, (1, *submit), VISIT)
+        self.assertIn("没有交的卷子有 2 份", self.look(1, "--window"))
+        self.seen(opened, opened, opened, (1, *submit), (1, *submit), (0.5, *submit), VISIT)
+        self.look(0, "--window")
+
+    def test_a_paper_which_is_open_for_hours(self):
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        page = "/listening/test/x?section=1"
+        opened = (5, f"GET {page}", "-", IPAD)
+        sound = ("GET /static/listening/x.mp3", SITE + page, IPAD, 206)
+        self.seen(opened, (0.5, *sound), VISIT)
+        self.assertIn("有 1 份，最近一次在 30 分钟前", self.look(1, "--window"))
+        self.seen((0.5, *sound), VISIT)  # it was opened before the log begins
+        self.assertIn("有 1 份，最近一次在 30 分钟前", self.look(1, "--window"))
+        self.seen(opened, (4, *sound), VISIT)
+        self.look(0, "--window")
+        self.seen(opened, (0.5, *sound[:3], 403), VISIT)
+        self.look(0, "--window")
+
+    def test_writing_which_is_not_finished(self):
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        profile, _ = self.student("Synthetic Student a")
+        with self.s.app.app_context():
+            for status, minutes in (("in_progress", 30), ("completed", 30), ("in_progress", 150)):
+                row = WritingTypingAttempt(student_profile_id=profile, exercise_id="x", band="7")
+                row.status = status
+                row.started_at = datetime.utcnow() - timedelta(minutes=minutes)
+                db.session.add(row)
+            db.session.commit()
+        self.assertIn("  写作打字：1 篇在两小时内开始，还没有完成。", self.look(0))
+        self.assertIn("✗ 写作打字：1 篇在两小时内开始", self.look(1, "--window"))
+
+    # ---- What the log does not tell ----
+
+    def test_a_log_which_does_not_tell(self):
+        """No visit in it does not mean that nobody is there."""
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        why = "访问日志里没有刚才那一次访问（--mark），可能不是这个网站的，或者没有在写"
+        for requests in ([], [(0, "GET /login", "-", IPAD)]):
+            with self.subTest(requests=requests):
+                self.seen(*requests)
+                for options in ((), ("--window",)):
+                    said = self.look(1, *options)
+                    self.assertIn(f"  ！ 无法确认{WHO_IS_THERE}：{why}\n", said)
+                    self.assertIn(f"  ！ 无法确认{WHO_WAS_THERE}：{why}\n", said)
+                    self.assertIn(f"{first.CLEAN[:-1]}，有 2 处无法确认，核实以前不要上线", said)
+                    self.assertNotIn("两小时内没有人打开过卷子", said)
+        self.seen(VISIT)
+        self.look(0, "--window")
+
     def test_without_a_log(self):
-        said = self.look(0, log=False)
-        self.assertEqual(said.count("？ 没有读到访问日志（--log）"), 2)
-        self.log.write_text('{"request": "GET /reading/test/x"}\n')  # not the usual format
-        self.assertEqual(self.look(0).count("？ 没有读到访问日志（--log）"), 2)
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        for options in ((), ("--window",)):
+            said = self.look(1, *options, log=False)
+            self.assertIn(f"无法确认{WHO_IS_THERE}：没有读到访问日志（--log）\n", said)
+            self.assertIn(f"无法确认{WHO_WAS_THERE}：没有读到访问日志（--log）\n", said)
+        for text in ("", '{"request": "GET /reading/test/x"}\n'):  # not the usual format
+            self.log.write_text(text)
+            self.assertEqual(self.look(1).count("：没有读到访问日志（--log）\n"), 2)
+
+    def test_a_log_which_begins_too_late(self):
+        """The log of today is new every day. What was before is in the one next to it."""
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        page = "/reading/test/x?passage=1"
+        opened = (1.5, f"GET {page}", "-", IPAD)
+        new, old = (0.5, "GET /", "-", IPAD), (0.6, "GET /", "-", IPAD)
+        self.seen(new, VISIT, since=0.5)
+        said = self.look(1, "--window")
+        self.assertIn(f"无法确认{WHO_IS_THERE}：访问日志只有最近 30 分钟的\n", said)
+        self.assertIn(f"无法确认{WHO_WAS_THERE}：访问日志只有最近 30 分钟的\n", said)
+        self.seen(opened, old, name="access.log.1")
+        self.assertIn("没有交的卷子有 1 份", self.look(1, "--window"))
+        submit = (0.4, "POST /api/reading/test/x/submit", SITE + page, IPAD)
+        self.seen(new, submit, VISIT, since=0.5)
+        with self.log.open("a") as log:
+            log.write("192.0.2.7 - - [26/De")  # is being written
+        self.look(0, "--window")
+        self.seen(old, name="access.log.1")
+        self.look(0, "--window")
+        for name in ("access.log.1", "access.log.2.gz"):  # each reaches to the next one
+            self.seen(old, name="access.log.1", since=1.55)
+            self.seen((1.6, "GET /", "-", IPAD), name="access.log.2.gz")
+            self.look(0, "--window")
+            self.log.with_name(name).unlink()
+            self.assertIn(f"无法确认{WHO_IS_THERE}：访问日志只有最近", self.look(1, "--window"))
+        self.log.with_name("access.log.1").unlink()
+        self.seen(old, name="other.log")  # that of another site
+        options = ("--window", "--log", str(self.log), f"{self.log.parent}/other*")
+        said = super().look(1, *options, "--mark", MARK)
+        self.assertEqual(said.count("：访问日志只有最近 30 分钟的\n"), 2)
+
+    def test_a_log_of_a_few_days(self):
+        """Then it does not say who has practised on the web."""
+        self.seen(VISIT, since=5)
+        said = self.look(1)
+        self.assertIn(f"  ！ 无法确认{WHO_WAS_THERE}：访问日志只有最近 5 小时的\n", said)
+        self.assertNotIn(WHO_IS_THERE, said)
+        self.seen(VISIT, since=80)
+        self.assertIn(f"{WHO_WAS_THERE}：访问日志只有最近 3 天的\n", self.look(1))
+        self.seen(VISIT, since=7 * 24 + 1)
+        self.look(0)
+        self.seen(VISIT, since=5)
+        self.seen((9, "GET /", "-", IPAD), name="access.log.1")  # nothing for four hours
+        self.look(0)
+
+    def test_homework_where_the_browser_keeps_the_page_to_itself(self):
+        """Some browsers send no address of the page, or only that of the site."""
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        _, wechat = self.student("Synthetic Student b", password="N/A")
+        number = self.task("Synthetic Student b", when=-3)
+        page = f"/reading/test/x?task_id={number}&token=t"
+        opened, submit = (30, f"GET {page}", "-", IPAD), "POST /api/reading/test/x/submit"
+        cannot = f"没有网页密码）：账号 {wechat}\n"
+        for came in ("-", "", f"{SITE}/", SITE, "https://["):
+            with self.subTest(came=came):
+                self.seen(opened, (29, submit, came, IPAD), VISIT)
+                self.assertIn(cannot, self.look(1))
+                # Free practice, or somebody else's: the student of the homework is not in it.
+                free = (30, "GET /reading/test/x?passage=1", "-", IPAD)
+                self.seen(free, (29, submit, came, IPAD), VISIT)
+                self.assertIn("0 名学生在网页上做过练习", self.look(0))
+                # Neither the paper nor the tablet is that of the homework.
+                for other in ((submit.replace("x", "y"), came, IPAD), (submit, came, PHONE)):
+                    self.seen(opened, (29, *other), VISIT)
+                    said = self.look(1)
+                    self.assertIn("  ！ 无法确认是谁在网页上交的作业：有 1 次，", said)
+                    self.assertNotIn(cannot, said)
+                # What is wrong with the link, and what opens without an account, does not count.
+                self.seen((29, submit, came, IPAD, 403), VISIT)
+                self.look(0)
+                self.seen((29, "POST /api/listening/jijing/x/submit", came, IPAD), VISIT)
+                self.look(0)
+        segment = f"POST /api/student/listening/task/{number}/segment/1"
+        self.seen((30, segment, "-", IPAD), VISIT)
+        self.assertIn(cannot, self.look(1))
+        self.seen((30, segment, WECHAT_PAGE, PHONE), VISIT)
+        self.look(0)
 
     # ---- Homework which would no longer be seen ----
 
@@ -433,12 +683,50 @@ class PracticeReleaseTest(first.Server):
 
     # ---- How it looks ----
 
-    def test_the_release_steps_take_along_what_it_needs(self):
-        name = "check_practice_release.py"
-        _taken, run = self.taken_along(STEPS, name, "--log", str(self.log))
-        done = run()
-        self.assertIn(first.CLEAN, done.stdout, done.stderr)
-        self.assertEqual((done.returncode, done.stderr), (0, ""))
+    def test_the_first_step_as_it_is_written(self):
+        """It runs before the new code is there. Made up is only what the commands ask outside."""
+        tools = self.s.root / "tools"
+        tools.mkdir()
+        (tools / "systemctl").write_text("#!/bin/sh\necho 100\n")
+        (tools / "curl").write_text(CURL.format(site=SITE, log=self.log))
+        for tool in tools.iterdir():
+            tool.chmod(0o755)
+        reader = self.server / "scripts/check_mock_exam_release.py"
+        first.git(self.server, "checkout", "-q", "--detach", self.release)
+        reader.write_text(reader.read_text().replace('Path("/proc")', f'Path("{self.proc}")'))
+        release = self.commit()
+        steps = STEPS.read_text(encoding="utf-8")
+        branch = re.search(r"^BRANCH=(.+)$", steps, re.M)[1]
+        first.git(self.server, "branch", branch)
+        first.git(self.server, "remote", "add", "origin", str(self.server))
+        first.git(self.server, "checkout", "-q", "--detach", self.base)
+        database = shutil.copy(self.database, self.server / "app.db")
+        self.running(environ=SECRET + WECHAT + PASSCODE, database=database)
+        commands = re.search(r"### 1\. .*?```sh\n(.+?)```", steps, re.S)[1]
+        for written, here in (
+            ("BASE=f1160de9", f"BASE={self.base}"),
+            ("RELEASE=审阅通过的完整提交号", f"RELEASE={release}"),
+            ("/root/apps/studytracker", str(self.server)),
+            ("/root/web-practice-release.", f"{self.s.root}/look."),
+            (".venv/bin/python", f"{sys.executable} -W ignore"),
+            ("/var/log/nginx/access.log", str(self.log)),
+        ):
+            self.assertIn(written, commands)
+            commands = commands.replace(written, here)
+        self.seen()
+        done = subprocess.run(
+            ["bash", "-c", f"{commands}\nstatus=$?; look --window; exit $((status * 10 + $?))"],
+            env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.stderr, "")
+        self.assertIn(first.CLEAN, done.stdout)
+        self.assertEqual(done.stdout.count("✗"), 1)
+        self.assertIn("还在启用，学生随时可以进场", done.stdout)
+        self.assertNotIn("！", done.stdout)
+        self.assertEqual(done.returncode, 1)  # nothing in the way but the exam, in the window
 
     def test_nobody_waits_for_it(self):
         """In this mode of SQLite an open read would keep every commit of the site waiting."""
