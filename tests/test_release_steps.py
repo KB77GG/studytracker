@@ -123,6 +123,18 @@ class ReleaseStepsTest(unittest.TestCase):
 
         self.every(check, "clean", "a changed file", "main went on", "another commit was live")
 
+    def test_the_way_back_can_be_tried_again_after_a_push_which_failed(self):
+        manual, base, _out, back = MANUALS[1]
+        with tempfile.TemporaryDirectory() as folder:
+            site = Hub(folder, manual, base)
+            site.push(site.release)
+            refuse = site.hub / "hooks/pre-receive"
+            refuse.write_text("#!/bin/sh\nexit 1\n")
+            refuse.chmod(0o755)
+            self.assertEqual(site.follow(back), site.release)
+            refuse.unlink()
+            self.assertEqual(site.git("diff", site.base, site.follow(back)), "")
+
 
 if __name__ == "__main__":
     unittest.main()
