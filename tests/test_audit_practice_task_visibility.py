@@ -113,14 +113,21 @@ class TaskVisibilityAuditTest(unittest.TestCase):
                 NARROWED: 1,
                 MOVED: 2,
                 NOBODY: 1,
-                "hidden: name shared with another or deleted profile": 2,
+                "hidden: name shared by profiles in use": 1,
+                "hidden: name shared with a deleted profile": 1,
                 "hidden: plan item deleted": 1,
                 "hidden: plan link points to a missing plan item": 1,
                 "hidden: bound to a missing or deleted profile": 1,
             },
         )
-        self.assertEqual(sorted(report["examples"][MOVED]), [self.ids[MOVED], self.ids["renamed"]])
+        moved = sorted(report["examples"][MOVED])
+        self.assertEqual([found.task for found in moved], [self.ids[MOVED], self.ids["renamed"]])
+        self.assertEqual([len(found.named) for found in moved], [1, 0])  # who had it until now
         self.assertEqual(report["students"][NARROWED], 2)
+        [narrowed] = report["examples"][NARROWED]
+        self.assertEqual((narrowed.date, narrowed.plan), ("2026-12-17", None))
+        self.assertEqual(narrowed.owner, min(narrowed.named))
+        self.assertFalse(any(audit(str(self.path))["examples"].values()))
 
     def test_database_from_before_the_new_column(self):
         # Rebuild task as production had it before W0, without practice_student_id.

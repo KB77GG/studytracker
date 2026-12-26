@@ -61,8 +61,9 @@ PAPER = re.compile(
 # Of the pages for homework only these two kinds still open by their link alone.
 SIGN_IN = re.compile(r"/(?:listening/(?!jijing/)|reading/(?!study/)).+")
 READY, NO_PASSWORD, NO_ACCOUNT = "能登录", "只有微信登录，没有网页密码", "档案没有绑定账号"
+MOST = 50  # pieces of homework to list one by one
 HIDDEN = {
-    "name shared with another or deleted profile": "姓名和另一份档案相同",
+    "name shared with a deleted profile": "姓名和一份已经删除的档案相同",
     "plan item deleted": "所在的计划项已经删除",
     "plan link points to a missing plan item": "所在的计划项不存在",
     "study plan missing or deleted": "所在的计划不存在或已经删除",
@@ -268,25 +269,60 @@ def _grouped(where):
     return f"{kind} {_ids(int(text.split()[1]) for text in where)}"
 
 
+def _one_by_one(report, tasks):
+    """What it takes to find out for whom a piece of homework was meant."""
+    for task in sorted(tasks, key=lambda task: (task.date, task.task))[:MOST]:
+        by = f"账号 {task.creator} 布置" if task.creator else "没有记下谁布置的"
+        plan = f"（计划 {task.plan}）" if task.plan else ""
+        whose = f"归档案 {task.owner}{plan}" if task.owner else "谁也看不到"
+        report.say(
+            f"  作业 {task.task}，{task.date}，{by}。"
+            f"上线后{whose}，作业上的姓名对应档案 {_ids(task.named)}"
+        )
+    if len(tasks) > MOST:
+        report.say(f"  还有 {len(tasks) - MOST} 份没有列出来。")
+
+
 def homework(report, database):
-    """Whose a task is no longer goes by the name alone."""
+    """Whose a task is no longer goes by the name alone.
+
+    That the new rule finds one student does not make it theirs. The old pages gave whatever has a
+    name to the first profile with it, so a person has to say for whom it was meant.
+    """
     today, before = beijing_today().isoformat(), (beijing_today() - LATELY).isoformat()
     report.head("作业归属")
-    for when, days, tell in (
-        ("今天和以后的作业", {"since": today}, report.stop),
-        (f"之前 {LATELY.days} 天的作业", {"since": before, "until": today}, report.say),
+    for when, days, ahead in (
+        ("今天和以后的作业", {"since": today}, True),
+        (f"之前 {LATELY.days} 天的作业", {"since": before, "until": today}, False),
     ):
-        found = visibility.audit(database, ids=10, **days)
+        tell = report.stop if ahead else report.say
+        found = visibility.audit(database, ids=sys.maxsize, **days)
+        tasks = defaultdict(list, found["examples"])
+        shared = tasks[visibility.NARROWED] + tasks[visibility.SHARED]
+        other = [task for task in tasks[visibility.MOVED] if task.named]
         report.say(f"{when}一共 {found['tasks']} 份。")
-        for kind, count in found["categories"].items():
-            which = (
-                f"作业 {_ids(found['examples'][kind])}{' 等' if count > 10 else ''}"
-                f"，档案 {_ids(found['profiles'][kind])}"
+        if shared:
+            text = f"有 {len(shared)} 份的姓名有几份档案在用，上线后最多一份看得到。"
+            tell(f"{text}先确认是给谁的，不要重新保存" if ahead else text)
+        if other:
+            text = f"有 {len(other)} 份的姓名和所在计划的学生不是一个人，上线后归计划的学生。"
+            tell(f"{text}先确认是给谁的" if ahead else text)
+        if ahead:
+            _one_by_one(report, shared + other)
+        if renamed := [task.task for task in tasks[visibility.MOVED] if not task.named]:
+            report.say(
+                f"有 {len(renamed)} 份以后归所在计划的学生，不看作业上的姓名：{_some(renamed)}"
             )
-            if reason := HIDDEN.get(kind.removeprefix(visibility.HIDDEN)):
-                tell(f"有 {count} 份上线后学生看不到（{reason}）：{which}")
-            elif kind == visibility.MOVED:
-                report.say(f"有 {count} 份以后归所在计划的学生，不看作业上的姓名：{which}")
+        for kind, reason in HIDDEN.items():
+            if some := [task.task for task in tasks[visibility.HIDDEN + kind]]:
+                profiles = _ids(found["profiles"][visibility.HIDDEN + kind])
+                tell(
+                    f"有 {len(some)} 份上线后学生看不到（{reason}）：{_some(some)}，档案 {profiles}"
+                )
+
+
+def _some(tasks):
+    return f"作业 {_ids(sorted(tasks)[:10])}{' 等' if tasks[10:] else ''}"
 
 
 def parents(report):
@@ -308,16 +344,33 @@ def parents(report):
 
 
 def namesakes(report):
-    """Where the last two come from. Pages do not list the profiles which are deleted."""
-    sharing = defaultdict(list)
+    """Where the last two come from. Pages do not list the profiles which are deleted.
+
+    Homework is still assigned by name. Of two profiles in use the second would get none.
+    """
+    since = (beijing_today() - LATELY).isoformat()
+    names = db.session.query(Task.student_name).filter(Task.date >= since).distinct()
+    busy, sharing = {name for (name,) in names}, defaultdict(list)
     for profile in StudentProfile.query.order_by(StudentProfile.id):
         sharing[profile.full_name].append(profile)
     groups = [g for g in sharing.values() if len(g) > 1 and not all(p.is_deleted for p in g)]
     report.head("同名的学生档案")
     for group in groups:
         gone = [profile.id for profile in group if profile.is_deleted]
-        how = f"其中 {_ids(gone)} 已经删除" if gone else "都在用"
-        report.say(f"档案 {_ids(profile.id for profile in group)} 同名，{how}。")
+        live = [profile.id for profile in group if not profile.is_deleted]
+        text = f"档案 {_ids(profile.id for profile in group)} 同名"
+        if gone:
+            text += f"，其中 {_ids(gone)} 已经删除"
+        if len(live) > 1:
+            text += f"，{_ids(live)} 都在用，" if gone else "，都在用，"
+            if group[0].full_name in busy:
+                report.stop(
+                    f"{text}最近 {LATELY.days} 天有作业。"
+                    f"作业按姓名布置，上线后新布置的只会到档案 {min(live)}"
+                )
+                continue
+            text += f"最近 {LATELY.days} 天没有作业"
+        report.say(f"{text}。")
     if not groups:
         report.say("没有。")
 

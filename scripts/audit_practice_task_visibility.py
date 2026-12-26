@@ -14,6 +14,9 @@ The file is opened read-only. What the rule reads is copied into memory in a few
 never the answers, so a site at work is not kept waiting. Tables and columns that the deployed
 schema adds later are added to the copy only. Output is aggregate counts. --ids N lists up to N
 task ids per category for follow-up (no names).
+
+It says whose a task will be, not whose it should be. Where students share a name, the old pages
+gave every task to the first profile with that name.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ import sqlite3
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -51,6 +55,7 @@ NARROWED = "narrowed: shared name, now only the owning student"
 MOVED = "moved: owner's name differs from task.student_name"
 NOBODY = "nobody before or after"
 HIDDEN = "hidden: "
+SHARED = HIDDEN + "name shared by profiles in use"
 
 # What practice_access reads of these: whose submission it was. Each is looked up by the first.
 EVIDENCE = {
@@ -58,6 +63,17 @@ EVIDENCE = {
     PracticeRound: ("attempt_id", "student_id"),
     ListeningTestSubmission: ("task_id", "student_name"),
 }
+
+
+class Found(NamedTuple):
+    """A task of a category, for whoever has to find out whose it should be. Never a name."""
+
+    task: int
+    date: str
+    creator: int | None  # the account which assigned it
+    plan: int | None
+    owner: int | None  # the profile which has it by the new rule
+    named: list  # the profiles in use which have the name on the task
 
 
 def _memory_copy(path, days) -> sqlite3.Connection:
@@ -94,7 +110,7 @@ def _memory_copy(path, days) -> sqlite3.Connection:
     return memory
 
 
-def _hidden_reason(task: Task, profiles_by_id) -> str:
+def _hidden_reason(task: Task, profiles_by_id, shared) -> str:
     if task.practice_student_id is not None:
         bound = profiles_by_id.get(task.practice_student_id)
         if bound is None or bound.is_deleted:
@@ -110,7 +126,7 @@ def _hidden_reason(task: Task, profiles_by_id) -> str:
         return HIDDEN + "study plan belongs to another or deleted student"
     if task.practice_student_id is not None:
         return HIDDEN + "bound to another student"
-    return HIDDEN + "name shared with another or deleted profile"
+    return SHARED if shared else HIDDEN + "name shared with a deleted profile"
 
 
 def audit(path, *, since: str | None = None, until: str | None = None, ids: int = 0) -> dict:
@@ -161,13 +177,16 @@ def _count(ids):
         elif owner is not None:
             category = MOVED
         elif before:
-            category = _hidden_reason(task, by_id)
+            category = _hidden_reason(task, by_id, len(before) > 1)
         else:
             category = NOBODY
         categories[category] += 1
         students[category].update(before | ({owner} if owner else set()))
-        if ids and len(examples[category]) < ids:
-            examples[category].append(task.id)
+        if len(examples[category]) < ids:
+            plan = task.plan_item.plan_id if task.plan_item else None
+            examples[category].append(
+                Found(task.id, task.date, task.created_by, plan, owner, sorted(before))
+            )
     return {
         "tasks": sum(categories.values()),
         "categories": dict(categories),
@@ -189,7 +208,8 @@ def main(argv=None):
         line = f"  {count:7d}  {category}  (students involved: {report['students'][category]})"
         print(line)
         if report["examples"].get(category):
-            print("           task ids: " + ", ".join(map(str, report["examples"][category])))
+            numbers = ", ".join(str(found.task) for found in report["examples"][category])
+            print("           task ids: " + numbers)
     return 0
 
 

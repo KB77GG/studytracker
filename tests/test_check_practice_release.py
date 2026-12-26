@@ -340,7 +340,7 @@ class PracticeReleaseTest(first.Server):
         self.assertIn("今天和以后的作业一共 1 份", self.look(0))
         past = self.task(name("deleted before"), when=-5)
         said = self.look(0)
-        reason = "姓名和另一份档案相同"
+        reason = "姓名和一份已经删除的档案相同"
         self.assertIn(f"  有 1 份上线后学生看不到（{reason}）：作业 {past}，", said)
         ahead = self.task(name("deleted before"), when=2)
         said = self.look(1)
@@ -354,8 +354,60 @@ class PracticeReleaseTest(first.Server):
         self.assertIn(
             f"✗ 有 1 份上线后学生看不到（所在的计划项已经删除）：作业 {gone}，", self.look(1)
         )
-        self.sql(f"UPDATE task SET student_name = '{name('a')}' WHERE id = {own}")
-        self.assertIn(f"有 1 份以后归所在计划的学生，不看作业上的姓名：作业 {own}", self.look(1))
+        self.sql(f"DELETE FROM task WHERE id = {gone}")
+        self.sql(f"UPDATE task SET student_name = '{name('before')}' WHERE id = {own}")
+        self.assertIn(f"有 1 份以后归所在计划的学生，不看作业上的姓名：作业 {own}", self.look(0))
+        self.sql(f"UPDATE task SET student_name = '{name('a')}', created_by = 7 WHERE id = {own}")
+        said = self.look(1)
+        self.assertIn("✗ 有 1 份的姓名和所在计划的学生不是一个人，上线后归计划的学生。先确认", said)
+        self.assertIn(f"作业 {own}，{day(2)}，账号 7 布置。上线后归档案 {live}（计划 1）", said)
+        self.assertIn(f"作业上的姓名对应档案 {plain}\n", said)
+        self.sql(f"UPDATE task SET date = '{day(-2)}' WHERE id = {own}")
+        self.assertIn(
+            "  有 1 份的姓名和所在计划的学生不是一个人，上线后归计划的学生。\n", self.look(0)
+        )
+
+    def test_two_students_in_use_with_the_same_name(self):
+        """One owner by the new rule is no proof. The old pages file whatever is saved with the
+        first of them, so that saving it again only hides who it was for."""
+        name = "Synthetic Student twice"
+        first_one, _ = self.student(name)
+        intended, _ = self.student(name + " ")
+        self.sql(f"UPDATE student_profile SET full_name = '{name}' WHERE id = {intended}")
+        self.assertIn(
+            f"  档案 {first_one}、{intended} 同名，都在用，最近 60 天没有作业。", self.look(0)
+        )
+        both = f"作业上的姓名对应档案 {first_one}、{intended}\n"
+        ahead = self.task(name, when=1, created_by=7)
+        said = self.look(1)
+        shared = "✗ 有 1 份的姓名有几份档案在用，上线后最多一份看得到。先确认是给谁的，不要重新保存"
+        self.assertIn(shared, said)
+        self.assertIn(f"  作业 {ahead}，{day(1)}，账号 7 布置。上线后谁也看不到，{both}", said)
+        self.assertIn(f"✗ 档案 {first_one}、{intended} 同名，都在用，最近 60 天有作业。", said)
+        self.assertIn(f"上线后新布置的只会到档案 {first_one}", said)
+
+        self.sql(f"UPDATE task SET plan_item_id = {self.plan(first_one)} WHERE id = {ahead}")
+        said = self.look(1)
+        self.assertIn(shared, said)
+        self.assertIn(f"上线后归档案 {first_one}（计划 1），{both}", said)
+        later = self.task(name, when=2)
+        with patch.object(check, "MOST", 1):
+            said = self.look(1)
+        self.assertIn(f"  作业 {ahead}，", said)
+        self.assertNotIn(f"  作业 {later}，", said)
+        self.assertIn("  还有 1 份没有列出来。", said)
+        self.sql(f"DELETE FROM task WHERE id = {later}")
+
+        self.sql(f"UPDATE task SET date = '{day(-5)}', created_by = NULL WHERE id = {ahead}")
+        said = self.look(1)  # what the second of them gets from now on is still at stake
+        self.assertIn("  有 1 份的姓名有几份档案在用，上线后最多一份看得到。\n", said)
+        self.assertNotIn("先确认", said)
+        self.assertNotIn(f"  作业 {ahead}，", said)
+        self.assertIn("✗ 档案", said)
+        self.sql(f"UPDATE student_profile SET is_deleted = 1 WHERE id = {intended}")
+        self.assertIn(
+            f"档案 {first_one}、{intended} 同名，其中 {intended} 已经删除。", self.look(0)
+        )
 
     def test_parents_of_a_student_with_a_namesake(self):
         name = "Synthetic Student {}".format
@@ -377,7 +429,7 @@ class PracticeReleaseTest(first.Server):
         self.assertIn("3 条家长绑定，1 条照常可以查看。", said)
         self.assertIn("✗ 1 位家长上线后看不到孩子的记录", said)
         self.assertIn(f"：账号 51，孩子的档案 {child}、{other}\n", said)
-        self.assertIn(f"档案 {child}、{other} 同名，都在用。", said)
+        self.assertIn(f"档案 {child}、{other} 同名，都在用，最近 60 天没有作业。", said)
 
     # ---- How it looks ----
 
