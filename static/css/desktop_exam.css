@@ -57,6 +57,7 @@ input[type=checkbox],input[type=radio] {width:18px; height:18px; margin:0 9px 2p
 dialog {margin:auto; width:450px}
 dialog::backdrop {background:#15213759}
 dialog p,#help {margin:12px 0 22px; color:var(--muted)}
+dialog button+button,#retry:not([hidden])+#leave {margin-left:8px}
 #blocked {max-width:630px; margin-top:7vh}
 #blocked.locked {border-top:4px solid var(--red)}
 #blocked.locked #reason {color:var(--red)}
