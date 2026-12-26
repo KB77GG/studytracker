@@ -1,4 +1,4 @@
-"""Who binds as a teacher, a student or a parent. All names and records are made up."""
+"""Who is a teacher, and whose daily report a parent gets. All names and records are made up."""
 
 import time
 import unittest
@@ -9,9 +9,11 @@ from flask import Flask
 
 from api import wechat
 from api.miniprogram import mp_bp
-from models import StudentProfile, User, db
+from models import ParentStudentLink, PlanItem, StudentProfile, StudyPlan, User, db
+from services.task_date_gate import beijing_today
 
 KEY = "synthetic-signing-key-with-enough-bytes"
+NOT_BOUND = (403, {"ok": False, "error": "student_not_bound"})
 
 
 class AccountBinding(unittest.TestCase):
@@ -118,9 +120,7 @@ class AccountBinding(unittest.TestCase):
         self.assertEqual(self.sign_in("earlier")["id"], teacher.id)
 
     def test_students_and_parents_bind_as_always(self):
-        child = StudentProfile(full_name="合成学生甲")
-        db.session.add(child)
-        db.session.commit()
+        child = self.child("合成学生甲")
         student, parent = self.user("wx_1", openid="one"), self.user("wx_2", openid="two")
         said = self.ask("wechat/bind", student, json={"role": "student", "name": child.full_name})
         self.assertEqual(said, (200, {"ok": True, "role": "student"}))
@@ -129,6 +129,62 @@ class AccountBinding(unittest.TestCase):
         said = self.ask("wechat/bind", parent, json=sent)
         self.assertEqual(said, (200, {"ok": True, "role": "parent"}))
         self.assertEqual(parent.role, "parent")
+        self.assertEqual(self.report(parent, child.id)[0], 200)
+
+    def child(self, name):
+        """A student with one thing to do today and what the teacher said about it."""
+        number = StudentProfile.query.count()
+        child = StudentProfile(full_name=name, guardian_view_token=f"synthetic-{number}")
+        db.session.add(child)
+        db.session.flush()
+        plan = StudyPlan(student_id=child.id, plan_date=beijing_today(), created_by=1)
+        text = {"task_name": f"计划 {number}", "review_comment": f"评语 {number}"}
+        plan.items.append(PlanItem(exam_system="合成", module="合成", **text))
+        db.session.add(plan)
+        db.session.commit()
+        return child
+
+    def parent_of(self, name):
+        parent = self.user(f"wx_parent_{name}", User.ROLE_PARENT)
+        link = ParentStudentLink(parent_id=parent.id, student_name=name, is_active=True)
+        db.session.add(link)
+        db.session.commit()
+        return parent, link
+
+    def report(self, parent, number):
+        query = {"student_id": number, "date": beijing_today().isoformat()}
+        return self.ask("miniprogram/parent/report", parent, query_string=query)
+
+    def test_a_parent_gets_the_report_of_the_own_child_only(self):
+        own, other = self.child("合成学生甲"), self.child("合成学生乙")
+        (parent, _), (stranger, _) = map(self.parent_of, (own.full_name, other.full_name))
+        self.assertEqual(self.report(stranger, other.id)[0], 200)
+        status, said = self.report(parent, own.id)
+        self.assertEqual((status, said["ok"]), (200, True))
+        shown = [(task["name"], task["comment"]) for task in said["report"]["tasks"]]
+        self.assertEqual(shown, [("计划 0", "评语 0")])
+        for number in (other.id, 99, 0, "x", f"{own.id}x"):
+            with self.subTest(number=number):
+                self.assertEqual(self.report(parent, number), NOT_BOUND)
+
+    def test_no_report_where_the_binding_does_not_say_whose_it_is(self):
+        child = self.child("合成学生甲")
+        parent, link = self.parent_of(child.full_name)
+        self.assertEqual(self.report(parent, child.id)[0], 200)
+        link.is_active = False
+        db.session.commit()
+        self.assertEqual(self.report(parent, child.id), NOT_BOUND)
+
+        link.is_active = True
+        namesake = self.child(child.full_name)  # a parent is linked to a name
+        for one in (child, namesake):
+            self.assertEqual(self.report(parent, one.id), NOT_BOUND)
+        db.session.delete(namesake)
+        db.session.commit()
+        self.assertEqual(self.report(parent, child.id)[0], 200)
+        child.is_deleted = True
+        db.session.commit()
+        self.assertEqual(self.report(parent, child.id), NOT_BOUND)
 
 
 if __name__ == "__main__":

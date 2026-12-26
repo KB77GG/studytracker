@@ -44,6 +44,7 @@ from .stats_utils import (
     summarize_today_status,
     summarize_weekly,
 )
+from services import parent_access
 from services.vocabulary_attempt_reporting import dictation_attempt_display
 from services.web_practice_reporting import web_practice_task_report
 from services.web_practice_tasks import web_practice_payload, web_practice_required
@@ -3042,9 +3043,11 @@ def get_child_report():
     if not student_id:
         return jsonify({"ok": False, "error": "missing_student_id"}), 400
         
-    # 验证权限：确保该家长绑定了这个孩子
-    # ... (省略严格验证，假设前端传来的 student_id 是合法的)
-    
+    # 只能看自己绑定的孩子
+    student = parent_access.profile_of(request.current_api_user, student_id)
+    if not student:
+        return jsonify({"ok": False, "error": "student_not_bound"}), 403
+
     target_date = date.today()
     if date_str:
         try:
@@ -3053,7 +3056,7 @@ def get_child_report():
             pass
             
     plan = StudyPlan.query.filter_by(
-        student_id=student_id, 
+        student_id=student.id,
         plan_date=target_date
     ).first()
     
