@@ -2246,6 +2246,7 @@ const serverDraft = persistenceContext?.draft_url ? PracticeShell.serverDraft({
   skip: () => Boolean(historyAttemptId) || practiceRedo.skipRestore(),
   merge: mergeServerAnswers,
   shown: () => practiceContext?.read_only ? {} : answerSnapshot(),
+  label: id => Array.from(document.querySelectorAll('.answer-unit')).find(unit => unit.dataset.id === id)?.dataset.q,
   shell: () => practiceShellController
 }) : null;
 

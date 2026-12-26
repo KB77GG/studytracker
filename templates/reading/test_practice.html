@@ -882,6 +882,7 @@ const serverDraft = persistenceContext?.draft_url ? PracticeShell.serverDraft({
   skip: () => Boolean(historyAttemptId) || practiceRedo.skipRestore(),
   merge: mergeReadingExamDraft,
   shown: () => practiceContext?.read_only ? {} : answers,
+  label: id => allQuestions().find(question => String(question.id) === id)?.number,
   shell: () => practiceShellController
 }) : null;
 

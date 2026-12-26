@@ -796,7 +796,7 @@
   }
 
   // Don't interrupt audio or a running clock with a modal. Answers are text, never markup.
-  function showDraftChoice(doc, rows, choose) {
+  function showDraftChoice(doc, rows, choose, label) {
     if (!doc.body || !rows.length) return null;
     const box = doc.createElement("details");
     box.dataset.draftChoice = "";
@@ -810,7 +810,7 @@
     list.style.cssText = "overflow:auto;max-height:30vh;overflow-wrap:anywhere;margin:8px 0";
     for (const {id, local, remote} of rows) {
       const item = doc.createElement("div");
-      item.textContent = `题号 ${id}　服务器 ${remote || "（空）"}　原本机 ${local}`;
+      item.textContent = `题号 ${label(id) || id}　服务器 ${remote || "（空）"}　原本机 ${local}`;
       list.append(item);
     }
     box.append(summary, list);
@@ -839,8 +839,11 @@
      ``merge(answers, known)`` shows what was read. An answer in the page which is not as the
      server last had it (``known``) was not sent yet and stays. For the others the server is right.
      If the server then lacks some of what the page has (``shown``), the page's ``shell`` saves it.
-     ``skip`` says that there is nothing to read, as when a student starts over. */
-  function serverDraft({ url, key, skip, merge, shown = () => ({}), shell = () => null, submitting = () => false }, win = window) {
+     ``skip`` says that there is nothing to read, as when a student starts over.
+     ``label`` gives the number which the paper shows for the key of an answer. */
+  function serverDraft({
+    url, key, skip, merge, shown = () => ({}), shell = () => null, submitting = () => false, label = () => ""
+  }, win = window) {
     const name = `${key}:server`;
     const receipt = readJson(win.localStorage, name);
     const valid = value => value && typeof value === "object" && !Array.isArray(value);
@@ -917,7 +920,7 @@
       writeJson(win.localStorage, choiceKey, choices);
       const expanded = notice?.open;
       notice?.remove();
-      notice = showDraftChoice(win.document, choices, choose);
+      notice = showDraftChoice(win.document, choices, choose, label);
       if (notice && expanded) notice.open = true;
     }
 

@@ -16,11 +16,12 @@ const PracticeShell = require('../static/js/practice_shell.js');
 
 function open({here = {}, server, blocked} = {}) {
   const units = [2, 3, 4, 5].map(id => {
-    const unit = {dataset: {id: String(id), kind: 'text'}, assigned: 0, text: ''};
+    const unit = {dataset: {id: String(id), q: String(id + 10), kind: 'text'}, assigned: 0, text: ''};
     Object.defineProperty(unit, 'value', {get: () => unit.text, set(value) { unit.text = value; unit.assigned += 1; }});
     return unit;
   });
   const status = {dirty: 0, restored: 0}, writes = [], reads = [];
+  let label;
   const stored = new Map([['key', JSON.stringify(here)], ...(server ? [['key:server', JSON.stringify(server)]] : [])]);
   const guard = () => { if (blocked) throw Error('storage is off'); };
   const localStorage = {
@@ -41,7 +42,7 @@ function open({here = {}, server, blocked} = {}) {
   };
   const win = {document, localStorage, fetch, AbortController, setTimeout, clearTimeout};
   const page = templateRuntime('listening', {sections: []}, {
-    PracticeShell: {serverDraft: options => PracticeShell.serverDraft(options, win)}, document, localStorage, fetch,
+    PracticeShell: {serverDraft(options) { ({label} = options); return PracticeShell.serverDraft(options, win); }}, document, localStorage, fetch,
     persistenceContext: {draft_url: '/draft/listening'}, historyAttemptId: '', storageKey: 'key', latestResults: [],
     practiceRedo: {skipRestore: () => Boolean(page.redone), suppressDraftWrites: () => false},
     practiceShellController: {markRestored() { status.restored += 1; }, markDirty() { status.dirty += 1; }},
@@ -54,7 +55,7 @@ function open({here = {}, server, blocked} = {}) {
   page.restoreAnswers();
   page.serverDraft.read();
   return {
-    page, units, status, writes, reads, stored, type, shown, turn,
+    page, units, status, writes, reads, stored, type, shown, turn, label,
     save: () => page.persistAnswers('debounce'), comesBack: () => visible.visibilitychange()
   };
 }
@@ -116,6 +117,7 @@ test('on upgrade an old listening answer needs an explicit choice to replace a d
   assert.deepEqual(f.shown(), ['door', 'river', '', '']);
   assert.equal(f.status.dirty, 0);
   assert.deepEqual(f.writes, []);
+  assert.equal(f.label('2'), '12', 'the number on the paper');
 });
 
 test('old listening cache: a clear and typing during a slow retry win, and a local-only answer survives', async () => {

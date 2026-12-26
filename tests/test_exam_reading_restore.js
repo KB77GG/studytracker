@@ -44,7 +44,7 @@ function fixture(controls, saved = {}, server = {}) {
   const writes = [];
   const status = {dirty: false, syncs: 0};
   const examContext = {draft_url: '/draft/reading'};
-  const testData = {passages: [{groups: [{questions: Array.from({length: 10}, (_, id) => ({id}))}]}]};
+  const testData = {passages: [{groups: [{questions: Array.from({length: 10}, (_, id) => ({id, number: id + 10}))}]}]};
   const document = {activeElement: null, visibilityState: 'visible', addEventListener() {}, getElementById(id) {
     return {questionPanel: panel, examSavedIndicator: indicator, examFinishBtn: finish}[id];
   }};
@@ -71,7 +71,7 @@ function fixture(controls, saved = {}, server = {}) {
     clearTimeout() { read.alarm = null; }
   };
   const context = templateRuntime('reading', testData, {
-    PracticeShell: {serverDraft: options => PracticeShell.serverDraft(options, win)},
+    PracticeShell: {serverDraft(options) { status.label = options.label; return PracticeShell.serverDraft(options, win); }},
     examContext, persistenceContext: examContext, historyAttemptId: '', examDraftStorageKey: 'exam',
     practiceRedo: {skipRestore: () => false, suppressDraftWrites: () => false},
     resultMode: false, practiceShellController: {
@@ -104,6 +104,7 @@ test('on upgrade an old reading cache without a receipt cannot overwrite a diffe
   assert.deepEqual(JSON.parse(f.storage.value), {6: 'TRUE', 7: 'filled', 8: ''});
   assert.equal(f.status.dirty, false);
   assert.deepEqual(f.writes, []);
+  assert.equal(f.status.label('6'), 16, 'the number on the paper');
 });
 
 test('old reading cache: a new edit, a new clear and a local-only field survive a slow first read', async () => {

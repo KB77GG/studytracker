@@ -9,7 +9,7 @@ const {numbering, serverDraft} = require('../static/js/practice_shell.js');
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
-function open({stored = {}, skip = () => false, shown, merge, submitting} = {}) {
+function open({stored = {}, skip = () => false, shown, merge, submitting, label} = {}) {
   const store = new Map(Object.entries(stored).map(([key, value]) => [key, JSON.stringify(value)]));
   const reads = [], merges = [], said = [], listeners = {}, timers = new Map();
   const win = {
@@ -32,16 +32,16 @@ function open({stored = {}, skip = () => false, shown, merge, submitting} = {}) 
   };
   const page = {markDirty: () => said.push('dirty'), markRestored: () => said.push('restored')};
   const draft = serverDraft({
-    url: '/draft', key: 'paper', skip, shown, submitting, shell: () => page,
+    url: '/draft', key: 'paper', skip, shown, submitting, label, shell: () => page,
     merge: merge || ((answers, known) => merges.push([answers, known]))
   }, win);
   return {draft, reads, merges, said, store, timers, win, known: () => JSON.parse(store.get('paper:server') || 'null'), show: () => listeners.visibilitychange()};
 }
 
-function upgrade(stored = {paper: {1: 'local'}}) {
+function upgrade(stored = {paper: {1: 'local'}}, label) {
   const answers = {...stored.paper};
   const f = open({
-    stored, shown: () => answers, submitting: () => f.busy,
+    stored, label, shown: () => answers, submitting: () => f.busy,
     merge(remote, before) {
       for (const [id, value] of Object.entries(remote)) {
         if (!(id in answers) || answers[id] === before[id]) answers[id] = value;
@@ -75,6 +75,16 @@ test('an undecided conflict survives closing the tab, and restore reads other an
   assert.deepEqual(g.answers, {1: 'local', 2: 'other device'});
   assert.equal(g.store.has('paper:choice'), false);
   assert.equal(g.said.at(-1), 'dirty');
+});
+
+test('a difference is named by the number on the paper, not by the key of the answer', async () => {
+  const f = upgrade({paper: {515: 'local', 516: 'old'}}, id => ({515: 1})[id]);
+  const first = f.draft.read();
+  f.reads[0].reply({515: 'server', 516: ''});
+  await first;
+  assert.deepEqual(f.notice.children[1].children.map(item => item.textContent), [
+    '题号 1　服务器 server　原本机 local', '题号 516　服务器 （空）　原本机 old'
+  ]);
 });
 
 test('restoring is blocked during submission and a failed refresh never accepts stale answers', async () => {
