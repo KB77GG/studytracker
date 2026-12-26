@@ -7,7 +7,8 @@ these, byte for byte.
 
 Weekly parts are new every week and not on the list. Their name is the digest of what was
 downloaded, which tells that the file has not changed since, not that the download was complete.
-So the transcript which came with the part or the count of its encoder has to agree with it, too.
+So the transcript which came with the part, with a time for its last sentence, or the count of the
+encoder has to agree with it, too.
 
 Any other recording waits for a check, and nothing is guessed from it. Only desktop exams and
 replacements ask for this. An exam in the browser starts as it always did.
@@ -39,10 +40,12 @@ class Unproven(ValueError):
 @lru_cache(maxsize=4)
 def _read(path, modified):
     """{name below static/: {digest: (seconds, bytes)}}"""
-    recordings = json.loads(Path(path).read_text(encoding="utf-8"))["recordings"]
+    content = json.loads(Path(path).read_text(encoding="utf-8"))
+    if content["schema_version"] != proof.LIST_VERSION:
+        raise ValueError("made by other rules")
     return {
         name: {row["sha256"]: (float(row["seconds"]), int(row["bytes"])) for row in rows}
-        for name, rows in recordings.items()
+        for name, rows in content["recordings"].items()
     }
 
 
@@ -77,17 +80,15 @@ def _measured(path, size, modified):
 
 
 def spoken(part):
-    """When the last sentence of a part ends, in seconds, or None. Weekly ones have a transcript."""
+    """What the transcript of a part tells. Weekly ones have one."""
     rows = part.get("transcript")
-    rows = rows if isinstance(rows, list) else []
-    end = proof.last(row.get("end_time") for row in rows if isinstance(row, dict))
-    return end and end / 1000
+    return proof.transcript(rows if isinstance(rows, list) else [])
 
 
-def seconds(path, end=None, running=False):
+def seconds(path, told=proof.NOTHING, running=False):
     """How long the recording lasts, or Unproven. OSError and ValueError for an unusable file.
 
-    ``end`` is when its last sentence ends. What already runs goes on with the file which is there.
+    ``told`` is what its transcript tells. What already runs goes on with the file which is there.
     """
     stat = path.stat()
     digest = _asset_digest(str(path), stat.st_size, stat.st_mtime_ns, stat.st_ino)
@@ -99,7 +100,7 @@ def seconds(path, end=None, running=False):
     if not (running or imported):
         raise Unproven(UNCHECKED)
     length, lost, counted = _measured(path, stat.st_size, stat.st_mtime_ns)
-    if not running and (reason := proof.against(length, counted, end, lost)):
+    if not running and (reason := proof.against(length, counted, told, lost)):
         raise Unproven("待核，" + reason)
     return length
 
@@ -142,7 +143,7 @@ def unchecked(paper):
         if not path:
             return True
         sizes = {size for _seconds, size in known.get(_name(path), {}).values()}
-        noted = _imported(path) and (spoken(part) or _counted(path))
+        noted = _imported(path) and (spoken(part).whole or _counted(path))
         if not noted and path.stat().st_size not in sizes:
             return True
     return False

@@ -27,6 +27,16 @@ def song(seconds, count=False, variable=False):
     return LARGE[:36] + b"Xing\0\0\0\1" + number.to_bytes(4, "big") + LARGE[48:] + frames
 
 
+def sentences(ends):
+    """The transcript of the source: one sentence for each end, None for one without a time."""
+    rows = []
+    for end in ends if isinstance(ends, list) else [ends]:
+        start, end = end if isinstance(end, tuple) else (0.4, end)
+        times = {} if end is None else {"start_time": start, "end_time": end}
+        rows.append({"text": "Synthetic audio transcript.", **times})
+    return rows
+
+
 def part(number, raw, end):
     """(the exam of the source, its answers): one part with ten questions."""
     exam, answers = source.paper("listening", multiple=True)
@@ -37,16 +47,14 @@ def part(number, raw, end):
     answers |= {question["id"]: "orchard" for question in rest}
     group = {"id": "103", "partId": unit["id"], "type": "fill-in-the-blank", "questions": rest}
     unit["groups"].append(group | {"description": "Write ONE WORD ONLY."})
-    spoken = {"text": "Synthetic audio transcript.", "start_time": 0.4, "end_time": end}
-    if end is None:
-        spoken = {"text": spoken["text"]}
-    unit["articleJson"] = json.dumps({"segments": [spoken]})
+    unit["articleJson"] = json.dumps({"segments": sentences(end)})
     return exam, answers
 
 
 def install(root, *recordings):
     """The id of a paper whose parts have these recordings, [(bytes, end of the last sentence)].
 
+    A list of ends stands for several sentences, a pair for the start and the end of one.
     ``root`` is the folder of the app. The state directory is the one of the environment.
     """
     state, groups, selections = Path(state_directory(root)), [], []

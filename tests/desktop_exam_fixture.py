@@ -52,7 +52,7 @@ def checked(static, *names):
         row = {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw), "seconds": seconds}
         known.setdefault("listening/" + name, []).append(row)
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({"schema_version": 1, "recordings": known}))
+    path.write_text(json.dumps({"schema_version": 2, "recordings": known}))
 
 
 def papers(static, seconds=12):

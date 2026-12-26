@@ -43,6 +43,7 @@ from services import mock_exam_history as history
 from services import mock_exam_paper_check as check
 from services import mock_exam_recordings as recordings
 from services import mock_exam_sitting as sitting
+from services.recording_proof import LIST_VERSION, Transcript
 from tests.arrival_race import Race
 from tests.desktop_exam_fixture import checked
 from tests.exam_integrity_e2e_support import exam_payload
@@ -735,18 +736,23 @@ class RecordingTest(ReplacementTest):
     def listed(self, path, size, seconds=5.2):
         row = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         row |= {"bytes": size, "seconds": seconds}
-        content = {"recordings": {"listening/" + path.name: [row]}}
+        content = {"schema_version": LIST_VERSION}
+        content["recordings"] = {"listening/" + path.name: [row]}
         (self.s.root / recordings.LIST).write_text(json.dumps(content))
 
     def test_without_a_list_nothing_is_taken_for_whole(self):
         path = self.s.root / recordings.LIST
         whole = path.read_text()
+        content = json.loads(whole)
         self.begin("listening")
         for name, damage in {
             "lost": path.unlink,
             "unreadable": lambda: path.write_text("{"),
-            "another shape": lambda: path.write_text('{"recordings": [1]}'),
-            "empty": lambda: path.write_text('{"recordings": {}}'),
+            "another shape": lambda: path.write_text(json.dumps(content | {"recordings": [1]})),
+            "empty": lambda: path.write_text(json.dumps(content | {"recordings": {}})),
+            "by earlier rules": lambda: path.write_text(
+                json.dumps(content | {"schema_version": 1})
+            ),
         }.items():
             with self.subTest(name):
                 damage()
@@ -768,7 +774,8 @@ class RecordingTest(ReplacementTest):
         self.refuses("和核验过的原件不一致")
         song.write_bytes(raw)
         with self.s.app.app_context():
-            self.assertAlmostEqual(recordings.seconds(song, 5), 200 * 1152 / 44100, places=2)
+            length = recordings.seconds(song, Transcript(5, True))
+            self.assertAlmostEqual(length, 200 * 1152 / 44100, places=2)
         self.replace()
 
     def test_panel_marks_papers_which_wait_for_a_check(self):

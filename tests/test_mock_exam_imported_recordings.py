@@ -25,16 +25,24 @@ def half(raw):
     return raw[: len(raw) // 2]
 
 
-# {name: (the recording at its import, the end of the last sentence, what a teacher reads)}
+NOTHING = "没有最后一句的时间，文件头也没有帧数"
+# {name: (the recording at its import, the ends of its sentences, what a teacher reads)}
 DOUBTFUL = {
     "cut, and the encoder had counted": (
         half(COUNTED),
         None,
         "只有 37.5 秒，文件头记录的是 59.9 秒",
     ),
-    "cut, and the transcript goes on": (half(WHOLE), 58, "只有 30.0 秒，最后一句在 58.0 秒"),
-    "cut before the last words": (weekly.song(56.8), 58, "只有 56.8 秒，最后一句在 58.0 秒"),
-    "nothing tells": (half(WHOLE), None, "没有原文时间轴，文件头也没有帧数"),
+    "cut, and the transcript goes on": (half(WHOLE), 58, "只有 30.0 秒，原文说到 58.0 秒"),
+    "cut before the last words": (weekly.song(56.8), 58, "只有 56.8 秒，原文说到 58.0 秒"),
+    "nothing tells": (half(WHOLE), None, NOTHING),
+    "cut, and only the first sentence has a time": (half(WHOLE), [10, None], NOTHING),
+    "cut, and the last sentence has no length": (half(WHOLE), [10, (25, 25)], NOTHING),
+    "cut before it was encoded": (
+        weekly.song(LONG / 2, count=True),
+        [58, None],
+        "只有 30.0 秒，原文说到 58.0 秒",
+    ),
     "a hole": (
         WHOLE[: len(WHOLE) // 3] + bytes(len(WHOLE) // 3) + WHOLE[len(WHOLE) // 3 * 2 :],
         30,
@@ -46,6 +54,9 @@ GOOD = {
     "variable bit rate, with a transcript": (weekly.song(LONG, variable=True), 58),
     "both": (COUNTED, 58),
     "the last sentence ends a little after the sound": (WHOLE, LONG + 0.9),
+    "counted, and only the first sentence has a time": (COUNTED, [10, None]),
+    "only the first sentence has no time": (WHOLE, [None, (10, 58)]),
+    "the sentence before ends later": (WHOLE, [(10, 58), (56, 57)]),
 }
 
 
@@ -112,8 +123,10 @@ class ReplacementTest(ImportedCase, browser.ReplacementTest):
 
     def test_the_panel_tells_before_the_choice(self):
         shown = {}
+        untimed = "cut, and only the first sentence has a time"
         for name, (raw, end) in {
             "nothing tells": DOUBTFUL["nothing tells"][:2],
+            "one sentence tells": (weekly.song(LONG / 3), DOUBTFUL[untimed][1]),
             **{name: GOOD[name] for name in ("variable bit rate, counted", "both")},
         }.items():
             with self.s.app.app_context():
@@ -126,10 +139,13 @@ class ReplacementTest(ImportedCase, browser.ReplacementTest):
         self.s.app.extensions["mock_exam_catalog"] = catalog
         page = self.panel()
         self.assertIn("nothing tells · 录音待核<", page)
+        self.assertIn("one sentence tells · 录音待核<", page)
         self.assertIn("variable bit rate, counted<", page)
         self.assertIn("both<", page)
         self.heard(DOUBTFUL["nothing tells"][0])
-        self.assertNotIn("录音待核", self.panel())
+        page = self.panel()
+        self.assertIn("nothing tells<", page)
+        self.assertIn("one sentence tells · 录音待核<", page)
 
 
 class WholeTest(ImportedCase, browser.ReplacementTest):

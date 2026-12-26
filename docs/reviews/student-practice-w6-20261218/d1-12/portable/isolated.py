@@ -69,7 +69,7 @@ def check_tools(root):
         root
         / "tests/desktop_listening_fixture.py": "471eaf3880747bb63035811ce0ee5c3026ab7a090693a8897f656b3c2efebadc",
         D
-        / "tests/desktop_exam_fixture.py": "547845647b808faea76c0e24157f856684eb29d8d9a46c03433027f451754005",
+        / "tests/desktop_exam_fixture.py": "c5663c1faac9a6d2036ad5ff72868aee32d3faafae5a67242dd028f45089f12a",
     }
     for p, h in pins.items():
         assert sha(checked(p)) == h, p
