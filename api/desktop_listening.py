@@ -82,8 +82,10 @@ def _material(material, n):
         return {}, frozenset()
     try:
         keys = _keys(payload, n)
+        if not keys:
+            return {}, frozenset()
         path = listening.audio_path(payload["sections"][n - 1])
-        if not keys or not path:
+        if not path:
             return {}, frozenset()
         desktop_listening_audio.source_stamp(path)
     except (KeyError, AttributeError, ValueError, TypeError, OSError, RuntimeError):

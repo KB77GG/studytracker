@@ -74,8 +74,10 @@
     const start = generation;
     try {
       if (desktop) {
-        request = verify(AbortSignal.timeout(10000), start);
-        await request;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        request = verify(controller.signal, start);
+        try { await request; } finally { clearTimeout(timeout); }
       } else {
         request = fetch('/api/practice/identity', {cache: 'no-store', credentials: 'same-origin'});
         const data = await (await request).json();

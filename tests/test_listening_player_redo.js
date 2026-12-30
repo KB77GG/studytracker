@@ -152,6 +152,29 @@ test('submitting redo correction grades locally without posting or changing firs
   assert.equal(graded.grade.accuracy, 100);
   assert.equal(graded.options.correction, true);
 });
+for (const taskId of ['task-7', '']) {
+  test('first attempt reaches storage even if rendering fails: ' + (taskId || 'free'), () => {
+    const r = runtime({ taskId, value: 'typed' });
+    r.currentDictationContext = {
+      segGlobalIdx: 9, level: 'standard', expected: ['original'], sourceText: 'original', hiddenIndices: [0],
+    };
+    r.freeProgress = {};
+    r.taskToken = 'synthetic';
+    r.computeDurationSeconds = () => 1;
+    const writes = [];
+    r.fetch = (url, options) => {
+      assert.equal(options.method, 'POST');
+      writes.push(JSON.parse(options.body).answers);
+      return new Promise(() => {});
+    };
+    r.saveFreeProgress = () => { writes.push(Array.from(r.freeProgress[9].answers_json)); return true; };
+    r.applyDictationGrade = () => { throw Error('display error'); };
+    vm.runInContext(extract('checkDictation()', 'updateAudioProgressDisplay()'), r);
+    assert.throws(() => r.checkDictation(), /display error/);
+    r.checkDictation();
+    assert.deepEqual(writes, [['typed']]);
+  });
+}
 test('inline player scripts remain valid JavaScript', () => {
   const blocks = [...source.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
   assert.ok(blocks.length > 0);

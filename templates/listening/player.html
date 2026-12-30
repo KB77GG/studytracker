@@ -2056,7 +2056,10 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     slot.classList.add('graded');
     slot.setAttribute('role', 'group');
     slot.setAttribute('aria-label', '第 ' + (index + 1) + ' 空，你的答案');
-    slot.replaceChildren(input, submitted, label);
+    slot.textContent = '';
+    slot.appendChild(input);
+    slot.appendChild(submitted);
+    slot.appendChild(label);
   }
 
   function renderChallengeResults(area, grade) {
@@ -2405,8 +2408,6 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     const gate = getFirstAttemptGate(context.segGlobalIdx, !!context.savedProgress);
     if (!gate.beginFirstAttempt()) return;
     freezeDictationLevel(context.segGlobalIdx, context.savedProgress);
-    applyDictationGrade(context, grade, { pendingSave: true });
-
     if (taskId) {
       const sent = practiceShellController?.version?.();
       fetch(`/api/student/listening/task/${taskId}/segment/${context.segGlobalIdx}`, {
@@ -2457,6 +2458,8 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
         markFirstAttemptSavePending(context, grade, answers);
         practiceShellController?.setStatus('保存失败，点击重试', 'error');
       });
+      // A display error must never prevent the first attempt from being sent.
+      applyDictationGrade(context, grade, { pendingSave: true });
     } else {
       freeProgress[context.segGlobalIdx] = {
         segment_index: context.segGlobalIdx,
@@ -2469,14 +2472,16 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
         answers_json: answers,
         training_level: context.level,
       };
-      if (saveFreeProgress()) {
+      const saved = saveFreeProgress();
+      if (!saved) delete freeProgress[context.segGlobalIdx];
+      applyDictationGrade(context, grade, { pendingSave: !saved });
+      if (saved) {
         applyCompletedMarkers(freeProgress);
         buildSentenceList();
         updatePracticeSubtitle(freeProgress, totalSegmentCount());
         confirmDisplayedFirstAttempt(freeProgress[context.segGlobalIdx]);
         practiceShellController?.markSaved();
       } else {
-        delete freeProgress[context.segGlobalIdx];
         markFirstAttemptSavePending(context, grade, answers);
         practiceShellController?.setStatus('保存失败，点击重试', 'error');
       }
