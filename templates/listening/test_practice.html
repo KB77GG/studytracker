@@ -1190,7 +1190,7 @@ if (window.location.protocol === 'file:') {
 <script src="{{ url_for('static', filename='js/listening_clip_player.js') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_renderers.js', v='20261226-3') }}"></script>
 {% include "practice/_navigation_defaults.html" %}
-<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226-3') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261230-1') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_redo.js', v='20261226-3') }}"></script>
 <script>
 const pageParams = new URLSearchParams(window.location.search);
@@ -2158,7 +2158,8 @@ async function persistAnswers(reason = 'local', signal) {
     practiceRedo.resume?.capture();
     refreshAnsweredCount();
     syncQuestionNav(latestResults);
-    localStorage.setItem(storageKey, JSON.stringify(answerSnapshot()));
+    const rows = answerSnapshot();
+    localStorage.setItem(storageKey, JSON.stringify(serverDraft ? serverDraft.local(rows) : rows));
   } catch (_error) {
     if (!serverDraft) return false;
   }

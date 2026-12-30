@@ -633,7 +633,7 @@ body[data-experience-mode="simulation"] .group {
 <script src="{{ url_for('static', filename='js/practice_modes.js') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_renderers.js', v='20261226-3') }}"></script>
 {% include "practice/_navigation_defaults.html" %}
-<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261226-3') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261230-1') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_redo.js', v='20261226-3') }}"></script>
 <script>
 const pageParams = new URLSearchParams(window.location.search);
@@ -770,7 +770,7 @@ async function persistExamDraft(reason = "local", signal) {
   if (practiceContext?.read_only || practiceRedo.suppressDraftWrites()) return true;
   try {
     practiceRedo.resume?.capture();
-    localStorage.setItem(examDraftStorageKey, JSON.stringify(answers));
+    localStorage.setItem(examDraftStorageKey, JSON.stringify(serverDraft ? serverDraft.local(answers) : answers));
   } catch (_error) {
     if (!serverDraft) return false;
   }

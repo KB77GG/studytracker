@@ -892,6 +892,20 @@
       if (!finished) writeJson(win.localStorage, name, answers);
     }
 
+    // Two tabs share the local draft. When an older tab edits one question and
+    // closes, do not cache its untouched fields over another tab's newer receipt.
+    // Only question-type tasks have a version. Exam snapshots stay unchanged.
+    function local(answers) {
+      if (!base || finished || skip()) return answers;
+      const latest = readJson(win.localStorage, name);
+      if (!valid(latest)) return answers;
+      const snapshot = { ...answers };
+      for (const id of Object.keys({ ...known, ...latest })) {
+        if ((answers[id] || "") === (known[id] || "")) snapshot[id] = latest[id] || "";
+      }
+      return snapshot;
+    }
+
     function dismiss() {
       notice?.remove();
       notice = null;
@@ -932,7 +946,10 @@
         if (same(remote, before[id]) || same(remote, local)) continue;
         const first = tried.reduce((found, one) => (same(one.answers[id], local) ? found || one : null), null);
         const older = writer?.browser === next.browser() ? first && first.save < writer.save : refused ? first : writer;
-        if (tried.some(one => same(one.answers[id], remote))) before[id] = remote; // sent from here
+        // Matching text alone cannot identify a writer. An earlier refusal
+        // may have contained exactly what another device just chose.
+        if (tried.some(one => same(one.answers[id], remote) &&
+            (!writer || (writer.browser === next.browser() && writer.save === one.save)))) before[id] = remote;
         else if (older) {
           if (local && !same(local, before[id])) rows.push({id, local, remote});
           before[id] = local;
@@ -1085,6 +1102,7 @@
           const before = { ...known };
           if (!answered(number.save, data.answers, data.version)) return true; // a later save is stored
           reconcile(data.answers, before, had, had, { ...data, refused: true });
+          tried = tried.filter(one => one.save > number.save);
           if (has(data.answers, shown())) return true;
         }
       } catch (_error) { /* offline, or given up */ }
@@ -1099,6 +1117,7 @@
       read,
       refresh,
       save,
+      local,
       number: next,
       has: answers => has(known, answers),
       sent, // pages from before ``save`` report their receipts

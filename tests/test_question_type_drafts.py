@@ -9,13 +9,19 @@ import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
+from flask import has_request_context, request
+from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from models import QuestionTypePracticeAttempt, StudentProfile, db
+from services import mock_exam_arrivals as arrivals
 from services import question_type_drafts as drafts
 from services.question_type_assignments import assignment_url, create_assignment
 from services.task_date_gate import beijing_today
@@ -279,23 +285,24 @@ class BusyTest(DraftTest):
         self.file = Path(folder.name) / "synthetic.db"
         self.database = f"sqlite:///{self.file}"
         super().setUp()
+        self.app.wsgi_app = arrivals.Line(self.app.wsgi_app)
         self.assertEqual(self.app.test_client().get(self.address).status_code, 200)
 
     def while_busy(self, *requests, then=lambda: None):
         """Send them one by one while somebody else writes. ``then`` is before that ends."""
-        from api import question_type_practice as routes
-
         waiting, replies = threading.Semaphore(0), [None] * len(requests)
-        original = routes.begin_write
+        original = arrivals.Place.take
 
-        def begin_write():
-            waiting.release()
-            original()
+        def queued(place):
+            first = not place.at
+            original(place)
+            if first:
+                waiting.release()
 
         other = sqlite3.connect(self.file, isolation_level=None)
         self.addCleanup(other.close)
         other.execute("BEGIN IMMEDIATE")
-        with patch.object(routes, "begin_write", begin_write):
+        with patch.object(arrivals.Place, "take", queued):
             threads = []
             for index, run in enumerate(requests):
 
@@ -349,21 +356,70 @@ class BusyTest(DraftTest):
         self.assertEqual((self.stored(), len(replies)), ({"q1": "2"}, 1))
 
     def test_a_save_which_waited_changes_nothing_that_was_handed_in_meanwhile(self):
-        from api import question_type_practice as routes
-
         page = self.page("a")
-        late, original = page.write(q1="FALSE"), routes.begin_write
-
-        def begin_write():
-            to = self.draft.replace("/draft?", "/submit?")
-            sent = self.app.test_client().post(to, json={"answers": {"1": "TRUE"}})
-            self.assertEqual((sent.status_code, sent.json["result"]["correct"]), (200, 1))
-            original()
-
-        with patch.object(routes, "begin_write", begin_write):
-            reply = page.send(late)
+        to = self.draft.replace("/draft?", "/submit?")
+        sent, reply = self.while_busy(
+            lambda: self.app.test_client().post(to, json={"answers": {"1": "TRUE"}}),
+            lambda: page.send(page.write(q1="FALSE")),
+        )
+        self.assertEqual((sent.status_code, sent.json["result"]["correct"]), (200, 1))
         self.assertEqual((reply.status_code, reply.json["ok"]), (403, False))
         self.assertEqual(self.stored(), {"1": "TRUE"})
+
+    def test_collect_after_an_in_time_save_reads_the_committed_answers(self):
+        page = self.page("a")
+        self.assertEqual(page.send(page.write(**{"1": "FALSE"})).status_code, 200)
+        ready, finish = threading.Event(), threading.Event()
+        until = datetime.utcnow() + timedelta(seconds=0.6)
+        with self.app.app_context():
+            QuestionTypePracticeAttempt.query.one().deadline_at = until
+            db.session.commit()
+
+        def updated(session, context):
+            if has_request_context() and request.method == "PUT":
+                ready.set()
+                self.assertTrue(finish.wait(4))
+
+        event.listen(Session, "after_flush", updated)
+        self.addCleanup(event.remove, Session, "after_flush", updated)
+        with ThreadPoolExecutor(2) as pool:
+            save = pool.submit(page.send, page.write(**{"1": "TRUE"}))
+            self.assertTrue(ready.wait(2))
+            self.assertLess(datetime.utcnow(), until)
+            time.sleep(max(0, (until - datetime.utcnow()).total_seconds()) + 0.03)
+            to = self.draft.replace("/draft?", "/submit?")
+            submit = pool.submit(self.app.test_client().post, to, json={"answers": {"1": "FALSE"}})
+            time.sleep(0.1)
+            finish.set()
+            self.assertEqual(save.result().status_code, 200)
+            self.assertEqual(submit.result().json["result"]["correct"], 1)
+        with self.app.app_context():
+            row = QuestionTypePracticeAttempt.query.one()
+            self.assertEqual(json.loads(row.answers_json), {"1": "TRUE"})
+            self.assertEqual(row.correct_count, 1)
+            self.assertNotIn("g1", json.loads(row.wrong_group_ids_json))
+            self.assertEqual(row.task.accuracy, row.accuracy)
+
+    def test_sending_the_body_only_after_the_deadline_does_not_count(self):
+        def expire():
+            with self.app.app_context():
+                QuestionTypePracticeAttempt.query.one().deadline_at = datetime.utcnow()
+                db.session.commit()
+
+        class Slow(BytesIO):
+            def read(self, *size):
+                expire()
+                return super().read(*size)
+
+        body = b'{"answers":{"1":"TRUE"}}'
+        reply = self.app.test_client().put(
+            self.draft,
+            input_stream=Slow(body),
+            content_length=len(body),
+            content_type="application/json",
+        )
+        self.assertEqual((reply.status_code, reply.json["error"]), (409, "time_expired"))
+        self.assertEqual(self.stored(), {})
 
     def test_a_save_which_was_here_in_time_counts_although_the_database_was_busy(self):
         page = self.page("a")

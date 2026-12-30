@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 from datetime import date, datetime, timedelta
-from functools import lru_cache
+from functools import lru_cache, wraps
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -28,6 +28,7 @@ from services.ielts_practice_scoring import (
     grade_listening_test_answers,
     grade_reading_test_answers,
 )
+from services.mock_exam_arrivals import specialty_turn
 from services.mock_exam_sitting import begin_write
 from services.practice_navigation import safe_local_target
 from services.question_type_assignments import (
@@ -932,20 +933,32 @@ def _draft_closed(task: Task, token: str, error: str, **more):
     return jsonify(ok=False, error=error, submitted=True, next_url=next_url, **more), 409
 
 
+def _ordered_write(view):
+    """Order complete requests first, then read task, snapshot and answers under the same lock."""
+
+    @wraps(view)
+    def write(task_id):
+        with specialty_turn(task_id) as arrived:
+            if arrived is None:
+                return jsonify(ok=False, error="not_saved"), 503
+            token = (request.args.get("token") or "").strip()
+            begin_write()
+            task, snapshot = _task_with_token(task_id, token)
+            if not task or not snapshot:
+                return jsonify(ok=False, error="task_not_found"), 404
+            if not _is_staff():
+                try:
+                    assert_task_write_allowed(task)
+                except TaskDateGateError as error:
+                    return jsonify(gate_error_payload(error)), error.status_code
+            return view(task, snapshot, _attempt(task, snapshot), token, arrived)
+
+    return write
+
+
 @question_type_practice_bp.put("/api/question-type-practice/task/<int:task_id>/draft")
-def save_task_draft(task_id: int):
-    arrived = datetime.utcnow()  # what was here in time counts, however busy the database is
-    token = (request.args.get("token") or "").strip()
-    task, snapshot = _task_with_token(task_id, token)
-    if not task or not snapshot:
-        return jsonify(ok=False, error="task_not_found"), 404
-    begin_write()
-    if not _is_staff():
-        try:
-            assert_task_write_allowed(task)
-        except TaskDateGateError as error:
-            return jsonify(gate_error_payload(error)), error.status_code
-    attempt = _attempt(task, snapshot)
+@_ordered_write
+def save_task_draft(task, snapshot, attempt, token, arrived):
     if attempt.submitted_at:
         return _draft_closed(task, token, "already_submitted")
     if _expired(attempt, arrived):
@@ -1025,17 +1038,8 @@ def task_audio_complete(task_id: int):
 
 
 @question_type_practice_bp.post("/api/question-type-practice/task/<int:task_id>/submit")
-def task_submit(task_id: int):
-    token = (request.args.get("token") or "").strip()
-    task, snapshot = _task_with_token(task_id, token)
-    if not task or not snapshot:
-        return jsonify(ok=False, error="task_not_found"), 404
-    if not _is_staff():
-        try:
-            assert_task_write_allowed(task)
-        except TaskDateGateError as error:
-            return jsonify(gate_error_payload(error)), error.status_code
-    attempt = _attempt(task, snapshot)
+@_ordered_write
+def task_submit(task, snapshot, attempt, token, arrived):
     if attempt.submitted_at:
         return jsonify(
             ok=True,
@@ -1045,7 +1049,7 @@ def task_submit(task_id: int):
         )
     data = request.get_json(silent=True) or {}
     incoming = data.get("answers") if isinstance(data.get("answers"), dict) else {}
-    answers = _json_object(attempt.answers_json) if _expired(attempt) else incoming
+    answers = _json_object(attempt.answers_json) if _expired(attempt, arrived) else incoming
     if not attempt.started_at:
         _start_non_listening_exam(attempt, task)
     grade = _finalize(task, snapshot, attempt, answers, data.get("duration_seconds"))

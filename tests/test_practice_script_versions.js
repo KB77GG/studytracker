@@ -22,7 +22,7 @@ const FILES = {
   'js/practice_motion.js': ['20261226-3', '2692b6732f85597d32811cbaef095acdf68624166c60270e4d4c8aa1d43639ad'],
   'js/practice_redo.js': ['20261226-3', '93da35940c81e8f17220c20290f05df7d95509bb013005083bec7cc3f491c2d2'],
   'js/practice_renderers.js': ['20261226-3', '04b2a7d130bac3a0097b473da4031fcc36437f437dcc0cba2030b765a425620b'],
-  'js/practice_shell.js': ['20261226-3', 'febcab0552abeed5d34ccbd2001dc75977a1cb6d9a940b282c29f15094680ee0'],
+  'js/practice_shell.js': ['20261230-1', '354e5db11a5b3cca14729d2900525bc91f15dc60f74d11f047875a61536ff3d4'],
   'js/reading_study.js': ['20261226-3', '91cf520c2b7e35008ff96efbf6572ade7334d145e351a926f34e329fb848539c'],
   'js/simulation_audio.js': ['20261226-3', 'fa560bb31c04da7cc2f6c192147d2c464d126adb5d57f33ae34e003af926d100']
 }

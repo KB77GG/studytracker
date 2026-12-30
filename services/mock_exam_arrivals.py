@@ -33,6 +33,7 @@ ADDRESS = re.compile(
     r"|/api/exam/\d+/session/([^/]+)/(?:draft|start|complete|submit|save)[-/\w]*"
     r"|/practice/desktop/exams/(\d+)/\w+/(?:save|submit|complete|expire|resume|event)"
 )
+SPECIALTY = re.compile(r"/api/question-type-practice/task/(\d+)/(?:draft|submit)")
 PLACE = "mock_exam.place"
 WAIT = 7  # seconds, longer than one request waits for a busy database
 LARGEST = 1_000_000  # bytes. A larger request is in line once the application has read it.
@@ -73,10 +74,14 @@ class Line:
         self.application = application
 
     def __call__(self, environ, start_response):
-        found = ADDRESS.fullmatch(environ.get("PATH_INFO", ""))
-        if not found:
+        path = environ.get("PATH_INFO", "")
+        if found := ADDRESS.fullmatch(path):
+            name = found[1] or found[2] or found[3]
+        elif found := SPECIALTY.fullmatch(path):
+            name = ("specialty", found[1].lstrip("0") or "0")  # separate from mock sitting IDs
+        else:
             return self.application(environ, start_response)
-        place = environ[PLACE] = Place(found[1] or found[2] or found[3])
+        place = environ[PLACE] = Place(name)
         if environ["REQUEST_METHOD"] in {"POST", "PUT"} and _whole(environ):
             place.take()
         try:
@@ -115,6 +120,20 @@ def turn(row):
         place.take()
         place.names |= {row.access_token, str(row.id)}
         return _line.wait_for(place.first, WAIT)
+
+
+@contextmanager
+def specialty_turn(task_id):
+    """One queue for drafts and hand-ins, including collection at the deadline."""
+    request.get_data()  # even for a long or streamed body, start only once all of it is here
+    place = _place() or Place(("specialty", str(task_id)))
+    try:
+        with _line:
+            place.take()
+            first = _line.wait_for(place.first, WAIT)
+        yield place.at if first else None
+    finally:
+        place.leave()
 
 
 @contextmanager

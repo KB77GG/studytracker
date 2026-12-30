@@ -37,7 +37,7 @@ function practice(kept = {}) {
 async function open(task, store = new Map(), { read = true } = {}) {
   const answers = JSON.parse(store.get('paper') || '{}')
   const requests = [], events = {}
-  const keep = () => store.set('paper', JSON.stringify(answers))
+  const keep = () => store.set('paper', JSON.stringify(page.draft.local(answers)))
   const win = {
     AbortController, setTimeout: () => 0, clearTimeout() {}, location: { replace: url => { page.gone = url } },
     localStorage: {
@@ -289,6 +289,37 @@ test('after a reload the newest answers of this browser stay, but not against an
     assert.equal(await again.all(), true)
     assert.deepEqual(task.kept, { 1: kept, 2: 'room' })
   }
+})
+
+test('closing an older tab preserves the confirmed answer and the new local edit on reopen', async () => {
+  const task = practice(), store = new Map(), first = await open(task, store)
+  first.edit(1, 'FALSE')
+  await first.all()
+  const second = await open(task, store)
+  second.edit(1, 'TRUE')
+  await second.all()
+  first.edit(2, 'learning matters')
+  first.draft.save()
+  first.last().go() // the page closed before the refusal arrived
+  const reopened = await open(task, store)
+  assert.deepEqual(reopened.answers, {1: 'TRUE', 2: 'learning matters'})
+  await reopened.all()
+  assert.deepEqual(task.kept, reopened.answers)
+})
+
+test('an earlier refusal is not a receipt when a second device later chooses that value', async () => {
+  const task = practice(), first = await open(task), other = await open(task)
+  other.edit(1, 'TRUE')
+  await other.all()
+  first.edit(1, 'FALSE')
+  await first.all()
+  assert.deepEqual(first.offers(), [['1', 'FALSE', 'TRUE']])
+  other.edit(1, 'FALSE')
+  await other.all()
+  first.edit(2, 'learning matters')
+  await first.all()
+  assert.deepEqual(task.kept, {1: 'FALSE', 2: 'learning matters'})
+  assert.deepEqual(first.offers(), [])
 })
 
 test('a page is not its own rival when a receipt is lost, not even after a restart of the server', async () => {
