@@ -1,5 +1,15 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-30 · Sage Path 桌面全项目跨机审阅（截至 D5.46）
+
+**请先读[全项目审阅说明](reviews/student-practice-w6-20261218/SAGE_PATH_REVIEW.md)**。仅供审阅，开发已停在 D5.46。下方历次任务书、分支和设备状态为历史记录。
+
+- 仓库 `KB77GG/studytracker` 的独立分支 `codex/sage-d546-review`。本机路径均用 `$HOME` 代替账户目录。审阅树 `$HOME/Desktop/sage-path-d546-review-20261230` 从 `c360474d888711db954886575cf3cb9e9f9e2d0d` 创建，使用稀疏检出。完整 Git 树含 W0–W5 共享基础、W6 早期实现和后续改动。实现快照 `e41c131387dba8919d856c3af0e03c9b6c08d0a7`（46 修改、441 新增）提交后工作树干净。本交接提交仅增加说明与索引、更新两份交接。以 `git rev-parse HEAD` 和远端引用核实最终版本。
+- 来源树 `$HOME/Desktop/sage-path-deskpriority-20261230` 在 `codex/sage-deskpriority-20261230@c360474d`，无上游，沿用冻结时 48 修改、441 未跟踪。487 件见[分支文件清单](reviews/student-practice-w6-20261218/SAGE_PATH_REVIEW.sha256)，另两件为来源树本机交接。日用树 `$HOME/Desktop/studytracker` 在 `main@6ded77d2`，落后当时本机 `origin/main@2263d2c6` 280 个提交，原有 8 修改、2727 未跟踪。本轮日用树只记本地交接，未纳入此分支。未改来源树或其他阶段工作树。
+- 复核来源清单 489/489，核对提交的 487 项路径、内容和可执行位。可在完整检出根目录运行 `git diff --shortstat c360474d e41c1313`、`shasum -a 256 -c docs/reviews/student-practice-w6-20261218/SAGE_PATH_REVIEW.sha256`、`shasum -a 256 -c desktop/lab/export.sha256`。后者 315 项逐一匹配。执行 `git diff --check c360474d e41c1313` 仅报告两份字体 OFL 原文第 21 行已有的行尾空格，为保持原文件和校验值保留。未重跑产品测试。
+- 发布状态以 `git ls-remote origin refs/heads/codex/sage-d546-review refs/heads/main` 为准。授权范围仅为独立审阅分支。没有合并、部署后端或网页、操作数据库、改动外部服务或上传、提审、发布小程序。历史网页精听修复另见 `2263d2c6`，未复验线上。未开放正式扫码、模考、换卷或学生使用。
+- 下一步按全项目审阅说明分模块只读核对。请区分真实入口和合成宿主，优先核对退出、在考优先、成绩与重复结算、跨账号和跨端隔离。真实学生会话、教材授权、安装与分发条件仍待验证。
+
 ## 2026-12-26 — 第六轮复审补修完成，请 Codex 第七轮复审（Claude 云端会话，已推送开发分支）
 
 - **从[第七轮审阅说明](reviews/web-practice-release-20261224/REVIEW_GUIDE.md)开始。** 依据是 `codex/sage-review-6-20261226@c1865c10`，那条分支只放材料，没有合并。
