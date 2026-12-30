@@ -1,6 +1,9 @@
 """In-process Flask requests only. No application, login manager, storage or network."""
 
+import os
+import runpy
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,6 +23,8 @@ VERSION = "0.1.0-d17.0"
 MARK = {channel.CLIENT: "desktop/" + VERSION}
 PROTOCOL = "X-StudyTracker-Desktop"
 CHECK = channel.HOME + "compat"
+DESK = "https://desk.studytracker.xin"
+MAIN = "https://studytracker.xin"
 
 
 class DesktopCompatTest(unittest.TestCase):
@@ -108,6 +113,104 @@ class DesktopCompatTest(unittest.TestCase):
             with self.app.test_request_context(CHECK, base_url=HTTPS, headers=MARK):
                 request.environ["HTTP_HOST"] = base[8:]
                 self.assertFalse(channel.dedicated_host())
+
+    def test_desktop_config_defaults_off_and_reads_only_explicit_settings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            template = Path(folder) / "config.py"
+            template.write_bytes((Path(__file__).resolve().parents[1] / "config.py").read_bytes())
+            for raw, enabled in ((None, False), ("0", False), ("true", False), ("1", True)):
+                env = {} if raw is None else dict(
+                    PRACTICE_DESKTOP_ENABLED=raw,
+                    PRACTICE_DESKTOP_HOSTS=DESK,
+                    PRACTICE_DESKTOP_USER_IDS="42",
+                )
+                with patch.dict(os.environ, env, clear=True):
+                    cfg = runpy.run_path(str(template))["Config"]
+                self.assertIs(cfg.PRACTICE_DESKTOP_ENABLED, enabled)
+                self.assertEqual(cfg.PRACTICE_DESKTOP_HOSTS, DESK if raw else "")
+                self.assertEqual(cfg.PRACTICE_DESKTOP_USER_IDS, "42" if raw else "")
+                self.assertFalse(cfg.PRACTICE_DESK_ENABLED)
+
+    def test_release_host_stays_separate_even_when_closed_or_misconfigured(self):
+        self.app.add_url_rule("/phone", "miniprogram.example", lambda: "phone")
+        self.app.add_url_rule("/scan", "practice_qr_login.scan", lambda: "scan")
+        self.app.config.update(PRACTICE_DESKTOP_USER_IDS="42")
+        for setting in ("", MAIN, "http://desk.studytracker.xin", DESK + "/", DESK + "," + MAIN, DESK):
+            self.app.config["PRACTICE_DESKTOP_HOSTS"] = setting
+            for path in ("/ordinary", "/phone", "/scan"):
+                self.assertEqual(self.client.get(path, base_url=DESK, headers=MARK).status_code, 404)
+                self.assertEqual(self.client.get(path, base_url=MAIN, headers=MARK).status_code, 200)
+            self.assertUnmarked(self.client.get(CHECK, base_url=MAIN, headers=MARK))
+            if setting != DESK:
+                self.assertUnmarked(self.client.get(CHECK, base_url=DESK, headers=MARK))
+                with self.app.test_request_context("/login", base_url=DESK, headers=MARK):
+                    self.assertFalse(channel.admits(42))
+        self.check("ready", DESK)
+        self.app.config["PRACTICE_DESKTOP_ENABLED"] = False
+        self.check("disabled", DESK)
+        for path in ("/ordinary", "/login", channel.HOME, "/phone"):
+            result = self.client.get(path, base_url=DESK)
+            self.assertEqual(result.status_code, 404)
+            self.assertTrue(result.cache_control.no_store)
+
+    def test_only_local_proxy_can_set_scheme_for_the_exact_desktop_host(self):
+        self.app.config.update(PRACTICE_DESKTOP_HOSTS=DESK, PRACTICE_DESKTOP_USER_IDS="42")
+        self.app.view_functions["login"] = lambda: request.host_url
+        proxied = DESK.replace("https:", "http:")
+        forwarded = {**MARK, "X-Forwarded-Proto": "https", "X-Forwarded-Host": "other.test"}
+        for proxy in ("127.0.0.1", "::1"):
+            result = self.client.post(
+                "/login", base_url=proxied, headers=forwarded, environ_overrides={"REMOTE_ADDR": proxy}
+            )
+            self.assertEqual((result.status_code, result.headers.get(PROTOCOL)), (200, "1"))
+            self.assertEqual(result.text, DESK + "/")
+        for base, headers, peer in (
+            (proxied, MARK, "127.0.0.1"),
+            (proxied, forwarded, "192.0.2.5"),
+            (proxied, {**forwarded, "X-Forwarded-Proto": "http, https"}, "127.0.0.1"),
+            (proxied + ":8443", forwarded, "127.0.0.1"),
+        ):
+            for path in (CHECK, "/ordinary", "/login"):
+                reply = self.client.get(
+                    path, base_url=base, headers=headers, environ_overrides={"REMOTE_ADDR": peer}
+                )
+                self.assertEqual(reply.status_code, 404)
+                self.assertUnmarked(reply)
+        ordinary = MAIN.replace("https:", "http:")
+        headers = {**forwarded, "X-Forwarded-Host": "desk.studytracker.xin"}
+        reply = self.client.post("/login", base_url=ordinary, headers=headers)
+        self.assertEqual(reply.text, ordinary + "/")
+        self.assertNotIn(PROTOCOL, reply.headers)
+
+    def test_release_uses_only_one_active_student_id(self):
+        self.app.config.update(PRACTICE_DESKTOP_HOSTS=DESK, PRACTICE_DESKTOP_USER_IDS="42")
+        user = SimpleNamespace(id=42, role=channel.User.ROLE_STUDENT, is_active=True)
+        with self.app.test_request_context("/login", base_url=DESK, headers=MARK):
+            self.assertTrue(channel.password_allowed(user))
+            for field, value in (("id", 43), ("role", channel.User.ROLE_TEACHER), ("is_active", False)):
+                with patch.object(user, field, value):
+                    self.assertFalse(channel.password_allowed(user))
+        with self.app.test_request_context("/login", base_url=MAIN, headers=MARK):
+            self.assertFalse(channel.password_allowed(user))
+        for ids in ("", "42,43", "42,42", "42,x", "042", "*", None, 42):
+            self.app.config["PRACTICE_DESKTOP_USER_IDS"] = ids
+            self.check("disabled", DESK)
+            self.assertUnmarked(self.client.post("/login", base_url=DESK, headers=MARK))
+
+    def test_release_rechecks_the_account_on_each_desk_request(self):
+        self.app.config.update(PRACTICE_DESKTOP_HOSTS=DESK, PRACTICE_DESKTOP_USER_IDS="42")
+        user = SimpleNamespace(id=42, role=channel.User.ROLE_STUDENT, is_active=True, is_anonymous=False)
+        profile = SimpleNamespace(id=1, user_id=user.id)
+        with (
+            patch.object(channel, "current_user", user),
+            patch.object(routes.practice_access, "account_profile", return_value=profile),
+            patch.object(routes, "running", return_value=None),
+        ):
+            for selected, code in (("42", 200), ("43", 403), ("", 404)):
+                self.app.config["PRACTICE_DESKTOP_USER_IDS"] = selected
+                result = self.client.get("/api/practice/identity", base_url=DESK, headers=MARK)
+                self.assertEqual(result.status_code, code)
+                self.assertEqual(result.json == {"ok": True}, code == 200)
 
     def test_wrong_method_credentials_query_and_malformed_markers_have_no_protocol(self):
         for headers in ({}, {**MARK, "Authorization": "synthetic"}, {**MARK, "Cookie": "x=1"}):

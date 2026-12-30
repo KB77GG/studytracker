@@ -18,6 +18,7 @@ from services.desktop_exam import begun, next_paper, replaced_exam, running
 
 HOME = practice_channel.HOME
 desktop = Blueprint("practice_desktop", __name__, url_prefix=HOME)
+desktop.record_once(practice_channel.install_proxy)
 desktop_words.register(desktop)
 desktop_exam.register(desktop)
 for kind, routes in (("reading", desktop_reading), ("listening", desktop_listening)):
@@ -81,13 +82,26 @@ def compat():
     return _protocol(response)
 
 
+def _not_found():
+    # A protected paper-page denial normally renders regular-site navigation.
+    # The desktop origin must not offer that navigation, even on errors.
+    response = make_response("", 404)
+    response.cache_control.no_store = True
+    return response
+
+
 @desktop.before_app_request
 def dedicated_server():
     """Run before existing material and blueprint checks. Only this server reserves paths."""
     endpoint = request.endpoint
-    if request.blueprint == "miniprogram" or endpoint in _PHONE:
+    if practice_channel.reserved_host():
+        if not practice_channel.dedicated_host() or (
+            endpoint != "practice_desktop.compat" and not practice_channel.enabled()
+        ):
+            return _not_found()
+    elif request.blueprint == "miniprogram" or endpoint in _PHONE:
         return None
-    if not practice_channel.dedicated_host():
+    elif not practice_channel.dedicated_host():
         if request.blueprint == desktop.name:
             g.protected_material = True
             return "", 404
@@ -103,11 +117,7 @@ def dedicated_server():
             after_this_request(_protocol)
         return None if practice_channel.web_student_context() else ("", 403)
     if endpoint not in _READS and endpoint != "login" and request.blueprint != desktop.name:
-        # A protected paper-page denial normally renders the regular practice navigation.
-        # On the dedicated host there is no regular-site navigation, including on errors.
-        response = make_response("", 404)
-        response.cache_control.no_store = True
-        return response
+        return _not_found()
     g.protected_material = True
     if not practice_channel.marked():
         if practice_channel.outdated():

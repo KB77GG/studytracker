@@ -61,6 +61,7 @@ from services import (
     jijing_attempts,
     jijing_draft,
     practice_access,
+    practice_channel,
     practice_qr_login,
     practice_rounds,
     staff_task_preview,
@@ -2481,8 +2482,14 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        user = User.query.filter_by(username=username).first()
-        if user and user.is_active and user.check_password(password):
+        user, retry = web_session.authenticate(username, password)
+        if retry:
+            page = render_template(
+                "login.html", next_url=next_url, desktop_home=desktop_home,
+                retry_message=f"连续输入有误，请在 {retry} 秒后再试。",
+            )
+            return page, 429, {"Retry-After": str(retry)}
+        if user and (not desktop_home or practice_channel.password_allowed(user)):
             web_session.start(user)
             return web_session.finish(redirect(next_url or url_for("index")))
         flash("用户名或密码不正确，或账号已被停用。")

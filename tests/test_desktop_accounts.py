@@ -35,10 +35,13 @@ class DesktopAccountsTest(unittest.TestCase):
             self.assertNotIn("synthetic-user", page)
             self.assertIn("请核对账号和密码", page)
             self.assertIn("原账号", page)
+            self.assertIn("退出应用后", page)
+            self.assertNotIn("应用未退出", page)
             self.assertEqual("qrLogin" in page, qr)
         web = self.views.login(desktop=False, error="original <message>")
         self.assertIn("original &lt;message&gt;", web)
         self.assertNotIn("原账号", web)
+        self.assertNotIn("退出应用", web)
 
     def test_sign_out_is_native_even_without_the_sidebar_or_any_script(self):
         page = self.views.desk()
@@ -58,6 +61,9 @@ class DesktopAccountsTest(unittest.TestCase):
             self.assertIn(text, page)
         for path in ("/practice", "/practice/app/"):
             self.assertNotIn(HOME, self.views.desk(path))
+        self.assertNotIn("会清除草稿", page)
+        self.assertIn("退出应用后", page)
+        self.assertIn("换账号后看不到", page)
 
     def test_all_account_bound_views_use_the_existing_owner_guard(self):
         words = runpy.run_path(str(HERE / "test_desktop_word_gallery.py"))["render"]

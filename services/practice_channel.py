@@ -1,4 +1,4 @@
-"""Admission to the dedicated, local student desktop. No grants to other channels."""
+"""Admission to the dedicated student desktop. No grants to other channels."""
 
 import re
 
@@ -12,6 +12,8 @@ CAPABILITIES = frozenset({"entry", "eligibility", "pause", "min_version", "qr", 
 CLIENT = "X-StudyTracker-Client"
 HOME = "/practice/desktop/"
 WEB, DESKTOP = "web", "desktop"
+_DESK_HOST = "desk.studytracker.xin"
+_DESK_ORIGIN = "https://" + _DESK_HOST
 
 # Why nothing new begins in the app: status of its pages and of its data.
 CLOSED = {"desktop_paused": (503, 403), "client_upgrade_required": (426, 426)}
@@ -25,23 +27,74 @@ _VERSION = re.compile(
 )
 
 
+def install_proxy(state):
+    """Set the scheme before Flask builds URLs, only behind the local desk virtual host.
+
+    The local nginx must overwrite Host and X-Forwarded-Proto. Other sites retain
+    their original WSGI environment, including the peer address.
+    """
+    app = state.app
+    application = app.wsgi_app
+
+    def serve(environ, start_response):
+        if (
+            environ.get("HTTP_HOST") == _DESK_HOST
+            and app.config.get("PRACTICE_DESKTOP_HOSTS") == _DESK_ORIGIN
+            and environ.get("REMOTE_ADDR") in ("127.0.0.1", "::1")
+            and environ.get("HTTP_X_FORWARDED_PROTO") == "https"
+        ):
+            environ["wsgi.url_scheme"] = "https"
+        return application(environ, start_response)
+
+    app.wsgi_app = serve
+
+
+def reserved_host():
+    """Never fall through to the regular website on a disabled or mistyped desk origin."""
+    return request.headers.get("Host", "").partition(":")[0].lower().rstrip(".") == _DESK_HOST
+
+
+def _loopback(host):
+    if isinstance(host, str):
+        match = re.fullmatch(r"(https://)?(127\.0\.0\.1:([1-9][0-9]{3,4}))", host)
+        if match and 1024 <= int(match[3]) <= 65535:
+            return match
+    return None
+
+
 def dedicated_host():
-    """Only an explicitly reserved loopback server. Never trust forwarded host headers."""
+    """Require the configured release origin or the original exact loopback authority."""
     config = current_app.config
     host = config.get("PRACTICE_DESKTOP_HOSTS")
-    if not isinstance(host, str) or (not enabled() and CLIENT not in request.headers):
-        return False
-    match = re.fullmatch(r"(https://)?(127\.0\.0\.1:([1-9][0-9]{3,4}))", host)
+    if host == _DESK_ORIGIN:
+        return request.scheme == "https" and request.headers.get("Host") == _DESK_HOST
+    match = _loopback(host)
     return bool(
         match
-        and 1024 <= int(match[3]) <= 65535
+        and (config.get("PRACTICE_DESKTOP_ENABLED") is True or CLIENT in request.headers)
         and request.scheme == ("https" if match[1] else "http")
         and request.headers.get("Host") == match[2]
     )
 
 
 def enabled():
-    return current_app.config.get("PRACTICE_DESKTOP_ENABLED") is True
+    config = current_app.config
+    if config.get("PRACTICE_DESKTOP_ENABLED") is not True:
+        return False
+    if config.get("PRACTICE_DESKTOP_HOSTS") == _DESK_ORIGIN:
+        # This pilot is for one account. An empty or multi-account setting stays closed.
+        ids = practice_access.pilot_ids("PRACTICE_DESKTOP_USER_IDS")
+        return len(ids) == 1 and config["PRACTICE_DESKTOP_USER_IDS"] in ids
+    return _loopback(config.get("PRACTICE_DESKTOP_HOSTS")) is not None
+
+
+def password_allowed(user):
+    """Check the pilot before creating a web session. Loopback keeps its post-login guard."""
+    if not dedicated_host() or not marked():
+        return False
+    return not reserved_host() or (
+        user.is_active and user.role == User.ROLE_STUDENT and admits(user.id)
+    )
 
 
 def admits(user_id):

@@ -972,6 +972,70 @@ class DesktopIsolationTest(_DesktopCase):
                 for path in (DESKTOP_ENTRY, *DESK_READS):
                     self.read(client, path, 200 if active and not deleted else 403)
 
+    def test_login_retry_is_per_account_and_expires(self):
+        from models import User, db
+        from services import classroom_passcode as gate
+        from services import web_session
+
+        secret = uuid.uuid4().hex
+        with self.app.app_context():
+            first, second = (db.session.get(User, self.ids[key]) for key in ("desktop", "both"))
+            first.set_password(secret)
+            second.set_password(secret)
+            names = first.username, second.username
+            db.session.commit()
+        client = self.app.test_client()
+        def login(name, password, peer="192.0.2.17"):
+            return client.post("/login", base_url=LAB, headers=DESKTOP_MARKERS,
+                               data={"username": name, "password": password},
+                               environ_base={"REMOTE_ADDR": peer})
+
+        with patch.dict(self.app.config, self.config("desktop_only")), patch.dict(
+            web_session._attempts, clear=True
+        ), patch.object(gate, "FAILURE_LIMIT", 2), patch.object(web_session, "time") as clock:
+            clock.monotonic.return_value = 100
+            self.assertEqual(login(names[0], "bad").status_code, 200)
+            self.assertEqual(login(names[0], secret).status_code, 302)
+            self.logout(client)
+            for _ in range(2):
+                self.assertEqual(login(" " + names[0], "bad").status_code, 200)
+            blocked = login(names[0], secret)
+            self.assertEqual(blocked.status_code, 429)
+            self.assertEqual(int(blocked.headers["Retry-After"]), gate.WINDOW_SECONDS)
+            self.assertIn("秒后再试", blocked.get_data(as_text=True))
+            self.read(client, "/api/practice/identity", 401)
+            self.assertEqual(login(names[1], secret).status_code, 302)
+            self.logout(client)
+            self.assertEqual(login(names[0], secret, "192.0.2.18").status_code, 302)
+            self.logout(client)
+            clock.monotonic.return_value += gate.WINDOW_SECONDS
+            self.assertEqual(login(names[0], secret).status_code, 302)
+
+    def test_desk_origin_only_signs_in_the_selected_student(self):
+        from models import User, db
+
+        secret = uuid.uuid4().hex
+        origin = "https://desk.studytracker.xin"
+        with self.app.app_context():
+            users = [db.session.get(User, self.ids[key]) for key in ("desktop", "both")]
+            for user in users:
+                user.set_password(secret)
+            allowed, other = (user.username for user in users)
+            db.session.commit()
+        client = self.app.test_client()
+        settings = dict(self.config("desktop_only"), PRACTICE_DESKTOP_HOSTS=origin,
+                        PRACTICE_DESKTOP_USER_IDS=str(self.ids["desktop"]))
+        with patch.dict(self.app.config, settings):
+            def login(name):
+                return client.post("/login", base_url=origin, headers=DESKTOP_MARKERS,
+                                   data={"username": name, "password": secret})
+            self.assertIn(b'role="alert"', login(other).data)
+            self.assertEqual(client.get("/api/practice/identity", base_url=origin,
+                                        headers=DESKTOP_MARKERS).status_code, 401)
+            self.assertEqual(login(allowed).location, DESKTOP_ENTRY)
+            desk = client.get(DESKTOP_ENTRY, base_url=origin, headers=DESKTOP_MARKERS)
+            self.assertIn(b"data-desk-v2", desk.data)
+
     def test_password_return_and_logout_are_fixed_and_web_is_unchanged(self):
         from models import User, db
 

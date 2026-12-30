@@ -36,6 +36,10 @@ class Config:
     # UI rollout only. Existing accounts, materials and records keep their own guards.
     PRACTICE_DESK_ENABLED = os.environ.get("PRACTICE_DESK_ENABLED") == "1"
     PRACTICE_DESK_USER_IDS = os.environ.get("PRACTICE_DESK_USER_IDS", "")
+    # The desktop app has its own HTTPS origin, switch and pilot account.
+    PRACTICE_DESKTOP_ENABLED = os.environ.get("PRACTICE_DESKTOP_ENABLED") == "1"
+    PRACTICE_DESKTOP_HOSTS = os.environ.get("PRACTICE_DESKTOP_HOSTS", "")
+    PRACTICE_DESKTOP_USER_IDS = os.environ.get("PRACTICE_DESKTOP_USER_IDS", "")
     # Additional app-only students. Never enroll these users in web or mini-program QR.
     PRACTICE_PWA_USER_IDS = os.environ.get("PRACTICE_PWA_USER_IDS", "")
     # Both lists require the desk and install switches for the standalone address.

@@ -65,7 +65,9 @@
         </div>
         <button type="submit" class="primary">登录 {{ icon('arrow-right') }}</button>
         {% with messages = get_flashed_messages() %}
-        {% if messages %}
+        {% if retry_message %}
+          <p class="auth-entry__error" role="alert" aria-live="assertive">{{ retry_message }}</p>
+        {% elif messages %}
           <p class="auth-entry__error" role="alert" aria-live="assertive">{{ '登录未成功，请核对账号和密码后重试。' if gallery else messages[0] }}</p>
         {% endif %}
         {% endwith %}
@@ -90,7 +92,7 @@
       <script defer src="{{ url_for('static', filename='js/practice_qr_login.js') }}"></script>
       {% if gallery %}<script defer src="/static/js/desktop_login_focus.js?v=gallery3"></script>{% endif %}
       {% endif %}
-      {% if gallery %}<p class="account-note" data-reentry role="status">请使用本人账号。应用未退出时，用原账号重新登录，可继续这台电脑上已保存的听读草稿。</p>{% endif %}{% if not desktop_home %}<nav class="links" aria-label="其他入口">
+      {% if gallery %}<p class="account-note" data-reentry role="status">请使用本人账号。退出应用后，在这台电脑上用原账号重新登录，可继续已保存的听力和阅读练习。</p>{% endif %}{% if not desktop_home %}<nav class="links" aria-label="其他入口">
         <a href="/login?next=/practice">学生练习入口</a><i aria-hidden="true"></i>
         <a href="{{ url_for('classroom_gate') }}">教师课堂入口</a>
       </nav>{% endif %}

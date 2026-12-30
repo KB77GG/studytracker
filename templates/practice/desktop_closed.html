@@ -55,13 +55,14 @@
     {% elif reason in ('desktop_paused', 'client_upgrade_required') %}
     <h1>{{ '桌面端暂停使用' if reason == 'desktop_paused' else '请更新桌面端' }}</h1>
     <p>{{ '恢复前' if reason == 'desktop_paused' else '请向老师索取新版。更新前' }}请用浏览器打开 studytracker.xin/practice 继续学习。</p>
-    <p>已确认交卷的成绩保存在本人账号。未交的听读草稿仅保留在本次应用中，网页上看不到。</p>
+    <p>已确认交卷的成绩保存在本人账号。未交的听读草稿只保存在这台电脑的学习桌中，网页上看不到。</p>
     {% if current_user.is_anonymous %}
     <p>考试中途退出的同学，登录后继续考试。</p>
     <form method="post" action="/login">
       <input name="username" aria-label="账号" placeholder="账号" autocomplete="username" required>
       <input type="password" name="password" aria-label="密码" placeholder="密码" autocomplete="current-password" required>
-      {% if get_flashed_messages() %}<p role="alert">登录未成功，请核对账号和密码后重试。</p>{% endif %}
+      {% if retry_message %}<p role="alert">{{ retry_message }}</p>
+      {% elif get_flashed_messages() %}<p role="alert">登录未成功，请核对账号和密码后重试。</p>{% endif %}
       <button type="submit">登录并继续考试</button>
     </form>
     <a class="quiet" href="/practice/desktop/">重新检查</a>
