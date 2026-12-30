@@ -1,5 +1,29 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-30 15:00 · 第三版第三天，本机验收及开发分支送检
+
+- 工作树 `/Users/zhouxin/Desktop/sage-path-mac-trial-20261230`，`codex/sage-mac-trial-20261230` 从 197fee3c 接续，已有第二天 10 M、3 ??。本轮合计 70 M、3 ??，产品及测试已提交至 00e152a9，余两份交接随本条提交。日用树、旧审阅树和计划分支未动，日用树路径与 8 M、2727 ?? 见下一条，状态及摘要复核一致。独立树的稀疏检出已补入仓内配置模板、测试运行器、历史手册、小程序页面源码及邀请页，仅供本地检查。
+- 试用版支持编辑菜单、断网后核对回执、页面异常时恢复已保存的草稿及 Windows 安装。专属地址默认关闭，单独配置一个学生账号，普通站点保持独立。修复损坏试卷阻断作业列表、精听首答、跨设备及关页重开时的草稿、专项判分顺序、家长反馈和检查遗漏。上线手册基线 2263d2c6，RELEASE 须使用审阅通过的最新远端完整提交号。
+- `(cd desktop && ./node_modules/.bin/tsc -p tsconfig.json && node --test test/*.test.cjs)` 66 项，`node --test --test-concurrency=4 tests/test_*.js` 1263 项，`shasum -a 256 -c desktop/lab/export.sha256` 315 项通过。临时依赖链接已移除。以下 P、T 同下一条，`K=$T/verify`，`TMPDIR=$K/tmp`，`PRE=docs/reviews/practice-web-batch1-20261126/run_tests.py`。
+- `$P -B -m unittest tests.test_ci_runs_every_test tests.test_desktop_{accounts,compat,gallery,listening_gallery,polish,reading_gallery,records,word_gallery}` 35 项，`$P -B -m unittest tests.test_release_steps tests.test_check_practice_release` 31 项，`$P -B -W ignore -m unittest tests.test_parent_ownership tests.test_question_type_drafts tests.test_mock_exam_arrivals` 53 项通过。第七轮预检、家长和截止时判分的独立反例 9 项及 `$P -B "$K/browser.py"` 的听读跨页、跨设备四种情况通过。
+- `$P -IB "$PRE" tests.test_practice_channel_isolation_app tests.test_practice_cross_device_rounds_app tests.test_practice_cross_channel_app` 45 项，`$P -IB "$PRE" tests.test_practice_{pwa1,standalone_scope,toefl_return,desktop_listening,desktop_reading,desktop_readonly,desktop_words}_app tests.test_pwa2g_isolation_app` 相关 78 项通过。临时配置和 SQLite，无生产访问。
+- 设置 `NODE_PATH=$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules PRACTICE_BROWSER_CHANNEL=chrome PRACTICE_REQUIRE_BROWSER=1`。`$P -IB "$PRE" tests.test_practice_c1_legacy_contract_app tests.test_practice_c1_teacher_web_render_app` 49 项通过。`$P -B docs/reviews/student-practice-pwa1-20261219/pwa1.py browser --only "$ids" --out "$fresh"` 每组用新输出，F0,F1,F2,F3,F4,F5,F6,L1,L2,L3、I、L4,L5,L6、S 各 19、19、12、14 项通过，清理正常。首轮源码并发变化且 S3 选择题等待超时连带 S9 未通过，S3 单测与源码稳定后原四组全部通过，未改断言。
+- `A=$K/staff.WPyxR2gW`，在开发树执行 `env -i PATH=/usr/bin:/bin HOME="$A" TMPDIR="$A" QA_CLICK=1 "$P" -IB "$A/launch.py"`。临时账号经桌面交卷、重发、查回执，学生和教师成绩与数据库一致，阅读与听力各只计一次。回环及模拟代理 4 项、教师网页离线点击 2 科通过。未用正式账号。
+- 新包 `$HOME/Desktop/Sage-Path-Mac-Trial-arm64-20261230-v4.dmg` SHA-256 `ec140005411d109f5810a82db540b7e92c1287e097bdbad0d3b204730a9c5b6f`，本机临时签名，按下条 Mac 命令构建，挂载、布局、签名及解包比对通过。使用其中编译代码和本次服务导出集，按下条实窗命令改用 `A=$K/desktopqa`，传入开发树变量 D，参数 `run.py final reading drop` 和 `final listening lost`，模拟进程退出事件后真实重载恢复、断线、交卷及复盘通过。未强杀进程或操作系统剪贴板。
+- 保留所有旧包及已安装应用。Windows 原包摘要未变，等负责人另行联系实机测试。两端安装包仅本机，Mac 仍指向原临时服务，未替换其后端。Intel Mac、非开发者七步、真实代理和服务器只读检查待验。未合并 main、部署前后端、修改生产库、开开关、上传小程序或外发安装包。下一步核对同名远端与本次 GitHub Actions，未通过前不冻结候选。
+
+## 2026-12-30 14:33 · 第三版第二天，断网恢复与 Windows 试用包
+
+- `/Users/zhouxin/Desktop/sage-path-mac-trial-20261230` 的 `codex/sage-mac-trial-20261230` 从 774fdc5b（已有 8 M、1 ??）提交并推送了上条登录样式与安装引导，`git ls-remote origin` 核实 HEAD 与远端均为 `197fee3c`。main 仍为 2263d2c6，计划分支只读 608f9146。[该次 CI](https://github.com/KB77GG/studytracker/actions/runs/52693385195) 的 pages-and-tasks 和 test 失败，原因待查。日用树 `/Users/zhouxin/Desktop/studytracker` 仍为 main@6ded77d2，落后 280，8 M、2727 ??，状态和 8 个文件摘要一致，未写入。
+- 第二天从干净的 197fee3c 继续，仅本机 10 M、3 ??。修改 `desktop/src/main/{session,secure}.ts` 使作业请求断线或 5xx 时留在原页，先核对回执，再按需重试同次交卷。主页面无法加载仍有中文提示。修改同目录 `{exam,exam-journal,index}.ts` 兼容 Windows 文件检查及最后窗口退出，保留考试限制。另改 `desktop/test/{connect,exam-journal}.test.cjs`、`desktop/package-mac.mjs` 和两份交接。新增未跟踪 `desktop/{package-app.mjs,package-windows.mjs,install-windows.nsi}` 负责共用打包、Windows x64 打包和中文安装卸载。
+- `(cd desktop && ./node_modules/.bin/tsc -p tsconfig.json && node --test test/*.test.cjs)` 60/60，`node --test tests/test_{practice_paper_delivery,practice_resume,desktop_accounts,practice_shell,desktop_polish,listening_draft_restore,exam_guard,simulation_audio}.js` 157/157，`git diff --check` 通过。依赖取自 `NM=$HOME/.codex/worktrees/sage-claude-review-20261222/studytracker/desktop/node_modules`，临时链接已移除。
+- 私有验收记录 `T=$HOME/.local/share/studytracker/sage-mac-trial-20261230`，`A=$T/day2/macqa`，P 如下文。以 `cd "$A" && env -i HOME="$A/home" TMPDIR="$A/tmp" CFFIXED_USER_HOME="$A/home" PATH=/usr/bin:/bin A="$A" T="$T" EL="$NM/electron/dist/Electron.app/Contents/MacOS/Electron" "$P" -IB run.py verified reading drop` 为例。197fee3c 用 old reading badgateway 复现换页。最终编译代码在 Mac 隐藏静音 Electron 实窗（未打包、开启沙箱、HTTPS 回环）下 reading/listening 各跑 drop、badgateway、marked、timeoutpost、lost，10/10 保留答案，交卷回执和成绩一致，均只计一次并能看错题。每次均为独立合成库。
+- Windows 首次打包后按单次授权另用同环境 `"$P" -IB original.py` 只读核对一节原配听力。播放、前后定位、十题保存、交卷与错题回看通过。用合成输入验证流程，非成绩评估。临时素材和试用库已清理，未入仓或打包，勿擅自重跑。
+- 在 desktop 复用本机 Mac 构建参数及公开回环证书，两个 OUT 各用新目录。`node package-mac.mjs "$ZIPDIR" "$OUT" arm64 trial "$ORIGIN" "$CA"`，`NSISDIR="$NSISDIR" MAKENSIS="$MK" node package-windows.mjs "$DL" "$OUT" trial "$ORIGIN" "$CA"`。临时校验 Electron 45.8.2 x64、NSIS 3.13 和 7-Zip 26.06_1，来源文件摘要在 `$T/day2/downloads.sha256`，已移除临时下载、工具和展开副本，未系统安装。
+- 桌面文件 `Sage-Path-Trial-Setup-x64-20261230.exe` SHA-256 `0b0b71d7c495846957ccddc0ade8056108db61038ed1f6543abffab4c0886430`。在 Windows 输出目录用 `"$SEVEN" x -y -oexpanded Sage-Path-Trial-Setup-x64.exe`、`"$NM/.bin/asar" extract expanded/resources/app.asar checked-asar`、`"$P" -IB "$T/day2/win/check.py"`，73 个应用文件均匹配，卸载清单及 11 项 ASAR 内容通过，未含账号或试题录音。仅验包，未签名、未实机安装。
+- 桌面文件 `Sage-Path-Mac-Trial-arm64-20261230-v3.dmg` SHA-256 `5836515e2de2afdfe7b60142c50cc761f765e6aeb7412baeec1fc65c75752234`。本机临时签名，`hdiutil verify "$MAC"`、只读挂载与布局、复制后 `codesign --verify --deep --strict "$APP"` 通过。未替换已安装版本。两包仅连各自电脑的回环服务，Mac 原试用服务 12 月 30 日 17:41 到期，Windows 无配套服务时不能登录。
+- 下一步在 Windows x64 实机验证安装、中文断连提示、退出、重装与卸载，再请非开发者在 Mac 走七步并核对教师端。对外发包另获批准。第二天改动未提交或推送。未合并 main，未部署前后端、改生产库、开开关、变更域名、上传小程序或外发。
+
 ## 2026-12-30 14:15 · Mac 登录页与安装引导
 
 - `$HOME/Desktop/sage-path-mac-trial-20261230`，`codex/sage-mac-trial-20261230@774fdc5b` 跟踪同名远端。原有两份未提交交接，本轮均续写。日用树及下文旧树未改，日用状态和 8 份修改摘要复核一致。
