@@ -11,7 +11,7 @@ from api import practice_vocabulary_review as daily
 from models import db
 from services import desktop_word_audio as audio
 from services import desktop_words as scope
-from services import practice_channel
+from services import practice_access, practice_channel
 from services import practice_vocabulary_review_web as review_web
 from services import practice_vocabulary_web as web
 from services import vocabulary_autonomous_review as review
@@ -81,7 +81,9 @@ def _page(student, task):
     )
     if task:
         boot.update(assignment_note=assignment_note(task), access=task_date_access(task).as_dict())
-    return render_template("practice/vocabulary_task.html", boot_data=boot)
+    return render_template(
+        "practice/vocabulary_task.html", boot_data=boot, paper_owner=practice_access.owner_key()
+    )
 
 
 def _claim(student, task, op):

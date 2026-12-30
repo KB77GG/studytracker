@@ -2,7 +2,15 @@
 
 import re
 
-from flask import Blueprint, g, make_response, redirect, render_template, request
+from flask import (
+    Blueprint,
+    after_this_request,
+    g,
+    make_response,
+    redirect,
+    render_template,
+    request,
+)
 
 from api import desktop_exam, desktop_listening, desktop_reading, desktop_words, study_desk
 from services import practice_access, practice_channel, practice_qr_login, web_session
@@ -51,6 +59,28 @@ _UI = re.compile(
 )
 
 
+def _protocol(response):
+    response.headers["X-StudyTracker-Desktop"] = "1"
+    return response
+
+
+@desktop.get("/compat", provide_automatic_options=False)
+def compat():
+    """Supervisor preflight, with no ambient credentials, before any admission checks."""
+    if (
+        request.method != "GET"
+        or request.query_string
+        or any(name in request.headers for name in ("Cookie", "Authorization"))
+    ):
+        return "", 404
+    state = practice_channel.compatibility()
+    if state is None:
+        return "", 404
+    response = make_response(state)
+    response.cache_control.no_store = True
+    return _protocol(response)
+
+
 @desktop.before_app_request
 def dedicated_server():
     """Run before existing material and blueprint checks. Only this server reserves paths."""
@@ -62,11 +92,15 @@ def dedicated_server():
             g.protected_material = True
             return "", 404
         return None
+    if endpoint == "practice_desktop.compat":
+        return None
     if endpoint == "static" and _UI.fullmatch(request.path):
         return None
     if endpoint in _QR and practice_channel.qr_offered():
         if not practice_channel.marked():
             return practice_access.deny("channel_mismatch", 409)
+        if request.is_secure:
+            after_this_request(_protocol)
         return None if practice_channel.web_student_context() else ("", 403)
     if endpoint not in _READS and endpoint != "login" and request.blueprint != desktop.name:
         # A protected paper-page denial normally renders the regular practice navigation.
@@ -79,6 +113,8 @@ def dedicated_server():
         if practice_channel.outdated():
             return _refuse(practice_channel.closed())
         return practice_access.deny("desktop_client_required") if endpoint in _READS else ("", 404)
+    if request.is_secure:
+        after_this_request(_protocol)
     if endpoint == "practice_desktop.logout":
         return None
     if endpoint == "login":
@@ -87,6 +123,9 @@ def dedicated_server():
         if not practice_channel.web_student_context():
             return "", 403
         request.desktop_home = HOME
+        # A failed password attempt renders login.html in the same POST.
+        # Keep the exam recovery form on the current admission notice.
+        request.desktop_closed = practice_channel.closed()
         return None
     if (
         endpoint in _READS

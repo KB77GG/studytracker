@@ -57,7 +57,7 @@
     const entry = el('section', 'pv-card pv-entry'),
       top = el('div', 'pv-eyebrow');
     top.append(
-      el('span', '', '熟悉材料'),
+      el('span', '', model.data.desktop ? '认识单词' : '熟悉材料'),
       el('span', 'pv-tag', `${model.familiarIndex + 1} / ${items.length}`),
     );
     entry.append(top, el('h2', 'pv-headword', item.word));
@@ -75,12 +75,28 @@
     items.forEach((word, index) =>
       dots.append(el('span', index === model.familiarIndex ? 'c' : word.viewed ? 'v' : '')),
     );
-    dots.append(el('em', '', '看过后进入提取练习'));
+    dots.append(el('em', '', model.data.desktop ? '看完本组，再凭记忆答题' : '看过后进入提取练习'));
     entry.append(dots);
     wrap.append(entry);
     const material = D.material(item);
     if (material.childNodes.length) wrap.append(material);
     return wrap;
+  }
+  function desktopPrompt(q, mode) {
+    const kind = q.question?.kind || q.question?.context_kind || q.context_kind;
+    if (q.question?.answer_type === 'numeric') return '听录音，写数字';
+    if (mode === 'context_choice') {
+      if (kind === 'collocation_choice') return '看目标词，选搭配';
+      return q.question?.prompt?.target_word ? '看目标词，选词义' : '读例句，选答案';
+    }
+    if (mode === 'context_fill') {
+      if (kind === 'synonym_recall') return '写出同义词或词组';
+      return kind === 'collocation_fill' ? '补全搭配' : '读句子，填单词';
+    }
+    return {
+      en_to_zh: '看英文，选词义', zh_to_en: '看中文，写英文',
+      audio_to_zh: '听录音，选词义', audio_to_en: '听录音，写英文',
+    }[mode];
   }
   function question(model) {
     const q = model.q || {},
@@ -88,8 +104,8 @@
       prompt = (q.question || {}).prompt || {},
       card = el('section', 'pv-card pv-q');
     const kind = el('div', 'pv-qkind');
-    const numeric = model.data.desktop && q.question?.answer_type === 'numeric';
-    kind.append(el('span', 'pv-mode', numeric ? '数字听写' : C.MODE_LABELS[mode] || '词汇练习'));
+    const action = model.data.desktop && desktopPrompt(q, mode);
+    kind.append(el('span', 'pv-mode', action || C.MODE_LABELS[mode] || '词汇练习'));
     if (q.context_role === 'guide') kind.append(el('span', 'pv-badge', '引导练习 · 不计分'));
     card.append(kind);
     if (mode === 'en_to_zh') {
@@ -116,11 +132,16 @@
       }
     }
     if (model.audioUrl && mode !== 'en_to_zh') card.append(audio(model.audioUrl, mode.startsWith('audio')));
-    const instruction = mode === 'context_choice' && prompt.sentence && prompt.target_word
+    const instruction = mode === 'context_choice' && prompt.sentence && prompt.target_word &&
+      !(model.data.desktop && C.collocationTarget(q))
       ? '选择目标词的中文释义。'
       : prompt.instruction;
     if (instruction) card.append(el('p', 'pv-instr', instruction));
-    else
+    else if (model.data.desktop) {
+      const hint = C.choice(q) ? '选一项，再提交答案。' :
+        mode === 'context_fill' ? '只填写空缺的部分。' : '想不起来时，可以点“忘了”。';
+      card.append(el('p', 'pv-instr', hint));
+    } else
       card.append(el('p', 'pv-instr', C.choice(q) ? '选择最合适的一项。' : '凭记忆作答，想不起来可以点“忘了”。'));
     if (prompt.input_hint) card.append(el('p', 'pv-instr', prompt.input_hint));
     appendAnswer(card, model, false);
@@ -265,7 +286,7 @@
           return inter('复习状态读取失败', '暂时无法确认待复习数量，请重试。');
         return inter('保存失败', '网络暂时不可用，输入已保留。请重试；重试不会重复记分。');
       case 'ready_to_settle':
-        return inter('作答已保存', '完成结算后可以查看成绩。');
+        return inter('作答已保存', model.data.desktop ? '确认完成后就能查看本次成绩。' : '完成结算后可以查看成绩。');
       case 'pending_write':
         return inter('上次保存中断', '继续后将核对已保存的进度，再重试未完成的操作。');
       case 'not_started':
@@ -365,7 +386,7 @@
           : model.recall.index + 1 < model.recall.cards.length ? '下一个' : '完成本批复习',
         retry_intro: '开始再测',
         group_done: '开始下一组',
-        ready_to_settle: '完成结算',
+        ready_to_settle: model.data.desktop ? '完成并查看成绩' : '完成结算',
         pending_write: '核对并继续',
         not_started: '开始学习',
         review_gate: '开始复习',

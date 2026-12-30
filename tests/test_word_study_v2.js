@@ -257,3 +257,25 @@ test('missing optional presentation hooks cannot break the existing stage or act
   assert.ok(stage.querySelector('#pv-answer'));
   assert.deepEqual(actions(), ['forgot','primary']);
 });
+
+test('desktop task and daily prompts name the operation without revealing an answer', () => {
+  for (const state of ['question','review_question']) {
+    for (const [mode,kind,label] of [
+      ['en_to_zh','','看英文，选词义'], ['zh_to_en','','看中文，写英文'],
+      ['audio_to_en','','听录音，写英文'], ['audio_to_zh','','听录音，选词义'],
+      ['audio_to_en','numeric','听录音，写数字'], ['context_choice','meaning_choice','看目标词，选词义'],
+      ['context_choice','collocation_choice','看目标词，选搭配'],
+      ['context_fill','sentence_fill','读句子，填单词'], ['context_fill','collocation_fill','补全搭配'],
+      ['context_fill','synonym_recall','写出同义词或词组'],
+    ]) {
+      const {show, stage, rail} = harness();
+      const q = {mode, revealed_answer:'SECRET', question:{kind, answer_type:kind === 'numeric' ? kind : '',
+        prompt:{target_word:'leaf'}, options:choice.question.options}};
+      const flow = {phase:'active_recall', phase_counts:{active_recall:4,context_discrimination:1,context_production:1}};
+      show(state,{q, data:{desktop:true, flow, review_only:state.startsWith('review')}});
+      assert.equal(stage.querySelector('.pv-mode').textContent,label);
+      assert.doesNotMatch(stage.textContent + rail.textContent,/SECRET|提取|语境产出|语境辨析/);
+      if (state === 'question') assert.match(rail.textContent,/选义或拼写.*看提示选择.*补全空格/);
+    }
+  }
+});

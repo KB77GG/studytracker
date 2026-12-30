@@ -1,0 +1,166 @@
+:root {
+  --night:#111a30; --ink:#1c2440; --slate:#54596a; --line:#cfc7b8;
+  --paper:#fbf4e6; --leaf:#fffaf1; --bronze:#7a4f20; --gold:#dbbb85;
+  --song:"Songti SC",STSong,"Noto Serif CJK SC",SimSun,serif;
+  --gutter:clamp(18px,5vw,68px);
+  color:var(--ink); background:var(--paper);
+  font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  overflow-wrap:anywhere;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body,h1,h2,p,ol,ul,pre {margin:0}
+button,input {color:inherit; font:inherit}
+button {min-height:44px; padding:0; border:0; background:none; cursor:pointer}
+summary {cursor:pointer; padding-block:10px; font-weight:550}
+summary::marker {color:var(--bronze)}
+button:focus-visible, summary:focus-visible, pre:focus-visible {
+  outline:3px solid #936126; outline-offset:2px; border-radius:3px;
+}
+button:hover, summary:hover {color:var(--bronze)}
+svg {display:block}
+button svg, .brand svg, .search svg {stroke:currentColor; stroke-width:1.6; fill:none; stroke-linejoin:round; stroke-linecap:round}
+header {background:var(--night); color:var(--paper)}
+.bar, main {max-width:1280px; margin:auto; padding-inline:var(--gutter)}
+.bar, .brand, .heading, nav, .search, .actions, .shortcuts, .reader-top {display:flex; align-items:center}
+.bar {min-height:76px; gap:12px 24px; font-size:14px; color:#dfd9cd}
+.brand {gap:12px; font:28px Georgia,serif; color:var(--paper); letter-spacing:.01em}
+.brand svg {width:36px; color:var(--gold)}
+.bar strong {margin-left:auto; font-weight:500; color:#efd39c; letter-spacing:.05em}
+h1,h2 {font:600 clamp(28px,3vw,38px)/1.4 var(--song); letter-spacing:.02em}
+h2 {font-size:clamp(21px,2vw,26px)}
+.note, .edition, .muted, small, #count {color:var(--slate)}
+.note {font-size:15px; line-height:1.9}
+.muted, small, #count {font-size:14px}
+small, code {display:block}
+code, pre {font:14px/1.65 Menlo,Consolas,monospace; word-break:normal; overflow-wrap:anywhere}
+code {font-size:13px; margin-bottom:8px; color:var(--slate)}
+#guard {margin-top:12vh}
+#about {
+  max-width:985px; margin:auto; min-height:calc(100svh - 76px); padding:48px 0 8vh;
+  display:grid; grid-template-columns:38% 1fr; align-items:center; gap:clamp(42px,7vw,98px);
+}
+.cover {
+  background:var(--night); box-shadow:0 15px 34px -16px #33241b61,4px 4px 0 #b29565;
+  border-radius:4px 12px 12px 4px; overflow:hidden;
+}
+.cover svg {width:100%}
+.kicker {font-size:14px; color:var(--bronze); letter-spacing:.13em; font-weight:550}
+.intro h1 {margin:14px 0; font:500 clamp(38px,4.5vw,57px)/1.23 Georgia,var(--song); letter-spacing:-.025em}
+.edition {font-size:15px; font-variant-numeric:tabular-nums}
+.link-row {
+  display:flex; gap:16px; align-items:center; padding:20px 0; width:100%;
+  border-block:1px solid var(--line); font-size:20px; font-weight:600; text-align:left;
+}
+.link-row small {font-weight:400; margin-top:3px}
+.link-row svg {width:27px; flex:none; color:var(--bronze)}
+.link-row:hover {border-color:var(--bronze)}
+.link-row::after, #results button::after {
+  content:""; width:9px; height:9px; border:solid var(--bronze); flex:none; margin:0 8px 0 auto;
+  border-width:1.5px 1.5px 0 0; transform:rotate(45deg);
+}
+.intro .link-row {margin:clamp(28px,5vh,50px) 0 21px}
+.intro .note {max-width:28em}
+#library {padding:32px 0 60px}
+.heading {flex-wrap:wrap; gap:6px 24px; margin-bottom:16px}
+.heading .edition {margin-left:auto}
+.quiet, .jump {font-size:15px; font-weight:550}
+.quiet {color:var(--slate)}
+.jump {color:var(--bronze); text-decoration:underline; text-underline-offset:5px; text-decoration-color:#b59772}
+.jump:hover {text-decoration-thickness:2px}
+nav {gap:32px; border-bottom:1px solid var(--line)}
+nav button {color:var(--slate); border-bottom:3px solid transparent; min-height:52px; margin-bottom:-1px}
+nav button[aria-pressed=true] {color:var(--ink); font-weight:650; border-color:var(--ink)}
+.spread {display:grid; grid-template-columns:30% minmax(0,1fr); gap:5%; margin-top:32px}
+aside {padding-right:12%; border-right:1px solid var(--line); font-size:15px; min-width:0}
+aside p {margin-block:12px 18px}
+aside .link-row {margin:16px 0; padding:14px 0; font-size:18px}
+aside .muted {margin:0}
+aside details {border-top:1px solid var(--line)}
+#limits {padding-left:22px}
+.search {gap:12px; border:1px solid #a39d92; margin-top:16px; padding:2px 14px; background:var(--leaf); border-radius:6px}
+.search:focus-within {outline:2px solid var(--bronze); outline-offset:2px}
+.search svg {width:21px; color:var(--slate)}
+input {min-width:0; width:0; flex:auto; padding:0; height:44px; border:none; outline:none; background:none}
+input::placeholder {color:#686864}
+.shortcuts {flex-wrap:wrap; gap:0 22px; padding-block:5px 9px}
+#count {margin-left:auto; font-variant-numeric:tabular-nums}
+#results, #samples {padding:0; list-style:none}
+#results {overflow:auto; max-height:clamp(235px,calc(100svh - 467px),650px); border-block:1px solid var(--line); scrollbar-gutter:stable}
+li + li {border-top:1px solid #ded7c9}
+#results button {
+  display:grid; grid-template-columns:48px minmax(0,1fr) 14px; align-items:center; gap:12px;
+  text-align:left; font-weight:500; width:100%; padding:11px 10px; min-height:52px; line-height:1.5;
+}
+#results button span {font:14px/1.6 Menlo,monospace; color:var(--bronze)}
+#results button::after {width:7px; height:7px; border-width:1px 1px 0 0}
+#results button:hover, #results button:focus-visible {background:#ede4d4; color:var(--ink); outline-offset:-3px}
+#keys {margin-top:14px}
+#empty {padding:34px 0; border-block:1px solid var(--line)}
+#practice h2 {margin-top:4px}
+#practice p + p {font-size:15px}
+.identity {display:flex; gap:2px 16px; flex-wrap:wrap; margin:10px 0; color:var(--bronze); font-size:15px}
+#samples {margin:16px 0; border-block:1px solid var(--line)}
+#samples li {display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:12px; padding:4px 0 12px}
+#samples button {grid-column:2; grid-row:1; align-self:start; color:var(--bronze); font-size:15px; text-decoration:underline; text-underline-offset:5px}
+#samples span {grid-column:1 / -1; font-size:14px}
+#samples summary {font:15px/1.6 Menlo,monospace}
+#samples details {min-width:0}
+.warning {color:#8c3822; font-weight:550}
+.actions {gap:22px; flex-wrap:wrap}
+.primary {padding:6px 21px; background:var(--ink); color:var(--leaf); border-radius:24px; flex:none; font-weight:500}
+.primary:hover {background:#34456c; color:white}
+#outcome {font-size:15px; margin:14px 0; padding:12px 16px; background:#f0e6d6; border-left:3px solid var(--bronze)}
+#outcome.matched {background:#e2e9dc; border-color:#435541}
+body:has(dialog[open]) {overflow:hidden}
+dialog {
+  width:min(870px,94%); max-width:none; padding:0; max-height:92svh; border:0; border-radius:8px;
+  background:var(--leaf); color:var(--ink); box-shadow:0 20px 120px #0d102a55;
+}
+dialog[open] {display:flex; flex-direction:column}
+dialog::backdrop {background:#0e182bb8}
+.reader-top {padding:20px 28px; border-bottom:1px solid var(--line); gap:14px; justify-content:space-between; background:var(--paper); flex:none}
+.reader-top .kicker {letter-spacing:.04em; font-size:13px}
+.reader-top h2 {font:600 20px/1.4 -apple-system,BlinkMacSystemFont,sans-serif; margin-top:3px; max-height:4.2em; overflow:auto}
+pre {overflow:auto; padding:24px 28px; white-space:pre-wrap; tab-size:4; color:#252d3b}
+pre:focus-visible {outline-offset:-3px}
+@media (max-width:900px) {
+  .heading .edition {margin-left:0; width:100%}
+  .bar {gap:12px}
+  .spread {grid-template-columns:33% minmax(0,1fr); gap:4%}
+  aside {padding-right:9%}
+  #about {gap:32px; grid-template-columns:34% 1fr}
+  .shortcuts {column-gap:16px}
+}
+@media (max-width:700px) {
+  .bar {padding-block:12px; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:13px}
+  .brand {font-size:23px; gap:8px}
+  .brand svg {width:30px}
+  .bar strong {width:100%}
+  #about {display:block; padding:26px 0; min-height:0}
+  .cover {margin:0 auto 26px; width:min(42vw,165px)}
+  .intro h1 {font-size:clamp(32px,8.5vw,44px); margin:8px 0}
+  .intro .link-row {margin:20px 0 16px; gap:10px; padding:16px 0}
+  .edition {font-size:14px}
+  .intro .edition {font-size:clamp(13px,4vw,15px)}
+  .heading {display:block; margin-bottom:10px}
+  .heading h1 {margin-bottom:6px}
+  nav {gap:24px}
+  #library {padding:8px 0 40px}
+  .spread {display:block; margin-top:20px}
+  aside {padding:0; border:0; margin-bottom:18px}
+  #notices aside h2, #notices aside .jump {display:none}
+  #notices aside .link-row {padding:8px 0; margin:0 0 8px; border-top:0}
+  #notices aside p {margin:2px 0; font-size:14px; line-height:1.65}
+  #sources aside {border-bottom:1px solid var(--line)}
+  .shortcuts {column-gap:12px}
+  .shortcuts button {font-size:14px}
+  #results button {padding-inline:5px; gap:6px; font-size:15px}
+  #results {max-height:55svh}
+  .reader-top, pre {padding:14px}
+  .reader-top h2 {font-size:17px}
+  .reader-top .kicker {font-size:12px}
+  pre {font-size:13px}
+  .primary {padding-inline:16px}
+  #samples summary {font-size:14px}
+}

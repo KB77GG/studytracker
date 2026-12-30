@@ -201,6 +201,8 @@
     // A retry reloads the same element and waits for an explicit play gesture.
     let source = audio.src, failed = false, buffering = false, attempt = 0;
     let position = audio.currentTime || 0;
+    const track = document.body.hasAttribute('data-desktop-listening') &&
+      typeof deskTrack !== 'undefined' ? deskTrack : null;
     function update(event) {
       if (source !== audio.src) {
         source = audio.src;
@@ -211,12 +213,12 @@
       }
       if (event?.type === 'waiting') buffering = true;
       if (audio.paused || audio.readyState >= 3) buffering = false;
-      const error = failed || !!audio.error;
+      const error = !!failed || !!audio.error || !!track?.timedOut();
       const ready = audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0;
       if (!error && ready && !audio.seeking) position = audio.currentTime;
       rewind.disabled = seek.disabled = !ready || error;
       retry.hidden = !error;
-      const state = error ? '加载失败' : !ready ? '加载中' : buffering ? '缓冲中' :
+      const state = track?.timedOut() ? '音频加载超时' : failed === 'timeout' ? '重试超时' : error ? '加载失败' : !ready ? '加载中' : buffering ? '缓冲中' :
         audio.ended ? '已播完' : !audio.paused ? '播放中' : audio.currentTime > 0 ? '已暂停' : '待播放';
       const text = sectionName(test.sections[activeSectionIndex]) + ' · ' + state;
       if (status.textContent !== text) status.textContent = text;
@@ -226,21 +228,36 @@
       seek.setAttribute('aria-valuetext', formatClock(audio.currentTime) + ' / ' + (ready ? formatClock(audio.duration) : '--:--'));
     }
     retry.onclick = () => {
-      const time = position;
+      const fallback = track?.retry(position);
+      if (fallback) source = audio.src;
+      const time = fallback ? fallback.time : position;
       const token = ++attempt;
       listeningClipPlayer?.cancel();
       failed = false;
       $('#audioGuidanceStatus').textContent = '';
-      if (time > 0) audio.addEventListener('loadedmetadata', () => {
+      const seekOnLoad = () => {
         if (token === attempt && source === audio.src && Number.isFinite(audio.duration)) {
           audio.currentTime = Math.min(time, audio.duration);
         }
-      }, {once:true});
+      };
+      // A failed phase can leave a native default start position even when
+      // the paper was at zero. Explicitly restore zero on the exact reload.
+      if (time > 0 || fallback) audio.addEventListener('loadedmetadata', seekOnLoad, {once:true});
+      // The desktop retry guard must invalidate the same token as the deferred seek.
+      if (document.body.hasAttribute('data-desktop-listening')) SagePaper.onListeningRetry?.(timeout => {
+        audio.removeEventListener('loadedmetadata', seekOnLoad);
+        if (token !== attempt || source !== audio.src) return;
+        attempt++;
+        position = time;
+        failed = timeout ? 'timeout' : true;
+        update();
+      });
       audio.load();
+      if (fallback) audio.currentTime = time;
       update();
     };
     play.onclick = async () => {
-      if (audio.error || failed) return retry.click();
+      if (audio.error || failed || track?.timedOut()) return retry.click();
       if (!audio.paused) return audio.pause();
       const token = ++attempt;
       try { await audio.play(); }
@@ -260,6 +277,7 @@
                          'playing','pause','ended','seeked','timeupdate','volumechange','error']) {
       audio.addEventListener(name, update);
     }
+    if (track) audio.addEventListener('deskseektimeout',update);
     addEventListener('pagehide', stop);
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
     $('#resetBtn')?.addEventListener('click', stop, true);

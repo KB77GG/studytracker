@@ -36,6 +36,7 @@ function open(path, replies, stored = new Map(), browser = DIALOG) {
       return {ok: status < 400, status, json: async () => data};
     }
   };
+  context.PracticeAccount.request = context.fetch;
   context.window = context;
   runInNewContext(delivery + resume, context);
   const paper = context.PracticeResume.create('reading', 'ielts11_test1_reading', '8', 2,

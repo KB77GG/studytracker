@@ -1,21 +1,39 @@
 import { entry } from './policy';
 
-// Only a validated numeric loopback origin goes into the fixed retry link.
-// No IPC, local file access, failed request parameters or form resubmission.
-export function offlinePage(origin: string): string {
+const notices = {
+  connection: ['暂时无法连接学习桌', '请确认本机测试服务已启动，再试一次。'],
+  disabled: ['桌面端尚未启用', '本机服务暂未开放桌面入口。请等老师确认开放后再试。'],
+  incompatible: ['服务版本不兼容', '无法确认这是配套的桌面服务。请联系老师检查本机服务后再试。'],
+};
+export type Failure = keyof typeof notices;
+
+// Only fixed local text and one destination. No request data, IPC, storage,
+// scripts or external assets are available on a connection failure.
+export function offlinePage(origin: string, signingOut = false, reason: Failure = 'connection'): string {
+  const [heading, explanation] = notices[reason];
+  const exit = '尚未确认退出账号。请恢复本机服务后重试，看到登录页再交给下一位同学。';
   const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
-    <title>连接中断</title>
+    <title>${heading}</title>
     <style>
-      body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f5f8f7;
-        font:16px/1.6 system-ui;color:#193331;text-align:center}
-      small{color:#006e67;font-weight:600;letter-spacing:.06em}
-      h1{font-size:26px;margin:16px 0 4px}
-      p{margin:0 0 26px;color:#536765}
-      a{display:inline-block;background:#006e67;color:white;font-weight:600;
-        text-decoration:none;border-radius:10px;padding:10px 28px}
-    </style><main><small>Sage Path Lab · 隔离测试版</small>
-    <h1>暂时无法连接学习桌</h1><p>请确认本机测试服务已启动，再试一次。</p>
-    <a id="retry" href="${origin}${entry}">重试</a></main></html>`;
+      body{margin:0;min-height:100svh;display:grid;place-items:center;color:#fbf4e6;
+        background:radial-gradient(ellipse at 85% 8%,#293654,transparent 63%),#0b1220;
+        font:16px/1.75 system-ui,sans-serif}
+      main{width:min(82vw,32rem);padding:clamp(28px,8vh,88px) 0}
+      b{font:clamp(34px,6vw,52px)/1.15 Georgia,serif;letter-spacing:-.04em}
+      small{display:block;color:#dbbb85;letter-spacing:.1em;margin-top:12px}
+      h1{font:600 clamp(24px,4vw,34px)/1.45 "Songti SC",serif;
+        margin:28px 0 10px;border-top:1px solid #806f54;padding-top:28px}
+      p{color:#e0dcd5;margin:0 0 28px;text-wrap:pretty}
+      a{display:inline-block;background:#fbf4e6;color:#1c2440;font-weight:600;
+        text-decoration:none;border-radius:99px;padding:11px 26px}
+      a:hover{background:#dbbb85}
+      a:focus-visible{outline:3px solid #efca87;outline-offset:5px}
+    </style><main data-reason="${reason}"><b lang="en">Sage <i>Path</i></b><small>Lab · 隔离测试版</small>
+    <h1>${heading}</h1>
+    <p>${signingOut ? exit : explanation}</p>
+    <a id="retry" href="${origin}${entry}${signingOut ? 'logout' : ''}">${signingOut ? '重试退出账号' : '重试'}</a>
+    </main></html>`;
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
 }

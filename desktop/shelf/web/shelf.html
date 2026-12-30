@@ -1,0 +1,135 @@
+<section id="shelf" role="main" aria-labelledby="roomTitle" hidden>
+  <div class="intro">
+    <div>
+      <h1 id="roomTitle"></h1>
+      <p id="guidance"></p>
+    </div>
+    <button id="resume" hidden></button>
+    <button id="closeSaved" hidden></button>
+  </div>
+  <div class="findbar">
+    <div class="lookup" role="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15.2 15.2 22 22"/></svg>
+      <input type="search" id="search" maxlength="120" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-controls="results" enterkeyhint="search">
+      <button id="clearSearch" hidden></button>
+    </div>
+    <button id="openSaved">
+      <svg width="17" height="19" viewBox="0 0 20 24" fill="currentColor" aria-hidden="true"><path d="M3 2h14v20l-7-5-7 5z"/></svg>
+      <span></span>
+    </button>
+  </div>
+  <section class="paper" id="matches" aria-labelledby="resultCount" hidden>
+    <h2 id="resultCount" role="status"></h2>
+    <div id="results"></div>
+    <p id="noResults" hidden></p>
+  </section>
+  <section id="collection" aria-labelledby="roomTitle" hidden>
+    <div class="paper">
+      <div id="savedList"></div>
+      <p id="savedEmpty" role="status" hidden></p>
+    </div>
+    <div class="paging" hidden>
+      <button id="savedPrev"></button>
+      <span id="savedPage" role="status"></span>
+      <button id="savedNext"></button>
+    </div>
+  </section>
+  <div id="stacks">
+    <div class="ledge"><div id="covers" role="group"></div></div>
+    <section class="contents" aria-labelledby="volumeTitle">
+      <div id="volumeLabel"></div>
+      <h2 id="volumeTitle"></h2>
+      <div id="tests" role="group"></div>
+      <div id="passages" aria-live="polite"></div>
+      <div class="ornament" aria-hidden="true">✦</div>
+    </section>
+  </div>
+  <p id="empty" role="status" hidden></p>
+</section>
+<template id="coastArt">
+  <svg viewBox="0 0 240 326" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="oceanDusk" x2="0" y2="1">
+        <stop stop-color="#133a46"/><stop offset=".39" stop-color="#326675"/>
+        <stop offset=".63" stop-color="#e8a378"/><stop offset=".72" stop-color="#ffd594"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#oceanDusk)" d="M0 0h240v326H0z"/>
+    <path fill="#ffd9a3" d="M38 100h1v1h-1zM67 116h2v2h-2zM204 75h2v2h-2zM158 93h1v1h-1zM185 112h2v2h-2zM96 126h1v1h-1zM49 139h2v2h-2zM155 134l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+    <circle cx="174" cy="193" r="32" fill="#ffdf9e"/>
+    <path fill="#fde1a8" opacity=".45" d="M79 154l161-35v38l-161 2z"/>
+    <path fill="#fff2bb" opacity=".5" d="M0 175h33l40-3 15 4h31l14 2H0zM161 188l25-4h27l27-6v12zM182 155h20l27-4h11v5z"/>
+    <path fill="#3b6871" d="M0 203l47-16 51 19 15-2 24 9 18-2 34-9 15 4 36-9v51H0z"/>
+    <path fill="#173f50" d="M0 204l21-6 34 4 42 18h52l14-6 26 3 51-13v30H0z"/>
+    <path fill="#58868a" d="M0 221h240v105H0z"/>
+    <path fill="#2a5f6a" d="M0 221h50l46 4H72v4l80 2-30 2 83 5-18 3 53 1v84H0z"/>
+    <path fill="#ffcf92" d="M124 222h95l-36 2 9 2-34 1 12-2h-43zM143 229h58l-29 2zM146 235h37l-17 2zM163 240h40l-33 2zM115 243h40l-24 2zM156 246h21l-7 2zM151 253h41l-34 2zM126 261h33l-22 2zM160 268h23l-20 2z"/>
+    <path fill="#fbe3b4" d="M65 164h18l6 55H58z"/>
+    <path fill="#b8553b" d="M63 177h21l2 14H61zM61 204h26l2 12H59z"/>
+    <path fill="#213847" d="M55 159h38l-6 8H62zM61 150l13-11 13 11zM73 132h2v12h-2zM64 149h20v11H64zM71 169h4v6h-4zM71 195h4v7h-4z"/>
+    <path fill="#ffedb4" d="M67 151h5v8h-5zM74 151h7v8h-7zM87 203h29v16H87z"/>
+    <path fill="#233747" d="M83 206l7-10h22l7 10zM92 209h5v9h-5zM104 209h5v6h-5z"/>
+    <path fill="#103343" d="M0 198l23-5 18 15 20 5 55 5 16 10-23 2 10 5-47 4 8 6-32 5 54 6 7 6L0 276z"/>
+    <path fill="#88a6a1" d="M5 277l94-4 31 5 31-5 53 4 26-4v8l-57 4-155 1z"/>
+    <path fill="#102f3b" d="M0 278l41-3 63 4 59-1 47 3 30-4v49H0z"/>
+    <path fill="none" stroke="#18384a" stroke-width="1.8" stroke-linecap="round" d="M120 170q6-2 11 4 2-6 9-7m-4 15q4-2 7 2 2-5 6-5"/>
+  </svg>
+</template>
+<template id="hillsArt">
+  <svg viewBox="0 0 240 326" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="alpineDusk" x2="0" y2="1">
+        <stop stop-color="#292952"/><stop offset=".4" stop-color="#575487"/>
+        <stop offset=".7" stop-color="#ec9b86"/><stop offset="1" stop-color="#f9c986"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#alpineDusk)" d="M0 0h240v326H0z"/>
+    <g fill="#fff0c8">
+      <path d="M94 118a27 27 0 1 0 25 38 25 25 0 0 1-25-38z"/>
+      <path d="M38 87h2v2h-2zM56 105h2v2h-2zM105 98h2v2h-2zM166 95h2v2h-2zM143 122h2v2h-2zM182 156h2v2h-2zM203 109h2v2h-2zM40 137h2v2h-2zM34 166h2v2h-2zM148 154h2v2h-2zM99 186h2v2h-2zM189 84h2v2h-2z"/>
+      <path d="M175 113l1 6 6 1-6 1-1 6-1-6-6-1 6-1zM51 152l1 5 5 1-5 1-1 5-1-5-5-1 5-1zM129 94l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+      <path d="M121 143l42-20-42 22z"/>
+    </g>
+    <path fill="#ffcfac" opacity=".5" d="M0 181l42 1 37 5H0zM143 169l61-6h36v5zM96 194l46-5h63v4z"/>
+    <path fill="#837392" d="M0 203l30-16 37 22 30-13 34 13 38-17 20 2 51-24v80H0z"/>
+    <path fill="#514c78" d="M0 207l50-10 54 25 66-47 22 13 19-9 29 16v67H0z"/>
+    <path fill="#f9cda7" d="M127 206l43-31 22 13 19-9 29 16-29-9-16 12-18-5-7-10-12 16 1-8z"/>
+    <path fill="#34365b" d="M0 203l47 8 33-5 21 9 35 16 42-15 18-1 44-15v126H0z"/>
+    <path fill="#a88392" d="M84 227h132l-87 9 69 13-93 10-42-4 114-6-61-12z"/>
+    <path fill="#272c4e" d="M144 254l44-19 52-8v73H62z"/>
+    <path fill="#cc7960" d="M73 236h42v23H73z"/>
+    <path fill="#ffe2a1" d="M55 237l13-15 13 15v22H55zM88 240h7v8h-7zM102 240h7v8h-7z"/>
+    <path fill="#19263e" d="M49 238l19-20h36l16 20H81l-13-14-12 14zM93 211h6v14h-6zM65 242h7v14h-7z"/>
+    <path fill="none" stroke="#ffdab1" stroke-width="1.6" opacity=".5" d="M96 209c0-12-24-6-14-19s-16-19-22-16"/>
+    <path fill="#191f39" d="M0 242l36 4 32 7 28-3 37 15 46-5 61-21v87H0zM22 159L9 200h7L3 225h8L0 256h47l-15-34h8l-12-22h7zM48 191l-10 29h5l-10 18h6l-9 21h37l-11-22h5l-9-18h5zM216 183l-12 34h6l-11 25h9l-15 22h47l-15-23h7l-10-24h6zM185 213l-9 22h5l-11 22h5l-8 15h33l-12-28h8z"/>
+    <path fill="#ffcf92" d="M126 265q-4 4 20 6t14 7q-16 3-38 10l-20-1q21-7 43-10t-8-5q-21-2-14-8z"/>
+  </svg>
+</template>
+<template id="hillsPanorama">
+  <svg class="sea" viewBox="0 0 600 141" aria-hidden="true">
+    <defs>
+      <linearGradient id="evening" x2="0" y2="1">
+        <stop stop-color="#343660"/><stop offset=".56" stop-color="#ae7890"/><stop offset=".8" stop-color="#ffc48e"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#evening)" d="M0 0h600v141H0z"/>
+    <g fill="#fff1c9">
+      <path d="M137 15a24 24 0 1 0 26 31 23 23 0 0 1-26-31Z"/>
+      <path d="M46 18h2v2h-2zM90 39h2v2h-2zM72 25h2v2h-2zM186 16h2v2h-2zM233 45h2v2h-2zM271 19h2v2h-2zM316 36h2v2h-2zM470 40h2v2h-2zM546 12h2v2h-2zM490 23h2v2h-2zM418 10h2v2h-2zM384 24h2v2h-2z"/>
+      <path d="M192 33l1 5 5 1-5 1-1 5-1-5-5-1 5-1zM50 39l1 5 5 1-5 1-1 5-1-5-5-1 5-1zM353 14l1 5 5 1-5 1-1 5-1-5-5-1 5-1zM270 42l49-23-49 25z"/>
+    </g>
+    <path fill="#e7a195" d="M0 51l47 4 36 4H0zM94 68h48l42-4 36 5H94zM310 54h80l20-5 52 7z"/>
+    <path fill="#736389" d="M0 63l62 9 46-11 40 20 68-19 51 16 42-21 50 13 49-4 47 7 27-8 16 5 55-22 47 12v60H0z"/>
+    <path fill="#47456c" d="M0 55l43 14 60 9 71 13 37-13 15 4 43-14 19 3 53-26 19 14 28-12 51 32 65-12 96 19v31H0z"/>
+    <path fill="#efbfa1" d="M288 71l53-26 19 14 28-12 51 32-51-23-12 9 1-7-23 10-13-16-18 14 4-8z"/>
+    <path fill="#343556" d="M0 69l42 14 64 4 119 18 104-18 69 7 45-8 59 8 98-38v85H0z"/>
+    <path fill="#a37c8e" d="M197 96h172l-100 5 65 5-133 10 107-10-59-5z"/>
+    <path fill="#1f2641" d="M0 85l51 7 22 8 86-1 68 19 118-9 70-16 65 11 91-22 29 1v58H0z"/>
+    <path fill="#d2846c" d="M393 81h56v26h-56z"/>
+    <path fill="#ffdfa0" d="M378 85l16-17 17 17v21h-33zM418 87h7v10h-7zM434 87h7v10h-7z"/>
+    <path fill="#19253d" d="M370 86l24-24h43l18 24h-44l-17-18-16 18zM426 54h7v14h-7zM390 90h8v16h-8z"/>
+    <path stroke="#ffdbaf" opacity=".56" fill="none" stroke-width="2" d="M430 51c-3-10-20-4-13-16s-14-18-23-12"/>
+    <path fill="#171f36" d="M0 107l77-7 43 16 85 5 71 5 123-21 43-4 53 5 105-20v55H0zM46 25L26 68h9L17 96h9L8 116h77L62 91h9L55 68h9zM93 49L79 82h6L70 102h8l-10 16h53l-14-19h7L98 80h7zM476 50l-14 29h6l-13 22h6l-10 17h52l-14-18h8l-14-21h6zM518 20l-20 42h9l-20 30h11l-15 22h72l-17-24h12l-22-29h10zM567 41l-12 32h6l-17 31h58z"/>
+    <path fill="#f3bc86" d="M394 105q-24 6 12 11t-21 15l-35 10h-51l72-13q53-7 27-11t-8-12z"/>
+  </svg>
+</template>

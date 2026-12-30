@@ -2,13 +2,14 @@
 
 import re
 
-from flask import g, render_template, request, send_file
+from flask import g, render_template, request
 
 from models import Task, db
 from services import (
     desktop_listening as listening,
 )
 from services import (
+    desktop_listening_audio,
     desktop_listening_template,
     desktop_paper,
     practice_feedback,
@@ -81,9 +82,11 @@ def _material(material, n):
         return {}, frozenset()
     try:
         keys = _keys(payload, n)
-        if not keys or not listening.audio_path(payload["sections"][n - 1]):
+        path = listening.audio_path(payload["sections"][n - 1])
+        if not keys or not path:
             return {}, frozenset()
-    except (KeyError, AttributeError, ValueError, TypeError, OSError):
+        desktop_listening_audio.source_stamp(path)
+    except (KeyError, AttributeError, ValueError, TypeError, OSError, RuntimeError):
         return {}, frozenset()
     return payload, keys
 
@@ -130,6 +133,12 @@ def page(task_id, test_id, section):
     version = test["material_version"]
     if item.receipt and item.receipt.material_version != version:
         return desktop_paper.closed(item)
+    try:
+        path = listening.audio_path(item.payload["sections"][item.scope - 1])
+        g.desktop_cadence = desktop_listening_audio.player_options(path, version)
+    except (OSError, ValueError, RuntimeError):
+        # Keep the paper available. The canonical media endpoint still fails closed.
+        g.desktop_cadence = None
     listening.project(test, item.task, item.scope, version)
     return desktop_paper.page(item, desktop_listening_template.template(), test)
 
@@ -141,18 +150,19 @@ def audio(task_id, test_id, section, version):
         or not item.payload
         or request.query_string
         or not re.fullmatch("[a-f0-9]{64}", version)
-        or (item.receipt and item.receipt.material_version != version)
-        or practice_versions.version(_prepared(item), "listening", item.scope) != version
     ):
         return access.deny()
-    path = listening.audio_path(item.payload["sections"][item.scope - 1])
-    if not path:
+    try:
+        path = listening.audio_path(item.payload["sections"][item.scope - 1])
+        if not path:
+            return access.deny()
+        stamp = desktop_listening_audio.source_stamp(path)
+        original = practice_versions.version(_prepared(item), "listening", item.scope)
+        if item.receipt and item.receipt.material_version != original:
+            return access.deny()
+        return desktop_listening_audio.response(path, stamp, original, version)
+    except (OSError, ValueError, RuntimeError):
         return access.deny()
-    response = send_file(
-        path, conditional=True, etag=version, download_name="section" + path.suffix
-    )
-    response.headers["Accept-Ranges"] = "bytes"
-    return response
 
 
 def submission(task_id, test_id, section):

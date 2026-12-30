@@ -1,0 +1,83 @@
+.signedOut :is(.languages,#gate,#account), body:has(#matches:not([hidden])) #startReading{display:none}
+body.signedOut{background:radial-gradient(ellipse at 50% 15%,#2b534c,transparent 66%),#112c30}
+.signedOut header{max-width:1040px}
+#signIn{margin:clamp(18px,10vh,112px) auto 0;max-width:510px;padding:clamp(22px,4vw,44px);
+  background:#faf6e9;border-radius:9px;box-shadow:0 4px 0 #d6cdb2,0 7px 0 #8e896c,0 28px 52px #0616194d}
+#sampleLabel{font-size:12px;color:#83521e;font-weight:600;letter-spacing:1.4px}
+#signIn h1{font-size:clamp(27px,3.4vw,38px);margin:12px 0;letter-spacing:-.5px}
+#chooseSample{color:#405750}
+#samples,#failure>div{display:flex;gap:12px;margin:24px 0}
+#samples button,#failure button,#tryEntry{padding:12px;border:1px solid #32635488;border-radius:6px;
+  font-weight:600;background:#edf1e5;color:#184a44;min-height:46px}
+#samples button{flex:1;font-size:17px;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;gap:4px}
+#samples button:after{content:"→";font:23px/1 var(--serif)}
+#samples button:hover,#samples button:focus-visible,#failure #retrySave,#tryEntry{color:#fff;background:#22594f}
+#signInMessage{color:#924111;font-weight:500}
+#signInMessage:not(:empty),#tryEntry{margin-block:14px}
+#term{border-top:1px solid #b1b7a66b;padding-top:18px;color:#5a675e;font-size:13px}
+#failure{border:0;border-radius:9px;padding:24px;background:#fcf9ef;color:var(--ink);width:min(450px,92vw)}
+#failure::backdrop{background:#081c20be}
+#failure h2{font:600 21px/1.4 var(--sans);margin-bottom:12px;color:#924111}
+#failure>div{align-items:stretch;flex-wrap:wrap;margin-bottom:0}
+#failure button{flex:auto;font-size:14px}
+body.leaving :is(main,footer,#shelf,.languages,#toShelf,#back){visibility:hidden}
+#account{display:flex;align-items:center;gap:14px;order:3;font-size:14px;white-space:nowrap}
+header .brand{margin-right:auto}
+header .languages{margin-inline:16px 24px}
+#student{font-weight:600}
+#saveStatus{font-size:13px;color:#c4d9c7}
+#saveStatus:is([data-state=saving],[data-state=failed]){color:#ffcc88}
+#logout{border-left:1px solid #dacc9a52;padding:5px 0 5px 14px;color:#f2dfbd}
+#logout:hover{text-decoration:underline}
+header button:focus-visible{outline-color:#ffda94}
+#startReading,#shelf #resume{display:flex;align-items:center;gap:16px;text-align:left;padding:14px 22px;
+  border-radius:7px;background:#f6e8c8;color:#173e3e;max-width:50%;line-height:1.4}
+#startReading:hover,#shelf #resume:hover{background:#fff2d5}
+#shelf #resume:before{background:#aa7140}
+#startReading small,#shelf #resume small{font-size:13px;letter-spacing:.4px;color:#785121;font-weight:600}
+#shelf #resume small+small{font-size:12px;color:#435752;font-weight:400}
+#startReading .story{font-size:22px;margin-top:3px}
+#startReading .arrow,#shelf #resume .arrow{color:#27635a;margin-left:auto}
+@media(max-width:1040px){
+  header .languages{margin-inline:10px 16px}
+  header .languages button{min-width:0;padding:7px 12px;font-size:13px}
+  #account{gap:9px;font-size:13px}
+  #logout{padding-left:10px}
+  body:has(main.paragraphs) .brand{display:none}
+  header #toShelf{margin-left:0}
+  #startReading,#shelf #resume{padding:12px 17px}
+}
+@media(max-width:800px){
+  body:not(.signedOut) header{min-height:86px;display:grid;grid-template-columns:auto 1fr;align-content:center;gap:6px 4px}
+  header #account{grid-row:1;grid-column:1/-1;display:flex;gap:12px}
+  header #logout{margin-left:auto;border:0;padding:5px 2px}
+  header .languages,header:has(#toShelf:not([hidden])) .languages{margin:0;grid-column:2;justify-self:end}
+  header :is(#toShelf,#back){justify-self:start;order:0}
+  header .brand{min-width:0}
+  #shelf.numbered .intro{margin:12px 0;gap:12px}
+  .numbered #roomTitle{font-size:25px;margin-bottom:4px}
+  .numbered #guidance{font-size:13px}
+  #startReading,#shelf #resume{max-width:none;gap:10px;padding:11px 15px}
+  #startReading .story,#shelf #resume .story{font-size:18px}
+  #startReading small,#shelf #resume small{font-size:12px}
+}
+@media(max-width:420px){
+  #signIn{margin-top:4vh;padding:20px}
+  #samples{gap:9px;margin:18px 0}
+  #samples button{padding:12px;font-size:15px}
+  .signedOut header{height:62px}
+  header .brand{font-size:17px;gap:5px}
+  body:not(.signedOut) header .brand svg{display:none}
+  header .languages button{padding:6px 9px}
+  html[lang=en] header .languages button{font-size:12px;padding-inline:6px}
+  #shelf #resume:before{display:none}
+  #shelf #resume small{letter-spacing:0}
+  #shelf #resume .story{font-size:17px}
+}
+@media(max-height:500px){
+  .signedOut header{height:48px}
+  #signIn{margin-top:0;padding:18px}
+  #signIn h1{font-size:25px;margin:6px 0}
+  #samples{margin:12px 0}
+  #term{padding-top:10px}
+}

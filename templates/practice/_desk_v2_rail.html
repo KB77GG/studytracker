@@ -7,7 +7,13 @@
 <div id="scrim" hidden></div>
 <aside id="rail" aria-label="侧栏">
   <div class="rail-top">
-    <a class="brand" href="{{ home }}" aria-label="Sage Path 首页"><img src="/static/brand/sagepath-mark.png" alt=""><span>Sage Path</span></a>
+    <a class="brand" href="{{ home }}" aria-label="Sage Path 首页">
+      {%- if desktop_home -%}
+      <span class="gallery-name" lang="en">Sage <i>Path</i></span><i class="monogram gallery-name" aria-hidden="true">S</i>
+      {%- else -%}
+      <img src="/static/brand/sagepath-mark.png" alt=""><span>Sage Path</span>
+      {%- endif -%}
+    </a>
     <button id="railToggle" type="button" aria-controls="rail" aria-label="收起侧栏" aria-expanded="true">{{ icon('PanelLeft') }}{{ icon('X') }}</button>
   </div>
   <nav class="rail-body" aria-label="学习导航">
@@ -29,20 +35,28 @@
     {% endif %}
     {% endif %}
     {% endfor %}
-    <div class="rail-label" id="recentLabel">最近</div>
+    {% if desktop_home %}
+    {% for target,symbol,name in [('practiceAssignedTasks','List','任务清单'),('examSchedule','Monitor','模考安排'),('deskReviews','BookOpen','学习记录')] %}
+    <button class="desk-jump" type="button" aria-controls="{{ target }}" aria-label="{{ name }}" hidden>{{ icon(symbol) }}<span>{{ name }}</span></button>
+    {% endfor %}
+    {% endif %}
+    <div class="rail-label" id="recentLabel">{% if desktop_home %}最近学习{% else %}最近{% endif %}</div>
     <div id="recent" aria-labelledby="recentLabel">加载中…</div>
   </nav>
   <div class="rail-foot">
     <div id="pcard" hidden></div>
     <a id="pring" hidden></a>
     {% if not desktop_home %}<a class="foot-link" href="{{ home }}#settings" data-route="settings" aria-label="设置">{{ icon('Settings') }}<span>设置</span></a>{% endif %}
-    <button class="foot-link" id="who" type="button" aria-label="账号，{{ paper_name }}" aria-expanded="false" aria-controls="whoMenu">
+    <button class="foot-link" id="who" type="button" aria-label="{% if desktop_home %}当前学生{% else %}账号{% endif %}，{{ paper_name }}" aria-expanded="false" aria-controls="whoMenu">
       <span class="avatar" aria-hidden="true">{{ paper_name[0] }}</span>
       <b data-practice-identity-label>{{ paper_name }}</b>{{ icon('ChevronDown') }}
     </button>
     <nav id="whoMenu" aria-label="账号菜单" hidden>
       <template id="accountActions">
       {% if desktop_home %}
+      <div class="student-info">当前学生 · <b>{{ paper_name }}</b></div>
+      <div class="student-info">已交卷并收到回执的成绩保存在本人账号。未交的听读草稿只留在本机，换账号后看不到。用原账号登录可继续，完全退出应用会清除草稿。</div>
+      <div class="student-info">换人时请退出账号，等登录页出现后再交给下一位同学。</div>
       <a href="{{ home }}logout">{{ icon('ArrowLeft') }}退出账号</a>
       {% set version, newer = desktop_version %}
       <p>桌面端 {{ version }}{% if newer %}<br>有新版 {{ newer }}，可向老师索取{% endif %}</p>

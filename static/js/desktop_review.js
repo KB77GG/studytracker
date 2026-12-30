@@ -9,6 +9,9 @@
   }
 
   function reading(dialog, choices, select) {
+    // After "定位原句" the article may still be the preferred pane. If the
+    // window narrows during study, its return button must remain focusable.
+    document.body.dataset.readingPane = 'questions';
     const $ = css => dialog.querySelector(css);
     const article = $('#spReadContext');
     const counter = $('#spReadCounter');
@@ -29,6 +32,9 @@
     choices.forEach((button, index) => {
       button.dataset.line = index + 1;
       button.tabIndex = -1;
+      const state = label('待看', 'dr-state');
+      state.lang = 'zh';
+      button.prepend(state);
     });
     let current;
     article.addEventListener('keydown', event => {
@@ -38,20 +44,30 @@
       if (i < 0 || !Number.isInteger(next)) return;
       event.preventDefault();
       if (choices[next]) {
+        const inContext = dialog.classList.contains('sr-context');
         select(next);
+        // Selecting a sentence normally opens the exercise on narrow screens.
+        // Arrow navigation should stay with the sentence list until Enter.
+        if (inContext) $('#spReadToggle').click();
         choices[next].focus({preventScroll:true});
       }
     });
     function position(index) {
-      if (current) current.tabIndex = -1;
+      if (current) {
+        current.tabIndex = -1;
+        current.querySelector('.dr-state').textContent = '已看';
+      }
       current = choices[index];
       current.tabIndex = 0;
+      current.querySelector('.dr-state').textContent = '当前';
       meter.value = index + 1;
       counter.textContent = '第 ' + (index + 1) + ' / ' + choices.length + ' 句';
       // A newly disabled navigation control would otherwise drop keyboard focus.
       const focused = document.activeElement;
-      if (focused?.disabled || focused?.hidden || focused === document.body)
-        current.focus({preventScroll:true});
+      if (focused?.disabled || focused?.hidden || focused === document.body) {
+        const target = current.getClientRects().length ? current : $('#spReadToggle');
+        target.focus({preventScroll:true});
+      }
       const top = $('#spReadSentence').getBoundingClientRect().top - scroll.getBoundingClientRect().top;
       if (top > scroll.clientHeight / 2) scroll.scrollTop = top - 88;
     }

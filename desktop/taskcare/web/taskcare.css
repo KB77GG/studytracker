@@ -1,0 +1,28 @@
+#record-care {
+  display:flex; align-items:center; justify-content:space-between; gap:6px 16px;
+  max-width:1260px; margin:0 auto 10px; padding:9px 14px;
+  background:#2a4441; color:#fff0cf; border-left:3px solid #e6bb78;
+  border-radius:4px; font-size:14px; line-height:1.45;
+}
+#care-check {
+  flex:none; min-height:40px; padding:6px 14px; border:1px solid #edca8f99;
+  border-radius:5px; color:#ffe2a8; font-weight:600;
+}
+#care-check:hover { background:#ffffff12 }
+#care-check:focus-visible { outline:2px solid #ffda94; outline-offset:3px }
+#record-care[data-state=ok] { background:#264b43; color:#dcf1dd; border-color:#9bc7a3 }
+body:has(#record-care:not([hidden],[data-state=ok])) #retention .storageRow>div { display:none }
+body:has(#failure[open]) #failure::backdrop { background:#081c20ed }
+#failureText { white-space:pre-line; line-height:1.55 }
+#failure button:focus-visible { outline:2px solid #8b551d; outline-offset:3px }
+@media(max-width:560px),(max-height:500px) {
+  #record-care { padding:8px 10px; gap:6px 10px; font-size:13px }
+  #care-check { padding:5px 10px }
+  #failure { padding:17px; font-size:14px; max-height:94dvh }
+  #failure h2 { font-size:19px; margin-bottom:8px }
+  #failure>div { margin-top:15px; gap:9px }
+  #failure button { min-height:42px; padding:9px }
+}
+@media(max-width:480px) {
+  #record-care { flex-wrap:wrap }
+}

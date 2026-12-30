@@ -31,7 +31,7 @@
       card.append(el('h2', '', '本批复习完成'));
       card.append(D.stats([
         [`${result.correct_count || 0} / ${result.total_count || 0}`, '首答正确'],
-        [count, '仍到期'],
+        [count, data.desktop ? '剩余待复习' : '仍到期'],
       ]));
       card.append(el('p', '', count
         ? '本批已完成，可以先返回学习，也可以继续下一批。'

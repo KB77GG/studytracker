@@ -3,9 +3,17 @@
   const $ = s => document.querySelector(s);
   const root = $('#content'), subject = document.body.dataset.subject;
   const today = document.body.dataset.today;
-  const owner = PracticeAccount.owner;
   const appWindow = document.body.hasAttribute('data-app-window');
   const desktop = location.pathname === '/practice/desktop/' && document.body.dataset.desktopHome === location.pathname;
+  if (desktop) {
+    // Do not request a snapshot or read drafts without the account and desktop renderers.
+    if (!window.PracticeAccount?.owner || !window.PracticeResume?.standing || !window.PracticeDeskV2 ||
+        !window.DesktopDesk || !window.DesktopTasks?.create) return;
+    root.dataset.deskStarted = '';
+    root.setAttribute('aria-busy', 'true');
+    root.textContent = '加载中…';
+  }
+  const owner = PracticeAccount.owner;
   const params = new URLSearchParams(location.search);
   const html = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const icon = name => `<svg class="sp-icon" aria-hidden="true"><use href="/static/vendor/lucide/desk.svg#${name}"/></svg>`;
@@ -291,11 +299,14 @@
     const [queue,archive,exam,catalogData,older,me]=await Promise.all([
       get('/api/practice/tasks',signal),get('/api/practice/recent',signal),get('/api/practice/mock-exams',signal),
       subject?get('/api/practice/library/'+subject):null,get('/api/practice/history?limit=10',signal),
-      id>1?get('/api/practice/identity',signal):null
+      desktop || id>1?get('/api/practice/identity',signal):null
     ]);
-    if (PracticeAccount.stale || id!==attempt) return;
+    if (PracticeAccount.stale || id!==attempt || (desktop && signal?.aborted)) return;
     // A retry happens later than the page: if the session now belongs to someone else, re-enter.
+    if (desktop && (me?.ok !== true || typeof me.owner_key !== 'string' || !me.owner_key.trim()))
+      throw Error('identity_unavailable');
     if (me && me.owner_key!==owner) return PracticeAccount.leaveDesk?.();
+    if (desktop) for (const item of document.querySelectorAll('[data-desk-private]')) item.hidden = false;
     records=archive.records;
     const seen=new Set();
     recent=records.filter(r=>{const k=r.kind+':'+r.material+':'+r.scope;if(seen.has(k))return false;seen.add(k);return true;});
@@ -315,12 +326,20 @@
     books=catalogData?.books.map(b=>({...b,id:(b.series||'cambridge')+'-'+b.book,label:b.label || '剑雅 '+b.book})).sort((a,b)=>a.series===b.series?b.book-a.book:0);
     route();root.setAttribute('aria-busy','false');
     root.dispatchEvent(new Event('desk-ready'));
+    if (desktop && id > 1 && document.activeElement === document.body)
+      root.querySelector('#heroGo, #taskSearch, a[href]')?.focus();
     addEventListener('hashchange',route);
   }
   function unavailable(retry) {
     root.innerHTML='<p>未能加载练习记录</p><button class="sp-btn">重试</button>';
-    root.querySelector('button').onclick=retry;
+    const button = root.querySelector('button');
+    button.onclick = retry;
+    if (desktop) {
+      root.querySelector('p').setAttribute('role', 'alert');
+      root.setAttribute('aria-busy', 'false');
+    }
     root.dispatchEvent(new Event('desk-unavailable'));
+    if (desktop && document.activeElement === document.body) button.focus();
   }
   // App entry: a first load that never answers is given up after a bounded wait, then retried in
   // place on request. Read-only; nothing is resent or queued, and a late reply is ignored.

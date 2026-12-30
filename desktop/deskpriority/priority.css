@@ -1,0 +1,29 @@
+/* Keep layout and scroll position, hide all surfaces including old modal layers. */
+/* Important declarations in this layer precede the unlayered D43/D45
+   masks, but only while this modal actually owns the document. */
+@layer priority {
+  html[data-priority] body > :not(#priorityGate),
+  html[data-priority] body > :not(#priorityGate) * {
+    visibility:hidden!important; pointer-events:none!important
+  }
+  html[data-priority] body > dialog#priorityGate[open],
+  html[data-priority] body > dialog#priorityGate[open] * {
+    visibility:visible!important; pointer-events:auto!important
+  }
+}
+html[data-priority] dialog#priorityGate::backdrop { background:#101827 }
+html[data-priority] dialog#priorityGate[open] {
+  position:fixed; inset:0; display:grid; place-items:center; margin:0; border:0;
+  padding:clamp(20px,5vw,52px); box-sizing:border-box;
+  width:100vw; height:100dvh; max-width:none; max-height:none; overflow:auto;
+  text-align:left; color:#fff7e7; background:#101827; font:17px/1.65 system-ui,sans-serif
+}
+#priorityGate div { width:min(100%,28rem); margin:auto }
+#priorityGate #priorityTitle { margin:0; color:inherit; font:500 clamp(24px,4vw,34px)/1.4 Georgia,"Songti SC",serif }
+#priorityGate p { color:#e5e7ed; margin:14px 0 }
+#priorityGate #priorityChanges { color:#f2cf99; font-size:15px }
+#priorityGate #priorityRetry:not([hidden]) {
+  background:#f7ebd2; color:#102a30; font:600 16px/1.4 system-ui,sans-serif;
+  padding:12px 24px; margin:12px 0 0; min-height:46px; border:none; border-radius:25px; cursor:pointer
+}
+#priorityGate #priorityRetry:focus-visible { outline:3px solid #ddba7e; outline-offset:5px }

@@ -482,13 +482,24 @@ body {
 }
 
 .dictation-area .word-slot.graded {
+  flex-direction: column;
+  align-items: stretch;
   width: auto;
+  max-width: calc(100% - 6px);
+  padding: 0;
+  background: none;
+  border: 0;
+  font: 650 18px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  word-spacing: normal;
 }
 
-.dictation-area .word-slot.graded input {
-  width: var(--graded-input-width, 102px);
-  max-width: min(240px, 64vw);
+.word-submitted {
+  padding: 0 6px 2px;
+  white-space: pre-wrap;
+  border-bottom: 2px solid currentColor;
 }
+.word-submitted.correct { color: #246c4b; }
+.word-submitted.incorrect { color: #ae382f; }
 
 .dictation-area .word-slot:focus-within {
   border-color: var(--accent);
@@ -598,24 +609,12 @@ body {
 }
 
 .word-result-label {
-  display: inline-flex;
-  align-items: center;
-  position: absolute;
-  top: -15px;
-  right: 2px;
-  min-height: 22px;
-  margin: 0 2px 0 0;
-  padding: 2px 5px;
-  border-radius: 999px;
-  background: var(--surface-muted);
-  color: var(--text-muted);
-  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  vertical-align: baseline;
+  padding: 3px 7px;
+  border-radius: 0 0 6px 6px;
+  color: #246c4b;
+  font-size: 13px;
 }
-.word-result-label.correct { background: #e6f4eb; color: var(--success); }
-.word-result-label.incorrect { background: #fff0ed; color: var(--danger); }
+.word-result-label.incorrect { background: #e6f4eb; font-size: 15px; }
 
 .challenge-input {
   display: block;
@@ -631,20 +630,21 @@ body {
   font: 18px/1.65 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
 }
 .challenge-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47, 142, 135, 0.12); }
-.challenge-input.correct { border-color: var(--success); color: var(--success); }
-.challenge-input.incorrect { border-color: var(--danger); color: var(--danger); }
-.challenge-results { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-.challenge-result { padding: 4px 7px; border-radius: 7px; font-size: 12px; font-weight: 650; }
-.challenge-result.correct { background: #e6f4eb; color: var(--success); }
-.challenge-result.incorrect { background: #fff0ed; color: var(--danger); }
-
-.dictation-area input.correct {
-  color: var(--success);
+.challenge-input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+.challenge-input.correct { border-color: var(--success); }
+.challenge-input.incorrect { border-color: var(--danger); }
+.challenge-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  font: 650 14px/1.55 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  word-spacing: normal;
 }
-
-.dictation-area input.incorrect {
-  color: var(--danger);
-}
+.challenge-result { padding: 4px 7px; border-radius: 7px; max-width: 100%; }
+.challenge-result.correct { background: #e6f4eb; color: #246c4b; }
+.challenge-result.incorrect { background: #fff0ed; color: #ae382f; }
+.challenge-correction { color: #246c4b; }
 
 /* 原文 / 译文显示 */
 .original-text {
@@ -683,6 +683,7 @@ body {
   border: 1px solid rgba(47,142,135,0.18);
   border-radius: 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   font-size: 14px;
@@ -882,6 +883,9 @@ body {
   .dictation-area .word-slot { width: 104px; min-width: 104px; min-height: 34px; margin-bottom: 7px; }
   .dictation-level-panel { align-items: flex-start; flex-direction: column; gap: 10px; }
   .dictation-level-options { justify-content: flex-start; }
+  .score-bar { padding: 12px; gap: 10px 12px; }
+  .score-bar .score-label { flex: 1 1 calc(100% - 88px); line-height: 1.5; }
+  .score-bar .ctrl-btn { flex: 1; }
   .dictation-actions { align-items: flex-start; flex-direction: column; }
 }
 @media (max-width: 360px) {
@@ -2035,11 +2039,24 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     };
   }
 
-  function appendWordResultLabel(parent, result) {
+  function renderWordResult(input, result, index) {
+    const slot = input.closest('.word-slot');
+    const status = result.isCorrect ? 'correct' : 'incorrect';
+    const raw = result.rawAnswer;
+    // Keep the field for draft handling. Static text lets long answers wrap in full.
+    input.value = raw;
+    input.disabled = true;
+    input.hidden = true;
+    const submitted = document.createElement('span');
+    submitted.className = 'word-submitted ' + status;
+    submitted.textContent = raw.trim() ? raw : '未填';
     const label = document.createElement('span');
-    label.className = 'word-result-label ' + (result.isCorrect ? 'correct' : 'incorrect');
-    label.textContent = result.isCorrect ? '正确' : '订正';
-    parent.appendChild(label);
+    label.className = 'word-result-label ' + status;
+    label.textContent = result.isCorrect ? '正确' : '正解 ' + result.answer;
+    slot.classList.add('graded');
+    slot.setAttribute('role', 'group');
+    slot.setAttribute('aria-label', '第 ' + (index + 1) + ' 空，你的答案');
+    slot.replaceChildren(input, submitted, label);
   }
 
   function renderChallengeResults(area, grade) {
@@ -2050,9 +2067,17 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     grade.results.forEach(result => {
       const chip = document.createElement('span');
       chip.className = 'challenge-result ' + (result.isCorrect ? 'correct' : 'incorrect');
-      chip.textContent = result.isExtra
-        ? `${result.rawAnswer} · 多余`
-        : (result.isCorrect ? `${result.answer} · 正确` : `${result.answer} · 需订正`);
+      if (result.isExtra) {
+        chip.textContent = result.rawAnswer + ' · 多写';
+      } else if (result.isCorrect) {
+        chip.textContent = result.answer + ' · 正确';
+      } else {
+        chip.textContent = (result.rawAnswer.trim() ? result.rawAnswer : '未填') + ' → ';
+        const correction = document.createElement('span');
+        correction.className = 'challenge-correction';
+        correction.textContent = '正解 ' + result.answer;
+        chip.appendChild(correction);
+      }
       results.appendChild(chip);
     });
     area.appendChild(results);
@@ -2071,37 +2096,18 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
       if (input) {
         input.disabled = true;
         input.className = 'challenge-input ' + (grade.accuracy === 100 ? 'correct' : 'incorrect');
-        input.value = grade.results
-          .filter(result => !result.isExtra)
-          .map(result => result.isCorrect ? result.rawAnswer : result.answer)
-          .join(' ');
+        // Saved attempts contain individual words, including extra ones. Keep the
+        // original spacing while the matching textarea draft is still available.
+        const typed = grade.results.map(result => result.rawAnswer).filter(Boolean).join(' ');
+        if (input.value.trim().split(/\s+/).join(' ') !== typed) input.value = typed;
         input.setAttribute('aria-label', `整句听写，${grade.correctWords}/${grade.totalWords} 词正确`);
       }
       renderChallengeResults(area, grade);
     } else {
-      const inputs = Array.from(area.querySelectorAll('input[data-blank-index]'));
-      inputs.forEach((input, index) => {
+      area.querySelectorAll('input[data-blank-index]').forEach(input => {
+        const index = Number(input.dataset.blankIndex);
         const result = grade.results[index];
-        if (!result) return;
-        input.className = result.isCorrect ? 'correct' : 'incorrect';
-        input.value = result.isCorrect ? result.rawAnswer : result.answer;
-        input.disabled = true;
-        input.title = result.answer;
-        input.setAttribute('aria-label', `第 ${index + 1} 个听写词，${result.isCorrect ? '正确' : '需订正，正确答案 ' + result.answer}`);
-        const slot = input.closest('.word-slot');
-        if (slot) {
-          const answerLength = Array.from(String(result.answer || '')).length;
-          const answerWidth = Math.max(102, Math.min(240, answerLength * 11 + 24));
-          slot.classList.add('graded');
-          slot.style.setProperty('--graded-input-width', `${answerWidth}px`);
-          const existingLabel = slot.querySelector('.word-result-label');
-          if (existingLabel) {
-            existingLabel.className = 'word-result-label ' + (result.isCorrect ? 'correct' : 'incorrect');
-            existingLabel.textContent = result.isCorrect ? '正确' : '订正';
-          } else {
-            appendWordResultLabel(slot, result);
-          }
-        }
+        if (result) renderWordResult(input, result, index);
       });
     }
 
@@ -2131,7 +2137,10 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     if (!canonicalResults.length) return localGrade;
     return {
       ...localGrade,
-      results: canonicalResults,
+      results: canonicalResults.map((result, index) => ({
+        ...result,
+        rawAnswer: String(result.rawAnswer ?? localGrade.answers[index] ?? ''),
+      })),
       accuracy: Number(savedProgress.accuracy || 0),
       correctWords: Number(savedProgress.correct_words || 0),
       totalWords: Number(savedProgress.total_words || 0),
@@ -2642,14 +2651,16 @@ const intensiveListeningCapabilities = PracticeModes.apply(document, intensiveLi
     if (this.disabled) return;
     showOriginal = !showOriginal;
     this.classList.toggle('on', showOriginal);
-    renderContent();
+    // Rebuilding the dictation here would discard the just-checked correction.
+    if (mode === 'dictation') document.getElementById('originalText').classList.toggle('visible', showOriginal);
+    else renderContent();
   };
 
   document.getElementById('btnShowTrans').onclick = function() {
     if (this.disabled) return;
     showTranslation = !showTranslation;
     this.classList.toggle('on', showTranslation);
-    renderContent();
+    document.getElementById('translationText').classList.toggle('visible', showTranslation);
   };
 
   document.getElementById('btnSubmitDictation').onclick = checkDictation;

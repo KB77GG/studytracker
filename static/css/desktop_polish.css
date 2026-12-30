@@ -1,0 +1,198 @@
+/* Only loaded on the desktop gallery. */
+body #desktopRecovery[open] {
+  display:block; box-sizing:border-box; width:min(440px,90vw); padding:clamp(20px,3vw,36px);
+  background:#fffaf0; color:#1c2440; border:1px solid #dfd3c0; border-top:3px solid #bd995f;
+  border-radius:5px; font:500 16px/1.7 Manrope,"PingFang SC",sans-serif;
+  h2 {font:600 24px/1.4 "Songti SC",serif; margin:0}
+  p {margin:12px 0 24px; color:#454b60}
+  div {display:flex; gap:10px; flex-wrap:wrap}
+  :is(a,button) {
+    display:inline-flex; align-items:center; min-height:44px; padding:0 18px; text-decoration:none;
+    font:600 15px/1.4 Manrope,"PingFang SC",sans-serif; color:#1c2440; background:none; border-radius:99px;
+    border:1px solid #94856c; cursor:pointer;
+  }
+  button {background:#1c2440; color:#fffaf0; border-color:#1c2440}
+  :focus-visible {outline:2px solid #995d0e; outline-offset:3px}
+}
+#desktopRecovery::backdrop {background:rgb(16 24 39 / 86%)}
+
+/* Retain the painting, with more legible copy against its shadow side. */
+body.gallery-login {
+  --ash:#dfdcd6;
+  .welcome {width:min(86vw,clamp(360px,32vw,460px))}
+  .login-heading {text-wrap:balance; margin-bottom:14px}
+  .login p:not(.login-heading) {line-height:1.85; text-wrap:pretty}
+  .primary {font-size:17px; min-height:54px}
+  .legal {font-size:14px}
+  :is(button,a):focus-visible {outline:3px solid #efca87; outline-offset:5px}
+}
+@media (max-width:840px) {
+  body.gallery-login .welcome {width:min(86vw,365px)}
+}
+@media (max-height:640px) {
+  body.gallery-login {
+    .welcome {padding-block:18px}
+    .login-heading {margin-block:16px 8px}
+    .primary {margin-top:20px}
+  }
+}
+
+/* Tasks and records have separate filters. Leave a visible edge above the first row. */
+body[data-desktop-home] {
+  --slate:#464d60; --ash:#dad7d1; --rule:rgb(28 36 64 / 24%);
+  #desk time,.day-count,#taskCount {font-variant-numeric:tabular-nums}
+  #content > p[role=alert] {margin:32px 0 14px; color:#853824; font-weight:550}
+  #content > .sp-btn {min-height:44px; padding-inline:22px}
+  #heroGo {font-size:16px}
+  #heroGo:focus-visible {outline-offset:4px}
+  #taskSearch {border-color:#878379; background:#fffaf1; font-size:16px}
+  #taskSearch:focus {background:#fffefa; border-color:var(--navy)}
+  .task-filters button,#recordBook .record-filters button {padding-inline:6px}
+  :is(.task-filters,.record-filters) button[aria-pressed=true] {
+    background:linear-gradient(transparent 12%,#efe4ce 12% 87%,transparent 87%);
+  }
+  #taskResults .task,.sp-hero,.record-scores {font-variant-numeric:tabular-nums}
+  #taskResults .tt small,#recordBook :is(.record-meta,dt,h3 small),#recent small {
+    font-size:14px; line-height:1.55;
+  }
+  #taskResults .task {min-height:72px}
+  #taskResults .task .tt small {margin-top:4px; color:var(--slate)}
+  #taskResults a.task:hover .badge {text-decoration:underline; text-underline-offset:4px}
+  #taskResults a.task:focus-visible {outline-offset:-2px; background:#f1e7d4}
+  #recordBook .record-scores {margin-block:8px 16px}
+  #recordBook dd strong {font-size:clamp(24px,8.4cqi,30px)}
+  #recordBook [data-record-state=review] .record-result {color:#7b3817; font-weight:550}
+  #recordBook a:focus-visible {background:#f1e7d4}
+}
+@media (max-height:740px) {
+  body[data-desktop-home] {
+    #desk .sp-app-header {min-height:128px; padding-block:18px}
+    #desk .sp-hero {padding-bottom:16px; margin-bottom:16px}
+    #taskResults .task {min-height:66px}
+  }
+}
+@media (max-width:1100px) {
+  body[data-desktop-home] .task-filters {gap:0 4px}
+  body[data-desktop-home] .task-filters button {padding-inline:2px}
+}
+@media (max-width:510px) {
+  body[data-desktop-home] {
+    .task-search {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 10px}
+    .task-search label {top:11px}
+    #taskSearch {width:100%; grid-column:1/-1}
+    #taskCount {text-align:left}
+    .task-filters {display:grid; grid-template-columns:repeat(3,1fr)}
+    .task-tools {position:static; padding-top:12px}
+    #desk #taskResults :is(a,summary) {scroll-margin-top:70px}
+  }
+}
+
+/* Word cards keep the prompt and response aligned. Feedback wraps independently. */
+body.pv[data-desktop-words] {
+  --sage-subtle:#444d60; --pv-border-strong:#93846c; --sage-ring:2px solid #955809;
+  --copy-size:clamp(16px,1.16vw,18px);
+  .pv-head :is(.pv-back,.pv-review-link,.pv-kbdbtn) {min-height:42px}
+  .pv-head .pv-chip {font-size:14px; color:#e1dcd2}
+  .pv-head #pv-save {font-variant-numeric:tabular-nums; color:#f5e9d1}
+  .pv-head #pv-save[data-tone=saved] {color:#c2eacf}
+  .pv-head #pv-save[data-tone=saving] {color:#f7d08c}
+  .pv-head #pv-save[data-tone=error] {color:#ffb39e}
+  .pv-step--current {color:var(--navy)}
+  .pv-step--current small,.pv-tag,.pv-stat b {font-variant-numeric:tabular-nums}
+  .pv-step--current small {background:#f2e4ca; border-radius:3px; padding:2px 7px}
+  .pv-railbar {height:4px; background:#ded2bc}
+  .pv-qkind {flex-wrap:wrap; gap:9px 12px}
+  .pv-qkind .ws-resume {font-size:14px; color:#285641; font-weight:600}
+  .pv-dots em,.pv-answers dt,.pv-qkind .ws-round {font-size:14px}
+  #pv-bar .hint {color:var(--sage-subtle); text-wrap:pretty}
+  .pv-line input:not(:focus),.pv-opt:not([aria-checked=true]):not(:hover) {border-color:#948979}
+  .pv-opt[aria-checked=true] {background:#ebe4d2; box-shadow:inset 4px 0 var(--navy)}
+  .pv-proof :is(del,ins) {padding-inline:2px}
+  .pv-proof ins {background:#e0ebde}
+  #pv-stage .pv-review-summary {padding-block:clamp(18px,3vh,34px)}
+  .pv-review-summary .pv-stats {margin-block:16px}
+  #pv-stage .pv-review-summary .pv-review-note {margin-top:16px; padding-top:14px}
+  .dv-guide dd {text-wrap:pretty}
+}
+@media (min-width:961px) {
+  body.pv[data-desktop-words] {
+    .pv-head :is(.pv-back,.pv-review-link,.pv-kbdbtn),#pv-save {font-size:15px}
+    #pv-rail .pv-step {font-size:clamp(15px,1.12vw,17px)}
+    #pv-bar .hint {font-size:15px}
+  }
+}
+@media (max-width:820px) {
+  body.pv[data-desktop-words] {
+    #pv-stage .pv-qkind {margin-bottom:16px; padding-bottom:14px}
+    .pv-head .pv-titleblock {gap:0 10px}
+    .dv-entry {gap:8px; margin-bottom:16px}
+    .pv-opt {padding-inline:12px; gap:8px}
+    #pv-bar .hint:not(:empty) {flex-basis:100%; order:-1; text-align:left}
+    #pv-bar .pv-btn {padding-inline:16px}
+  }
+}
+
+/* The paper retains its own scale, splitters and independently scrolling panes. */
+body.sp-focus:is([data-desktop-reading],[data-desktop-listening][data-listening-v2]) {
+  --sage-subtle:#444d60; --sage-saved:#25533f; --sage-ring:2px solid #955809;
+  #spTop {--muted:#e0ddd7}
+  #spTop #spBrand [data-practice-back] {
+    width:auto!important; padding-inline:5px 9px!important; gap:2px; border-radius:4px;
+    font:600 14px var(--sage-ui)!important; white-space:nowrap;
+  }
+  #spTop #spBrand [data-practice-back] svg {width:20px; height:20px}
+  #spTop #spBrand [data-practice-back]:hover {color:var(--lamp)!important}
+  #spTop #spScope,#spProgress #spActions {font-size:14px}
+  #spBottom #previousQuestion:disabled {opacity:1; color:#686977; border-style:dashed}
+  #spBottom #questionNav .q-chip:focus-visible {outline:2px solid #965307!important; outline-offset:-4px}
+  &:not(.result-mode) #spBottom #questionNav .q-chip.is-current:focus-visible {outline-color:#ffdf99!important}
+  #spPlayer #spRetry:not([hidden]) {font-weight:650; text-underline-offset:4px}
+  #spPlayer[aria-busy=true] #spAudioStatus {color:var(--bronze)}
+  #spPlayer #spAudioStatus[data-error=true] {color:var(--sage-error); font-weight:650}
+  #spPlayer #spRate {border-color:#928775}
+  #questionPanel :is(input,select).answer-control,
+  #sectionsRoot :is(.answer-input,.answer-select,.practice-form input.answer-unit) {
+    border-color:#8a8173!important; scroll-margin-block:20px;
+    &:focus {border-color:var(--navy)!important; outline:var(--sage-ring); outline-offset:2px}
+  }
+  #sectionsRoot input::placeholder {opacity:1; color:#676978}
+  #spReview :is(.sp-prompt,.sp-analysis) {line-height:1.7; overflow-wrap:anywhere}
+  #spReview .sp-answers > div {overflow-wrap:anywhere}
+  #spReview nav [data-mode] {min-height:40px}
+  #spReadDialog :is(.dr-note,.sr-anchor),.dl-study label small {font-size:14px}
+  #spReadContext [data-line],#spReadDraft,#spReadReference {scroll-margin-block:12px}
+  #spReadDialog #spReadContext .dr-state {font-size:13px}
+  #spReadDialog #spReadReference h4 {font-size:max(15px,.88em)}
+  dialog.dl-study header button[data-lr=close] {
+    width:auto; padding-inline:12px; border:1px solid #948979;
+    span {color:var(--ink); margin:0}
+  }
+  dialog.dl-study textarea,#spReadDialog #spReadDraft {border-color:#8a8173}
+}
+@media (min-width:1181px) {
+  body.sp-focus:is([data-desktop-reading],[data-desktop-listening][data-listening-v2]) {
+    --base:clamp(17px,1.22vw,19px);
+    #spTop :is(h1,.dl-title) {font-size:16px}
+    #spBottom #spProgress,#spReview nav [data-mode] {font-size:15px}
+  }
+}
+@media (max-width:900px) {
+  body.sp-focus:is([data-desktop-reading],[data-desktop-listening][data-listening-v2]) {
+    #spTop #spBrand [data-practice-back] span {display:none}
+    #spTop #spBrand [data-practice-back] {padding:0!important}
+    #spProgress #spActions {font-size:13px}
+  }
+}
+@media (max-width:620px) {
+  body.sp-focus[data-desktop-listening] dialog.dl-study header button[data-lr=close] {
+    width:40px; padding:0;
+    span {display:none}
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .gallery-login .primary,[data-desktop-home] #heroGo,
+  .pv[data-desktop-words] :is(.pv-railbar span,.pv-bars b,.pv-spin,.practice-award__disc),
+  body.sp-focus :is(#spPlayer,#spReview,#spReadDialog,.dl-study) * {
+    animation:none!important; transition:none!important; scroll-behavior:auto!important;
+  }
+}

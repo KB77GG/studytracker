@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Sage Path 学习桌 · 打开前检查</title>
+<style>
+:root{--night:#0c1324;--cream:#fbf4e6;--gold:#e5c38d;--ash:#54596a;--navy:#1c2440;--rule:#d8d0c1;--song:"Songti SC","STSong",serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:var(--cream);font:16px/1.68 system-ui,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+.shell{max-width:1320px;margin:auto;display:grid;grid-template-columns:minmax(300px,40%) 1fr;min-height:100svh}
+aside{background:radial-gradient(ellipse at 55% 46%,#30344a,transparent 64%),linear-gradient(#0d1425,#18233c 68%,#111524);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;position:relative;padding:48px 18px;overflow:hidden}
+aside:before{content:"";position:absolute;inset:16px;border:1px solid #dbbb8544;pointer-events:none}
+.brand{font:clamp(42px,5vw,68px)/1.1 Georgia,serif;letter-spacing:-.05em}
+.engraving{max-width:300px;width:85%;max-height:45svh}
+.caption{font:16px var(--song);color:var(--gold);letter-spacing:.18em;text-indent:.18em}
+article{color:var(--navy);background:var(--cream);display:flex;flex-direction:column;justify-content:center;padding:clamp(30px,5vw,72px)}
+header,footer,.actions,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-size:14px;letter-spacing:.06em;padding-bottom:15px;border-bottom:1px solid var(--rule);color:#755226}
+header span{font:italic 17px/1.2 Georgia,serif;letter-spacing:.015em}
+h1{font:600 clamp(29px,3.25vw,42px)/1.32 var(--song);margin:28px 0 12px;text-wrap:balance}
+p{margin:0 0 18px;color:var(--ash)}
+strong{color:var(--navy)}
+.line{border-bottom:1px solid var(--rule);padding:12px 0}
+.line span{font-size:15px;color:#47546a}
+.line:last-child span{color:#87511e}
+.actions{margin:28px 0 10px;justify-content:flex-start}
+a{font-weight:600;font-size:15px;color:var(--navy);text-decoration:none;border:1px solid #8a8a8d;border-radius:32px;display:inline-block;min-width:112px;padding:10px 24px;text-align:center}
+a:first-child{color:var(--cream);background:var(--navy);border-color:var(--navy)}
+a:hover{background:#e7d4b5;color:#15213b}
+:focus-visible{outline:3px solid #815525;outline-offset:4px}
+details{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;padding:12px 2px;font-size:16px;font-weight:550}
+summary:hover{color:#87511e}
+details p{margin:2px 0 15px;font-size:15px}
+.help{margin-top:20px}
+fieldset{border:0;min-width:0;padding:0;margin:14px 0}
+legend{padding:0;font-weight:600}
+label{display:inline-flex;align-items:center;gap:7px;margin:6px 6px 0 0;cursor:pointer;border-radius:20px;
+  border:1px solid #c9bdab;padding:7px 14px;font-size:15px;white-space:nowrap}
+input{width:16px;height:16px;margin:0;accent-color:#26355a}
+label:has(:checked){background:#e0dfdb;border-color:#26355a}
+.outcome{border-left:3px solid #c19453;background:#f4e9d5;padding:12px 16px;line-height:1.65;font-size:15px}
+.outcome p{display:none;color:var(--navy);margin:0}
+@supports selector(:has(*)){
+  main:has(.stop:checked) .stop-note,main:has(#apple:checked):has(#current:checked) .wait-note{display:block}
+  main:has(.stop:checked) .prompt,main:has(#apple:checked):has(#current:checked) .prompt{display:none}
+}
+footer{font-size:13px;color:#645e57;margin-top:24px}
+@media(max-width:760px){
+  .shell{display:block}
+  aside{padding:30px 24px;gap:10px}
+  aside:before{inset:10px}
+  .brand{font-size:37px}
+  .engraving{display:none}
+  .caption{font-size:14px}
+  article{padding:30px clamp(22px,6vw,40px);min-height:80svh}
+  h1{margin-top:22px}
+  header{font-size:13px}
+}
+@media(max-height:640px) and (min-width:761px){article{padding:28px 36px}h1{margin-top:16px}.actions{margin-top:18px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside aria-label="Sage Path 学习桌">
+  <div class="brand" lang="en">Sage <i>Path</i></div>
+  <svg class="engraving" viewBox="0 0 300 352" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="dusk" x2="0" y2="1">
+        <stop stop-color="#162444"/><stop offset=".58" stop-color="#656381"/>
+        <stop offset=".85" stop-color="#e4ae85"/><stop offset="1" stop-color="#e9c79c"/>
+      </linearGradient>
+    </defs>
+    <path d="M42 290V134a108 108 0 0 1 216 0v156Z" fill="url(#dusk)"/>
+    <path fill="#faf0d4" d="M168 73a29 29 0 1 0 28 43 32 32 0 0 1-28-43Z"/>
+    <path stroke="#ffedbe" d="M91 127h10m-5-5v10m111 10h8m-4-4v8m-82 20h8m-4-4v8m-20-84h5m-2.5-2.5v5"/>
+    <path fill="#67596b" d="m42 218 44-22 62 30 60-27 50 20v69H42Z"/>
+    <path fill="#3d405b" d="m42 209 60 26 53-8 42-17 61 6v74H42Z"/>
+    <path fill="#202a46" d="m42 232 49-8 63 22 60-10 44-20v74H42Z"/>
+    <path stroke="#d8b783" stroke-width="2" d="M33 291V133a117 117 0 0 1 234 0v158M42 290V134a108 108 0 0 1 216 0v156ZM42 136h216M77 136v145m146-145v145"/>
+    <path fill="#131c31" stroke="#cbab76" d="M16 289h268v10H16zm12 10h244v7H28Z"/>
+    <path fill="#27324c" stroke="#dfbf8c" d="M56 289v-71h17v71H56Zm18 0v-57h12v57H74Zm13-61 13-3 14 61-13 3Z"/>
+    <path stroke="#e4c89a" d="M56 226h17m-17 3h17m1 13h12m-30 38h17m15-44 13-3m-2 46 13-3"/>
+    <path fill="#f2dbaf" stroke="#714e37" d="M119 284q25-16 54-3 30-13 65 1l2 7H114Z"/>
+    <path fill="#fff1d5" stroke="#9e8058" d="M121 280q24-22 52-5 29-19 57 3-34-6-57 9-23-14-52-7Z"/>
+    <path stroke="#cbab76" d="M173 275v13m-88 38h54m22 0h54m-65-6 6 6-6 6-6-6Z"/>
+  </svg>
+  <div class="caption">学习桌 · Mac 版</div>
+</aside>
+<article>
+<header>本机预检 · 请勿转发<span lang="en">D5.10</span></header>
+<!-- BEGIN GUIDE -->
+<main data-code="manual">
+  <h1>先看看这台 Mac</h1>
+  <p><strong>暂时不能安装或登录。</strong>打开左上角苹果菜单，选择“关于本机”，对照下面两项。此页只根据你的选择给出建议，不读取设备信息。</p>
+  <fieldset>
+    <legend>1　芯片或处理器</legend>
+    <label><input type="radio" name="chip" id="apple">Apple 芯片</label>
+    <label><input type="radio" name="chip" class="stop">Intel</label>
+    <label><input type="radio" name="chip" class="stop">不确定</label>
+  </fieldset>
+  <fieldset>
+    <legend>2　macOS 版本</legend>
+    <label><input type="radio" name="version" id="current">13 或更新</label>
+    <label><input type="radio" name="version" class="stop">低于 13</label>
+    <label><input type="radio" name="version" class="stop">不确定</label>
+  </fieldset>
+  <div class="outcome" aria-live="polite">
+    <span class="prompt">需要 Apple 芯片和 macOS 13 或更新版本。两项都符合也请等待老师通知，否则请先联系老师。</span>
+    <p class="stop-note"><strong>先停在这里。</strong>请告诉老师“D5.10，设备待确认”。不用升级系统或发送“关于本机”的截图。</p>
+    <p class="wait-note"><strong>所选两项符合要求。</strong>学习服务还没开放，请关闭本页，等待老师通知。无需下载软件、打开终端或输入账号。</p>
+  </div>
+  <details>
+    <summary>符合要求，接下来怎么做？</summary>
+    <p>请等老师提供通过安全检查的应用。如果你只看到了文件夹或代码，请停在这里，不要尝试运行里面的文件。</p>
+    <p>收到获批应用后，按老师提供的安装位置放好整个应用，再双击打开。首次启动应先看到本机检查结果。服务尚未开放时，退出并等待通知。</p>
+  </details>
+</main>
+<!-- END GUIDE -->
+<section class="help" aria-label="常见问题">
+  <details>
+    <summary>系统拦截、打不开或提示文件不全</summary>
+    <p>请取消打开并联系老师。如果系统提示开发者无法验证、应用损坏或存在风险，请停下。保留安全检查和隔离设置，不要修改证书、安装描述文件或尝试强行打开。</p>
+    <p>如果搬移后缺件，请先退出，再从老师确认的来源重新取得完整副本，放到新的本地位置。不要逐个补文件或覆盖旧目录。</p>
+  </details>
+  <details>
+    <summary>如何退出、搬移或清理？</summary>
+    <p>用 ⌘Q 或左上角红点退出检查窗口。如果你在浏览器里看说明，只要关闭这个标签页即可。</p>
+    <p>完全退出后，才可在本机搬移整个副本。外层文件夹可以改名，内部文件请保持原样。无需再用时，只把自己取得的这份副本移到废纸篓。不要清理系统目录或其他版本的学习资料。</p>
+  </details>
+  <details>
+    <summary>需要帮助时，告诉老师什么？</summary>
+    <p>只需说明“Mac 检查版 D5.10”、提示编号或卡住的步骤。不要发整屏截图、文件路径、电脑序列号、账号、密码、验证码或学习记录。</p>
+  </details>
+</section>
+<footer><span>仅在本机检查 · 无需账号</span><span>Apple 芯片 · macOS 13+</span></footer>
+</article>
+</div>
+</body>
+</html>

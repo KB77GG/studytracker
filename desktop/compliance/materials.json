@@ -1,0 +1,523 @@
+{
+  "phase": "D5.14",
+  "scope": "internal-draft-only",
+  "status": "blocked",
+  "deliverable": false,
+  "basis": {
+    "report": "docs/reviews/student-practice-w6-20261218/d5-13/README.md",
+    "receiptsSha256": {
+      "verified.json": "10013734e27f7e08336fcb63d6cd4079a5ef8ea6948d9e02a9dbb3b5254c5e12",
+      "web-index.json": "33467bad81be81542d769177ab0ebb37c6f3580ada8726865feed97c13aaf616",
+      "public-references.json": "4b5c0abd73c9e9b7e6c6afeab3d15e66aaa8165bb994bbc992c2589f4d8784b0"
+    },
+    "trustInventorySha256": "b586155bb5dd8edae829c4d82b5b03a986fb9417de64d58a14ae7cae44a4d012"
+  },
+  "observed": {
+    "application": {
+      "build": "511",
+      "executable": "Sage Path",
+      "identifier": "local.studytracker.sagepath.preflight.d511",
+      "name": "Sage Path",
+      "version": "0.5.11",
+      "architecture": "arm64",
+      "minimumMacOS": "13.0",
+      "treeSha256": "b136c2615bc1d005aa74d1cdff24635696a7292092e7284865e3d7e54e835595"
+    },
+    "host": {
+      "electron": "45.8.2",
+      "abiDeclaration": "150",
+      "npmLicense": "MIT",
+      "lockSha256": "db45ed9a27113b48f2472de80c4ce62345e705293c681a41c1d79f524ee006f4",
+      "zipName": "electron-v45.8.2-darwin-arm64.zip",
+      "zipSha256": "4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e",
+      "zipMatchedEntries": 584,
+      "treeWithModesSha256": "f3edc06fd980f0725eeab3e7af46a7e1c71d1e29110937aded7e49bafde26751",
+      "chromium": "156.0.8078.159",
+      "node": "24.24.0",
+      "v8": "15.6.75.113-electron.c7ba4130c1049e77"
+    },
+    "asar": {
+      "asarOnly": false,
+      "clientModules": 8,
+      "entries": 12,
+      "headerSha256": "c4f38a56ab66a4b589e049c2226f5b0bd7de6c27e0aff624cd96591eb275e1b7",
+      "manifestVerified": true,
+      "nativeIntegrityEnforced": false,
+      "phase": "D5.11",
+      "protocol": "0.1.0-d17.0",
+      "sha256": "44a9158392556e4c1e73a655965b2da60a4917f00317a69ebe138b85acfcc286",
+      "staticControlsPresent": true,
+      "version": "0.5.11",
+      "entry": "main.cjs",
+      "entrySha256": "ebc3a2e76065ebbe13a1b39750504a2c44d98ccbb9a6a88e64bbfc210376a83e"
+    },
+    "changes": "相对宿主，重命名主程序及四个 Helper，改 5 份 plist，加入预检归档、图标和 4 个空资源目录，复制两份许可，排除宿主版本文件、原图标与默认归档。14 件原生文件字节相同。",
+    "licenseDirectory": "Contents/Resources/Licenses/",
+    "copies": {
+      "LICENSE": {
+        "bytes": 1096,
+        "sha256": "5154e165bd6c2cc0cfbcd8916498c7abab0497923bafcd5cb07673fe8480087d"
+      },
+      "LICENSES.chromium.html": {
+        "bytes": 5608861,
+        "sha256": "c53638bf45845d195cc3db2c21163eb4b515e7c8e4dd2d3637881d4be235f1b8"
+      }
+    },
+    "sections": 501,
+    "ffmpeg": {
+      "path": "Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib",
+      "sha256": "0459c34824d9b04804b1ca3917244eaf6f1892127b40942a8bf4836e68ac6180",
+      "versionMarker": "git-2026-08-25-e5441fe421",
+      "apiConstants": {
+        "avcodec": {
+          "configuration": "null-pointer",
+          "license": "LGPL version 2.1 or later",
+          "version": "63.8.101"
+        },
+        "avformat": {
+          "configuration": "null-pointer",
+          "license": "LGPL version 2.1 or later",
+          "version": "63.6.100"
+        },
+        "avutil": {
+          "configuration": "null-pointer",
+          "license": "LGPL version 2.1 or later",
+          "version": "61.6.100"
+        }
+      },
+      "notice": 108,
+      "preHtmlSha256": "03229e698b9ec19abf765074603801bd3183f732a2740c66d7fc2061e17da94b",
+      "decoderTable": [
+        "h264",
+        "aac",
+        "flac",
+        "mp3",
+        "vorbis",
+        "pcm_alaw",
+        "pcm_f32le",
+        "pcm_mulaw",
+        "pcm_s16be",
+        "pcm_s16le",
+        "pcm_s24be",
+        "pcm_s24le",
+        "pcm_s32le",
+        "pcm_u8",
+        "libopus"
+      ],
+      "matchedImports": 45
+    },
+    "otherMediaNotices": {
+      "9": "Alliance for Open Media Video Codec",
+      "80": "dav1d is an AV1 decoder :)",
+      "113": "flac",
+      "220": "libgav1",
+      "227": "libsrtp",
+      "233": "libvpx",
+      "238": "libyuv",
+      "299": "OpenH264",
+      "301": "opus",
+      "424": "The ITU G.722 codec, encode and decode part.",
+      "461": "WebM container parser and writer.",
+      "463": "WebRTC"
+    },
+    "runtime": {
+      "nativeFiles": 14,
+      "hostStrictFailures": 9,
+      "bundleStrictFailures": 9,
+      "identity": "adhoc",
+      "teamIdPresent": false,
+      "embeddedEntitlements": false,
+      "hardenedRuntime": false,
+      "libraryValidationEnforcedVerified": false,
+      "helperWarning": "unresolved",
+      "cacheLifecycleVerified": false,
+      "fuseVersion": 1,
+      "bits": "101100011"
+    }
+  },
+  "upstreamLeads": {
+    "scope": "上游固定版本与随包文字的对应线索。发行方实际输入、修改与链接范围待取证。",
+    "electronDeps": "https://raw.githubusercontent.com/electron/electron/v45.8.2/DEPS#L4-L7",
+    "chromiumDeps": "https://raw.githubusercontent.com/chromium/chromium/156.0.8078.159/DEPS#L508-L511",
+    "frameworks": [
+      {
+        "name": "Mantle",
+        "notice": 257,
+        "depsRevision": "2a8e2123a3931038179ee06105c9e6ec336b12ea",
+        "cue": "许可授予与版权保留",
+        "changes": null
+      },
+      {
+        "name": "ReactiveObjC",
+        "notice": 338,
+        "depsRevision": "74ab5baccc6f7202c8ac69a8d1e152c29dc1ea76",
+        "cue": "许可授予与版权保留",
+        "changes": null
+      },
+      {
+        "name": "Squirrel.Mac",
+        "notice": 389,
+        "depsRevision": "fffea30e4a339a7f7d69a3391314b72548d209bd",
+        "cue": "MIT 文字和附带第三方声明",
+        "changes": null
+      }
+    ],
+    "ffmpeg": {
+      "revision": "9db86ce5b5b454dfc96c435f9f0723012980c37f",
+      "buildSettings": "https://raw.githubusercontent.com/electron/electron/v45.8.2/build/args/all.gn#L49-L52",
+      "ffmpeg_branding": "Chrome",
+      "proprietary_codecs": true,
+      "config": "https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f/chromium/config/Chrome/mac/arm64/config.h",
+      "configSha256": "0478bc9f5957a50b4d179da4b6c1172fbf9b01da63e2059f3888f0bad53f2c08",
+      "configFlags": {
+        "CONFIG_GPL": 0,
+        "CONFIG_NONFREE": 0,
+        "CONFIG_VERSION3": 0,
+        "CONFIG_LIBOPUS": 1
+      },
+      "credits": "https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f/CREDITS.chromium",
+      "creditsSha256": "903a6faa336b60d419bc6eb2bcffe4ca8bd9446735e5de4fcc901c80e9f22327",
+      "patchList": "https://raw.githubusercontent.com/electron/electron/v45.8.2/patches/ffmpeg/.patches",
+      "patches": [
+        {
+          "file": "link_with_loader_path.patch",
+          "sha256": null,
+          "applied": null
+        },
+        {
+          "file": "cherry-pick-f4bee18dadeb.patch",
+          "sha256": null,
+          "applied": null
+        },
+        {
+          "file": "cherry-pick-5eed87f44b0a.patch",
+          "sha256": null,
+          "applied": null
+        },
+        {
+          "file": "cherry-pick-fb424c4f78d1.patch",
+          "sha256": null,
+          "applied": null
+        },
+        {
+          "file": "cherry-pick-42a2a7a2b2ce.patch",
+          "sha256": null,
+          "applied": null
+        },
+        {
+          "file": "cherry-pick-53a707254426.patch",
+          "sha256": null,
+          "applied": null
+        },
+        {
+          "file": "cherry-pick-14908894b769.patch",
+          "sha256": null,
+          "applied": null
+        },
+        {
+          "file": "cherry-pick-878e4c23c639.patch",
+          "sha256": null,
+          "applied": null
+        },
+        {
+          "file": "cherry-pick-69fcec9338cd.patch",
+          "sha256": null,
+          "applied": null
+        }
+      ],
+      "patchTarget": "patches/config.json → patches/ffmpeg/.patches",
+      "patchPurpose": "首项调整加载路径，其余八项为移植补丁。逐项实际修改、应用次序和结果待构建方核实。"
+    },
+    "symphonia": {
+      "lockFile": "https://raw.githubusercontent.com/chromium/chromium/156.0.8078.159/third_party/rust/chromium_crates_io/Cargo.lock",
+      "licenseCue": "MPL 2.0 · 随包第 398–409 条，核对第 3.2 节的源码取得通知",
+      "packages": [
+        {
+          "name": "symphonia",
+          "version": "0.6.1",
+          "lockLine": 1972,
+          "notice": 398,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-bundle-flac",
+          "version": "0.6.1",
+          "lockLine": 1989,
+          "notice": 399,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-bundle-mp3",
+          "version": "0.6.1",
+          "lockLine": 2000,
+          "notice": 400,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-codec-pcm",
+          "version": "0.6.1",
+          "lockLine": 2009,
+          "notice": 401,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-codec-vorbis",
+          "version": "0.6.1",
+          "lockLine": 2018,
+          "notice": 402,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-common",
+          "version": "0.6.1",
+          "lockLine": 2027,
+          "notice": 403,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-core",
+          "version": "0.6.1",
+          "lockLine": 2037,
+          "notice": 404,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-format-isomp4",
+          "version": "0.6.1",
+          "lockLine": 2050,
+          "notice": 405,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-format-mkv",
+          "version": "0.6.1",
+          "lockLine": 2061,
+          "notice": 406,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-format-ogg",
+          "version": "0.6.1",
+          "lockLine": 2071,
+          "notice": 407,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-format-riff",
+          "version": "0.6.1",
+          "lockLine": 2082,
+          "notice": 408,
+          "coveredFiles": null,
+          "changes": null
+        },
+        {
+          "name": "symphonia-metadata",
+          "version": "0.6.1",
+          "lockLine": 2092,
+          "notice": 409,
+          "coveredFiles": null,
+          "changes": null
+        }
+      ],
+      "sourceNote": "third_party/rust/symphonia/v0_6/README.chromium"
+    },
+    "frameworkSource": "docs/reviews/student-practice-w6-20261218/d5-12/README.md"
+  },
+  "builderRequests": {
+    "buildReceipt": {
+      "need": "将官方 ZIP、宿主、框架和库摘要关联到构建任务、签发者、时间、目标架构、完整源码提交与可验证来源记录。",
+      "evidence": null
+    },
+    "sources": {
+      "need": "交付最终源码树及归档摘要、各层 DEPS 和锁文件、第三方库与生成输入。列出 Chromium 分支差异、9 项补丁正文与顺序、应用或跳过理由、额外修改和修改日期。",
+      "evidence": null
+    },
+    "recipe": {
+      "need": "交付工具链和 SDK 版本、环境、最终 GN 参数、生成头、Rust 特性、编译链接命令与响应文件、目标文件映射和打包时加载路径改写记录。",
+      "evidence": null
+    },
+    "componentMap": {
+      "need": "逐件列出静态与动态依赖、FFmpeg 外部库、12 个 Rust 包实际纳入及改动文件、版权许可和 NOTICE 对应关系。为未纳入项提供排除依据。",
+      "evidence": null
+    },
+    "relinkKit": {
+      "need": "给出修改库所需头文件、接口、应用侧源码或可重链接对象、生成器和脚本、独立构建说明与合成样例。明确允许交付范围及获取条件。",
+      "evidence": null
+    }
+  },
+  "recipientDraft": {
+    "document": "NOTICE.zh-CN.md",
+    "sourceArchive": null,
+    "sourceSha256": null,
+    "access": null,
+    "fallbackContact": null,
+    "availability": null,
+    "termsReview": null,
+    "accessTest": null,
+    "relinkTest": null
+  },
+  "fuses": [
+    {
+      "name": "RunAsNode",
+      "current": true,
+      "candidate": false,
+      "regression": "仅作应用启动。检查预检与 Helper 正常，不能以通用 Node 进程执行。先核对是否有子进程依赖该入口。"
+    },
+    {
+      "name": "EnableCookieEncryption",
+      "current": false,
+      "candidate": null,
+      "regression": "当前无持久会话。若考虑启用，先审密钥访问、跨版迁移与回退，合成配置验证无明文残留、无意外提示。未决时不引入持久 Cookie。"
+    },
+    {
+      "name": "EnableNodeOptionsEnvironmentVariable",
+      "current": true,
+      "candidate": false,
+      "regression": "不需要外部 Node 配置。合成环境选项不得改变模块加载，内置客户端照常预检。"
+    },
+    {
+      "name": "EnableNodeCliInspectArguments",
+      "current": true,
+      "candidate": false,
+      "regression": "不提供调试入口。核对无检查器监听、无等待，未知启动参数仍拒绝。"
+    },
+    {
+      "name": "EnableEmbeddedAsarIntegrityValidation",
+      "current": false,
+      "candidate": true,
+      "regression": "原生校验必须在用户入口前生效。核对完整头、各块与受签名保护的 plist，损坏夹具须被拒绝。与下一位联验。"
+    },
+    {
+      "name": "OnlyLoadAppFromAsar",
+      "current": false,
+      "candidate": true,
+      "regression": "只认已绑定的 app.asar。缺失或旁置 app、默认归档时不得转入替代入口，正常包仍可用。"
+    },
+    {
+      "name": "LoadBrowserProcessSpecificV8Snapshot",
+      "current": false,
+      "candidate": null,
+      "regression": "须先证明同版同架构专用快照存在并绑定。主进程与各 Helper 冷启动、休眠恢复及快照错配拒绝均需验证。"
+    },
+    {
+      "name": "GrantFileProtocolExtraPrivileges",
+      "current": true,
+      "candidate": false,
+      "regression": "预检只用内嵌 data 页面。重查和退出保持可用，页面不得借文件协议读取本机内容或跨源资源。"
+    },
+    {
+      "name": "EnableWasmTrapHandlers",
+      "current": true,
+      "candidate": null,
+      "regression": "核清引擎、Wasm 用途与异常处理依赖。用受控样例查崩溃、信号冲突和意外权限需求，不能据位名放宽可执行内存。"
+    }
+  ],
+  "blockers": [
+    {
+      "id": "upstream-provenance-pending",
+      "stage": "builder",
+      "owner": "供应链负责人",
+      "gap": "原件匹配，缺成品构建溯源。",
+      "acceptance": "取得 builderRequests 中的构建记录、源码和配方，独立复建并对账到 ZIP 与原生文件，解释每处差异，留来源复核记录。",
+      "evidence": null
+    },
+    {
+      "id": "redistribution-review-pending",
+      "stage": "professional",
+      "owner": "许可与专利审核人",
+      "gap": "缺再分发、源码取得、重链接及素材审查。",
+      "acceptance": "核准组件映射、地区与用途、专利及素材依据、用户条款和实交附件。附独立取件与改库试验报告及带版本的书面决定。",
+      "evidence": null
+    },
+    {
+      "id": "no-reviewed-hardened-build",
+      "stage": "authorized-test",
+      "owner": "客户端安全负责人",
+      "gap": "无经审阅的强化构建。",
+      "acceptance": "提交 9 位读回、14 件角色授权差异、入口防替代、强化运行时和库验证结果，沙箱与缓存异常回归无未决项。",
+      "evidence": null
+    },
+    {
+      "id": "unresolved-helper-sandbox-warning",
+      "stage": "authorized-test",
+      "owner": "Mac 沙箱负责人",
+      "gap": "历史资源拒绝的请求方、原因和影响未知。",
+      "acceptance": "关联观察副本、调用角色、目标、动作和时序，独立审查根因与最小修复，同条件验证无拒绝且保护未减。",
+      "evidence": null
+    },
+    {
+      "id": "no-verified-developer-id-release",
+      "stage": "authorized-test",
+      "owner": "发行工程负责人",
+      "gap": "未核最终发行身份及签名链。",
+      "acceptance": "最终制品摘要关联经批准的 Developer ID 身份、证书链、时间戳、内外层签名清单及独立复核，区分预检件。",
+      "evidence": null
+    },
+    {
+      "id": "no-notarization-evidence",
+      "stage": "authorized-test",
+      "owner": "公证负责人",
+      "gap": "缺最终制品的公证与系统准入证据。",
+      "acceptance": "关联提交件摘要、受理结果、票据装订与验证、最终交付件摘要及保留隔离属性的干净环境准入记录。",
+      "evidence": null
+    },
+    {
+      "id": "no-approved-service",
+      "stage": "professional",
+      "owner": "学习服务与隐私负责人",
+      "gap": "服务未获批，登录与考试入口关闭。",
+      "acceptance": "取得服务范围、数据流、隐私与考试防作弊审查及另授权隔离联调记录。正式开关单独审批。",
+      "evidence": null
+    },
+    {
+      "id": "no-second-mac-acceptance",
+      "stage": "authorized-test",
+      "owner": "独立设备验收人",
+      "gap": "无第二台 Mac 验收。",
+      "acceptance": "独立机器记录系统与架构、制品摘要、冷安装、启动与退出、权限、缓存、离线与合成媒体、升级回滚及卸载结果。",
+      "evidence": null
+    },
+    {
+      "id": "host-strict-signature-failed",
+      "stage": "builder",
+      "owner": "宿主构建负责人",
+      "gap": "宿主 9 个包缺资源封印。",
+      "acceptance": "提供另行核准的完整宿主候选及来源对应，逐件严格验证所有代码、plist 和资源均通过，保留原件失败记录。",
+      "evidence": null
+    },
+    {
+      "id": "host-no-developer-id",
+      "stage": "builder",
+      "owner": "宿主来源审核人",
+      "gap": "宿主仅临时签名，无团队身份。",
+      "acceptance": "独立核对候选宿主发行方身份、团队、信任链与来源的映射，留身份报告。产品重签不能证明宿主来源。",
+      "evidence": null
+    },
+    {
+      "id": "bundle-strict-signature-failed",
+      "stage": "authorized-test",
+      "owner": "应用签名核验人",
+      "gap": "应用 9 个包缺资源封印。",
+      "acceptance": "针对新候选逐层严格验签，14 件逐项结果与预期清单一致，资源和 plist 封印有效，离线变更夹具被拒。",
+      "evidence": null
+    },
+    {
+      "id": "bundle-no-developer-id",
+      "stage": "authorized-test",
+      "owner": "应用身份核验人",
+      "gap": "应用无可验证团队身份，代码标识仍沿用宿主。",
+      "acceptance": "独立比对正式包标识、签名代码标识、团队与批准身份，含四个 Helper 及嵌套代码，复核加载方与库身份相容。",
+      "evidence": null
+    }
+  ]
+}

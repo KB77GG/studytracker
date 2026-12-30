@@ -1,0 +1,37 @@
+#openMarks,#closeMarks,#findMark{font-size:15px;min-height:46px;color:#f8e6bd;padding:0 22px;
+  border:1px solid #abc7b966;border-radius:7px;background:#ffffff07;white-space:nowrap}
+#openMarks:hover,#closeMarks:hover{background:#ffffff16}
+#openMarks:before{content:"Aa";font:italic 18px var(--serif);color:#f2ce93;margin-right:10px;border-bottom:2px solid}
+#markTools{position:sticky;top:0;display:flex;gap:12px;align-items:center;z-index:1;
+  background:#173638;border-radius:7px;padding-block:9px;margin:-9px auto 11px}
+#markSearch{font:16px var(--sans);color:#fffbeb;background:none;border:0;min-width:0;flex:1;height:44px;padding:0;outline:none}
+#markSearch::placeholder{color:#c0d2c8;opacity:1}
+#clearMark{font-size:14px;color:#ffdb96;height:40px}
+#findMark{color:var(--ink);background:#f3e7c7;font-weight:600}
+#findMark:hover{background:#fff4d5}
+#markList button{scroll-margin-top:74px}
+.wordNo{white-space:nowrap}
+#markList .story{font:600 15px/1.48 var(--sans);color:#205b51}
+#markList mark,.line mark.targetWord,#current button.targetWord[aria-pressed=true]{
+  border-radius:3px;background:#185a50;color:white;box-shadow:0 0 0 2px #185a50;
+  text-decoration:underline;text-decoration-color:#fbce83;text-underline-offset:.13em}
+#current button.targetWord[aria-pressed=true]:hover{background:#103f37}
+@media(max-width:800px){
+  .findbar:has(#openMarks){display:grid;grid-template-columns:1fr 1fr}
+  .findbar:has(#openMarks) .lookup{grid-column:1/-1}
+  #openMarks,#closeMarks,#findMark{font-size:14px;padding:0 10px}
+  #markTools{gap:8px}
+}
+@media(max-width:420px){
+  #openMarks,#closeMarks,#findMark{font-size:13px;padding:0 8px}
+  #markTools{gap:5px}
+  #markSearch::placeholder,#clearMark{font-size:13px}
+  #markList .story{font-size:14px}
+}
+#markList .story{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#markList button{padding-block:17px}
+#markList .source{margin-bottom:2px}
+@media(max-width:420px){
+  #markList button{padding-block:13px}
+  #markList .quote{font-size:18px;line-height:1.42}
+}

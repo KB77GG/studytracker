@@ -10,13 +10,23 @@ export function validateOrigin(raw: unknown): string {
   throw new Error('Missing or invalid lab origin');
 }
 
+// This separate validator is only selected by a supervisor ticket with a CA.
+export function validateSecureOrigin(raw: unknown): string {
+  if (typeof raw === 'string' && /^https:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(raw)) {
+    const url = new URL(raw);
+    if (url.origin === raw && Number(url.port) >= 1024) return raw;
+  }
+  throw new Error('Missing or invalid secure lab origin');
+}
+
 function parse(raw: string, origin: string): URL | undefined {
   if (!raw.startsWith(origin + '/')) return undefined;
   try {
     const url = new URL(raw);
-    if (url.protocol === 'http:' && url.origin === origin && !url.username && !url.password) {
-      return url;
-    }
+    if (url.origin !== origin || url.username || url.password) return undefined;
+    if (url.protocol === 'https:') validateSecureOrigin(origin);
+    else validateOrigin(origin);
+    return url;
   } catch { /* malformed URLs are denied */ }
 }
 

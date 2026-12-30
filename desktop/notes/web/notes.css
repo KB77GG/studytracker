@@ -1,0 +1,74 @@
+/* The comparison uses a blue rule. Amber fills and the dark located word
+   remain the reader's marks, including inside the selected phrase. */
+:root{--note:#2c577a;--wash:#e5eef3}
+#current .partFocus,.line .partFocus{
+  text-decoration-line:underline;text-decoration-thickness:2px;
+  text-decoration-color:#3475aa;text-underline-offset:.22em}
+#current .partFocus[aria-pressed=false],.line span.partFocus{background:#d9eaf6;color:#123f5e}
+#current button.partFocus[aria-pressed=true],.line mark.partFocus{
+  outline:2px solid #3475aa;outline-offset:1px}
+.paragraphs #study{scroll-padding-bottom:72px}
+.paragraphs #current{font-size:clamp(20px,1.72vw,25px);line-height:1.54;margin:12px 0 8px}
+#current button{line-height:1.34}
+#study>.row:first-child{gap:8px;flex-wrap:wrap}
+#study #bookmark{margin-left:auto;white-space:nowrap}
+#jumpParts{font-size:13px;min-height:36px;color:var(--note);padding:0 5px;
+  text-decoration:underline;text-underline-offset:3px}
+#partGuide{display:flex;align-items:stretch;gap:4px;position:sticky;top:0;z-index:1;
+  background:var(--wash);border-block:1px solid #b3cddd;color:var(--note);margin:9px 0 0}
+#partGuide button{min-height:38px;min-width:40px;font-size:18px}
+#partGuide button:not(:disabled):hover{background:#d4e4f0}
+#partGuide button:focus-visible{outline-offset:-2px}
+#partGuide #partLabel{flex:1;display:flex;align-items:baseline;justify-content:center;
+  gap:2px 8px;flex-wrap:wrap;line-height:1.35;font-size:14px;padding:8px 0}
+#partLabel small,#partLabel span{font-size:12px}
+#partLabel span{text-decoration:underline;text-underline-offset:3px}
+.paragraphs #study .analysisActions{margin:12px 0;gap:8px}
+.analysisActions:not(:has(button:not([hidden]))){display:none}
+#missingNotes{font-size:14px;line-height:1.6;color:#6c5e49;margin:3px 0 14px}
+#study #detail{padding-top:12px;margin-bottom:12px}
+#detail h2{margin:0 0 6px}
+#partsTitle{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#partsTitle small{color:var(--note);font:400 12px/1.4 var(--sans);letter-spacing:0}
+#structure{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-bottom:1px solid var(--line)}
+#structure .part{display:grid;width:100%;grid-template-columns:minmax(86px,25%) minmax(0,1fr);
+  grid-template-rows:auto auto;align-items:center;column-gap:12px;row-gap:1px;min-height:48px;
+  padding:7px 6px;text-align:left;border-top:1px solid var(--line);border-left:3px solid transparent}
+.part b{grid-area:1/2/3/3;color:#233e38;font:18px/1.36 var(--serif);padding:0}
+#structure .part b{box-shadow:none}
+#structure .part span{font:600 13px/1.3 var(--sans);color:#285d54;align-self:end}
+#structure .part[data-role=verb] span{color:#934c21}
+#structure .part[data-role=object] span{color:#365d84}
+#structure .part small{font:12px/1.35 var(--sans);color:#656556;align-self:start;font-variant-numeric:tabular-nums}
+#structure .part:hover{background:#eef1e7}
+#structure .part[aria-pressed=true]{border-left-color:var(--note);background:var(--wash)}
+#structure .part:focus-visible{outline-offset:-2px}
+#points{line-height:1.65}
+#expression{margin-bottom:8px}
+.paragraphs .controls{z-index:2}
+@media(max-width:1040px){
+  .paragraphs #study{padding-inline:18px}
+  #study #num{letter-spacing:0}
+  #study .tool{padding:8px 9px;font-size:13px}
+  #structure .part{column-gap:8px;padding-inline:4px}
+  .part b{font-size:17px}
+}
+@media(max-width:400px){
+  .paragraphs #study{padding-inline:12px}
+  .paragraphs #current{font-size:19px;margin-top:8px}
+  #study>.row:first-child{gap:4px}
+  #jumpParts{font-size:12px;padding:0 2px}
+  #study #bookmark{gap:3px;padding-inline:6px}
+  #study #num{font-size:11px}
+  #partGuide button{min-width:34px}
+  #partGuide #partLabel{font-size:13px}
+  html[lang=zh-CN] #structure .part{grid-template-columns:77px minmax(0,1fr)}
+}
+/* Sticky offsets start inside the scroller's padding. Keep the upper gutter on
+   the first row so no earlier line can peek out above the active guide. */
+main.paragraphs #study{padding-top:0}
+.paragraphs #study>.row:first-child{margin-top:clamp(16px,3vh,32px)}
+.paragraphs #study:has(#partGuide){scroll-padding-top:76px}
+@media(max-width:800px){
+  .paragraphs #study>.row:first-child{margin-top:14px}
+}

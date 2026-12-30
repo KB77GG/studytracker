@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "generation_standard": "reading_study_v1",
+  "source_kind": "reading_test",
+  "test_id": "ielts99_test1_reading",
+  "passage_id": "ielts99_test1_p1",
+  "passage_title": "The Island Library",
+  "difficulty": "medium",
+  "sentences": [
+    {
+      "id": "A1",
+      "paragraph_label": "A",
+      "sentence_index": 1,
+      "sentence": "At low tide, a narrow path connects the island library to the village.",
+      "translation": "退潮时，一条小径将岛上的图书馆和村庄连接起来。",
+      "structure": [
+        {
+          "text": "At low tide",
+          "role": "adverbial",
+          "level": 0
+        },
+        {
+          "text": "a narrow path",
+          "role": "subject",
+          "level": 0
+        },
+        {
+          "text": "connects",
+          "role": "verb",
+          "level": 0
+        },
+        {
+          "text": "the island library",
+          "role": "object",
+          "level": 0
+        },
+        {
+          "text": "to the village",
+          "role": "adverbial",
+          "level": 0
+        }
+      ],
+      "difficult_points": [
+        "At low tide 说明时间，去掉它仍能读出句子主干。",
+        "主语 path 是单数，所以动词用 connects。"
+      ],
+      "expressions": [
+        {
+          "text": "at low tide",
+          "meaning_zh": "退潮时"
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "paragraph_label": "A",
+      "sentence_index": 2,
+      "sentence": "Before the water rises, the librarian puts a small boat in the bay.",
+      "translation": "涨潮前，图书管理员把一条小船停在海湾里。",
+      "structure": [
+        {
+          "text": "Before the water rises",
+          "role": "adverbial",
+          "level": 0
+        },
+        {
+          "text": "the librarian",
+          "role": "subject",
+          "level": 0
+        },
+        {
+          "text": "puts",
+          "role": "verb",
+          "level": 0
+        },
+        {
+          "text": "a small boat",
+          "role": "object",
+          "level": 0
+        },
+        {
+          "text": "in the bay",
+          "role": "adverbial",
+          "level": 0
+        }
+      ],
+      "difficult_points": [
+        "Before 后面接完整的句子，交代主句动作发生的时间。",
+        "put 后面的 in the bay 说明放置的位置。"
+      ],
+      "expressions": [
+        {
+          "text": "in the bay",
+          "meaning_zh": "在海湾里"
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "paragraph_label": "A",
+      "sentence_index": 3,
+      "sentence": "Children who miss the crossing can borrow books from the boat.",
+      "translation": "错过过海时间的孩子可以从船上借书。",
+      "structure": [
+        {
+          "text": "Children",
+          "role": "subject",
+          "level": 0
+        },
+        {
+          "text": "who miss the crossing",
+          "role": "relative_clause",
+          "level": 1
+        },
+        {
+          "text": "can borrow",
+          "role": "verb",
+          "level": 0
+        },
+        {
+          "text": "books",
+          "role": "object",
+          "level": 0
+        },
+        {
+          "text": "from the boat",
+          "role": "adverbial",
+          "level": 0
+        }
+      ],
+      "difficult_points": [
+        "who 指代 Children，引导定语从句，限定哪些孩子可以从船上借书。",
+        "can 后接动词原形 borrow。"
+      ],
+      "expressions": [
+        {
+          "text": "borrow books",
+          "meaning_zh": "借书"
+        }
+      ]
+    },
+    {
+      "id": "A4",
+      "paragraph_label": "A",
+      "sentence_index": 4,
+      "sentence": "By dusk, the little library has reached both shores.",
+      "translation": "到黄昏时，这座小图书馆的书已经送到了两岸。",
+      "structure": [
+        {
+          "text": "By dusk",
+          "role": "adverbial",
+          "level": 0
+        },
+        {
+          "text": "the little library",
+          "role": "subject",
+          "level": 0
+        },
+        {
+          "text": "has reached",
+          "role": "verb",
+          "level": 0
+        },
+        {
+          "text": "both shores",
+          "role": "object",
+          "level": 0
+        }
+      ],
+      "difficult_points": [
+        "By dusk 给出了时间界限，强调此时已完成的事情。",
+        "the little library 在这里指代图书馆提供的借阅服务。"
+      ],
+      "expressions": [
+        {
+          "text": "by dusk",
+          "meaning_zh": "到黄昏时"
+        }
+      ]
+    }
+  ]
+}

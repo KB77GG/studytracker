@@ -4,21 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>学生学习桌 · Sage Path</title>
+  <link rel="stylesheet" href="/static/css/desktop_gallery.css?v=gallery2">
   <style>
-    body { margin:0; display:grid; place-items:center; min-height:100vh; color:#183a37; background:#f5f8f7; font:16px/1.6 system-ui,sans-serif }
-    main { text-align:center; padding:32px }
-    img { width:48px }
-    h1 { font-size:26px; margin:16px 0 0 }
-    p { color:#536765; margin:6px 0 28px }
-    a, button { display:inline-block; padding:11px 28px; border:0; border-radius:10px; background:#006e67; color:white; font:inherit; text-decoration:none; cursor:pointer }
-    a.quiet { background:none; color:#536765; text-decoration:underline }
-    form { display:grid; gap:12px; width:260px; margin:0 auto }
-    input { box-sizing:border-box; width:100%; padding:10px 12px; border:1px solid #b7c6c4; border-radius:10px; background:white; font:inherit }
+    * {box-sizing:border-box}
+    body {
+      margin:0; min-height:100svh; display:grid; align-items:center; color:#fbf4e6;
+      background-color:#0b1220; font:16px/1.75 system-ui,sans-serif; color-scheme:dark;
+      --painting:url("/static/brand/desktop-gallery/gallery.png");
+      background-image:linear-gradient(90deg,#070d19 2%,rgb(7 13 25 / 90%) 38%,rgb(7 13 25 / 10%)),var(--painting);
+      background-position:66% 42%; background-size:cover;
+    }
+    main {width:min(84vw,30rem); margin-left:8vw; padding-block:clamp(26px,6vh,70px); overflow-wrap:anywhere}
+    .gallery-name {font-size:clamp(36px,5vw,64px)}
+    h1 {font:600 clamp(23px,3vw,34px)/1.45 var(--song,serif); margin:26px 0 12px; text-wrap:balance}
+    p {color:#e0dcd5; margin:10px 0 18px; text-wrap:pretty}
+    a,button {
+      display:inline-flex; align-items:center; justify-content:center; padding:10px 24px;
+      min-height:46px; border:0; border-radius:99px; color:#1c2440; background:#fbf4e6;
+      font:inherit; font-weight:600; text-decoration:none; cursor:pointer;
+    }
+    a:hover,button:hover {background:#dbbb85}
+    a.quiet {background:none; color:#fbf4e6; text-decoration:underline; text-underline-offset:5px}
+    a.quiet:hover {color:#dbbb85}
+    form {display:grid; gap:12px; width:min(100%,22rem); margin:0 0 10px}
+    input {width:100%; min-width:0; padding:10px 12px; border:1px solid #ab9e86; border-radius:4px;
+      background:#101827; color:#fbf4e6; font:inherit}
+    input::placeholder {color:#d2d0ca}
+    [role=alert] {margin:0; color:#ffbc9f}
+    :focus-visible {outline:3px solid #efca87; outline-offset:4px}
+    @media(max-width:840px) {body {background-image:linear-gradient(#070d19db,#070d19db),var(--painting)}}
   </style>
+  {% if reason == 'changed' %}{% include 'practice/_account.html' %}{% endif %}
 </head>
-<body>
+<body class="gallery-login">
   <main>
-    <img src="/static/brand/sagepath-mark.png" alt="Sage Path">
+    <div class="gallery-name" lang="en">Sage <i>Path</i></div>
     {% if reason == 'changed' %}
     <h1>成绩已保留 · 原版材料不可用</h1>
     <p>得分 {{ attempt.correct_count }} / {{ attempt.total_count }} · 回执 #{{ attempt.id }}</p>
@@ -34,12 +54,14 @@
     <a href="/practice/desktop/">返回学习桌</a>
     {% elif reason in ('desktop_paused', 'client_upgrade_required') %}
     <h1>{{ '桌面端暂停使用' if reason == 'desktop_paused' else '请更新桌面端' }}</h1>
-    <p>{{ '恢复前' if reason == 'desktop_paused' else '这个版本不再开始新的练习。请向老师索取新版，更新前' }}请用浏览器打开 studytracker.xin/practice 继续学习。<br>已提交的答卷和进度都在。</p>
+    <p>{{ '恢复前' if reason == 'desktop_paused' else '请向老师索取新版。更新前' }}请用浏览器打开 studytracker.xin/practice 继续学习。</p>
+    <p>已确认交卷的成绩保存在本人账号。未交的听读草稿仅保留在本次应用中，网页上看不到。</p>
     {% if current_user.is_anonymous %}
     <p>考试中途退出的同学，登录后继续考试。</p>
     <form method="post" action="/login">
       <input name="username" aria-label="账号" placeholder="账号" autocomplete="username" required>
       <input type="password" name="password" aria-label="密码" placeholder="密码" autocomplete="current-password" required>
+      {% if get_flashed_messages() %}<p role="alert">登录未成功，请核对账号和密码后重试。</p>{% endif %}
       <button type="submit">登录并继续考试</button>
     </form>
     <a class="quiet" href="/practice/desktop/">重新检查</a>

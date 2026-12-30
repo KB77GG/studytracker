@@ -10,7 +10,9 @@
   function noted(store) {
     try {
       const saved = JSON.parse(store.getItem(KEY));
-      return saved?.path === location.pathname ? saved : null;
+      const account = window.PracticeAccount;
+      return account?.owner && !account.stale && saved?.owner === account.owner &&
+        saved.path === location.pathname ? saved : null;
     } catch { return null; }
   }
 
@@ -51,7 +53,8 @@
   // Resolves only with the receipt this page was opened for.
   async function load(url, context) {
     const shown = context.receipt_attempt;
-    if (!context.read_only || !shown) return fetch(url, {cache: 'no-store', credentials: 'same-origin'});
+    const read = headers => window.PracticeAccount.request(url, {cache:'no-store', credentials:'same-origin', headers});
+    if (!context.read_only || !shown) return read();
     const wanted = expected();
     if (wanted && wanted !== shown) await new Promise(resolve => {
       notice(`学习桌上选的是回执 #${wanted}，之后又交了一次，最新是回执 #${shown}。`, () => {
@@ -59,14 +62,13 @@
         resolve();
       });
     });
-    const response = await fetch(url, {cache: 'no-store', credentials: 'same-origin',
-      headers: {'X-Practice-Receipt': String(shown)}});
+    const response = await read({'X-Practice-Receipt': String(shown)});
     if (response.status !== 409) return response;
     return new Promise(resolve => {
       notice(`本页打开的是回执 #${shown}，打开期间又交了一次。`, () => {
         accept(null);
         // This page may not open again just now, when the app is paused or has to be updated.
-        resolve(fetch(url, {cache: 'no-store', credentials: 'same-origin'}));
+        resolve(read());
       });
     });
   }

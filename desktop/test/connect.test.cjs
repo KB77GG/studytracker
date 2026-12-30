@@ -1,0 +1,422 @@
+'use strict';
+// The actual compiled supervisor, session and window handlers, with no Electron,
+// filesystem tickets, sockets, credentials or certificate material.
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {EventEmitter} = require('node:events');
+const {readFileSync} = require('node:fs');
+const {runInNewContext} = require('node:vm');
+const policy = require('../dist/main/policy');
+const {version} = require('../package.json');
+const origin = 'https://127.0.0.1:45555';
+const home = origin + policy.entry, logout = home + 'logout';
+const protocol = 'X-StudyTracker-Desktop';
+const ca = '-----BEGIN CERTIFICATE-----\nY2E=\n-----END CERTIFICATE-----\n';
+const approved = {parent:42, origin, labCaPem:ca};
+const state = {protocol:1, channel:'desktop', version, status:'ready'};
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function lab({ticket=approved, mode=0o600, packaged=false} = {}) {
+  const hooks = {}, timers = new Map(), requests = [], windows = [];
+  const webRequest = {};
+  for (const key of ['onBeforeRequest','onBeforeSendHeaders','onHeadersReceived','onBeforeRedirect','onErrorOccurred'])
+    webRequest[key] = fn => { hooks[key] = fn; };
+  const session = Object.assign(new EventEmitter(), {webRequest, setCertificateVerifyProc(fn){this.verify=fn;}});
+  for (const name of ['PermissionCheck','PermissionRequest','DevicePermission','DisplayMediaRequest'])
+    session['set' + name + 'Handler'] = () => {};
+  const profile = '/private/tmp/spd17.synthetic/home';
+  const app = Object.assign(new EventEmitter(), {
+    isPackaged:packaged, commandLine:{getSwitchValue:()=>profile+'/profile', hasSwitch:()=>true, appendSwitch(){}},
+    setName(){}, setPath(){}, setAppLogsPath(){}, getPath:()=>'', requestSingleInstanceLock:()=>true,
+    setActivationPolicy(){}, enableSandbox(){}, async whenReady(){}, exit(code){app.code=code;},
+  });
+  class BrowserWindow extends EventEmitter {
+    constructor(options) {
+      super();
+      this.webContents = Object.assign(new EventEmitter(), {
+        session, options, loads:[], getURL(){return this.loads.at(-1);}, setWindowOpenHandler(){},
+        isDestroyed(){return !!this.destroyed;}, navigationHistory:{clear(){}},
+        async loadURL(url){this.loads.push(url);},
+      });
+      windows.push(this.webContents);
+    }
+  }
+  class X509Certificate {
+    constructor(data) {
+      if (![ca.trim(), 'leaf', 'other', 'expired', 'early', 'wrong-ip'].includes(data.trim())) throw Error();
+      this.ca = data.trim() === ca.trim();
+      this.raw = Buffer.from(data.trim());
+      this.validFromDate = new Date(Date.now() + (data === 'early' ? 60000 : -60000));
+      this.validToDate = new Date(Date.now() + (data === 'expired' ? -60000 : 60000));
+      this.checkIP = ip => data === 'wrong-ip' ? undefined : ip;
+      this.toString = () => data;
+    }
+  }
+  const https = {request(url, options, reply) {
+    const req = Object.assign(new EventEmitter(), {url, options, end(){}, destroy(){this.destroyed=true;},
+      reply({body=JSON.stringify(state), code=200, header=['1'], type=['application/json'], leaf='leaf',
+             authorized=true, extra={}}={}) {
+        const res = Object.assign(new EventEmitter(), {statusCode:code, complete:true,
+          headersDistinct:{'content-type':type, [protocol.toLowerCase()]:header, ...extra},
+          socket:{authorized, getPeerX509Certificate:()=>new X509Certificate(leaf)}});
+        reply(res);
+        res.emit('data', Buffer.from(body));
+        res.emit('end');
+      }});
+    requests.push(req);
+    return req;
+  }};
+  const modules = {
+    electron:{BrowserWindow, app, Menu:{setApplicationMenu(){}}, session:{fromPartition:()=>session}},
+    'node:crypto':{X509Certificate}, 'node:https':https, '../../package.json':{version},
+    'node:fs':{realpathSync:p=>p, readFileSync:()=>JSON.stringify(ticket), lstatSync:p=>({
+      uid:100, mode:p.endsWith('approved-origin') ? mode : 0o700, size:300, nlink:1,
+      isDirectory:()=>!p.endsWith('approved-origin'), isFile:()=>p.endsWith('approved-origin'),
+    })},
+    './exam':{device:()=>'synthetic', monitor(){}, observe(){}, withinExam:()=>true},
+    './exam-journal':{attachJournal(){}, bindJournal(){}, clearJournals(){}},
+  };
+  function load(key) {
+    if (modules[key]) return modules[key];
+    if (!key.startsWith('./')) return require(key);
+    const exports = modules[key] = {};
+    runInNewContext(readFileSync(require.resolve('../dist/main/'+key.slice(2)),'utf8'), {
+      exports, __dirname:'', URL, Buffer, setImmediate, require:load, console:{error(){}},
+      process:{ppid:42, platform:'darwin', env:{HOME:profile}, getuid:()=>100},
+      setTimeout(fn,ms){timers.set(fn,ms);return fn;}, clearTimeout(fn){timers.delete(fn);},
+    });
+    return exports;
+  }
+  const start = () => load('./index').ready;
+  const create = () => load('./session').labSession(origin, ca);
+  const open = () => load('./window').createWindow(origin, session, true).webContents;
+  function run(name, details) {
+    let answer;
+    hooks[name]({webContents:windows.at(-1), method:'GET', url:home, id:1, resourceType:'mainFrame',
+      statusCode:200, responseHeaders:{[protocol]:['1']}, ...details}, result=>{answer=result;});
+    return answer;
+  }
+  function verify(data='leaf', hostname='127.0.0.1') {
+    let result;
+    session.verify({hostname, certificate:{data}}, value=>{result=value;});
+    return result;
+  }
+  function click(url=home) {
+    let blocked=false;
+    windows.at(-1).emit('will-frame-navigate', {isMainFrame:true, url, preventDefault(){blocked=true;}});
+    return blocked;
+  }
+  return {create, open, run, app, session, windows, requests, timers, verify, click, start};
+}
+
+function local(wc, reason, target=home) {
+  const url = wc.getURL();
+  assert.match(url, /^data:text\/html;charset=utf-8,/);
+  const body = decodeURIComponent(url.slice(url.indexOf(',')+1));
+  assert(body.includes('data-reason="'+reason+'"'));
+  assert.match(body,/id="retry"/);
+  assert.deepEqual([...body.matchAll(/href="([^"]+)"/g)].map(m=>m[1]), [target]);
+  assert.doesNotMatch(body, /<script|<form|<img|storage|ERR_|PEM|synthetic|url\(/i);
+  if (target===logout) assert.match(body,/重试退出账号/);
+}
+
+test('only a private unpackaged supervisor approval opts into a separate HTTPS loopback origin', async () => {
+  assert.throws(()=>policy.validateOrigin(origin));
+  assert.equal(policy.validateSecureOrigin(origin),origin);
+  for (const raw of [origin+'/',origin+'?',origin+'#',origin+'\n',origin.replace('https','http'),
+    origin.replace('127.0.0.1','localhost'),origin.replace('127.0.0.1','127.1'),origin.replace('127.0.0.1','[::1]'),
+    ...['1023','01024','65536'].map(p=>origin.replace('45555',p))]) assert.throws(()=>policy.validateSecureOrigin(raw));
+  for (const bad of [{parent:0},{origin:origin+'/'},{origin:origin.replace('https','http')},
+    {labCaPem:undefined},{labCaPem:''},{labCaPem:'bad'},{labCaPem:ca+ca}]) {
+    const x=lab({ticket:{...approved,...bad}});
+    await x.start();
+    assert.equal(x.app.code,2);
+    assert.equal(x.requests.length,0);
+  }
+  for (const bad of [{mode:0o400},{mode:0o640},{packaged:true}]) {
+    const x=lab(bad);
+    await x.start();
+    assert.equal(x.app.code,2);
+    assert.equal(x.requests.length,0);
+  }
+  const x=lab();
+  await x.start();
+  assert.equal(x.windows.length,1);
+  assert.equal(x.requests.length,1);
+});
+
+test('same allowlist, never HTTP downgrade, other ports or renderer preflight',()=>{
+  for (const path of [policy.entry,'/login',policy.entry+'exams/9',policy.entry+'words/review'])
+    assert(policy.pageAllowed(origin+path,origin));
+  for (const url of [home.replace('https','http'),home.replace('45555','45556'),home+'compat',home+'?x',
+    origin+'/practice/app/',origin+'/api/practice/library/reading']) {
+    for (const type of ['xhr','mainFrame','script']) assert(!policy.allowRequest(origin,url,'GET',type));
+  }
+});
+
+test('preflight is a single bounded credential-free request before Chromium is trusted', async ()=>{
+  for (const status of ['ready','desktop_paused','client_upgrade_required']) {
+    const x=lab(); x.create(); const wc=x.open();
+    assert.equal(x.requests.length,1);
+    const req=x.requests[0];
+    assert.equal(String(req.url),home+'compat');
+    assert.equal(req.options.ca,ca);
+    assert.equal(req.options.agent,false);
+    assert.equal(req.options.rejectUnauthorized,true);
+    assert.deepEqual({...req.options.headers},{'X-StudyTracker-Client':'desktop/'+version,Accept:'application/json'});
+    assert.equal(wc.loads.length,0);
+    assert.equal(x.verify(),-2);
+    assert(x.run('onBeforeRequest').cancel);
+    req.reply({body:JSON.stringify({...state,status})}); await tick();
+    assert.deepEqual(wc.loads,[home]);
+    assert.equal(x.verify(),0);
+    for (const bad of ['other','bad','expired']) assert.equal(x.verify(bad),-2);
+    assert.equal(x.verify('leaf','localhost'),-2);
+    assert(!x.run('onBeforeRequest').cancel);
+    assert(x.run('onBeforeRequest',{url:home.replace('https','http')}).cancel);
+    assert(!x.run('onHeadersReceived',{statusCode:status==='ready'?200:status==='desktop_paused'?503:426}).cancel);
+    assert.equal(x.timers.size,0);
+  }
+});
+
+test('preflight fails closed on TLS, legacy service, redirects, wrong media type, protocol or version', async ()=>{
+  for (const bad of [{authorized:false},{leaf:'expired'},{leaf:'early'},{leaf:'wrong-ip'},{leaf:ca},
+    {code:302},{code:404},{type:['text/html']},{header:[]},{header:['1','1']},{header:['2']},
+    {extra:{'set-cookie':['synthetic']}},{body:'{}'},{body:'<'},{body:' '.repeat(4096)+JSON.stringify(state)},
+    ...[{protocol:'1'},{channel:'web'},{version:'0.1.0'},{status:'unknown'},{extra:true}]
+      .map(values=>({body:JSON.stringify({...state,...values})}))]) {
+    const x=lab(); x.create(); const wc=x.open();
+    x.requests[0].reply(bad); await tick();
+    local(wc,bad.leaf || bad.authorized===false ? 'connection':'incompatible');
+    assert.equal(x.requests.length,1);
+    assert.equal(x.verify(),-2);
+    assert(x.run('onBeforeRequest').cancel);
+  }
+});
+
+test('disabled and timeout pages need manual retry, no stale result or business navigation', async ()=>{
+  const x=lab(); x.create(); const wc=x.open();
+  const [[expire,ms]]=x.timers;
+  assert(ms>0 && ms<=5000);
+  expire(); await tick();
+  assert(x.requests[0].destroyed);
+  local(wc,'connection');
+  assert(x.click('/login'));
+  assert.equal(x.requests.length,1);
+  assert(x.click());
+  assert.equal(x.requests.length,2);
+  x.requests[1].reply({body:JSON.stringify({...state,status:'disabled'})}); await tick();
+  local(wc,'disabled');
+  assert.equal(x.verify(),-2);
+  assert(x.click());
+  x.requests[2].reply(); await tick();
+  assert.equal(wc.getURL(),home);
+  assert.equal(x.verify(),0);
+});
+
+test('unmarked runtime response is blocked before display, redirect, exam or submission handling', async ()=>{
+  for (const response of [{},{statusCode:404},{statusCode:302,responseHeaders:{Location:[policy.entry]}},
+    {responseHeaders:{[protocol]:['1','1']}},{responseHeaders:{[protocol]:['0']}},
+    {url:origin+'/api/practice/identity',resourceType:'xhr'},
+    {url:home+'reading/1/ielts10_test1_reading/2/submit',resourceType:'xhr',method:'POST'}]) {
+    const x=lab(); x.create(); const wc=x.open();
+    x.requests[0].reply(); await tick();
+    assert(!x.run('onHeadersReceived',{url:origin+'/static/css/desktop_theme.css',
+      resourceType:'stylesheet',responseHeaders:{}}).cancel);
+    assert(x.run('onHeadersReceived',{responseHeaders:{},...response}).cancel);
+    await tick();
+    local(wc,'incompatible');
+    assert(x.run('onBeforeRequest').cancel);
+    assert.equal(x.requests.length,1);
+    assert(x.click());
+    x.requests[1].reply(); await tick();
+    assert.equal(wc.getURL(),home);
+    assert.equal(x.requests.length,2);
+    assert(wc.loads.every(url=>url===home || url.startsWith('data:')));
+  }
+});
+
+test('leaf stays fixed across a retry or window replacement, destroyed windows cannot unlock it', async ()=>{
+  const x=lab(); x.create(); const old=x.open();
+  old.destroyed=true;
+  const wc=x.open();
+  x.requests.at(-1).reply(); await tick();
+  assert.equal(wc.getURL(),home);
+  assert.equal(x.verify(),0);
+  wc.emit('did-fail-load',{},-106,'synthetic',home,true);
+  await tick(); local(wc,'connection');
+  assert(x.click());
+  x.requests.at(-1).reply({leaf:'other'}); await tick();
+  local(wc,'connection');
+  assert.equal(x.verify('other'),-2);
+  const reopened=x.open();
+  x.requests.at(-1).reply({leaf:'other'}); await tick();
+  local(reopened,'connection');
+  assert.throws(x.create);
+});
+
+test('an unconfirmed HTTPS logout stays exit-only through an incompatible service and retry', async ()=>{
+  const x=lab(); x.create(); const wc=x.open();
+  x.requests.at(-1).reply(); await tick();
+  assert(!x.click(logout));
+  assert(!x.run('onBeforeRequest',{url:logout}).cancel);
+  assert(x.run('onHeadersReceived',{url:logout,statusCode:302,responseHeaders:{Location:[policy.entry]}}).cancel);
+  await tick(); local(wc,'incompatible',logout);
+  assert(x.click(home));
+  assert.equal(x.requests.length,1);
+  assert(x.click(logout));
+  x.requests.at(-1).reply(); await tick();
+  assert.equal(wc.getURL(),logout);
+  assert(x.run('onBeforeRequest').cancel);
+  assert(!x.run('onBeforeRequest',{url:logout,id:2}).cancel);
+  assert(!x.run('onHeadersReceived',{url:logout,id:2,statusCode:302,
+    responseHeaders:{Location:[policy.entry],[protocol]:['1']}}).cancel);
+  x.run('onBeforeRedirect',{url:logout,id:2,statusCode:302,redirectURL:home});
+  assert(!x.run('onBeforeRequest').cancel);
+});
+
+test('a desktop marker never authorizes a cross-channel redirect or a replay of a POST', async ()=>{
+  for (const [code,target,type] of [[302,home.replace('https:', 'http:')],[302,'/practice/app/'],
+      [302,policy.entry+'logout'],[302,'//127.0.0.1:45555/login'],[307,home],[308,home],
+      [302,home,'xhr'],[500,null],[204,null]]) {
+    const x=lab(); x.create(); const wc=x.open();
+    x.requests[0].reply(); await tick();
+    const xhr = type==='xhr';
+    const headers = {[protocol]:['1']};
+    if (target) headers.Location=[target];
+    assert(x.run('onHeadersReceived',{statusCode:code, responseHeaders:headers, method:'POST',
+      url:xhr ? home+'reading/1/ielts10_test1_reading/2/submit' : origin+'/login',
+      resourceType:type || 'mainFrame'}).cancel);
+    local(wc,'incompatible');
+    assert.equal(x.requests.length,1);
+  }
+  const x=lab(); x.create(); x.open(); x.requests[0].reply(); await tick();
+  for (const target of [policy.entry, home, policy.entry+'exams/23']) {
+    assert(!x.run('onHeadersReceived',{statusCode:302,
+      responseHeaders:{[protocol]:['1'],Location:[target]}}).cancel);
+  }
+});
+
+test('no conflicting JSON fields, retry loops, leaked errors or cross-window preflight results', async ()=>{
+  const x=lab(); x.create(); const old=x.open();
+  old.destroyed=true;
+  const wc=x.open();
+  x.requests.at(-1).reply({body:'{"protocol":2,'+JSON.stringify(state).slice(1)}); await tick();
+  local(wc,'incompatible');
+  x.requests[0].reply(); await tick();
+  assert.equal(x.verify(),-2);
+  local(wc,'incompatible');
+  x.click(); x.click();
+  assert.equal(x.requests.length,3);
+  x.requests.at(-1).emit('error', Error('synthetic')); await tick();
+  local(wc,'connection');
+  assert.equal(x.timers.size,0);
+  assert.equal(x.requests.length,3);
+});
+
+test('HTTPS approval keeps native sign-out shielding and a failed exit never opens the desk', async ()=>{
+  let click;
+  const document={body:{style:{},append(node){this.notice=node;}},createElement:()=>({setAttribute(){},style:{}})};
+  runInNewContext(readFileSync(require.resolve('../dist/main/preload'),'utf8'),{
+    exports:{}, require:()=>({}), document, location:new URL(home), process:{isMainFrame:true},
+    window:{addEventListener(name,fn){if(name==='click')click=fn;}},
+  });
+  click({button:0,detail:0,target:{closest:()=>({href:logout})}});
+  assert.equal(document.body.style.visibility,'hidden');
+  assert.match(document.body.notice.textContent,/正在退出/);
+  const x=lab(); x.create(); const wc=x.open();
+  x.requests[0].reply(); await tick();
+  x.click(logout);
+  x.run('onBeforeRequest',{url:logout});
+  const [[expire,ms]]=x.timers;
+  assert.equal(ms,8000);
+  expire();
+  local(wc,'connection',logout);
+  assert(x.run('onHeadersReceived',{url:logout,statusCode:302,
+    responseHeaders:{Location:[policy.entry],[protocol]:['1']}}).cancel);
+  const reopened=x.open();
+  x.requests.at(-1).reply(); await tick();
+  assert.equal(reopened.getURL(),logout);
+  assert(x.run('onBeforeRequest').cancel);
+});
+
+for (const statusCode of [502,503,504]) {
+  test('temporary '+statusCode+' during preflight needs a manual retry, without exposing the gateway', async ()=>{
+    const x=lab(); x.create(); const wc=x.open();
+    x.requests[0].reply({code:statusCode,header:[],type:['text/html'],body:'<h1>synthetic gateway</h1>'});
+    await tick();
+    local(wc,'connection');
+    assert.match(decodeURIComponent(wc.getURL()),/暂时无法连接学习桌/);
+    assert.equal(x.verify(),-2);
+    assert(x.run('onBeforeRequest').cancel);
+    assert.equal(x.requests.length,1);
+    assert.equal(x.timers.size,0);
+    assert(x.click());
+    x.requests[1].reply(); await tick();
+    assert.equal(wc.getURL(),home);
+  });
+
+  test('unmarked '+statusCode+' after preflight stays blocked, including a pending submission', async ()=>{
+    for (const details of [{},{url:home+'reading/1/ielts10_test1_reading/2/submit',method:'POST',resourceType:'xhr'}]) {
+      const x=lab(); x.create(); const wc=x.open();
+      x.requests[0].reply(); await tick();
+      assert(x.run('onHeadersReceived',{...details,statusCode,responseHeaders:{}}).cancel);
+      await tick();
+      local(wc,'connection');
+      assert.equal(x.requests.length,1);
+      assert(x.run('onBeforeRequest',details).cancel);
+      assert(x.click());
+      x.requests[1].reply(); await tick();
+      assert.equal(wc.getURL(),home);
+      assert(wc.loads.every(url=>url===home || url.startsWith('data:')));
+    }
+  });
+}
+
+test('marked pause and upgrade keep their pages, unrelated rejections keep their original category', async ()=>{
+  const x=lab(); x.create(); const wc=x.open();
+  x.requests[0].reply(); await tick();
+  for (const statusCode of [503,426]) {
+    assert(!x.run('onHeadersReceived',{statusCode}).cancel);
+    assert.deepEqual(wc.loads,[home]);
+  }
+  for (const statusCode of [404,500]) {
+    const y=lab(); y.create(); const page=y.open();
+    y.requests[0].reply({code:statusCode,header:[]}); await tick();
+    local(page,'incompatible');
+    assert(y.click());
+    y.requests[1].reply(); await tick();
+    assert(y.run('onHeadersReceived',{statusCode,responseHeaders:{}}).cancel);
+    local(page,'incompatible');
+  }
+});
+
+test('a temporary outage at sign-out only retries exit, late errors cannot replace a newer attempt', async ()=>{
+  const x=lab(); x.create(); const wc=x.open();
+  x.requests[0].reply(); await tick();
+  assert(!x.click(logout));
+  assert(!x.run('onBeforeRequest',{url:logout,id:2}).cancel);
+  const outage = {statusCode:503,responseHeaders:{}};
+  assert(x.run('onHeadersReceived',outage).cancel);
+  x.run('onErrorOccurred',{error:'net::ERR_FAILED'});
+  wc.emit('did-fail-load',{},-106,'synthetic',home,true);
+  assert.deepEqual(wc.loads,[home]);
+  assert(x.run('onHeadersReceived',{...outage,url:logout,id:2}).cancel);
+  local(wc,'connection',logout);
+  assert(x.click(home));
+  assert.equal(x.requests.length,1);
+  assert(x.click(logout));
+  x.requests[1].reply({code:502,header:[]}); await tick();
+  local(wc,'connection',logout);
+  assert(x.click(logout));
+  x.requests[2].reply(); await tick();
+  assert(!x.run('onBeforeRequest',{url:logout,id:3}).cancel);
+  assert(x.run('onHeadersReceived',{...outage,url:logout,id:2}).cancel);
+  x.run('onErrorOccurred',{url:logout,id:2,error:'net::ERR_FAILED'});
+  assert.equal(wc.getURL(),logout);
+  assert(x.run('onBeforeRequest').cancel);
+  assert(!x.run('onHeadersReceived',{url:logout,id:3,statusCode:302,
+    responseHeaders:{Location:[policy.entry],[protocol]:['1']}}).cancel);
+  x.run('onBeforeRedirect',{url:logout,id:3,statusCode:302,redirectURL:home});
+  assert(!x.run('onBeforeRequest').cancel);
+});

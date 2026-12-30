@@ -233,6 +233,10 @@
     }
     return wrap;
   }
+  const desktopSteps = {
+    familiarity: '认识单词', active_recall: '选义或拼写',
+    context_discrimination: '看提示选择', context_production: '补全空格', retry: '错题再测',
+  };
   function rail(data, state) {
     const node = document.getElementById('pv-rail'),
       steps = el('div', 'pv-steps'),
@@ -257,7 +261,8 @@
           'span',
           `pv-step${current ? ' pv-step--current' : passed ? ' pv-step--done' : ''}`,
         );
-        step.append(el('i', '', passed ? '✓' : index + 1), el('span', '', C.LABELS[phase]));
+        const label = data.desktop ? desktopSteps[phase] || C.LABELS[phase] : C.LABELS[phase];
+        step.append(el('i', '', passed ? '✓' : index + 1), el('span', '', label));
         if (current) {
           done =
             phase === 'familiarity'
@@ -298,6 +303,7 @@
     bar.setAttribute('aria-valuemin', '0');
     bar.setAttribute('aria-valuemax', '100');
     bar.setAttribute('aria-valuenow', value);
+    if (data.desktop && total) bar.setAttribute('aria-valuetext', `已完成 ${done} / ${total}`);
     bar.children[0].style.width = value + '%';
   }
   root.PracticeVocabularyDetails = {

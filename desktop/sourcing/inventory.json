@@ -1,0 +1,280 @@
+{
+  "phase": "D5.16",
+  "scope": "internal-static-assessment-only",
+  "status": "blocked",
+  "deliverable": false,
+  "blocked": [
+    "upstream-provenance-pending",
+    "redistribution-review-pending",
+    "no-reviewed-hardened-build",
+    "unresolved-helper-sandbox-warning",
+    "no-verified-developer-id-release",
+    "no-notarization-evidence",
+    "no-approved-service",
+    "no-second-mac-acceptance",
+    "host-strict-signature-failed",
+    "host-no-developer-id",
+    "bundle-strict-signature-failed",
+    "bundle-no-developer-id"
+  ],
+  "evidenceSha256": {
+    "desktop/compliance/materials.json": "3a46bcc15f27abb0a1d71542e64f8c509df4246df1c0db902c0cd974d1790e18",
+    "M/qa/independent.json": "f914aaa4a11dfc6f52db2ed372ad11f1d7748f43b78edc542aa945b2bea1e057",
+    "C/qa/upstream14.json": "d78654adaaf9daa2f4c1fcc582e300b77977de99d1f465751263a4940871fe8f",
+    "C/qa/catalog.json": "ce0f95f0a5dd014b9b82a593dc73b7cecaa4cc3a082347dc80506b41938eec1b",
+    "M/qa/verified.json": "10013734e27f7e08336fcb63d6cd4079a5ef8ea6948d9e02a9dbb3b5254c5e12",
+    "M/qa/web-index.json": "33467bad81be81542d769177ab0ebb37c6f3580ada8726865feed97c13aaf616",
+    "M/qa/public-references.json": "4b5c0abd73c9e9b7e6c6afeab3d15e66aaa8165bb994bbc992c2589f4d8784b0"
+  },
+  "priorStatic": {
+    "host": {
+      "electron": "45.8.2",
+      "abiDeclaration": "150",
+      "npmLicense": "MIT",
+      "lockSha256": "db45ed9a27113b48f2472de80c4ce62345e705293c681a41c1d79f524ee006f4",
+      "zipName": "electron-v45.8.2-darwin-arm64.zip",
+      "zipSha256": "4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e",
+      "zipMatchedEntries": 584,
+      "treeWithModesSha256": "f3edc06fd980f0725eeab3e7af46a7e1c71d1e29110937aded7e49bafde26751",
+      "chromium": "156.0.8078.159",
+      "node": "24.24.0",
+      "v8": "15.6.75.113-electron.c7ba4130c1049e77"
+    },
+    "trustInventorySha256": "b586155bb5dd8edae829c4d82b5b03a986fb9417de64d58a14ae7cae44a4d012",
+    "preflight": {
+      "build": "511",
+      "executable": "Sage Path",
+      "identifier": "local.studytracker.sagepath.preflight.d511",
+      "name": "Sage Path",
+      "version": "0.5.11",
+      "architecture": "arm64",
+      "minimumMacOS": "13.0",
+      "treeSha256": "b136c2615bc1d005aa74d1cdff24635696a7292092e7284865e3d7e54e835595"
+    },
+    "asarSha256": "44a9158392556e4c1e73a655965b2da60a4917f00317a69ebe138b85acfcc286",
+    "asarHeaderSha256": "c4f38a56ab66a4b589e049c2226f5b0bd7de6c27e0aff624cd96591eb275e1b7",
+    "nativeSha256": {
+      "Electron Framework": "20442f6ca2a8042033cb802d39a546f4b8d28a1ba4087d9227ff0bb569fea1b2",
+      "Mantle": "5605d21c09bcad7a6ecd0501883411bcc5145e318213dbb238d355ff9c27bc71",
+      "ReactiveObjC": "206f51bab65f25bd99c751c0e17250632656b9bd07c63b4a5f6e57169e2a70f8",
+      "Sage Path": "54c2aee7b6fe869b54c13902e05a4ce10b8125179d697a56398cb1f5a5760857",
+      "Sage Path Helper": "0569efe342666a4f815e19f571e3471fb76eb1ec2ea1134a64f5c6cdda0a0b8c",
+      "Sage Path Helper (GPU)": "8b30736f4b4fbfcb558032110e83c26c442438fac991eb3a17ab59874d27cdfc",
+      "Sage Path Helper (Plugin)": "75ab255ac121960343886112122130cf48b36f080685b1344f62f90bda79aa1b",
+      "Sage Path Helper (Renderer)": "775993430e07e6397ce98c974068f441266f9df9c2001b3458faf09276f8213b",
+      "ShipIt": "609f565128c1f0a8a4269052c7ba09e79ccd376efdefe03da39d2cb6cc345ade",
+      "Squirrel": "e31ce680b3b333d81da8dd2b646b8990274bdbd32e7d547b1995675ad399d2a4",
+      "app_shim_loader": "acf1c4563734b62c44b14a6ff5429297f4f739233421774b19c2d0fc6b5f5ef6",
+      "chrome_crashpad_handler": "b3327e2a248dccbbdaa2df98be488c7bfa767b2c8c5e70ab92b4a15881d75ec4",
+      "libffmpeg.dylib": "0459c34824d9b04804b1ca3917244eaf6f1892127b40942a8bf4836e68ac6180",
+      "libvk_swiftshader.dylib": "797d61e854bc4489dc9612860e88ffc7bf39a7e36df0f23be03916bf45b21321"
+    },
+    "linkage": {
+      "framework": "Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework",
+      "request": "@rpath/libffmpeg.dylib",
+      "resolved": "Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib",
+      "zipMember": "Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib",
+      "installName": "@loader_path/libffmpeg.dylib",
+      "directDependencies": ["/usr/lib/libSystem.B.dylib"]
+    },
+    "ffmpeg": {
+      "path": "Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib",
+      "sha256": "0459c34824d9b04804b1ca3917244eaf6f1892127b40942a8bf4836e68ac6180",
+      "versionMarker": "git-2026-08-25-e5441fe421",
+      "apiConstants": {
+        "avcodec": {"configuration": "null-pointer", "license": "LGPL version 2.1 or later", "version": "63.8.101"},
+        "avformat": {"configuration": "null-pointer", "license": "LGPL version 2.1 or later", "version": "63.6.100"},
+        "avutil": {"configuration": "null-pointer", "license": "LGPL version 2.1 or later", "version": "61.6.100"}
+      },
+      "notice": 108,
+      "preHtmlSha256": "03229e698b9ec19abf765074603801bd3183f732a2740c66d7fc2061e17da94b",
+      "decoderTable": [
+        "h264",
+        "aac",
+        "flac",
+        "mp3",
+        "vorbis",
+        "pcm_alaw",
+        "pcm_f32le",
+        "pcm_mulaw",
+        "pcm_s16be",
+        "pcm_s16le",
+        "pcm_s24be",
+        "pcm_s24le",
+        "pcm_s32le",
+        "pcm_u8",
+        "libopus"
+      ],
+      "matchedImports": 45
+    },
+    "uniqueExports": 1663,
+    "runtime": {
+      "nativeFiles": 14,
+      "hostStrictFailures": 9,
+      "bundleStrictFailures": 9,
+      "identity": "adhoc",
+      "teamIdPresent": false,
+      "embeddedEntitlements": false,
+      "hardenedRuntime": false,
+      "libraryValidationEnforcedVerified": false,
+      "helperWarning": "unresolved",
+      "cacheLifecycleVerified": false,
+      "fuseVersion": 1,
+      "bits": "101100011"
+    },
+    "notices": {
+      "copies": {
+        "LICENSE": {"bytes": 1096, "sha256": "5154e165bd6c2cc0cfbcd8916498c7abab0497923bafcd5cb07673fe8480087d"},
+        "LICENSES.chromium.html": {"bytes": 5608861, "sha256": "c53638bf45845d195cc3db2c21163eb4b515e7c8e4dd2d3637881d4be235f1b8"}
+      },
+      "entries": 501,
+      "otherMedia": {
+        "9": "Alliance for Open Media Video Codec",
+        "80": "dav1d is an AV1 decoder :)",
+        "113": "flac",
+        "220": "libgav1",
+        "227": "libsrtp",
+        "233": "libvpx",
+        "238": "libyuv",
+        "299": "OpenH264",
+        "301": "opus",
+        "424": "The ITU G.722 codec, encode and decode part.",
+        "461": "WebM container parser and writer.",
+        "463": "WebRTC"
+      },
+      "symphoniaPreHtmlSha256": "6761ff32dc65dfbeb3dc6535ff94418a173cb755c0adfe9cd25c082fc8cd1573",
+      "otherScope": {
+        "68": "CrabbyAvif - Library for decoding AVIF files.",
+        "69": "Crashpad",
+        "257": "Mantle",
+        "284": "Node.js",
+        "338": "ReactiveObjC",
+        "341": "Recurrent neural network for audio noise reduction",
+        "389": "Squirrel",
+        "397": "SwiftShader",
+        "450": "V8 JavaScript Engine"
+      },
+      "extraSourceCues": {
+        "12": "Android NDK",
+        "25": "AXE-CORE Accessibility Audit",
+        "35": "Braille Translation Library",
+        "89": "DirectX-Shader-Compiler",
+        "95": "Eigen",
+        "131": "glibc",
+        "140": "grpc",
+        "141": "gtk",
+        "151": "hunspell",
+        "152": "hunspell dictionaries",
+        "153": "hyphenation-patterns",
+        "193": "ISimpleDOM COM interfaces for accessibility",
+        "203": "JSZip",
+        "215": "libbrlapi",
+        "226": "libsecret",
+        "231": "libusbx",
+        "255": "LZMA SDK",
+        "279": "Mozilla Personal Security Manager",
+        "280": "Mozilla Windows Cert code",
+        "283": "Netscape Portable Runtime (NSPR)",
+        "312": "plasma-wayland-protocols",
+        "354": "ScreenAI Library",
+        "381": "Speech Dispatcher",
+        "448": "v4l-utils",
+        "460": "WebKit",
+        "466": "Windows Template Library (WTL)"
+      }
+    }
+  },
+  "upstreamOnly": {
+    "electronDeps": "https://raw.githubusercontent.com/electron/electron/v45.8.2/DEPS#L4-L7",
+    "chromiumDeps": "https://raw.githubusercontent.com/chromium/chromium/156.0.8078.159/DEPS#L508-L511",
+    "frameworks": [
+      {
+        "name": "Mantle",
+        "notice": 257,
+        "depsRevision": "2a8e2123a3931038179ee06105c9e6ec336b12ea",
+        "cue": "许可授予与版权保留",
+        "changes": null
+      },
+      {
+        "name": "ReactiveObjC",
+        "notice": 338,
+        "depsRevision": "74ab5baccc6f7202c8ac69a8d1e152c29dc1ea76",
+        "cue": "许可授予与版权保留",
+        "changes": null
+      },
+      {
+        "name": "Squirrel.Mac",
+        "notice": 389,
+        "depsRevision": "fffea30e4a339a7f7d69a3391314b72548d209bd",
+        "cue": "MIT 文字和附带第三方声明",
+        "changes": null
+      }
+    ],
+    "ffmpeg": {
+      "revision": "9db86ce5b5b454dfc96c435f9f0723012980c37f",
+      "buildSettings": "https://raw.githubusercontent.com/electron/electron/v45.8.2/build/args/all.gn#L49-L52",
+      "ffmpeg_branding": "Chrome",
+      "proprietary_codecs": true,
+      "config": "https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f/chromium/config/Chrome/mac/arm64/config.h",
+      "configSha256": "0478bc9f5957a50b4d179da4b6c1172fbf9b01da63e2059f3888f0bad53f2c08",
+      "configFlags": {"CONFIG_GPL": 0, "CONFIG_NONFREE": 0, "CONFIG_VERSION3": 0, "CONFIG_LIBOPUS": 1},
+      "credits": "https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f/CREDITS.chromium",
+      "creditsSha256": "903a6faa336b60d419bc6eb2bcffe4ca8bd9446735e5de4fcc901c80e9f22327",
+      "patchList": "https://raw.githubusercontent.com/electron/electron/v45.8.2/patches/ffmpeg/.patches",
+      "patches": [
+        {"file": "link_with_loader_path.patch", "sha256": null, "applied": null},
+        {"file": "cherry-pick-f4bee18dadeb.patch", "sha256": null, "applied": null},
+        {"file": "cherry-pick-5eed87f44b0a.patch", "sha256": null, "applied": null},
+        {"file": "cherry-pick-fb424c4f78d1.patch", "sha256": null, "applied": null},
+        {"file": "cherry-pick-42a2a7a2b2ce.patch", "sha256": null, "applied": null},
+        {"file": "cherry-pick-53a707254426.patch", "sha256": null, "applied": null},
+        {"file": "cherry-pick-14908894b769.patch", "sha256": null, "applied": null},
+        {"file": "cherry-pick-878e4c23c639.patch", "sha256": null, "applied": null},
+        {"file": "cherry-pick-69fcec9338cd.patch", "sha256": null, "applied": null}
+      ],
+      "patchTarget": "patches/config.json → patches/ffmpeg/.patches",
+      "patchPurpose": "首项调整加载路径，其余八项为移植补丁。逐项实际修改、应用次序和结果待构建方核实。"
+    },
+    "symphonia": {
+      "lockFile": "https://raw.githubusercontent.com/chromium/chromium/156.0.8078.159/third_party/rust/chromium_crates_io/Cargo.lock",
+      "revision": "ee35874b571a35a9a6e15d3bc9a3aaf8f11fbeee",
+      "license": "MPL-2.0",
+      "shipped": "yes",
+      "packages": {
+        "398": {"name": "symphonia", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "399": {"name": "symphonia-bundle-flac", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "400": {"name": "symphonia-bundle-mp3", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "401": {"name": "symphonia-codec-pcm", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "402": {"name": "symphonia-codec-vorbis", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "403": {"name": "symphonia-common", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "404": {"name": "symphonia-core", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "405": {"name": "symphonia-format-isomp4", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "406": {"name": "symphonia-format-mkv", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "407": {"name": "symphonia-format-ogg", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "408": {"name": "symphonia-format-riff", "version": "0.6.1", "coveredFiles": null, "changes": null},
+        "409": {"name": "symphonia-metadata", "version": "0.6.1", "coveredFiles": null, "changes": null}
+      }
+    }
+  },
+  "builderRequests": {"buildReceipt": null, "sources": null, "recipe": null, "componentMap": null, "relinkKit": null},
+  "recipientDraft": {
+    "sourceArchive": null,
+    "sourceSha256": null,
+    "access": null,
+    "fallbackContact": null,
+    "availability": null,
+    "termsReview": null,
+    "accessTest": null,
+    "relinkTest": null
+  },
+  "untested": [
+    "recipientAccess",
+    "cleanRebuild",
+    "modifiedRelink",
+    "runtimeBinding",
+    "playbackSeekLong",
+    "examOffline",
+    "signedLibraryValidation",
+    "secondMac"
+  ]
+}

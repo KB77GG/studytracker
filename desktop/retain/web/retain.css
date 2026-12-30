@@ -1,0 +1,39 @@
+#shelf.numbered:has(#retention:not([hidden])) .findbar{margin-bottom:8px}
+#retention{margin-bottom:18px;color:#d0ded3;font-size:14px}
+.storageRow,.storageRow>div{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap}
+.storageRow>div{margin-left:auto}
+#retention button{min-height:38px;padding:6px 10px;border-radius:5px}
+#keepRecords{color:#ffdb99;border:1px solid #dbc28773}
+#clearRecords{color:#efdec6;text-decoration:underline;text-underline-offset:4px}
+#retention button:hover{background:#ffffff13}
+#retention[data-kept=true] #retentionState{color:#c3e9ca}
+#retention p:not(:empty){margin-top:5px;color:#ffdc9a}
+#retentionMessage:focus-visible{outline:1px dashed #ecd3a4;outline-offset:2px}
+#clearDialog{background:#fcf8ed;border:none;border-radius:10px;padding:clamp(18px,4vw,28px);
+  width:min(468px,92vw);max-height:94dvh;color:var(--ink);font-size:15px}
+#clearDialog::backdrop{background:#061a1ec9}
+#clearDialog h2{font:600 21px/1.3 var(--sans);margin-bottom:14px}
+#clearScope{margin-top:12px;color:#674531}
+#clearDialog>div{display:flex;gap:10px;margin-top:22px}
+#clearDialog button{flex:1;min-height:44px;padding:7px 4px;font-weight:600;border-radius:5px}
+#cancelClear{background:#24584f;color:white}
+#confirmClear{border:1px solid #bd826c;color:#8c341e}
+#confirmClear:hover{background:#f9e3d7}
+@media(max-width:800px){
+  #retention{margin-bottom:12px;font-size:13px}
+  .storageRow>div{gap:5px}
+  #retention button{min-height:36px;padding:5px 8px}
+}
+@media(max-width:560px){
+  .storageRow>div{margin-left:0}
+  #clearDialog{font-size:14px}
+  #clearDialog h2{font-size:19px}
+}
+@media(max-height:500px){
+  #clearDialog{font-size:14px;padding:16px 20px}
+  #clearDialog>div{margin-top:14px}
+  #clearDialog h2{font-size:19px;margin-bottom:8px}
+  #clearScope{margin-top:8px}
+  #signIn{padding:14px 20px}
+  #term{font-size:12px}
+}

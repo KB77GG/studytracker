@@ -56,10 +56,11 @@
       const text = `<i>${icon(finished ? 'Check' : 'Monitor')}</i><span class="tt"><b title="${title}">${title}</b>
         <small>${status || (m.desktop_exam === 'stopped' ? '老师已暂停本场模考' : '桌面端仅支持有效的雅思听读双科场次')}</small></span>`;
       if (!status) return `<div class="task">${text}</div>`;
-      const action = finished ? '查看成绩' : started || m.desktop_exam === 'reading' ? '继续模考' : '考前检查';
+      const resume = !finished && (started || m.desktop_exam === 'reading');
+      const action = finished ? '查看成绩' : resume ? '继续模考' : '考前检查';
       const emphasis = primary && !finished ? ' main-action' : '';
       if (emphasis) primary = false;
-      return `<a class="task" href="/practice/desktop/exams/${m.id}">${text}
+      return `<a class="task" href="/practice/desktop/exams/${m.id}"${resume ? ' data-resume-exam' : ''}>${text}
         <span class="exam-action${emphasis}">${action}${icon('ArrowRight')}</span></a>`;
     }).join('');
     return rows ? `<section id="examSchedule"><div class="section-h"><h2>模考安排</h2></div>${rows}</section>` : '';

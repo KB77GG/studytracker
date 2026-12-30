@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src blob:; script-src '@@SCRIPT_HASH@@'; style-src '@@STYLE_HASH@@'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>听力播放自检 · Sage Path 学习桌</title>
+<style>@@STYLE@@</style>
+</head>
+<body>
+<header class="night">
+  <div class="wrap mast">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M7 24V16a13 13 0 0 1 26 0v8M4 26q10 0 16 5 6-5 16-5v8q-9 0-16 4-7-4-16-4zM20 31v7"/>
+        <path fill="currentColor" stroke="none" d="M21 9a7 7 0 1 0 6 10q-10 1-6-10M26 10l.7 2.3L29 13l-2.3.7L26 16l-.7-2.3L23 13l2.3-.7z"/>
+      </svg>Sage Path<span>学习桌</span>
+    </div>
+    <span class="edition">离线工具　·　内部预览</span>
+  </div>
+</header>
+<main>
+  <p id="guard" class="wrap" role="alert">无法检测。请用浏览器单独打开完整的本机 HTML 文件，并启用脚本。</p>
+  <section id="check" data-state="idle" hidden aria-labelledby="heading">
+    <div class="night">
+      <div class="wrap hero">
+        <div class="intro">
+          <h1 id="heading">听力播放自检</h1>
+          <p>拖动进度条后，声音能跟上吗？<br>用两种合成 MP3 测开头、<span>第 5 和第 10 分钟。</span></p>
+          <div class="action">
+            <button id="start" class="primary" aria-describedby="privacy">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3zM17 10l5 5m0-5-5 5"/></svg>
+              <span>开始静音检查</span>
+            </button>
+            <button id="cancel" class="primary" hidden>取消检查</button>
+            <span id="duration">约 5–10 秒</span>
+          </div>
+          <p id="privacy">点击后在本页临时播放，<span>不录音、不联网、不存结果。</span></p>
+        </div>
+        <svg class="scene" viewBox="0 0 432 320" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" x2="0" y2="1">
+              <stop stop-color="#233963"/><stop offset=".43" stop-color="#696d98"/>
+              <stop offset=".78" stop-color="#df9381"/><stop offset="1" stop-color="#ffd591"/>
+            </linearGradient>
+            <linearGradient id="paper" x2=".2" y2="1">
+              <stop stop-color="#fff2d3"/><stop offset="1" stop-color="#daaf74"/>
+            </linearGradient>
+            <linearGradient id="brass" x2=".8" y2=".6">
+              <stop stop-color="#a06447"/><stop offset=".6" stop-color="#ffc783"/><stop offset="1" stop-color="#b77850"/>
+            </linearGradient>
+            <clipPath id="window"><path d="M115 239V125a103 103 0 0 1 206 0v114Z"/></clipPath>
+          </defs>
+          <g stroke="#bc9168" fill="none">
+            <path opacity=".55" d="M99 239V125a119 119 0 0 1 238 0v114M83 122h32m206 0h29M88 127h27m206 0h24"/>
+            <path opacity=".5" d="M108 237V125a110 110 0 0 1 220 0v112M42 239h348M22 243h388"/>
+            <path opacity=".4" d="M0 97h68V46h37M364 46h26v111h42M22 106v125m6-125v125m39-106h14v107m278-97v101m7-101v101"/>
+          </g>
+          <g clip-path="url(#window)">
+            <path fill="url(#sky)" d="M105 16h224v228H105z"/>
+            <circle cx="247" cy="78" r="38" fill="#fff3d8" opacity=".07"/>
+            <circle cx="247" cy="78" r="29" fill="#fff3d8" opacity=".08"/>
+            <path fill="#ffedbe" d="M246 57a21 21 0 1 0 21 30 22 22 0 0 1-21-30"/>
+            <path fill="#ffd8aa" opacity=".55" d="M115 128l80 6-80-1zm208-11-65 9 65-2zm-36 31-66 2 88 1z"/>
+            <path fill="#9a6b7b" d="M108 148l42 12 40 21 42-17 14 1 57-23 29-5v107H108z"/>
+            <path fill="#514966" d="M105 154q63 4 116 56l40-19 27-17 40-11v81H105z"/>
+            <path fill="#26334f" d="M105 187l53 8 58 30 38-18 14-4 19-11 44-8v60H105z"/>
+            <path fill="#141f3a" d="M105 208l60 14 64 11 63-20 41-10v42H105zm162 0v-31h-4l10-24 10 24h-4v30z"/>
+            <path fill="#ffcc8b" d="M272 179h2v5h-2zM287 202h3v3h-3zm10-4h3v3h-3zm8 5h3v3h-3zm-50 7h3v3h-3z"/>
+            <g fill="#fff0ce">
+              <circle cx="191" cy="61" r="1.4"/><circle cx="225" cy="43" r=".9"/>
+              <circle cx="212" cy="93" r="1"/><circle cx="283" cy="98" r="1.4"/>
+              <circle cx="144" cy="111" r="1"/><circle cx="171" cy="87" r=".9"/>
+              <path d="m164 98 1.5 6 5 1.5-5 1.5-1.5 6-1.5-6-5-1.5 5-1.5zm112-29 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+            </g>
+          </g>
+          <path d="M115 239V125a103 103 0 0 1 206 0v114" fill="none" stroke="#d7a76e" stroke-width="2"/>
+          <g fill="#202c45" stroke="#b4825b" stroke-width="1.2">
+            <path d="M41 240v-89h17v89zm17 0v-76h12v76zm12-72 14-3 16 72-14 3zM344 239v-66h14v66zm14 0v-85h21v85z"/>
+            <path d="M41 157h17m-17 4h17m-17 66h17m0 4h12m2-55 14-3m258 8h14m0-20h21m-21 4h21m-21 64h21"/>
+          </g>
+          <ellipse cx="219" cy="277" rx="175" ry="13" fill="#080f20" opacity=".55"/>
+          <path d="m73 269 54-36 91 8 90-8 55 36-145 20z" fill="#7d4334" stroke="#dcab76" stroke-width="2"/>
+          <path d="m81 263 48-33 89 7 88-7 49 33v6l-137 16-137-16z" fill="#b48450"/>
+          <path d="m81 263 44-37q52-7 93 11 42-18 94-11l43 37q-83-4-137 18-51-21-137-18" fill="url(#paper)"/>
+          <path d="M218 237v44m-94-43q51-2 83 11m-90-4q50-2 90 11m-96-3q47-2 96 11m105-26q-51-2-83 11m90-4q-50-2-90 11m96-3q-47-2-96 11" fill="none" stroke="#9d7048"/>
+          <path d="M259 242l13-3 30 53-11-3-4 10Z" fill="#934b40"/>
+          <path d="M130 218v-20a72 72 0 0 1 144 0v20" fill="none" stroke="#0f1930" stroke-width="19"/>
+          <path d="M130 217v-20a72 72 0 0 1 144 0v20" fill="none" stroke="url(#brass)" stroke-width="5"/>
+          <path d="M140 164a71 71 0 0 1 124 0" stroke="#26334d" stroke-width="13" fill="none"/>
+          <path d="M134 161a78 78 0 0 1 136 0" stroke="#ffd28d" fill="none" stroke-width="2"/>
+          <g stroke="#dfb079" stroke-width="2">
+            <g transform="rotate(-12 137 222)">
+              <rect x="118" y="200" width="28" height="42" rx="13" fill="#344363"/>
+              <rect x="136" y="193" width="23" height="56" rx="10" fill="#152038"/>
+            </g>
+            <g transform="rotate(12 267 222)">
+              <rect x="258" y="200" width="28" height="42" rx="13" fill="#344363"/>
+              <rect x="245" y="193" width="23" height="56" rx="10" fill="#152038"/>
+            </g>
+          </g>
+          <path d="M277 241c2 34 78 6 103 27 24 19-44 21-53 34" stroke="#d8a66d" fill="none" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>
+    <div class="wrap report">
+      <div class="headline" role="status" aria-atomic="true">
+        <h2 id="status">等待开始</h2>
+        <p id="advice">请保持页面在前台。只检查当前浏览器的合成样本，无法判断耳机、音量或真实考试环境。</p>
+      </div>
+      <progress id="progress" aria-label="已完成测点" value="0" max="6" hidden></progress>
+      <section class="track" id="vbr">
+        <div class="line">
+          <svg viewBox="0 0 36 28" aria-hidden="true"><path d="M2 12v4m5-9v14m5-19v24m6-17v10m6-13v16m5-12v8m5-6v4"/></svg>
+          <h3>可变码率 <span>VBR</span></h3>
+          <strong>未检查</strong>
+        </div>
+        <details hidden><summary>查看测点</summary><ol></ol></details>
+      </section>
+      <section class="track" id="cbr">
+        <div class="line">
+          <svg viewBox="0 0 36 28" aria-hidden="true"><path d="M2 12v4m5-12v20m5-20v20m6-20v20m6-20v20m5-20v20m5-12v4"/></svg>
+          <h3>固定码率 <span>CBR · 128 kbps</span></h3>
+          <strong>未检查</strong>
+        </div>
+        <details hidden><summary>查看测点</summary><ol></ol></details>
+      </section>
+      <p id="scope" hidden>仅反映本次浏览器对两份合成样本的表现，不检测耳机、音量或真实考试环境。</p>
+      <footer>
+        <button id="about">关于学习桌 / 第三方许可与源码 <span aria-hidden="true">→</span></button>
+        <span>本机内部使用，请勿分发</span>
+      </footer>
+    </div>
+  </section>
+  <section id="library" class="wrap" hidden aria-labelledby="notices">
+    <button id="back">← 返回听力自检</button>
+    <h1 id="notices">第三方许可与源码</h1>
+    <p>以下材料仅对应 Sage Path 学习桌 0.5.11（构建 511，macOS arm64）预检样本。正式对应源码与重链接材料尚未就绪，暂不提供下载，应用仍禁止分发。</p>
+    <div class="search">
+      <label for="search">查找许可和声明</label>
+      <div>
+        <input id="search" type="text" maxlength="160" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="组件名、编号或正文关键词" aria-describedby="keys" aria-controls="mit list">
+        <button id="clear">清空</button>
+      </div>
+    </div>
+    <p id="keys">可试 FFmpeg、#108 或 398–409。上下键选择，回车阅读，Esc 返回。</p>
+    <button id="mit">Electron 45.8.2 · MIT 许可原文</button>
+    <div id="count" role="status"></div>
+    <ol id="list"></ol>
+    <p id="empty" hidden>没有找到相关内容。请换个关键词或清空搜索。</p>
+    <dialog id="reader" aria-labelledby="title">
+      <div class="reader-top">
+        <h2 id="title"></h2>
+        <button id="close" autofocus>关闭</button>
+      </div>
+      <pre id="text" tabindex="0" lang="en" aria-label="原文"></pre>
+    </dialog>
+  </section>
+</main>
+<script type="application/json" id="data">@@DATA@@</script>
+<script type="application/octet-stream" id="vbr-mp3">@@VBR@@</script>
+<script type="application/octet-stream" id="cbr-mp3">@@CBR@@</script>
+<script>@@SCRIPT@@</script>
+</body>
+</html>

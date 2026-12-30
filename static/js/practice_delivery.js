@@ -33,7 +33,8 @@
     const controller = new AbortController();
     const cancel = setTimeout(() => controller.abort(), 18000);
     try {
-      const response = await fetch(url, {...options, signal:controller.signal, cache:'no-store'});
+      const request = desktop ? PracticeAccount.request : fetch;
+      const response = await request(url, {...options, signal:controller.signal, cache:'no-store'});
       const data = await response.json();
       return {ok:response.ok, status:response.status, json:async () => data, data};
     } finally { clearTimeout(cancel); }
@@ -157,6 +158,7 @@
       await restore(response);
     }
     async function send(url, options) {
+      if (desktop && (!writable || PracticeAccount.stale)) return null;
       if (!writable) return fetch(url, options);
       if (pending) return null;
       pending = true;
@@ -176,7 +178,11 @@
       try {
         response = await timed(url, options);
         if (response.status >= 500 || (response.ok && !response.data.attempt_id)) throw Error();
-      } catch (_) { await recover(); return null; }
+      } catch (_) {
+        if (!desktop || !PracticeAccount.stale) await recover();
+        return null;
+      }
+      if (desktop && PracticeAccount.stale) return null;
       if (response.data.error === 'material_changed') { clear(); outdated(); return null; }
       if ([401,403].includes(response.status) || response.data.error === 'identity_changed') return denied();
       clear();

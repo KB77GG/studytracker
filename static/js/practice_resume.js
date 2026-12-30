@@ -36,7 +36,12 @@
     if (!window.PracticeAccount || (context && context.task_type !== 'assigned_task' && !historyId)) return null;
     const owner = PracticeAccount.owner;
     const key = base(kind, material, task, scope);
-    const writable = !!owner && !historyId && !context?.read_only && context?.can_write !== false;
+    // A desktop paper must have its round journal before even creating a new
+    // draft pointer. Leave an existing draft (including a pending receipt) intact.
+    const body = globalThis.document?.body?.dataset;
+    const unavailable = (body?.desktopReading != null || body?.desktopListening != null) &&
+      typeof window.PracticeDelivery?.create !== 'function';
+    const writable = !unavailable && !!owner && !historyId && !context?.read_only && context?.can_write !== false;
     let previous = {}, inaccessible = false;
     if (writable) {
       try { previous = JSON.parse(localStorage.getItem(key)) || {}; }
@@ -227,7 +232,11 @@
       if (window.navigator?.locks?.request) return navigator.locks.request(key, write);
       return write();
     }
-    const delivery = window.PracticeDelivery?.create({
+    // Stop automatic receipt lookup and manual submissions until the recovery
+    // screen reloads the document. Never use the classic paper's direct POST.
+    const delivery = unavailable ? {
+      check: () => true, waiting: () => true, send: () => null
+    } : window.PracticeDelivery?.create({
       key:prefix, kind, material, scope, version, task, owner, round:active.id,
       current, persist, writable, mismatch, inaccessible, superseded:conflict
     });
@@ -242,7 +251,7 @@
       payload: {round_id:active.id, owner_key:owner, material_version:version, redo:!!active.redo,
                 base_attempt:active.base, base_task_id:active.task},
       blocked: () => writable && !stopped && !active.done && !outstanding && !current(),
-      suppress: () => writable && (!current() || !!outstanding || Boolean(delivery?.waiting())),
+      suppress: () => unavailable || (writable && (!current() || !!outstanding || Boolean(delivery?.waiting()))),
       skip: () => writable && !stopped && (changed || active.redo || (saved.question && !active.done))
     };
   }

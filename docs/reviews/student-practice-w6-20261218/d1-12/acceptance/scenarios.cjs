@@ -813,6 +813,7 @@ exports.reviews = async t => {
       if (area === 'list') await pick(t, 'done');
       await open(t, (area === 'review' ? inReview : inList)(id), path);
       await t.see('#spReview');
+      await t.see('#spReview > nav');
       const page = await t.run(`({receipt: document.body.dataset.receipt, wrong: !!document.querySelector('#spReview [data-mode=wrong]'),
         deep: !!document.querySelector('#spReadDeep,.sp-pairs-open'), text: (${flat})(document.querySelector('#spReview').textContent).slice(0, 90)})`);
       out.opened.push([id, area, page]);
@@ -990,14 +991,14 @@ exports.crossedwords = async t => {
   await setQuery(t, '单词');
   await open(t, inList(id), '/practice/desktop/words/tasks/' + id);
   await press('开始学习');
-  await shows('熟悉材料 当前 1 / 2');
+  await shows('认识单词 当前 1 / 2');
   const {familiarity, queue_token} = await queue();
   for (const {word_id} of familiarity) await ask(home + 'vocabulary-learning/familiarity', {queue_token, word_id});
   await press('下一词');
-  await shows('主动提取 0 / 2');
+  await shows('选义或拼写 0 / 2');
   await answer(true);
   await choose();
-  await shows('主动提取 1 / 2');
+  await shows('选义或拼写 1 / 2');
   await shows('进度已在其他窗口或设备更新，已同步到最新位置', 'synchronised');
   while ((await queue()).current_question) await answer(false);
   const last = await ask(home + 'submit', {queue_token, duration_seconds: 40});

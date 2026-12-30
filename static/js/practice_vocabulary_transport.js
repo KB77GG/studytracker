@@ -93,7 +93,10 @@
             await new Promise((resolve) => setTimeout(resolve, 1000));
           }
         }
-        if (seq !== this.seq) throw new RequestError('stale_response', 409);
+        if (this.boot.desktop && result.identity_key !== undefined && result.identity_key !== this.boot.identity_key)
+          throw new RequestError('identity_changed', 409);
+        if (seq !== this.seq || (this.boot.desktop && root.PracticeAccount?.stale))
+          throw new RequestError('stale_response', 409);
         if (!readOnly && !preserveJournal) this.storage.remove('pending');
         return result;
       } finally {
@@ -104,7 +107,8 @@
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
       try {
-        const response = await fetch(`${this.boot.api_base}/${kind}`, {
+        const send = this.boot.desktop ? root.PracticeAccount.request : fetch;
+        const response = await send(`${this.boot.api_base}/${kind}`, {
           method: readOnly ? 'GET' : 'POST',
           credentials: 'same-origin',
           cache: 'no-store',
@@ -134,6 +138,7 @@
           throw new RequestError(data.error || 'save_failed', response.status, data);
         return data;
       } catch (error) {
+        if (this.boot.desktop && root.PracticeAccount.stale) throw new RequestError('stale_response', 409);
         if (error instanceof RequestError) throw error;
         throw new RequestError(
           error.name === 'AbortError' ? 'request_timeout' : 'network_error',

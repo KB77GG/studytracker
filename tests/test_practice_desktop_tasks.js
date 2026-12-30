@@ -228,6 +228,7 @@ function receiptPage(attempt, path = from(3).path) {
       calls.push(wanted);
       return {status: wanted && Number(wanted) !== server.latest ? 409 : 200};
     }};
+  window.PracticeAccount = {owner:'a', request:context.fetch};
   runInNewContext(read('desktop_receipt'), context);
   const open = shown => window.DesktopReceipt.load('/x/submission', {read_only: true, receipt_attempt: shown});
   const press = label => dialogs.at(-1).children.find(b => b.textContent === label).onclick();

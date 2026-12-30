@@ -29,12 +29,15 @@ def dedicated_host():
     """Only an explicitly reserved loopback server. Never trust forwarded host headers."""
     config = current_app.config
     host = config.get("PRACTICE_DESKTOP_HOSTS")
-    if not isinstance(host, str) or request.scheme != "http" or request.headers.get("Host") != host:
+    if not isinstance(host, str) or (not enabled() and CLIENT not in request.headers):
         return False
-    if not enabled() and CLIENT not in request.headers:
-        return False
-    match = re.fullmatch(r"127\.0\.0\.1:([1-9][0-9]{3,4})", host)
-    return bool(match and 1024 <= int(match[1]) <= 65535)
+    match = re.fullmatch(r"(https://)?(127\.0\.0\.1:([1-9][0-9]{3,4}))", host)
+    return bool(
+        match
+        and 1024 <= int(match[3]) <= 65535
+        and request.scheme == ("https" if match[1] else "http")
+        and request.headers.get("Host") == match[2]
+    )
 
 
 def enabled():
@@ -74,6 +77,15 @@ def _order(version):
 
 def marked():
     return enabled() and _order(_client()) is not None
+
+
+def compatibility():
+    """Public channel state, never a grant or a lookup of the current student."""
+    version = _client()
+    if not version or len(version) > 128 or _order(version) is None:
+        return None
+    status = (closed() or "ready") if enabled() else "disabled"
+    return dict(protocol=1, channel=DESKTOP, version=version, status=status)
 
 
 def current():

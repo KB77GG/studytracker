@@ -1,0 +1,46 @@
+/* Remain outside the two style groups switched by D43. */
+#signIn { display:none !important }
+html[data-exit] body > :not(#exitGate):not(#failure),
+html[data-exit] body > :not(#exitGate):not(#failure) * {
+  visibility:hidden !important;
+  pointer-events:none !important
+}
+html[data-exit] section#exitGate:not([hidden]), html[data-exit] #exitGate * {
+  visibility:visible !important;
+  pointer-events:auto !important
+}
+html[data-exit=saving]:not([data-shield]) #failure[open],
+html[data-exit=saving]:not([data-shield]) #failure[open] * {
+  visibility:visible !important;
+  pointer-events:auto !important
+}
+html[data-exit=saving][data-shield] section#exitGate:not([hidden]),
+html[data-exit=saving][data-shield] section#exitGate * { visibility:hidden !important }
+html[data-exit=saving][data-shield] body > #shield {
+  visibility:visible !important;
+  z-index:2147483647
+}
+section#exitGate:not([hidden]), body.standalone {
+  position:fixed; inset:0; z-index:2147483647; display:grid; place-items:center;
+  margin:0; padding:24px; overflow:auto; background:#101827; color:#fbf4e6;
+  font:17px/1.7 system-ui,sans-serif
+}
+section#exitGate>div,body.standalone main { width:min(100%,29rem); margin:auto }
+body.standalone h1 { font:500 clamp(26px,4vw,36px)/1.45 'Songti SC',serif; margin:10px 0 }
+body.standalone small { color:#e0be88; letter-spacing:.08em }
+body.standalone form[aria-busy] { opacity:.55 }
+body.standalone form { display:flex; flex-wrap:wrap; gap:14px }
+body.standalone p { color:#deddd4; margin:14px 0 26px }
+body.standalone button,body.standalone a,#exitGate button:not([hidden]) {
+  font:600 16px/1.5 system-ui,sans-serif; display:inline-block; cursor:pointer;
+  color:#102a30; background:#f7ebd2; padding:12px 22px; border:0; border-radius:26px;
+  text-decoration:none; margin-top:12px
+}
+body.standalone button:focus-visible,body.standalone a:focus-visible,#exitGate button:focus-visible {
+  outline:3px solid #ddba7e; outline-offset:5px
+}
+#bootExit {
+  position:fixed; top:16px; right:16px; z-index:100001; border-radius:22px;
+  background:#fbf4e6; color:#152536; padding:10px 22px; font:600 16px system-ui
+}
+#bootExit a { color:inherit }

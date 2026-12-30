@@ -85,7 +85,7 @@
         });
     }
     async request(kind, payload, readOnly) {
-      if (this.model.busy) return null;
+      if (this.model.busy || (this.boot.desktop && root.PracticeAccount?.stale)) return null;
       const reading = readOnly || kind === 'recover';
       this.model.busy = true;
       this.view.busy(true);
@@ -104,16 +104,22 @@
           readOnly,
           context,
         );
+        if (this.boot.desktop && root.PracticeAccount?.stale) return null;
         if (data.identity_key !== undefined && data.identity_key !== this.boot.identity_key)
           throw new T.RequestError('identity_changed', 409);
         if (this.boot.review_only && ['review_home', 'review_done'].includes(data.stage)
             && root.PracticeVocabularyReview?.validSummary(data) === false)
           throw new T.RequestError('invalid_response', 502);
         this.lastFailed = null;
-        this.view.status(reading ? '已同步' : '已保存', reading ? '' : 'saved');
+        this.view.status(reading ? (this.boot.desktop ? '已读取' : '已同步') : '已保存', reading ? '' : 'saved');
         if (!reading && this.broadcast) this.broadcast(C.position(data.flow, data.review));
         return data;
       } catch (error) {
+        if (this.boot.desktop && root.PracticeAccount?.stale) return null;
+        if (this.boot.desktop && error.code === 'identity_changed') {
+          root.PracticeAccount.leaveDesk();
+          return null;
+        }
         this.lastFailed = { kind, payload, readOnly, context };
         this.view.status(reading ? '读取失败 · 重试' : '保存失败 · 重试', 'error');
         this.pendingError = error;
@@ -471,7 +477,10 @@
   root.PracticeVocabularyPage = Page;
   const node = document.getElementById('pv-boot');
   if (node) {
-    const page = new Page(JSON.parse(node.textContent));
+    const boot = JSON.parse(node.textContent);
+    if (boot.desktop && (!root.PracticeAccount?.owner || !root.PracticeAccount.request ||
+        typeof root.PracticeVocabularyRecovery?.restoreFeedback !== 'function')) return;
+    const page = new Page(boot);
     page.start();
   }
 })(window);

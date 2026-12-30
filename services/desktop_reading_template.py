@@ -27,7 +27,12 @@ def _layout(source):
         "</head>",
         '<link rel="stylesheet" href="/static/css/desktop_theme.css">'
         '<link rel="stylesheet" href="/static/css/desktop_review.css">'
-        '<script defer src="/static/js/desktop_review.js"></script></head>',
+        '<link rel="stylesheet" href="/static/css/desktop_gallery.css">'
+        '<link rel="stylesheet" href="/static/css/desktop_reading.css">'
+        '<link rel="stylesheet" href="/static/css/desktop_reading_review.css">'
+        '<link rel="stylesheet" href="/static/css/desktop_polish.css?v=polish1">'
+        '<script defer src="/static/js/desktop_review.js"></script>'
+        '<script defer src="/static/js/desktop_reading.js"></script></head>',
     )
     source = _replace(
         source,
@@ -126,6 +131,9 @@ window.PRACTICE_NAVIGATION_DEFAULTS = {{ practice_navigation|tojson }};
         "practiceContext.submit_url",
     )
     source = _once(source, "        token: readingTaskToken || undefined,\n", "")
+    source = _once(
+        source, "(practiceRedo.resume?.delivery?.send || fetch)", "paperResume.delivery.send"
+    )
     return _receipt(source)
 
 
@@ -163,4 +171,11 @@ def _receipt(source):
 def template():
     env = current_app.jinja_env
     source, _, _ = env.loader.get_source(env, "reading/test_practice.html")
-    return env.from_string(_script(_layout(source)))
+    source = _script(_layout(source))
+    return env.from_string(
+        _once(
+            source,
+            "</body>",
+            '<script defer src="/static/js/desktop_polish.js?v=polish1"></script></body>',
+        )
+    )

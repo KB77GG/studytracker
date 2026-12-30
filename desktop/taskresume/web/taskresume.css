@@ -1,0 +1,41 @@
+/* Leave the original single-card library untouched on a first visit. */
+#shelf.numbered .intro:has(#taskResume:not([hidden])){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;
+  align-items:stretch;margin:clamp(10px,2vh,24px) 0 22px
+}
+.intro:has(#taskResume:not([hidden]))>div{
+  grid-column:1/-1;display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap
+}
+#shelf .intro:has(#taskResume:not([hidden])) #roomTitle{margin:0}
+#shelf .intro:has(#taskResume:not([hidden])) :is(#startReading,#resume){
+  max-width:none;padding:13px 19px;gap:12px
+}
+#taskResume{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:13px 19px;border:1px solid #c4dfca;background:#d9ecdc;color:#173e37;border-radius:7px;
+  text-align:left;line-height:1.4;scroll-margin-block:8px
+}
+#taskResume:hover{background:#ebf7e9}
+#taskResume .arrow{color:#27635a}
+.freeResumeAction,.freeResumePosition{display:inline-block}
+.freeResumeAction{margin-right:6px}
+.taskResumeCopy{display:grid;gap:4px;min-width:0}
+.taskResumeHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;font-weight:650;font-size:14px;color:#155446}
+.taskResumePosition,.taskResumeRound{font-size:13px;font-variant-numeric:tabular-nums}
+.taskResumeRound{color:#38544c}
+.taskResumeTitle{overflow-wrap:anywhere;font:22px/1.24 var(--serif)}
+#shelf .intro:has(#taskResume:not([hidden])) button:focus-visible{outline-color:#ffcf77}
+@media(max-width:960px),(max-height:500px){
+  #shelf.numbered .intro:has(#taskResume:not([hidden])){gap:10px;margin:8px 0 13px}
+  #shelf .intro:has(#taskResume:not([hidden])) :is(#startReading,#resume,#taskResume){padding:10px 13px;gap:8px}
+  #shelf .intro:has(#taskResume:not([hidden])) :is(.story,.taskResumeTitle){font-size:18px}
+  .taskResumeHead{font-size:13px;column-gap:9px}
+  .taskResumeCopy{gap:3px}
+  .taskResumePosition,.taskResumeRound{font-size:12px}
+}
+@media(max-width:640px){
+  #shelf.numbered .intro:has(#taskResume:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  .intro:has(#taskResume:not([hidden]))>div{row-gap:2px}
+  #shelf .intro:has(#taskResume:not([hidden])) :is(.story,.taskResumeTitle){font-size:17px}
+  #taskResume .arrow{font-size:20px}
+}

@@ -1,0 +1,867 @@
+[
+  {
+    "schema_version": 1,
+    "generation_standard": "reading_study_v1",
+    "source_kind": "reading_test",
+    "test_id": "ielts99_test1_reading",
+    "passage_id": "ielts99_test1_p2",
+    "passage_title": "A Bell in the Fog",
+    "difficulty": "medium",
+    "sentences": [
+      {
+        "id": "A1",
+        "paragraph_label": "A",
+        "sentence_index": 1,
+        "sentence": "On foggy mornings, a brass bell rang above the harbour.",
+        "translation": "每逢大雾弥漫的早晨，海港上方便会响起铜铃声。",
+        "structure": [
+          {
+            "text": "On foggy mornings",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "a brass bell",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "rang",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "above the harbour",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "mornings 用复数，暗示这样的早晨不止一次。",
+          "rang 是 ring 的过去式，这里作不及物动词，主语是发声的铃。"
+        ],
+        "expressions": [
+          {
+            "text": "a brass bell",
+            "meaning_zh": "一只铜铃"
+          }
+        ]
+      },
+      {
+        "id": "A2",
+        "paragraph_label": "A",
+        "sentence_index": 2,
+        "sentence": "The keeper pulled the rope twice for every returning boat.",
+        "translation": "每有一条船归港，守铃人就拉两下绳子。",
+        "structure": [
+          {
+            "text": "The keeper",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "pulled",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "the rope",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "twice",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "for every returning boat",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "twice 说明每次拉绳的次数。",
+          "returning 修饰 boat，写的是正往回开的船。"
+        ],
+        "expressions": [
+          {
+            "text": "returning boat",
+            "meaning_zh": "归航的船"
+          }
+        ]
+      },
+      {
+        "id": "A3",
+        "paragraph_label": "A",
+        "sentence_index": 3,
+        "sentence": "One morning, a third note drifted in from the water.",
+        "translation": "一天早晨，水面上又飘来了第三声铃响。",
+        "structure": [
+          {
+            "text": "One morning",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "a third note",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "drifted in",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "from the water",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "a third 表示在已有的两声之外又多了一声。",
+          "note 在这里指单个乐音，联系上文可知是铃声。"
+        ],
+        "expressions": [
+          {
+            "text": "drifted in",
+            "meaning_zh": "悠悠传来"
+          }
+        ]
+      },
+      {
+        "id": "A4",
+        "paragraph_label": "A",
+        "sentence_index": 4,
+        "sentence": "Through a gap in the mist, he saw his daughter ringing a tiny bell.",
+        "translation": "透过雾气中的一道缝隙，他看见女儿正在摇一只小铃。",
+        "structure": [
+          {
+            "text": "Through a gap in the mist",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "he",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "saw",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "his daughter",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "ringing a tiny bell",
+            "role": "object_complement",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "he 指守铃人，his daughter 是他看到的人。",
+          "see 后接人再接动词的 -ing 形式，强调看见正在发生的动作。"
+        ],
+        "expressions": [
+          {
+            "text": "a gap in the mist",
+            "meaning_zh": "雾中的一道缝隙"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schema_version": 1,
+    "generation_standard": "reading_study_v1",
+    "source_kind": "reading_test",
+    "test_id": "ielts99_test2_reading",
+    "passage_id": "ielts99_test2_p1",
+    "passage_title": "The Last Ferry",
+    "difficulty": "medium",
+    "sentences": [
+      {
+        "id": "A1",
+        "paragraph_label": "A",
+        "sentence_index": 1,
+        "sentence": "At six, the last ferry left the quay with one empty seat.",
+        "translation": "六点，末班渡船离开码头，船上还有一个空座。",
+        "structure": [
+          {
+            "text": "At six",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "the last ferry",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "left",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "the quay",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "with one empty seat",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "last 在这里指这一天的最后一班。",
+          "with 引出的短语补充说明渡船离岸时的情形。"
+        ],
+        "expressions": [
+          {
+            "text": "the last ferry",
+            "meaning_zh": "末班渡船"
+          }
+        ]
+      },
+      {
+        "id": "A2",
+        "paragraph_label": "A",
+        "sentence_index": 2,
+        "sentence": "A baker had left a paper bag on the seat beside her.",
+        "translation": "一位面包师把一个纸袋放在了身旁的座位上。",
+        "structure": [
+          {
+            "text": "A baker",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "had left",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "a paper bag",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "on the seat beside her",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "had left 将放下纸袋的动作推到前面的离岸时刻之前。",
+          "beside her 说明座位与面包师的相对位置。"
+        ],
+        "expressions": [
+          {
+            "text": "beside her",
+            "meaning_zh": "在她身旁"
+          }
+        ]
+      },
+      {
+        "id": "A3",
+        "paragraph_label": "A",
+        "sentence_index": 3,
+        "sentence": "When the boat reached the island, a boy ran up the ramp.",
+        "translation": "船一靠岛，一个男孩就沿着跳板跑了上来。",
+        "structure": [
+          {
+            "text": "When the boat reached the island",
+            "role": "adverbial_clause",
+            "level": 1
+          },
+          {
+            "text": "a boy",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "ran",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "up the ramp",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "When 引导的从句说明男孩跑上来的时间。",
+          "reach 直接接目的地，不需要再加 to。"
+        ],
+        "expressions": [
+          {
+            "text": "up the ramp",
+            "meaning_zh": "沿坡道向上"
+          }
+        ]
+      },
+      {
+        "id": "A4",
+        "paragraph_label": "A",
+        "sentence_index": 4,
+        "sentence": "He took the warm loaf and gave her a jar of honey.",
+        "translation": "他接过还热着的面包，递给她一罐蜂蜜。",
+        "structure": [
+          {
+            "text": "He",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "took",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "the warm loaf",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "gave",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "her",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "a jar of honey",
+            "role": "object",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "took 和 gave 共用主语 He，两个动作先后发生。",
+          "gave 后面先写收到东西的人，再写递出的东西。"
+        ],
+        "expressions": [
+          {
+            "text": "a jar of honey",
+            "meaning_zh": "一罐蜂蜜"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schema_version": 1,
+    "generation_standard": "reading_study_v1",
+    "source_kind": "reading_test",
+    "test_id": "ielts98_test1_reading",
+    "passage_id": "ielts98_test1_p1",
+    "passage_title": "A Map of the Night",
+    "difficulty": "medium",
+    "sentences": [
+      {
+        "id": "A1",
+        "paragraph_label": "A",
+        "sentence_index": 1,
+        "sentence": "From the ridge, the town looked like a field of stars.",
+        "translation": "从山脊望去，小镇仿佛一片星海。",
+        "structure": [
+          {
+            "text": "From the ridge",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "the town",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "looked",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "like a field of stars",
+            "role": "predicative",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "From the ridge 给出了观察者所在的位置。",
+          "looked like 表示看起来像，后接名词短语。"
+        ],
+        "expressions": [
+          {
+            "text": "a field of stars",
+            "meaning_zh": "一片星海"
+          }
+        ]
+      },
+      {
+        "id": "A2",
+        "paragraph_label": "A",
+        "sentence_index": 2,
+        "sentence": "Mira marked each window on a sheet of blue paper.",
+        "translation": "米拉在一张蓝纸上标出每一扇窗的位置。",
+        "structure": [
+          {
+            "text": "Mira",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "marked",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "each window",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "on a sheet of blue paper",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "each 强调逐一标记，后接单数 window。",
+          "paper 指纸这种材料时不可数，一张纸用 a sheet of paper。"
+        ],
+        "expressions": [
+          {
+            "text": "a sheet of blue paper",
+            "meaning_zh": "一张蓝纸"
+          }
+        ]
+      },
+      {
+        "id": "A3",
+        "paragraph_label": "A",
+        "sentence_index": 3,
+        "sentence": "As the lights went out, she folded the map along the river.",
+        "translation": "随着灯火渐次熄灭，她沿着河流的走向折起了地图。",
+        "structure": [
+          {
+            "text": "As the lights went out",
+            "role": "adverbial_clause",
+            "level": 1
+          },
+          {
+            "text": "she",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "folded",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "the map",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "along the river",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "As 引出的时间从句把折纸的动作放在灯光渐灭的过程中。",
+          "along 指顺着河流的走向，河流在这里是地图上的线条。"
+        ],
+        "expressions": [
+          {
+            "text": "went out",
+            "meaning_zh": "熄灭了"
+          }
+        ]
+      },
+      {
+        "id": "A4",
+        "paragraph_label": "A",
+        "sentence_index": 4,
+        "sentence": "By midnight, only the station clock was still shining.",
+        "translation": "到了午夜，只有车站的大钟还亮着。",
+        "structure": [
+          {
+            "text": "By midnight",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "only the station clock",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "was still shining",
+            "role": "verb",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "only 紧挨主语，强调仍然发光的只剩这座钟。",
+          "was shining 描写过去某个时刻正在持续的状态。"
+        ],
+        "expressions": [
+          {
+            "text": "by midnight",
+            "meaning_zh": "到午夜时"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schema_version": 1,
+    "generation_standard": "reading_study_v1",
+    "source_kind": "reading_test",
+    "test_id": "ielts98_test1_reading",
+    "passage_id": "ielts98_test1_p2",
+    "passage_title": "The Glass Garden",
+    "difficulty": "medium",
+    "sentences": [
+      {
+        "id": "A1",
+        "paragraph_label": "A",
+        "sentence_index": 1,
+        "sentence": "Snow covered every roof except the roof of the greenhouse.",
+        "translation": "除了温室的屋顶，所有屋顶都盖上了雪。",
+        "structure": [
+          {
+            "text": "Snow",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "covered",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "every roof except the roof of the greenhouse",
+            "role": "object",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "every roof 是整体，except 引出唯一的例外。",
+          "两个 roof 中，第二个由 of the greenhouse 进一步限定。"
+        ],
+        "expressions": [
+          {
+            "text": "the roof of the greenhouse",
+            "meaning_zh": "温室的屋顶"
+          }
+        ]
+      },
+      {
+        "id": "A2",
+        "paragraph_label": "A",
+        "sentence_index": 2,
+        "sentence": "Inside, a gardener was counting the first green shoots.",
+        "translation": "温室里，一名园丁正在数刚冒出的嫩芽。",
+        "structure": [
+          {
+            "text": "Inside",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "a gardener",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "was counting",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "the first green shoots",
+            "role": "object",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "Inside 承接上句的温室，单独用作地点状语。",
+          "shoots 这里是名词复数，指刚长出来的芽。"
+        ],
+        "expressions": [
+          {
+            "text": "green shoots",
+            "meaning_zh": "嫩绿的新芽"
+          }
+        ]
+      },
+      {
+        "id": "A3",
+        "paragraph_label": "A",
+        "sentence_index": 3,
+        "sentence": "The seeds that he had planted in autumn were finally waking up.",
+        "translation": "他在秋天播下的种子终于开始苏醒了。",
+        "structure": [
+          {
+            "text": "The seeds",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "that he had planted in autumn",
+            "role": "relative_clause",
+            "level": 1
+          },
+          {
+            "text": "were finally waking up",
+            "role": "verb",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "that 引出定语从句，说明是哪一批种子。",
+          "谓语 were 与复数主语 seeds 呼应，不能被中间的 he 干扰。"
+        ],
+        "expressions": [
+          {
+            "text": "in autumn",
+            "meaning_zh": "在秋天"
+          }
+        ]
+      },
+      {
+        "id": "A4",
+        "paragraph_label": "A",
+        "sentence_index": 4,
+        "sentence": "He wrote the date in pencil on the back of a seed packet.",
+        "translation": "他用铅笔在种子袋背面写下了日期。",
+        "structure": [
+          {
+            "text": "He",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "wrote",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "the date",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "in pencil",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "on the back of a seed packet",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "in pencil 说明书写工具，pencil 前不用冠词。",
+          "on the back of 指具体物品的背面。"
+        ],
+        "expressions": [
+          {
+            "text": "a seed packet",
+            "meaning_zh": "一个种子袋"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schema_version": 1,
+    "generation_standard": "reading_study_v1",
+    "source_kind": "reading_test",
+    "test_id": "ielts98_test2_reading",
+    "passage_id": "ielts98_test2_p1",
+    "passage_title": "Letters in the Snow",
+    "difficulty": "medium",
+    "sentences": [
+      {
+        "id": "A1",
+        "paragraph_label": "A",
+        "sentence_index": 1,
+        "sentence": "After the storm, a postwoman walked up the hill on snowshoes.",
+        "translation": "暴风雪过后，一位女邮递员穿着雪鞋上了山。",
+        "structure": [
+          {
+            "text": "After the storm",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "a postwoman",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "walked",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "up the hill",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "on snowshoes",
+            "role": "adverbial",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "up the hill 说明行进方向，on snowshoes 说明行进方式。",
+          "After 在这里是介词，后面接名词短语 the storm。"
+        ],
+        "expressions": [
+          {
+            "text": "on snowshoes",
+            "meaning_zh": "穿着雪鞋"
+          }
+        ]
+      },
+      {
+        "id": "A2",
+        "paragraph_label": "A",
+        "sentence_index": 2,
+        "sentence": "At each gate, she found a small wooden box.",
+        "translation": "每到一户门前，她都会看到一个小木箱。",
+        "structure": [
+          {
+            "text": "At each gate",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "she",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "found",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "a small wooden box",
+            "role": "object",
+            "level": 0
+          }
+        ],
+        "difficult_points": [
+          "each gate 表示沿途每一户的大门。",
+          "small 描述大小，wooden 描述材质，两个形容词共同修饰 box。"
+        ],
+        "expressions": [
+          {
+            "text": "a small wooden box",
+            "meaning_zh": "一个小木箱"
+          }
+        ]
+      },
+      {
+        "id": "A3",
+        "paragraph_label": "A",
+        "sentence_index": 3,
+        "sentence": "Some held letters, while others held warm socks or dried fruit.",
+        "translation": "有些箱子里放着信，另一些装着暖袜或果干。",
+        "structure": [
+          {
+            "text": "Some",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "held",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "letters",
+            "role": "object",
+            "level": 0
+          },
+          {
+            "text": "while others held warm socks or dried fruit",
+            "role": "adverbial_clause",
+            "level": 1
+          }
+        ],
+        "difficult_points": [
+          "Some 与 others 都指上一句里的木箱。",
+          "while 在这里表示对比，前后说的是不同箱子里的东西。"
+        ],
+        "expressions": [
+          {
+            "text": "dried fruit",
+            "meaning_zh": "果干"
+          }
+        ]
+      },
+      {
+        "id": "A4",
+        "paragraph_label": "A",
+        "sentence_index": 4,
+        "sentence": "For once, the heaviest bag was the one she carried home.",
+        "translation": "这回倒是她背回家的那只袋子最重。",
+        "structure": [
+          {
+            "text": "For once",
+            "role": "adverbial",
+            "level": 0
+          },
+          {
+            "text": "the heaviest bag",
+            "role": "subject",
+            "level": 0
+          },
+          {
+            "text": "was",
+            "role": "verb",
+            "level": 0
+          },
+          {
+            "text": "the one",
+            "role": "predicative",
+            "level": 0
+          },
+          {
+            "text": "she carried home",
+            "role": "relative_clause",
+            "level": 1
+          }
+        ],
+        "difficult_points": [
+          "For once 暗示这次的情况与平时不同。",
+          "one 代替 bag，后面的定语从句省略了作宾语的关系代词。"
+        ],
+        "expressions": [
+          {
+            "text": "for once",
+            "meaning_zh": "这一次，破例地"
+          }
+        ]
+      }
+    ]
+  }
+]

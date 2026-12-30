@@ -104,7 +104,10 @@ def readable(kind, material):
 def closed(item):
     """The submitted revision is gone. Show the receipt and send no part of the new paper."""
     return render_template(
-        "practice/desktop_closed.html", reason="changed", attempt=item.receipt.attempt
+        "practice/desktop_closed.html",
+        reason="changed",
+        attempt=item.receipt.attempt,
+        paper_owner=access.owner_key(),
     )
 
 

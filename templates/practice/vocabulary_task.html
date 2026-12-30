@@ -11,8 +11,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/word_study_v2.css') }}">
   {% endif %}
 {% if boot_data.desktop %}
+{% include 'practice/_account.html' %}
 <link rel="stylesheet" href="/static/css/desktop_theme.css">
+<link rel="stylesheet" href="/static/css/desktop_gallery.css">
 <link rel="stylesheet" href="/static/css/desktop_word_view.css">
+<link rel="stylesheet" href="/static/css/desktop_word_gallery.css">
+<link rel="stylesheet" href="/static/css/desktop_polish.css?v=polish1">
 <script defer src="/static/js/desktop_word_view.js"></script>
 {% endif %}
 </head>
@@ -22,7 +26,8 @@
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
       {{ boot_data.get('return_label', '返回任务列表') }}
     </a>
-    <div class="pv-titleblock">
+    {% if boot_data.desktop %}<span class="gallery-name" lang="en">Sage <i>Path</i></span>
+    {% endif %}<div class="pv-titleblock">
       <h1 id="pv-title">{{ boot_data.get('task', {}).get('title', '背单词') }}</h1>
       {% if boot_data.assignment_note %}<small>{{ boot_data.assignment_note }}</small>{% endif %}
       <div class="pv-chips" id="pv-chips"></div>
@@ -31,7 +36,7 @@
       {% if not boot_data.get('review_only') %}
       <a class="pv-review-link" href="{% if boot_data.desktop %}{{ boot_data.review_url }}{% else %}/practice/vocabulary/review?return_to={{ ('/practice/vocabulary/tasks/' ~ boot_data.task_id) | urlencode }}{% endif %}" data-vocabulary-review>今日错词复习</a>
       {% endif %}
-      <span class="pv-save" id="pv-save" role="status" aria-live="polite">同步中</span>
+      <span class="pv-save" id="pv-save" role="status" aria-live="polite">{{ '读取中' if boot_data.desktop else '同步中' }}</span>
       <button class="pv-kbdbtn" type="button" id="pv-help" aria-controls="pv-help-dialog" aria-label="键盘操作">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
           <rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/>
@@ -43,7 +48,7 @@
   <nav class="pv-rail" id="pv-rail" aria-label="本组阶段"></nav>
   <div class="pv-desk">
     <main class="pv-stage" id="pv-stage" tabindex="-1" aria-busy="true">
-      <section class="pv-card pv-inter"><h2>正在同步学习进度…</h2><p>请稍候。</p></section>
+      <section class="pv-card pv-inter"><h2>正在{{ '读取' if boot_data.desktop else '同步' }}学习进度…</h2><p>{% if boot_data.desktop %}如长时间未能加载，请返回学习桌重新进入。{% else %}请稍候。{% endif %}</p></section>
     </main>
     <footer class="pv-bar" id="pv-bar"><div class="left"></div><span class="hint"></span><div class="right"></div></footer>
   </div>
@@ -51,7 +56,7 @@
   <div class="pv-sr" id="pv-announcement" aria-live="polite"></div>
   <dialog class="pv-card pv-pop" id="pv-help-dialog" aria-labelledby="pv-help-title">
     <h3 id="pv-help-title">键盘操作</h3>
-    <dl><dt>Enter</dt><dd>提交 / 继续。先松开，再进入下一步。</dd><dt>1–4、方向键</dt><dd>选择题选项；文本题正常输入。</dd><dt>← / →</dt><dd>熟悉材料时回看 / 下一词。</dd>{% if not boot_data.desktop %}<dt>Alt + R</dt><dd>当前题允许时重播音频。</dd>{% endif %}<dt>Tab</dt><dd>切换控件；“忘了”需选中按钮再操作。</dd><dt>Esc</dt><dd>关闭帮助。</dd></dl>
+    <dl><dt>Enter</dt><dd>提交 / 继续。先松开，再进入下一步。</dd><dt>1–4、方向键</dt><dd>选择题选项；文本题正常输入。</dd><dt>← / →</dt><dd>熟悉材料时回看 / 下一词。</dd>{% if boot_data.desktop %}<dt>R</dt><dd>播放当前音频。输入框内请用播放按钮。</dd><dt>Page Up / Down</dt><dd>上下翻阅较长的材料。</dd>{% else %}<dt>Alt + R</dt><dd>当前题允许时重播音频。</dd>{% endif %}<dt>Tab</dt><dd>切换控件；“忘了”需选中按钮再操作。</dd><dt>Esc</dt><dd>关闭帮助。</dd></dl>
     <button class="pv-btn pv-btn--secondary" type="button" data-help-close>知道了</button>
   </dialog>
   <noscript>请启用 JavaScript 后继续背单词。{% if boot_data.desktop %}<a href="{{ boot_data.return_url }}">返回学习桌</a>{% else %}<a href="/practice">返回练习中心</a>{% endif %}</noscript>
@@ -62,5 +67,6 @@
   {% endif %}
   <script src="{{ url_for('static', filename='js/practice_vocabulary_' ~ name ~ '.js') }}" defer></script>
   {% endfor %}
-</body>
+{% if boot_data.desktop %}<script defer src="/static/js/desktop_polish.js?v=polish1"></script>
+{% endif %}</body>
 </html>

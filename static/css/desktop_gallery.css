@@ -1,0 +1,29 @@
+/* Shared only by the desktop sign-in and desk. */
+@font-face {
+  font-family:"Bodoni Moda"; font-weight:400; font-display:swap;
+  src:url("../brand/desktop-gallery/fonts/BodoniModa.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Bodoni Moda"; font-weight:400; font-style:italic; font-display:swap;
+  src:url("../brand/desktop-gallery/fonts/BodoniModa-Italic.woff2") format("woff2");
+}
+@font-face {
+  font-family:Manrope; font-weight:400 700; font-display:swap;
+  src:url("../brand/desktop-gallery/fonts/Manrope.woff2") format("woff2");
+}
+body:is(.gallery-login,[data-desktop-home]) {
+  --gallery:url("../brand/desktop-gallery/gallery.png");
+  --night:#050506; --cream:#fbf4e6; --gold:#dbbb85; --ash:#c9c6c2;
+  --navy:#1c2440; --slate:#54596a; --rule:rgb(28 36 64 / 20%);
+  --display:"Bodoni Moda",Georgia,"Songti SC",SimSun,serif;
+  --song:"Songti SC","STSong","Noto Serif CJK SC",SimSun,serif;
+  --ui:Manrope,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --quick:180ms cubic-bezier(.22,1,.36,1);
+  font-family:var(--ui); -webkit-font-smoothing:antialiased;
+}
+.gallery-name {font:400 1em/1.05 var(--display); letter-spacing:-.04em; white-space:nowrap}
+@media (prefers-reduced-motion:reduce) {
+  body:is(.gallery-login,[data-desktop-home]) :is(a,button,label,.field,.sp-icon) {
+    transition:none; animation:none; transform:none;
+  }
+}

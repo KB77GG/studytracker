@@ -1,6 +1,6 @@
 """Desktop scope layered over the existing vocabulary and review services."""
 
-from flask import current_app, request
+from flask import current_app, has_request_context, request
 
 from models import VocabularyLearningFlow, VocabularyTaskSettlement
 from services import desktop_paper, practice_access, vocabulary_error_review
@@ -19,6 +19,11 @@ def enabled():
 
 
 def check_task(task, profile):
+    flow, _ = _checked_task(task, profile)
+    return flow
+
+
+def _checked_task(task, profile):
     if (
         not _is_vocabulary_list_task(task)
         or task.student_name != profile.full_name
@@ -45,7 +50,7 @@ def check_task(task, profile):
         ).first()
         if not saved or not flow or flow.queue_token != saved.queue_token:
             raise Refuse("task_not_found", 403)
-        return flow
+        return flow, saved
     words = _assigned_words(task)
     if not words:
         raise Refuse("task_not_found", 403)
@@ -53,17 +58,45 @@ def check_task(task, profile):
         groups = web.json_value(flow.groups_json, [])
         if [i for group in groups for i in group["word_ids"]] != [w.id for w in words]:
             raise Refuse("task_changed", 403)
-    return flow
+    return flow, None
+
+
+def _word_score(flow, saved):
+    # The settled first pass is authoritative. Total words, retries and notes are not scores.
+    if flow.status != VocabularyLearningFlow.STATUS_COMPLETED or not saved.queue_token:
+        return None
+    try:
+        result = web.json_value(saved.result_json, {})
+    except RecursionError:
+        return None
+    correct, total = result.get("correct_count"), result.get("total_count")
+    if (
+        result.get("ok") is True
+        and result.get("server_scored") is True
+        and result.get("queue_token") == saved.queue_token
+        and result.get("vocabulary_goal") == flow.vocabulary_goal
+        and type(correct) is int
+        and type(total) is int
+        and 0 <= correct <= total
+        and 0 < total < 2**53
+    ):
+        return {"correct": correct, "total": total}
+    return None
 
 
 def summary(task):
     if not enabled():
         return {}
     try:
-        check_task(task, practice_access.account_profile())
+        flow, saved = _checked_task(task, practice_access.account_profile())
     except Refuse:
         return {}
-    return {"desktop_words": True}
+    summary = {"desktop_words": True}
+    if saved and has_request_context() and getattr(request, "desktop_admitted", False) is True:
+        score = _word_score(flow, saved)
+        if score is not None:
+            summary["desktop_word_score"] = score
+    return summary
 
 
 def task_state(student, task, flow):

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; form-action 'none'; object-src 'none'; script-src '@@SCRIPT_HASH@@'; style-src '@@STYLE_HASH@@'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
+<title>关于 Sage Path · 离线原型 D5.15</title>
+<style>@@STYLE@@</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M7 24V16a13 13 0 0 1 26 0v8M4 26q10 0 16 5 6-5 16-5v8q-9 0-16 4-7-4-16-4zM20 31v7"/>
+      <path fill="currentColor" stroke="none" d="M21 9a7 7 0 1 0 6 10q-10 1-6-10M26 10l.7 2.3L29 13l-2.3.7L26 16l-.7-2.3L23 13l2.3-.7z"/>
+    </svg>Sage Path</div>
+    <span>离线原型 · D5.15</span><strong>仅限本机内部使用，不得分发</strong>
+  </div>
+</header>
+<main>
+  <p id="guard" role="alert">请在本机浏览器中打开完整的离线文件并启用脚本。</p>
+  <section id="about" hidden>
+    <div class="cover">
+      <svg viewBox="0 0 380 452" role="img" aria-label="暮色书廊，拱窗外的月光落在摊开的书页上">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1">
+            <stop stop-color="#182f59"/><stop offset=".45" stop-color="#5b6689"/>
+            <stop offset=".74" stop-color="#dc9282"/><stop offset="1" stop-color="#ffd18c"/>
+          </linearGradient>
+          <linearGradient id="leaf" x2="0" y2="1">
+            <stop stop-color="#fff0cb"/><stop offset="1" stop-color="#d59f65"/>
+          </linearGradient>
+          <clipPath id="arch"><path d="M79 327V176a111 111 0 1 1 222 0v151Z"/></clipPath>
+        </defs>
+        <g fill="none" stroke="#bd9867">
+          <path opacity=".36" d="M19 68h39V19h264v49h39v316h-39v49H58v-49H19z"/>
+          <path opacity=".6" d="M35 35h310v382H35z"/>
+          <path d="M67 333V176a123 123 0 1 1 246 0v157M55 316h24m222 0h24M55 183h24m222 0h24"/>
+        </g>
+        <g clip-path="url(#arch)">
+          <path fill="url(#sky)" d="M77 54h226v276H77z"/>
+          <g fill="#fff0c4">
+            <path d="M206 108a30 30 0 1 0 23 43 29 29 0 0 1-23-43"/>
+            <path d="m133 154 2 8 7 2-7 2-2 8-2-8-7-2 7-2zm115-32 1.5 6 5 1.5-5 1.5-1.5 6-1.5-6-5-1.5 5-1.5z"/>
+            <circle cx="174" cy="98" r="1.6"/><circle cx="154" cy="130" r="1.3"/>
+            <circle cx="269" cy="169" r="1.8"/><circle cx="233" cy="185" r="1.2"/>
+            <circle cx="113" cy="196" r="1.5"/><circle cx="191" cy="200" r="1.3"/>
+          </g>
+          <path fill="#ffc9a2" opacity=".48" d="m80 210 104 6-104 2zm228 14-144 5 144 3z"/>
+          <path fill="#976877" d="m60 263 73-25 55 25 46-20 58 20 43-10v47H60z"/>
+          <path fill="#564c67" d="m50 245 62 9 98 31 62-25 50-13v81H50z"/>
+          <path fill="#253351" d="M70 270q63 4 104 26 73-25 142-23v61H70z"/>
+          <path fill="#14233c" d="M60 310q99 2 170-12l35-18 11 3 26-12v60H60zm177-25v-31h-4l10-26 10 26h-4v31zM96 256l5-33 5 33v48H96z"/>
+          <path fill="#ffce89" d="M242 257h2v6h-2zm-16 24h3v4h-3zm28-5h3v4h-3zm-123 18h3v4h-3zm34 11h3v4h-3z"/>
+        </g>
+        <path fill="none" stroke="#e3be85" stroke-width="2" d="M79 327V176a111 111 0 1 1 222 0v151ZM44 329h292M44 388h292"/>
+        <path fill="#754437" stroke="#e0af76" stroke-width="2" d="M62 370l36-37 92 11 92-11 36 37-128 13z"/>
+        <path fill="#b77f4e" d="M70 366l30-38 90 10 90-10 30 38-120 12z"/>
+        <path fill="url(#leaf)" d="M76 361l23-39q48-9 91 12 43-21 91-12l23 39q-62-5-114 12-52-17-114-12Z"/>
+        <path fill="none" stroke="#8f603b" d="M190 334v38m-83-41q42-4 73 11m-77-4q46-4 77 11m-81-4q46-3 81 11m93-25q-42-4-73 11m77-4q-46-4-77 11m81-4q-46-3-81 11"/>
+        <path fill="#9b4836" d="M223 337l11-3 16 63-8-5-6 8Z"/>
+      </svg>
+    </div>
+    <div class="intro">
+      <p class="kicker">暮色书廊　 /　 Mac 预检样本</p>
+      <h1>关于 Sage Path</h1>
+      <p class="edition">版本 0.5.11　·　构建 511　·　macOS arm64</p>
+      <button id="enter" class="link-row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h5q4 0 4 3 0-3 4-3h5v15h-5q-4 0-4 3 0-3-4-3H3zM12 6v15"/></svg>
+        <span>第三方许可与源码<small>Electron MIT 许可、501 项声明及源码获取说明</small></span>
+      </button>
+      <p class="note">正式资料尚未提供。取件演练只用合成文本，不能用于分发或证明已获授权。</p>
+    </div>
+  </section>
+  <section id="library" hidden>
+    <div class="heading">
+      <button class="quiet" id="back">← 返回关于</button>
+      <h1>第三方许可与源码</h1>
+      <span class="edition">Sage Path 0.5.11（511） · macOS arm64</span>
+    </div>
+    <nav aria-label="查阅内容">
+      <button id="read" aria-controls="notices" aria-pressed="true">许可原文</button>
+      <button id="access" aria-controls="sources" aria-pressed="false">源码与取件演练</button>
+    </nav>
+    <section id="notices" class="spread">
+      <aside>
+        <h2>随附许可</h2>
+        <button id="mit" class="link-row"><span>Electron · MIT<small>45.8.2　 /　 LICENSE</small></span></button>
+        <p class="note">所有声明均待审。列在这里的组件是否实际包含、有哪些修改，仍需核对。中文说明不构成法律结论。</p>
+        <button class="jump" id="to-access">查看源码获取说明 →</button>
+        <p class="muted">正式资料尚未提供</p>
+      </aside>
+      <div>
+        <h2>Chromium 与其他第三方声明</h2>
+        <div class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="query" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="搜索组件名称或编号" aria-label="搜索组件名称或编号" aria-controls="results" aria-describedby="keys">
+          <button class="quiet" id="clear">清空</button>
+        </div>
+        <div class="shortcuts">
+          <button class="jump" id="ff">FFmpeg #108</button>
+          <button class="jump" id="sym">Symphonia #398–409</button>
+          <span role="status" id="count"></span>
+        </div>
+        <ol id="results" aria-label="声明目录"></ol>
+        <p id="empty" hidden>没有找到匹配的声明。请检查名称或输入 1 至 501 之间的编号。</p>
+        <p class="muted" id="keys">按上下键移动，回车阅读，Esc 返回。编号按原件顺序排列，同名条目分别保留。</p>
+      </div>
+    </section>
+    <section id="sources" class="spread" hidden>
+      <aside>
+        <h2>源码获取说明</h2>
+        <p class="warning">正式资料尚未提供</p>
+        <p>请先核对版本、构建号和架构。此预检版本尚无对应源码归档、正式摘要或重链接材料。</p>
+        <p>正式渠道与备用联系方式待定。获取条件、费用、期限及相关条款尚未确认。请等候正式说明，保留原应用和系统保护。</p>
+        <details>
+          <summary>哪些材料还在核对？</summary>
+          <p>FFmpeg（#108）库标记为 git-2026-08-25-e5441fe421，标注 LGPL 2.1 或以后版本。对应源码、补丁、构建和安装说明及重新链接所需的应用侧材料待核。</p>
+          <p>Symphonia（#398–409）的上游版本为 0.6.1，条目列有 MPL 2.0。覆盖文件、修改及对应源码待核。其余署名、附件及许可范围也待审。</p>
+          <p>独立取件和重新链接均未验证。这里不作法律结论，也不作源码提供承诺。</p>
+        </details>
+        <details>
+          <summary>D5.14 的 12 项分发限制</summary>
+          <ol id="limits"></ol>
+          <code>blocked · deliverable=false</code>
+        </details>
+      </aside>
+      <div id="practice">
+        <p class="kicker">合成文本　 /　 仅供演练</p>
+        <h2>取回文件，核对内容</h2>
+        <p class="identity"><span>模拟版本 <b>SIM-A</b></span><span>构建 <b>TRY-07</b></span><span>架构 <b>PAPER</b></span></p>
+        <p>将 3 份文本分别保存到同一空文件夹，再一次选回全部文件。请保留原文件名，不要选择正式材料或个人文件。</p>
+        <ul id="samples" aria-label="合成文件与逐件核验结果"></ul>
+        <div class="actions">
+          <input type="file" hidden id="files" multiple accept=".txt" aria-label="仅选择本页保存的三份合成文本">
+          <button id="choose" class="primary">选择文件并核验</button>
+          <button id="reset" class="quiet">清空演练</button>
+        </div>
+        <div role="status" aria-atomic="true" id="outcome"></div>
+        <p class="muted">只在本页核对实际字节与内置对照表。页面不上传或留存文件。离开演练会清空结果，已另存的文本仍在本机。</p>
+      </div>
+    </section>
+  </section>
+</main>
+<dialog aria-labelledby="title">
+  <div class="reader-top">
+    <div><p class="kicker" id="origin"></p><h2 id="title"></h2></div>
+    <button class="primary" id="close" autofocus>返回</button>
+  </div>
+  <pre lang="en" id="text" tabindex="0" aria-label="许可原文"></pre>
+</dialog>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>@@SCRIPT@@</script>
+</body>
+</html>

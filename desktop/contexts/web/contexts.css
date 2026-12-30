@@ -1,0 +1,35 @@
+#wholeOption{display:flex;align-items:center;gap:7px;color:#f7efda;font-size:14px;min-height:44px;
+  cursor:pointer;white-space:nowrap;padding-inline:6px}
+#markExact{width:17px;height:17px;accent-color:#e3be7d;margin:0;cursor:pointer}
+#markExact:focus-visible{outline:2px solid #f5ca83;outline-offset:4px}
+#markList .source strong{font:600 17px var(--serif);color:var(--green);letter-spacing:0}
+#markList [data-exact=false] mark{color:#183f39;background:#f4db9f;box-shadow:0 0 0 2px #f4db9f;
+  text-decoration-color:#b97a28}
+main.paragraphs:has(#contextNav){grid-template-rows:auto minmax(0,1fr)}
+#contextNav{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;
+  color:#164f47;background:#e4ecde;border-bottom:1px solid #cad6c4;padding:4px 8px}
+#contextNav button{font-size:14px;font-weight:600;min-height:40px;flex:none;padding:0 12px;
+  border-radius:6px;white-space:nowrap}
+#contextNav button:hover:enabled{background:#d1e1cd}
+#contextNav button:focus-visible{outline-offset:0}
+#contextInfo{display:flex;gap:10px;align-items:baseline;justify-content:center;min-width:0;width:185px;
+  font-size:14px;font-variant-numeric:tabular-nums}
+#contextWord{font:600 20px/1.2 var(--serif);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#contextCount{white-space:nowrap}
+@media(max-width:650px){
+  #markTools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding-block:5px 9px}
+  #closeMarks{grid-area:1/1;justify-self:start;min-height:38px;padding:0;border:0;background:none}
+  #wholeOption{grid-area:1/1/2/3;justify-self:end;min-height:38px;padding:0}
+  #markTools .lookup{grid-area:2/1}
+  #findMark{grid-area:2/2;padding-inline:15px}
+  #markList button{scroll-margin-top:112px}
+  #contextNav{padding:2px 5px;gap:4px;justify-content:space-between}
+  #contextInfo{flex:1;gap:6px;font-size:13px}
+  #contextWord{font-size:18px}
+  #contextNav button{padding:0 5px;font-size:13px}
+}
+@media(max-width:420px){
+  #contextInfo{flex-direction:column;align-items:center;gap:1px;line-height:1.2;font-size:12px}
+  #contextWord{max-width:100%;font-size:17px}
+  #contextNav button{font-size:12px;padding-inline:3px;min-height:42px}
+}

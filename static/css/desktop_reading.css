@@ -1,0 +1,198 @@
+/* The assigned desktop passage shares the gallery's local fonts, never its painting.
+   Keep the original paper's --sp-scale, split percentage and two scroll containers. */
+body.sp-focus[data-desktop-reading] {
+  --cream:#fbf4e6; --navy:#1c2440; --night:#101827; --lamp:#dbbb85; --bronze:#7a4f20;
+  --rule:rgb(28 36 64 / 20%); --sheet:#fffaf0; --wash:rgb(28 36 64 / 5%);
+  --display:"Bodoni Moda",Georgia,serif; --song:"Songti SC","STSong","Noto Serif CJK SC",serif;
+  --sage-ui:Manrope,"PingFang SC","Microsoft YaHei",sans-serif;
+  --sage-page:var(--cream); --sage-text:var(--navy); --sage-subtle:#54596a;
+  --sage-action:var(--navy); --sage-action-hover:#323f62; --sage-border:var(--rule);
+  --sage-error:#88412a; --sage-error-bg:#f8e7dc; --sage-disabled-bg:#ede8df; --sage-disabled:#626574;
+  --sage-card-radius:4px; --sage-ring:2px solid #b47311; --sage-ring-gap:2px;
+  --sage:var(--navy); --sage-deep:var(--navy); --sage-soft:var(--wash);
+  --mint:var(--wash); --gold:var(--bronze);
+  --bar:clamp(56px,7.4vh,68px); --foot:clamp(66px,8.5vh,78px);
+  --chip:clamp(38px,3vw,44px); --base:clamp(16px,1.18vw,19px);
+  --pad:clamp(22px,3vw,52px); --start:clamp(22px,3.6vh,40px);
+  background:var(--cream)!important; font-family:var(--sage-ui); accent-color:var(--navy);
+  :is(.layout,main.page) {background:var(--cream)!important}
+  :is(#passagePanel,#questionPanel,#spReview):focus-visible {outline:var(--sage-ring); outline-offset:-4px}
+  button:active:not(:disabled) {transform:none}
+  button:focus-visible {outline-offset:2px}
+
+  /* One keyboard-ordered bar on a split screen. Pane switches stay visible at zoom. */
+  #spTop {
+    --ink:var(--cream); --green:var(--cream); --muted:#cfced1; --line:rgb(251 244 230 / 24%);
+    --sage-ring:2px solid var(--lamp);
+    background:var(--night); color:var(--cream); border:0; gap:clamp(8px,1.35vw,24px);
+    box-shadow:inset 0 -1px var(--lamp);
+  }
+  #spTop #spBrand {gap:8px; padding-right:clamp(14px,1.65vw,28px)}
+  #spBrand .gallery-name {font-size:clamp(26px,2.1vw,33px); padding-bottom:4px}
+  #spTop h1 {font:550 clamp(15px,1.1vw,17px)/1.5 var(--sage-ui); flex:0 1 auto; min-width:0; white-space:nowrap}
+  #spTop #spReadingBar {background:none; padding:0; height:auto; border:0; font-size:13px; margin-right:auto}
+  #spTop #spScope {padding-left:16px; border-left:1px solid var(--line)}
+  #spTop #spTimer {font-size:16px; gap:8px}
+  #spTop #spTimer svg {color:var(--lamp)}
+  #spTop #spTools {gap:2px}
+  #spTop :is(#spBrand,#spTools) button {border-radius:50%; background:none; color:var(--cream)!important}
+  #spTop :is(#spBrand,#spTools) button:hover {background:rgb(251 244 230 / 12%)}
+  #spTop #spHint[hidden] {display:none}
+  #spHint span {display:none}
+  #spHint svg {width:20px; height:22px; border-bottom:2px solid var(--lamp)}
+  #spTop #submitBtn {background:var(--cream); color:var(--navy); padding:0 23px; min-height:38px; font-size:15px}
+  #spTop #submitBtn:hover:not(:disabled) {background:var(--lamp)}
+  #spTop #submitBtn:disabled {opacity:.65}
+  .page #spReadingBar {height:44px; flex:none; background:var(--cream); justify-content:space-between}
+  #spReadingBar .reading-workspace-toggle button.is-active {background:var(--wash); box-shadow:inset 0 -2px var(--navy); border-radius:0}
+
+  /* Lay out a spread with a fluid measure and a thin, keyboard-resizable spine. */
+  .layout #readingSplitter {background:#c9bfae!important}
+  .layout #readingSplitter span {background:var(--sheet); border-color:#b7ad9c; box-shadow:none}
+  .layout #readingSplitter span::after {border-color:#84775f}
+  .layout #readingSplitter:is(:hover,:focus-visible,.is-dragging) span {
+    border-color:var(--navy); background:var(--cream); box-shadow:0 0 0 2px var(--lamp);
+  }
+  .layout :is(#passagePanel,#questionPanel,#spReview) {
+    scrollbar-color:#b8b1a4 transparent; scrollbar-gutter:stable;
+    padding:var(--start) var(--pad) 3em!important;
+  }
+  .layout #passagePanel {background:var(--cream)!important}
+  .layout :is(#questionPanel,#spReview) {background:var(--sheet)!important}
+  #passagePanel > * {max-width:calc(41 * var(--text)); margin-inline:auto!important}
+  #passagePanel .sp-kicker,#questionPanel::before {
+    display:flex; align-items:center; gap:12px; color:var(--bronze);
+    font:700 max(12px,.74em)/1.5 var(--sage-ui); letter-spacing:.15em; margin-bottom:1.1em;
+  }
+  #passagePanel .sp-kicker::after {display:none}
+  #passagePanel .sp-kicker::before {content:""; width:36px; height:1px; background:var(--lamp)}
+  #questionPanel::before {content:"QUESTIONS"}
+  .layout #passagePanel .passage-title {
+    font:700 1.9em/1.2 var(--serif)!important; letter-spacing:-.025em; text-align:left;
+    margin:0 auto .72em!important;
+  }
+  .layout #passagePanel .paragraph {
+    margin:0 auto 1.08em!important; font:1.1em/1.72 var(--serif)!important;
+    text-align:left;
+  }
+  .layout #passagePanel .paragraph-label {
+    color:var(--bronze); font:700 .82em/1.2 var(--sage-ui); background:none; border:1px solid #cfb78f;
+    border-radius:2px; top:.17em; width:1.7em; height:1.7em;
+  }
+  #passagePanel ::selection,#questionPanel ::selection {background:#ebd1a5; color:var(--navy)}
+  .ex-hl {background:#f5d483}
+  .ex-hl-toolbar {background:var(--night); border-radius:4px}
+  .ex-hl-toolbar button {background:var(--cream); color:var(--navy); border-radius:3px}
+  .ex-hl-toolbar button.ex-hl-primary {background:var(--lamp); border-color:var(--lamp)}
+
+  #questionPanel::before,#questionPanel .group {max-width:720px; margin-inline:auto}
+  #questionPanel .group h3 {font:700 1.32em/1.4 var(--serif); margin-bottom:.72em; color:var(--ink)}
+  .layout #questionPanel .desc {font:400 .97em/1.6 var(--sage-ui)!important; color:var(--muted)!important}
+  #questionPanel .desc>strong {font:700 1.32em/1.4 var(--serif)}
+  #questionPanel :is(.question-row,.matching-row) {
+    border:0!important; border-block-start:1px solid var(--rule)!important; border-radius:0!important;
+    padding:1em 2.6em 1.1em 3.3em!important; margin:0!important; gap:.7em;
+  }
+  #questionPanel .matching-row {padding-right:.75em!important}
+  #questionPanel :is(.question-row,.matching-row) .question-text {font:600 1em/1.58 var(--sage-ui)!important}
+  #questionPanel :is(.question-row,.matching-row) .question-no {
+    font:650 .86em/1 var(--sage-ui); left:.8em; top:1.1em; color:var(--ink); background:var(--wash);
+  }
+  #questionPanel :is(.question-row,.matching-row,.practice-form__field).rv-current {
+    background:#f8f0df!important; border-color:#d6c4a5!important; box-shadow:inset 2px 0 #ba904e!important;
+  }
+  #questionPanel .rv-current .question-no {color:var(--cream); background:var(--ink)}
+  #questionPanel button.sp-mark {top:.4em; right:0}
+  #questionPanel :is(.sp-mark,[type=checkbox],[type=radio]) {cursor:pointer}
+  #questionPanel :is(input,select).answer-control {
+    background-color:#fffdf8!important; border-color:#aaa69c!important; border-radius:4px!important;
+    min-height:40px!important;
+  }
+  #questionPanel :is(input,select).answer-control:focus {
+    border-color:var(--navy)!important; outline:2px solid var(--lamp); outline-offset:2px; box-shadow:none!important;
+  }
+  #questionPanel .choice-stack {gap:4px}
+  #questionPanel .choice-option {
+    padding:8px 10px; line-height:1.5; border:1px solid transparent; border-radius:3px;
+    background:transparent; min-height:40px; align-items:baseline;
+  }
+  #questionPanel .choice-option:hover {background:var(--wash)}
+  #questionPanel .choice-option:has(:checked) {
+    background:#ebe7de; border-color:#8a8890; color:var(--ink); box-shadow:inset 2px 0 var(--ink);
+  }
+  #questionPanel .choice-option:has(:focus-visible) {outline:var(--sage-ring)}
+  #questionPanel .choice-option input {align-self:start; margin-top:.27em; accent-color:var(--ink)}
+  #questionPanel .option-bank {background:var(--cream); border-radius:3px}
+  #questionPanel .collect {font:1em/2 var(--sage-ui)}
+  #questionPanel .practice-form {padding:0}
+  #questionPanel .practice-form__field {border-color:var(--rule); padding-inline:.65em}
+  #questionPanel .practice-form__content {color:var(--ink)}
+  #questionPanel .matching-row__clear {font-weight:500; text-underline-offset:4px}
+  #questionPanel .practice-table th {background:var(--cream); color:var(--ink)}
+
+  /* Keep the existing save/retry surface separate from the scrollable strip. */
+  #spBottom {font-size:15px; gap:clamp(6px,1vw,18px)}
+  #spBottom #spProgress {font-size:14px; min-width:118px}
+  #spProgress #spActions {font-weight:500; font-size:13px}
+  #spBottom #spOverview {font-weight:550}
+  #spBottom :is(#previousQuestion,#nextQuestion) {font:600 14px var(--sage-ui); border-radius:99px; min-height:40px}
+  #spBottom #previousQuestion {border-color:var(--rule)}
+  #spBottom #nextQuestion {color:var(--cream); background:var(--navy)}
+  #spBottom #nextQuestion:not(:disabled):hover {background:var(--sage-action-hover)}
+  #spBottom #nextQuestion:disabled {background:var(--sage-disabled-bg); color:var(--sage-disabled); opacity:1}
+  #spBottom #questionNav .q-chip {
+    background:none!important; border-radius:4px!important; border-color:var(--rule)!important;
+    font:600 14px/1 var(--sage-ui)!important;
+  }
+  #spBottom #questionNav .q-chip.is-filled:not(.is-wrong) {
+    color:var(--ink)!important; background:#e7e2d9!important; border-color:transparent!important;
+  }
+  &:not(.result-mode) #spBottom #questionNav .q-chip.is-current {
+    color:var(--cream)!important; background:var(--ink)!important; box-shadow:0 0 0 2px var(--lamp)!important;
+  }
+  #spBottom #questionNav .q-chip:hover {border-color:var(--ink)!important}
+  #spBottom #questionNav .q-chip.is-filled::before,.rv-grid .is-filled::before {
+    content:""!important; position:absolute; display:block!important; inset:auto 30% 3px;
+    height:2px; background:currentColor; opacity:1; transform:none; padding:0;
+  }
+  #spBottom #questionNav .q-chip.is-flagged::after,.rv-grid .is-flagged::after {
+    background:#b87722; right:2px; width:7px; height:11px;
+  }
+  #spBottom #questionNav .q-chip.is-current.is-flagged::after {background:var(--lamp)}
+}
+@media(max-width:1100px) {
+  body.sp-focus[data-desktop-reading] {
+    #spTop,#spBottom {gap:7px}
+    #spTop #spScope {padding-left:10px}
+    #spTop #spBrand {padding-right:14px; gap:0}
+    #spTop #spBrand::after {display:block}
+    #spTop #spTools {gap:0}
+    #spBottom #spOverview span {display:inline}
+  }
+}
+@media(max-width:900px) {
+  body.sp-focus[data-desktop-reading] {
+    #spTop h1 {flex:1}
+    #spTop #spBrand {padding-right:12px}
+    #spTop #submitBtn {padding:0 12px}
+    #spBottom #spOverview span {display:none}
+  }
+}
+@media(max-width:740px) {
+  body.sp-focus[data-desktop-reading] {
+    --foot:102px; --chip:36px; --pad:18px; --start:16px;
+    #spBottom {gap:0 4px; grid-template-rows:52px 46px}
+    #spBottom #spProgress {min-width:0}
+    #spProgress #spActions [data-tone=error] {max-width:none}
+    #spTop #spBrand .gallery-name {font-size:23px}
+    #spTop #spTools button {min-width:36px!important}
+  }
+}
+@media(max-width:620px) {
+  body.sp-focus[data-desktop-reading] {
+    #spBrand .gallery-name {display:none}
+    #spTop #spMaterial {font-size:13px}
+    #spTop #spTools button {min-width:32px!important}
+    #spTop #submitBtn {min-width:52px!important; padding:0 8px}
+  }
+}

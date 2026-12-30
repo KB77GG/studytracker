@@ -1,0 +1,44 @@
+#taskDesk{max-width:1020px;margin:0 auto 24px;color:#f7efda}
+body:has(#taskDesk:not([hidden])) :is(header,footer){max-width:1020px}
+.deskIntro{padding:22px 0 24px;border-top:1px solid #c2c6a636}
+#taskHeading{font:normal clamp(28px,3vw,42px)/1.2 var(--serif);letter-spacing:0;margin:0 0 7px}
+#taskGuide{color:#c1d2c7;font-size:15px}
+#taskNotice:not(:empty){margin-bottom:18px;color:#ffdb99}
+#taskList:not(:empty){background:linear-gradient(110deg,#fcf9ee,#f5f0df);color:var(--ink);
+  padding:6px clamp(16px,3vw,40px);border-radius:8px;
+  box-shadow:0 4px 0 -1px #ccbea1,0 7px 0 -2px #7a775f,0 22px 38px #08161950}
+.taskRow{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 165px auto;
+  gap:20px;min-height:84px;align-items:center;text-align:left;padding:19px 10px;scroll-margin-block:8px}
+.taskRow+.taskRow{border-top:1px solid #d7d3c2}
+.taskRow:focus-visible{outline-color:#96602d;outline-offset:-2px}
+.taskRow:hover,.taskRow:focus-visible{background:#e9efe2}
+.taskRow.returned:focus{background:#e1ebdc;box-shadow:inset 4px 0 #296554}
+.taskCopy{display:grid;gap:5px}
+.taskMeta{font:500 13px/1.4 var(--sans);display:flex;align-items:center;gap:12px}
+.taskRound{color:#875121;font-weight:600;letter-spacing:.25px}
+.taskRound.repeat{background:#834b20;color:#fff6de;border-radius:3px;padding:1px 7px}
+.taskAlias{color:#475d55}
+.taskRound+.taskAlias{border-left:1px solid #c3bca6;padding-left:12px}
+.taskTitle{font:normal clamp(20px,2.2vw,26px)/1.25 var(--serif);overflow-wrap:anywhere}
+.taskProgress{font-size:14px;font-variant-numeric:tabular-nums;color:#57665b;justify-self:end}
+.taskProgress.started{color:#17604e;font-weight:600}
+.taskRow .arrow{color:#286056}
+body.leaving #taskDesk{visibility:hidden}
+@media(max-width:680px){
+  .deskIntro{padding:12px 0 16px}
+  #taskGuide{font-size:13px}
+  #taskList:not(:empty){padding:3px 8px}
+  .taskRow{grid-template-columns:minmax(0,1fr) 22px;gap:5px 10px;padding:14px 10px}
+  .taskRow .arrow{grid-area:1/2/3/3;font-size:20px}
+  .taskProgress{justify-self:start;font-size:13px}
+  .taskMeta{font-size:12px}
+}
+@media(max-height:480px){
+  body:has(#taskDesk:not([hidden])) header{height:58px}
+  .deskIntro{padding:8px 0 13px}
+  #taskHeading{font-size:24px;margin-bottom:4px}
+  #taskGuide{font-size:13px}
+  .taskRow{padding-block:12px}
+  body:has(#task[aria-pressed=true]) main.paragraphs .meta{display:flex}
+  body:has(#task[aria-pressed=true]) main.paragraphs:has(#label.numbered) h1{font-size:17px;margin:4px 0 8px}
+}

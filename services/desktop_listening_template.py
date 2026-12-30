@@ -11,7 +11,14 @@ def _layout(source):
         "</head>",
         '<link rel="stylesheet" href="/static/css/desktop_theme.css">'
         '<link rel="stylesheet" href="/static/css/desktop_review.css">'
-        '<script defer src="/static/js/desktop_review.js"></script></head>',
+        '<link rel="stylesheet" href="/static/css/desktop_gallery.css">'
+        '<link rel="stylesheet" href="/static/css/desktop_listening.css">'
+        '<link rel="stylesheet" href="/static/css/desktop_listening_review.css">'
+        '<link rel="stylesheet" href="/static/css/desktop_polish.css?v=polish1">'
+        '<script defer src="/static/js/desktop_review.js"></script>'
+        '<script defer src="/static/js/listening_intensive.js"></script>'
+        '<script defer src="/static/js/desktop_listening_study.js"></script>'
+        '<script defer src="/static/js/desktop_listening_gallery.js"></script></head>',
     )
     source = _replace(
         source,
@@ -57,7 +64,9 @@ def _script(source):
         """<script src="/static/js/practice_shell.js"></script>
 <script src="/static/js/practice_redo.js"></script>
 <script src="/static/js/desktop_receipt.js"></script>
+<script src="/static/js/desktop_listening_clips.js"></script>
 <script src="/static/js/desktop_listening.js"></script>
+{% if g.desktop_cadence %}<script src="/static/js/desktop_listening_cadence.js"></script>{% endif %}
 <script nonce="{{ desktop_nonce }}">
 window.PRACTICE_NAVIGATION_DEFAULTS = {{ practice_navigation|tojson }};
 """,
@@ -72,7 +81,20 @@ window.PRACTICE_NAVIGATION_DEFAULTS = {{ practice_navigation|tojson }};
         source,
         "const audioBase =",
         "const storageScope =",
-        "const sectionAudioUrl = section => section.audio;\n",
+        """const deskTrack = window.DesktopListeningCadence?.attach(audio, test.sections[0],
+          {{ g.desktop_cadence|default(none)|tojson }});
+const sectionAudioUrl = section => deskTrack?.url() || section.audio;
+""",
+    )
+    source = _once(
+        source,
+        "!audio.src.endsWith(section.audio)",
+        "!(deskTrack?.owns() || audio.src.endsWith(section.audio))",
+    )
+    source = _once(
+        source,
+        "  }, audio);",
+        "  }, deskTrack?.resume || audio);",
     )
     source = _replace(
         source, "function usableImage(", "function normalizeText(", "const imageSrc = () => '';\n"
@@ -127,4 +149,11 @@ window.addEventListener('pagehide', () => audio.pause());
 def template():
     env = current_app.jinja_env
     source, _, _ = env.loader.get_source(env, "listening/test_practice.html")
-    return env.from_string(_script(_layout(source)))
+    source = _script(_layout(source))
+    return env.from_string(
+        _once(
+            source,
+            "</body>",
+            '<script defer src="/static/js/desktop_polish.js?v=polish1"></script></body>',
+        )
+    )

@@ -1,7 +1,7 @@
 import { app, Menu, type BrowserWindow } from 'electron';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { validateOrigin } from './policy';
+import { validateOrigin, validateSecureOrigin } from './policy';
 import { labSession } from './session';
 import { createWindow } from './window';
 
@@ -16,12 +16,15 @@ function approval() {
   const ticket = join(dirname(home), 'approved-origin');
   for (const path of [dirname(home), home, profile, ticket]) {
     const file = lstatSync(path);
+    if (path === ticket && ((file.mode & 0o7777) !== 0o600 || file.size > 32768 || file.nlink !== 1))
+      throw new Error();
     if (file.uid !== process.getuid?.() || (file.mode & 0o077) ||
         !(path === ticket ? file.isFile() : file.isDirectory())) throw new Error();
   }
   const approved = JSON.parse(readFileSync(ticket, 'utf8'));
   if (approved.parent !== process.ppid) throw new Error();
-  const origin = validateOrigin(approved.origin);
+  const { labCaPem } = approved;
+  const origin = labCaPem === undefined ? validateOrigin(approved.origin) : validateSecureOrigin(approved.origin);
   app.setName('Sage Path Lab');
   app.setPath('appData', home);
   app.setPath('userData', profile);
@@ -29,13 +32,13 @@ function approval() {
   app.setPath('downloads', join(home, 'downloads'));
   app.setPath('crashDumps', join(home, 'crashes'));
   app.setAppLogsPath(join(home, 'logs'));
-  return origin;
+  return { origin, labCaPem };
 }
 
 async function start() {
   const hidden = app.commandLine.hasSwitch('lab-hidden');
   if (process.platform === 'darwin' && hidden) app.setActivationPolicy('prohibited');
-  const origin = approval();
+  const { origin, labCaPem } = approval();
   app.enableSandbox();
   app.commandLine.appendSwitch('disable-background-networking');
   app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE 127.0.0.1');
@@ -49,7 +52,7 @@ async function start() {
     { label: app.name, submenu: [{ role: 'quit' }] },
     { label: '窗口', submenu: [{ role: 'minimize' }, { role: 'close' }] },
   ]));
-  const session = labSession(origin);
+  const session = labSession(origin, labCaPem);
   let main: BrowserWindow | undefined;
   let quitting = false;
   function restore() {

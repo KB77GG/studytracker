@@ -62,6 +62,7 @@ def _review(kind, task, submission, data):
     payload = current_app.extensions["practice_loaders"][kind](test_id)[0]
     if not payload:
         return None
+    source = payload
     payload = prepared(payload, kind)
     if version(payload, kind, scope) != row.material_version:
         data["review_unavailable"] = "material_changed"
@@ -73,7 +74,12 @@ def _review(kind, task, submission, data):
     }:
         from services.desktop_listening import project
 
-        return project(review, task, scope, row.material_version)
+        projected = project(review, task, scope, row.material_version)
+        if current_app.testing and current_app.extensions.get("desktop_listening_approvals"):
+            from services.desktop_listening_clips import attach
+
+            return attach(data, task, row, source, payload, projected)
+        return projected
     return review
 
 

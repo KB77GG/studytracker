@@ -1,0 +1,178 @@
+/* Receipt, study and confirmation surfaces mounted by the existing controllers. */
+body.sp-focus[data-desktop-reading] {
+  #spTop #spGrade {font-size:14px; gap:0; display:flex; line-height:1.5; font-weight:500}
+  #spGrade b,#spGrade span:nth-child(2) b {color:var(--lamp); font-size:16px}
+  #spGrade span:last-child {color:#dad7d3; border:0; padding-right:0}
+  &.result-mode .layout #passagePanel mark.sp-proof {
+    background:#ecd6ad; text-decoration:underline #a87b3b; text-underline-offset:4px; border-radius:0;
+  }
+  #passagePanel .sp-match::before {color:var(--cream); background:var(--navy); border-radius:2px; width:1.83em}
+  .layout #spReview {padding-top:calc(var(--start) - 10px)!important; container-type:inline-size}
+  #spReview > * {max-width:720px; margin-inline:auto}
+  #spReview nav {
+    gap:4px; padding:0; border-bottom:1px solid var(--rule); margin-bottom:1em; flex-wrap:wrap;
+  }
+  #spReview nav [data-mode] {
+    border-radius:2px 2px 0 0; font:550 max(14px,.85em) var(--sage-ui); color:var(--muted);
+    min-height:40px; padding:6px 12px; border-width:2px;
+  }
+  #spReview nav [aria-pressed=true] {color:var(--ink); border-color:var(--ink); font-weight:700}
+  #spReview .sp-card h2 {
+    justify-content:start; gap:14px; font:700 1.3em/1.35 var(--song); letter-spacing:.02em;
+  }
+  #spReview .dr-verdict {color:var(--bronze); font:600 14px/1.5 var(--sage-ui)}
+  #spReview .sp-card:has(.sp-answers .wrong) .dr-verdict {color:var(--sage-error)}
+  #spReview p.sp-prompt {font:600 1.04em/1.55 var(--sage-ui); margin:.6em 0 1em}
+  #spReview .sp-answers {gap:12px; margin-bottom:1.1em}
+  #spReview .sp-answers > div {
+    border:none; border-radius:3px; padding:12px 14px; background:var(--wash); color:var(--muted);
+    font:550 max(13px,.8em)/1.5 var(--sage-ui);
+  }
+  #spReview .sp-answers :is(.wrong,.partial) {background:var(--sage-error-bg); color:var(--sage-error)}
+  #spReview .sp-answers .right {background:#eae9e2; color:var(--ink)}
+  #spReview .sp-answers svg {display:block; right:12px; top:12px}
+  #spReview .sp-answers strong {margin-top:.25em; font:600 1.3em/1.45 var(--sage-ui); color:inherit}
+  #spReview h3 {font:650 max(15px,.96em)/1.6 var(--sage-ui)}
+  #spReview #spEvidence {
+    align-items:center; gap:8px; margin-bottom:1em; padding-bottom:1em; border-bottom:1px solid var(--rule);
+  }
+  #spEvidence h3 {margin-right:auto}
+  #spReview #spEvidence :is(button,#spReadDeep) {
+    font:550 max(14px,.85em)/1.3 var(--sage-ui); min-height:38px; padding:6px 16px;
+    border-radius:99px; border-color:var(--rule);
+  }
+  #spReview #spEvidence #spReadDeep {color:var(--cream); background:var(--navy)}
+  #spReview #spEvidence #spReadDeep:hover:not(:disabled) {background:var(--sage-action-hover)}
+  #spReview #spEvidence :is(blockquote,p) {flex-basis:100%; margin:4px 0 0}
+  #spEvidence blockquote {padding-left:14px; border-left:2px solid var(--lamp); font:1.08em/1.58 var(--serif)}
+  #spReview #spEvidence p {font-size:.92em; color:var(--muted)}
+  #spReview .sp-analysis {font:400 .98em/1.75 var(--sage-ui); margin-top:.4em}
+  #spBottom #spPosition {font-size:14px; padding-right:12px}
+  &.result-mode #spBottom #questionNav .q-chip {
+    display:flex!important; align-items:center; justify-content:center; gap:4px; background:none!important;
+    border-color:var(--rule)!important; color:var(--ink)!important;
+  }
+  &.result-mode #spBottom #questionNav .q-chip.is-wrong {
+    background:var(--sage-error-bg)!important; color:var(--sage-error)!important; border-color:#c8937d!important;
+  }
+  &.result-mode #spBottom #questionNav .q-chip.is-current {box-shadow:0 0 0 2px var(--ink)!important}
+  &.result-mode #spBottom #questionNav .q-chip::before {
+    content:"○"!important; display:block!important; font:700 13px/1 var(--sage-ui); color:inherit; background:none;
+    position:static; height:auto; opacity:1; transform:none; padding:0;
+  }
+  &.result-mode #spBottom #questionNav .q-chip.is-right::before {content:"✓"!important}
+  &.result-mode #spBottom #questionNav .q-chip.is-wrong::before {content:"×"!important}
+
+  /* Native dialogs keep modal trapping, cancellation rules and submit handling. */
+  dialog::backdrop,#spReadDialog::backdrop {background:rgb(7 13 26 / 52%); backdrop-filter:blur(3px)}
+  :is(.rv-dialog,.sp-dialog,#practiceExitDialog,#receiptChanged,#paperDelivery) {
+    background:var(--cream)!important; color:var(--ink)!important; border-radius:4px!important;
+    border:1px solid var(--lamp)!important; font-family:var(--sage-ui); box-shadow:0 20px 80px #10182738;
+  }
+  dialog:is(.rv-dialog,.sp-dialog,#practiceExitDialog) h2,#paperDelivery strong,#receiptChanged strong {
+    font:650 23px/1.45 var(--song);
+  }
+  dialog :is(.rv-key,p) {color:var(--muted)}
+  dialog .rv-grid {grid-template-columns:repeat(auto-fill,minmax(50px,1fr))}
+  dialog .rv-grid button {padding:0; border-radius:3px; border-color:var(--rule); font:600 14px var(--sage-ui)}
+  dialog .rv-grid button.is-filled {background:#e7e2d9}
+  dialog .rv-grid [aria-current] {box-shadow:0 0 0 2px var(--ink)}
+  .rv-key span:nth-child(2)::before {background:#e7e2d9; border-color:var(--rule); border-bottom:2px solid currentColor}
+  .rv-key span:last-child::before {clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); border-radius:0; width:7px}
+  :is(.rv-dialog footer,.practice-exit-dialog__actions,.sp-dialog,#spGuide,#receiptChanged) button {
+    font:600 15px var(--sage-ui); border-radius:99px; border-color:var(--rule);
+  }
+  .rv-dialog .rv-primary,.sp-dialog button,#practiceExitDialog [data-practice-exit-confirm] {
+    background:var(--navy); color:var(--cream);
+  }
+  .rv-dialog .rv-primary:hover,.sp-dialog button:hover {background:var(--sage-action-hover)}
+  #paperDelivery button {background:var(--navy)!important; border-radius:99px!important; font:550 15px var(--sage-ui)}
+  #paperDelivery button + button {background:transparent!important; color:var(--navy)!important; text-decoration:underline}
+
+  #spReadDialog {
+    --sr-pad:clamp(16px,1.8vw,28px); --sage-button-radius:99px;
+    width:min(1250px,95vw); height:min(860px,94dvh); border:0;
+    .sr-head {background:var(--night); color:var(--cream); --sage-ring:2px solid var(--lamp); padding:8px var(--sr-pad)}
+    .sr-head h2 {font:550 18px/1.45 var(--sage-ui)}
+    .sr-head button {border-color:#fbf4e675; color:var(--cream)}
+    .sr-head button:hover {background:rgb(251 244 230 / 12%)}
+    .dr-note {color:#d8d4cf}
+    .sr-body {grid-template-rows:minmax(0,1fr)}
+    #spReadContext {background:var(--cream); scrollbar-color:#b8b1a4 transparent}
+    #spReadContext h4 {color:var(--bronze); margin:14px 0 6px; font-weight:600}
+    #spReadContext button {
+      padding:10px 10px 10px 50px; border-radius:2px; min-height:60px; color:var(--ink); margin-bottom:4px;
+    }
+    #spReadContext button:hover {background:var(--wash)}
+    #spReadContext [data-line]::before {
+      top:8px; left:10px; width:24px; height:22px; border-radius:50%; color:var(--ink);
+    }
+    #spReadContext button[aria-current] {
+      background:#f4e5c9; border-color:transparent; box-shadow:inset 2px 0 #b88442;
+    }
+    #spReadContext [aria-current]::before {color:var(--cream)}
+    #spReadContext button span,.dr-label {
+      color:var(--bronze); background:none; border-color:#cfb78f; border-radius:2px; font-weight:550;
+    }
+    #spReadContext button .dr-state {
+      position:absolute; top:32px; left:0; width:44px; text-align:center; padding:0;
+      border:0; color:var(--muted); font-size:12px;
+    }
+    #spReadContext [aria-current] .dr-state {color:var(--ink); font-weight:700}
+    .sr-practice {background:var(--sheet)}
+    .sr-nav {padding:8px var(--sr-pad)}
+    .sr-nav button {background:none; border-color:var(--rule)}
+    .sr-nav button:not(:disabled):hover {background:var(--wash)}
+    .sr-nav button:disabled {color:var(--sage-disabled); border-style:dashed}
+    #spReadCounter {color:var(--ink); font-size:15px}
+    progress::-webkit-progress-bar {background:var(--rule)}
+    #spReadPrompt {font:550 max(16px,var(--text))/1.55 var(--sage-ui)}
+    .sr-anchor {margin:8px 0; color:var(--bronze)}
+    #spReadEvidence {background:none; padding:2px; text-decoration:underline; text-underline-offset:4px}
+    #spReadSentence {background:#f6ead5; color:var(--ink); border-left:2px solid #c89550}
+    #spReadDraft {
+      font-size:max(16px,var(--text)); background:#fffefa; border-color:#aaa69c; border-radius:4px;
+    }
+    #spReadCheck {color:var(--cream)}
+    #spReadCheck:hover {background:var(--sage-action-hover)}
+    #spReadReference {background:var(--cream); border:0; border-radius:3px; line-height:1.68}
+    #spReadReference h4 {color:var(--bronze); margin-top:14px; font:650 max(14px,.84em)/1.6 var(--sage-ui)}
+    #spReadReference h4:first-child {margin-top:0}
+    #spReadReference p {color:var(--ink)}
+  }
+}
+@container (max-width:360px) {
+  body.sp-focus[data-desktop-reading] #spReview {
+    #spEvidence button,nav [data-mode] {padding-inline:8px}
+    .sp-answers {gap:6px}
+    .sp-answers > div {padding:10px}
+  }
+}
+@media(max-width:1100px) {
+  body.sp-focus[data-desktop-reading] #spTop #spGrade span {padding-inline:7px}
+}
+@media(max-width:800px) {
+  body.sp-focus[data-desktop-reading] {
+    #spReadDialog {width:100vw; height:100dvh; border-radius:0}
+    #spTop #spGrade span {display:inline; padding-inline:5px; font-size:13px}
+    #spTop #spGrade span b {font-size:14px}
+  }
+}
+@media(max-width:675px), (min-width:741px) and (max-width:840px), (min-width:901px) and (max-width:1000px) {
+  body.sp-focus[data-desktop-reading].result-mode {
+    #spTop #spGrade {display:grid; grid-template-columns:auto auto auto; justify-content:end}
+    #spTop #spGrade span:last-child {grid-column:1/-1; font-size:13px; text-align:right}
+  }
+}
+@media (max-height:450px) and (max-width:740px) {
+  body.sp-focus[data-desktop-reading].result-mode {
+    --foot:54px;
+    #spBottom {display:flex; gap:8px}
+    #spBottom #questionNav {width:auto}
+  }
+}
+@media(max-width:675px) {
+  body.sp-focus[data-desktop-reading].result-mode {
+    #spTop #spBrand .gallery-name {display:none}
+  }
+}

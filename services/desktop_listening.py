@@ -68,6 +68,7 @@ def project(data, task, number, version):
             for key in list(value):
                 if key in {
                     "answer_sentences",
+                    "answer_clips",
                     "audio_timeline",
                     "audio_review",
                     "practice_audio",

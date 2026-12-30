@@ -1,5 +1,24 @@
 import { ipcRenderer } from 'electron';
 
+// Shield the outgoing page in the click event itself, including Enter on a
+// plain link when the desk scripts failed. Leave navigation to the native link.
+if (process.isMainFrame && (location.protocol === 'http:' || location.protocol === 'https:') && location.hostname === '127.0.0.1' &&
+    (location.pathname === '/practice/desktop/' || location.pathname === '/login')) {
+  window.addEventListener('click', event => {
+    if (event.button !== 0 || event.defaultPrevented || event.altKey || event.ctrlKey ||
+        event.metaKey || event.shiftKey) return;
+    const link = (event.target as Element | null)?.closest?.('a');
+    if (link?.href !== location.origin + '/practice/desktop/logout') return;
+    document.body.style.visibility = 'hidden';
+    const notice = document.createElement('div');
+    notice.setAttribute('role', 'status');
+    notice.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;' +
+      'visibility:visible;color:#fbf4e6;background:#101827;font:18px system-ui';
+    notice.textContent = '正在退出账号…';
+    document.body.append(notice);
+  }, true);
+}
+
 if (process.isMainFrame && /^\/practice\/desktop\/exams\/[1-9]\d{0,14}$/.test(location.pathname)) {
   ipcRenderer.on('exam-focus', (_event, away, stamp, asleep, powerEdge) => {
     if (typeof away !== 'boolean' || !Number.isSafeInteger(stamp)) return;

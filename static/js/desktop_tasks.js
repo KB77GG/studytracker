@@ -9,6 +9,8 @@
   const KEY = 'desk-return';
   const PAPER = /^\/practice\/desktop\/(?:reading|listening|words)\//;
   const MAX_AGE = 12 * 60 * 60 * 1000;
+  const previewDesk = owner => owner === 'offline' && location.protocol === 'sage-preview:' &&
+    location.hostname === 'local' && location.href === 'sage-preview://local/practice/desktop/';
 
   const fold = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
   const squash = value => value.replace(/ /g, '');
@@ -100,24 +102,53 @@
   }
   // Returned only for the paper which was opened from this desk. The note goes away in every case,
   // so a damaged, old or unrelated one is not found again.
-  function recall(store, owner, referrer, origin, now = Date.now()) {
-    let saved, from;
+  function recall(store, owner, referrer, origin, now = Date.now(), previewRows) {
+    let saved;
     try {
       const note = store.getItem(KEY);
       store.removeItem(KEY);
       saved = JSON.parse(note);
-      from = new URL(referrer);
+      if (!owner || saved?.owner !== owner) return null;
+      if (referrer === '' && previewRows && previewDesk(owner)) {
+        // This custom scheme strips the referrer. Only the same canonical link in the
+        // new snapshot can stand in for it. A writable task may have just been submitted.
+        const task = previewRows.get(saved.id);
+        if (!task?.link || task.link !== saved.path || !PAPER.test(saved.path) ||
+            typeof saved.review !== 'boolean' || (saved.review && task.state !== 'done')) return null;
+        const paper = task.t.desktop_reading || task.t.desktop_listening;
+        if (((saved.review && paper) || saved.attempt !== null) &&
+            (!paper || task.state !== 'done' || saved.attempt !== paper.attempt)) return null;
+      } else {
+        const from = new URL(referrer);
+        if (from.origin !== origin || !PAPER.test(from.pathname) || from.pathname !== saved.path) return null;
+      }
     } catch { return null; }
-    if (!owner || saved?.owner !== owner || from.origin !== origin ||
-        !PAPER.test(from.pathname) || from.pathname !== saved.path) return null;
     if (!Number.isFinite(saved.at) || saved.at > now || now - saved.at > MAX_AGE) return null;
     if (!Object.hasOwn(LABEL, saved.filter) || typeof saved.query !== 'string' ||
         !Number.isSafeInteger(saved.id) || !Number.isFinite(saved.scroll)) return null;
     return saved;
   }
 
+  // Keep the original material description unless the visible title names this exact paper and part.
+  function describeLead(root, byId, today) {
+    const id = root.querySelector('#heroGo')?.dataset.taskId;
+    const row = byId.get(Number(id));
+    if (!row || !row.t.date || !material(row.t) || !partOf(row.t)) return;
+    const {t, mark} = row;
+    if (!t.desktop_listening && !t.desktop_reading) return;
+    const simple = text => fold(text).replace(/[ ·]/g, '');
+    const title = simple(root.querySelector('#heroTitle').textContent);
+    const full = simple(material(t) + subject(t) + partOf(t));
+    if (title !== full && !(t.desktop_listening && title === full.replace('part', 'section'))) return;
+    const meta = root.querySelector('.sp-hero .meta');
+    const date = t.date === today ? '今日任务' : '任务日期 ' + t.date;
+    meta.title = meta.textContent = [date, t.note, mark].filter(Boolean).join(' · ');
+  }
+
   function create({tasks, shown, records, today, helpers, taskRow, reviewRow, html, icon}) {
     const list = rows(tasks, helpers);
+    const ledger = window.DesktopRecords?.create({tasks, list, records, today, html, reviewLabel, fold,
+      offline: previewDesk(window.PracticeAccount?.owner)});
     const byId = new Map(list.map(r => [r.id, r]));
     const first = [...new Map(shown.map(t => [t.id, byId.get(t.id)])).values()];
     const rest = list.filter(r => !first.includes(r));
@@ -169,8 +200,12 @@
     }
 
     function mount(root, {owner, store = sessionStorage, referrer = document.referrer} = {}) {
-      const saved = recall(store, owner, referrer, location.origin);
+      describeLead(root, byId, today);
+      const saved = recall(store, owner, referrer, location.origin, Date.now(), byId);
       const $ = css => root.querySelector(css);
+      const title = $('#reviewTitle');
+      if (title) title.textContent = '学习记录';
+      ledger?.mount(root, saved);
       const input = $('#taskSearch'), results = $('#taskResults');
       if (!input) return;
       const clear = $('#taskClear'), moved = $('#taskMoved'), tools = $('#taskTools');
@@ -216,7 +251,9 @@
         if (scroll !== undefined) scrollTo({top: scroll, behavior: 'instant'});
         node.focus({preventScroll: true});
         const {top, bottom} = node.getBoundingClientRect();
-        if (top < tools.offsetHeight || bottom > innerHeight) node.scrollIntoView({block: 'center', behavior: 'instant'});
+        const covered = node.closest('#taskResults') ? tools.getBoundingClientRect().bottom
+          : document.getElementById?.('appbar')?.offsetHeight || 0;
+        if (top < covered || bottom > innerHeight) node.scrollIntoView({block: 'center', behavior: 'instant'});
       }
 
       let composing = false;
@@ -237,10 +274,11 @@
         const paper = task.t.desktop_reading || task.t.desktop_listening;
         const attempt = task.state === 'done' && paper?.attempt || null;
         // The main button may open a task which the current filter hides.
-        const listed = !!row(task.id, '#taskResults');
+        const review = !!opened.closest('#deskReviews');
+        const listed = review || !!row(task.id, '#taskResults');
         const kept = remember(store, {owner, id: task.id, path: task.link, attempt, scroll: scrollY,
-          filter: listed ? filter : 'all', query: listed ? input.value : '',
-          review: !!opened.closest('#deskReviews')});
+          filter: listed ? filter : 'all', query: listed ? input.value : '', review,
+          recordFilter: ledger?.filter()});
         if (kept || !attempt) return;
         // Without the note the paper could not tell which receipt was meant.
         event.preventDefault();
@@ -275,7 +313,7 @@
       tools.scrollIntoView({block: 'nearest', behavior: 'instant'});
     }
 
-    return {tasks: tasksHtml, reviews: reviewsHtml, mount};
+    return {tasks: tasksHtml, reviews: ledger?.render || reviewsHtml, mount};
   }
 
   window.DesktopTasks = {fold, classify, rows, select, reviews, reviewLabel, remember, recall, create};

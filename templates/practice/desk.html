@@ -2,7 +2,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ '题库' if subject else '首页' }} · Sage Path</title>
 {% set install_offer = not subject and practice_install_eligible() %}
-{%- set desk_v2 = desktop_home == '/practice/desktop/' or (install_offer and app_window and request.path == '/practice/app/' and config.get('PRACTICE_APP_UI_V2_ENABLED') is sameas true) -%}
+{%- set desktop_desk = desktop_home == '/practice/desktop/' -%}
+{%- set desk_v2 = desktop_desk or (install_offer and app_window and request.path == '/practice/app/' and config.get('PRACTICE_APP_UI_V2_ENABLED') is sameas true) -%}
 {%- set library_v2 = not desktop_home and desk_v2 and config.get('PRACTICE_APP_LIBRARY_V2_ENABLED') is sameas true -%}
 {%- set review_v2 = library_v2 and config.get('PRACTICE_APP_REVIEW_V2_ENABLED') is sameas true
     and 'miniprogram' not in request.user_agent.string|lower -%}
@@ -64,24 +65,32 @@
 <script defer src="/static/js/desk_v2_rail.js{% if library_v2 %}?v=pwa2b{% endif %}"></script>
 <script defer src="/static/js/desk_v2.js{% if library_v2 %}?v=pwa2b{% endif %}"></script>
 {% endif -%}
-{% if desktop_home == '/practice/desktop/' %}
+{% if desktop_desk %}
 <link rel="stylesheet" href="/static/css/desktop_theme.css">
-<link rel="stylesheet" href="/static/css/desktop_desk.css">
-<link rel="stylesheet" href="/static/css/desktop_tasks.css">
+<link rel="stylesheet" href="/static/css/desktop_gallery.css?v=gallery2">
+<link rel="stylesheet" href="/static/css/desktop_desk.css?v=gallery3">
+<link rel="stylesheet" href="/static/css/desktop_tasks.css?v=gallery2">
+<link rel="stylesheet" href="/static/css/desktop_records.css?v=records1">
+<link rel="stylesheet" href="/static/css/desktop_polish.css?v=polish1">
 <script defer src="/static/js/practice_resume.js"></script>
-<script defer src="/static/js/desktop_desk.js"></script>
-<script defer src="/static/js/desktop_tasks.js"></script>
+<script defer src="/static/js/desktop_desk.js?v=gallery2"></script>
+<script defer src="/static/js/desktop_records.js?v=records1"></script>
+<script defer src="/static/js/desktop_tasks.js?v=records1"></script>
+<script defer src="/static/js/desktop_desk_nav.js?v=gallery2"></script>
 {% endif %}
-<script defer src="/static/js/desk.js{% if desk_v2 %}?v=pwa2g{% elif install_offer %}?v=w5-2{% endif %}"></script>
+<script defer src="/static/js/desk.js{% if desktop_desk %}?v=gallery3{% elif desk_v2 %}?v=pwa2g{% elif install_offer %}?v=w5-2{% endif %}"></script>
 {% if mock_exam_watch is defined and mock_exam_watch() -%}
 <script defer src="/static/js/mock_exam_arrival.js"></script>
 {% endif -%}
-</head>
+{% if desktop_desk %}<script defer src="/static/js/desktop_polish.js?v=polish1"></script>
+{% endif %}</head>
 {% macro icon(name) -%}<svg aria-hidden="true" class="sp-icon"><use href="/static/vendor/lucide/desk.svg#{{ name }}"/></svg>{%- endmacro %}
 {% set home = desktop_home or ('/practice/app/' if app_window else '/practice') %}
 <body class="sp-desk"{% if desktop_home %} data-desktop-home="{{ desktop_home }}"{% if config.get("PRACTICE_VOCABULARY_WEB_ENABLED") is sameas true %} data-desktop-words{% endif %}{% endif %}{% if app_window %} data-app-window{% endif %}{% if desk_v2 %} data-desk-v2{% endif %}{% if library_v2 %} data-library-v2{% endif %}{% if listening_count_v2 %} data-listening-count-v2{% endif %}{% if review_v2 %} data-review-v2{% endif %}{% if words_v2 %} data-words-v2{% if config.get('PRACTICE_VOCABULARY_WEB_ENABLED') %} data-words-tasks{% endif %}{% endif %}{% if word_history_v2 %} data-word-history-v2{% endif %} data-subject="{{ subject }}" data-today="{{ today }}">
 {% if desk_v2 -%}
+{% if desktop_desk %}<div data-desk-private hidden>{% endif -%}
 {% include 'practice/_desk_v2_rail.html' %}
+{% if desktop_desk %}</div>{% endif -%}
 {% else -%}
 <aside>
   <a class="sp-brand" href="{{ home }}" aria-label="Sage Path 首页"><img src="/static/brand/sagepath-mark.png" alt=""><span>Sage Path</span></a>
@@ -104,9 +113,12 @@
 </nav>
 {% else %}
 <header{% if install_offer or desktop_home %} class="sp-app-header"{% endif %}>
-  {% if desktop_home %}<span class="desk-name">Sage Path</span>{% endif %}
-  <h1{% if desktop_home %} title="{{ greeting }}，{{ paper_name }}"{% endif %}>{{ greeting }}，{{ paper_name }}</h1>
-  <time>{{ icon('Calendar') }}{{ calendar }}</time>
+  {% if desktop_home %}<span class="desk-name gallery-name" lang="en">Sage <i>Path</i></span>{% endif %}
+  <h1{% if desktop_desk %} data-desk-private hidden{% endif %}{% if desktop_home %} title="{{ greeting }}，{{ paper_name }}"{% endif %}>{{ greeting }}，{{ paper_name }}</h1>
+  {% if desktop_desk %}<div class="desk-session">{% endif %}<time>{{ icon('Calendar') }}{{ calendar }}</time>{% if desktop_desk %}
+    <span>换人请先<a href="{{ desktop_home }}logout">退出账号</a></span>
+  </div>
+  <p data-reentry role="status" hidden>登录状态已变化，请核对当前学生后再继续。</p>{% endif %}
   {% if library_v2 -%}
   <div id="libraryTools" hidden>
     {{ icon('Search') }}
@@ -126,6 +138,14 @@
 {% if app_window %}{% include 'practice/_install.html' %}{% endif %}
 {% endif %}
 {% endif %}
+{% if desktop_desk -%}
+{# Keep a native way back to the desk even if no scripts arrive. #}
+<div id="content" aria-busy="false">
+  <p>学习桌尚未就绪。若长时间没有响应，请检查网络后重新载入。</p>
+  <a class="sp-btn" href="{{ desktop_home }}">重新载入学习桌</a>
+</div>
+{% else -%}
 <div id="content" aria-busy="true">加载中…</div>
+{% endif -%}
 </main>
 </body></html>

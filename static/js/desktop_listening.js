@@ -4,6 +4,7 @@ function showListeningReceipt(data) {
   const sub = data.submission;
   if (!data.synced || !data.attempt_id || sub?.task_id !== practiceContext.task_id ||
       !sub.results?.length || !sub.answers) throw Error('invalid_receipt');
+  window.DesktopListeningClips?.clear();
   audio.pause();
   practiceContext.read_only = true;
   practiceContext.can_write = false;
@@ -13,6 +14,7 @@ function showListeningReceipt(data) {
   if (!data.review || data.material_version !== test.material_version) throw Error('missing_review');
   document.body.dataset.receipt = String(data.attempt_id);
   Object.assign(test, data.review);
+  window.DesktopListeningClips?.bind(data);
   applyAnswerRows(sub.answers);
   applyServerResults(sub.results);
   document.body.classList.add('show-answers', 'result-mode');

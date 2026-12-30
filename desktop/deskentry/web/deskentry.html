@@ -1,0 +1,33 @@
+<dialog open id="deskUnavailable" role="alert">
+  <p>学习桌未能完整载入。<span lang="en">The study desk could not load.</span></p>
+  <a href="/">重新载入学习桌 · Reload study desk</a>
+</dialog>
+<section id="desk" role="main" hidden tabindex="-1" aria-labelledby="deskHeading">
+  <div class="deskTop">
+    <h1 id="deskHeading"></h1>
+    <nav id="rail">
+      <button class="desk-jump" type="button" aria-controls="deskReading" hidden></button>
+      <button class="desk-jump" type="button" aria-controls="deskRecent" hidden></button>
+    </nav>
+    <div id="scrim" hidden></div>
+    <span id="who" hidden></span>
+  </div>
+  <div id="content" aria-busy="true">
+    <section id="deskReading">
+      <h2></h2>
+      <div class="deskOptions">
+        <button id="deskFree"></button>
+        <button id="deskTasks"></button>
+      </div>
+    </section>
+    <section id="deskRecent" hidden>
+      <h2></h2>
+      <div class="deskOptions">
+        <button id="deskResume" hidden></button>
+        <button id="deskTaskResume" hidden></button>
+      </div>
+    </section>
+    <p id="deskNote"></p>
+  </div>
+</section>
+<div id="shield" role="status" hidden></div>

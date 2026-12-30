@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sage Path · Reading Study</title>
+<link rel="stylesheet" href="/reader.css">
+</head>
+<body>
+<header>
+<div class="brand"><svg width="34" height="35" viewBox="0 0 34 35" fill="none" aria-hidden="true" stroke="#e4c48b" stroke-width="1.6" stroke-linejoin="round"><path d="M2 7q8 0 15 6 7-6 15-6v20q-8 0-15 5-7-5-15-5Z M17 13v19M6 3q6 1 11 6 5-5 11-6"/></svg><span>Sage Path</span><span id="edition">Reading Study</span></div>
+<div class="languages" role="group" aria-label="阅读范围 / Reading mode">
+<button id="free" aria-pressed="true">自由 / Free</button>
+<button id="task" aria-pressed="false">任务 / Task</button>
+</div>
+</header>
+<div id="gate" role="status"><p id="message">Sage Path ···</p><button id="retry" hidden></button></div>
+<main hidden>
+<article>
+<div class="meta"><span class="eyebrow" id="label"></span><span id="saved"></span></div>
+<h1 lang="en"></h1>
+<svg class="sea" viewBox="0 0 600 141" aria-hidden="true">
+<rect width="600" height="141" fill="#42636a"/>
+<path fill="#638582" d="M0 41Q165 12 346 40T600 15V119H0Z"/>
+<path fill="#dca77a" d="M0 66Q147 84 348 52T600 49V110H0Z"/>
+<circle cx="433" cy="50" r="24" fill="#ffe5aa"/>
+<path fill="#53716c" d="M0 46l52-7 72 23 50-6 94 26 65-4 44 10 52-7 81-27 90-14v64H0Z"/>
+<path fill="#21464a" d="M0 55l51-7 28 9 20-8 32 20 31-2 63 14 25 12 41 7 101 6 117-30 34-2 57-26v64H0Z"/>
+<path fill="#24494a" d="M0 91h600v50H0z"/>
+<path fill="#789e95" d="M0 92h600v6H0z M310 103h224v1H310z M305 110h155v1H305z M17 124h159v2H17z M218 130h140v1H218z M510 121h90v1h-90z"/>
+<path stroke="#e6bc83" fill="none" stroke-width="1.8" d="M385 95h93m-75 5h57m-38 5h31m-60 6h49m-34 6h62m-50 6h29m-34 6h9m11 6h15"/>
+<path fill="#102d31" d="M0 80l44-6 90 8 43-10 60 11 26-4 75 15-32 16-102 8-61-3L0 140Z"/>
+<path fill="#b76246" d="M134 65h113v26H134z"/><path fill="#f3d999" d="M141 64l25-26 25 26v29h-50z"/>
+<path fill="#172e34" d="M124 68l42-36h70l26 36h-67l-29-27-28 27z M209 32h10v16h-10z M162 72h10v21h-10z"/>
+<path fill="#826543" d="M147 69h8v10h-8z M178 69h8v10h-8z M162 54h8v9h-8z"/>
+<path fill="#ffe9a8" d="M201 72h10v9h-10z M218 72h10v9h-10z M235 72h8v9h-8z"/>
+<path stroke="#e4c892" d="M167 91l24 10 21 6 70 1M167 91l18 11 24 8 73 1M267 106v11m14-12v12"/>
+<path fill="#102d31" d="M90 41l-14 25h6L66 84h48L98 65h6z M112 22L96 56h7L86 77h9L82 92h62l-12-17h7l-16-21h6z M272 41l-13 27h6l-14 19h42l-14-19h6Z M297 54l-10 20h5l-11 18h34l-12-18h5Z M67 58L47 88h37Z"/>
+<path stroke="#18373a" stroke-width="1.8" fill="none" d="M336 27q6-2 12 5 4-7 11-8m-1 16q4-2 8 3 2-6 8-6"/>
+</svg>
+<div id="lines" lang="en"></div>
+<p id="hint" class="instructions"></p>
+</article>
+<aside id="study" aria-labelledby="num">
+<div class="row"><span id="num" class="eyebrow"></span><button class="tool" id="bookmark"></button></div>
+<div id="current" lang="en"></div>
+<div class="row"><span id="markStatus" aria-live="polite"></span><button id="clear"></button></div>
+<p id="translation" lang="zh-CN"></p>
+<div class="analysisActions"><button class="tool" id="translate" aria-controls="translation"></button><button class="tool" id="explain" aria-controls="detail"></button></div>
+<div id="detail">
+<h2 id="partsTitle"></h2><div id="structure"></div>
+<h2 id="notesTitle"></h2><ul id="points"></ul>
+<h2 id="phraseTitle"></h2><p id="expression"></p>
+</div>
+<div class="controls"><button class="tool plain" id="prev"></button><span id="count" aria-hidden="true"></span><button id="next" class="tool primary"></button></div>
+<button class="tool plain" id="back"></button>
+</aside>
+</main>
+<footer hidden><span class="footmark"><svg width="15" height="17" viewBox="0 0 15 17" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.4"><rect x="2" y="7.5" width="11" height="8" rx="2"/><path d="M4 7.5V5a3.5 3.5 0 1 1 7 0v2.5"/></svg><span id="private"></span></span><span id="notice"></span></footer>
+<script src="/reader.js"></script>
+</body>
+</html>
