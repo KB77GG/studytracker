@@ -202,7 +202,9 @@ D1_12_TAGS = {
 HAND_IN = '{% include "exam/_hand_in.html" %}\n'
 # In the address of each file which has changed since, see test_practice_script_versions.js.
 VERSION = "20261226-3"
-VERSIONED_SHELL = f"url_for('static', filename='js/practice_shell.js', v='{VERSION}')"
+SHELL_VERSION = "20261230-1"
+SHELL = "url_for('static', filename='js/practice_shell.js')"
+VERSIONED_SHELL = f"url_for('static', filename='js/practice_shell.js', v='{SHELL_VERSION}')"
 
 
 def put_back(name, approved, text):
@@ -406,7 +408,11 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 self.assertNotIn(name, served)
             # Check the exact new URL before comparing the original bytes and SHA.
             self.assertEqual(source.count(VERSIONED_SHELL), 1)
-            self.assertEqual(served.count(f'src="/static/js/practice_shell.js?v={VERSION}"'), 1)
+            shell_url = 'src="/static/js/practice_shell.js'
+            versioned_url = f'{shell_url}?v={SHELL_VERSION}"'
+            self.assertEqual(served.count(versioned_url), 1)
+            source = source.replace(VERSIONED_SHELL, SHELL)
+            served = served.replace(versioned_url, shell_url + '"')
             source = source.replace(f"', v='{VERSION}')", "')")
             served = served.replace(f'?v={VERSION}"', '"')
             if suffix:
