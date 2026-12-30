@@ -1,5 +1,17 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-30 · Mac 本机安装试用
+
+- 只读计划 `origin/claude/sweet-galileo-0v54zd@608f9146` 第三版第四节 1、2。工作树 `$HOME/Desktop/sage-path-mac-trial-20261230`，新分支 `codex/sage-mac-trial-20261230`。从干净的 `8da902b2` 合入 `origin/main@2263d2c6` 得到 `bf3caf62`，合并前后文件树相同。未合并计划分支。
+- 应用提交 `db583437` 含桌面入口、分区、Mac 打包与测试，共 9 个文件。提交后工作树干净，随后仅两份交接。用 `git status --short --branch -uall`、`git log -5 --oneline` 及 `git ls-remote origin refs/heads/codex/sage-mac-trial-20261230` 核对交接提交、上游与远端。
+- 只读树均在 `$HOME/Desktop`。日用 `studytracker` 仍为 `main@6ded77d2`，落后 280，原有 8 修改、2727 未跟踪，状态清单与 8 个修改文件哈希未变。审阅 `sage-path-d546-review-20261230` 为 `codex/sage-d546-review@8da902b2`，干净。冻结 `sage-path-deskpriority-20261230` 为 `codex/sage-deskpriority-20261230@c360474d`，48 修改、441 未跟踪，未动。
+- 保留原界面和实验入口。安装版在构建时固定目标。试用仅连本机 HTTPS，正式目标仅验了固定地址与系统信任的代码路径。冷启动清登录状态，保留分账号草稿。未改网站或小程序。登录页旧草稿说明待第 8 项处理。
+- 在 `desktop/` 复用锁文件对应的本机依赖，执行 `./node_modules/.bin/tsc -p tsconfig.json && node --test test/*.test.cjs`，53/53 通过。临时依赖链接已移除。未改共享网页代码，未跑浏览器四组。
+- 在 `desktop/` 用本机已核验的 Electron ZIP 和独立合成服务执行 `node package-mac.mjs "$ZIPDIR" "$OUT" arm64 trial "$ORIGIN" "$CA"`，参数依次为原始包目录、新目录、本机 HTTPS 来源及临时公开 CA 文件。仅对本机试用副本做 ad hoc 签名，保留原协议版本和随应用复制的许可文件。
+- 本机 `DMG="$HOME/Desktop/Sage-Path-Mac-Trial-arm64-20261230.dmg"`。执行 `hdiutil verify "$DMG"`，只读挂载并用 ditto 复制后 `codesign --verify --deep --strict "$APP"` 通过。SHA-256 为 `1f86adff9f40164deeed7a1bacda78fb6457fbd5a992bdc10cc7590d29e35a1c`。服务、测试库与安装包均不入库。
+- 本机独立隐藏静音验收副本与映像的 dist 逐文件一致。真实 Electron 沙箱下三次冷启动，甲保存、乙同篇空白、甲重登续答、交卷和错题均通过，页面与临时库同为 1/2、仅一份回执。额外空白用户目录启动通过。个人试用另用空白库，一名合成学生、一篇两题阅读。
+- 仅推送独立开发分支。未合入 main、部署、改生产库、开正式开关、上传小程序、正式签名、公证或分发。未验访达手动安装、正式连接、教师后台、Intel 或 Windows。下一步先收集负责人双击安装、登录和交卷结果，卡住先修该处，通过后再按第三版推进断网保护及 Windows。历史审阅记录如下。
+
 ## 2026-12-30 · Sage Path 桌面全项目跨机审阅（截至 D5.46）
 
 **请先读[全项目审阅说明](reviews/student-practice-w6-20261218/SAGE_PATH_REVIEW.md)**。仅供审阅，开发已停在 D5.46。下方历次任务书、分支和设备状态为历史记录。
