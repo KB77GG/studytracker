@@ -11,6 +11,8 @@
 - `A=$K/staff.WPyxR2gW`，在开发树执行 `env -i PATH=/usr/bin:/bin HOME="$A" TMPDIR="$A" QA_CLICK=1 "$P" -IB "$A/launch.py"`。临时账号经桌面交卷、重发、查回执，学生和教师成绩与数据库一致，阅读与听力各只计一次。回环及模拟代理 4 项、教师网页离线点击 2 科通过。未用正式账号。
 - 新包 `$HOME/Desktop/Sage-Path-Mac-Trial-arm64-20261230-v4.dmg` SHA-256 `ec140005411d109f5810a82db540b7e92c1287e097bdbad0d3b204730a9c5b6f`，本机临时签名，按下条 Mac 命令构建，挂载、布局、签名及解包比对通过。使用其中编译代码和本次服务导出集，按下条实窗命令改用 `A=$K/desktopqa`，传入开发树变量 D，参数 `run.py final reading drop` 和 `final listening lost`，模拟进程退出事件后真实重载恢复、断线、交卷及复盘通过。未强杀进程或操作系统剪贴板。
 - 保留所有旧包及已安装应用。Windows 原包摘要未变，等负责人另行联系实机测试。两端安装包仅本机，Mac 仍指向原临时服务，未替换其后端。Intel Mac、非开发者七步、真实代理和服务器只读检查待验。未合并 main、部署前后端、修改生产库、开开关、上传小程序或外发安装包。下一步核对同名远端与本次 GitHub Actions，未通过前不冻结候选。
+- 15:06 · 第二、三天已推至 841b9e3f，首次 [CI](https://github.com/KB77GG/studytracker/actions/runs/52699313662) 的桌面主进程、前端和作业页均通过。模考页面检查仍要求旧脚本地址，已在 f229bf90 单独更新 `tests/test_exam_integrity_e2e.py`，保持已审阅的页面摘要、逐字比较和防作弊规则。开发树仅余这两份交接，随修正一起推送。候选版本取 `git rev-parse HEAD`，须与 `git ls-remote origin refs/heads/codex/sage-mac-trial-20261230` 和本次推送的 CI 核对，上一轮运行不代表最新提交。
+- `$P -B -W ignore -m unittest tests.test_exam_integrity_service tests.test_exam_integrity_routes tests.test_exam_integrity_adversarial tests.test_exam_integrity_e2e tests.test_mock_exam_runtime tests.test_mock_exam_runtime_routes` 修正前 5 处断言失败，修正后 117 项通过。`node --test tests/test_practice_script_versions.js` 13 项通过。上述浏览器命令单独 `--only S3` 再跑三次均通过，未再出现选择框超时。
 
 ## 2026-12-30 14:33 · 第三版第二天，断网恢复与 Windows 试用包
 
