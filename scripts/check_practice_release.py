@@ -3,7 +3,7 @@
 
     curl -s -o /dev/null "https://studytracker.xin/login?look-123"
     .venv/bin/python scripts/check_practice_release.py --app /root/apps/studytracker \\
-        --base c49fb3a9 --release COMMIT --log /var/log/nginx/access.log* --mark look-123 \\
+        --base 2263d2c6 --release COMMIT --log /var/log/nginx/access.log* --mark look-123 \\
         --pid "$(systemctl show studytracker -p MainPID --value)"
 
 First all that scripts/check_mock_exam_release.py looks at, then what only this release changes:
@@ -32,10 +32,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from models import (
     ClassroomGrant,
     ParentStudentLink,
+    PlanItem,
     PracticeQrLogin,
     PracticeRound,
     QuestionTypePracticeAttempt,
     StudentProfile,
+    StudyPlan,
     Task,
     User,
     WritingTypingAttempt,
@@ -63,7 +65,8 @@ PAPER = re.compile(
 SIGN_IN = re.compile(
     rf"(?:/listening/(?!jijing/)|/reading/(?!study/)|{QUESTION_TYPE}|/practice/sprint/reading/).+"
 )
-SENTENCE = re.compile(r"/api/student/listening/task/(\d+)/")  # intensive listening
+SENTENCE = re.compile(r"/api/student/listening/task/(\d+)(?:/|$)")
+PLAYER = re.compile(r"/listening/(?!tests$|jijing$|upload$)[^/]+")
 ONLY_ON_THE_WEB = ("writing_practice", "question_type_practice")  # and the papers of the sprint
 APART = timedelta(hours=1)  # at most, between the last line of a log and the first of the next
 WEEK = timedelta(days=7)
@@ -160,6 +163,7 @@ class Visits:
         self.opened = Counter()  # {paper: how many are open, that is, not handed in since}
         self.used = {}  # {paper: when it was last in use while it was open}
         self.unseen = {}  # the same, where the log does not show that it was opened
+        self.listening = {}  # intensive listening: only the task, not a segment POST, says done
         self.tasks = set()  # homework which was answered on a page that will ask for an account
         self.lost = 0  # answers handed in on such a page, nobody can tell which
 
@@ -167,6 +171,12 @@ class Visits:
         asked, page = _page(visit.asked), _page(visit.page)
         answers = visit.method == "POST" and asked.path.startswith("/api/")
         handed = answers and asked.path.endswith("/submit")
+        if visit.method == "GET" and PLAYER.fullmatch(asked.path):
+            self.listening[asked.task] = visit.at
+        elif PLAYER.fullmatch(page.path):
+            self.listening[page.task] = visit.at
+        elif page.path in ("", "-", "/") and (sentence := SENTENCE.match(asked.path)):
+            self.listening[int(sentence[1])] = visit.at
         if visit.method == "GET" and PAPER.fullmatch(asked.path):
             paper = visit.who, asked
             # Homework is of one student, who has loaded the page again. Anything else may be open
@@ -283,7 +293,7 @@ def _doubt(seen, now, reach):
         return "没有读到访问日志（--log）"
     if not seen.since:
         return "访问日志里没有刚才那一次访问（--mark），可能不是这个网站的，或者没有在写"
-    start = seen.since if reach == first.QUIET else seen.oldest
+    start = seen.since  # older rotations before a gap do not establish continuous coverage
     if start > now - reach:
         return f"访问日志只有最近 {_long(now - start)}的"
     return ""
@@ -302,6 +312,17 @@ def working(report, seen, now, window):
     report.head("正在网页上做题")
     if doubt := _doubt(seen, now, first.QUIET):
         report.unsure(f"现在有没有人在做题：{doubt}")
+    active = {task for task, at in seen.listening.items() if at > now - first.QUIET}
+    if active:
+        finished = db.session.query(Task.id).filter(
+            Task.id.in_(active), Task.status == "done", Task.completion_rate >= 100
+        )
+        pending = active - {task for (task,) in finished}
+        if pending:
+            text = "两小时内有精听活动，尚未完成或无法确认是否做完"
+            if pending - {0}:
+                text += f"（{_some(pending - {0})}）"
+            report.stop(f"{text}。请等学生做完") if window else report.say(f"{text}。")
     lately = {
         paper: seen.used[paper] for paper in seen.opened if seen.used[paper] > now - first.QUIET
     }
@@ -342,25 +363,18 @@ def _entry(profile):
 
 
 def _practised(seen, now):
-    """(names, profile ids) of the students who need the web: they practised there lately, or have
-    homework which cannot be done anywhere else."""
+    """Task IDs for web use, old attempts with their fallback names, and typing profile IDs."""
     since, day = now - LATELY, (beijing_today() - LATELY).isoformat()
     exam = QuestionTypePracticeAttempt
-    rows = [
-        db.session.query(Task.student_name).filter(
-            Task.date >= day, db.or_(Task.note.startswith(ON_THE_WEB), _only_on_the_web())
-        ),
-        db.session.query(exam.student_name).filter(
-            db.or_(exam.started_at > since, exam.submitted_at > since)
-        ),
-    ]
-    tasks = sorted(seen.tasks)
-    for start in range(0, len(tasks), 500):
-        some = tasks[start : start + 500]
-        rows.append(db.session.query(Task.student_name).filter(Task.id.in_(some)))
-    names = {name for query in rows for (name,) in query.distinct().all()}
+    tasks = db.session.query(Task.id).filter(
+        Task.date >= day, db.or_(Task.note.startswith(ON_THE_WEB), _only_on_the_web())
+    )
+    attempts = db.session.query(exam.task_id, exam.student_name).filter(
+        db.or_(exam.started_at > since, exam.submitted_at > since)
+    )
     typed = db.session.query(WritingTypingAttempt.student_profile_id)
-    return names, {n for (n,) in typed.filter(WritingTypingAttempt.started_at > since).distinct()}
+    numbers = {n for (n,) in typed.filter(WritingTypingAttempt.started_at > since).distinct()}
+    return seen.tasks | {n for (n,) in tasks}, dict(attempts.all()), numbers
 
 
 def _only_on_the_web():
@@ -369,7 +383,7 @@ def _only_on_the_web():
 
 
 def _on_either():
-    """Names of the students who may do their homework on the web or in the mini program."""
+    """Tasks that may be done on the web or in the mini program."""
     paper = db.or_(
         db.func.coalesce(Task.reading_test_id, "") != "",
         db.and_(
@@ -377,27 +391,76 @@ def _on_either():
             db.func.coalesce(Task.listening_resource_type, "") != "jijing",
         ),
     )
-    ahead = db.session.query(Task.student_name).filter(
+    ahead = db.session.query(Task.id).filter(
         Task.date >= beijing_today().isoformat(),
         db.func.coalesce(Task.grading_mode, "") != "reading_study",
         paper,
     )
-    return {name for (name,) in ahead.distinct()}
+    return {number for (number,) in ahead}
+
+
+def _owners(report, wanted, legacy, profiles):
+    """A plan or a binding survives a rename. Read only columns present before rollout."""
+    live = {p.id for p in profiles if not p.is_deleted}
+    names = defaultdict(list)
+    for profile in profiles:  # a deleted namesake still leaves two possible owners
+        names[profile.full_name].append(profile.id)
+    columns = {c["name"] for c in db.inspect(db.engine).get_columns("task")}
+    bound = Task.practice_student_id if "practice_student_id" in columns else db.null()
+    query = (
+        db.session.query(
+            Task.id,
+            Task.student_name,
+            bound,
+            Task.plan_item_id,
+            PlanItem.is_deleted,
+            StudyPlan.student_id,
+            StudyPlan.is_deleted,
+        )
+        .outerjoin(PlanItem, Task.plan_item_id == PlanItem.id)
+        .outerjoin(StudyPlan, PlanItem.plan_id == StudyPlan.id)
+    )
+    tasks = sorted(wanted | legacy.keys())
+    owners, by_name = {}, dict(legacy)
+    for start in range(0, len(tasks), 500):
+        rows = query.filter(Task.id.in_(tasks[start : start + 500])).all()
+        for task, name, binding, item, item_gone, student, plan_gone in rows:
+            by_name.pop(task, None)
+            if item is not None:
+                if not item_gone and not plan_gone and binding in (None, student):
+                    owners[task] = student
+            elif binding is not None:
+                owners[task] = binding
+            else:
+                by_name[task] = name
+    for task, name in by_name.items():
+        if len(names[name]) == 1:
+            owners[task] = names[name][0]
+    if lost := {name for name in by_name.values() if not names[name]}:
+        report.say(f"另有 {len(lost)} 个姓名没有对应的学生档案，可能已经改名或删除。")
+    if missing := [task for task in tasks if owners.get(task) not in live]:
+        report.unsure(f"需要网页登录的作业归属：{_some(missing)}，请核对计划和学生档案")
+    return owners
 
 
 def entries(report, seen, now):
     """From this release on, practice on the web needs an account which can sign in there."""
-    (names, numbers), either = _practised(seen, now), _on_either()
-    everybody = StudentProfile.query.filter_by(is_deleted=False).all()
+    report.head("网页登录")
+    tasks, legacy, numbers = _practised(seen, now)
+    optional = _on_either()
+    profiles = StudentProfile.query.all()
+    everybody = [profile for profile in profiles if not profile.is_deleted]
+    owners = _owners(report, tasks | optional, legacy, profiles)
+    numbers.update(owners.get(task) for task in tasks | legacy.keys())
+    either = {owners.get(task) for task in optional}
     states, perhaps, all_states = defaultdict(list), defaultdict(list), defaultdict(int)
     for profile in everybody:
         state, where = _entry(profile)
         all_states[state] += 1
-        if profile.full_name in names or profile.id in numbers:
+        if profile.id in numbers:
             states[state].append(where)
-        elif profile.full_name in either:
+        elif profile.id in either:
             perhaps[state].append(where)
-    report.head("网页登录")
     count, ready = sum(map(len, states.values())), len(states[READY])
     report.say(
         f"最近 {LATELY.days} 天，{count} 名学生在网页上做过练习，或者有只能在网页上做的作业"
@@ -406,7 +469,7 @@ def entries(report, seen, now):
     if doubt := _doubt(seen, now, WEEK):
         report.unsure(f"在网页上交过作业的学生有没有数全：{doubt}")
     else:
-        when = seen.oldest + timedelta(hours=8)
+        when = seen.since + timedelta(hours=8)
         report.say(
             "（在网页上交老师布置的剑桥、机经和精听，从访问日志里数，"
             f"最早到 {when.month} 月 {when.day} 日。）"
@@ -422,8 +485,6 @@ def entries(report, seen, now):
                 f"另有 {len(where)} 名今天和以后有剑桥、阅读机经或精听作业，现在登录不了网页"
                 f"（{state}）：{_grouped(where)}。在小程序里做的不受影响，在网页上做的要先能登录"
             )
-    if lost := names - {profile.full_name for profile in everybody}:
-        report.say(f"另有 {len(lost)} 个姓名没有对应的学生档案，可能已经改名或删除。")
     listed = "；".join(f"{state} {n} 名" for state, n in all_states.items())
     report.say(f"全部 {len(everybody)} 份学生档案：{listed}。")
 
@@ -487,7 +548,7 @@ def homework(report, database):
 
 
 def _some(tasks):
-    return f"作业 {_ids(sorted(tasks)[:10])}{' 等' if tasks[10:] else ''}"
+    return f"作业 {_ids(sorted(tasks)[:10])}{' 等' if len(tasks) > 10 else ''}"
 
 
 def parents(report):

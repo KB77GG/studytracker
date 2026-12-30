@@ -312,6 +312,33 @@ class ParentOwnershipTest(unittest.TestCase):
             self.assertEqual(self.push(**fields), ([], "no_parent_openid"))
         self.assertEqual(ClassFeedback.query.count(), 7)  # kept all the same
 
+    def test_two_unclaimed_numbers_need_an_explicit_mapping_for_feedback(self):
+        child = self.profile(NAME)
+        first = self.feedback(NAME, number=5)
+        self.assertEqual(self.push(student_name=NAME, student_id=6), ([], "ambiguous_student"))
+        self.assertEqual(self.push(student_name=NAME), ([], "ambiguous_student"))
+        self.assertEqual(self.ask("miniprogram/parent/feedback", student_name=NAME)[1]["total"], 0)
+        self.assertEqual(
+            self.ask("miniprogram/parent/feedback/detail", feedback_id=first.id), NOT_BOUND
+        )
+        self.assertEqual(self.stats()[-1]["feedback_total"], 0)
+        self.assertEqual(_collect_student_openids(5, NAME), [])
+        child.scheduler_student_id = 5
+        db.session.commit()
+        self.assertEqual(
+            self.ask("miniprogram/parent/feedback/detail", feedback_id=first.id)[0], 200
+        )
+        self.assertEqual(self.push(student_name=NAME, student_id=6), ([], "ambiguous_student"))
+        self.assertEqual(self.push(student_name=NAME, student_id=5), (["synthetic-openid"], None))
+
+    def test_a_link_does_not_make_a_disabled_or_former_parent_a_recipient(self):
+        self.profile(NAME, scheduler_student_id=5)
+        for active, role in ((False, User.ROLE_PARENT), (True, User.ROLE_STUDENT)):
+            self.parent.is_active, self.parent.role = active, role
+            db.session.commit()
+            self.assertEqual(self.push(student_name=NAME, student_id=5), ([], "no_parent_openid"))
+            self.assertEqual(_collect_student_openids(5, NAME), [])
+
     def test_a_message_about_a_lesson(self):
         """It goes to the student as well. The number of the scheduler comes before the name."""
         account = self.user("student", User.ROLE_STUDENT)
@@ -327,6 +354,11 @@ class ParentOwnershipTest(unittest.TestCase):
         ):
             with self.subTest(number=number, name=name):
                 self.assertEqual(_collect_student_openids(number, name), expected)
+        account.is_active = False
+        db.session.commit()
+        self.assertEqual(_collect_student_openids(5, NAME), ["synthetic-openid"])
+        account.is_active = True
+        db.session.commit()
         namesake = self.profile(NAME)
         for deleted in (False, True):
             namesake.is_deleted = deleted

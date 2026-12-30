@@ -3938,9 +3938,10 @@ def _collect_student_openids(student_id, student_name):
     # 有同名档案、说不清是哪个孩子时，不按姓名发给学生和家长
     child = parent_access.child(profile.full_name if profile else student_name, student_id)
     profile = profile or (child and child.profile)
-    if profile:
-        if profile.user and profile.user.wechat_openid:
-            openids.append(profile.user.wechat_openid)
+    if profile and not profile.is_deleted:
+        student = profile.user
+        if student and student.is_active and student.role == User.ROLE_STUDENT and student.wechat_openid:
+            openids.append(student.wechat_openid)
         if child:
             openids.extend(child.openids())
     return list(dict.fromkeys(openids))

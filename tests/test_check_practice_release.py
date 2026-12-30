@@ -351,6 +351,8 @@ class PracticeReleaseTest(first.Server):
 
     def test_papers_which_are_open(self):
         """An open page keeps the old code. The new server takes nothing from it without a login."""
+        self.student("Synthetic Student a")
+        self.assertEqual(self.task("Synthetic Student a"), 1)
         page = "/reading/test/x?task_id=1&token=t"
         opened = (1.5, f"GET {page}", "-", IPAD)
         self.seen(opened, VISIT)
@@ -394,6 +396,8 @@ class PracticeReleaseTest(first.Server):
 
     def test_the_answers_of_each_part_are_kept_by_themselves(self):
         self.sql("UPDATE mock_exam SET is_active = 0")
+        self.student("Synthetic Student a")
+        self.assertEqual(self.task("Synthetic Student a"), 1)
         for paper, api in (
             ("/listening/test/x?{}", "listening/test/x"),
             ("/listening/test/x?task_id=1&token=t&{}", "listening/test/x"),
@@ -414,10 +418,12 @@ class PracticeReleaseTest(first.Server):
 
     def test_question_types_are_homework_too(self):
         self.sql("UPDATE mock_exam SET is_active = 0")
-        page = "/practice/question-types/task/7"
+        self.student("Synthetic Student a")
+        task = self.task("Synthetic Student a")
+        page = f"/practice/question-types/task/{task}"
         opened = (5, f"GET {page}", "-", IPAD)
         draft = (0.5, f"PUT /api{page.replace('types', 'type-practice')}/draft", SITE + page, IPAD)
-        submit = (0.4, "POST /api/question-type-practice/task/7/submit", SITE + page, IPAD)
+        submit = (0.4, f"POST /api/question-type-practice/task/{task}/submit", SITE + page, IPAD)
         self.seen(opened, draft, VISIT)
         self.assertIn("有 1 份，最近一次在 30 分钟前", self.look(1, "--window"))
         result = (0.3, f"GET {page}/result", "-", IPAD)
@@ -446,6 +452,23 @@ class PracticeReleaseTest(first.Server):
         self.seen(opened, (4, *sound), VISIT)
         self.look(0, "--window")
         self.seen(opened, (0.5, *sound[:3], 403), VISIT)
+        self.look(0, "--window")
+
+    def test_intensive_listening_counts_until_the_last_segment(self):
+        self.sql("UPDATE mock_exam SET is_active = 0")
+        self.student("Synthetic Student a")
+        task = self.task("Synthetic Student a", listening_exercise_id="x", status="progress")
+        page = f"/listening/x?task_id={task}"
+        segment = f"POST /api/student/listening/task/{task}/segment/1"
+        sound = (0.1, "GET /static/listening/x.mp3", SITE + page, IPAD, 206)
+        self.seen((5, f"GET {page}", "-", IPAD), (4, segment, SITE + page, IPAD), sound, VISIT)
+        self.assertIn("有精听活动", self.look(0))
+        self.assertIn("✗ 两小时内有精听活动", self.look(1, "--window"))
+        self.seen((0.5, segment, "-", IPAD), VISIT)
+        self.assertIn("✗ 两小时内有精听活动", self.look(1, "--window"))
+        self.sql(f"UPDATE task SET status = 'done', completion_rate = 100 WHERE id = {task}")
+        self.look(0, "--window")
+        self.seen((0.5, segment, WECHAT_PAGE, PHONE), VISIT)
         self.look(0, "--window")
 
     def test_writing_which_is_not_finished(self):
@@ -532,7 +555,7 @@ class PracticeReleaseTest(first.Server):
         self.look(0)
         self.seen(VISIT, since=5)
         self.seen((9, "GET /", "-", IPAD), name="access.log.1")  # nothing for four hours
-        self.look(0)
+        self.assertIn(f"{WHO_WAS_THERE}：访问日志只有最近 5 小时的", self.look(1))
 
     def test_homework_where_the_browser_keeps_the_page_to_itself(self):
         """Some browsers send no address of the page, or only that of the site."""
@@ -580,6 +603,20 @@ class PracticeReleaseTest(first.Server):
             db.session.add(item)
             db.session.commit()
             return item.id
+
+    def test_renaming_a_student_does_not_remove_their_login_requirement(self):
+        student, _ = self.student("Synthetic Student a", password=None)
+        task = self.task("old name", item=self.plan(student), reading_test_id="ninefen_x")
+        required = f"没有绑定账号）：档案 {student}"
+        self.assertIn(required, self.look(1))  # pre-release schema: plan only
+        self.start()
+        self.sql(
+            f"UPDATE task SET plan_item_id=NULL, practice_student_id={student} WHERE id={task}"
+        )
+        self.assertIn(required, self.look(1))
+        other, _ = self.student("old name")
+        self.sql(f"UPDATE task SET plan_item_id={self.plan(other)} WHERE id={task}")
+        self.assertIn("无法确认需要网页登录的作业归属", self.look(1))
 
     def test_homework_of_a_student_with_a_namesake(self):
         name = "Synthetic Student {}".format
@@ -704,7 +741,7 @@ class PracticeReleaseTest(first.Server):
         self.running(environ=SECRET + WECHAT + PASSCODE, database=database)
         commands = re.search(r"### 1\. .*?```sh\n(.+?)```", steps, re.S)[1]
         for written, here in (
-            ("BASE=c49fb3a9", f"BASE={self.base}"),
+            ("BASE=2263d2c6", f"BASE={self.base}"),
             ("RELEASE=审阅通过的完整提交号", f"RELEASE={release}"),
             ("/root/apps/studytracker", str(self.server)),
             ("/root/web-practice-release.", f"{self.s.root}/look."),
