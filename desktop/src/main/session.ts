@@ -2,7 +2,7 @@ import { bindJournal, clearJournals } from './exam-journal';
 import { app, session, type Session, type WebContents } from 'electron';
 import { device, observe, withinExam } from './exam';
 import { type Failure, offlinePage } from './offline';
-import { allowRequest, channelHeaders, entry, examPath, partition, validateOrigin } from './policy';
+import { allowRequest, channelHeaders, entry, examPath, installedTarget, partition, validateOrigin } from './policy';
 import { desktopResponse, rejectionReason, SecureLab } from './secure';
 
 // A Mac window may close before a request even leaves the renderer. Keep only
@@ -21,9 +21,24 @@ export function secureLab(isolated: Session, origin: string) {
 }
 
 export function labSession(origin: string, labCaPem?: string) {
+  if (app.isPackaged) throw Error();
   if (labCaPem === undefined) validateOrigin(origin);
-  else if (app.isPackaged) throw Error();
-  const isolated = session.fromPartition(partition, { cache: false });
+  return configure(origin, partition, labCaPem);
+}
+
+export async function installedSession(build: unknown) {
+  if (!app.isPackaged) throw Error();
+  const target = installedTarget(build);
+  const name = target.kind === 'trial' ? 'persist:sage-path-trial' : 'persist:sage-path';
+  const isolated = configure(target.origin, name, target.ca);
+  // Keep origin- and owner-scoped drafts, never restore an authenticated session.
+  await isolated.clearStorageData({storages: ['cookies']});
+  app.on('will-quit', () => isolated.flushStorageData());
+  return isolated;
+}
+
+function configure(origin: string, name: string, labCaPem?: string) {
+  const isolated = session.fromPartition(name, { cache: false });
   // Never reconfigure a live partition with different hooks, trust or origin.
   if (labs.has(isolated)) throw Error();
   const secure = labCaPem === undefined ? undefined :
@@ -92,14 +107,17 @@ export function labSession(origin: string, labCaPem?: string) {
   isolated.webRequest.onHeadersReceived(({ url, responseHeaders, resourceType, statusCode, id, webContents }, answer) => {
     if (url === fallback()) return answer({});
     if (url === logout && exits.get(isolated) !== id) return answer({cancel:true});
-    if (secure) {
-      if (!secure.permitted() || (signingOut(isolated) && url !== logout)) return answer({cancel:true});
+    if (secure || app.isPackaged) {
+      if ((secure && !secure.permitted()) || (signingOut(isolated) && url !== logout)) return answer({cancel:true});
       // Reject before any redirect, cookie, exam state or logout is accepted.
       if (!desktopResponse(origin, url, resourceType, statusCode, responseHeaders)) {
         answer({cancel:true});
         const reason = rejectionReason(statusCode);
         if (url === logout) return failedExit(id, webContents, reason);
-        return secure.fail(webContents, reason);
+        if (secure) return secure.fail(webContents, reason);
+        if (resourceType === 'mainFrame' && webContents && !webContents.isDestroyed())
+          void webContents.loadURL(offline).catch(() => {});
+        return;
       }
     }
     const state = Object.entries(responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'x-desktop-exam');

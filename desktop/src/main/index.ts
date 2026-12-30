@@ -1,8 +1,8 @@
 import { app, Menu, type BrowserWindow } from 'electron';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { validateOrigin, validateSecureOrigin } from './policy';
-import { labSession } from './session';
+import { installedTarget, validateOrigin, validateSecureOrigin } from './policy';
+import { installedSession, labSession } from './session';
 import { createWindow } from './window';
 
 // The supervisor owns the entire directory and removes it after Electron exits.
@@ -36,14 +36,17 @@ function approval() {
 }
 
 async function start() {
-  const hidden = app.commandLine.hasSwitch('lab-hidden');
+  const build = app.isPackaged ? installedTarget(require('./target.json')) : undefined;
+  const hidden = !build && app.commandLine.hasSwitch('lab-hidden');
   if (process.platform === 'darwin' && hidden) app.setActivationPolicy('prohibited');
-  const { origin, labCaPem } = approval();
+  const { origin, labCaPem } = build ? {origin: build.origin, labCaPem: undefined} : approval();
   app.enableSandbox();
   app.commandLine.appendSwitch('disable-background-networking');
-  app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE 127.0.0.1');
-  app.commandLine.appendSwitch('proxy-server', 'http://127.0.0.1:1');
-  app.commandLine.appendSwitch('proxy-bypass-list', '<-loopback>;' + new URL(origin).host);
+  if (build?.kind !== 'release') {
+    app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE 127.0.0.1');
+    app.commandLine.appendSwitch('proxy-server', 'http://127.0.0.1:1');
+    app.commandLine.appendSwitch('proxy-bypass-list', '<-loopback>;' + new URL(origin).host);
+  }
   app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
   if (!app.requestSingleInstanceLock()) return app.quit();
 
@@ -52,14 +55,17 @@ async function start() {
     { label: app.name, submenu: [{ role: 'quit' }] },
     { label: '窗口', submenu: [{ role: 'minimize' }, { role: 'close' }] },
   ]));
-  const session = labSession(origin, labCaPem);
+  const session = build ? await installedSession(build) : labSession(origin, labCaPem);
   let main: BrowserWindow | undefined;
   let quitting = false;
   function restore() {
     if (quitting) return;
     if (!main) {
       main = createWindow(origin, session, hidden);
-      main.once('closed', () => { main = undefined; });
+      main.once('closed', () => {
+        main = undefined;
+        if (build) session.flushStorageData();
+      });
     } else if (!hidden && !main.isFocused()) {
       if (main.isMinimized()) main.restore();
       main.focus();

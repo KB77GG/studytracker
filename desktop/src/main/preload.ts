@@ -2,7 +2,12 @@ import { ipcRenderer } from 'electron';
 
 // Shield the outgoing page in the click event itself, including Enter on a
 // plain link when the desk scripts failed. Leave navigation to the native link.
-if (process.isMainFrame && (location.protocol === 'http:' || location.protocol === 'https:') && location.hostname === '127.0.0.1' &&
+// Sandboxed preloads cannot import arbitrary files. Packaging embeds the
+// same exact origin as the main process here, including the trial port.
+const bakedOrigin = '__SAGE_INSTALL_ORIGIN__';
+const trustedPage = bakedOrigin.startsWith('https://') ? location.origin === bakedOrigin :
+  (location.protocol === 'http:' || location.protocol === 'https:') && location.hostname === '127.0.0.1';
+if (process.isMainFrame && trustedPage &&
     (location.pathname === '/practice/desktop/' || location.pathname === '/login')) {
   window.addEventListener('click', event => {
     if (event.button !== 0 || event.defaultPrevented || event.altKey || event.ctrlKey ||
@@ -19,7 +24,7 @@ if (process.isMainFrame && (location.protocol === 'http:' || location.protocol =
   }, true);
 }
 
-if (process.isMainFrame && /^\/practice\/desktop\/exams\/[1-9]\d{0,14}$/.test(location.pathname)) {
+if (process.isMainFrame && trustedPage && /^\/practice\/desktop\/exams\/[1-9]\d{0,14}$/.test(location.pathname)) {
   ipcRenderer.on('exam-focus', (_event, away, stamp, asleep, powerEdge) => {
     if (typeof away !== 'boolean' || !Number.isSafeInteger(stamp)) return;
     const detail = JSON.stringify({away, stamp, asleep: !!asleep, powerEdge: !!powerEdge});

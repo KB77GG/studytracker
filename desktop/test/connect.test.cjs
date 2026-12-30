@@ -16,7 +16,7 @@ const approved = {parent:42, origin, labCaPem:ca};
 const state = {protocol:1, channel:'desktop', version, status:'ready'};
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function lab({ticket=approved, mode=0o600, packaged=false} = {}) {
+function lab({ticket=approved, mode=0o600, packaged=false, target} = {}) {
   const hooks = {}, timers = new Map(), requests = [], windows = [];
   const webRequest = {};
   for (const key of ['onBeforeRequest','onBeforeSendHeaders','onHeadersReceived','onBeforeRedirect','onErrorOccurred'])
@@ -24,6 +24,9 @@ function lab({ticket=approved, mode=0o600, packaged=false} = {}) {
   const session = Object.assign(new EventEmitter(), {webRequest, setCertificateVerifyProc(fn){this.verify=fn;}});
   for (const name of ['PermissionCheck','PermissionRequest','DevicePermission','DisplayMediaRequest'])
     session['set' + name + 'Handler'] = () => {};
+  session.clearStorageData=async ({storages})=>{session.cleared=[...storages];};
+  session.flushes=0;
+  session.flushStorageData=()=>{session.flushes++;};
   const profile = '/private/tmp/spd17.synthetic/home';
   const app = Object.assign(new EventEmitter(), {
     isPackaged:packaged, commandLine:{getSwitchValue:()=>profile+'/profile', hasSwitch:()=>true, appendSwitch(){}},
@@ -67,7 +70,9 @@ function lab({ticket=approved, mode=0o600, packaged=false} = {}) {
     return req;
   }};
   const modules = {
-    electron:{BrowserWindow, app, Menu:{setApplicationMenu(){}}, session:{fromPartition:()=>session}},
+    './target.json':target,
+    electron:{BrowserWindow, app, Menu:{setApplicationMenu(){},buildFromTemplate:items=>items},
+      session:{fromPartition(name){session.partition=name;return session;}}},
     'node:crypto':{X509Certificate}, 'node:https':https, '../../package.json':{version},
     'node:fs':{realpathSync:p=>p, readFileSync:()=>JSON.stringify(ticket), lstatSync:p=>({
       uid:100, mode:p.endsWith('approved-origin') ? mode : 0o700, size:300, nlink:1,
@@ -143,6 +148,63 @@ test('only a private unpackaged supervisor approval opts into a separate HTTPS l
   await x.start();
   assert.equal(x.windows.length,1);
   assert.equal(x.requests.length,1);
+});
+
+test('packaged startup rejects missing or mismatched destinations without a lab fallback', async () => {
+  const trial = {kind:'trial',origin,ca};
+  for (const target of [
+    {...trial,origin:origin.replace('https','http')}, {...trial,origin:policy.serviceOrigin},
+    {...trial,origin:origin+'/'}, {...trial,ca:''}, {...trial,ca:'invalid'}, {...trial,override:origin},
+    {kind:'release',origin}, {kind:'release',origin:policy.serviceOrigin,ca},
+    {kind:'release',origin:policy.serviceOrigin+'.example.org'}, {kind:'other',origin},
+  ]) {
+    const x=lab({packaged:true,target});
+    await x.start();
+    assert.equal(x.app.code,2);
+    assert.equal(x.requests.length,0);
+    assert.equal(x.windows.length,0);
+    assert.throws(()=>x.create());
+  }
+});
+
+test('installed trial preserves draft storage across quit, clears cookies and pins loopback TLS', async () => {
+  const x=lab({packaged:true,target:{kind:'trial',origin,ca}});
+  await x.start();
+  assert.equal(x.session.partition,'persist:sage-path-trial');
+  assert.deepEqual(x.session.cleared,['cookies']);
+  assert.equal(x.windows[0].options.focusable,true);
+  assert.equal(x.windows[0].options.webPreferences.sandbox,true);
+  assert.equal(x.requests[0].options.ca,ca);
+  assert.equal(x.verify(),-2);
+  x.requests[0].reply();
+  await tick();
+  assert.deepEqual(x.windows[0].loads,[home]);
+  assert.equal(x.verify(),0);
+  assert(x.run('onBeforeRequest',{url:policy.serviceOrigin+policy.entry}).cancel);
+  x.app.emit('will-quit');
+  assert.equal(x.session.flushes,1);
+});
+
+test('installed release uses system TLS and one fixed HTTPS origin, separate from trial and lab', async () => {
+  const target={kind:'release',origin:policy.serviceOrigin};
+  const url=target.origin+policy.entry;
+  const x=lab({packaged:true,target});
+  await x.start();
+  assert.equal(x.session.partition,'persist:sage-path');
+  assert.deepEqual(x.session.cleared,['cookies']);
+  assert.equal(x.requests.length,0);
+  assert.equal(x.session.verify,undefined);
+  assert.deepEqual(x.windows[0].loads,[url]);
+  assert(!x.run('onBeforeRequest',{url}).cancel);
+  for (const bad of [home,url.replace('https','http'),url.replace('desk.',''),target.origin+'/practice/app/'])
+    assert(x.run('onBeforeRequest',{url:bad}).cancel);
+  assert(!x.run('onHeadersReceived',{url}).cancel);
+  assert(x.run('onHeadersReceived',{url,responseHeaders:{}}).cancel);
+  const original=lab();
+  await original.start();
+  assert.equal(original.session.partition,policy.partition);
+  assert(!original.session.partition.startsWith('persist:'));
+  assert.equal(original.session.cleared,undefined);
 });
 
 test('same allowlist, never HTTP downgrade, other ports or renderer preflight',()=>{

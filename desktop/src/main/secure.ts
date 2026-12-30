@@ -116,7 +116,7 @@ function probe(origin: string, ca: string): Promise<Failure | X509Certificate> {
   });
 }
 
-// The pin lasts for the lifetime of this non-persistent partition. Chromium
+// The pin lasts for the lifetime of this process. Chromium
 // caches verifier results, so recheck validity at the request boundary too.
 export class SecureLab {
   private readonly ca: X509Certificate;

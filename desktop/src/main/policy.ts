@@ -1,6 +1,24 @@
 export const entry = '/practice/desktop/';
 export const title = 'Sage Path Lab · 隔离测试版';
 export const partition = 'sage-path-lab';
+export const serviceOrigin = 'https://desk.studytracker.xin';
+
+export type InstalledTarget =
+  | {kind: 'trial'; origin: string; ca: string}
+  | {kind: 'release'; origin: typeof serviceOrigin; ca?: never};
+
+// Read only from the app archive. A release never accepts a lab certificate.
+export function installedTarget(value: unknown): InstalledTarget {
+  if (value && typeof value === 'object') {
+    const data = value as Record<string, unknown>;
+    if (data.kind === 'release' && data.origin === serviceOrigin && Object.keys(data).length === 2)
+      return {kind: 'release', origin: serviceOrigin};
+    if (data.kind === 'trial' && typeof data.ca === 'string' && data.ca.length > 0 &&
+        Object.keys(data).length === 3)
+      return {kind: 'trial', origin: validateSecureOrigin(data.origin), ca: data.ca};
+  }
+  throw new Error('Invalid packaged destination');
+}
 
 export function validateOrigin(raw: unknown): string {
   if (typeof raw === 'string' && /^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(raw)) {
@@ -10,7 +28,7 @@ export function validateOrigin(raw: unknown): string {
   throw new Error('Missing or invalid lab origin');
 }
 
-// This separate validator is only selected by a supervisor ticket with a CA.
+// Loopback HTTPS requires a CA from the lab ticket or the packaged trial.
 export function validateSecureOrigin(raw: unknown): string {
   if (typeof raw === 'string' && /^https:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(raw)) {
     const url = new URL(raw);
@@ -24,6 +42,7 @@ function parse(raw: string, origin: string): URL | undefined {
   try {
     const url = new URL(raw);
     if (url.origin !== origin || url.username || url.password) return undefined;
+    if (origin === serviceOrigin) return url;
     if (url.protocol === 'https:') validateSecureOrigin(origin);
     else validateOrigin(origin);
     return url;
