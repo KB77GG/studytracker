@@ -1,9 +1,10 @@
-import { app, Menu, type BrowserWindow } from 'electron';
+import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { installedTarget, validateOrigin, validateSecureOrigin } from './policy';
+import { examPath, installedTarget, pageAllowed, validateOrigin, validateSecureOrigin } from './policy';
 import { installedSession, labSession } from './session';
 import { createWindow } from './window';
+import { withinExam } from './exam';
 
 // The supervisor owns the entire directory and removes it after Electron exits.
 // Never infer a server from an argument, environment variable or saved preferences.
@@ -35,6 +36,20 @@ function approval() {
   return { origin, labCaPem };
 }
 
+// Keep native text editing in the focused field. Do not install a clipboard
+// bridge or expose extra macOS services, navigation or developer shortcuts.
+function menu(edit: boolean) {
+  const items: MenuItemConstructorOptions[] = [];
+  if (process.platform === 'darwin') items.push({ label: app.name, submenu: [{ role: 'quit' }] });
+  if (edit) items.push({ label: '编辑', submenu: [
+    { role: 'undo', label: '撤销' }, { role: 'redo', label: '重做' }, { type: 'separator' },
+    { role: 'cut', label: '剪切' }, { role: 'copy', label: '复制' }, { role: 'paste', label: '粘贴' },
+    { role: 'selectAll', label: '全选' },
+  ] });
+  if (process.platform === 'darwin') items.push({ label: '窗口', submenu: [{ role: 'minimize' }, { role: 'close' }] });
+  return items.length ? Menu.buildFromTemplate(items) : null;
+}
+
 async function start() {
   const build = app.isPackaged ? installedTarget(require('./target.json')) : undefined;
   const hidden = !build && app.commandLine.hasSwitch('lab-hidden');
@@ -51,10 +66,9 @@ async function start() {
   if (!app.requestSingleInstanceLock()) return app.quit();
 
   await app.whenReady();
-  Menu.setApplicationMenu(hidden ? null : Menu.buildFromTemplate([
-    { label: app.name, submenu: [{ role: 'quit' }] },
-    { label: '窗口', submenu: [{ role: 'minimize' }, { role: 'close' }] },
-  ]));
+  const standard = hidden ? null : menu(false);
+  const editing = build ? menu(true) : null;
+  Menu.setApplicationMenu(standard);
   const session = build ? await installedSession(build) : labSession(origin, labCaPem);
   let main: BrowserWindow | undefined;
   let quitting = false;
@@ -62,8 +76,15 @@ async function start() {
     if (quitting) return;
     if (!main) {
       main = createWindow(origin, session, hidden);
+      if (editing) main.webContents.on('did-navigate', (_event, url) => {
+        // Keep the existing restricted menu throughout every exam document.
+        const editable = pageAllowed(url, origin) && !examPath(new URL(url).pathname) &&
+          withinExam(session, origin, origin + '/login', 'mainFrame');
+        Menu.setApplicationMenu(editable ? editing : standard);
+      });
       main.once('closed', () => {
         main = undefined;
+        if (editing) Menu.setApplicationMenu(standard);
         if (build) session.flushStorageData();
       });
     } else if (!hidden && !main.isFocused()) {
@@ -72,7 +93,10 @@ async function start() {
     }
   }
   app.on('before-quit', () => { quitting = true; });
-  app.on('window-all-closed', () => { /* macOS stays alive until Quit. */ });
+  // A protected exam can veto close. Quit only after the last window actually closed.
+  app.on('window-all-closed', () => {
+    if (process.platform === 'win32' && !quitting) app.quit();
+  });
   app.on('activate', restore);
   app.on('second-instance', restore);
   restore();

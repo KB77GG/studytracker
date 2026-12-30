@@ -113,6 +113,20 @@ function screen(kind) {
   return {ctx, check, query};
 }
 
+test('expired desktop sign-in points to the same account and saved local work', () => {
+  const {ctx, query} = screen('login');
+  let flag = '1';
+  ctx.sessionStorage = {
+    getItem: key => key === 'desktop-reenter' && flag,
+    removeItem(key) { assert.equal(key, 'desktop-reenter'); flag = null; },
+  };
+  runInNewContext(source('desktop_polish'), ctx);
+  const message = query('[data-reentry]').textContent;
+  assert.match(message, /登录已失效.*原账号.*这台电脑/);
+  assert.doesNotMatch(message, /应用未退出|清除草稿/);
+  assert.equal(flag, null);
+});
+
 for (const kind of ['reading','listening']) {
   test(kind + ' missing delivery never writes, fetches, overwrites or replays an unfinished draft', async () => {
     const {ctx, check, query} = screen(kind);

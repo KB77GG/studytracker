@@ -52,9 +52,11 @@ function configure(origin: string, name: string, labCaPem?: string) {
 
   const id = device();
   const offline = offlinePage(origin);
+  const recovery = offlinePage(origin, false, 'recovery');
   const retryExit = offlinePage(origin, true);
   const logout = origin + entry + 'logout';
-  const fallback = () => secure ? secure.page : (signingOut(isolated) ? retryExit : offline);
+  const isFallback = (url: string) => secure ? url === secure.page
+    : signingOut(isolated) ? url === retryExit : url === offline || url === recovery;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   function failedExit(requestId: number, contents?: WebContents | null, reason: Failure = 'connection') {
     if (exits.get(isolated) !== requestId) return;
@@ -66,12 +68,13 @@ function configure(origin: string, name: string, labCaPem?: string) {
     if (contents && !contents.isDestroyed()) void contents.loadURL(retryExit).catch(() => {});
   }
   isolated.webRequest.onBeforeRequest(({ url, method, resourceType, id: requestId, webContents }, answer) => {
-    if (resourceType === 'mainFrame' && method === 'GET' && url === fallback()) return answer({});
+    if (resourceType === 'mainFrame' && method === 'GET' && isFallback(url)) return answer({});
     if (!allowRequest(origin, url, method, resourceType) || !withinExam(isolated, origin, url, resourceType))
       return answer({ cancel: true });
     if (secure && !secure.permitted()) {
       answer({ cancel: true });
-      return secure.fail(webContents);
+      if (resourceType === 'mainFrame') secure.fail(webContents);
+      return;
     }
     if (resourceType === 'mainFrame' && url === logout) {
       clearTimeout(expiry);
@@ -81,14 +84,17 @@ function configure(origin: string, name: string, labCaPem?: string) {
     answer({});
   });
   isolated.webRequest.onErrorOccurred(({ url, resourceType, id, webContents, error }) => {
-    if (resourceType === 'mainFrame' && url === logout) return failedExit(id, webContents);
+    // Fetch, audio and background saves have their own recovery paths. Their
+    // errors can also arrive late, after a different document has loaded.
+    if (resourceType !== 'mainFrame') return;
+    if (url === logout) return failedExit(id, webContents);
     if (secure && !signingOut(isolated) && url.startsWith(origin + '/') &&
         /^net::ERR_(?:CERT_|SSL_|CONNECTION_|INTERNET_DISCONNECTED|TIMED_OUT|FAILED|EMPTY_RESPONSE)/.test(error))
       secure.fail(webContents);
   });
   const { version } = require('../../package.json');
   isolated.webRequest.onBeforeSendHeaders(({ url, method, resourceType, requestHeaders }, answer) => {
-    if (resourceType === 'mainFrame' && method === 'GET' && url === fallback()) return answer({});
+    if (resourceType === 'mainFrame' && method === 'GET' && isFallback(url)) return answer({});
     if (secure && !secure.permitted()) return answer({ cancel: true });
     const headers: Record<string, string> | undefined = channelHeaders(origin, url, method, resourceType, requestHeaders, version);
     if (headers && examPath(new URL(url).pathname)) {
@@ -105,17 +111,18 @@ function configure(origin: string, name: string, labCaPem?: string) {
     }
   });
   isolated.webRequest.onHeadersReceived(({ url, responseHeaders, resourceType, statusCode, id, webContents }, answer) => {
-    if (url === fallback()) return answer({});
+    if (isFallback(url)) return answer({});
     if (url === logout && exits.get(isolated) !== id) return answer({cancel:true});
     if (secure || app.isPackaged) {
       if ((secure && !secure.permitted()) || (signingOut(isolated) && url !== logout)) return answer({cancel:true});
       // Reject before any redirect, cookie, exam state or logout is accepted.
       if (!desktopResponse(origin, url, resourceType, statusCode, responseHeaders)) {
         answer({cancel:true});
+        if (resourceType !== 'mainFrame') return;
         const reason = rejectionReason(statusCode);
         if (url === logout) return failedExit(id, webContents, reason);
         if (secure) return secure.fail(webContents, reason);
-        if (resourceType === 'mainFrame' && webContents && !webContents.isDestroyed())
+        if (webContents && !webContents.isDestroyed())
           void webContents.loadURL(offline).catch(() => {});
         return;
       }

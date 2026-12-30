@@ -16,7 +16,7 @@ const approved = {parent:42, origin, labCaPem:ca};
 const state = {protocol:1, channel:'desktop', version, status:'ready'};
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function lab({ticket=approved, mode=0o600, packaged=false, target} = {}) {
+function lab({ticket=approved, mode=0o600, packaged=false, target, platform='darwin'} = {}) {
   const hooks = {}, timers = new Map(), requests = [], windows = [];
   const webRequest = {};
   for (const key of ['onBeforeRequest','onBeforeSendHeaders','onHeadersReceived','onBeforeRedirect','onErrorOccurred'])
@@ -32,6 +32,7 @@ function lab({ticket=approved, mode=0o600, packaged=false, target} = {}) {
     name:'Sage Path Trial', isInApplicationsFolder:()=>false,
     isPackaged:packaged, commandLine:{getSwitchValue:()=>profile+'/profile', hasSwitch:()=>true, appendSwitch(){}},
     setName(){}, setPath(){}, setAppLogsPath(){}, getPath:()=>'', requestSingleInstanceLock:()=>true,
+    quit(){app.emit('before-quit');app.emit('will-quit');app.quits=(app.quits||0)+1;},
     setActivationPolicy(){}, enableSandbox(){}, async whenReady(){}, exit(code){app.code=code;},
   });
   class BrowserWindow extends EventEmitter {
@@ -73,15 +74,16 @@ function lab({ticket=approved, mode=0o600, packaged=false, target} = {}) {
     return req;
   }};
   const modules = {
-    './target.json':target,
-    electron:{BrowserWindow, app, Menu:{setApplicationMenu(){},buildFromTemplate:items=>items},
+    './target.json':target, 'node:path':require('node:path').posix,
+    electron:{BrowserWindow, app, Menu:{setApplicationMenu(menu){app.menu=menu;},buildFromTemplate:items=>items},
       session:{fromPartition(name){session.partition=name;return session;}}},
     'node:crypto':{X509Certificate}, 'node:https':https, '../../package.json':{version},
     'node:fs':{realpathSync:p=>p, readFileSync:()=>JSON.stringify(ticket), lstatSync:p=>({
       uid:100, mode:p.endsWith('approved-origin') ? mode : 0o700, size:300, nlink:1,
       isDirectory:()=>!p.endsWith('approved-origin'), isFile:()=>p.endsWith('approved-origin'),
     })},
-    './exam':{device:()=>'synthetic', monitor(){}, observe(){}, withinExam:()=>true},
+    './exam':{device:()=>'synthetic', monitor(){}, observe(){},
+      withinExam:(_session,base,url)=>!session.examination || url===base+policy.entry || url===session.examination},
     './exam-journal':{attachJournal(){}, bindJournal(){}, clearJournals(){}},
   };
   function load(key) {
@@ -90,7 +92,7 @@ function lab({ticket=approved, mode=0o600, packaged=false, target} = {}) {
     const exports = modules[key] = {};
     runInNewContext(readFileSync(require.resolve('../dist/main/'+key.slice(2)),'utf8'), {
       exports, __dirname:'', URL, Buffer, setImmediate, require:load, console:{error(){}},
-      process:{ppid:42, platform:'darwin', env:{HOME:profile}, getuid:()=>100},
+      process:{ppid:42, platform, env:{HOME:profile}, getuid:platform==='win32'?undefined:()=>100},
       setTimeout(fn,ms){timers.set(fn,ms);return fn;}, clearTimeout(fn){timers.delete(fn);},
     });
     return exports;
@@ -186,6 +188,140 @@ test('installed trial preserves draft storage across quit, clears cookies and pi
   assert(x.run('onBeforeRequest',{url:policy.serviceOrigin+policy.entry}).cancel);
   x.app.emit('will-quit');
   assert.equal(x.session.flushes,1);
+});
+
+test('Windows opens a Chinese offline page, retries and exits only after window close', async ()=>{
+  const x=lab({packaged:true,platform:'win32',target:{kind:'trial',origin,ca}});
+  await x.start();
+  const wc=x.windows[0];
+  x.requests[0].emit('error',new Error());
+  await tick();
+  local(wc,'connection');
+  assert.match(decodeURIComponent(wc.getURL()),/暂时无法连接学习桌/);
+  assert(x.click());
+  x.requests[1].reply(); await tick();
+  assert.equal(wc.getURL(),home);
+  assert.equal(x.app.quits,undefined);
+  wc.window.emit('closed');
+  assert.equal(x.session.flushes,1);
+  x.app.emit('window-all-closed');
+  assert.equal(x.app.quits,1);
+  assert.equal(x.session.flushes,2);
+  const labOnWindows=lab({platform:'win32'});
+  await labOnWindows.start();
+  assert.equal(labOnWindows.app.code,2);
+  const mac=lab({packaged:true,target:{kind:'trial',origin,ca}});
+  await mac.start();
+  mac.windows[0].window.emit('closed');
+  mac.app.emit('window-all-closed');
+  assert.equal(mac.app.quits,undefined);
+});
+
+test('installed Mac and Windows menus allow native login editing but never add exam commands', async ()=>{
+  for (const platform of ['darwin','win32']) {
+    const x=lab({packaged:true,platform,target:{kind:'trial',origin,ca}});
+    await x.start(); x.requests[0].reply(); await tick();
+    const wc=x.windows[0];
+    const edit=()=>x.app.menu?.find(item=>item.label==='编辑');
+    const go=url=>wc.emit('did-navigate',{},url);
+    for (const page of [home,origin+'/login',home+'words/review']) {
+      go(page);
+      const roles=Array.from(edit().submenu,item=>item.role).filter(Boolean);
+      assert.deepEqual(roles,['undo','redo','cut','copy','paste','selectAll']);
+    }
+    const exam=home+'exams/1';
+    for (const page of [exam,'data:text/html,offline','https://example.invalid/']) {
+      go(page); assert(!edit());
+    }
+    x.session.examination=exam; go(home); assert(!edit());
+    x.session.examination=null; go(home); assert(edit());
+    wc.window.emit('closed'); assert(!edit());
+  }
+});
+
+test('a renderer restart keeps the same paper, partition and trial trust without a reload loop', async ()=>{
+  for (const target of [{kind:'trial',origin,ca},{kind:'release',origin:policy.serviceOrigin}]) {
+    const x=lab({packaged:true,target});
+    await x.start(); x.requests[0]?.reply(); await tick();
+    const wc=x.windows[0], desk=target.origin+policy.entry, paper=desk+'reading/1/ielts11_test1_reading/2';
+    const gone=reason=>wc.emit('render-process-gone',{}, {reason});
+    const commit=url=>wc.emit('did-navigate',{},url);
+    commit(paper);
+    gone('clean-exit');
+    assert.deepEqual(wc.loads,[desk]);
+    gone('crashed');
+    assert.deepEqual(wc.loads,[desk,paper]);
+    assert.strictEqual(wc.session,x.session);
+    assert.deepEqual(x.session.cleared,['cookies']);
+    assert(!x.run('onBeforeRequest',{url:paper}).cancel);
+    if (target.ca) assert.equal(x.verify(),0);
+    commit(paper);
+    gone('oom');
+    local(wc,'recovery',desk);
+    assert(!x.run('onBeforeRequest',{url:wc.getURL()}).cancel);
+    assert(x.run('onBeforeRequest',{url:wc.getURL()+'x'}).cancel);
+    commit(wc.getURL());
+    gone('killed');
+    assert.equal(wc.loads.length,3);
+    if (target.ca) {
+      assert.equal(x.verify(),-2);
+      assert(x.click(desk)); x.requests[1].reply(); await tick();
+      assert.equal(x.verify(),0);
+    } else await wc.loadURL(desk);
+    commit(desk); commit(paper);
+    gone('crashed'); assert.equal(wc.getURL(),paper);
+  }
+});
+
+test('renderer recovery never replays login, untrusted locations or a blocked exam detour', async ()=>{
+  for (const page of [origin+'/login',home+'logout','https://example.invalid/',home+'words/review']) {
+    const x=lab({packaged:true,target:{kind:'trial',origin,ca}});
+    await x.start(); x.requests[0].reply(); await tick();
+    const wc=x.windows[0];
+    wc.emit('did-navigate',{},page);
+    if (page.endsWith('review')) x.session.examination=home+'exams/1';
+    wc.emit('render-process-gone',{}, {reason:'crashed'});
+    assert.deepEqual(wc.loads,[home,home]);
+    wc.destroyed=true;
+    wc.emit('render-process-gone',{}, {reason:'crashed'});
+    assert.equal(wc.loads.length,2);
+  }
+});
+
+test('renderer recovery respects a disabled service and an unconfirmed logout', async ()=>{
+  const x=lab({packaged:true,target:{kind:'trial',origin,ca}});
+  await x.start();
+  x.requests[0].reply({body:JSON.stringify({...state,status:'disabled'})}); await tick();
+  const wc=x.windows[0];
+  wc.emit('did-navigate',{},wc.getURL());
+  wc.emit('render-process-gone',{}, {reason:'crashed'});
+  local(wc,'disabled');
+  assert.equal(x.requests.length,1);
+  assert(x.click()); x.requests[1].reply(); await tick();
+  wc.emit('did-navigate',{},home);
+  assert(!x.click(logout));
+  wc.emit('render-process-gone',{}, {reason:'crashed'});
+  assert.equal(wc.getURL(),logout);
+  wc.emit('render-process-gone',{}, {reason:'crashed'});
+  local(wc,'recovery',logout);
+  assert(x.run('onBeforeRequest').cancel);
+});
+
+test('installed names and connection instructions match the chosen service', async ()=>{
+  for (const target of [{kind:'trial',origin,ca},{kind:'release',origin:policy.serviceOrigin}]) {
+    const x=lab({packaged:true,target});
+    await x.start(); x.requests[0]?.emit('error',Error()); await tick();
+    const wc=x.windows[0];
+    if (!target.ca) wc.emit('did-fail-load',{},-106,'',target.origin+policy.entry,true);
+    local(wc,'connection',target.origin+policy.entry);
+    const page=decodeURIComponent(wc.getURL());
+    assert.doesNotMatch(wc.options.title+page,/隔离测试|本机测试服务|Lab/);
+    if (target.ca) assert.match(page,/试用版.*这台电脑/);
+    else { assert.match(page,/检查网络/); assert.doesNotMatch(page,/试用|本机/); }
+    wc.emit('did-navigate',{},wc.getURL());
+    wc.emit('render-process-gone',{}, {reason:'crashed'});
+    assert.equal(decodeURIComponent(wc.getURL()),page);
+  }
 });
 
 test('the Mac window confirms only an installed copy and clears the temporary title', async () => {
@@ -300,6 +436,68 @@ test('disabled and timeout pages need manual retry, no stale result or business 
   assert.equal(x.verify(),0);
 });
 
+test('a failed subrequest never navigates the paper or disarms the trusted session', async ()=>{
+  const x=lab({packaged:true,target:{kind:'trial',origin,ca}});
+  await x.start(); x.requests[0].reply(); await tick();
+  const wc=x.windows[0], paper=home+'reading/1/ielts11_test1_reading/2';
+  await wc.loadURL(paper);
+  for (const [url,resourceType,method] of [
+    [paper+'/submit','xhr','POST'],
+    [paper+'/submission?round_id='+'a'.repeat(32),'xhr','GET'],
+    [origin+'/api/practice/identity','xhr','GET'],
+    [home+'listening/2/ielts11_test1/2/audio/'+'a'.repeat(64),'media','GET'],
+    [home+'exams/8/reading/save','xhr','POST'],
+    [origin+'/static/css/desktop_login.css','stylesheet','GET'],
+  ]) {
+    const details={url,resourceType,method};
+    assert(!x.run('onBeforeRequest',details).cancel);
+    for (const failure of ['CONNECTION_RESET','INTERNET_DISCONNECTED','TIMED_OUT','CERT_INVALID','FAILED']) {
+      x.run('onErrorOccurred',{...details,error:'net::ERR_'+failure});
+      wc.emit('did-fail-load',{},-106,'synthetic',url,false);
+      assert.deepEqual(wc.loads,[home,paper]);
+      assert.equal(x.verify(),0);
+      assert(!x.run('onBeforeRequest',details).cancel);
+    }
+  }
+  assert.equal(x.verify('other'),-2);
+  x.run('onErrorOccurred',{url:home,error:'net::ERR_CONNECTION_REFUSED'});
+  local(wc,'connection');
+  assert.equal(x.verify(),-2);
+});
+
+test('untrusted subresources are still rejected, even when no window was supplied', async ()=>{
+  const x=lab(); x.create(); const wc=x.open();
+  const details={resourceType:'xhr',url:origin+'/api/practice/identity',webContents:null};
+  assert(x.run('onBeforeRequest',details).cancel);
+  x.requests[0].reply(); await tick();
+  assert(x.run('onHeadersReceived',{...details,responseHeaders:{}}).cancel);
+  x.run('onErrorOccurred',{...details,error:'net::ERR_FAILED'});
+  assert.deepEqual(wc.loads,[home]);
+  assert.equal(x.verify(),0);
+});
+
+test('even a marked 5xx on a receipt or resend stays retryable in both packaged modes', async ()=>{
+  for (const target of [{kind:'trial',origin,ca},{kind:'release',origin:policy.serviceOrigin}]) {
+    const x=lab({packaged:true,target});
+    await x.start(); x.requests[0]?.reply(); await tick();
+    for (const path of ['reading/1/ielts11_test1_reading/2','listening/2/ielts11_test1/2']) {
+      const wc=x.windows[0], paper=target.origin+policy.entry+path;
+      await wc.loadURL(paper);
+      for (const [suffix,method] of [['/submit','POST'],['/submission?round_id='+'a'.repeat(32),'GET']]) {
+        const request={resourceType:'xhr',url:paper+suffix,method};
+        assert(!x.run('onBeforeRequest',request).cancel);
+        for (const statusCode of [500,502,503,504]) {
+          assert(x.run('onHeadersReceived',{...request,statusCode}).cancel);
+          x.run('onErrorOccurred',{...request,error:'net::ERR_FAILED'});
+          assert.equal(wc.getURL(),paper);
+        }
+        for (const statusCode of [200,401,403,409])
+          assert(!x.run('onHeadersReceived',{...request,statusCode}).cancel);
+      }
+    }
+  }
+});
+
 test('unmarked runtime response is blocked before display, redirect, exam or submission handling', async ()=>{
   for (const response of [{},{statusCode:404},{statusCode:302,responseHeaders:{Location:[policy.entry]}},
     {responseHeaders:{[protocol]:['1','1']}},{responseHeaders:{[protocol]:['0']}},
@@ -311,6 +509,11 @@ test('unmarked runtime response is blocked before display, redirect, exam or sub
       resourceType:'stylesheet',responseHeaders:{}}).cancel);
     assert(x.run('onHeadersReceived',{responseHeaders:{},...response}).cancel);
     await tick();
+    if (response.resourceType==='xhr') {
+      assert.deepEqual(wc.loads,[home]);
+      assert.equal(x.verify(),0);
+      continue;
+    }
     local(wc,'incompatible');
     assert(x.run('onBeforeRequest').cancel);
     assert.equal(x.requests.length,1);
@@ -361,6 +564,16 @@ test('an unconfirmed HTTPS logout stays exit-only through an incompatible servic
   assert(!x.run('onBeforeRequest').cancel);
 });
 
+test('a marked login retry notice stays on the login page', async ()=>{
+  const x=lab(); x.create(); const wc=x.open();
+  x.requests[0].reply(); await tick();
+  const reply = {url:origin+'/login', resourceType:'mainFrame', method:'POST',
+    statusCode:429, responseHeaders:{[protocol]:['1']}};
+  assert(!x.run('onHeadersReceived',reply).cancel);
+  assert.deepEqual(wc.loads,[home]);
+  assert(x.run('onHeadersReceived',{...reply,url:home}).cancel);
+});
+
 test('a desktop marker never authorizes a cross-channel redirect or a replay of a POST', async ()=>{
   for (const [code,target,type] of [[302,home.replace('https:', 'http:')],[302,'/practice/app/'],
       [302,policy.entry+'logout'],[302,'//127.0.0.1:45555/login'],[307,home],[308,home],
@@ -373,7 +586,8 @@ test('a desktop marker never authorizes a cross-channel redirect or a replay of 
     assert(x.run('onHeadersReceived',{statusCode:code, responseHeaders:headers, method:'POST',
       url:xhr ? home+'reading/1/ielts10_test1_reading/2/submit' : origin+'/login',
       resourceType:type || 'mainFrame'}).cancel);
-    local(wc,'incompatible');
+    if (xhr) assert.deepEqual(wc.loads,[home]);
+    else local(wc,'incompatible');
     assert.equal(x.requests.length,1);
   }
   const x=lab(); x.create(); x.open(); x.requests[0].reply(); await tick();
@@ -448,6 +662,11 @@ for (const statusCode of [502,503,504]) {
       x.requests[0].reply(); await tick();
       assert(x.run('onHeadersReceived',{...details,statusCode,responseHeaders:{}}).cancel);
       await tick();
+      if (details.resourceType==='xhr') {
+        assert.deepEqual(wc.loads,[home]);
+        assert(!x.run('onBeforeRequest',details).cancel);
+        continue;
+      }
       local(wc,'connection');
       assert.equal(x.requests.length,1);
       assert(x.run('onBeforeRequest',details).cancel);

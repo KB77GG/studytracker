@@ -38,6 +38,16 @@ function checked(raw: string) {
   return JSON.stringify(item);
 }
 
+// The per-user Electron profile inherits the Windows account's ACL. Node's
+// POSIX mode bits and uid do not represent that ACL on win32.
+export function readProfileFile(path: string, maxBytes: number) {
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.nlink !== 1 || stat.size > maxBytes) throw Error();
+  if (process.platform !== 'win32' &&
+      (stat.uid !== process.getuid?.() || (stat.mode & 0o077))) throw Error();
+  return readFileSync(path, 'utf8');
+}
+
 export function attachJournal(wc: WebContents, profile: string) {
   wc.ipc.on('exam-journal', (event, raw?: string) => {
     try {
@@ -53,9 +63,7 @@ export function attachJournal(wc: WebContents, profile: string) {
               existsSync(file(key))) unlinkSync(file(key));
         }
         if (!existsSync(path)) { event.returnValue = ''; return; }
-        const stat = lstatSync(path);
-        if (!stat.isFile() || stat.size > limit || stat.uid !== process.getuid?.() || (stat.mode & 0o077)) throw Error();
-        event.returnValue = checked(readFileSync(path, 'utf8'));
+        event.returnValue = checked(readProfileFile(path, limit));
       } else {
         if (scope.section === 'finished') throw Error();
         const data = checked(raw);

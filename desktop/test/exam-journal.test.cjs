@@ -34,7 +34,7 @@ test('a server-bound subject only, never a different frame, student or session',
   assert.equal(send(raw,{url:frame.url}),false);
   assert.equal(send(raw),true);
   const file=join(root,fs.readdirSync(root)[0]);
-  assert.equal(fs.statSync(file).mode&0o777,0o600);
+  if (process.platform!=='win32') assert.equal(fs.statSync(file).mode&0o777,0o600);
   assert.equal(send(),raw);
   bind('1','c'); assert.equal(send(),'');
   bind('2'); assert.equal(send(),'');
@@ -78,3 +78,61 @@ test('logout clears only exam delivery files, including abandoned temp writes',t
   assert.deepEqual(fs.readdirSync(root).sort(),['exam-device','exam-other-listening']);
 });
 
+function profile(platform,attrs={}) {
+  // Use the compiled device and journal readers; Windows has neither getuid
+  // nor meaningful owner-only POSIX mode bits.
+  const files=new Map(), modules={};
+  const disk={
+    existsSync:name=>files.has(name),
+    lstatSync:name=>({nlink:1,size:Buffer.byteLength(files.get(name)),isFile:()=>true,
+      mode:platform==='win32'?0o666:0o600,uid:platform==='win32'?0:501,...attrs}),
+    readFileSync:name=>files.get(name),
+    writeFileSync(name,value,opts){
+      assert.equal(opts.flag,'wx');
+      assert(!files.has(name));
+      files.set(name,value);
+    },
+    renameSync(from,to){files.set(to,files.get(from));files.delete(from);},
+  };
+  function load(key){
+    if(key==='electron')return {app:{getPath:()=>'/profile'}};
+    if(key==='node:fs')return disk;
+    if(key==='node:path')return require('node:path').posix;
+    if(key==='./policy')return require('../dist/main/policy');
+    if(!key.startsWith('./'))return require(key);
+    if(modules[key])return modules[key];
+    const exports=modules[key]={};
+    require('node:vm').runInNewContext(fs.readFileSync(require.resolve('../dist/main/'+key.slice(2)),'utf8'),{
+      exports,require:load,URL,process:platform==='win32'?{platform}:{platform,getuid:()=>501}
+    });
+    return exports;
+  }
+  return {files,device:load('./exam').device,journal:load('./exam-journal')};
+}
+
+test('Windows keeps the device id and restores the same server-bound journal without POSIX uid',()=>{
+  const {device,journal,files}=profile('win32');
+  const id=device();
+  assert.match(id,/^[a-f0-9]{32}$/);
+  assert.equal(device(),id);
+  const session={},ipc=new EventEmitter(),mainFrame={url:base+'5'};
+  journal.attachJournal({session,ipc,mainFrame},'/profile');
+  journal.bindJournal(session,origin,mainFrame.url,'a'.repeat(32)+'/reading');
+  const event={senderFrame:mainFrame};
+  ipc.emit('exam-journal',event,raw);
+  assert.equal(event.returnValue,true);
+  ipc.emit('exam-journal',event);
+  assert.equal(event.returnValue,raw);
+  files.set('/profile/exam-device','z'.repeat(32));
+  assert.throws(device);
+});
+
+test('both platforms reject non-regular, linked and oversized profile files; Mac still checks uid and mode',()=>{
+  for(const platform of ['win32','darwin']){
+    for(const attrs of [{nlink:2},{isFile:()=>false},{size:33}])
+      assert.throws(profile(platform,attrs).device);
+  }
+  assert.throws(profile('darwin',{uid:512}).device);
+  assert.throws(profile('darwin',{mode:0o644}).device);
+  assert.match(profile('darwin').device(),/^[a-f0-9]{32}$/);
+});

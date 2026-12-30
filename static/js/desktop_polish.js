@@ -11,7 +11,7 @@
       if (sessionStorage.getItem('desktop-reenter') === '1') {
         sessionStorage.removeItem('desktop-reenter');
         if (note.hidden) note.hidden = false;
-        else note.textContent = '登录已失效，请重新登录。应用未退出时，用原账号可继续本机已保存的听读草稿。';
+        else note.textContent = '登录已失效。请用原账号重新登录，继续这台电脑上已保存的听力和阅读练习。';
       }
     } catch (_) { /* No storage is needed to sign in or switch accounts. */ }
   }

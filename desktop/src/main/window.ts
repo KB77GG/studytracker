@@ -22,8 +22,13 @@ export function createWindow(origin: string, session: Session, hidden: boolean) 
   const contents = win.webContents;
   attachJournal(contents, app.getPath('userData'));
   const fallback = offlinePage(origin);
+  const recovery = offlinePage(origin, false, 'recovery');
   const retryExit = offlinePage(origin, true);
   const logout = origin + entry + 'logout';
+  const home = origin + entry;
+  let lastPage = home;
+  let notice: string | undefined;
+  let lastCrash = 0, attempts = 0;
   win.on('page-title-updated', event => event.preventDefault());
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-attach-webview', event => event.preventDefault());
@@ -42,8 +47,34 @@ export function createWindow(origin: string, session: Session, hidden: boolean) 
     if (!event.isMainFrame || !pageAllowed(event.url, origin)) event.preventDefault();
   });
   contents.on('did-navigate', (_event, url) => {
-    if (url === fallback || url === retryExit || url === secure?.page || pageAllowed(url, origin))
-      contents.navigationHistory.clear();
+    // Only remember approved, committed pages. Never replay a login POST.
+    const local = url === fallback || url === retryExit || url === recovery || url === secure?.page;
+    const allowed = pageAllowed(url, origin);
+    if (notice && allowed) attempts = 0; // A successful manual retry.
+    notice = local ? url : undefined;
+    lastPage = allowed && url !== logout && url !== origin + '/login' ? url : home;
+    if (local || allowed) contents.navigationHistory.clear();
+  });
+  contents.on('render-process-gone', (_event, { reason }) => {
+    if (reason === 'clean-exit' || contents.isDestroyed()) return;
+    const now = Date.now();
+    if (now - lastCrash >= 30000) attempts = 0;
+    lastCrash = now;
+    // One automatic retry, then a local notice. Stop even if that renderer dies.
+    if (++attempts > 2) return;
+    const exiting = signingOut(session);
+    // Preserve a failed compatibility check or sign-out. No background retry.
+    const existing = secure ? secure.page : notice;
+    if (existing || attempts > 1) {
+      if (secure && !existing) return secure.fail(contents, 'recovery');
+      void contents.loadURL(existing ?? (exiting ? retryExit : recovery)).catch(() => {});
+      return;
+    }
+    if (secure && !secure.permitted()) return void secure.enter(contents);
+    // The same session keeps the owner-scoped draft and the existing exam lock.
+    // loadURL uses GET, even if the renderer died during a write.
+    const target = withinExam(session, origin, lastPage, 'mainFrame') ? lastPage : home;
+    void contents.loadURL(exiting ? logout : target).catch(() => {});
   });
   contents.on('did-fail-load', (_event, code, _description, url, mainFrame) => {
     // Logout failures are matched by request id in the session, including cancellations.

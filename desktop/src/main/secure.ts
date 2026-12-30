@@ -37,6 +37,11 @@ export function desktopResponse(origin: string, url: string, type: string, statu
                                 headers?: Record<string, string[]>) {
   const asset = url.startsWith(origin + '/static/');
   if (!asset && field(headers, marker) !== '1') return false;
+  // A server failure cannot confirm a grade or revoke access. Reject this
+  // fetch so the paper retains the pending round and offers receipt recovery.
+  if (type === 'xhr' && status >= 500 &&
+      (url.startsWith(origin + entry + 'reading/') || url.startsWith(origin + entry + 'listening/')) &&
+      /\/(?:submit|submission)$/.test(new URL(url).pathname)) return false;
   if (status >= 300 && status < 400) {
     if (status === 304) return asset;
     if (type !== 'mainFrame' || status !== 302) return false;
@@ -46,6 +51,7 @@ export function desktopResponse(origin: string, url: string, type: string, statu
     return path === entry || examPath(path) === path;
   }
   // Desktop admission and task refusals have their own localised HTML.
+  if (type === 'mainFrame' && status === 429) return url === origin + '/login';
   return type !== 'mainFrame' || [200,400,401,403,404,409,426,503].includes(status);
 }
 

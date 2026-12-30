@@ -1,9 +1,10 @@
-import { entry } from './policy';
+import { entry, serviceOrigin } from './policy';
 
 const notices = {
-  connection: ['暂时无法连接学习桌', '请确认本机测试服务已启动，再试一次。'],
-  disabled: ['桌面端尚未启用', '本机服务暂未开放桌面入口。请等老师确认开放后再试。'],
-  incompatible: ['服务版本不兼容', '无法确认这是配套的桌面服务。请联系老师检查本机服务后再试。'],
+  connection: ['暂时无法连接学习桌', '请检查网络后重试。仍然无法连接时，请联系老师。'],
+  disabled: ['学习桌暂未开放', '请等老师通知后再登录。'],
+  incompatible: ['学习桌版本不匹配', '请联系老师确认要使用的版本。'],
+  recovery: ['页面意外关闭', '请重新打开学习桌，再从作业列表继续练习。'],
 };
 export type Failure = keyof typeof notices;
 
@@ -11,7 +12,10 @@ export type Failure = keyof typeof notices;
 // scripts or external assets are available on a connection failure.
 export function offlinePage(origin: string, signingOut = false, reason: Failure = 'connection'): string {
   const [heading, explanation] = notices[reason];
-  const exit = '尚未确认退出账号。请恢复本机服务后重试，看到登录页再交给下一位同学。';
+  const trial = origin !== serviceOrigin;
+  const message = trial && reason === 'connection'
+    ? '试用版需要在这台电脑上启动配套服务。请联系老师确认后重试。' : explanation;
+  const exit = '尚未确认退出账号。请重试退出，看到登录页后再把电脑交给下一位同学。';
   const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
@@ -30,9 +34,9 @@ export function offlinePage(origin: string, signingOut = false, reason: Failure 
         text-decoration:none;border-radius:99px;padding:11px 26px}
       a:hover{background:#dbbb85}
       a:focus-visible{outline:3px solid #efca87;outline-offset:5px}
-    </style><main data-reason="${reason}"><b lang="en">Sage <i>Path</i></b><small>Lab · 隔离测试版</small>
+    </style><main data-reason="${reason}"><b lang="en">Sage <i>Path</i></b><small>${trial ? '学习桌 · 试用版' : '学习桌'}</small>
     <h1>${heading}</h1>
-    <p>${signingOut ? exit : explanation}</p>
+    <p>${signingOut ? exit : message}</p>
     <a id="retry" href="${origin}${entry}${signingOut ? 'logout' : ''}">${signingOut ? '重试退出账号' : '重试'}</a>
     </main></html>`;
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);

@@ -1,5 +1,5 @@
 export const entry = '/practice/desktop/';
-export const title = 'Sage Path Lab · 隔离测试版';
+export const title = 'Sage Path · 学习桌';
 export const partition = 'sage-path-lab';
 export const serviceOrigin = 'https://desk.studytracker.xin';
 

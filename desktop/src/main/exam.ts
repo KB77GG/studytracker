@@ -1,19 +1,18 @@
 import { app, powerMonitor, type BrowserWindow, type Session } from 'electron';
 import { randomBytes } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { entry, examPath } from './policy';
+import { readProfileFile } from './exam-journal';
 
 const current = new WeakMap<Session, string>();
 const refreshMonitor = new WeakMap<Session, () => void>();
 
 export function device() {
-  // The supervisor creates a private profile. No machine ID or global state.
+  // Use a profile-local random identifier, never the machine ID.
   const path = join(app.getPath('userData'), 'exam-device');
   if (!existsSync(path)) writeFileSync(path, randomBytes(16).toString('hex'), { flag: 'wx', mode: 0o600 });
-  const stat = lstatSync(path);
-  if (!stat.isFile() || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) throw new Error();
-  const id = readFileSync(path, 'ascii');
+  const id = readProfileFile(path, 32);
   if (!/^[a-f0-9]{32}$/.test(id)) throw new Error();
   return id;
 }
