@@ -29,15 +29,18 @@ function lab({ticket=approved, mode=0o600, packaged=false, target} = {}) {
   session.flushStorageData=()=>{session.flushes++;};
   const profile = '/private/tmp/spd17.synthetic/home';
   const app = Object.assign(new EventEmitter(), {
+    name:'Sage Path Trial', isInApplicationsFolder:()=>false,
     isPackaged:packaged, commandLine:{getSwitchValue:()=>profile+'/profile', hasSwitch:()=>true, appendSwitch(){}},
     setName(){}, setPath(){}, setAppLogsPath(){}, getPath:()=>'', requestSingleInstanceLock:()=>true,
     setActivationPolicy(){}, enableSandbox(){}, async whenReady(){}, exit(code){app.code=code;},
   });
   class BrowserWindow extends EventEmitter {
+    showInactive(){}
+    setTitle(text){this.webContents.title=text;}
     constructor(options) {
       super();
       this.webContents = Object.assign(new EventEmitter(), {
-        session, options, loads:[], getURL(){return this.loads.at(-1);}, setWindowOpenHandler(){},
+        session, options, window:this, loads:[], getURL(){return this.loads.at(-1);}, setWindowOpenHandler(){},
         isDestroyed(){return !!this.destroyed;}, navigationHistory:{clear(){}},
         async loadURL(url){this.loads.push(url);},
       });
@@ -183,6 +186,27 @@ test('installed trial preserves draft storage across quit, clears cookies and pi
   assert(x.run('onBeforeRequest',{url:policy.serviceOrigin+policy.entry}).cancel);
   x.app.emit('will-quit');
   assert.equal(x.session.flushes,1);
+});
+
+test('the Mac window confirms only an installed copy and clears the temporary title', async () => {
+  for (const installed of [true,false]) {
+    const x=lab({packaged:true,target:{kind:'trial',origin,ca}});
+    x.app.isInApplicationsFolder=()=>installed;
+    await x.start();
+    const wc=x.windows[0];
+    wc.window.emit('ready-to-show');
+    const timer=[...x.timers].find(([,ms])=>ms===8000)?.[0];
+    if (installed) {
+      assert.match(wc.title,/已安装到「应用程序」/);
+      timer();
+      assert.equal(wc.title,policy.title);
+      wc.window.emit('closed');
+      assert(!x.timers.has(timer));
+    } else {
+      assert.equal(wc.title,undefined);
+      assert.equal(timer,undefined);
+    }
+  }
 });
 
 test('installed release uses system TLS and one fixed HTTPS origin, separate from trial and lab', async () => {

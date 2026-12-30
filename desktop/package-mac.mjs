@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash, X509Certificate} from 'node:crypto';
-import {mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {join, resolve} from 'node:path';
 import {extractFile} from '@electron/asar';
@@ -85,6 +85,27 @@ if (target.kind === 'trial') {
 symlinkSync('/Applications', join(folder, 'Applications'));
 const dmg = join(out, name + '-' + arch + '.dmg');
 const image = args => execFileSync('/usr/bin/hdiutil', args, {stdio: 'inherit'});
-image(['create', '-srcfolder', folder, '-volname', name, '-fs', 'HFS+', '-format', 'UDZO', dmg]);
+const guide = join(out, 'install-layout');
+execFileSync('/usr/bin/clang', ['-fobjc-arc', '-framework', 'AppKit', '-framework', 'CoreServices',
+  '-Wno-deprecated-declarations', join(import.meta.dirname, 'mac-install.m'), '-o', guide], {stdio:'inherit'});
+// Create the background alias on the final filesystem. Do not script Finder
+// or touch any other mounted copy of the application.
+const working = join(out, 'layout.dmg');
+const volume = name + ' Install';
+image(['create', '-srcfolder', folder, '-volname', volume, '-fs', 'HFS+', '-format', 'UDRW', working]);
+const mounted = execFileSync('/usr/bin/hdiutil',
+  ['attach', '-noautoopen', '-nobrowse', '-readwrite', '-plist', working]);
+const info = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {input:mounted}));
+const partition = info['system-entities'].find(item => item['mount-point']);
+assert(partition);
+try {
+  const root = partition['mount-point'];
+  assert(root.startsWith('/Volumes/' + volume));
+  execFileSync(guide, [root, name], {stdio:'inherit'});
+} finally {
+  image(['detach', partition['dev-entry']]);
+}
+image(['convert', working, '-format', 'UDZO', '-o', dmg]);
 image(['verify', dmg]);
+unlinkSync(working);
 console.log(dmg);

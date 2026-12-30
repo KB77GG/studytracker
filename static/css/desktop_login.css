@@ -15,7 +15,8 @@ button {display:inline-flex; align-items:center; justify-content:center}
 }
 .wrap {
   min-height:100svh; display:grid;
-  background:linear-gradient(to bottom, rgb(3 6 13 / 58%),transparent 21%,transparent 72%,rgb(3 6 13 / 80%)),
+  background:linear-gradient(90deg,rgb(3 7 14 / 34%) 0%,rgb(3 7 14 / 30%) 41%,transparent 61%),
+    linear-gradient(to bottom, rgb(3 6 13 / 58%),transparent 21%,transparent 72%,rgb(3 6 13 / 80%)),
     var(--gallery) 66% 43% / cover no-repeat;
 }
 .welcome {
@@ -30,7 +31,7 @@ button {display:inline-flex; align-items:center; justify-content:center}
 }
 .auth-entry__form {
   display:grid; grid-template-columns:auto minmax(0,1fr); grid-area:3/1;
-  align-items:center; font-size:15px;
+  align-items:center; font-size:16px;
 }
 .auth-entry__form label,.field {
   height:clamp(54px,7.6vh,72px); border-bottom:1px solid rgb(251 244 230 / 48%);
@@ -40,7 +41,7 @@ button {display:inline-flex; align-items:center; justify-content:center}
 label:has(+ .field:focus-within),.field:focus-within {border-color:var(--gold); box-shadow:0 1px var(--gold)}
 .field > svg {display:none}
 .field input {flex:1; min-width:0; height:44px; outline:none; font-size:16px; caret-color:var(--gold)}
-.field input::placeholder {color:var(--ash); opacity:1}
+.field input::placeholder {color:#eee9df; opacity:1}
 .field input:autofill {box-shadow:0 0 0 50px #151d29 inset; -webkit-text-fill-color:var(--cream)}
 #passwordToggle {width:44px; height:44px; color:var(--ash); margin-right:-10px}
 #passwordToggle:hover {color:var(--gold)}
@@ -51,15 +52,18 @@ label:has(+ .field:focus-within),.field:focus-within {border-color:var(--gold); 
 }
 .primary:hover {background:var(--gold)}
 .auth-entry__error {
-  grid-area:3/1/4/-1; color:#ffbc9f; font-size:15px; margin-top:14px; overflow-wrap:anywhere;
+  grid-area:3/1/4/-1; color:#ffcfb7; font-size:16px; margin-top:14px; overflow-wrap:anywhere;
 }
-.account-note {font-size:14px; color:var(--ash); margin-top:20px}
+.account-note {
+  font-size:clamp(17px,1.3vw,18px); font-weight:500; color:#fffaf0;
+  margin-top:20px; text-shadow:0 1px 4px #03070e;
+}
 .login:has(#qrLoginPanel:not([hidden])) .account-note {display:none}
-.legal {font-size:13px; color:var(--ash); letter-spacing:.04em}
+body.gallery-login .legal p {font-size:16px; color:#f4ede0; letter-spacing:.04em}
 .legal p {display:flex; align-items:center; gap:16px}
 .legal p::before {content:""; width:40px; height:1px; background:var(--gold)}
 /* Keep the submit button independent if the optional QR script fails to arrive. */
-.qr-login {grid-area:3/1; place-self:end; font-size:15px}
+.qr-login {grid-area:3/1; place-self:end; font-size:16px}
 .qr-login__toggle {min-height:clamp(52px,4vw,60px); gap:12px}
 .qr-login__toggle:hover,.qr-login__status a {color:var(--gold); text-decoration:underline; text-underline-offset:5px}
 .login:has(#qrLoginPanel:not([hidden])) .login-heading {display:none}
@@ -69,7 +73,7 @@ label:has(+ .field:focus-within),.field:focus-within {border-color:var(--gold); 
 .qr-login__code.is-stale svg {opacity:.16}
 .qr-login__short {margin-top:10px}
 .qr-login__short b {font-size:22px; font-weight:600; letter-spacing:.2em; margin-left:8px}
-.qr-login__timer,.qr-login__status {font-size:14px; min-height:1.5em; margin-top:4px; color:var(--ash)}
+.qr-login__timer,.qr-login__status {font-size:16px; min-height:1.5em; margin-top:4px; color:#fffaf0}
 .qr-login__status.is-error {color:#ffbc9f}
 .qr-login__actions {display:flex; gap:24px; margin-top:16px}
 .qr-login__actions button {min-height:44px; font-weight:500}

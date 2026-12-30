@@ -53,7 +53,16 @@ export function createWindow(origin: string, session: Session, hidden: boolean) 
       void contents.loadURL(fallback).catch(() => {});
     }
   });
-  if (!hidden) win.once('ready-to-show', () => win.showInactive());
+  if (!hidden) win.once('ready-to-show', () => {
+    win.showInactive();
+    // A drag has no completion callback. Confirm only the copy that actually
+    // launched from Applications. Opening the mounted image is not an install.
+    if (app.isPackaged && process.platform === 'darwin' && app.isInApplicationsFolder()) {
+      win.setTitle(app.name + ' · 已安装到「应用程序」');
+      const timer = setTimeout(() => win.setTitle(title), 8000);
+      win.once('closed', () => clearTimeout(timer));
+    }
+  });
   if (secure) void secure.enter(contents);
   else void contents.loadURL(signingOut(session) ? logout : origin + entry).catch(() => {});
   return win;

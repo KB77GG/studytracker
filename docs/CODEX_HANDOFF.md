@@ -1,5 +1,21 @@
 # StudyTracker — Codex 跨账号 / 跨电脑开发交接
 
+## 2026-12-30 14:15 · Mac 登录页与安装引导
+
+- `$HOME/Desktop/sage-path-mac-trial-20261230`，`codex/sage-mac-trial-20261230@774fdc5b` 跟踪同名远端。原有两份未提交交接，本轮均续写。日用树及下文旧树未改，日用状态和 8 份修改摘要复核一致。
+- 未提交修改 `static/css/desktop_login.css` 及 `desktop/lab/{export.sha256,runtime_inputs.py}`，说明放大至 17–18px、增强对比度，更新导出校验。仅同步至本机临时试用服务的登录样式，未改答题或共享网页。本机原应用可重新进入登录页查看，原阅读仍为一份成绩。
+- 未提交修改 `desktop/package-mac.mjs`、`desktop/src/main/window.ts`、`desktop/test/connect.test.cjs`，新增未跟踪 `desktop/mac-install.m`，构建时绘制分步说明与拖动箭头。仅从应用程序启动的安装副本显示 8 秒标题提示，不监控 Finder 拷贝。
+- 在 desktop 下执行 `./node_modules/.bin/tsc -p tsconfig.json && node --test test/*.test.cjs` 54 项通过，临时依赖链接已移除。根目录 `shasum -a 256 -c desktop/lab/export.sha256` 315 项匹配，`$P -IB tests/test_desktop_gallery.py`、`$P -IB tests/test_desktop_polish.py`、`node --test tests/test_desktop_polish.js` 共 15 项通过，P 为日用树 .venv/bin/python。
+- 按下文试用参数另打本机临时签名包 `$HOME/Desktop/Sage-Path-Mac-Trial-arm64-20261230-v2.dmg`，SHA-256 为 `f7eda50d7eb09b704855682abb43ea79016d8aa1927990661565155f5ef01cff`。hdiutil verify、只读挂载、复核 Finder 图标和背景别名、复制后 codesign --verify --deep --strict 通过。三档浏览器尺寸及同代码隐藏实窗登录无溢出。原包、原挂载卷与已安装版本保留。
+- 后续用访达实看新版安装盘并确认从应用程序启动时的标题，未自动替换旧应用。验收图和布局复核脚本在 `$HOME/.local/share/studytracker/sage-mac-trial-20261230/ui-qa`。本次仅本机，未提交、推送、合并、上线、改生产库、调整开关、上传小程序或外发。
+
+## 2026-12-30 14:03 · Mac 本机试用回执
+
+- `$HOME/Desktop/sage-path-mac-trial-20261230` 位于 `codex/sage-mac-trial-20261230@774fdc5b`，本地跟踪引用一致。核对 `git status --short --branch -uall` 和 `git log -5 --oneline`，开始干净，本轮仅本机修改两份交接。下方所列日用树状态及 8 个修改文件摘要未变，未动其他树。
+- 负责人反馈已做完。`codesign --verify --deep --strict "/Applications/Sage Path Trial.app"` 通过。仅查手动试用合成库，未用自动验收库。作业已完成，完成率 100%，交卷记录与阅读成绩各一条，均为 1/2，错题编号一致，未发现重复计分。
+- 到期自动清理前可用 `sqlite3 -readonly "$HOME/.local/share/studytracker/sage-mac-trial-20261230/server/manual/w6-d0-env-lab/data/app.sqlite" "SELECT t.status,a.correct_count,a.total_count,r.correct_count,r.total_count,r.attempt_count,a.attempt_number,r.completion_rate,r.wrong_numbers_json=a.wrong_numbers_json FROM task t JOIN practice_submission_attempt a ON a.task_id=t.id JOIN reading_test_submission r ON r.task_id=t.id;"` 复核。实查用同等 SQL 和 Python SQLite mode=ro，结果 `done|1|2|1|2|1|1|100.0|1`。
+- GitHub Actions `52688692377` 结束，`pages-and-tasks` 和 `test` 失败，另有提示性 lint。仅查运行及步骤结论，未定位本轮失败原因。未验证老师后台或本人重登续答及错题界面的实际体验。先收集卡点，按第三版后续顺序推进。此次未改产品、提交、推送、部署、改库、开关或上传小程序。
+
 ## 2026-12-30 · Mac 本机安装试用
 
 - 只读计划 `origin/claude/sweet-galileo-0v54zd@608f9146` 第三版第四节 1、2。工作树 `$HOME/Desktop/sage-path-mac-trial-20261230`，新分支 `codex/sage-mac-trial-20261230`。从干净的 `8da902b2` 合入 `origin/main@2263d2c6` 得到 `bf3caf62`，合并前后文件树相同。未合并计划分支。
