@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from models import ListeningTestSubmission, PracticeRound, ReadingTestSubmission, db
 from services import practice_access as access
-from services.practice_versions import prepared, version
+from services.practice_versions import desktop_listening_section, prepared, version
 from services.task_date_gate import beijing_today, task_date_access
 
 
@@ -181,7 +181,8 @@ def bind_task(task, kind, payload, scope):
     profile = access.account_profile()
     if g.paper_task is not None:
         db.session.refresh(task)
-    if request.endpoint == "practice_desktop.listening_submit":
+    desktop_section = request.endpoint == "practice_desktop.listening_submit"
+    if desktop_section:
         from services import desktop_listening, desktop_paper
 
         if desktop_listening.scope(task) != scope or not desktop_paper.eligible(task, profile, None):
@@ -220,7 +221,12 @@ def bind_task(task, kind, payload, scope):
             or body["base_task_id"] != task.id
         ):
             return access.deny("stale_round", 409)
-    row.material_version = version(prepared(payload, kind), kind, scope)
+    if desktop_section:
+        _, row.material_version = desktop_listening_section(payload, scope)
+        if not row.material_version:
+            return access.deny("material_changed", 409)
+    else:
+        row.material_version = version(prepared(payload, kind), kind, scope)
     if "material_version" in body and body["material_version"] != row.material_version:
         return access.deny("material_changed", 409)
     task.practice_student_id = profile.id

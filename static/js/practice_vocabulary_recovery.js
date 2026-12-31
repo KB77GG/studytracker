@@ -120,7 +120,7 @@
         await this.sync();
         return;
       }
-      if (pending.kind.endsWith('corrections')) {
+      if (pending.kind.endsWith('corrections') || (this.boot.desktop && pending.verifyFirst)) {
         // Recover a saved attempt before replaying its write, including when
         // browser storage was unavailable and only the in-memory journal remains.
         await this.recover(pending);

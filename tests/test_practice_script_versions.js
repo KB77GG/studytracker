@@ -16,13 +16,15 @@ const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')
 // version which it was made for. Once such a file has changed again, give it a new one on every
 // page, and note both here. (js/practice_vocabulary_*.js wait for the first opening of their page.)
 const FILES = {
+  'js/practice_delivery.js': ['20261231-1', '8a1aed157c7adec590e00e27fe393d140155d5569845b5dc681c6e1a0be19943'],
+  'js/desktop_words.js': ['20261231-1', 'eb53e6c353b5b51ef8f35ce0386f515b6b87a64195cdd4d731ca883f6357cfb8'],
   'css/practice_shell.css': ['20261226-3', '2c36a2f52afe5c7f099bae00bd586920b7d8aaaf36f106772a6bb93fdb9d0d28'],
   'js/listening_intensive.js': ['20261226-3', '64eeba764e12f573ca2f94dc65d315e8eb93c85d2f90adcc198f9827f5a0b66c'],
   'js/mock_sprint_picker.js': ['20261226-3', 'f103240f34b60be4fdd2b1dcc5af9381178256886821073082605d52ae853e33'],
   'js/practice_motion.js': ['20261226-3', '2692b6732f85597d32811cbaef095acdf68624166c60270e4d4c8aa1d43639ad'],
   'js/practice_redo.js': ['20261226-3', '93da35940c81e8f17220c20290f05df7d95509bb013005083bec7cc3f491c2d2'],
   'js/practice_renderers.js': ['20261226-3', '04b2a7d130bac3a0097b473da4031fcc36437f437dcc0cba2030b765a425620b'],
-  'js/practice_shell.js': ['20261230-1', '354e5db11a5b3cca14729d2900525bc91f15dc60f74d11f047875a61536ff3d4'],
+  'js/practice_shell.js': ['20261231-1', '1a0836d78397b6417745d6f04c2b65227c775aeab8b2bf79ded904514140c189'],
   'js/reading_study.js': ['20261226-3', '91cf520c2b7e35008ff96efbf6572ade7334d145e351a926f34e329fb848539c'],
   'js/simulation_audio.js': ['20261226-3', 'fa560bb31c04da7cc2f6c192147d2c464d126adb5d57f33ae34e003af926d100']
 }

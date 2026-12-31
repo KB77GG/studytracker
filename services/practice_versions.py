@@ -48,6 +48,33 @@ def prepared(payload, kind):
     )
 
 
+def desktop_listening_section(payload, scope):
+    """Align and version only the assigned section, including on submission and replay."""
+    try:
+        units = payload["sections"].copy()
+        unit = units[scope - 1]
+        if unit.get("section") != scope:
+            return None, None
+        rows = unit.get("transcript", [])
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            return None, None
+        selected = prepared({**payload, "sections": [unit]}, "listening")
+        # The reviewed clip matcher still addresses a section by its original position.
+        units[scope - 1] = selected["sections"][0]
+        data = {**selected, "sections": units}
+        return data, version(data, "listening", scope)
+    except (
+        LookupError,
+        AttributeError,
+        ValueError,
+        TypeError,
+        OSError,
+        OverflowError,
+        RecursionError,
+    ):
+        return None, None
+
+
 def version(data, kind, scope):
     """Hash the same scoped, pre-redaction document in rendering, grading and review."""
     units, field = ("passages", "passage") if kind == "reading" else ("sections", "section")

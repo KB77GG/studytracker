@@ -69,7 +69,7 @@
     document.addEventListener('input', (event) => {
       if (event.target.id !== 'pv-answer') return;
       app.model.draft = event.target.value;
-      app.saveDraft();
+      app.saveDraft(true);
       if (app.model.draft.trim()) app.view.message('');
       app.view.status('待提交', '');
     });

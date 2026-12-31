@@ -526,6 +526,114 @@ class DesktopListeningTest(ReceiptCases, _DesktopCase):
         self.assertIsNone(data["review"])
         self.assertNotIn(b"<audio", self.read(self.client, self.path).data)
 
+    def test_bad_transcript_with_a_live_timeline_only_closes_its_section(self):
+        from models import Task, db
+        from services import practice_versions
+
+        # With no sidecar, the alignment code never reads a frozen transcript row.
+        segment = dict(text="Monday", start=0, end=1, original_start=0, original_end=1)
+        timeline = dict(id=self.audio.stem, audio=AUDIO, parts=[dict(segments=[segment])])
+        self.audio.with_suffix(".json").write_text(json.dumps(timeline))
+        (self.audio.parent / "other-3.wav").write_bytes(tone(440))
+        with self.app.app_context():
+            sibling = db.session.get(Task, self.sibling)
+            sibling.question_ids = json.dumps({"listening_section_number": 3})
+            db.session.commit()
+        sibling_url = self.route(self.sibling)[:-1] + "3"
+        before = self.summary()
+        version = before[self.task][self.info]["version"]
+        self.assertNotEqual(version, self.version)
+        other = before[self.sibling][self.info]
+        with self.app.app_context():
+            full = practice_versions.prepared(paper(), "listening")
+            self.assertEqual(version, practice_versions.version(full, "listening", 2))
+            self.assertEqual(other["version"], practice_versions.version(full, "listening", 3))
+        broken = paper()
+        broken["sections"][1]["transcript"] = [None]
+        self.file.write_text(json.dumps(broken))
+        with self.readonly():
+            rows = self.summary()
+            self.assertNotIn(self.info, rows[self.task])
+            self.assertEqual(rows[self.sibling][self.info], other)
+            self.assertIn(other["version"].encode(), self.read(self.client, sibling_url).data)
+            self.reject()
+            self.read(self.client, self.path + "/audio/" + version, 403)
+        sibling_body = dict(
+            self.body,
+            task_id=self.sibling,
+            section_number=3,
+            material_version=other["version"],
+            answers={"outside3": "private"},
+            round_id=uuid4().hex,
+        )
+        submitted = self.send(path=sibling_url, body=sibling_body)
+        self.assertEqual(submitted["result"]["correct"], 1)
+        with self.readonly():
+            kept = self.read(self.client, sibling_url + "/submission").json
+            self.assertEqual(kept["attempt_id"], submitted["attempt_id"])
+            self.assertEqual(kept["material_version"], other["version"])
+            self.assertEqual([unit["section"] for unit in kept["review"]["sections"]], [3])
+        self.file.write_text(json.dumps(paper()))
+        self.assertEqual(self.summary()[self.task][self.info]["version"], version)
+        original = self.send(body=dict(self.body, material_version=version))
+        receipt = self.read(self.client, self.path + "/submission").json
+        self.file.write_text(json.dumps(broken))
+        with self.readonly():
+            info = self.summary()[self.task][self.info]
+            self.assertTrue(info["score_only"])
+            self.assertEqual(
+                (info["attempt"], info["correct"], info["total"]), (original["attempt_id"], 3, 4)
+            )
+            self.assertNotIn(b"<audio", self.read(self.client, self.path).data)
+            response = self.read(self.client, self.path + "/submission").json
+            self.assertEqual(response["attempt_id"], original["attempt_id"])
+            self.assertEqual(response["result"], receipt["result"])
+            self.assertIsNone(response["review"])
+            self.assertEqual(response["review_unavailable"], "material_changed")
+            self.read(self.client, self.path + "/audio/" + version, 403)
+
+    def test_unreadable_version_preserves_the_receipt_and_hides_pending_papers(self):
+        original = self.send()
+        with patch("services.practice_versions.version", side_effect=TypeError), self.readonly():
+            rows = self.summary()
+            self.assertNotIn(self.info, rows[self.sibling])
+            self.assertTrue(rows[self.task][self.info]["score_only"])
+            self.assertNotIn(b"<audio", self.read(self.client, self.path).data)
+            self.read(self.client, self.media, 403)
+            kept = self.read(self.client, self.path + "/submission").json
+            self.assertEqual(kept["attempt_id"], original["attempt_id"])
+            self.assertIsNone(kept["review"])
+            self.reject(self.route(self.sibling))
+
+    def test_alignment_failure_during_submission_releases_the_round_for_retry(self):
+        from services import practice_versions
+
+        with self.app.app_context():
+            aligned = practice_versions.prepared(paper(), "listening")
+            aligned["sections"] = [aligned["sections"][1]]
+        # The file can change between entry checks and the grader's fresh load.
+        with patch.object(practice_versions, "prepared", side_effect=[aligned, AttributeError]):
+            self.assertEqual(self.send(409)["error"], "material_changed")
+        self.assertFalse(self.read(self.client, self.path + "/submission").json["received"])
+        original = self.send()
+        self.assertEqual(original["submission"]["attempt_count"], 1)
+        self.assertEqual(self.send()["attempt_id"], original["attempt_id"])
+
+    def test_audio_replaced_during_version_check_is_never_served_under_the_old_url(self):
+        from services import practice_versions
+
+        calculate = practice_versions.version
+        replacement = self.audio.with_suffix(".new")
+        replacement.write_bytes(tone(440))
+
+        def replace_after_version(*args):
+            version = calculate(*args)
+            replacement.replace(self.audio)
+            return version
+
+        with patch.object(practice_versions, "version", replace_after_version), self.readonly():
+            self.read(self.client, self.media, 403)
+
     def test_missing_asset_keeps_original_score_and_receipt_only(self):
         original = self.send()
         for asset in (self.audio, self.file):

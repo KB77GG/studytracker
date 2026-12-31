@@ -202,7 +202,7 @@ D1_12_TAGS = {
 HAND_IN = '{% include "exam/_hand_in.html" %}\n'
 # In the address of each file which has changed since, see test_practice_script_versions.js.
 VERSION = "20261226-3"
-SHELL_VERSION = "20261230-1"
+SHELL_VERSION = "20261231-1"
 SHELL = "url_for('static', filename='js/practice_shell.js')"
 VERSIONED_SHELL = f"url_for('static', filename='js/practice_shell.js', v='{SHELL_VERSION}')"
 
@@ -378,6 +378,17 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             # source. Keep the original SHA and compare the actual exam response,
             # including all whitespace, against the pre-homework template.
             if suffix in {"/listening", "/reading"}:
+                # Only the non-exam branch includes the practice receipt helper.
+                delivery = (
+                    "url_for('static', filename='js/practice_delivery.js', v='20261231-1') }}"
+                )
+                self.assertEqual(source.count(delivery), 1)
+                self.assertNotIn("practice_delivery.js", response.get_data(as_text=True))
+                source = source.replace(
+                    delivery,
+                    "url_for('static', filename='js/practice_delivery.js') }}"
+                    "{% if review_v2 %}?v=pwa2e{% endif %}",
+                )
                 indent = " " * (10 if suffix == "/listening" else 6)
                 caption = "".join(indent + line + "\n" for line in (
                     "{%- if not exam_context and practice_context and practice_context.assignment_note %}",

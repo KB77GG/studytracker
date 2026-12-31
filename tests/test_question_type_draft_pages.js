@@ -307,6 +307,75 @@ test('closing an older tab preserves the confirmed answer and the new local edit
   assert.deepEqual(task.kept, reopened.answers)
 })
 
+test('a lost receipt followed by a newer answer in another tab survives close and auto-save', async () => {
+  const task = practice(), store = new Map()
+  const first = await open(task, store), second = await open(task, store)
+  first.edit(1, 'FALSE')
+  const sent = first.draft.save()
+  first.last().go().lose()
+  assert.equal(await sent, false)
+  second.edit(1, 'TRUE')
+  assert.equal(await second.all(), true)
+  assert.deepEqual(task.kept, {1: 'TRUE'})
+
+  first.edit(2, 'learning')
+  first.edit(2, 'learning matters')
+  first.draft.save('pagehide')
+  first.last().go() // the refusal does not reach the closing page
+  const reopened = await open(task, store)
+  assert.deepEqual(reopened.answers, {1: 'TRUE', 2: 'learning matters'})
+  assert.equal(reopened.dirty, 1)
+  assert.equal(await reopened.all(), true)
+  assert.deepEqual(task.kept, reopened.answers)
+  assert.deepEqual(reopened.offers(), [['1', 'FALSE', 'TRUE']])
+  await reopened.restore()
+  assert.deepEqual(reopened.answers, {1: 'FALSE', 2: 'learning matters'})
+  assert.equal(reopened.notice, null)
+})
+
+test('a genuine edit made after the other tab saved is not an older unconfirmed answer', async () => {
+  const task = practice(), store = new Map()
+  const first = await open(task, store), second = await open(task, store)
+  second.edit(1, 'TRUE')
+  await second.all()
+  first.edit(1, 'NOT GIVEN')
+  const saving = first.draft.save()
+  first.last().lose()
+  assert.equal(await saving, false)
+  first.edit(2, 'learning matters')
+  const reopened = await open(task, store)
+  assert.deepEqual(reopened.offers(), [])
+  assert.equal(await reopened.all(), true)
+  assert.deepEqual(task.kept, {1: 'NOT GIVEN', 2: 'learning matters'})
+})
+
+test('an answer changed back to the initial version survives a closing PUT and repeated offline retries', async () => {
+  for (const retries of [0, 12]) {
+    const task = practice({1: 'TRUE'}), store = new Map(), first = await open(task, store)
+    first.edit(1, 'FALSE')
+    const sent = first.draft.save()
+    first.last().go().lose()
+    assert.equal(await sent, false)
+    const second = await open(task, store)
+    assert.equal(second.answers[1], 'FALSE')
+    second.edit(1, 'TRUE')
+    await second.all()
+    for (let n = 0; n < retries; n++) {
+      first.edit(2, 'learning matters'.slice(0, n + 1))
+      const retry = first.draft.save()
+      first.last().lose()
+      assert.equal(await retry, false)
+    }
+    first.edit(2, 'learning matters')
+    first.draft.save('pagehide')
+    first.last().go()
+    assert.deepEqual(task.kept, {1: 'TRUE', 2: 'learning matters'})
+    const reopened = await open(task, store)
+    assert.deepEqual(reopened.answers, task.kept)
+    assert.deepEqual(reopened.offers(), [['1', 'FALSE', 'TRUE']])
+  }
+})
+
 test('an earlier refusal is not a receipt when a second device later chooses that value', async () => {
   const task = practice(), first = await open(task), other = await open(task)
   other.edit(1, 'TRUE')

@@ -4960,6 +4960,12 @@ def _build_teacher_homework_values(
             or existing_task.reading_test_id
         )
     )
+    # Publish the same grading mode as the web teacher form. The single, group
+    # and edit routes all use these server-validated source fields.
+    if reading_test_id:
+        values["grading_mode"] = "reading_test"
+    elif existing_task and existing_task.grading_mode == "reading_test":
+        values["grading_mode"] = "image"
     values.update({
         "category": category,
         "detail": detail[:200],
@@ -5155,23 +5161,11 @@ def _create_teacher_homework(data: dict, *, force_quick: bool = False):
         return _teacher_homework_error(error, status)
 
     task = Task(
-        date=values["date"],
+        **values,
         practice_student_id=profile.id,
         student_name=profile.full_name,
-        category=values["category"],
-        detail=values["detail"],
         status="pending",
-        note=values["note"],
         created_by=user.id,
-        planned_minutes=values["planned_minutes"],
-        listening_resource_type=values["listening_resource_type"],
-        listening_exercise_id=values["listening_exercise_id"],
-        listening_access_token=values["listening_access_token"],
-        listening_training_mode=values["listening_training_mode"],
-        reading_test_id=values["reading_test_id"],
-        reading_passage_number=values["reading_passage_number"],
-        reading_access_token=values["reading_access_token"],
-        question_ids=values["question_ids"],
     )
     record_assignment(task)
     db.session.add(task)

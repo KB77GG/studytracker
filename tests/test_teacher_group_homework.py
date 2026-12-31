@@ -661,6 +661,7 @@ class TeacherGroupHomeworkTest(unittest.TestCase):
             reading = Task.query.filter(Task.reading_test_id.isnot(None)).all()
             self.assertEqual(len(listening), 3)
             self.assertEqual(len(reading), 3)
+            self.assertTrue(all(task.grading_mode == "reading_test" for task in reading))
             self.assertTrue(all(task.listening_access_token for task in listening))
             self.assertTrue(all(task.reading_access_token for task in reading))
             self.assertEqual(len({task.listening_access_token for task in listening}), 3)

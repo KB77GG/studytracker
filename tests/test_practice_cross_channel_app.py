@@ -241,6 +241,49 @@ class ReadingAcrossChannels(Channels, _Reading):
     unit = "passage"
     from tests.desktop_reading_fixture import TEST as material
 
+    def test_teacher_phone_assignment_can_be_answered_on_the_desktop(self):
+        from models import StudentProfile, Task, db
+        from services.task_date_gate import beijing_today
+
+        with self.app.app_context():
+            profile = StudentProfile.query.filter_by(user_id=self.ids["desktop"]).one()
+            name, owner = profile.full_name, profile.id
+        payload = dict(
+            student_name=name,
+            date=beijing_today().isoformat(),
+            source_type="cambridge_reading",
+            practice_test_id=self.material,
+            practice_scope=self.unit,
+            practice_passage_number=2,
+        )
+        path = "/api/miniprogram/teacher/homework"
+        client = self.app.test_client()
+        result = client.post(path, headers=self.teacher, json=payload)
+        self.assertEqual(result.status_code, 200)
+        task_id = result.json["task"]["id"]
+        self.task_ids.append(task_id)
+
+        def check_mode(expected):
+            with self.app.app_context():
+                task = db.session.get(Task, task_id)
+                self.assertEqual((task.practice_student_id, task.grading_mode), (owner, expected))
+
+        check_mode("reading_test")
+        self.assertIn("desktop_reading", self.summary()[task_id])
+        edit = f"{path}/{task_id}"
+        custom = dict(
+            payload, source_type="custom", detail="handwritten", grading_mode="reading_test"
+        )
+        self.assertEqual(client.patch(edit, headers=self.teacher, json=custom).status_code, 200)
+        check_mode("image")
+        self.assertNotIn("desktop_reading", self.summary().get(task_id, {}))
+        self.assertEqual(client.patch(edit, headers=self.teacher, json=payload).status_code, 200)
+        check_mode("reading_test")
+        self.assertEqual(self.read(self.client, self.route(task_id)).status_code, 200)
+        status, data = self.hand_in("desktop", self.right, task_id)
+        self.assertEqual(status, 200)
+        self.assertEqual(self.kept(task_id), (("done", data["result"]["accuracy"]), 1, 1))
+
 
 class ListeningAcrossChannels(Channels, _Listening):
     unit = "section"

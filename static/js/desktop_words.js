@@ -26,7 +26,107 @@
       : fields[kind];
     return Object.fromEntries(keys.map(key => [key, payload[key]]));
   }
+
+  // The full journal (tokens, question and feedback) lives only in this window.
+  // Keep one small answer per account/task across application restarts.
+  class AnswerStorage {
+    constructor(boot, sessionStore) {
+      this.session = sessionStore;
+      this.task = boot.task_id;
+      let local;
+      try { if (this.task && boot.identity_key && root.PracticeAccount?.owner) local = root.localStorage; }
+      catch (_) { /* Session and memory still work when storage is denied. */ }
+      this.local = new root.PracticeVocabularyTransport.Storage(this.task, boot.identity_key, local);
+      this.key = 'desktop-answer:v1:' + root.PracticeAccount?.owner;
+    }
+    get(key) { return this.session.get(key); }
+    put(key, value) {
+      if (key === 'pending' && /^(review\/)?(answers|corrections)$/.test(value.kind)) {
+        const {payload, context} = value;
+        if (context?.q) this.remember(context, payload);
+      }
+      return this.session.put(key, value);
+    }
+    remove(key) {
+      if (key === 'pending') {
+        const id = this.get(key)?.attempt_id;
+        if (id && id === this.local.get(this.key)?.attempt) this.clearAnswer();
+      }
+      this.session.remove(key);
+    }
+    clearAnswer() { this.local.remove(this.key); }
+    remember(model, payload) {
+      const {q, state, draft} = model, C = root.PracticeVocabularyCore;
+      if (root.PracticeAccount?.stale || !q || !/(question|correction)$/.test(state)) return;
+      const review = model.review || model.data?.review;
+      const correction = state.endsWith('correction');
+      const attempt = C.attemptId(this.task, q, review, correction);
+      const saved = {
+        attempt, mode: C.mode(q), question: q.question_id, correction,
+        retry: !!q.retry || q.correction_phase === 'retry', count: q.correction_count || 0,
+        item: review ? q.review_item_id : q.learning_question_id, session: review?.session_id,
+      };
+      if (payload) {
+        if (payload.attempt_id !== attempt) return;
+        saved.response = payload.response_kind || 'answer';
+        saved.answer = payload.answer;
+      } else if (C.choice(q, correction)) {
+        const option = C.options(q)[model.selected];
+        if (!option) return;
+        if (option.id != null) saved.optionId = option.id;
+        else saved.label = option.label;
+      } else if (!draft) {
+        if (this.local.get(this.key)?.attempt === attempt) this.clearAnswer();
+        return;
+      }
+      if (draft) saved.text = draft;
+      return this.local.put(this.key, saved);
+    }
+    revive(state) {
+      const saved = this.local.get(this.key), C = root.PracticeVocabularyCore;
+      if (!saved || !Number.isSafeInteger(saved.item) || typeof saved.attempt !== 'string') return;
+      const review = state.stage === 'review' ? state.review : null, flow = state.flow;
+      if (saved.session !== review?.session_id || (!review && !flow)) return;
+      const previous = {
+        [review ? 'review_item_id' : 'learning_question_id']: saved.item,
+        retry: saved.retry, mode: saved.mode, correction_count: saved.count,
+      };
+      if (saved.attempt !== C.attemptId(this.task, previous, review, saved.correction)) return;
+      let q = review ? C.reviewQuestion(review) : flow.current_question;
+      if (q && flow?.phase === 'retry') q = {...q, retry: true};
+      const correction = C.decideView(state).endsWith('correction');
+      const same = q && saved.question === q.question_id && saved.mode === C.mode(q) &&
+        saved.attempt === C.attemptId(this.task, q, review, correction);
+      const draft = typeof saved.text === 'string' ? saved.text : '';
+      if (!saved.response) {
+        if (!same) return;
+        const selected = C.options(q).findIndex(option => saved.optionId != null
+          ? option.id === saved.optionId : saved.label != null && option.label === saved.label);
+        this.session.put('draft:' + C.questionKey(q, review), {text: draft, selected, optionId: saved.optionId});
+        return;
+      }
+      if (!['answer','forgot'].includes(saved.response) || typeof saved.answer !== 'string') return;
+      // A receipt may already exist for an earlier question. Look it up by its
+      // original attempt, but a changed position must never receive that answer.
+      if (!same) q = previous;
+      const canRetry = same && (saved.response === 'forgot' || !C.choice(q, correction) ||
+        C.options(q).some((_, index) => C.answerValue(q, '', index) === saved.answer));
+      const kind = (review ? 'review/' : '') + (saved.correction ? 'corrections' : 'answers');
+      const payload = body(kind, {
+        ...q, attempt_id: saved.attempt, answer: saved.answer, response_kind: saved.response,
+        retry: !!q.retry, queue_token: (review || flow).queue_token,
+        session_id: review?.session_id, session_token: review?.session_token,
+      });
+      const pending = {
+        kind, payload, attempt_id: saved.attempt, context: {q, draft},
+        position: canRetry ? C.position(flow, review) : null, verifyFirst: true,
+      };
+      this.session.put('pending', pending);
+      return pending;
+    }
+  }
   function restore(page, state, pending) {
+    if (!pending) pending = page.storage.revive(state);
     if (pending && ['sync', 'review/claim', 'review/continue'].includes(pending.kind)) {
       page.storage.remove('pending');
     } else if (pending) {
@@ -128,5 +228,5 @@
     };
   }
 
-  root.DesktopWords = {body, restore, blocked, source, prepareAudio, installAudio};
+  root.DesktopWords = {body, AnswerStorage, restore, blocked, source, prepareAudio, installAudio};
 })(window);

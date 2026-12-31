@@ -13,6 +13,7 @@
         storage = null;
       }
       this.storage = new T.Storage(boot.task_id, boot.identity_key, storage);
+      if (boot.desktop) this.storage = new root.DesktopWords.AnswerStorage(boot, this.storage);
       this.client = new T.Client(boot, this.storage);
       this.view = new root.PracticeVocabularyView();
       this.player = new T.Player((state) => this.view.audio(state));
@@ -59,6 +60,7 @@
         this.storage.remove('pending');
         this.storage.remove('feedback');
         this.storage.remove('correction-draft');
+        if (this.boot.desktop) this.storage.clearAnswer();
         this.apply(state);
         return;
       }
@@ -76,7 +78,11 @@
       if (this.boot.review_only) this.apply(state);
       else await this.sync();
     }
-    saveDraft() {
+    saveDraft(edited = false) {
+      if (edited && this.boot.desktop && this.storage.remember(this.model) === false && !this.storageWarned) {
+        this.storageWarned = true;
+        this.view.toast('无法在本机保留草稿，请确认保存成功后再退出。');
+      }
       if (this.model.q)
         this.storage.put('draft:' + C.questionKey(this.model.q, this.model.data.review), {
           text: this.model.draft,
@@ -332,7 +338,7 @@
       this.model.selected = index;
       this.view.message('');
       this.view.status('待提交', '');
-      this.saveDraft();
+      this.saveDraft(true);
       document.querySelectorAll('[data-option]').forEach((node) => {
         const selected = Number(node.dataset.option) === index;
         node.setAttribute('aria-checked', String(selected));

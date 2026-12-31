@@ -13,7 +13,7 @@ const MINE = {q3: 'April', q4: 'steel'};
 
 // `browser` is what a newer one adds to an element: a dialog, for instance.
 const DIALOG = {open: false, showModal() { this.open = true; }};
-function open(path, replies, stored = new Map(), browser = DIALOG) {
+function open(path, replies, stored = new Map(), browser = DIALOG, options = {}) {
   let dialog = null, sounds = 1;
   const alerts = [], went = [], asked = [], urls = [];
   const element = tag => ({tag, children: [], style: {}, text: '', ...browser,
@@ -21,12 +21,13 @@ function open(path, replies, stored = new Map(), browser = DIALOG) {
     append(...nodes) { this.children.push(...nodes); }, remove() { dialog = null; }});
   const location = {pathname: path, search: '?token=t', href: 'http://localhost' + path,
     replace: to => went.push(to), reload: () => went.push('reload')};
+  const reset = { click() { went.push('redo'); } };
   const context = {
     URL, URLSearchParams, AbortController, location, crypto: require('node:crypto').webcrypto,
     setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, performance: {now: () => 0},
     alert: text => alerts.push(text), PracticeAccount: {owner: 'demo', leaveDesk: () => went.push('desk')},
     localStorage: {getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: k => stored.delete(k)},
-    document: {createElement: element, getElementById: id => (id === 'paperDelivery' ? dialog : null),
+    document: {createElement: element, getElementById: id => (id === 'paperDelivery' ? dialog : id === 'resetBtn' ? reset : null),
       querySelectorAll: () => [{pause: () => { sounds = 0; }}], body: {append(node) { dialog = node; }}},
     fetch: async (url, options) => {
       asked.push(options.method || 'GET');
@@ -39,8 +40,8 @@ function open(path, replies, stored = new Map(), browser = DIALOG) {
   context.PracticeAccount.request = context.fetch;
   context.window = context;
   runInNewContext(delivery + resume, context);
-  const paper = context.PracticeResume.create('reading', 'ielts11_test1_reading', '8', 2,
-    {task_type: 'assigned_task', can_write: true}, null, 'v1');
+  const paper = context.PracticeResume.create(options.kind || 'reading', options.free ? 'sample' : 'ielts11_test1_reading', options.free ? null : '8', 2,
+    {task_type: 'assigned_task', can_write: !options.readOnly}, options.history, 'v1');
   const settle = () => new Promise(resolve => setImmediate(resolve));
   return {
     paper, stored, alerts, went, asked, urls, settle, sounds: () => sounds, account: context.PracticeAccount,
@@ -55,6 +56,29 @@ function open(path, replies, stored = new Map(), browser = DIALOG) {
     }
   };
 }
+
+test('an old free submission keeps its score and can start again with the current paper', async () => {
+  const report = {review_unavailable:'version_unverified', submission:{attempt_count:1, correct_count:1, total_count:2}};
+  for (const kind of ['reading', 'listening']) {
+    const p = open('/' + kind + '/test/sample', [], new Map(), DIALOG, {kind, free:true});
+    assert.equal(p.paper.delivery.summary(report), true);
+    assert.match(p.said()[1], /1 \/ 2/);
+    assert.deepEqual(p.said().slice(2), ['用当前题目重做', '返回练习']);
+    assert.deepEqual(p.went, []);
+    await p.press('用当前题目重做');
+    assert.deepEqual(p.went, ['redo']);
+    assert.deepEqual(p.asked, []);
+  }
+});
+
+test('an unavailable historical, read-only or assigned paper offers no new attempt', () => {
+  for (const [path, options] of [[WEB, {free:true, history:'8'}], [WEB, {free:true, readOnly:true}],
+    [WEB, {}], [DESKTOP, {free:true}]]) {
+    const p = open(path, [], new Map(), DIALOG, options);
+    assert.equal(p.paper.delivery.summary({review_unavailable:'version_unverified', submission:{}}), true);
+    assert.deepEqual(p.said().slice(2), [path === WEB ? '返回练习' : '返回学习桌']);
+  }
+});
 
 test('the app says that another round counts, and waits for the student', async () => {
   for (const error of ['stale_round', 'round_conflict']) {

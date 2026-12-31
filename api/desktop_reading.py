@@ -18,10 +18,24 @@ PATH = "/reading/<task_id>/<test_id>/<passage>"
 TEST = re.compile(r"ielts[1-9][0-9]?_test[1-4]_reading")
 
 
+def _reading_assignment(task):
+    if task.grading_mode == "reading_test":
+        return True
+    # Earlier teacher mini-program assignments kept the image default. Accept
+    # only a published reading link with no competing assignment or photo work.
+    return (
+        task.grading_mode == "image"
+        and task.homework_role == "teacher"
+        and bool(task.reading_access_token)
+        and not (task.material_id or task.dictation_book_id or task.speaking_book_id)
+        and not task.evidence_photos
+    )
+
+
 def _eligible(task, profile):
     if (
         not task
-        or task.grading_mode != "reading_test"
+        or not _reading_assignment(task)
         or task.listening_exercise_id
         or not TEST.fullmatch(task.reading_test_id or "")
         or not access.valid_scope(task.reading_passage_number, "reading")

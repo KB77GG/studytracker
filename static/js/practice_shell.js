@@ -892,16 +892,49 @@
       if (!finished) writeJson(win.localStorage, name, answers);
     }
 
+    const same = (one, other) => (one || "") === (other || "");
+
+    function offer(rows) {
+      if (!rows.length) return;
+      const saved = readJson(win.localStorage, choiceKey, choices);
+      choices = Array.isArray(saved) ? saved : [];
+      for (const row of rows) {
+        if (!choices.some(old => old?.id === row.id && old.local === row.local && old.remote === row.remote)) {
+          choices.push(row);
+        }
+      }
+      writeJson(win.localStorage, choiceKey, choices);
+    }
+
     // Two tabs share the local draft. When an older tab edits one question and
     // closes, do not cache its untouched fields over another tab's newer receipt.
     // Only question-type tasks have a version. Exam snapshots stay unchanged.
-    function local(answers) {
+    function local(answers, beforeSave = false) {
       if (!base || finished || skip()) return answers;
       const latest = readJson(win.localStorage, name);
       if (!valid(latest)) return answers;
+      const pending = tried[tried.length - 1]?.answers;
+      const shared = pending && readJson(win.localStorage, key);
       const snapshot = { ...answers };
+      const rows = [];
       for (const id of Object.keys({ ...known, ...latest })) {
-        if ((answers[id] || "") === (known[id] || "")) snapshot[id] = latest[id] || "";
+        const local = answers[id], remote = latest[id] || "";
+        if (same(local, known[id])) snapshot[id] = remote;
+        // This page cached its input before sending. If the shared copy has
+        // since been replaced by a confirmed answer, an unchanged retry loses.
+        else if (!same(remote, local) && valid(shared) && same(local, pending[id]) && same(remote, shared[id])) {
+          snapshot[id] = remote;
+          rows.push({ id, local, remote });
+        }
+      }
+      if (rows.length) {
+        offer(rows.filter(row => row.local));
+        // A change back to the original answer has the same server version.
+        // Do not rely on a refusal to correct the outgoing whole-paper save.
+        if (beforeSave) {
+          merge(snapshot, answers);
+          displayChoices(snapshot);
+        }
       }
       return snapshot;
     }
@@ -939,7 +972,6 @@
        change. Of another device nothing is known: what the server has is shown then, and the own
        answer can be restored. */
     function follow(answers, before, had, { writer, refused }) {
-      const same = (one, other) => (one || "") === (other || "");
       const rows = [];
       for (const [id, remote] of Object.entries(answers)) {
         const local = had[id];
@@ -955,7 +987,7 @@
           before[id] = local;
         }
       }
-      if (rows.length) choices = (Array.isArray(choices) ? choices : []).concat(rows);
+      offer(rows);
     }
 
     function reconcile(answers, before, initial, had, news = {}) {
@@ -978,6 +1010,10 @@
         if (had[id] !== initial[id]) before[id] = initial[id];
       }
       merge(answers, before);
+      displayChoices(answers);
+    }
+
+    function displayChoices(answers) {
       if (!Array.isArray(choices)) return;
       const page = shown();
       choices = choices.filter(row => row && typeof row.local === "string" && typeof row.remote === "string"
@@ -1083,6 +1119,7 @@
     // what is newer here goes out again.
     async function save(reason, signal) {
       try {
+        if (base && tried.length && !submitting()) local({ ...shown() }, true);
         for (let turn = 0; turn < 3; turn += 1) {
           const answers = { ...shown() };
           const number = next();

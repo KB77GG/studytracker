@@ -9,7 +9,7 @@ from flask import current_app, g, request
 from models import PracticeRound, PracticeSubmissionAttempt, Task, db
 from services import practice_access as access
 from services.practice_materials import paper
-from services.practice_versions import prepared, version
+from services.practice_versions import desktop_listening_section, prepared, version
 
 
 def reviewable(stamp):
@@ -63,15 +63,20 @@ def _review(kind, task, submission, data):
     if not payload:
         return None
     source = payload
-    payload = prepared(payload, kind)
-    if version(payload, kind, scope) != row.material_version:
+    desktop_section = request.endpoint in {
+        "practice_desktop.listening_submit",
+        "practice_desktop.listening_submission",
+    }
+    if desktop_section:
+        payload, current_version = desktop_listening_section(payload, scope)
+    else:
+        payload = prepared(payload, kind)
+        current_version = version(payload, kind, scope)
+    if current_version != row.material_version:
         data["review_unavailable"] = "material_changed"
         return None
     review = paper(payload, kind, review=True, scope=scope or 0)
-    if request.endpoint in {
-        "practice_desktop.listening_submit",
-        "practice_desktop.listening_submission",
-    }:
+    if desktop_section:
         from services.desktop_listening import project
 
         projected = project(review, task, scope, row.material_version)

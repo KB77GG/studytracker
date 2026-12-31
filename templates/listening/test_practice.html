@@ -972,7 +972,7 @@ body.practice-listening-page .practice-bottom-score .result-box {
 {%- set cambridge_review = review_v2 and book.startswith('ielts') and test.source == 'idictation_xyy'
     and book[5:].isascii() and number.isascii() and not book[5:].startswith('0') and not number.startswith('0') %}
 {%- set pairs_only = review_v2 and not cambridge_review %}
-{%- endif %}{% if not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}{% include "practice/_account.html" %}<script src="{{ url_for('static', filename='js/practice_delivery.js') }}{% if review_v2 %}?v=pwa2e{% endif %}"></script><script src="{{ url_for('static', filename='js/practice_resume.js') }}"></script>{% endif %}
+{%- endif %}{% if not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}{% include "practice/_account.html" %}<script src="{{ url_for('static', filename='js/practice_delivery.js', v='20261231-1') }}"></script><script src="{{ url_for('static', filename='js/practice_resume.js') }}"></script>{% endif %}
 {% if student_desk and not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}
 <link rel="stylesheet" href="/static/css/paper.css">
 {%- if review_v2 %}
@@ -1190,7 +1190,7 @@ if (window.location.protocol === 'file:') {
 <script src="{{ url_for('static', filename='js/listening_clip_player.js') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_renderers.js', v='20261226-3') }}"></script>
 {% include "practice/_navigation_defaults.html" %}
-<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261230-1') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_shell.js', v='20261231-1') }}"></script>
 <script src="{{ url_for('static', filename='js/practice_redo.js', v='20261226-3') }}"></script>
 <script>
 const pageParams = new URLSearchParams(window.location.search);

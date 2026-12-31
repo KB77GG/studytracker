@@ -70,11 +70,18 @@
       const appBack = reviewHistory && target.startsWith('/practice/app/#')
         ? ['返回练习记录', () => location.replace(target)] : home;
       const sub = response.submission;
+      const actions = [appBack];
+      // A free paper can have a score from before material versions were recorded.
+      // Use its existing redo control so confirmation and round checks still apply.
+      if (writable && !task && !desktop && !reviewHistory && response.review_unavailable) {
+        const redo = document.getElementById('resetBtn');
+        if (redo && !redo.hidden) actions.unshift(['用当前题目重做', () => redo.click()]);
+      }
       document.querySelectorAll('audio').forEach(a => a.pause());
       panel('成绩已保留 · 原版材料不可用',
         '第 ' + sub.attempt_count + ' 次作答，' + (reviewHistory && kind === 'listening' ? '得分 ' : '答对 ') +
         sub.correct_count + ' / ' + sub.total_count + (reviewHistory && kind === 'listening' ? ' 分' : ' 题') +
-        '。无法核实原版题目，已停止展示题面和解析，成绩未重算。', [appBack]);
+        '。无法核实原版题目，已停止展示题面和解析，成绩未重算。', actions);
       return true;
     }
     let warned = false;

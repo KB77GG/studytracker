@@ -1,6 +1,7 @@
 """Desktop access to one assigned Cambridge section, including its versioned audio."""
 
 import re
+from dataclasses import dataclass
 
 from flask import g, render_template, request
 
@@ -20,6 +21,12 @@ from services import practice_access as access
 from services.ielts_exam_payload import build_simulation_payload
 
 PATH = "/listening/<task_id>/<test_id>/<section>"
+
+
+@dataclass(frozen=True)
+class _Assignment(desktop_paper.Assignment):
+    version: str | None
+    audio_stamp: tuple | None
 
 
 def _keys(payload, n):
@@ -70,36 +77,45 @@ def _assignment(task):
         receipt = desktop_paper.latest(task, profile, "listening", material, n)
         if not receipt or not practice_feedback.reviewable(receipt.attempt.submitted_at):
             return None
-    payload, keys = _material(material, n)
-    if not payload and not receipt:
+    loaded = _material(material, n)
+    if not loaded and not receipt:
         return None
-    return desktop_paper.Assignment(task, payload, keys, receipt, "listening", material, n)
+    payload, keys, version, stamp = loaded or ({}, frozenset(), None, None)
+    return _Assignment(
+        task, payload, keys, receipt, "listening", material, n, version=version, audio_stamp=stamp
+    )
 
 
 def _material(material, n):
     payload = desktop_paper.readable("listening", material)
     if not payload or payload.get("source") != "idictation_xyy":
-        return {}, frozenset()
+        return None
     try:
         keys = _keys(payload, n)
         if not keys:
-            return {}, frozenset()
+            return None
         path = listening.audio_path(payload["sections"][n - 1])
         if not path:
-            return {}, frozenset()
-        desktop_listening_audio.source_stamp(path)
-    except (KeyError, AttributeError, ValueError, TypeError, OSError, RuntimeError):
-        return {}, frozenset()
-    return payload, keys
+            return None
+        # Streaming must verify the file seen before computing this version.
+        stamp = desktop_listening_audio.source_stamp(path)
+    except (
+        LookupError,
+        AttributeError,
+        ValueError,
+        TypeError,
+        OSError,
+        RuntimeError,
+        OverflowError,
+    ):
+        return None
+    data, version = practice_versions.desktop_listening_section(payload, n)
+    return (data, keys, version, stamp) if data else None
 
 
 def summary(task):
     item = _assignment(task)
-    if not item:
-        return {}
-    if not item.payload:
-        return item.summary()
-    return item.summary(practice_versions.version(_prepared(item), "listening", item.scope))
+    return item.summary(item.version) if item else {}
 
 
 def _resolve(task_id, test_id, section):
@@ -118,20 +134,13 @@ def _resolve(task_id, test_id, section):
     return _assignment(task)
 
 
-def _prepared(item):
-    # Only derive this section. The normal version function selects the same
-    # unit from the full, unmodified document at submission and receipt time.
-    unit = item.payload["sections"][item.scope - 1]
-    return practice_versions.prepared({**item.payload, "sections": [unit]}, "listening")
-
-
 def page(task_id, test_id, section):
     item = _resolve(task_id, test_id, section)
     if not item or request.query_string:
         return render_template("practice/desktop_closed.html", reason="listening_unavailable"), 403
     if not item.payload:
         return desktop_paper.closed(item)
-    test = practice_materials.paper(_prepared(item), "listening", scope=item.scope)
+    test = practice_materials.paper(item.payload, "listening", scope=item.scope)
     version = test["material_version"]
     if item.receipt and item.receipt.material_version != version:
         return desktop_paper.closed(item)
@@ -158,11 +167,9 @@ def audio(task_id, test_id, section, version):
         path = listening.audio_path(item.payload["sections"][item.scope - 1])
         if not path:
             return access.deny()
-        stamp = desktop_listening_audio.source_stamp(path)
-        original = practice_versions.version(_prepared(item), "listening", item.scope)
-        if item.receipt and item.receipt.material_version != original:
+        if item.receipt and item.receipt.material_version != item.version:
             return access.deny()
-        return desktop_listening_audio.response(path, stamp, original, version)
+        return desktop_listening_audio.response(path, item.audio_stamp, item.version, version)
     except (OSError, ValueError, RuntimeError):
         return access.deny()
 

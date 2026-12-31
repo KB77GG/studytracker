@@ -218,6 +218,36 @@ class DesktopReadingTest(ReceiptCases, _DesktopCase):
         self.file.write_text(json.dumps(dict(paper(), source="idictation_reading_jijing")))
         self.reject()
 
+    def test_earlier_teacher_phone_paper_needs_the_original_assignment_fields(self):
+        from models import Task, db
+
+        # Before the teacher form set the mode, these were saved as image tasks.
+        with self.app.app_context():
+            owner = db.session.get(Task, self.task).practice_student_id
+            other = db.session.get(Task, self.tasks["plain"]).practice_student_id
+        self.change(grading_mode="image", homework_role="teacher", reading_access_token="sample")
+        with self.readonly():
+            self.assertIn("desktop_reading", self.summary()[self.task])
+            self.assertEqual(self.read(self.client, self.path).status_code, 200)
+        for changes in (
+            dict(reading_access_token=None),
+            dict(homework_role="self"),
+            dict(practice_student_id=other),
+            dict(evidence_photos='["submitted.jpg"]'),
+            dict(grading_mode="material"),
+        ):
+            with self.subTest(changes=changes):
+                self.change(**changes)
+                self.reject()
+                self.change(
+                    grading_mode="image",
+                    homework_role="teacher",
+                    reading_access_token="sample",
+                    practice_student_id=owner,
+                    evidence_photos=None,
+                )
+        self.send()
+
     def test_closed_methods_and_secondary_desk_parameters(self):
         with self.readonly():
             for suffix, method in (
