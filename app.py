@@ -100,6 +100,7 @@ from services.vocabulary_mastery import (
     resolve_task_vocabulary_goal,
 )
 from services import practice_vocabulary_tasks as vocabulary_tasks
+from services import web_login
 from services.ielts_practice_scoring import (
     grade_listening_jijing_answers as _grade_listening_jijing_answers,
     grade_listening_test_answers as _grade_listening_test_answers_shared,
@@ -2521,23 +2522,42 @@ def entrance_web_file(filename):
 @app.route("/login", methods=["GET", "POST"])
 def login():
     next_url = safe_local_target(request.values.get("next"), "")
+    by_name = request.args.get("mode") == "student"
+    context = dict(next_url=next_url, by_name=by_name)
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
-        user = User.query.filter_by(username=username).first()
-        if user and user.is_active and user.check_password(password):
+        identifier = request.form.get("student_name" if by_name else "username", "")
+        user, retry = web_login.authenticate(
+            identifier, request.form.get("password", ""), by_name=by_name
+        )
+        if retry:
+            flash(f"请在 {retry} 秒后再试。")
+            return render_template("login.html", **context), 429, {"Retry-After": str(retry)}
+        if user:
             login_user(user)
-            return redirect(next_url or url_for("index"))
-        flash("用户名或密码不正确，或账号已被停用。")
-    return render_template("login.html", next_url=next_url)
+            if by_name:
+                session["student_name_login"] = True
+            else:
+                session.pop("student_name_login", None)
+            response = redirect(next_url or url_for("index"))
+            if user.role == User.ROLE_STUDENT:
+                session.pop("practice_student_name", None)
+                session.pop(CLASSROOM_COOKIE_NAME, None)
+                response.delete_cookie(CLASSROOM_COOKIE_NAME)
+            return response
+        flash(
+            "请核对姓名和密码。同名请用系统用户名登录。"
+            if by_name else "用户名或密码不正确，或账号已被停用。"
+        )
+    return render_template("login.html", **context)
 
 
 # 登出路由
 @app.route("/logout")
 @login_required
 def logout():
+    by_name = session.pop("student_name_login", False)
     logout_user()
-    return redirect(url_for("login"))
+    return redirect(url_for("login", mode="student" if by_name else None))
 
 
 # ---- 课堂模式门禁 ----

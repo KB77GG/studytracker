@@ -24,8 +24,36 @@ class AuthEntryPageTests(unittest.TestCase):
         self.assertIn('href="/classroom"', page)
         self.assertIn('brand/auth-staircase-hero.png', page)
 
+    def test_student_login_has_a_direct_link_and_preserves_only_local_destinations(self):
+        username_page = self.client.get("/login?next=/student/today").get_data(as_text=True)
+        self.assertIn('href="/login?mode=student&amp;next=/student/today"', username_page)
+        self.assertNotIn('name="student_name"', username_page)
+        page = self.client.get("/login?mode=student&next=/student/today").get_data(as_text=True)
+        self.assertIn('action="/login?mode=student"', page)
+        self.assertIn('href="/login?next=/student/today"', page)
+        self.assertIn('name="student_name"', page)
+        self.assertNotIn('name="username"', page)
+        self.assertIn('name="next" value="/student/today"', page)
+        self.assertIn('autocomplete="current-password"', page)
+        self.assertIn('href="/classroom"', page)
+        self.assertIn('href="/practices"', page)
+        external = self.client.get("/login?mode=student&next=//example.com/").get_data(as_text=True)
+        self.assertNotIn("example.com", external)
+
+    def test_student_failure_does_not_switch_forms_or_reveal_an_account(self):
+        page = self.client.post(
+            "/login?mode=student",
+            data={"student_name": "合成未登记", "password": "fixture-only", "next": "/practice"},
+        ).get_data(as_text=True)
+        self.assertIn('role="alert"', page)
+        self.assertIn("同名请用系统用户名登录", page)
+        self.assertIn('action="/login?mode=student"', page)
+        self.assertIn('name="next" value="/practice"', page)
+        self.assertNotIn("合成未登记", page)
+        self.assertNotIn("fixture-only", page)
+
     def test_login_error_remains_visible_and_accessible(self):
-        with patch("app.User") as user:
+        with patch("services.web_login.User") as user:
             user.query.filter_by.return_value.first.return_value = None
             response = self.client.post(
                 "/login",

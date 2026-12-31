@@ -74,6 +74,9 @@ class AutoStudentAccountsTest(unittest.TestCase):
             db.engine.dispose()
 
     def setUp(self):
+        attempts = patch.dict("services.web_login._attempts", clear=True)
+        attempts.start()
+        self.addCleanup(attempts.stop)
         self.context = self.app.app_context()
         self.context.push()
         self.addCleanup(self.context.pop)
@@ -351,6 +354,116 @@ class AutoStudentAccountsTest(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             with client.session_transaction() as session:
                 self.assertNotIn("_user_id", session)
+
+    def _web_sign_in(self, name, password="fixture-custom-password", *, student=True, client=None):
+        g.pop("_login_user", None)
+        client = client or self.app.test_client()
+        response = client.post(
+            "/login?mode=student" if student else "/login",
+            data={"student_name" if student else "username": name, "password": password},
+        )
+        with client.session_transaction() as session:
+            return response, session.get("_user_id")
+
+    def test_student_name_and_colliding_username_are_independent_even_with_same_password(self):
+        name = self.old_profile.full_name
+        other = self._user(name, User.ROLE_ASSISTANT)
+        db.session.commit()
+        before = self._snapshot()
+        client = self.app.test_client()
+        response, signed_in = self._web_sign_in(f"  {name}  ", client=client)
+        self.assertEqual((response.location, signed_in), ("/", str(self.old_student.id)))
+        page = client.get("/", follow_redirects=True)
+        self.assertEqual((page.request.path, page.status_code), ("/student/today", 200))
+        self.assertEqual(client.get("/logout").location, "/login?mode=student")
+        response, signed_in = self._web_sign_in(name, student=False, client=client)
+        self.assertEqual((response.location, signed_in), ("/", str(other.id)))
+        page = client.get("/", follow_redirects=True)
+        self.assertEqual((page.request.path, page.status_code), ("/materials", 200))
+        self.assertEqual(client.get("/api/materials").status_code, 200)
+        self.assertEqual(client.get("/logout").location, "/login")
+        self.assertEqual(self._snapshot(), before)
+
+    def test_unlinked_username_never_supplies_the_student_password(self):
+        name = self.old_profile.full_name
+        old = self._user(name, User.ROLE_STUDENT)
+        old.set_password("only-for-the-older-account")
+        db.session.commit()
+        self.assertIsNone(self._web_sign_in(name, "only-for-the-older-account")[1])
+        self.assertIsNone(self._web_sign_in(name, student=False)[1])
+        self.assertEqual(self._web_sign_in(name)[1], str(self.old_student.id))
+        old.is_active = False
+        db.session.commit()
+        self.assertEqual(self._web_sign_in(name)[1], str(self.old_student.id))
+        self.assertIsNone(self._web_sign_in(name, "only-for-the-older-account", student=False)[1])
+        self._assert_old_rows_unchanged()
+
+    def test_ambiguous_name_requires_original_username_including_deleted_namesake(self):
+        name = self.old_profile.full_name
+        duplicate = StudentProfile(full_name=name)
+        db.session.add(duplicate)
+        for deleted in (False, True):
+            duplicate.is_deleted = deleted
+            db.session.commit()
+            self.assertIsNone(self._web_sign_in(name)[1])
+            self.assertEqual(
+                self._web_sign_in(self.old_student.username, student=False)[1],
+                str(self.old_student.id),
+            )
+
+    def test_name_requires_an_active_student_bound_to_the_exact_profile(self):
+        name = self.old_profile.full_name
+        for role in (User.ROLE_ADMIN, User.ROLE_PARENT, User.ROLE_TEACHER, User.ROLE_ASSISTANT):
+            self.old_student.role = role
+            db.session.commit()
+            self.assertIsNone(self._web_sign_in(name)[1])
+        self.old_student.role = User.ROLE_STUDENT
+        self.old_student.is_active = False
+        db.session.commit()
+        self.assertIsNone(self._web_sign_in(name)[1])
+        self.old_student.is_active = True
+        self.old_profile.is_deleted = True
+        db.session.commit()
+        self.assertIsNone(self._web_sign_in(name)[1])
+        self.old_profile.is_deleted = False
+        self.old_profile.user = None
+        db.session.commit()
+        self.assertIsNone(self._web_sign_in(name)[1])
+        self.assertIsNone(self._web_sign_in(self.assistant.username)[1])
+
+    def test_student_sign_in_drops_prior_practice_and_classroom_context_only_on_success(self):
+        client = self.app.test_client()
+        client.set_cookie("classroom_unlocked", "1")
+        with client.session_transaction() as session:
+            session["classroom_unlocked"] = True
+            session["practice_student_name"] = "合成旧生"
+        self._web_sign_in(self.old_profile.full_name, "wrong", client=client)
+        self.assertIsNotNone(client.get_cookie("classroom_unlocked"))
+        with client.session_transaction() as session:
+            self.assertEqual(session["practice_student_name"], "合成旧生")
+        self._web_sign_in(self.old_profile.full_name, client=client)
+        self.assertIsNone(client.get_cookie("classroom_unlocked"))
+        with client.session_transaction() as session:
+            self.assertNotIn("classroom_unlocked", session)
+            self.assertNotIn("practice_student_name", session)
+
+    def test_web_sign_in_limits_are_shared_by_account_not_by_school_or_spelling(self):
+        name = self.old_profile.full_name
+        other = self._user(name, User.ROLE_ASSISTANT)
+        second = self._user("fixture-second", User.ROLE_STUDENT)
+        db.session.add(StudentProfile(full_name="合成乙", user=second))
+        db.session.commit()
+        with patch("services.web_login._LIMIT", 2), patch("services.web_login._WINDOW", 30):
+            with patch("services.web_login.time.monotonic", return_value=100):
+                self._web_sign_in(name, "wrong")
+                self._web_sign_in(self.old_student.username, "wrong", student=False)
+                response, signed_in = self._web_sign_in(name)
+                self.assertEqual((response.status_code, signed_in), (429, None))
+                self.assertEqual(response.headers["Retry-After"], "30")
+                self.assertEqual(self._web_sign_in(name, student=False)[1], str(other.id))
+                self.assertEqual(self._web_sign_in("合成乙")[1], str(second.id))
+            with patch("services.web_login.time.monotonic", return_value=130):
+                self.assertEqual(self._web_sign_in(name)[1], str(self.old_student.id))
 
     def test_existing_wechat_bindings_and_parent_children_remain_usable(self):
         self.assertEqual(self._create().status_code, 200)

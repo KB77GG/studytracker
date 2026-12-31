@@ -3,32 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>账号登录 · Sage Path</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+  <title>{{ '学生姓名登录' if by_name else '账号登录' }} · Sage Path</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .login-methods {
+      display: flex;
+      gap: 4px;
+      margin-top: 22px;
+      padding: 4px;
+      border-radius: 12px;
+      background: #edf0f3;
+    }
+    .login-methods a {
+      flex: 1;
+      padding: 11px 2px;
+      color: #42566a;
+      font-size: 15px;
+      line-height: 1.5;
+      text-align: center;
+      text-decoration: none;
+      border-radius: 9px;
+    }
+    .login-methods a[aria-current] {
+      background: #fff;
+      color: #10263f;
+      font-weight: 650;
+      box-shadow: 0 1px 4px #10263f24;
+    }
+    .login-methods a:hover, .login-methods a:focus-visible { text-decoration: underline; }
+    .login-methods + form.auth-entry__form[method="post"] { margin-top: 26px; }
+    #passwordToggle[aria-pressed="false"] .eye-slash { display: none; }
+  </style>
 </head>
 <body class="auth-entry-body">
   {% from "auth/_entrance_shell.html" import entrance_shell %}
   {% call entrance_shell('loginTitle') %}
   <div class="auth-entry__heading">
     <h1 id="loginTitle">欢迎回来</h1>
-    <p>请登录您的账号继续学习之旅</p>
   </div>
 
-  <form method="post" class="auth-entry__form" action="{{ url_for('login') }}">
+  <nav class="login-methods" aria-label="登录方式">
+    <a href="{{ url_for('login', next=next_url or None) }}"
+       {% if not by_name %}aria-current="page"{% endif %}>用户名登录</a>
+    <a href="{{ url_for('login', mode='student', next=next_url or None) }}"
+       {% if by_name %}aria-current="page"{% endif %}>学生姓名登录</a>
+  </nav>
+
+  <form method="post" class="auth-entry__form" action="{{ url_for('login', mode='student' if by_name else None) }}">
     {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    {% set field = 'student_name' if by_name else 'username' %}
     <div class="auth-entry__field">
-      <label for="username">用户名</label>
+      <label for="{{ field }}">{{ '学生姓名' if by_name else '用户名' }}</label>
       <input type="text"
-             id="username"
-             name="username"
-             placeholder="请输入用户名"
+             id="{{ field }}"
+             name="{{ field }}"
+             placeholder="{{ '请输入老师登记的姓名' if by_name else '请输入用户名' }}"
              autocomplete="username"
              required>
     </div>
 
     <div class="auth-entry__field">
-      <label for="password">密码</label>
+      <label for="password">{{ '网页密码' if by_name else '密码' }}</label>
       <div class="auth-entry__password-wrap">
         <input type="password"
                id="password"
@@ -42,20 +77,24 @@
                 aria-label="显示密码"
                 aria-controls="password"
                 aria-pressed="false">
-          <i class="far fa-eye" aria-hidden="true"></i>
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/>
+            <circle cx="12" cy="12" r="3"/>
+            <path class="eye-slash" d="M3 3L21 21"/>
+          </svg>
         </button>
       </div>
     </div>
 
     <button type="submit" class="auth-entry__primary">
       <span>登录</span>
-      <i class="fas fa-arrow-right" aria-hidden="true"></i>
+      <span aria-hidden="true">→</span>
     </button>
 
     {% with messages = get_flashed_messages() %}
     {% if messages %}
     <div class="auth-entry__error" role="alert" aria-live="assertive">
-      <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
       <span>{{ messages[0] }}</span>
     </div>
     {% endif %}
@@ -66,13 +105,17 @@
 
   <a class="auth-entry__alternate" href="/practices">
     <span class="auth-entry__alternate-icon" aria-hidden="true">
-      <i class="far fa-user"></i>
+      <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="7" r="4"/>
+        <path d="M4 21V19C4 12 20 12 20 19V21Z"/>
+      </svg>
     </span>
     <span class="auth-entry__alternate-copy">
       <strong>学生练习入口</strong>
       <span>只需输入老师登记的姓名</span>
     </span>
-    <i class="fas fa-arrow-right auth-entry__alternate-arrow" aria-hidden="true"></i>
+    <span class="auth-entry__alternate-arrow" aria-hidden="true">→</span>
   </a>
 
   <p class="auth-entry__quiet-link">
@@ -92,11 +135,6 @@
         password.type = shouldShow ? 'text' : 'password';
         toggle.setAttribute('aria-pressed', shouldShow ? 'true' : 'false');
         toggle.setAttribute('aria-label', shouldShow ? '隐藏密码' : '显示密码');
-        const icon = toggle.querySelector('i');
-        if (icon) {
-          icon.classList.toggle('fa-eye', !shouldShow);
-          icon.classList.toggle('fa-eye-slash', shouldShow);
-        }
       });
     })();
   </script>
