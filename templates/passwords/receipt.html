@@ -1,0 +1,11 @@
+{% extends "passwords/base.html" %}
+{% set title = "学生密码已重置" %}
+{% set back_label = "学生列表" %}
+{% set back_url = url_for('student_passwords.roster') %}
+{% block body %}
+  <p class="pw-person">{{ recipient.full_name }} <span>用户名 {{ recipient.username }}</span></p>
+  <p>请将这份临时密码单独发给学生本人，提醒学生登录后及时修改。离开此页后无法再次查看。</p>
+  <code id="temporary-password">{{ temporary }}</code>
+  <button class="pw-primary" type="button" id="copy-password" hidden>复制临时密码</button>
+  <p id="copy-result" role="status" class="pw-note">也可长按或选中密码进行复制。</p>
+{% endblock %}

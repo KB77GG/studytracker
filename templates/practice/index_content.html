@@ -568,6 +568,9 @@ a.practice-resource:hover {
       <div class="practice-identity__hint" id="practiceIdentityHint">
         {{ practice_staff_hint if is_practice_staff_mode else '输入后台学生档案中的姓名后，刷题记录会同步到后台。' }}
       </div>
+      {% if current_user.is_authenticated and current_user.role == 'student' %}
+      <a href="/student/password?source=practice">修改网页密码</a>
+      {% endif %}
     </div>
     <form class="practice-identity__form" id="practiceIdentityForm" {% if is_practice_staff_mode %}hidden{% endif %}>
       <input type="text" id="practiceStudentName" placeholder="学生姓名" autocomplete="name">
@@ -576,6 +579,7 @@ a.practice-resource:hover {
     <button class="practice-identity__switch" type="button" id="practiceIdentitySwitch" hidden>切换学生</button>
     <div class="practice-identity__error" id="practiceIdentityError"></div>
   </section>
+  {% include "passwords/_reminder.html" %}
 
   <section class="practice-assigned" id="practiceAssignedTasks" aria-label="刷题任务">
     <div class="practice-assigned__head">

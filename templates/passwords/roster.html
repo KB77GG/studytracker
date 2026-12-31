@@ -1,0 +1,22 @@
+{% extends "passwords/base.html" %}
+{% set title = "学生密码" %}
+{% set back_label = "后台" %}
+{% set back_url = url_for('index') %}
+{% block body %}
+  {% if students %}
+  <p>选择需要重置网页密码的学生。同名时请核对系统用户名。</p>
+  <label for="filter" hidden>查找学生</label>
+  <input type="search" id="filter" placeholder="输入姓名或系统用户名" autocomplete="off" hidden>
+  <ul class="pw-list">
+    {% for student in students %}
+    <li><a href="{{ url_for('student_passwords.reset', student_id=student.id) }}">
+      <span>{{ student.full_name }}<small>用户名 {{ student.user.username }}</small></span>
+      <span>重置密码</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  <p id="no-match" role="status" hidden>没有匹配的学生，请核对姓名或联系管理员确认关联。</p>
+  {% else %}
+  <p>暂无可重置密码的学生。请联系管理员确认师生关联和学生账号状态。</p>
+  {% endif %}
+{% endblock %}

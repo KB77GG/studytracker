@@ -1,0 +1,34 @@
+{% extends "passwords/base.html" %}
+{% set title = "重置学生密码" if reset else "修改网页密码" %}
+{% set back_label = "学生列表" if reset else ("练习中心" if practice else "今日计划") %}
+{% set back_url = url_for('student_passwords.roster') if reset else back %}
+{% block body %}
+  {% if expired %}
+  <p class="pw-error" role="alert">页面已过期或账号关联已变化。密码未修改，请返回{{ back_label }}后重试。</p>
+  {% else %}
+  {% if reset %}
+  <p class="pw-person">{{ recipient.full_name }} <span>用户名 {{ recipient.username }}</span></p>
+  <p>请先确认学生身份。重置后，原密码立即失效，学生需要重新登录网页。下一页只显示一次临时密码。</p>
+  {% else %}
+  <p>姓名和用户名登录都使用这个密码。修改后，其他设备需重新登录网页，微信小程序不受影响。</p>
+  {% endif %}
+  {% if error %}<p class="pw-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ request.path }}{{ '?source=practice' if practice else '' }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="current_password">{{ '你本人的网页密码' if reset else '当前网页密码' }}</label>
+    <input type="password" id="current_password" name="current_password" autocomplete="current-password"
+           placeholder="{{ '请输入你登录后台时的密码' if reset else '首次修改请填老师发的密码' }}" required>
+    {% if not reset %}
+    <label for="new_password">新密码</label>
+    <p class="pw-hint" id="password-rule">{{ minimum }} 至 {{ maximum }} 个字符，可以用一句好记的长句，支持中文和空格。</p>
+    <input type="password" id="new_password" name="new_password" autocomplete="new-password"
+           aria-describedby="password-rule" minlength="{{ minimum }}" required>
+    <label for="confirm_password">确认新密码</label>
+    <input type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" required>
+    {% endif %}
+    <label class="pw-show" hidden><input type="checkbox" id="show-passwords">显示密码</label>
+    <button class="pw-primary" type="submit">{{ "确认重置" if reset else "保存新密码" }}</button>
+  </form>
+  {% if not reset %}<p class="pw-note">忘记当前密码？请联系老师重置。</p>{% endif %}
+  {% endif %}
+{% endblock %}

@@ -100,7 +100,7 @@ from services.vocabulary_mastery import (
     resolve_task_vocabulary_goal,
 )
 from services import practice_vocabulary_tasks as vocabulary_tasks
-from services import web_login
+from services import student_passwords, web_login
 from services.ielts_practice_scoring import (
     grade_listening_jijing_answers as _grade_listening_jijing_answers,
     grade_listening_test_answers as _grade_listening_test_answers_shared,
@@ -2482,7 +2482,8 @@ login_manager.login_view = "login"
 
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    user = db.session.get(User, int(user_id))
+    return user if user and student_passwords.session_current(user) else None
 
 # 首页路由
 @app.route("/")
@@ -2532,7 +2533,7 @@ def login():
         if retry:
             flash(f"请在 {retry} 秒后再试。")
             return render_template("login.html", **context), 429, {"Retry-After": str(retry)}
-        if user:
+        if user and student_passwords.begin_login(user):
             login_user(user)
             if by_name:
                 session["student_name_login"] = True
@@ -2556,6 +2557,7 @@ def login():
 @login_required
 def logout():
     by_name = session.pop("student_name_login", False)
+    session.pop("password_form_id", None)
     logout_user()
     return redirect(url_for("login", mode="student" if by_name else None))
 
@@ -2918,6 +2920,8 @@ def api_change_password(uid):
     if len(new_password) < 6:
         return jsonify({"ok": False, "error": "too_short"}), 400
     u.set_password(new_password)
+    if u.role == User.ROLE_STUDENT:
+        student_passwords.record(u.id, current_user.id, "reset")
     db.session.commit()
     return jsonify({"ok": True})
 

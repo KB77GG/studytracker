@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · Sage Path</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='student_passwords.css') }}">
+  <script src="{{ url_for('static', filename='js/student_passwords.js') }}" defer></script>
+</head>
+<body class="pw-page">
+  <header class="pw-head">
+    <span><img src="{{ url_for('static', filename='brand/sagepath-mark.png') }}" alt="">Sage Path</span>
+    <a href="{{ back_url }}">返回{{ back_label }}</a>
+  </header>
+  <main class="pw-card">
+    <h1>{{ title }}</h1>
+    {% block body %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,4 +1,9 @@
 {% extends "base.html" %}
+{% block extra_head %}
+{% if current_user.is_authenticated and current_user.role == 'student' %}
+<link rel="stylesheet" href="{{ url_for('static', filename='student_passwords.css') }}">
+{% endif %}
+{% endblock %}
 
 {% block page_subtitle %}Practice Library{% endblock %}
 {% block page_title %}刷题 / 模考{% endblock %}
