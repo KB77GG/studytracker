@@ -562,6 +562,87 @@ class DesktopWordsTest(_DesktopCase):
     def test_web_and_desktop_reading_replay_and_first_grade(self):
         self.compare("reading")
 
+    def test_parent_sees_first_score_and_latest_meaning_answers_after_retry(self):
+        from models import ParentStudentLink
+
+        receipt = self.play(True, "reading")
+        with self.app.app_context():
+            name = db.session.get(Task, self.id).student_name
+            parent = User(username="parent-" + name, password_hash="fixture", role=User.ROLE_PARENT)
+            db.session.add(ParentStudentLink(parent=parent, student_name=name))
+            db.session.commit()
+            self.ids["parent"] = parent.id
+
+        def remove_parent():
+            with self.app.app_context():
+                ParentStudentLink.query.filter_by(parent_id=self.ids["parent"]).delete()
+                User.query.filter_by(id=self.ids["parent"]).delete()
+                db.session.commit()
+
+        self.addCleanup(remove_parent)
+        visitor = self.app.test_client()
+        headers = self.bearer("parent")
+        path = f"/api/miniprogram/parent/tasks/{self.id}"
+
+        def detail():
+            with self.no_writes():
+                response = visitor.get(path, headers=headers)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("queue_token", response.text)
+            self.assertNotIn("attempt_id", response.text)
+            return response.json["detail"]
+
+        result = detail()
+        self.assertEqual(result["accuracy"], receipt["accuracy"])
+        self.assertIn("首答 1/2 题正确", result["summary_text"])
+        self.assertIn("最近作答", result["summary_text"])
+        self.assertEqual(result["summary"]["correct_total"], 2)
+        self.assertEqual(len(result["items"]), 2)
+        for item in result["items"]:
+            self.assertEqual(item["student_answer"], item["correct_answer"])
+            self.assertEqual(item["correct_answer"], item["translation"])
+
+        with self.no_writes():
+            stats = visitor.get(
+                "/api/miniprogram/parent/stats", query_string={"student_name": name}, headers=headers
+            )
+        self.assertEqual(stats.status_code, 200)
+        summary = next(row for row in stats.json["recent"] if row["id"] == self.id)
+        self.assertEqual(summary["result_summary"], result["summary_text"])
+        self.assertEqual(summary["accuracy"], result["accuracy"])
+
+        with self.app.app_context():
+            row = DictationRecord.query.filter_by(task_id=self.id, is_first_attempt=False).one()
+            word_id = row.word_id
+            db.session.get(DictationWord, word_id).translation = "更新后的词义"
+            db.session.commit()
+        items = {item["id"]: item for item in detail()["items"]}
+        original = items[f"word-{word_id}"]
+        self.assertEqual(original["correct_answer"], original["student_answer"])
+        self.assertNotEqual(original["correct_answer"], "更新后的词义")
+
+        with self.app.app_context():
+            row = DictationRecord.query.filter_by(task_id=self.id, is_first_attempt=False).one()
+            row.attempt_id = "unmatched"
+            db.session.commit()
+        items = {item["id"]: item for item in detail()["items"]}
+        self.assertEqual(items[f"word-{word_id}"]["correct_answer"], "暂无可核对的答案")
+
+    def test_teacher_review_displays_zero_scores_and_leaves_ungraded_fields_empty(self):
+        teacher = self.signed_in("teacher", base="http://localhost")
+        for accuracy, completion in ((None, None), (0, 0), (0, 100), (50, 100)):
+            with self.subTest(accuracy=accuracy, completion=completion):
+                self.change(accuracy=accuracy, completion_rate=completion)
+                review = teacher.get(f"/tasks/{self.id}/review")
+                self.assertEqual(review.status_code, 200)
+                for field, expected in (("accuracy", accuracy), ("completionRate", completion)):
+                    value = re.search(rf'id="{field}" value="([^"]*)"', review.text)[1]
+                    if expected is None:
+                        self.assertEqual(value, "")
+                    else:
+                        self.assertTrue(value, field)
+                        self.assertEqual(float(value), expected)
+
     def test_web_and_desktop_writing_replay_and_first_grade(self):
         self.compare("writing")
 

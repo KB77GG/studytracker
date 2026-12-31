@@ -298,6 +298,26 @@ test('a refusal is shown as what it is, also when the save goes out beside anoth
   }
 })
 
+test('an expired session at collection keeps the lock and stops automatic retries', async () => {
+  const page = await begun({ left: 9 })
+  page.hold = one => {
+    if (one.action !== 'expire') return false
+    one.reply(401, { ok: false, error: 'login_required' })
+    return true
+  }
+  await page.pass(35)
+  assert.equal(page.requests.filter(one => one.action === 'expire').length, 1)
+  assert.equal(page.loads, 0)
+  assert.equal(page.elements.reason.textContent, '登录已失效')
+  assert.match(page.elements.help.textContent, /完全退出学习桌.*最新密码.*核对收卷/)
+  assert.equal(page.label(), '尚未确认收卷')
+  assert.equal(page.elements.leave.hidden, true)
+  assert.equal(page.elements.retry.hidden, true)
+  assert.equal(page.elements.notice.hidden, true)
+  assert.equal(page.elements.desk.hidden, true)
+  assert.equal(page.kept[1], 'FALSE')
+})
+
 test('what was sent before the page took over the draft of the server confirms no later edit', async () => {
   const page = await begun({ left: 60 })
   await page.pass(page.left() / 1000 - 11.5)

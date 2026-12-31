@@ -202,11 +202,14 @@
       stats([
         [r.retry_count || 0, '再测完成'],
         [r.deferred_review_count || r.needs_review_count || 0, '仍待复习'],
-        [r.skipped_count || 0, '资料不足跳过'],
+        [r.skipped_count || 0, data.desktop ? '未出题' : '资料不足跳过'],
       ]),
     );
+    if (data.desktop && r.skipped_count > 0) {
+      card.append(el('p', 'note', '部分练习因材料不足未出题，不算漏答，也不计入成绩。'));
+    }
     card.append(
-      el('p', 'note', '首答成绩已记录；再测用于巩固，不改变首答成绩；仍待复习的词会进入后续复习。'),
+      el('p', 'note', '首答成绩已记录。再测用于巩固，不改变首答成绩。仍待复习的词会进入后续复习。'),
     );
     if (!data.review_only && data.task_id) {
       const next = el('a', 'pv-review-link', '查看今日错词复习');

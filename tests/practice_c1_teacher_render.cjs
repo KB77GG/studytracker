@@ -96,6 +96,7 @@ function extract() {
         { timeout: 15000 },
       );
       out.tasks[id] = await page.evaluate(extract);
+      out.tasks[id].evidence = await page.locator('#taskInspectorEvidence').innerText();
       if (input.shots) {
         await page.locator('#attemptHistoryModal .card').screenshot({ path: path.join(input.shots, `task-${id}.png`) });
       }

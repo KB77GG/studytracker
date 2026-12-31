@@ -3,7 +3,7 @@
 
     curl -s -o /dev/null "https://studytracker.xin/login?look-123"
     .venv/bin/python scripts/check_practice_release.py --app /root/apps/studytracker \\
-        --base 2263d2c6 --release COMMIT --log /var/log/nginx/access.log* --mark look-123 \\
+        --base a02c31f4 --release COMMIT --log /var/log/nginx/access.log* --mark look-123 \\
         --pid "$(systemctl show studytracker -p MainPID --value)"
 
 First all that scripts/check_mock_exam_release.py looks at, then what only this release changes:
@@ -30,6 +30,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from models import (
+    ClassFeedback,
     ClassroomGrant,
     ParentStudentLink,
     PlanItem,
@@ -45,7 +46,7 @@ from models import (
 )
 from scripts import audit_practice_task_visibility as visibility
 from scripts import check_mock_exam_release as first
-from services import classroom_passcode, practice_access
+from services import classroom_passcode, parent_access, practice_access
 from services.task_date_gate import beijing_today
 
 LATELY = timedelta(days=60)
@@ -509,6 +510,66 @@ def _one_by_one(report, tasks):
         report.say(f"  还有 {len(tasks) - MOST} 份没有列出来。")
 
 
+def _older_moves(database, before):
+    """Find transfers before the normal audit window, including finished work.
+
+    Read short pages of ownership columns. Do not build a second in-memory copy of
+    the task history, or hold a read lock while processing a page.
+    """
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as conn:
+        live = dict(conn.execute("SELECT id, full_name FROM student_profile WHERE is_deleted=0"))
+        names = set(live.values())
+        columns = {c[1] for c in conn.execute("PRAGMA table_info(task)")}
+        bound = "t.practice_student_id" if "practice_student_id" in columns else "NULL"
+        rounds = bool(conn.execute("PRAGMA table_info(practice_round)").fetchone())
+        query = f"""
+            SELECT t.rowid, t.id, t.date, t.student_name, t.plan_item_id, p.student_id,
+                   {bound}, t.listening_resource_type
+              FROM task t
+              LEFT JOIN plan_item i ON i.id=t.plan_item_id AND i.is_deleted=0
+              LEFT JOIN study_plan p ON p.id=i.plan_id AND p.is_deleted=0
+             WHERE t.rowid > ? AND t.rowid <= ? ORDER BY t.rowid LIMIT 500
+        """
+        last = conn.execute("SELECT max(rowid) FROM task").fetchone()[0]
+        cursor = 0
+        while rows := conn.execute(query, (cursor, last)).fetchall():
+            cursor = rows[-1][0]
+            for _, number, date, name, item, student, binding, kind in rows:
+                if date and date >= before:
+                    continue
+                owner = student if item is not None else binding
+                if owner not in live or binding not in (None, owner):
+                    continue  # No valid owner, not a transfer to someone else.
+                if name not in names or name == live[owner]:
+                    continue  # A rename with no other live match, or no ownership change.
+                if kind == "jijing":
+                    # A contradictory recording of the submitter hides the task.
+                    if rounds and "practice_student_id" in columns:
+                        if db.session.scalar(practice_access._jijing_conflicts([number], owner)):
+                            continue
+                    elif binding is None and conn.execute(
+                        "SELECT 1 FROM listening_test_submission WHERE task_id=? "
+                        "AND student_name!='' AND student_name!=?", (number, name)
+                    ).fetchone():
+                        continue
+                yield number
+
+
+def _history(report, database, before, recent):
+    total = len(recent)
+    sample = [task.task for task in recent[:10]]
+    for number in _older_moves(database, before):
+        total += 1
+        if len(sample) < 10:
+            sample.append(number)
+    if total:
+        suffix = " 等" if total > len(sample) else ""
+        report.stop(
+            f"有 {total} 份历史作业的归属需要核对：作业 {_ids(sample)}{suffix}。"
+            "作业上的姓名对应其他在用档案，请先核对计划或绑定和已有成绩。"
+        )
+
+
 def homework(report, database):
     """Whose a task is no longer goes by the name alone.
 
@@ -530,9 +591,11 @@ def homework(report, database):
         if shared:
             text = f"有 {len(shared)} 份的姓名有几份档案在用，上线后最多一份看得到。"
             tell(f"{text}先确认是给谁的，不要重新保存" if ahead else text)
-        if other:
+        if not ahead:
+            _history(report, database, before, other)
+        elif other:
             text = f"有 {len(other)} 份的姓名和所在计划的学生不是一个人，上线后归计划的学生。"
-            tell(f"{text}先确认是给谁的" if ahead else text)
+            report.stop(f"{text}先确认是给谁的")
         if ahead:
             _one_by_one(report, shared + other)
         if renamed := [task.task for task in tasks[visibility.MOVED] if not task.named]:
@@ -551,15 +614,75 @@ def _some(tasks):
     return f"作业 {_ids(sorted(tasks)[:10])}{' 等' if len(tasks) > 10 else ''}"
 
 
+def _feedback_losses(report, links, excluded, retired):
+    """Report lost history once per child and return newly ambiguous bindings only."""
+    if not links:
+        return 0
+    inspector = db.inspect(db.session.connection())
+    table = ClassFeedback.__tablename__
+    if not inspector.has_table(table) or not {"student_name", "scheduler_student_id"} <= {
+        column["name"] for column in inspector.get_columns(table)
+    }:
+        report.unsure("排课编号与课堂反馈归属，请核对课堂反馈表")
+        return None
+
+    # A parent link identifies homework by name. The feedback API must also
+    # identify the scheduler student. Read only aggregate counts, no feedback text.
+    families = defaultdict(set)
+    for link in links:
+        families[link.student_name].add(link.parent_id)
+    name = ClassFeedback.student_name
+    number = ClassFeedback.scheduler_student_id
+    groups = (
+        db.session.query(name, db.func.count(), db.func.count(db.distinct(number)))
+        .group_by(name)
+    )
+    archived, former = 0, set()
+    affected, hidden, parents = 0, 0, set()
+    for label, count, identifiers in groups:
+        if label in retired:
+            archived += count
+            former.update(families[label])
+        if label in excluded or label not in families or identifiers < 2:
+            continue
+        child = parent_access.Child(label, practice_access.unique_profile(label))
+        # A different known owner is normal filtering. An ambiguous name
+        # suppresses the child's entire feedback list, including unnumbered rows.
+        if child.feedback() is False:
+            affected += len(families[label])
+            hidden += count
+            parents.update(families[label])
+    if archived:
+        report.stop(
+            f"{len(former)} 位家长的绑定只对应已删除档案，{archived} 条历史课堂反馈将不可见。"
+            "请先核对原档案和家长关联。"
+        )
+    if affected:
+        report.stop(
+            f"{len(parents)} 位家长的 {affected} 条绑定存在排课归属不明，"
+            f"{hidden} 条课堂反馈将不可见。请先核对学生档案和排课编号。"
+        )
+    return affected
+
+
 def parents(report):
     """A link holds the name of the child. It has to be the name of one profile only."""
-    links = ParentStudentLink.query.filter_by(is_active=True).all()
+    report.head("家长")
+    enabled = ParentStudentLink.query.filter_by(is_active=True)
+    links = enabled.join(User, User.id == ParentStudentLink.parent_id).filter(
+        User.role == User.ROLE_PARENT, User.is_active
+    ).all()
+    if inactive := enabled.count() - len(links):
+        report.say(f"{inactive} 条绑定没有对应的在用家长账号，未计入下面的可见性检查。")
     lost = [k for k in links if not practice_access.parent_visible(k.student_name)]
     names = {k.student_name for k in lost}
     live = StudentProfile.query.filter_by(is_deleted=False)
     children = {p.id: p.full_name for p in live if p.full_name in names}
-    report.head("家长")
-    report.say(f"{len(links)} 条家长绑定，{len(links) - len(lost)} 条照常可以查看。")
+    affected = _feedback_losses(report, links, names, names.difference(children.values()))
+    if affected is None:
+        report.say(f"{len(links)} 条家长绑定，课堂反馈可见性尚未核实。")
+    else:
+        report.say(f"{len(links)} 条家长绑定，{len(links) - len(lost) - affected} 条照常可以查看。")
     if there := {k.parent_id for k in lost if k.student_name in children.values()}:
         report.stop(
             f"{len(there)} 位家长上线后看不到孩子的记录（孩子的姓名和另一份档案相同）："

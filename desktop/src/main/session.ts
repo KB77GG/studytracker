@@ -26,18 +26,19 @@ export function labSession(origin: string, labCaPem?: string) {
   return configure(origin, partition, labCaPem);
 }
 
-export async function installedSession(build: unknown) {
+export async function installedSession(build: unknown, expiredExam?: () => void) {
   if (!app.isPackaged) throw Error();
   const target = installedTarget(build);
   const name = target.kind === 'trial' ? 'persist:sage-path-trial' : 'persist:sage-path';
-  const isolated = configure(target.origin, name, target.ca);
+  const isolated = configure(target.origin, name, target.ca, expiredExam);
   // Keep origin- and owner-scoped drafts, never restore an authenticated session.
   await isolated.clearStorageData({storages: ['cookies']});
   app.on('will-quit', () => isolated.flushStorageData());
   return isolated;
 }
 
-function configure(origin: string, name: string, labCaPem?: string) {
+function configure(origin: string, name: string, labCaPem?: string, expiredExam?: () => void) {
+  const installed = app.isPackaged;
   const isolated = session.fromPartition(name, { cache: false });
   // Never reconfigure a live partition with different hooks, trust or origin.
   if (labs.has(isolated)) throw Error();
@@ -69,7 +70,7 @@ function configure(origin: string, name: string, labCaPem?: string) {
   }
   isolated.webRequest.onBeforeRequest(({ url, method, resourceType, id: requestId, webContents }, answer) => {
     if (resourceType === 'mainFrame' && method === 'GET' && isFallback(url)) return answer({});
-    if (!allowRequest(origin, url, method, resourceType) || !withinExam(isolated, origin, url, resourceType))
+    if (!allowRequest(origin, url, method, resourceType, installed) || !withinExam(isolated, origin, url, resourceType))
       return answer({ cancel: true });
     if (secure && !secure.permitted()) {
       answer({ cancel: true });
@@ -96,7 +97,7 @@ function configure(origin: string, name: string, labCaPem?: string) {
   isolated.webRequest.onBeforeSendHeaders(({ url, method, resourceType, requestHeaders }, answer) => {
     if (resourceType === 'mainFrame' && method === 'GET' && isFallback(url)) return answer({});
     if (secure && !secure.permitted()) return answer({ cancel: true });
-    const headers: Record<string, string> | undefined = channelHeaders(origin, url, method, resourceType, requestHeaders, version);
+    const headers = channelHeaders(origin, url, method, resourceType, requestHeaders, version, installed);
     if (headers && examPath(new URL(url).pathname)) {
       for (const key of Object.keys(headers)) if (key.toLowerCase() === 'x-desktop-device') delete headers[key];
       Object.assign(headers, { 'X-Desktop-Device': id });
@@ -113,10 +114,10 @@ function configure(origin: string, name: string, labCaPem?: string) {
   isolated.webRequest.onHeadersReceived(({ url, responseHeaders, resourceType, statusCode, id, webContents }, answer) => {
     if (isFallback(url)) return answer({});
     if (url === logout && exits.get(isolated) !== id) return answer({cancel:true});
-    if (secure || app.isPackaged) {
+    if (secure || installed) {
       if ((secure && !secure.permitted()) || (signingOut(isolated) && url !== logout)) return answer({cancel:true});
       // Reject before any redirect, cookie, exam state or logout is accepted.
-      if (!desktopResponse(origin, url, resourceType, statusCode, responseHeaders)) {
+      if (!desktopResponse(origin, url, resourceType, statusCode, responseHeaders, installed)) {
         answer({cancel:true});
         if (resourceType !== 'mainFrame') return;
         const reason = rejectionReason(statusCode);
@@ -128,7 +129,16 @@ function configure(origin: string, name: string, labCaPem?: string) {
       }
     }
     const state = Object.entries(responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'x-desktop-exam');
-    observe(isolated, origin, url, state?.[1]?.[0]);
+    if (statusCode === 401) {
+      // Only the server for this sitting can require a full application restart.
+      // No exam state, journal or navigation permission changes on a refusal.
+      if (installed && expiredExam && state?.[1]?.length === 1 && state[1][0] === 'login_required' &&
+          (resourceType === 'mainFrame' || resourceType === 'xhr') && url.startsWith(origin + entry + 'exams/')) {
+        const paper = examPath(new URL(url).pathname);
+        if (paper && !withinExam(isolated, origin, origin + '/login', 'mainFrame') &&
+            withinExam(isolated, origin, origin + paper, 'mainFrame')) expiredExam();
+      }
+    } else observe(isolated, origin, url, state?.[1]?.[0]);
     if (resourceType !== 'mainFrame') return answer({});
     const scope = Object.entries(responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'x-desktop-exam-scope');
     bindJournal(isolated, origin, url, scope?.[1]?.[0]);

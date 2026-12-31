@@ -39,7 +39,10 @@
 <body class="gallery-login">
   <main>
     <div class="gallery-name" lang="en">Sage <i>Path</i></div>
-    {% if reason == 'changed' %}
+    {% if reason == 'login_required' %}
+    <h1>登录已失效</h1>
+    <p>请从应用菜单完全退出学习桌，在原设备上用原账号和最新密码重新登录，核对收卷结果。考试计时不会暂停，以服务器已保存的答案为准。</p>
+    {% elif reason == 'changed' %}
     <h1>成绩已保留 · 原版材料不可用</h1>
     <p>得分 {{ attempt.correct_count }} / {{ attempt.total_count }} · 回执 #{{ attempt.id }}</p>
     <p data-receipt-check data-receipt="{{ attempt.id }}" role="status" hidden></p>

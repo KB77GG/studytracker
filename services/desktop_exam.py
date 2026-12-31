@@ -12,9 +12,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
-from models import MockExamSession, db
+from models import MockExamSession, StudentProfile, db
 from services import desktop_exam_guard as integrity
 from services import desktop_exam_paper as papers
+from services import exam_integrity
 from services import mock_exam_arrangement as arrangement
 from services import mock_exam_arrivals as arrivals
 from services import mock_exam_library as library
@@ -96,6 +97,38 @@ def running(profile_id):
         .order_by(MockExamSession.started_at.desc(), MockExamSession.id.desc())
     )
     return next((r.id for r in rows if stage(r)), None)
+
+
+def holds_login(user_id):
+    """Called under the password writer's lock. Do not collect or advance any paper."""
+    if not exam_integrity.installed(db.session):
+        return False
+    rows = db.session.scalars(
+        select(MockExamSession)
+        .join(StudentProfile, StudentProfile.id == MockExamSession.student_profile_id)
+        .options(joinedload(MockExamSession.exam))
+        .where(
+            StudentProfile.user_id == user_id,
+            MockExamSession.status == "in_progress",
+            MockExamSession.listening_started_at.is_not(None),
+        )
+    )
+    now = datetime.utcnow()
+    for row in rows:
+        section = stage(row)
+        if section not in runtime.OBJECTIVE_SECTIONS:
+            continue
+        state = db.session.scalar(exam_integrity._state_query(row.exam_id, row.id))
+        if not integrity.on_desktop(state):
+            continue
+        # A short grace period covers a collection reply or a transition to
+        # reading. Abandoned, uncollected papers must not prevent recovery forever.
+        until = getattr(row, section + "_deadline_at")
+        if until is None:
+            until = max(row.listening_submitted_at, state.last_seen_at or row.listening_submitted_at)
+        if now < until + integrity.JUDGED:
+            return True
+    return False
 
 
 def replaced_exam(profile_id):

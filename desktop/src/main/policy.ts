@@ -1,4 +1,5 @@
 export const entry = '/practice/desktop/';
+export const passwordPath = entry + 'password';
 export const title = 'Sage Path · 学习桌';
 export const partition = 'sage-path-lab';
 export const serviceOrigin = 'https://desk.studytracker.xin';
@@ -82,22 +83,24 @@ const paper = new RegExp('^' + assignment + '$');
 const submit = new RegExp('^' + assignment + '/submit$');
 const receipt = new RegExp('^' + assignment + '/submission$');
 
-export function pageAllowed(raw: string, origin: string): boolean {
+export function pageAllowed(raw: string, origin: string, installed = false): boolean {
   const url = parse(raw, origin);
   if (!url) return false;
   return raw === origin + url.pathname &&
-    (examPath(url.pathname) === url.pathname || url.pathname === entry || url.pathname === entry + 'logout' || url.pathname === '/login' || wordPage.test(url.pathname) || paper.test(url.pathname));
+    (examPath(url.pathname) === url.pathname || url.pathname === entry || url.pathname === entry + 'logout' ||
+     url.pathname === '/login' || wordPage.test(url.pathname) || paper.test(url.pathname) ||
+     (installed && url.protocol === 'https:' && url.pathname === passwordPath));
 }
 
 const api = new Set(['tasks', 'recent', 'mock-exams', 'history', 'identity'].map(name => '/api/practice/' + name));
 const assets = /^\/static\/(?:brand|css|js|vendor)\/[a-zA-Z0-9_/-]+\.(?:css|js|svg|png|jpg|json|woff2)$/;
 
-export function allowRequest(origin: string, raw: string, method: string, type: string): boolean {
+export function allowRequest(origin: string, raw: string, method: string, type: string, installed = false): boolean {
   const url = parse(raw, origin);
   if (!url) return false;
   if (type === 'mainFrame') {
-    return pageAllowed(raw, origin) &&
-      (method === 'GET' || (method === 'POST' && url.pathname === '/login'));
+    return pageAllowed(raw, origin, installed) &&
+      (method === 'GET' || (method === 'POST' && (url.pathname === '/login' || url.pathname === passwordPath)));
   }
   if (type === 'subFrame' || raw !== origin + url.pathname + url.search + url.hash) return false;
   if (url.hash && (!url.pathname.endsWith('.svg') || !/^#[a-zA-Z0-9_-]+$/.test(url.hash))) return false;
@@ -129,9 +132,15 @@ export function allowRequest(origin: string, raw: string, method: string, type: 
 }
 
 export function channelHeaders(origin: string, raw: string, method: string, type: string,
-                               headers: Record<string, string>, version: string) {
-  if (!allowRequest(origin, raw, method, type)) return undefined;
+                               headers: Record<string, string>, version: string, installed = false) {
+  if (!allowRequest(origin, raw, method, type, installed)) return undefined;
   const client = 'X-StudyTracker-Client';
-  const filtered = Object.entries(headers).filter(([key]) => key.toLowerCase() !== client.toLowerCase());
-  return { ...Object.fromEntries(filtered), [client]: 'desktop/' + version };
+  const password = 'X-StudyTracker-Password';
+  // Strip both headers on every request, including redirects and older lab sessions.
+  const filtered = Object.entries(headers).filter(([key]) =>
+    key.toLowerCase() !== client.toLowerCase() && key.toLowerCase() !== password.toLowerCase());
+  const result: Record<string, string> = { ...Object.fromEntries(filtered), [client]: 'desktop/' + version };
+  if (installed && origin.startsWith('https://') && type === 'mainFrame' &&
+      (raw === origin + entry || raw === origin + passwordPath)) result[password] = '1';
+  return result;
 }

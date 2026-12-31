@@ -217,6 +217,34 @@ test('Windows opens a Chinese offline page, retries and exits only after window 
   assert.equal(mac.app.quits,undefined);
 });
 
+test('a verified expired Windows exam can quit the app without releasing the window or editing', async ()=>{
+  const x=lab({packaged:true,platform:'win32',target:{kind:'trial',origin,ca}});
+  await x.start(); x.requests[0].reply(); await tick();
+  const wc=x.windows[0], exam=home+'exams/1';
+  const reply={
+    url:exam+'/reading/expire',statusCode:401,resourceType:'xhr',method:'POST',
+    responseHeaders:{[protocol]:['1'],'X-Desktop-Exam':['login_required']},
+  };
+  wc.emit('did-navigate',{},exam);
+  const expire=extra=>x.run('onHeadersReceived',{...reply,...extra});
+  expire({});
+  assert.equal(x.app.menu,null);
+  x.session.examination=exam;
+  expire({url:home+'exams/2/reading/expire'});
+  expire({statusCode:503});
+  expire({responseHeaders:{[protocol]:['1']}});
+  assert(expire({responseHeaders:{'X-Desktop-Exam':['login_required']}}).cancel);
+  assert.equal(x.app.menu,null);
+  expire({});
+  wc.emit('did-navigate',{},exam);
+  assert.equal(x.app.menu.length,1);
+  assert.equal(x.app.menu[0].submenu.length,1);
+  assert.equal(x.app.menu[0].submenu[0].role,'quit');
+  assert.equal(x.app.quits,undefined);
+  assert(x.run('onBeforeRequest',{url:origin+'/login',method:'POST'}).cancel);
+  assert(x.run('onBeforeRequest',{url:home+'password'}).cancel);
+});
+
 test('installed Mac and Windows menus allow native login editing but never add exam commands', async ()=>{
   for (const platform of ['darwin','win32']) {
     const x=lab({packaged:true,platform,target:{kind:'trial',origin,ca}});
@@ -224,7 +252,7 @@ test('installed Mac and Windows menus allow native login editing but never add e
     const wc=x.windows[0];
     const edit=()=>x.app.menu?.find(item=>item.label==='编辑');
     const go=url=>wc.emit('did-navigate',{},url);
-    for (const page of [home,origin+'/login',home+'words/review']) {
+    for (const page of [home,origin+'/login',home+'password',home+'words/review']) {
       go(page);
       const roles=Array.from(edit().submenu,item=>item.role).filter(Boolean);
       assert.deepEqual(roles,['undo','redo','cut','copy','paste','selectAll']);
@@ -274,7 +302,7 @@ test('a renderer restart keeps the same paper, partition and trial trust without
 });
 
 test('renderer recovery never replays login, untrusted locations or a blocked exam detour', async ()=>{
-  for (const page of [origin+'/login',home+'logout','https://example.invalid/',home+'words/review']) {
+  for (const page of [origin+'/login',home+'password',home+'logout','https://example.invalid/',home+'words/review']) {
     const x=lab({packaged:true,target:{kind:'trial',origin,ca}});
     await x.start(); x.requests[0].reply(); await tick();
     const wc=x.windows[0];
@@ -564,6 +592,76 @@ test('an unconfirmed HTTPS logout stays exit-only through an incompatible servic
   assert(!x.run('onBeforeRequest').cancel);
 });
 
+test('only installed sessions announce the password form on the desk and the form itself', async ()=>{
+  const marker='X-StudyTracker-Password';
+  const requestHeaders={Accept:'text/html',[marker]:'spoof', [marker.toLowerCase()]:'duplicate'};
+  for (const target of [undefined,{kind:'trial',origin,ca},{kind:'release',origin:policy.serviceOrigin}]) {
+    const x=lab({packaged:!!target,target});
+    await x.start(); x.requests[0]?.reply(); await tick();
+    const base=target?.origin || origin, desk=base+policy.entry, password=desk+'password';
+    const wc=x.windows[0];
+    for (const [url,method,resourceType,expected] of [
+      [desk,'GET','mainFrame',!!target], [base+'/login','POST','mainFrame',false],
+      [desk+'logout','GET','mainFrame',false], [desk+'exams/1','GET','mainFrame',false],
+      [base+'/api/practice/tasks','GET','xhr',false], [base+'/static/js/student_passwords.js','GET','script',false],
+      [password,'GET','mainFrame',!!target], [password,'POST','mainFrame',!!target],
+    ]) {
+      const details={url,method,resourceType,requestHeaders};
+      const sent=x.run('onBeforeSendHeaders',details);
+      if (!target && url===password) {
+        assert(x.run('onBeforeRequest',details).cancel && sent.cancel);
+        continue;
+      }
+      const headers=sent.requestHeaders;
+      assert.equal(headers.Accept,'text/html');
+      assert.equal(headers['X-StudyTracker-Client'],'desktop/'+version);
+      assert.deepEqual(Object.keys(headers).filter(key=>key.toLowerCase()===marker.toLowerCase()),
+        expected ? [marker] : []);
+      if (expected) assert.equal(headers[marker],'1');
+    }
+    assert.equal(x.click(password),!target);
+    for (const url of [password+'?',password+'#',password+'?source=practice',password+'#form',
+      password+'/',password+'/reset',base+'/student/password',base+'/teacher/student-passwords']) {
+      assert(x.click(url));
+      for (const method of ['GET','POST']) assert(x.run('onBeforeRequest',{url,method}).cancel);
+    }
+    let blocked=0;
+    wc.emit('will-frame-navigate',{url:password,isMainFrame:false,preventDefault(){blocked++;}});
+    wc.emit('will-redirect',{url:password,isMainFrame:true,preventDefault(){blocked++;}});
+    assert.equal(blocked,2);
+    for (const method of ['GET','POST','HEAD','PUT']) {
+      for (const resourceType of ['mainFrame','subFrame','xhr','script']) {
+        const allowed=!!target && resourceType==='mainFrame' && ['GET','POST'].includes(method);
+        assert.equal(!x.run('onBeforeRequest',{url:password,method,resourceType}).cancel,allowed);
+      }
+    }
+    x.session.examination=desk+'exams/1';
+    assert(x.click(password));
+    assert(x.run('onBeforeRequest',{url:password,method:'POST'}).cancel);
+    wc.emit('did-fail-load',{},-20,'',password,true);
+    assert.deepEqual(wc.loads,[desk]);
+  }
+});
+
+test('installed password notices stay in the form, recovery always returns to the desk', async ()=>{
+  for (const target of [{kind:'trial',origin,ca},{kind:'release',origin:policy.serviceOrigin}]) {
+    const x=lab({packaged:true,target});
+    await x.start(); x.requests[0]?.reply(); await tick();
+    const wc=x.windows[0], desk=target.origin+policy.entry, url=desk+'password';
+    assert(x.run('onHeadersReceived',{url,resourceType:'xhr',statusCode:429}).cancel);
+    for (const statusCode of [200,400,409,429,503,302]) {
+      const responseHeaders={[protocol]:['1']};
+      if (statusCode===302) responseHeaders.Location=[policy.entry];
+      const result=x.run('onHeadersReceived',{url,method:'POST',statusCode,responseHeaders});
+      assert(!result.cancel);
+      assert.match(result.responseHeaders['Content-Security-Policy'].join(' '),/form-action 'self'/);
+    }
+    assert.deepEqual(wc.loads,[desk]);
+    wc.emit('did-fail-load',{},-106,'',url,true);
+    local(wc,'connection',desk);
+  }
+});
+
 test('a marked login retry notice stays on the login page', async ()=>{
   const x=lab(); x.create(); const wc=x.open();
   x.requests[0].reply(); await tick();
@@ -572,6 +670,12 @@ test('a marked login retry notice stays on the login page', async ()=>{
   assert(!x.run('onHeadersReceived',reply).cancel);
   assert.deepEqual(wc.loads,[home]);
   assert(x.run('onHeadersReceived',{...reply,url:home}).cancel);
+});
+
+test('lab approvals never accept an installed password form response', async ()=>{
+  const x=lab();
+  await x.start(); x.requests[0].reply(); await tick();
+  assert(x.run('onHeadersReceived',{url:home+'password'}).cancel);
 });
 
 test('a desktop marker never authorizes a cross-channel redirect or a replay of a POST', async ()=>{

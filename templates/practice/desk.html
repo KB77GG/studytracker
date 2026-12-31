@@ -116,6 +116,14 @@
   {% if desktop_home %}<span class="desk-name gallery-name" lang="en">Sage <i>Path</i></span>{% endif %}
   <h1{% if desktop_desk %} data-desk-private hidden{% endif %}{% if desktop_home %} title="{{ greeting }}，{{ paper_name }}"{% endif %}>{{ greeting }}，{{ paper_name }}</h1>
   {% if desktop_desk %}<div class="desk-session">{% endif %}<time>{{ icon('Calendar') }}{{ calendar }}</time>{% if desktop_desk %}
+    {% if request.desktop_password|default(false) %}
+    {% if g.student_password_action != 'change' %}
+    <span>{{ '正在用临时密码' if g.student_password_action == 'reset' else '还在用初始密码？' }}<a href="{{ desktop_home }}password">修改密码</a></span>
+    {% endif %}
+    {% for message in get_flashed_messages(category_filter=['desktop_password']) %}
+    <span class="desk-saved-password" role="status">{{ message }}</span>
+    {% endfor %}
+    {% endif %}
     <span>换人请先<a href="{{ desktop_home }}logout">退出账号</a></span>
   </div>
   <p data-reentry role="status" hidden>登录状态已变化，请核对当前学生后再继续。</p>{% endif %}

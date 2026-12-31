@@ -69,7 +69,17 @@ async function start() {
   const standard = hidden ? null : menu(false);
   const editing = build ? menu(true) : null;
   Menu.setApplicationMenu(standard);
-  const session = build ? await installedSession(build) : labSession(origin, labCaPem);
+  // macOS already offers a full quit. Windows needs it only if the server
+  // refuses the original session while the exam still owns this window.
+  let expiredMenu: Menu | undefined;
+  const expiredExam = () => {
+    if (process.platform !== 'win32' || expiredMenu) return;
+    expiredMenu = Menu.buildFromTemplate([
+      { label: '应用', submenu: [{ role: 'quit', label: '退出学习桌' }] },
+    ]);
+    Menu.setApplicationMenu(expiredMenu);
+  };
+  const session = build ? await installedSession(build, expiredExam) : labSession(origin, labCaPem);
   let main: BrowserWindow | undefined;
   let quitting = false;
   function restore() {
@@ -78,9 +88,9 @@ async function start() {
       main = createWindow(origin, session, hidden);
       if (editing) main.webContents.on('did-navigate', (_event, url) => {
         // Keep the existing restricted menu throughout every exam document.
-        const editable = pageAllowed(url, origin) && !examPath(new URL(url).pathname) &&
+        const editable = pageAllowed(url, origin, app.isPackaged) && !examPath(new URL(url).pathname) &&
           withinExam(session, origin, origin + '/login', 'mainFrame');
-        Menu.setApplicationMenu(editable ? editing : standard);
+        Menu.setApplicationMenu(expiredMenu ?? (editable ? editing : standard));
       });
       main.once('closed', () => {
         main = undefined;

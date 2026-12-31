@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from models import (
+    ClassFeedback,
     ParentStudentLink,
     PlanItem,
     QuestionTypePracticeAttempt,
@@ -650,9 +651,72 @@ class PracticeReleaseTest(first.Server):
         self.assertIn(f"作业 {own}，{day(2)}，账号 7 布置。上线后归档案 {live}（计划 1）", said)
         self.assertIn(f"作业上的姓名对应档案 {plain}\n", said)
         self.sql(f"UPDATE task SET date = '{day(-2)}' WHERE id = {own}")
-        self.assertIn(
-            "  有 1 份的姓名和所在计划的学生不是一个人，上线后归计划的学生。\n", self.look(0)
+        self.assertIn(f"✗ 有 1 份历史作业的归属需要核对：作业 {own}。", self.look(1))
+
+    def test_historical_moves_before_and_after_upgrade(self):
+        named, _ = self.student("Synthetic Student a")
+        owner, _ = self.student("Synthetic Student b")
+        plan = self.plan(owner)
+        for days, state in ((-2, "done"), (-60, "pending"), (-61, "done"), (-95, "pending")):
+            with self.subTest(days=days):
+                number = self.task("Synthetic Student a", when=days, status=state, item=plan)
+                self.assertIn(f"✗ 有 1 份历史作业的归属需要核对：作业 {number}。", self.look(1))
+                self.sql(f"DELETE FROM task WHERE id={number}")
+        self.start()
+        for days, state in ((-2, "pending"), (-95, "done")):
+            self.task("Synthetic Student a", when=days, status=state, practice_student_id=owner)
+        self.assertIn("✗ 有 2 份历史作业的归属需要核对：作业 1、2。", self.look(1))
+        self.sql(f"UPDATE task SET practice_student_id={named}")
+        self.look(0)
+
+    def test_history_excludes_renames_and_hidden_tasks(self):
+        named, _ = self.student("Synthetic Student a")
+        owner, _ = self.student("Synthetic Student b")
+        self.student("Synthetic Student gone", is_deleted=True)
+        plan = self.plan(owner)
+        third, _ = self.student("Synthetic Student c")
+        deleted = self.plan(third, deleted=True)
+        for days in (-2, -95):
+            self.task("Synthetic Student previous", when=days, item=plan)
+            self.task("Synthetic Student gone", when=days, item=plan)
+            self.task("Synthetic Student a", when=days, item=deleted)
+            self.task("Synthetic Student a", when=days, item=99999)
+        self.look(0)
+        self.start()
+        for days in (-2, -95):
+            self.task("Synthetic Student a", when=days, item=plan, practice_student_id=named)
+        self.look(0)
+
+    def test_older_jijing_uses_submission_evidence_on_both_schemas(self):
+        self.student("Synthetic Student a")
+        owner, _ = self.student("Synthetic Student b")
+        number = self.task(
+            "Synthetic Student a", when=-95, item=self.plan(owner), listening_resource_type="jijing"
         )
+        self.sql(
+            "INSERT INTO listening_test_submission "
+            "(task_id,student_name,test_id,correct_count,total_count,accuracy,completion_rate,"
+            "duration_seconds,attempt_count,submitted_at,created_at,updated_at) "
+            f"VALUES ({number},'Synthetic Student b','sample',1,2,50,100,10,1,"
+            "CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"
+        )
+        self.look(0)  # A conflicting legacy summary already hides this task.
+        self.start()
+        self.look(0)
+        self.sql(f"UPDATE task SET practice_student_id={owner} WHERE id={number}")
+        self.assertIn(f"✗ 有 1 份历史作业的归属需要核对：作业 {number}。", self.look(1))
+
+    def test_older_history_reports_bounded_ids_across_batches(self):
+        self.student("Synthetic Student a")
+        owner, _ = self.student("Synthetic Student b")
+        plan = self.plan(owner)
+        with closing(sqlite3.connect(self.database)) as conn, conn:
+            conn.executemany(
+                "INSERT INTO task(id, student_name, date, plan_item_id) VALUES (?,?,?,?)",
+                ((i, "Synthetic Student a", day(-95), plan) for i in range(1, 1102)),
+            )
+        said = self.look(1)
+        self.assertIn("✗ 有 1101 份历史作业的归属需要核对：作业 1、2、3、4、5、6、7、8、9、10 等。", said)
 
     def test_two_students_in_use_with_the_same_name(self):
         """One owner by the new rule is no proof. The old pages file whatever is saved with the
@@ -702,6 +766,9 @@ class PracticeReleaseTest(first.Server):
         gone, _ = self.student(name("b"))
         with self.s.app.app_context():
             for number, letter, active in ((51, "a", 1), (52, "a", 0), (53, "b", 1), (54, "c", 1)):
+                db.session.add(User(
+                    id=number, username=f"family-{number}", role=User.ROLE_PARENT, password_hash="hash"
+                ))
                 row = ParentStudentLink(parent_id=number, student_name=name(letter))
                 row.is_active = bool(active)
                 db.session.add(row)
@@ -717,6 +784,79 @@ class PracticeReleaseTest(first.Server):
         self.assertIn("✗ 1 位家长上线后看不到孩子的记录", said)
         self.assertIn(f"：账号 51，孩子的档案 {child}、{other}\n", said)
         self.assertIn(f"档案 {child}、{other} 同名，都在用，最近 60 天没有作业。", said)
+
+    def test_feedback_assignment_is_checked_independently_of_homework(self):
+        names = ["Synthetic Student child " + str(i) for i in range(5)]
+        profile, teacher = self.student(names[0])
+        self.student(names[2], scheduler_student_id=20)
+        self.student(names[3], scheduler_student_id=31)
+        with self.s.app.app_context():
+            parents = [User(username=f"never-shown-family-{i}", role=User.ROLE_PARENT,
+                            is_active=i != 2, password_hash="hash") for i in range(3)]
+            db.session.add_all(parents)
+            db.session.flush()
+            for parent, child, active in (
+                (0, 0, True), (1, 0, True), (2, 0, True), (0, 1, True),
+                (1, 1, False), (0, 2, True), (1, 4, True),
+            ):
+                db.session.add(ParentStudentLink(
+                    parent_id=parents[parent].id, student_name=names[child], is_active=active
+                ))
+            # A direct mapping, or a number claimed elsewhere, is not ambiguity.
+            for i, numbers in enumerate(((1, 2, None), (11, 12), (20, 21), (), (30, 31))):
+                for number in numbers:
+                    db.session.add(ClassFeedback(
+                        student_name=names[i], teacher_id=teacher,
+                        scheduler_student_id=number, schedule_uid=f"never-shown-{i}-{number}",
+                        feedback_text="never-shown-feedback",
+                    ))
+            db.session.commit()
+        said = self.look(1)
+        self.assertIn("✗ 2 位家长的 3 条绑定存在排课归属不明，5 条课堂反馈将不可见", said)
+        self.assertIn("1 条绑定没有对应的在用家长账号", said)
+        self.assertIn("5 条家长绑定，2 条照常可以查看", said)
+        self.assertNotIn("never-shown", said)
+        self.assertNotIn(names[0], said)
+        self.sql(f"UPDATE student_profile SET scheduler_student_id=1 WHERE id={profile}")
+        self.assertIn("✗ 1 位家长的 1 条绑定存在排课归属不明，2 条课堂反馈将不可见", self.look(1))
+        self.student(names[1], scheduler_student_id=11)
+        self.assertNotIn("排课归属不明", self.look(0))
+
+    def test_only_deleted_profile_with_feedback_is_not_a_silent_loss(self):
+        label = "Synthetic Student previous"
+        child, teacher = self.student(label)
+        self.sql(f"UPDATE student_profile SET is_deleted = 1 WHERE id = {child}")
+        with self.s.app.app_context():
+            for number in range(4):
+                parent = User(
+                    username=f"never-shown-{number}", password_hash="hash",
+                    role=User.ROLE_PARENT if number != 3 else User.ROLE_TEACHER, is_active=number != 2,
+                )
+                db.session.add(ParentStudentLink(parent=parent, student_name=label))
+            db.session.commit()
+        self.assertIn("2 条绑定没有对应的在用家长账号", self.look(0))
+        with self.s.app.app_context():
+            db.session.add(ClassFeedback(
+                student_name=label, teacher_id=teacher, schedule_uid="never-shown-uid",
+                feedback_text="never-shown-feedback",
+            ))
+            db.session.commit()
+        said = self.look(1)
+        self.assertIn("✗ 2 位家长的绑定只对应已删除档案，1 条历史课堂反馈将不可见", said)
+        self.assertNotIn("never-shown", said)
+        self.assertNotIn(label, said)
+        self.sql("UPDATE parent_student_link SET is_active=0")
+        self.assertNotIn("历史课堂反馈将不可见", self.look(0))
+
+    def test_missing_feedback_schema_cannot_report_families_as_verified(self):
+        with self.s.app.app_context():
+            parent = User(username="family", role=User.ROLE_PARENT, password_hash="hash")
+            db.session.add(ParentStudentLink(parent=parent, student_name="Synthetic Student unknown"))
+            db.session.commit()
+        self.sql("DROP TABLE class_feedback")
+        said = self.look(1)
+        self.assertIn("课堂反馈可见性尚未核实", said)
+        self.assertNotIn("条照常可以查看", said)
 
     # ---- How it looks ----
 
@@ -741,7 +881,7 @@ class PracticeReleaseTest(first.Server):
         self.running(environ=SECRET + WECHAT + PASSCODE, database=database)
         commands = re.search(r"### 1\. .*?```sh\n(.+?)```", steps, re.S)[1]
         for written, here in (
-            ("BASE=2263d2c6", f"BASE={self.base}"),
+            ("BASE=a02c31f4", f"BASE={self.base}"),
             ("RELEASE=审阅通过的完整提交号", f"RELEASE={release}"),
             ("/root/apps/studytracker", str(self.server)),
             ("/root/web-practice-release.", f"{self.s.root}/look."),

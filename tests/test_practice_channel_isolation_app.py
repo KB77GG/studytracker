@@ -355,10 +355,11 @@ class _AppCase(unittest.TestCase):
 
 
 class ChannelInvarianceTest(_AppCase):
-    def _web_login(self, name, password, expected=None):
+    def _web_login(self, name, password, expected=None, *, by_name=True):
         client = self.app.test_client()
         page = client.post(
-            "/login", data={"username": name, "password": password, "next": "/student/today"}
+            "/login?mode=student" if by_name else "/login",
+            data={"student_name" if by_name else "username": name, "password": password, "next": "/student/today"},
         )
         with client.session_transaction() as session:
             if expected is None:
@@ -368,7 +369,7 @@ class ChannelInvarianceTest(_AppCase):
                 return
             self.assertEqual(session.get("_user_id"), str(self.ids[expected]))
         self.assertEqual(page.location, "/student/today")
-        self.assertEqual(client.get("/logout").location, "/login")
+        self.assertEqual(client.get("/logout").location, "/login?mode=student" if by_name else "/login")
 
     def test_student_name_login_preserves_the_existing_wechat_binding_and_mini_login(self):
         from models import User, db
@@ -404,7 +405,7 @@ class ChannelInvarianceTest(_AppCase):
             db.session.commit()
         for key, username, password in zip(("plain", "w5"), usernames, passwords, strict=True):
             self._web_login(name, password)
-            self._web_login(username, password, key)
+            self._web_login(username, password, key, by_name=False)
         with self.app.app_context():
             db.session.get(User, self.ids["w5"]).student_profile.is_deleted = True
             db.session.commit()
@@ -422,12 +423,15 @@ class ChannelInvarianceTest(_AppCase):
             first.set_password(password)
             second.set_password(other)
             db.session.commit()
-        self._web_login(name, password, "plain")
-        self._web_login(name, other)
+        self._web_login(name, password, "plain", by_name=False)
+        self._web_login(name, other, by_name=False)
+        self._web_login(name, other, "w5")
+        self._web_login(name, password)
         with self.app.app_context():
             db.session.get(User, self.ids["plain"]).is_active = False
             db.session.commit()
-        self._web_login(name, other)
+        self._web_login(name, other, by_name=False)
+        self._web_login(name, other, "w5")
 
     def test_name_requires_a_live_profile_bound_to_an_active_student(self):
         from models import User, db
@@ -1067,8 +1071,7 @@ class DesktopIsolationTest(_DesktopCase):
 
     def test_login_retry_is_per_account_and_expires(self):
         from models import User, db
-        from services import classroom_passcode as gate
-        from services import web_session
+        from services import web_login
 
         secret = uuid.uuid4().hex
         with self.app.app_context():
@@ -1085,8 +1088,8 @@ class DesktopIsolationTest(_DesktopCase):
                                environ_base={"REMOTE_ADDR": peer})
 
         with patch.dict(self.app.config, self.config("desktop_only")), patch.dict(
-            web_session._attempts, clear=True
-        ), patch.object(gate, "FAILURE_LIMIT", 2), patch.object(web_session, "time") as clock:
+            web_login._attempts, clear=True
+        ), patch.object(web_login, "_LIMIT", 2), patch.object(web_login, "time") as clock:
             clock.monotonic.return_value = 100
             self.assertEqual(login(names[0], "bad").status_code, 200)
             self.assertEqual(login(names[0], secret).status_code, 302)
@@ -1096,14 +1099,14 @@ class DesktopIsolationTest(_DesktopCase):
             blocked = login(names[0], secret)
             self.assertEqual(blocked.status_code, 429)
             self.assertEqual(login(alias, secret).status_code, 429)
-            self.assertEqual(int(blocked.headers["Retry-After"]), gate.WINDOW_SECONDS)
+            self.assertEqual(int(blocked.headers["Retry-After"]), web_login._WINDOW)
             self.assertIn("秒后再试", blocked.get_data(as_text=True))
             self.read(client, "/api/practice/identity", 401)
             self.assertEqual(login(names[1], secret).status_code, 302)
             self.logout(client)
             self.assertEqual(login(names[0], secret, "192.0.2.18").status_code, 302)
             self.logout(client)
-            clock.monotonic.return_value += gate.WINDOW_SECONDS
+            clock.monotonic.return_value += web_login._WINDOW
             self.assertEqual(login(names[0], secret).status_code, 302)
             self.logout(client)
             self.assertEqual(login(alias, "bad").status_code, 200)
@@ -1175,6 +1178,249 @@ class DesktopIsolationTest(_DesktopCase):
                 web.post("/login", headers=DESKTOP_MARKERS, data=fields).location, "/student/today"
             )
             self.assertEqual(web.get("/logout", headers=DESKTOP_MARKERS).location, "/login")
+
+
+class DesktopPasswordTest(_DesktopCase):
+    """One student credential, separate desktop and web navigation and sessions."""
+
+    path = DESKTOP_ENTRY + "password"
+    markers = {**DESKTOP_MARKERS, "X-StudyTracker-Password": "1"}
+    desktop = {"base_url": LAB, "headers": markers}
+
+    def setUp(self):
+        super().setUp()
+        from models import AuditLogEntry, User, db
+        from tests.test_student_passwords import Form
+
+        self.Form = Form
+        self.enterContext(patch.dict(self.app.config, self.config("desktop_only")))
+        self.initial, self.new, self.staff = (uuid.uuid4().hex for _ in range(3))
+        with self.app.app_context():
+            student = db.session.get(User, self.ids["desktop"])
+            student.set_password(self.initial)
+            self.username, self.openid = student.username, student.wechat_openid
+            profile = student.student_profile
+            self.name, self.sid = profile.full_name, profile.id
+            profile.primary_teacher_id = self.ids["teacher"]
+            db.session.get(User, self.ids["teacher"]).set_password(self.staff)
+            db.session.commit()
+        self.reset = f"/teacher/student-passwords/{self.sid}/reset"
+
+        def clear_events():
+            with self.app.app_context():
+                AuditLogEntry.query.filter_by(
+                    entity_type="student_web_password", entity_id=self.ids["desktop"]
+                ).delete()
+                db.session.commit()
+
+        self.addCleanup(clear_events)
+
+    def login(self, password, *, desktop=False, by_name=False):
+        client = self.app.test_client()
+        identifier = self.name if by_name else self.username
+        name_mode = by_name and not desktop
+        data = {"student_name" if name_mode else "username": identifier, "password": password}
+        result = client.post(
+            "/login?mode=student" if name_mode else "/login",
+            data=data,
+            **({"base_url": LAB, "headers": DESKTOP_MARKERS} if desktop else {}),
+        )
+        self.assertEqual(result.status_code, 302)
+        if desktop:
+            self.assertEqual(result.location, DESKTOP_ENTRY)
+        with client.session_transaction(base_url=LAB if desktop else "http://localhost") as session:
+            self.assertEqual(session.get("_user_id"), str(self.ids["desktop"]))
+        return client
+
+    def form(self, client):
+        page = self.read(client, self.path, headers=self.markers)
+        links = re.findall(r'<a\b[^>]*\bhref="([^"]*)"', page.text)
+        self.assertEqual(set(links), {DESKTOP_ENTRY})
+        self.assertIn(f'action="{self.path}"', page.text)
+        fields = self.Form(page).hidden
+        self.assertTrue(fields.get("csrf_token"))
+        for field in ("current_password", "new_password", "confirm_password"):
+            self.assertIn(f'name="{field}"', page.text)
+        return dict(
+            fields, current_password=self.initial, new_password=self.new, confirm_password=self.new
+        )
+
+    def test_change_in_either_channel_keeps_only_the_current_session_and_owner(self):
+        from models import Task, User, db
+
+        web = self.login(self.initial, by_name=True)
+        desk = self.login(self.initial, desktop=True)
+        owner = web.get("/api/practice/identity").json["owner_key"]
+        home = self.read(desk, DESKTOP_ENTRY, headers=self.markers).text
+        link = f'href="{self.path}"'
+        self.assertGreaterEqual(home.count(link), 2)  # account menu and first-use reminder
+        self.assertIn("初始密码", home)
+        fields = self.form(desk)
+        invalid = desk.post(self.path, data={**fields, "csrf_token": ""}, **self.desktop)
+        self.assertIn(invalid.status_code, (400, 403, 409))
+        self.assertEqual(web.get("/student/today").status_code, 200)
+        saved = desk.post(self.path, data=fields, **self.desktop)
+        self.assertEqual(saved.location, DESKTOP_ENTRY)
+        home = self.read(desk, DESKTOP_ENTRY, headers=self.markers).text
+        self.assertIn(link, home)
+        self.assertNotIn("初始密码", home)
+        self.assertEqual(self.read(desk, "/api/practice/identity").json["owner_key"], owner)
+        self.assertEqual(web.get("/student/today").status_code, 302)
+
+        web = self.login(self.new)
+        again = uuid.uuid4().hex
+        fields = self.Form(web.get("/student/password")).hidden
+        fields.update(current_password=self.new, new_password=again, confirm_password=again)
+        self.assertEqual(web.post("/student/password", data=fields).location, "/student/today")
+        self.assertEqual(web.get("/api/practice/identity").json["owner_key"], owner)
+        self.assertIn(b'name="username"', self.read(desk, DESKTOP_ENTRY, headers=self.markers).data)
+        desk = self.login(again, desktop=True, by_name=True)
+        self.assertEqual(self.read(desk, "/api/practice/identity").json["owner_key"], owner)
+        with self.app.app_context():
+            student = db.session.get(User, self.ids["desktop"])
+            self.assertEqual(student.wechat_openid, self.openid)
+            self.assertEqual(student.student_profile.id, self.sid)
+            self.assertEqual(db.session.get(Task, self.tasks["desktop"]).practice_student_id, self.sid)
+
+    def test_change_via_local_proxy_keeps_main_site_and_desktop_sessions_separate(self):
+        main = "https://studytracker.xin"
+        origin = "https://desk.studytracker.xin"
+        self.app.config.update(
+            PRACTICE_DESKTOP_HOSTS=origin,
+            PRACTICE_DESKTOP_USER_IDS=str(self.ids["desktop"]),
+        )
+        proxy = dict(
+            base_url="http://desk.studytracker.xin",
+            headers={**self.markers, "X-Forwarded-Proto": "https"},
+            environ_overrides={"REMOTE_ADDR": "127.0.0.1"},
+        )
+        client = self.app.test_client()
+        web_login = "/login?mode=student"
+        form = {"student_name": self.name, "password": self.initial}
+        web = client.post(web_login, base_url=main, data=form)
+        self.assertEqual(web.status_code, 302)
+        identity = "/api/practice/identity"
+        owner = client.get(identity, base_url=main).json["owner_key"]
+        self.assertEqual(client.get(identity, **proxy).status_code, 401)
+        result = client.post(
+            "/login", data={"username": self.name, "password": self.initial}, **proxy
+        )
+        self.assertEqual(result.location, DESKTOP_ENTRY)
+        page = client.get(self.path, **proxy)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.headers["X-StudyTracker-Desktop"], "1")
+        self.assertIn("no-store", page.headers["Cache-Control"])
+        self.assertEqual(client.get(self.path, base_url=main).status_code, 404)
+        self.assertEqual(client.get("/student/password", **proxy).status_code, 404)
+        data = dict(
+            self.Form(page).hidden,
+            current_password=self.initial, new_password=self.new, confirm_password=self.new,
+        )
+        with patch.dict(self.app.config, PRACTICE_DESKTOP_ENABLED=False):
+            self.assertEqual(client.post(self.path, data=data, **proxy).status_code, 404)
+            self.assertEqual(client.get("/student/today", base_url=main).status_code, 200)
+        saved = client.post(self.path, data=data, **proxy)
+        self.assertEqual(saved.location, DESKTOP_ENTRY)
+        self.assertIn(b"desk-saved-password", client.get(DESKTOP_ENTRY, **proxy).data)
+        self.assertEqual(client.get(identity, **proxy).json["owner_key"], owner)
+        self.assertEqual(client.get("/student/today", base_url=main).status_code, 302)
+        form["password"] = self.new
+        self.assertEqual(client.post(web_login, base_url=main, data=form).status_code, 302)
+        self.assertEqual(client.get(DESKTOP_ENTRY + "logout", **proxy).location, DESKTOP_ENTRY)
+        self.assertEqual(client.get(identity, **proxy).status_code, 401)
+        self.assertEqual(client.get(identity, base_url=main).json["owner_key"], owner)
+
+    def test_teacher_reset_returns_to_login_then_shows_the_temporary_password_reminder(self):
+        desk = self.login(self.initial, desktop=True)
+        pending = self.form(desk)
+        teacher = self.signed_in("teacher", base="http://localhost")
+        fields = self.Form(teacher.get(self.reset)).hidden
+        result = teacher.post(self.reset, data=dict(fields, current_password=self.staff))
+        self.assertEqual(result.status_code, 200)
+        temporary = self.Form(result).temporary
+        self.assertTrue(temporary)
+        stale = desk.post(self.path, data=pending, **self.desktop)
+        self.assertEqual(stale.status_code, 302)
+        self.assertEqual(stale.location, DESKTOP_ENTRY)
+        page = self.read(desk, DESKTOP_ENTRY, headers=self.markers).text
+        self.assertIn('name="username"', page)
+        self.assertIn("请用最新密码重新登录", page)
+        self.assertIn("老师新发的临时密码", page)
+        for secret in (temporary, self.new, self.initial):
+            self.assertNotIn(secret, page)
+        desk = self.login(temporary, desktop=True, by_name=True)
+        home = self.read(desk, DESKTOP_ENTRY, headers=self.markers).text
+        self.assertIn("临时密码", home)
+        self.assertNotIn("初始密码", home)
+        self.assertNotIn(temporary, home)
+
+    def test_old_app_web_and_teacher_routes_remain_separate(self):
+        desk = self.login(self.initial, desktop=True)
+        web = self.login(self.initial)
+        self.assertNotIn(self.path, self.read(desk, DESKTOP_ENTRY).text)
+        fields = self.form(desk)
+        for method in ("GET", "POST"):
+            params = {"method": method, "data": fields if method == "POST" else None}
+            old = desk.open(self.path, base_url=LAB, headers=DESKTOP_MARKERS, **params)
+            self.assertEqual(old.status_code, 404)
+            self.assertEqual(web.open(self.path, headers=self.markers, **params).status_code, 404)
+            for path in ("/student/password", "/teacher/student-passwords", self.reset):
+                self.assertEqual(desk.open(path, **self.desktop, **params).status_code, 404)
+            query = desk.open(self.path + "?source=practice", **self.desktop, **params)
+            self.assertIn(query.status_code, (400, 404))
+        self.assertEqual(web.get("/student/today").status_code, 200)
+        self.login(self.initial, desktop=True)
+
+    def test_admission_is_checked_again_after_the_password_form_opens(self):
+        desk = self.login(self.initial, desktop=True)
+        data = self.form(desk)
+        for setting in (
+            {"PRACTICE_DESKTOP_USER_IDS": ""},
+            {"PRACTICE_CLASSROOM_CHECK": lambda: True},
+            {"PRACTICE_DESKTOP_ADMISSION_PAUSED": True},
+        ):
+            with patch.dict(self.app.config, setting):
+                for method in ("GET", "POST"):
+                    denied = desk.open(
+                        self.path, method=method, data=data if method == "POST" else None,
+                        **self.desktop,
+                    )
+                    self.assertIn(denied.status_code, (302, 403))
+                    if denied.status_code == 302:
+                        self.assertEqual(denied.location, DESKTOP_ENTRY)
+                    self.assertNotIn(b'name="current_password"', denied.data)
+        self.login(self.initial)
+
+    def test_exam_takes_priority_over_an_already_open_password_form(self):
+        from datetime import datetime, timedelta
+
+        from models import ExamIntegrityPolicy, MockExam, MockExamSession, db
+        from tests import desktop_exam_fixture
+
+        desk = self.login(self.initial, desktop=True)
+        data = self.form(desk)
+
+        def clear_exam():
+            with self.app.app_context():
+                ExamIntegrityPolicy.query.filter_by(exam_ref=str(exam)).delete()
+                MockExamSession.query.filter_by(id=sitting).delete()
+                MockExam.query.filter_by(id=exam).delete()
+                db.session.commit()
+
+        with self.app.app_context():
+            exam, sitting = desktop_exam_fixture.seed(self.sid)
+            self.addCleanup(clear_exam)
+            row = db.session.get(MockExamSession, sitting)
+            row.current_section = "listening"
+            row.listening_started_at = datetime.now()
+            row.listening_deadline_at = row.listening_started_at + timedelta(minutes=30)
+            db.session.commit()
+        for response in (desk.get(self.path, **self.desktop), desk.post(self.path, data=data, **self.desktop)):
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.location, DESKTOP_ENTRY)
+        home = self.read(desk, DESKTOP_ENTRY, 302, self.markers)
+        self.assertEqual(home.location, DESKTOP_ENTRY + f"exams/{sitting}")
+        self.login(self.initial)
 
 
 if __name__ == "__main__":

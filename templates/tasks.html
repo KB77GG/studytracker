@@ -764,6 +764,7 @@
             {% endfor %}
           </div>
           {% elif t.student_note %}<span>{{ t.student_note[:20] }}...</span>
+          {% elif t.student_submitted or t.reading_test or t.listening_test %}<span>学生已提交</span>
           {% else %}<span class="muted">无</span>{% endif %}
         </td>
         <td class="task-progress" data-auto="{{ '%.1f'|format(t.progress) if t.progress is defined else '0.0' }}">
@@ -6294,7 +6295,8 @@
         document.getElementById('taskInspectorDeadline').textContent = text('.task-deadline');
         document.getElementById('taskInspectorProgressValue').textContent = completion;
         if (progressBar) progressBar.style.width = `${Math.min(100, Math.max(0, parseFloat(completion) || 0))}%`;
-        const evidence = text('.task-evidence');
+        const photos = row.querySelectorAll('.task-evidence img').length;
+        const evidence = photos ? `${photos} 张图片` : text('.task-evidence');
         document.getElementById('taskInspectorEvidence').textContent = isReadingStudy ? '逐句提交自动记录；只看解析或跳过不计完成。' : (evidence === '无' || evidence === '—' ? '暂无上传证据，等待学生提交。' : `已记录：${evidence}`);
         document.getElementById('taskInspectorSubmission').textContent = isReadingStudy ? '全篇逐句标注并提交' : (row.querySelector('.task-action-link--primary') ? '在线任务提交' : '教师记录');
         document.getElementById('taskInspectorScoresLabel').textContent = isReadingStudy ? '完成率 / 首次标注得分' : '完成率 / 正确率';

@@ -1,0 +1,14 @@
+{% if current_user.is_authenticated and current_user.role == 'student' and g is defined and g.student_password_action != 'change' %}
+<aside class="pw-reminder" aria-label="网页密码提醒">
+  <div>
+    {% if g.student_password_action == 'reset' %}
+    <strong>老师已重置你的网页密码</strong>
+    <p>建议把临时密码改成自己好记的密码。也可以先做作业，稍后再改。</p>
+    {% else %}
+    <strong>还在使用老师发的初始密码？</strong>
+    <p>建议改成自己好记的密码。也可以先做作业，稍后再改。</p>
+    {% endif %}
+  </div>
+  <a href="/student/password{{ '?source=practice' if request.endpoint == 'practice_library' else '' }}">现在修改</a>
+</aside>
+{% endif %}

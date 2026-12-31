@@ -2,7 +2,7 @@
 
 import re
 
-from flask import current_app, request, session
+from flask import current_app, g, request, session
 from flask_login import current_user
 
 from models import User
@@ -189,7 +189,7 @@ def denial():
     """A missing session may log in. A stale session must first sign out."""
     if not web_student_context():
         return "desktop_students_only"
-    if current_user.is_anonymous and not session.get("_user_id"):
+    if current_user.is_anonymous and (not session.get("_user_id") or g.get("student_password_expired")):
         return "login_required"
     if not current_user.is_active or current_user.role != User.ROLE_STUDENT:
         return "desktop_students_only"

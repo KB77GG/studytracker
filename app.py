@@ -109,6 +109,7 @@ from services.vocabulary_mastery import (
     resolve_task_vocabulary_goal,
 )
 from services import practice_vocabulary_tasks as vocabulary_tasks
+from services import student_passwords, web_login
 from services.ielts_practice_scoring import (
     grade_listening_jijing_answers as _grade_listening_jijing_answers,
     grade_listening_test_answers as _grade_listening_test_answers_shared,
@@ -2438,7 +2439,8 @@ login_manager.login_view = "login"
 
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    user = db.session.get(User, int(user_id))
+    return user if user and student_passwords.session_current(user) else None
 
 # 首页路由
 @app.route("/")
@@ -2479,28 +2481,34 @@ def entrance_web_file(filename):
 def login():
     desktop_home = getattr(request, "desktop_home", None)
     next_url = desktop_home or safe_local_target(request.values.get("next"), "")
+    by_name = not desktop_home and request.args.get("mode") == "student"
+    context = dict(next_url=next_url, desktop_home=desktop_home, by_name=by_name)
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
-        user, retry = web_session.authenticate(username, password)
+        identifier = request.form.get("student_name" if by_name else "username", "")
+        user, retry = web_login.authenticate(
+            identifier, request.form.get("password", ""), by_name=by_name, desktop=bool(desktop_home)
+        )
         if retry:
             page = render_template(
-                "login.html", next_url=next_url, desktop_home=desktop_home,
-                retry_message=f"连续输入有误，请在 {retry} 秒后再试。",
+                "login.html", **context, retry_message=f"连续输入有误，请在 {retry} 秒后再试。"
             )
             return page, 429, {"Retry-After": str(retry)}
         if user and (not desktop_home or practice_channel.password_allowed(user)):
-            web_session.start(user)
-            return web_session.finish(redirect(next_url or url_for("index")))
-        flash("登录未成功，请核对账号和密码。同名请用系统用户名。")
-    return render_template("login.html", next_url=next_url, desktop_home=desktop_home)
+            if web_session.start(user, by_name=by_name):
+                return web_session.finish(redirect(next_url or url_for("index")))
+        flash(
+            "请核对姓名和密码。同名请用系统用户名登录。"
+            if by_name else "登录未成功，请核对账号和密码。同名请用系统用户名。"
+        )
+    return render_template("login.html", **context)
 
 
 # 登出路由
 @app.route("/logout")
 def logout():
+    by_name = session.get("student_name_login")
     web_session.end()
-    return web_session.finish(redirect(url_for("login")))
+    return web_session.finish(redirect(url_for("login", mode="student" if by_name else None)))
 
 
 # ---- 课堂模式门禁 ----
@@ -2865,6 +2873,11 @@ def api_change_password(uid):
     if len(new_password) < 6:
         return jsonify({"ok": False, "error": "too_short"}), 400
     u.set_password(new_password)
+    if u.role == User.ROLE_STUDENT:
+        try:
+            student_passwords.record(u.id, current_user.id, "reset")
+        except student_passwords.ExamInProgress as error:
+            return jsonify({"ok": False, "error": error.message}), 409
     db.session.commit()
     return jsonify({"ok": True})
 

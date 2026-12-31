@@ -139,6 +139,15 @@ class C1TeacherWebRenderTest(contract.C1Fixture):
         """Submit every case, then open each task's history on the real page."""
         with self.flags(state):
             tasks = {case: self.submit_case(case) for case in contract.CASES}
+            # A saved result is sufficient evidence even without a note or a photo.
+            with self.app.app_context():
+                from models import Task, db
+
+                db.session.get(Task, tasks["all_wrong"]).student_note = ""
+                db.session.get(Task, tasks["mixed"]).evidence_photos = json.dumps(
+                    [self.base + "/static/brand/practice-180.png"]
+                )
+                db.session.commit()
             shots = os.environ.get("PRACTICE_RENDER_SHOTS")
             if shots:
                 shots = str(Path(shots) / state)
@@ -190,6 +199,13 @@ class C1TeacherWebRenderTest(contract.C1Fixture):
                     "wrongRowSelected", seen, "the clicked row is the one the inspector shows"
                 )
                 self.assertTrue(seen["modalVisible"])
+                self.assertNotIn("等待学生提交", seen["evidence"])
+                if case == "all_wrong":
+                    self.assertIn("学生已提交", seen["evidence"])
+                elif case == "mixed":
+                    self.assertIn("1 张图片", seen["evidence"])
+                else:
+                    self.assertIn("自动判分", seen["evidence"])
                 self.assertIsNone(seen["state"], "history loaded, no error message")
                 want = expected_modal(case)
                 self.assertEqual(len(seen["entries"]), len(want))

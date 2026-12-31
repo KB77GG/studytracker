@@ -284,7 +284,7 @@ def service(root):
     for name, digest in tools.items():
         put(root / name, checked(PROJECT / name, digest))
     allowlist = checked(
-        LAB / "export.sha256", "939df062ca9091bcf5ad480366d807e9b1b734376460943ef683634be43ca7d8"
+        LAB / "export.sha256", "1a2f170a08bba1e6138eb6becf71a5e2e4c5eaa3d26163bf474d8c8e33a0ae47"
     )
     for row in allowlist.decode().splitlines():
         digest, name = row.split("  ")

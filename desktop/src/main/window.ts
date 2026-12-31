@@ -2,7 +2,7 @@ import { attachJournal } from './exam-journal';
 import { join } from 'node:path';
 import { monitor, withinExam } from './exam';
 import { app, BrowserWindow, type Session } from 'electron';
-import { entry, pageAllowed, title } from './policy';
+import { entry, pageAllowed, passwordPath, title } from './policy';
 import { offlinePage } from './offline';
 import { beginLogout, secureLab, signingOut } from './session';
 
@@ -26,6 +26,9 @@ export function createWindow(origin: string, session: Session, hidden: boolean) 
   const retryExit = offlinePage(origin, true);
   const logout = origin + entry + 'logout';
   const home = origin + entry;
+  const password = origin + passwordPath;
+  const canNavigate = (url: string) => pageAllowed(url, origin, app.isPackaged) &&
+    (url !== password || withinExam(session, origin, url, 'mainFrame'));
   let lastPage = home;
   let notice: string | undefined;
   let lastCrash = 0, attempts = 0;
@@ -39,20 +42,21 @@ export function createWindow(origin: string, session: Session, hidden: boolean) 
         void secure.enter(contents);
       return;
     }
-    if (!event.isMainFrame || !pageAllowed(event.url, origin)) return event.preventDefault();
+    if (!event.isMainFrame || !canNavigate(event.url)) return event.preventDefault();
     if (event.url === logout && withinExam(session, origin, logout, 'mainFrame')) beginLogout(session);
     else if (signingOut(session)) event.preventDefault();
   });
   contents.on('will-redirect', event => {
+    // The password form is opened directly, never as a redirect destination.
     if (!event.isMainFrame || !pageAllowed(event.url, origin)) event.preventDefault();
   });
   contents.on('did-navigate', (_event, url) => {
-    // Only remember approved, committed pages. Never replay a login POST.
+    // Only remember approved, committed pages. Never restore a credential form.
     const local = url === fallback || url === retryExit || url === recovery || url === secure?.page;
-    const allowed = pageAllowed(url, origin);
+    const allowed = canNavigate(url);
     if (notice && allowed) attempts = 0; // A successful manual retry.
     notice = local ? url : undefined;
-    lastPage = allowed && url !== logout && url !== origin + '/login' ? url : home;
+    lastPage = allowed && url !== logout && url !== origin + '/login' && url !== password ? url : home;
     if (local || allowed) contents.navigationHistory.clear();
   });
   contents.on('render-process-gone', (_event, { reason }) => {
@@ -79,7 +83,7 @@ export function createWindow(origin: string, session: Session, hidden: boolean) 
   contents.on('did-fail-load', (_event, code, _description, url, mainFrame) => {
     // Logout failures are matched by request id in the session, including cancellations.
     if (url === logout || signingOut(session)) return;
-    if (mainFrame && code !== -3 && pageAllowed(url, origin) && !contents.isDestroyed()) {
+    if (mainFrame && code !== -3 && canNavigate(url) && !contents.isDestroyed()) {
       if (secure) return secure.fail(contents);
       void contents.loadURL(fallback).catch(() => {});
     }

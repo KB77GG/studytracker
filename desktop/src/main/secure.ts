@@ -3,7 +3,7 @@ import { X509Certificate } from 'node:crypto';
 import { request } from 'node:https';
 import type { TLSSocket } from 'node:tls';
 import { type Failure, offlinePage } from './offline';
-import { entry, examPath, validateSecureOrigin } from './policy';
+import { entry, examPath, passwordPath, validateSecureOrigin } from './policy';
 
 const host = '127.0.0.1';
 const { version } = require('../../package.json');
@@ -34,9 +34,11 @@ function field(headers: Record<string, string[]> | undefined, name: string) {
 // Only the desk and the server-selected exam are redirect destinations.
 // Never let Chromium repeat a write on a 307/308 or redirect an API request.
 export function desktopResponse(origin: string, url: string, type: string, status: number,
-                                headers?: Record<string, string[]>) {
+                                headers?: Record<string, string[]>, installed = false) {
   const asset = url.startsWith(origin + '/static/');
   if (!asset && field(headers, marker) !== '1') return false;
+  const password = url === origin + passwordPath;
+  if (password && (!installed || type !== 'mainFrame')) return false;
   // A server failure cannot confirm a grade or revoke access. Reject this
   // fetch so the paper retains the pending round and offers receipt recovery.
   if (type === 'xhr' && status >= 500 &&
@@ -51,7 +53,7 @@ export function desktopResponse(origin: string, url: string, type: string, statu
     return path === entry || examPath(path) === path;
   }
   // Desktop admission and task refusals have their own localised HTML.
-  if (type === 'mainFrame' && status === 429) return url === origin + '/login';
+  if (type === 'mainFrame' && status === 429) return url === origin + '/login' || password;
   return type !== 'mainFrame' || [200,400,401,403,404,409,426,503].includes(status);
 }
 

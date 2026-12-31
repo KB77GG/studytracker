@@ -12,7 +12,14 @@ from flask import (
     request,
 )
 
-from api import desktop_exam, desktop_listening, desktop_reading, desktop_words, study_desk
+from api import (
+    desktop_exam,
+    desktop_listening,
+    desktop_reading,
+    desktop_words,
+    student_passwords,
+    study_desk,
+)
 from services import practice_access, practice_channel, practice_qr_login, web_session
 from services.desktop_exam import begun, next_paper, replaced_exam, running
 
@@ -43,7 +50,7 @@ _QR = {
     "practice_qr_login.consume",
     "practice_qr_login.browser_cancel",
 }
-_PAGES = {"practice_desktop.exam", "practice_desktop.reading", "practice_desktop.listening"}
+_PAGES = {"practice_desktop.exam", "practice_desktop.reading", "practice_desktop.listening", "practice_desktop.password"}
 # What a page which is open needs to finish its work. Word study refuses new batches itself.
 _FINISH = {
     "api_practice_identity",
@@ -145,7 +152,12 @@ def dedicated_server():
         )
     ):
         return practice_access.deny("invalid_parameters", 400)
-    if endpoint in {
+    if endpoint == "practice_desktop.password":
+        if request.headers.get("X-StudyTracker-Password") != "1" or request.query_string:
+            return _not_found()
+        if request.method not in {"GET", "POST"}:
+            return "", 405
+    elif endpoint in {
         "practice_desktop.exam_post",
         "practice_desktop.words_post",
         "practice_desktop.reading_submit",
@@ -173,6 +185,17 @@ def dedicated_server():
                     return _refuse(closed)
                 return render_template("login.html", next_url=HOME, desktop_home=HOME)
             return render_template("practice/desktop_closed.html", reason=error), 403
+        if error == "login_required" and endpoint in {
+            "practice_desktop.exam", "practice_desktop.exam_post",
+        }:
+            # A password change can invalidate the old window after the deadline.
+            # This is never a receipt and must not release the exam lock.
+            if endpoint == "practice_desktop.exam":
+                response = make_response(render_template("practice/desktop_closed.html", reason=error), 401)
+            else:
+                response = make_response(*practice_access.deny(error, 401))
+            response.headers["X-Desktop-Exam"] = "login_required"
+            return response
         if endpoint != "practice_desktop.exam" and _page():
             return redirect(HOME)
         return practice_access.deny(error, 401 if error == "login_required" else 403)
@@ -182,6 +205,8 @@ def dedicated_server():
         if endpoint == "practice_desktop.entry" and (exam := active or replaced_exam(profile.id)):
             if not closed or begun(profile.id, exam):
                 return redirect(HOME + f"exams/{exam}")
+        if active and endpoint == "practice_desktop.password":
+            return redirect(HOME)
         if active:
             return practice_access.deny("exam_active", 409)
     if closed and not _goes_on(profile):
@@ -220,7 +245,15 @@ def entry():
     if request.query_string:
         return redirect(HOME)
     version = practice_channel.version()
+    # Old installers cannot navigate to this page. This opt-in is for display only.
+    request.desktop_password = request.headers.get("X-StudyTracker-Password") == "1"
     return study_desk.page(app_window=True, desktop_home=HOME, desktop_version=version)
+
+
+@desktop.route("/password", methods=["GET", "POST"], provide_automatic_options=False)
+def password():
+    after_this_request(student_passwords.private_page)
+    return student_passwords.student_form(desktop_home=HOME)
 
 
 @desktop.get("/logout")

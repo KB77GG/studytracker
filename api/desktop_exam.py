@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 
 from flask import jsonify, make_response, redirect, render_template, request, send_file
+from flask_login import current_user
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -14,6 +15,7 @@ from services import desktop_exam_paper as papers
 from services import (
     exam_integrity,
     practice_channel,
+    student_passwords,
 )
 from services import (
     mock_exam_arrangement as arrangement,
@@ -76,7 +78,8 @@ def _resolve(sid, write=False):
         begin_write()
         if hasattr(request, "paper_profile"):
             del request.paper_profile
-        if practice_channel.denial():
+        # A reset may have completed while this request waited for the writer.
+        if practice_channel.denial() or not student_passwords.session_current(current_user):
             return None
     profile = access.account_profile()
     row = db.session.scalar(

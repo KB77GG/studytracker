@@ -134,6 +134,29 @@ form label {
   font-weight: 600;
   margin: 22px 0 9px;
 }
+.login-methods {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #edf0f3;
+}
+.login-methods a {
+  flex: 1;
+  padding: 11px 2px;
+  color: #42566a;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 9px;
+}
+.login-methods a[aria-current] {
+  background: #fff;
+  color: #10263f;
+  font-weight: 650;
+  box-shadow: 0 1px 4px #10263f24;
+}
+.login-methods a:hover, .login-methods a:focus-visible { text-decoration: underline; }
+.auth-entry__help { font-size: 14px; color: #42566a; }
 .field {
   height: 52px;
   color: #30434b;

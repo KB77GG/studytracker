@@ -264,6 +264,123 @@ class Exam(Race, _DesktopCase):
         self.assertEqual(self.reading_score(), 1)
         self.assertEqual(self.entrance(), 200)
 
+    def password_forms(self):
+        """Use the same student and sitting as the installed app."""
+        from uuid import uuid4
+
+        from models import AuditLogEntry, User
+        from tests.test_student_passwords import Form
+
+        student_id, staff_id = self.ids["both"], self.ids["teacher"]
+        original, new, staff = (uuid4().hex for _ in range(3))
+        with self.app.app_context():
+            student = db.session.get(User, student_id)
+            student.set_password(original)
+            db.session.get(User, staff_id).set_password(staff)
+            student.student_profile.primary_teacher_id = staff_id
+            profile = student.student_profile.id
+            db.session.commit()
+
+        def clean():
+            with self.app.app_context():
+                AuditLogEntry.query.filter_by(
+                    entity_type="student_web_password", entity_id=student_id
+                ).delete()
+                db.session.commit()
+
+        self.addCleanup(clean)
+        web = self.signed_in("both", base="http://localhost")
+        teacher = self.signed_in("teacher", base="http://localhost")
+        change = "/student/password"
+        reset = f"/teacher/student-passwords/{profile}/reset"
+        mine = dict(Form(web.get(change)).hidden, current_password=original,
+                    new_password=new, confirm_password=new)
+        theirs = dict(Form(teacher.get(reset)).hidden, current_password=staff)
+        return (lambda: web.post(change, data=mine),
+                lambda: teacher.post(reset, data=theirs))
+
+    def test_password_changes_wait_for_collection_without_disturbing_saves(self):
+        from services import student_passwords
+
+        change, reset = self.password_forms()
+        self.start()
+        self.let(False)
+        for request in (change, reset):
+            refused = request()
+            self.assertEqual(refused.status_code, 409)
+            self.assertIn("请在收卷后重试", refused.text)
+        self.let(True)
+        self.post("save", answers={"q11": "Monday"})
+        self.finish_audio()
+        self.post("submit", answers={"q11": "Monday"})
+        self.assertEqual(reset().status_code, 409)
+        self.section = "reading"
+        self.start()
+        self.post("save", answers={"q1": "April"})
+        self.pass_deadline()
+        self.assertEqual(change().status_code, 409)
+        with self.app.app_context():
+            self.assertEqual(student_passwords.latest(self.ids["both"]), (0, None))
+            self.assertIsNone(db.session.get(MockExamSession, self.sid).reading_submitted_at)
+        self.post("expire")
+        self.assertEqual(self.reading_score(), 1)
+        self.assertEqual(change().status_code, 302)
+
+    def test_admin_reset_cannot_interrupt_a_live_desktop_paper(self):
+        from uuid import uuid4
+
+        from models import User
+
+        self.start()
+        with self.app.app_context():
+            db.session.get(User, self.ids["teacher"]).role = User.ROLE_ADMIN
+            db.session.commit()
+        admin = self.signed_in("teacher", base="http://localhost")
+        response = admin.post(f"/api/users/{self.ids['both']}/password",
+                              json={"new_password": uuid4().hex})
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("请在收卷后重试", response.json["error"])
+        self.post("save", answers={"q11": "Monday"})
+
+    def test_abandoned_expired_paper_allows_recovery_without_auto_collection(self):
+        from tests.test_student_passwords import Form
+
+        _, reset = self.password_forms()
+        self.reading()
+        self.pass_deadline()
+        with self.app.app_context():
+            row = db.session.get(MockExamSession, self.sid)
+            row.reading_deadline_at -= timedelta(hours=1)
+            row.reading_started_at -= timedelta(hours=1)
+            db.session.commit()
+        self.assertTrue(Form(reset()).temporary)
+        refused = self.client.post(
+            self.path + "/reading/expire", json={"page": "b" * 32}, base_url=LAB, headers=self.headers
+        )
+        self.assertEqual(refused.status_code, 401)
+        self.assertEqual(refused.json["error"], "login_required")
+        self.assertEqual(refused.headers.get("X-Desktop-Exam"), "login_required")
+        reopened = self.read(self.client, self.path, 401, self.headers)
+        self.assertEqual(reopened.headers.get("X-Desktop-Exam"), "login_required")
+        self.assertIn("完全退出学习桌", reopened.text)
+        self.assertNotIn("data-exam=", reopened.text)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(MockExamSession, self.sid).reading_submitted_at)
+
+    def test_reset_wins_if_it_commits_before_the_start_takes_the_writer(self):
+        _, reset = self.password_forms()
+        proof, begin = self.prepare()["proof"], routes.begin_write
+
+        def after_reset():
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                self.assertEqual(pool.submit(reset).result(timeout=10).status_code, 200)
+            return begin()
+
+        with patch.object(routes, "begin_write", after_reset):
+            self.post("start", 403, proof=proof)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(MockExamSession, self.sid).listening_started_at)
+
     def test_a_stopped_exam_does_not_begin(self):
         proof = self.prepare()["proof"]
         self.let(False)

@@ -66,6 +66,7 @@ body[data-desktop-home] {
     font-size:14px; color:var(--ash); margin-block:-6px;
   }
   .desk-session span {white-space:nowrap}
+  .desk-session .desk-saved-password {white-space:normal; color:var(--gold)}
   .desk-session a {
     display:inline-flex; align-items:center; min-height:44px; padding-inline:6px;
     color:var(--gold); font-weight:600; text-decoration:underline; text-underline-offset:5px;

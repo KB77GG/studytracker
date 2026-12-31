@@ -34,6 +34,7 @@ def init_app(app):
     from api.reading_study_practice import reading_study_practice_bp  # Reading Study 精读模式
     from api.speaking_practice import speaking_bp  # Speaking listen & repeat API
     from api.staff_task_preview import staff_task_preview_bp  # 教师只读预览
+    from api.student_passwords import passwords_bp
     from api.students import api_bp
     from api.task_assignments import task_assignments_bp
     from api.task_daily_desk import task_daily_desk_bp
@@ -46,11 +47,12 @@ def init_app(app):
     from api.vocabulary_error_reports import vocabulary_error_reports_bp
     from api.wechat import wechat_bp
     from api.writing_library import writing_library_bp
-    from models import QuestionTypePracticeAttempt, WritingTypingAttempt, db
+    from models import AuditLogEntry, QuestionTypePracticeAttempt, WritingTypingAttempt, db
     from models_reading_study_tasks import ReadingStudyTaskAttempt
 
     app.register_blueprint(wechat_bp, url_prefix="/api/wechat")  # Restore url_prefix
     app.register_blueprint(api_bp)
+    app.register_blueprint(passwords_bp)
     app.register_blueprint(mp_bp)
     app.register_blueprint(desktop)
     app.register_blueprint(practice_history_bp)
@@ -101,6 +103,7 @@ def init_app(app):
         from models_followup import ensure_schema as ensure_followup_schema
 
         ensure_followup_schema()
+        AuditLogEntry.__table__.create(bind=db.engine, checkfirst=True)
         WritingTypingAttempt.__table__.create(bind=db.engine, checkfirst=True)
         QuestionTypePracticeAttempt.__table__.create(bind=db.engine, checkfirst=True)
         ReadingStudyTaskAttempt.__table__.create(bind=db.engine, checkfirst=True)

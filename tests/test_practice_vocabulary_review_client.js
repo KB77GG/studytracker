@@ -188,6 +188,18 @@ test('task entry saves the current draft and refuses to interrupt an in-flight a
   assert.match(ui.ids['pv-stage'].textContent, /今天新答错的词明天进入复习/);
 });
 
+test('the desktop distinguishes missing practice material from unanswered questions', () => {
+  const ui = harness(() => { throw Error('render must not write'); });
+  const display = (desktop, skipped_count) => {
+    ui.page.apply({ stage: 'result', desktop, task_id: 10,
+      settlement: { total_count: 2, correct_count: 1, accuracy: 50, skipped_count } });
+    return ui.ids['pv-stage'].textContent;
+  };
+  assert.match(display(true, 2), /1 \/ 2 首答正确.*2未出题.*不算漏答，也不计入成绩/);
+  assert.doesNotMatch(display(true, 0), /不算漏答/);
+  assert.match(display(false, 2), /2资料不足跳过/);
+});
+
 test('an active review restores the pending correction using shared renderers without a new claim', async () => {
   const current = review([{ ...question(), answered: true, correction_required: true, revealed_answer: 'synthetic' }]);
   const ui = harness(() => current);

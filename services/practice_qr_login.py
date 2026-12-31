@@ -481,7 +481,8 @@ def consume(ticket) -> str:
     ):
         raise _refuse("used")
     target = session.pop(SESSION_KEY, {}).get("next") or DEFAULT_TARGET  # done: not abandoned
-    web_session.start(user)
+    if not web_session.start(user):
+        raise QrLoginError("not_allowed", "账号状态已变化，请重新登录。", 403)
     return practice_channel.HOME if channel == DESKTOP else safe_target(target)
 
 

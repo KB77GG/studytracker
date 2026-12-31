@@ -39,7 +39,7 @@
   let audioEnd=Infinity;
   // Edits are counted as long as the page lives. ``saved``: how many of them the server has.
   let edits=0, saved=0, answers={}, mounted=false, saving, playlist, flushing=false, recovery=false;
-  let offline=false, frozen=false, failed=false;
+  let offline=false, frozen=false, failed=false, loginRequired=false;
   const visit=crypto.randomUUID();  // with a number: which of two saves this page sent later
   let sends=0, writing=[], late=0;  // ``writing``: the saves without an answer yet, the oldest first
   let epoch=0, verifying=false, wakeTimer;
@@ -64,6 +64,7 @@
   }
   function warn(text) { statusText('warning',text); }
   function notice(message='') {
+    if (loginRequired) return;
     if (frozen) message='时间已到，已停止作答。'+(offline?'连接中断，恢复后核对收卷结果。':'正在核对收卷结果。');
     else if (verifying && !state.is_locked && !$('desk').hidden) {
       message=offline?'连接中断，联网核验前暂停作答。计时继续，到时只收服务器草稿。':
@@ -74,6 +75,7 @@
     $('notice').hidden=!message;
   }
   function savedLabel(message,dirty=false) {
+    if (loginRequired) return;
     if (frozen) { message='等待收卷回执'; dirty=true; }
     $('save').classList.toggle('pending',dirty);
     statusText('save',message);
@@ -95,6 +97,18 @@
     $('intro').hidden=$('desk').hidden=true;
     $('blocked').hidden=false;
     $('blocked').classList.toggle('locked',reason==='locked');
+    if (loginRequired) {
+      clearTimeout(wakeTimer);
+      clearTimeout(saving);
+      clearTimeout(late);
+      haltAudio();
+      $('retry').hidden=$('leave').hidden=$('notice').hidden=true;
+      $('reason').textContent=messages.login_required;
+      $('help').textContent='请从应用菜单完全退出学习桌，在原设备上用原账号和最新密码重新登录，核对收卷结果。考试计时不会暂停，以服务器已保存的答案为准。';
+      statusText('save','尚未确认收卷');
+      warn('');
+      return;
+    }
     if (frozen) return stoppedAtDeadline();
     lacking=reason==='material_unavailable' && !active ? performance.now()+8000 : 0;
     stopped=reason==='exam_inactive';
@@ -154,7 +168,7 @@
     return verifying || watcher.away() || (pending && !submitting) || frozen || failed || done || due() || state.is_locked;
   }
   function protect({away,asleep,powerEdge}) {
-    if (done || failed || frozen) return;
+    if (done || failed || frozen || loginRequired) return;
     epoch++;
     clearTimeout(wakeTimer);
     clearTimeout(saving);
@@ -182,7 +196,7 @@
   }
   $('confirm').addEventListener('click',intercept,true);
   window.addEventListener('exam-close',()=>{
-    if (active && !done) warn('考试进行中不能关闭窗口');
+    if (active && !done) warn(loginRequired ? '请从应用菜单退出学习桌' : '考试进行中不能关闭窗口');
   });
   window.addEventListener('online',()=>{
     if (active && verifying && !watcher.away() && !state.is_locked) void resume();
@@ -234,7 +248,7 @@
     async function run() {
       checkGap();
       const sent=performance.now();
-      if (done || (generation!==epoch && !['expire','event'].includes(action))) return null;
+      if (loginRequired || done || (generation!==epoch && !['expire','event'].includes(action))) return null;
       if (['save','submit'].includes(action) &&
           (guarded(action==='submit') || events.length || $('desk').hidden)) return null;
       try {
@@ -255,6 +269,13 @@
           body:JSON.stringify({page,...payload})
         });
         const data=await response.json();
+        if (loginRequired || done) return null;
+        if (response.status===401 && data.error==='login_required') {
+          loginRequired=true;
+          epoch++;
+          stop(data.error);
+          return null;
+        }
         if (data.error==='replaced' || data.error==='duplicate') { replaced(data.error==='duplicate'); return null; }
         if (data.error==='not_started' || data.error==='exam_inactive') {
           if (offline) { offline=false; notice('连接已恢复。'); }
@@ -493,7 +514,7 @@
   const quarter=()=>(end-now())/4;
   const near=()=>quarter()<3000;
   function insist() {
-    if (late) return;
+    if (late || loginRequired) return;
     late=setTimeout(()=>{
       late=0;
       if (saved===edits || done || failed || due()) return;
@@ -604,6 +625,7 @@
     finally { polling=false; }
   }
   setInterval(async ()=>{
+    if (loginRequired) return;
     if (!active && !done && lacking && lacking<performance.now() && !busy && !document.hidden) {
       lacking=performance.now()+8000;
       return await prepare();

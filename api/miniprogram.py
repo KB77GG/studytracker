@@ -18,7 +18,7 @@ from models import (
     PlanItemSession, ClassFeedback, ScheduleSnapshot,
     MaterialBank, Question, QuestionOption, SpeakingSession, SpeakingMessage,
     StudentAnswer, StudentSavedWord,
-    DictationBook, DictationWord, DictationRecord, StudentWordMastery,
+    DictationBook,
     ListeningSegmentResult, ListeningTestSubmission, ReadingTestSubmission
 )
 from .auth_utils import can_view_all_schedules, require_api_user
@@ -44,7 +44,7 @@ from .stats_utils import (
     summarize_today_status,
     summarize_weekly,
 )
-from services.vocabulary_attempt_reporting import dictation_attempt_display
+from services.vocabulary_attempt_reporting import parent_dictation_report
 from services.web_practice_reporting import web_practice_task_report
 from services.web_practice_tasks import web_practice_payload, web_practice_required
 from services.reading_study_task_views import belongs_to_profile as reading_study_belongs_to_profile
@@ -3221,99 +3221,6 @@ def _parent_material_task_report(task, include_items):
     }
 
 
-def _parent_dictation_task_report(task, include_items):
-    word_query = DictationWord.query.filter_by(book_id=task.dictation_book_id)
-    start = max(1, int(task.dictation_word_start or 1))
-    word_query = word_query.filter(DictationWord.sequence >= start)
-    if task.dictation_word_end:
-        word_query = word_query.filter(DictationWord.sequence <= int(task.dictation_word_end))
-    words = word_query.order_by(DictationWord.sequence).all()
-
-    record_rows = (
-        DictationRecord.query.filter_by(task_id=task.id)
-        .order_by(DictationRecord.created_at, DictationRecord.id)
-        .all()
-    )
-    records_by_word = {}
-    for row in record_rows:
-        records_by_word.setdefault(row.word_id, []).append(row)
-
-    known_word_ids = {word.id for word in words} | set(records_by_word)
-    if not words and known_word_ids:
-        words = DictationWord.query.filter(DictationWord.id.in_(known_word_ids)).order_by(DictationWord.sequence).all()
-
-    student_id = None
-    if record_rows:
-        student_id = record_rows[-1].student_id
-    else:
-        profile = StudentProfile.query.filter_by(full_name=task.student_name, is_deleted=False).first()
-        student_id = profile.user_id if profile else None
-
-    mastery_by_word = {}
-    if student_id and known_word_ids:
-        mastery_rows = StudentWordMastery.query.filter(
-            StudentWordMastery.student_id == student_id,
-            StudentWordMastery.word_id.in_(known_word_ids),
-        ).all()
-        mastery_by_word = {row.word_id: row for row in mastery_rows}
-
-    items = []
-    attempted = correct = wrong = mastered = 0
-    for word in words:
-        attempts = records_by_word.get(word.id) or []
-        latest = attempts[-1] if attempts else None
-        mastery = mastery_by_word.get(word.id)
-        if latest:
-            attempted += 1
-            if latest.is_correct:
-                correct += 1
-                result_status, result_label = "correct", "正确"
-            else:
-                wrong += 1
-                result_status, result_label = "wrong", "需复习"
-        else:
-            result_status, result_label = "unanswered", "未测试"
-
-        level = int(mastery.review_level or 0) if mastery else 0
-        if level >= StudentWordMastery.LEVEL_GRADUATED:
-            mastered += 1
-            mastery_label = "已掌握"
-        elif level > 0:
-            mastery_label = "巩固中"
-        else:
-            mastery_label = "未掌握"
-
-        if include_items:
-            items.append({
-                "id": f"word-{word.id}",
-                "number": word.sequence,
-                "prompt": word.word,
-                "translation": word.translation or word.core_meaning_zh or "",
-                **dictation_attempt_display(attempts),
-                "correct_answer": word.word,
-                "result_status": result_status,
-                "result_label": result_label,
-                "attempt_count": len(attempts),
-                "mistake_count": int(mastery.mistake_count or 0) if mastery else sum(1 for row in attempts if not row.is_correct),
-                "mastery_label": mastery_label,
-                "review_level": level,
-                "next_review_at": mastery.next_review_at.isoformat() if mastery and mastery.next_review_at else None,
-            })
-
-    return {
-        "kind": "dictation",
-        "summary": {
-            "assigned_total": len(words),
-            "attempted_total": attempted,
-            "correct_total": correct,
-            "wrong_total": wrong,
-            "pending_total": 0,
-            "mastered_total": mastered,
-        },
-        "items": items,
-    }
-
-
 def _parent_test_task_report(task, submission, kind, include_items):
     detail = (
         _serialize_listening_test_submission(submission, include_details=True)
@@ -3409,7 +3316,7 @@ def _parent_task_report(task, include_items=False):
     listening_submission = ListeningTestSubmission.query.filter_by(task_id=task.id).first()
     reading_submission = ReadingTestSubmission.query.filter_by(task_id=task.id).first()
     if task.dictation_book_id:
-        report = _parent_dictation_task_report(task, include_items)
+        return parent_dictation_report(task, include_items)
     elif listening_submission:
         report = _parent_test_task_report(task, listening_submission, "listening_test", include_items)
     elif reading_submission:
@@ -3420,12 +3327,7 @@ def _parent_task_report(task, include_items=False):
         report = _parent_generic_task_report(task)
 
     summary = report["summary"]
-    if report["kind"] == "dictation":
-        report["summary_text"] = (
-            f"应背 {summary['assigned_total']} 词 · 已测 {summary['attempted_total']} · "
-            f"正确 {summary['correct_total']} · 需复习 {summary['wrong_total']}"
-        )
-    elif summary["assigned_total"]:
+    if summary["assigned_total"]:
         report["summary_text"] = (
             f"共 {summary['assigned_total']} 题 · 已答 {summary['attempted_total']} · "
             f"正确 {summary['correct_total']} · 错误 {summary['wrong_total']}"
