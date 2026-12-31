@@ -355,6 +355,99 @@ class _AppCase(unittest.TestCase):
 
 
 class ChannelInvarianceTest(_AppCase):
+    def _web_login(self, name, password, expected=None):
+        client = self.app.test_client()
+        page = client.post(
+            "/login", data={"username": name, "password": password, "next": "/student/today"}
+        )
+        with client.session_transaction() as session:
+            if expected is None:
+                self.assertNotIn("_user_id", session)
+                self.assertEqual(page.status_code, 200)
+                self.assertIn(b'role="alert"', page.data)
+                return
+            self.assertEqual(session.get("_user_id"), str(self.ids[expected]))
+        self.assertEqual(page.location, "/student/today")
+        self.assertEqual(client.get("/logout").location, "/login")
+
+    def test_student_name_login_preserves_the_existing_wechat_binding_and_mini_login(self):
+        from models import User, db
+
+        headers = self.bearer("plain")
+        password = uuid.uuid4().hex
+        with self.app.app_context():
+            user = db.session.get(User, self.ids["plain"])
+            user.set_password(password)
+            name = user.student_profile.full_name
+            binding = user.wechat_openid, user.auth_token_hash
+            db.session.commit()
+        self._web_login(name, "")
+        self._web_login(name, "wrong")
+        self._web_login(f"  {name}  ", password, "plain")
+        with self.app.app_context():
+            user = db.session.get(User, self.ids["plain"])
+            self.assertEqual((user.wechat_openid, user.auth_token_hash), binding)
+        task = f"/api/miniprogram/student/tasks/{self.tasks['plain']}"
+        self.assertEqual(self.app.test_client().get(task, headers=headers).status_code, 200)
+
+    def test_namesakes_need_usernames_even_if_one_profile_was_deleted(self):
+        from models import User, db
+
+        passwords = [uuid.uuid4().hex for _ in range(2)]
+        with self.app.app_context():
+            users = [db.session.get(User, self.ids[k]) for k in ("plain", "w5")]
+            name = users[0].student_profile.full_name
+            for user, password in zip(users, passwords, strict=True):
+                user.student_profile.full_name = name
+                user.set_password(password)
+            usernames = [user.username for user in users]
+            db.session.commit()
+        for key, username, password in zip(("plain", "w5"), usernames, passwords, strict=True):
+            self._web_login(name, password)
+            self._web_login(username, password, key)
+        with self.app.app_context():
+            db.session.get(User, self.ids["w5"]).student_profile.is_deleted = True
+            db.session.commit()
+        self._web_login(name, passwords[0])
+
+    def test_exact_username_has_priority_without_password_fallback_to_a_student(self):
+        from models import User, db
+
+        password, other = uuid.uuid4().hex, uuid.uuid4().hex
+        with self.app.app_context():
+            first = db.session.get(User, self.ids["plain"])
+            second = db.session.get(User, self.ids["w5"])
+            name = first.username
+            second.student_profile.full_name = name
+            first.set_password(password)
+            second.set_password(other)
+            db.session.commit()
+        self._web_login(name, password, "plain")
+        self._web_login(name, other)
+        with self.app.app_context():
+            db.session.get(User, self.ids["plain"]).is_active = False
+            db.session.commit()
+        self._web_login(name, other)
+
+    def test_name_requires_a_live_profile_bound_to_an_active_student(self):
+        from models import User, db
+
+        password = uuid.uuid4().hex
+        with self.app.app_context():
+            keys = ("plain", "w5", "desktop", "both")
+            users = [db.session.get(User, self.ids[k]) for k in keys]
+            names = [u.student_profile.full_name for u in users]
+            for user in users:
+                user.set_password(password)
+            users[0].is_active = False
+            users[1].student_profile.is_deleted = True
+            users[2].student_profile.user_id = None
+            users[3].role = User.ROLE_TEACHER
+            db.session.commit()
+        for name in names:
+            with self.subTest(name=name):
+                self._web_login(name, password)
+
     def test_student_outside_every_list_is_unchanged_everywhere(self):
         web, (mini, capability) = self.web("plain", "off"), self.mini("plain", "off")
         self.assertIs(capability, False)
@@ -983,6 +1076,7 @@ class DesktopIsolationTest(_DesktopCase):
             first.set_password(secret)
             second.set_password(secret)
             names = first.username, second.username
+            alias = first.student_profile.full_name
             db.session.commit()
         client = self.app.test_client()
         def login(name, password, peer="192.0.2.17"):
@@ -1001,6 +1095,7 @@ class DesktopIsolationTest(_DesktopCase):
                 self.assertEqual(login(" " + names[0], "bad").status_code, 200)
             blocked = login(names[0], secret)
             self.assertEqual(blocked.status_code, 429)
+            self.assertEqual(login(alias, secret).status_code, 429)
             self.assertEqual(int(blocked.headers["Retry-After"]), gate.WINDOW_SECONDS)
             self.assertIn("秒后再试", blocked.get_data(as_text=True))
             self.read(client, "/api/practice/identity", 401)
@@ -1010,6 +1105,10 @@ class DesktopIsolationTest(_DesktopCase):
             self.logout(client)
             clock.monotonic.return_value += gate.WINDOW_SECONDS
             self.assertEqual(login(names[0], secret).status_code, 302)
+            self.logout(client)
+            self.assertEqual(login(alias, "bad").status_code, 200)
+            self.assertEqual(login(names[0], "bad").status_code, 200)
+            self.assertEqual(login(names[0], secret).status_code, 429)
 
     def test_desk_origin_only_signs_in_the_selected_student(self):
         from models import User, db
@@ -1021,6 +1120,7 @@ class DesktopIsolationTest(_DesktopCase):
             for user in users:
                 user.set_password(secret)
             allowed, other = (user.username for user in users)
+            allowed_name, other_name = (user.student_profile.full_name for user in users)
             db.session.commit()
         client = self.app.test_client()
         settings = dict(self.config("desktop_only"), PRACTICE_DESKTOP_HOSTS=origin,
@@ -1030,11 +1130,16 @@ class DesktopIsolationTest(_DesktopCase):
                 return client.post("/login", base_url=origin, headers=DESKTOP_MARKERS,
                                    data={"username": name, "password": secret})
             self.assertIn(b'role="alert"', login(other).data)
+            self.assertIn(b'role="alert"', login(other_name).data)
             self.assertEqual(client.get("/api/practice/identity", base_url=origin,
                                         headers=DESKTOP_MARKERS).status_code, 401)
             self.assertEqual(login(allowed).location, DESKTOP_ENTRY)
             desk = client.get(DESKTOP_ENTRY, base_url=origin, headers=DESKTOP_MARKERS)
             self.assertIn(b"data-desk-v2", desk.data)
+            client = self.app.test_client()
+            self.assertEqual(login(allowed_name).location, DESKTOP_ENTRY)
+            with client.session_transaction(base_url=origin) as session:
+                self.assertEqual(session.get("_user_id"), str(self.ids["desktop"]))
 
     def test_password_return_and_logout_are_fixed_and_web_is_unchanged(self):
         from models import User, db

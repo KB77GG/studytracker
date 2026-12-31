@@ -2492,7 +2492,7 @@ def login():
         if user and (not desktop_home or practice_channel.password_allowed(user)):
             web_session.start(user)
             return web_session.finish(redirect(next_url or url_for("index")))
-        flash("用户名或密码不正确，或账号已被停用。")
+        flash("登录未成功，请核对账号和密码。同名请用系统用户名。")
     return render_template("login.html", next_url=next_url, desktop_home=desktop_home)
 
 

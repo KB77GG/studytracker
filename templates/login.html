@@ -50,10 +50,11 @@
       {% set qr_entry = practice_qr_login_entry() if practice_qr_login_entry is defined and (practice_desktop_qr() if desktop_home else qr_allowed) else none %}
       <form method="post" class="auth-entry__form" action="{{ url_for('login', next=next_url, entry='qr') if app_login and qr_entry else url_for('login') }}">
         {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
-        <label for="username">账号</label>
+        <label for="username">姓名或用户名</label>
         <div class="field">
           {{ icon('user') }}
-          <input type="text" id="username" name="username" placeholder="请输入用户名" autocomplete="username" required>
+          <input type="text" id="username" name="username" placeholder="同名请用系统用户名"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" required>
         </div>
         <label for="password">密码</label>
         <div class="field">

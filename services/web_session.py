@@ -11,7 +11,7 @@ from threading import Lock
 from flask import session
 from flask_login import login_user, logout_user
 
-from services import classroom_passcode, practice_materials
+from services import classroom_passcode, practice_access, practice_materials
 
 CLASSROOM_COOKIE_NAME = "classroom_unlocked"
 
@@ -19,12 +19,27 @@ _attempts = OrderedDict()
 _attempt_lock = Lock()
 
 
-def authenticate(username, password):
-    """Return (user, retry seconds). Other accounts at the same school stay independent."""
+def _password_account(identifier):
+    """An exact username always wins. Never try a second account after a password failure."""
     from models import User
 
-    # Keep fixed-size process-local keys, never the submitted text.
-    key = hash((classroom_passcode.client_key(), username))
+    if not identifier:
+        return None
+    user = User.query.filter_by(username=identifier).first()
+    if user is not None:
+        return user
+
+    # The same rule as homework ownership also excludes deleted namesakes.
+    profile = practice_access.unique_profile(identifier)
+    student = profile.user if profile else None
+    return student if student and student.role == User.ROLE_STUDENT else None
+
+
+def authenticate(username, password):
+    """Return (user, retry seconds). Other accounts at the same school stay independent."""
+    user = _password_account(username)
+    # Both spellings refer to one account. Never keep submitted text in the cache.
+    key = hash((classroom_passcode.client_key(), user.id if user is not None else username))
     window = classroom_passcode.WINDOW_SECONDS
     with _attempt_lock:
         now = time.monotonic()
@@ -40,8 +55,7 @@ def authenticate(username, password):
         recent.append(now)
 
     try:
-        user = User.query.filter_by(username=username).first()
-        if not user or not user.is_active or not user.check_password(password):
+        if not user or not user.is_active or not password or not user.check_password(password):
             return None, 0
     except Exception:
         with _attempt_lock:

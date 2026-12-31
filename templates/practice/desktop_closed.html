@@ -59,7 +59,8 @@
     {% if current_user.is_anonymous %}
     <p>考试中途退出的同学，登录后继续考试。</p>
     <form method="post" action="/login">
-      <input name="username" aria-label="账号" placeholder="账号" autocomplete="username" required>
+      <input name="username" aria-label="姓名或用户名" placeholder="姓名或用户名（同名请用系统用户名）"
+             autocomplete="username" autocapitalize="none" spellcheck="false" required>
       <input type="password" name="password" aria-label="密码" placeholder="密码" autocomplete="current-password" required>
       {% if retry_message %}<p role="alert">{{ retry_message }}</p>
       {% elif get_flashed_messages() %}<p role="alert">登录未成功，请核对账号和密码后重试。</p>{% endif %}

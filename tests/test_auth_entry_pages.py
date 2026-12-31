@@ -17,6 +17,8 @@ class AuthEntryPageTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         page = response.get_data(as_text=True)
         self.assertIn('action="/login"', page)
+        self.assertIn('<label for="username">姓名或用户名</label>', page)
+        self.assertIn('placeholder="同名请用系统用户名"', page)
         self.assertIn('name="username"', page)
         self.assertIn('name="password"', page)
         self.assertIn('name="next" value="/practices"', page)
@@ -43,7 +45,8 @@ class AuthEntryPageTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         page = response.get_data(as_text=True)
         self.assertIn('role="alert"', page)
-        self.assertIn("用户名或密码不正确，或账号已被停用。", page)
+        self.assertIn("登录未成功，请核对账号和密码。同名请用系统用户名。", page)
+        self.assertNotIn("__invalid__", page)
 
     def test_practices_gate_keeps_name_verification_contract(self):
         self.assertEqual(self.client.get("/practices").status_code, 403)

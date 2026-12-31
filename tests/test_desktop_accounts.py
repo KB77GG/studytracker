@@ -33,6 +33,8 @@ class DesktopAccountsTest(unittest.TestCase):
         for qr in (False, True):
             page = self.views.login(qr=qr, error="synthetic-user <private>")
             self.assertNotIn("synthetic-user", page)
+            self.assertIn('<label for="username">姓名或用户名</label>', page)
+            self.assertIn('placeholder="同名请用系统用户名"', page)
             self.assertIn("请核对账号和密码", page)
             self.assertIn("原账号", page)
             self.assertIn("退出应用后", page)
@@ -133,6 +135,8 @@ class DesktopAccountsTest(unittest.TestCase):
                 for text in (heading, "重新检查", "登录并继续考试", "请核对账号和密码"):
                     self.assertIn(text, page)
                 self.assertNotIn("private-detail", page)
+                self.assertIn('aria-label="姓名或用户名"', page)
+                self.assertIn("同名请用系统用户名", page)
                 self.assertNotIn("qrLogin", page)
 
 
