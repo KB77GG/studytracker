@@ -38,7 +38,10 @@ body.sp-focus[data-desktop-listening][data-listening-v2] {
   #spReview .dl-verdict {color:var(--bronze); font:600 14px/1.5 var(--sage-ui)}
   #spReview .sp-card:has(.sp-answers .wrong) .dl-verdict {color:var(--sage-error)}
   #spReview p.sp-prompt {font:600 1.04em/1.55 var(--sage-ui); margin:.6em 0 1em}
-  #spReview .sp-answers {gap:12px; margin-bottom:.8em}
+  #spReview .sp-answers {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));
+    gap:10px; margin-bottom:.8em;
+  }
   #spReview .sp-answers > div {
     border:none; border-radius:3px; padding:12px 14px; background:var(--wash); color:var(--muted);
     font:550 max(13px,.8em)/1.5 var(--sage-ui);
@@ -190,9 +193,10 @@ body.sp-focus[data-desktop-listening][data-listening-v2] {
     #dlAnswer mark {background:#f6d484; color:var(--ink)}
     #dlAnswer .dl-dictation {white-space:pre-wrap}
     #dlAnswer .dl-dictation mark {background:var(--sage-error-bg); color:var(--sage-error); text-decoration:underline}
-    .dl-attempt {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:22px 0 0}
+    .dl-original {margin-top:12px; color:var(--sage-error); overflow-wrap:anywhere; white-space:pre-wrap}
+    .dl-attempt {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0}
     .dl-attempt div {border-radius:3px; background:var(--wash); padding:10px 14px; color:var(--ink)}
-    .dl-attempt div:first-child {color:var(--sage-error); background:var(--sage-error-bg)}
+    .dl-attempt.dl-miss div:first-child {color:var(--sage-error); background:var(--sage-error-bg)}
     .dl-attempt dt {font:600 14px/1.6 var(--sage-ui)}
     .dl-attempt dd {font:600 1.2em/1.5 var(--serif); margin:3px 0 0; white-space:pre-wrap}
   }

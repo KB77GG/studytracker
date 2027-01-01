@@ -135,13 +135,15 @@ def _verified_digest(src, path, stamp):
     return digest
 
 
-def source_digest(path):
-    """Identify the original bytes behind all three controlled representations."""
+def source_identity(path):
+    """Read the digest and bounded tag prefix from the same verified source."""
     stamp = source_stamp(path)
     with _open(path) as src:
         digest = _verified_digest(src, path, stamp)
+        src.seek(0)
+        prefix = src.read(64 * 1024)
         _verify(src, path, stamp)
-        return digest
+        return digest, prefix
 
 
 def _snapshot(path, stamp):

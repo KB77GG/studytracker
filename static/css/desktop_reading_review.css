@@ -23,7 +23,16 @@ body.sp-focus[data-desktop-reading] {
   #spReview .dr-verdict {color:var(--bronze); font:600 14px/1.5 var(--sage-ui)}
   #spReview .sp-card:has(.sp-answers .wrong) .dr-verdict {color:var(--sage-error)}
   #spReview p.sp-prompt {font:600 1.04em/1.55 var(--sage-ui); margin:.6em 0 1em}
-  #spReview .sp-answers {gap:12px; margin-bottom:1.1em}
+  :is(#spReview .sp-prompt,#spReadPrompt):has(.dr-blank) {white-space:pre-line}
+  .dr-context {
+    display:block; margin-bottom:.4em; font:550 max(14px,.86em)/1.5 var(--sage-ui); color:var(--bronze);
+  }
+  .dr-context:empty {display:none}
+  .dr-blank {
+    display:inline-block; margin-inline:.2em; padding:0 .4em; background:#f4e5c9;
+    color:var(--navy); white-space:nowrap; border-radius:3px;
+  }
+  #spReview .sp-answers {grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:1.1em}
   #spReview .sp-answers > div {
     border:none; border-radius:3px; padding:12px 14px; background:var(--wash); color:var(--muted);
     font:550 max(13px,.8em)/1.5 var(--sage-ui);
@@ -127,6 +136,10 @@ body.sp-focus[data-desktop-reading] {
     #spReadCounter {color:var(--ink); font-size:15px}
     progress::-webkit-progress-bar {background:var(--rule)}
     #spReadPrompt {font:550 max(16px,var(--text))/1.55 var(--sage-ui)}
+    .dr-original {margin-top:8px; font-size:15px; color:var(--bronze)}
+    .dr-comparison {display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px}
+    .dr-comparison > div {background:var(--wash); color:var(--bronze); padding:8px 12px; font-size:14px}
+    .dr-comparison strong {display:block; color:var(--ink); font-size:max(16px,var(--text))}
     .sr-anchor {margin:8px 0; color:var(--bronze)}
     #spReadEvidence {background:none; padding:2px; text-decoration:underline; text-underline-offset:4px}
     #spReadSentence {background:#f6ead5; color:var(--ink); border-left:2px solid #c89550}
@@ -147,6 +160,9 @@ body.sp-focus[data-desktop-reading] {
     .sp-answers {gap:6px}
     .sp-answers > div {padding:10px}
   }
+}
+@container (width < 290px) {
+  body.sp-focus[data-desktop-reading] #spReview .sp-answers {grid-template-columns:1fr}
 }
 @media(max-width:1100px) {
   body.sp-focus[data-desktop-reading] #spTop #spGrade span {padding-inline:7px}

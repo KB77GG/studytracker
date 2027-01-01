@@ -128,7 +128,22 @@ body.sp-focus[data-desktop-reading] {
   #questionPanel .practice-form__field {border-color:var(--rule); padding-inline:.65em}
   #questionPanel .practice-form__content {color:var(--ink)}
   #questionPanel .matching-row__clear {font-weight:500; text-underline-offset:4px}
+  #questionPanel .table-wrap {container-type:inline-size}
   #questionPanel .practice-table th {background:var(--cream); color:var(--ink)}
+  #questionPanel .practice-table :is(td,th) {
+    overflow-wrap:normal; word-break:normal; min-width:0; padding:.6em .5em;
+  }
+  #questionPanel .practice-table :is(td,th):has(.inline-answer) {min-width:8.5em}
+  #questionPanel .inline-answer {flex-wrap:nowrap; gap:.4em; margin-inline:.34em}
+  #questionPanel .blank-number {flex:none; white-space:nowrap; font-variant-numeric:tabular-nums}
+  #questionPanel .practice-table .inline-answer {
+    margin:.35em .15em; min-width:6em; width:calc(100% - 1.2em);
+  }
+  #questionPanel .practice-table .answer-control {
+    flex:1 1 0; width:0!important; min-width:0; padding-inline:.4em!important;
+  }
+  #questionPanel .practice-table .inline-answer [data-kind=text-parts] {flex:1}
+  #questionPanel .practice-table [data-kind=text-parts] .answer-control {flex-basis:5em}
 
   /* Keep the existing save/retry surface separate from the scrollable strip. */
   #spBottom {font-size:15px; gap:clamp(6px,1vw,18px)}
@@ -159,6 +174,21 @@ body.sp-focus[data-desktop-reading] {
     background:#b87722; right:2px; width:7px; height:11px;
   }
   #spBottom #questionNav .q-chip.is-current.is-flagged::after {background:var(--lamp)}
+}
+@container (max-width:32em) {
+  body.sp-focus[data-desktop-reading] #questionPanel .dr-labelled {
+    display:block; min-width:0; background:none;
+    thead,tbody,tr,th,td {display:block}
+    tr.dr-columns {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+    tr:not(.dr-columns) {margin-bottom:1em; background:#fffdf8; border:1px solid var(--rule)}
+    tr :is(th,td) {border:none; padding:.55em .8em; text-align:left}
+    tr [data-column] {border-top:1px solid var(--rule)}
+    tr [data-column]::before {
+      content:attr(data-column); display:block; font-weight:700; color:var(--bronze); margin-bottom:.2em;
+    }
+    tr [data-column]:empty {display:none}
+    .inline-answer {margin:.35em .4em; width:10em}
+  }
 }
 @media(max-width:1100px) {
   body.sp-focus[data-desktop-reading] {

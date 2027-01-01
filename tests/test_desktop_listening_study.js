@@ -62,11 +62,13 @@ const vm = require('node:vm');
 const script = name => fs.readFileSync(require.resolve('../static/js/'+name+'.js'),'utf8');
 const engine = script('listening_clip_player'), study = script('desktop_listening_study');
 
-function openDialog({sentence=false, initialSeek=false, account={stale:false}}={}) {
+function openDialog({sentence=false, initialSeek=false, account={stale:false}, results=null}={}) {
   const elements = new Map(), timers = new Map(), writes = [], plays = [];
   let focus, nextTimer = 0;
   class Element extends EventTarget {
     dataset = {};
+    classList = {add() {}};
+    after(node) { this.afterNode = node; }
     style = {setProperty() {}};
     children = [];
     isConnected = true;
@@ -77,7 +79,7 @@ function openDialog({sentence=false, initialSeek=false, account={stale:false}}={
     showModal() { this.open = true; }
     close() { this.open = false; }
     remove() { this.isConnected = false; }
-    querySelector(selector) { return get(selector.split('"')[1]); }
+    querySelector(selector) { return get(selector === '.dl-track' ? 'track' : selector.split('"')[1]); }
     emit(type) {
       this.dispatchEvent(new Event(type));
       this['on'+type]?.();
@@ -116,6 +118,7 @@ function openDialog({sentence=false, initialSeek=false, account={stale:false}}={
     document, audio, AbortController, URL, listeningClipPlayer:null,
     location:{protocol:sentence?'sage-preview:':'https:',href:'sage-preview://desk/test'},
     currentQuestionId:data.id, rawTest:data.original, test:data.paper, activeSectionIndex:0,
+    latestResults:results, resultIds:row=>row.ids,
     PracticeAccount:account, practiceContext:{read_only:true},
     setTimeout(fn,ms) { timers.set(++nextTimer,{fn,ms}); return nextTimer; },
     clearTimeout(id) { timers.delete(id); }
@@ -321,6 +324,26 @@ test('detached controls cannot alter a new playback session or reveal the previo
     assert(!d.audio.paused);
     assert.equal(answer.children.length,0);
     assert.equal(d.focus(),d.get('entry'));
+  }
+});
+
+test('manual and sentence practice keep a submitted mistake or omission separate from dictation', () => {
+  for (const sentence of [false,true]) for (const value of ['raft','']) {
+    const d = openDialog({sentence,results:[
+      {ids:['q11'],status:'incorrect',value:'other',answer:'unrelated'},
+      {ids:['q12'],status:'incorrect',value,answer:'harbour'}
+    ]});
+    const answer = d.get('answer');
+    answer.hidden=true;
+    d.get('input').value='new dictation';
+    d.get('input').emit('input');
+    assert.equal(d.get('track').afterNode?.textContent,value ? '交卷原答　'+value : undefined);
+    d.click('reveal');
+    const comparison = answer.children[0];
+    assert.equal(comparison.className,'dl-attempt');
+    assert.deepEqual(comparison.children.map(group=>group.children[1].textContent),[value || '未作答','harbour']);
+    d.close();
+    assert.equal(answer.children.length,0);
   }
 });
 

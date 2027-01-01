@@ -50,6 +50,12 @@ label:has(+ .field:focus-within),.field:focus-within {border-color:var(--gold); 
   border-radius:99px; min-height:clamp(52px,4vw,60px); padding:0 32px; margin-top:clamp(26px,4.4vh,48px);
   font-weight:600; font-size:16px;
 }
+.auth-entry__form .keep-login {
+  grid-column:1/-1; gap:10px; height:auto; min-height:44px; margin-top:8px; padding:0;
+  border:0; cursor:pointer; letter-spacing:normal;
+}
+.keep-login input {width:18px; height:18px; margin:0; accent-color:var(--gold)}
+.keep-login + .primary {margin-top:12px}
 .primary:hover {background:var(--gold)}
 .auth-entry__error {
   grid-area:3/1/4/-1; color:#ffcfb7; font-size:16px; margin-top:14px; overflow-wrap:anywhere;

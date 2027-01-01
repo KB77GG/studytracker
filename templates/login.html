@@ -14,7 +14,7 @@
   {% set gallery = desktop_home == '/practice/desktop/' %}
   {% if gallery %}
   <link rel="stylesheet" href="/static/css/desktop_gallery.css?v=gallery2">
-  <link rel="stylesheet" href="/static/css/desktop_login.css?v=gallery2">
+  <link rel="stylesheet" href="/static/css/desktop_login.css?v=gallery3">
   <link rel="stylesheet" href="/static/css/desktop_polish.css?v=polish1">
   {% else %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
@@ -71,6 +71,12 @@
             {{ icon('eye') }}{{ icon('eye-off') }}
           </button>
         </div>
+        {% if gallery and request.desktop_resume|default(false) %}
+        <label class="keep-login">
+          <input type="checkbox" name="keep_login" value="1" autocomplete="off">
+          在这台个人电脑上保持登录 7 天
+        </label>
+        {% endif %}
         <button type="submit" class="primary">登录 {{ icon('arrow-right') }}</button>
         {% with messages = get_flashed_messages() %}
         {% if retry_message %}
@@ -103,7 +109,13 @@
       <script defer src="{{ url_for('static', filename='js/practice_qr_login.js') }}"></script>
       {% if gallery %}<script defer src="/static/js/desktop_login_focus.js?v=gallery3"></script>{% endif %}
       {% endif %}
-      {% if gallery %}<p class="account-note" data-reentry role="status">请使用本人账号。退出应用后，在这台电脑上用原账号重新登录，可继续已保存的听力和阅读练习。</p>{% endif %}{% if not desktop_home %}<nav class="links" aria-label="其他入口">
+      {% if gallery %}
+      <p class="account-note" data-reentry role="status">
+        {% if request.desktop_resume|default(false) %}共用电脑请勿勾选。换人前请先退出账号。
+        {% else %}请使用本人账号。退出应用后，在这台电脑上用原账号重新登录，可继续已保存的听力和阅读练习。{% endif %}
+      </p>
+      {% endif %}
+      {% if not desktop_home %}<nav class="links" aria-label="其他入口">
         <a href="{{ url_for('login', mode='student' if by_name else None, next='/practice') }}">学生练习入口</a><i aria-hidden="true"></i>
         <a href="{{ url_for('classroom_gate') }}">教师课堂入口</a>
       </nav>{% endif %}

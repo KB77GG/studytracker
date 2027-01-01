@@ -3,6 +3,7 @@ import { app, session, type Session, type WebContents } from 'electron';
 import { device, observe, withinExam } from './exam';
 import { type Failure, offlinePage } from './offline';
 import { allowRequest, channelHeaders, entry, examPath, installedTarget, partition, validateOrigin } from './policy';
+import { RememberLogin } from './remember';
 import { desktopResponse, rejectionReason, SecureLab } from './secure';
 
 // A Mac window may close before a request even leaves the renderer. Keep only
@@ -13,7 +14,7 @@ export function beginLogout(isolated: Session) {
   if (!signingOut(isolated)) exits.set(isolated, null);
 }
 
-const labs = new WeakMap<Session, {origin: string, secure?: SecureLab}>();
+const labs = new WeakMap<Session, {origin: string, secure?: SecureLab, remember?: RememberLogin}>();
 export function secureLab(isolated: Session, origin: string) {
   const lab = labs.get(isolated);
   if (!lab || lab.origin !== origin) throw Error();
@@ -31,9 +32,16 @@ export async function installedSession(build: unknown, expiredExam?: () => void)
   const target = installedTarget(build);
   const name = target.kind === 'trial' ? 'persist:sage-path-trial' : 'persist:sage-path';
   const isolated = configure(target.origin, name, target.ca, expiredExam);
-  // Keep origin- and owner-scoped drafts, never restore an authenticated session.
+  // Always discard the cookie jar first. Only a release may restore one sealed login.
   await isolated.clearStorageData({storages: ['cookies']});
-  app.on('will-quit', () => isolated.flushStorageData());
+  const remember = labs.get(isolated)?.remember;
+  await remember?.start();
+  app.on('will-quit', () => {
+    isolated.flushStorageData();
+    // Preserve the previous full-relogin rule for a quit during a protected exam.
+    if (remember && !signingOut(isolated) && withinExam(isolated, target.origin, target.origin + '/login', 'mainFrame'))
+      remember.quit();
+  });
   return isolated;
 }
 
@@ -44,7 +52,8 @@ function configure(origin: string, name: string, labCaPem?: string, expiredExam?
   if (labs.has(isolated)) throw Error();
   const secure = labCaPem === undefined ? undefined :
     new SecureLab(origin, labCaPem, isolated, () => signingOut(isolated));
-  labs.set(isolated, {origin, secure});
+  const remember = installed && !secure ? new RememberLogin(isolated) : undefined;
+  labs.set(isolated, {origin, secure, remember});
   isolated.setPermissionCheckHandler(() => false);
   isolated.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
   isolated.setDevicePermissionHandler(() => false);
@@ -82,6 +91,7 @@ function configure(origin: string, name: string, labCaPem?: string, expiredExam?
       exits.set(isolated, requestId);
       expiry = setTimeout(() => failedExit(requestId, webContents), 8000);
     } else if (signingOut(isolated)) return answer({ cancel: true });
+    remember?.before(url, method, requestId);
     answer({});
   });
   isolated.webRequest.onErrorOccurred(({ url, resourceType, id, webContents, error }) => {
@@ -97,7 +107,7 @@ function configure(origin: string, name: string, labCaPem?: string, expiredExam?
   isolated.webRequest.onBeforeSendHeaders(({ url, method, resourceType, requestHeaders }, answer) => {
     if (resourceType === 'mainFrame' && method === 'GET' && isFallback(url)) return answer({});
     if (secure && !secure.permitted()) return answer({ cancel: true });
-    const headers = channelHeaders(origin, url, method, resourceType, requestHeaders, version, installed);
+    const headers = channelHeaders(origin, url, method, resourceType, requestHeaders, version, installed, remember?.available);
     if (headers && examPath(new URL(url).pathname)) {
       for (const key of Object.keys(headers)) if (key.toLowerCase() === 'x-desktop-device') delete headers[key];
       Object.assign(headers, { 'X-Desktop-Device': id });
@@ -118,6 +128,8 @@ function configure(origin: string, name: string, labCaPem?: string, expiredExam?
       if ((secure && !secure.permitted()) || (signingOut(isolated) && url !== logout)) return answer({cancel:true});
       // Reject before any redirect, cookie, exam state or logout is accepted.
       if (!desktopResponse(origin, url, resourceType, statusCode, responseHeaders, installed)) {
+        // A disabled dedicated host deliberately returns an unmarked 404.
+        if (url === origin + entry && [401, 403, 404].includes(statusCode)) remember?.forget();
         answer({cancel:true});
         if (resourceType !== 'mainFrame') return;
         const reason = rejectionReason(statusCode);
@@ -128,6 +140,7 @@ function configure(origin: string, name: string, labCaPem?: string, expiredExam?
         return;
       }
     }
+    remember?.response(url, id, statusCode, responseHeaders);
     const state = Object.entries(responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'x-desktop-exam');
     if (statusCode === 401) {
       // Only the server for this sitting can require a full application restart.

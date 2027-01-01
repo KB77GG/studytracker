@@ -132,15 +132,18 @@ export function allowRequest(origin: string, raw: string, method: string, type: 
 }
 
 export function channelHeaders(origin: string, raw: string, method: string, type: string,
-                               headers: Record<string, string>, version: string, installed = false) {
+                               headers: Record<string, string>, version: string, installed = false, resume = false) {
   if (!allowRequest(origin, raw, method, type, installed)) return undefined;
   const client = 'X-StudyTracker-Client';
   const password = 'X-StudyTracker-Password';
-  // Strip both headers on every request, including redirects and older lab sessions.
+  const keep = 'X-StudyTracker-Resume';
+  // Strip capability headers on every request, including redirects and older lab sessions.
   const filtered = Object.entries(headers).filter(([key]) =>
-    key.toLowerCase() !== client.toLowerCase() && key.toLowerCase() !== password.toLowerCase());
+    ![client, password, keep].some(name => key.toLowerCase() === name.toLowerCase()));
   const result: Record<string, string> = { ...Object.fromEntries(filtered), [client]: 'desktop/' + version };
   if (installed && origin.startsWith('https://') && type === 'mainFrame' &&
       (raw === origin + entry || raw === origin + passwordPath)) result[password] = '1';
+  if (resume && installed && origin === serviceOrigin && type === 'mainFrame' &&
+      (raw === origin + entry || raw === origin + '/login')) result[keep] = '1';
   return result;
 }

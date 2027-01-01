@@ -69,6 +69,19 @@ _UI = re.compile(
 
 def _protocol(response):
     response.headers["X-StudyTracker-Desktop"] = "1"
+    # A capable release must see BOTH the student's opt-in and the usual
+    # admission checks on the redirected GET. Keep the Flask session transient.
+    if getattr(request, "desktop_resume", False):
+        if (
+            request.endpoint == "login"
+            and request.method == "POST"
+            and response.status_code == 302
+            and response.location == HOME
+            and request.form.getlist("keep_login") == ["1"]
+        ):
+            response.headers["X-Desktop-Resume"] = "requested"
+        elif request.endpoint == "practice_desktop.entry" and getattr(request, "desktop_admitted", False):
+            response.headers["X-Desktop-Resume"] = "admitted"
     return response
 
 
@@ -132,6 +145,12 @@ def dedicated_server():
         return practice_access.deny("desktop_client_required") if endpoint in _READS else ("", 404)
     if request.is_secure:
         after_this_request(_protocol)
+    if endpoint in {"login", "practice_desktop.entry"}:
+        request.desktop_resume = (
+            practice_channel.reserved_host()
+            and request.headers.get("X-StudyTracker-Resume") == "1"
+            and not practice_channel.closed()
+        )
     if endpoint == "practice_desktop.logout":
         return None
     if endpoint == "login":

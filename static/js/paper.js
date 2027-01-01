@@ -279,7 +279,7 @@
   let previous='',frame,restoreMode;
   const status=q=>{
     const row=(read?serverResult?.results:latestResults)?.find(r=>resultIds(r).includes(idOf(q)));
-    const value=read?answers[idOf(q)]:row?.value;
+    const value=read && (!desktopPaper || row?.value == null) ? answers[idOf(q)] : row?.value;
     const state=!String(value??'').trim()?'blank':row?.correct||row?.status==='correct'?'right':row?.status==='partial'?'partial':'wrong';
     return {q,row,value,state};
   };
@@ -319,9 +319,11 @@
     const modes=['all','wrong',...(blank?['blank']:[]),...(partial?['partial']:[]),...(count('marked')?['marked']:[]),...(!desktopPaper && count('saved')?['saved']:[])];
     $('#spPosition').textContent=byGroup?`第 ${index+1} / ${filtered.length} 组`:label[filter]+' '+(index+1)+' / '+filtered.length;
     const next=$('#nextQuestion');
-    next.innerHTML=(byGroup?'下一组':filter==='wrong'?'下一道错题':'下一题')+' '+icon('ArrowRight');
-    next.disabled=filtered.length<2;
-    next.dataset.next=filtered.length>1?idOf(filtered[(index+1)%filtered.length].q):'';
+    const finish=desktopPaper && index+1>=filtered.length;
+    next.innerHTML=(finish?'返回学习桌':byGroup?'下一组':filter==='wrong'?'下一道错题':'下一题')+' '+icon('ArrowRight');
+    next.disabled=!finish && filtered.length<2;
+    next.dataset.next=!finish && filtered.length>1?idOf(filtered[(index+1)%filtered.length].q):'';
+    if (desktopPaper) next.toggleAttribute('data-review-exit',finish);
     const tally=m=>credit && m==='partial'?credit.leads.length+' 组':count(m);
     const actions=modes.map(m=>`<button type="button" data-mode="${m}" class="${filter===m?'on':''}">${label[m]} ${tally(m)}</button>`).join('');
     const note=credit?`<p class="lv-partial-note">${esc(credit.note)}</p>`:'';
@@ -341,7 +343,7 @@
     panel.innerHTML=`<nav>${actions}</nav>${note}`+(filtered.length?`<div class="sp-card">
       <h2>第 ${esc(q.number)} 题 <button id="spBookmark" aria-pressed="${!!prefs(mark)}">${icon('Bookmark')}<span>${prefs(mark)?'已收藏':'收藏'}</span></button></h2>
       <p class="sp-prompt">${esc(title)}</p>
-      <div class="sp-answers"><div class="${css}">我的答案<strong>${value?option(value):'未作答'}</strong>${credit?.points?'本组得 '+esc(credit.points):icon(good?'Check':state==='blank'?'PenLine':'X')}</div>
+      <div class="sp-answers"><div class="${css}">我的答案<strong>${value && !(desktopPaper && state==='blank')?option(value):'未作答'}</strong>${credit?.points?'本组得 '+esc(credit.points):icon(good?'Check':state==='blank'?'PenLine':'X')}</div>
       <div class="right">正确答案<strong>${option(solve)}</strong>${icon('Check')}</div></div>
       ${reviewEnabled?'<div id="spEvidence"></div>':''}<h3>答案解析</h3><div class="sp-analysis">${esc(q.analysis||q.explanation||'本题暂无解析')}</div>
       ${word?`<div class="sp-word"><strong>${esc(word)}</strong><button id="spWord">${icon('Plus')}加入生词</button></div>`:''}
@@ -503,6 +505,10 @@
   $('#nextQuestion').addEventListener('click',e=>{
     if(!reviewing())return;
     e.stopImmediatePropagation();
+    if(desktopPaper && e.currentTarget.hasAttribute('data-review-exit')){
+      back.click();
+      return;
+    }
     const q=allQuestions().find(x=>idOf(x)===e.currentTarget.dataset.next);
     if(q)jump({q});
   },true);

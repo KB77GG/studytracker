@@ -19,8 +19,8 @@ from services import desktop_listening_clips as clips
 from services import practice_versions
 
 EXPECTED = {
-    "q11": dict(row_index=0, start=0, end=2),
-    "q12": dict(row_index=1, start=6, end=9),
+    "q11": dict(row_index=0, start=0, end=2, duration=18),
+    "q12": dict(row_index=1, start=6, end=9, duration=18),
 }
 
 
@@ -101,7 +101,7 @@ class Receipts(unittest.TestCase):
     def test_default_off_and_revocation(self):
         d = self.desk
         saved = d.app.extensions.pop(RECORDS)
-        with patch.object(clips.media, "source_digest", side_effect=AssertionError):
+        with patch.object(clips.media, "source_identity", side_effect=AssertionError):
             off = d.post().json
             d.app.extensions[RECORDS] = saved
             d.app.testing = False
@@ -114,15 +114,18 @@ class Receipts(unittest.TestCase):
         d.app.extensions[RECORDS] = ()
         self.assertNotIn("answer_clips", d.get(RECEIPT).json)
 
-    def test_original_basis_and_correct_excluded(self):
+    def test_original_basis_covers_correct_and_incorrect(self):
         d = self.bench(original=True)
         data = d.post(answers={**MISSES, "q11": "Monday"}).json
-        self.assertEqual(data["answer_clips"], {"q12": EXPECTED["q12"]})
+        self.assertEqual(data["answer_clips"], EXPECTED)
         self.assertEqual(data["submission"]["correct_count"], 2)
 
-    def test_blank_not_a_miss_and_no_nested_link(self):
+    def test_blank_receives_evidence_without_changing_original_or_leaking_links(self):
         d = self.desk
-        self.assertNotIn("answer_clips", d.post(answers={"q12": " "}).json)
+        for data in (d.post(answers={"q12": " "}).json, d.get(RECEIPT).json):
+            self.assertEqual(data["answer_clips"], EXPECTED)
+            self.assertEqual(data["submission"]["answers"], {"q12": " "})
+            self.assertEqual(data["submission"]["correct_count"], 0)
         with d.app.app_context():
             for key in ("sections", "questions"):
                 paper = {"sections": [{"groups": [{"questions": [{}]}]}]}

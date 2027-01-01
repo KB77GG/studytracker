@@ -121,6 +121,11 @@
     const ready = !restoring && retry.hidden && !audio.error && audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0;
     entry.disabled = !ready;
     entry.textContent = clip?.receipt ? '答案句精听' : clip ? '精听答案句' : '手动选段精听';
+    const manual = $('[data-lr=manual]');
+    if (manual) {
+      manual.hidden = !clip;
+      manual.disabled = !ready;
+    }
     const summary = $('.dl-proof-info');
     summary.replaceChildren();
     if (clip) {
@@ -154,7 +159,11 @@
         entry.dataset.lr = 'open';
         entry.setAttribute('aria-haspopup','dialog');
         entry.onclick = () => { dispose = study.open(entry, test.sections[activeSectionIndex], q); };
-        box.prepend(node('div','dl-proof-info',''),entry);
+        const manual = node('button','dl-manual','手动选段精听');
+        manual.dataset.lr = 'manual';
+        manual.setAttribute('aria-haspopup','dialog');
+        manual.onclick = () => { dispose = study.open(manual, test.sections[activeSectionIndex], q, true); };
+        box.prepend(node('div','dl-proof-info',''),entry,manual);
         box.append(...box.querySelectorAll('.sp-pairs-open'));
         proof();
       }

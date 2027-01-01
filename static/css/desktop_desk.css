@@ -141,6 +141,8 @@ body[data-desktop-home] {
   a.task .badge {color:var(--navy)}
   div.practice-task .tt b {color:var(--slate); font-weight:500}
   .practice-task .badge {max-width:172px}
+  a.practice-task .badge.done {max-width:none; white-space:nowrap}
+  .review-go {white-space:nowrap}
   a.task:hover {background:var(--sage-selected)}
   a.task:focus-visible {outline-offset:0}
   #examSchedule {margin-bottom:24px}

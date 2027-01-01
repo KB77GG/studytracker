@@ -287,9 +287,17 @@ async function exercise(browser, long) {
   await press('#spReview [data-mode=wrong]');
   await visible('#spReview [data-mode=wrong][aria-pressed=true]');
   await focus('#spReview [data-mode=wrong]');
+  assert.equal((await page.innerText('#nextQuestion')).trim(),'返回学习桌');
   if (long) {
-    await press('#nextQuestion');
+    // The restored Q15 is the last mistake. Selecting the first is now explicit.
+    await press('.q-chip[data-id=q12]');
     await wait(() => currentQuestionId==='q12' && document.querySelector('.sp-answers')?.textContent.includes('pier'));
+    assert.equal((await page.innerText('#nextQuestion')).trim(),'下一道错题');
+    await press('#nextQuestion');
+    await visible('#nextQuestion[data-review-exit]');
+    assert.equal(await page.evaluate(() => currentQuestionId),'q15');
+    await press('.q-chip[data-id=q12]');
+    await visible('#nextQuestion:not([data-review-exit])');
   }
   assert.match(await page.textContent('.sp-answers'),/pier.*harbour/s);
   await check(long?'review-long':'review',[show('open'),'.sp-pairs-open']);
@@ -348,6 +356,7 @@ async function exercise(browser, long) {
   await page.fill(show('input'),'test draft');
   await press(show('reveal'));
   await focus(show('answer'));
+  assert.deepEqual(await page.locator('.dl-attempt dd').allTextContents(),['pier','harbour']);
   assert.equal(await page.inputValue(show('input')),'test draft');
   await check(long?'compare-long':'compare',[show('answer')]);
   await page.keyboard.press('Escape');

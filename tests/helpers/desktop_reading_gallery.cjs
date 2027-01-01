@@ -299,7 +299,8 @@ async function exercise(browser, long = false) {
     await test('reopened',['#spReadDeep','#spGrade']);
     await press('#spReview [data-mode=wrong]');
     await visible('#spEvidence blockquote');
-    await press('[data-practice-back]');
+    assert.equal((await page.innerText('#nextQuestion')).trim(),'返回学习桌');
+    await press('#nextQuestion');
     await visible(link);
     await page.waitForSelector(link + ':focus');
     assert.equal(sent.length,1);

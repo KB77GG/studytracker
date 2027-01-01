@@ -352,7 +352,7 @@
     back.setAttribute('aria-label', back.title);
     $('#practiceExitDialog p').textContent = '答案、待回看标记和播放进度保存在本机。使用同一账号和浏览器重新打开，可继续答题。';
     if (document.body.hasAttribute('data-desktop-listening')) {
-      $('#practiceExitDialog p').textContent = '草稿和播放进度只保存在这台电脑上。返回学习桌后可继续作答。退出应用后，请用原账号重新登录。';
+      $('#practiceExitDialog p').textContent = '草稿和播放进度只保存在这台电脑上。返回学习桌后可继续作答。再次打开时，请使用原账号。';
     }
     $('#spProgress').append($('#spActions'));
     $('#spActions').prepend('本机');

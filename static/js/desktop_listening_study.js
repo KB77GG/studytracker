@@ -88,7 +88,7 @@
         </section>
         <section class="dl-read" aria-label="原文自查">
           <div class="dl-blind">${icon('Headphones')}<strong>原文已隐藏</strong>
-            <span>${online ? '听写后可逐词核对，再对照交卷时的作答和正确答案。' : exact ? '听写后可对照原句、译文和同义替换。' : '本题没有可靠的答案句定位。选段后可打开本节原文，自行对照。'}</span></div>
+            <span>${online ? '听写后可逐词核对，再对照交卷时的作答和正确答案。' : exact ? '听写后可对照原句、译文和同义替换。' : '设置起点 A 和终点 B 后，可循环复听并打开本节原文核对。'}</span></div>
           <div id="dlAnswer" data-lr="answer" tabindex="0" hidden></div>
         </section>
       </div>`;
@@ -96,12 +96,26 @@
     return dialog;
   }
 
-  function showAnswer(box, clip, rows, typed) {
+  function showAnswer(box, clip, rows, typed, result) {
     function add(tag, value) {
       const node = document.createElement(tag);
       node.textContent = value;
       box.append(node);
       return node;
+    }
+    if (result) {
+      const pair = add('dl','');
+      pair.className = 'dl-attempt';
+      const original = result.value?.trim() ? result.value : '未作答';
+      for (const [title,value] of [['交卷原答',original],['正确答案',result.answer]]) {
+        const group = document.createElement('div');
+        const label = document.createElement('dt'), word = document.createElement('dd');
+        label.textContent = title;
+        word.textContent = value;
+        group.append(label,word);
+        pair.append(group);
+      }
+      if (result.status === 'incorrect' && result.value?.trim()) pair.classList.add('dl-miss');
     }
     if (!clip) {
       add('h3','本节原文 · 自行核对');
@@ -148,30 +162,27 @@
           return true;
         }).className = 'dl-dictation';
       }
-      const pair = add('dl','');
-      pair.className = 'dl-attempt';
-      for (const [title,value] of [['交卷原答',clip.submitted || '未作答'],['正确答案',clip.correct]]) {
-        const group = document.createElement('div');
-        const label = document.createElement('dt'), word = document.createElement('dd');
-        label.textContent = title;
-        word.textContent = value;
-        group.append(label,word);
-        pair.append(group);
-      }
       return;
     }
     add('h3','题干与录音中的同义替换');
     add('p',clip.cue + ' → ' + clip.phrase).lang = 'en';
   }
 
-  function open(entry, section, q) {
+  function open(entry, section, q, manual = false) {
     const account = window.PracticeAccount, questionId = String(q.id || q.number);
     if (!account || account.stale || questionId !== currentQuestionId || !audio.readyState || audio.error || !window.ListeningClipPlayer ||
         !Number.isFinite(audio.duration) || audio.duration <= 0 || document.querySelector('dialog[open]')) return;
     listeningClipPlayer?.cancel();
     audio.pause();
-    const clip = currentClip(section);
+    const clip = manual ? null : currentClip(section);
     const dialog = createDialog(!!clip,!!clip?.receipt);
+    const result = latestResults?.find(row => resultIds(row).includes(questionId));
+    if (result?.status === 'incorrect' && result.value?.trim()) {
+      const original = document.createElement('div');
+      original.className = 'dl-original';
+      original.textContent = '交卷原答　' + result.value;
+      dialog.querySelector('.dl-track').after(original);
+    }
     const get = key => dialog.querySelector('[data-lr="'+key+'"]');
     const status = get('status'), seek = get('seek'), input = get('input'), answer = get('answer');
     const saved = {source:audio.src, time:audio.currentTime, rate:audio.playbackRate, muted:audio.muted, volume:audio.volume};
@@ -391,7 +402,7 @@
       answer.hidden = !show;
       answer.replaceChildren();
       if (!show) return;
-      showAnswer(answer,clip,section.transcript,typed);
+      showAnswer(answer,clip,section.transcript,typed,result);
       answer.scrollTop = 0;
       answer.focus();
     }

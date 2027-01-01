@@ -6,7 +6,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from flask import g, jsonify, request
+from flask import current_app, g, jsonify, request
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -30,7 +30,9 @@ MISSES = {"q11": "Tuesday", "q12": "pier", "q13,q14": "A,B"}
 @practice_rounds.submission("listening")
 def submit(test_id):
     """Replace app.py's reporting handler, keep reservation, grading, attempt and commit."""
-    task, scope, paper = g.paper_task, g.paper_scope, g.desktop_assignment.payload
+    # The real handler reloads the original, before bind_task aligns the section.
+    task, scope = g.paper_task, g.paper_scope
+    paper = current_app.extensions["practice_loaders"]["listening"](test_id)[0]
     refusal = practice_rounds.bind_task(task, "listening", paper, scope)
     if refusal:
         return refusal

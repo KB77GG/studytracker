@@ -78,13 +78,10 @@ def _review(kind, task, submission, data):
     review = paper(payload, kind, review=True, scope=scope or 0)
     if desktop_section:
         from services.desktop_listening import project
+        from services.desktop_listening_clips import attach
 
         projected = project(review, task, scope, row.material_version)
-        if current_app.testing and current_app.extensions.get("desktop_listening_approvals"):
-            from services.desktop_listening_clips import attach
-
-            return attach(data, task, row, source, payload, projected)
-        return projected
+        return attach(data, task, row, source, payload, projected)
     return review
 
 

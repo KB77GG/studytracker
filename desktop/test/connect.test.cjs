@@ -16,7 +16,7 @@ const approved = {parent:42, origin, labCaPem:ca};
 const state = {protocol:1, channel:'desktop', version, status:'ready'};
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function lab({ticket=approved, mode=0o600, packaged=false, target, platform='darwin'} = {}) {
+function lab({ticket=approved, mode=0o600, packaged=false, target, platform='darwin', vault} = {}) {
   const hooks = {}, timers = new Map(), requests = [], windows = [];
   const webRequest = {};
   for (const key of ['onBeforeRequest','onBeforeSendHeaders','onHeadersReceived','onBeforeRedirect','onErrorOccurred'])
@@ -25,6 +25,14 @@ function lab({ticket=approved, mode=0o600, packaged=false, target, platform='dar
   for (const name of ['PermissionCheck','PermissionRequest','DevicePermission','DisplayMediaRequest'])
     session['set' + name + 'Handler'] = () => {};
   session.clearStorageData=async ({storages})=>{session.cleared=[...storages];};
+  session.cookies={
+    async get({url,name}) {
+      assert.equal(url,policy.serviceOrigin+policy.entry);
+      assert.equal(name,'session');
+      return vault.rows;
+    },
+    async set(cookie){session.restored={...cookie};}
+  };
   session.flushes=0;
   session.flushStorageData=()=>{session.flushes++;};
   const profile = '/private/tmp/spd17.synthetic/home';
@@ -75,16 +83,40 @@ function lab({ticket=approved, mode=0o600, packaged=false, target, platform='dar
   }};
   const modules = {
     './target.json':target, 'node:path':require('node:path').posix,
-    electron:{BrowserWindow, app, Menu:{setApplicationMenu(menu){app.menu=menu;},buildFromTemplate:items=>items},
+    electron:{BrowserWindow, app, safeStorage:vault, Menu:{setApplicationMenu(menu){app.menu=menu;},buildFromTemplate:items=>items},
       session:{fromPartition(name){session.partition=name;return session;}}},
     'node:crypto':{X509Certificate}, 'node:https':https, '../../package.json':{version},
-    'node:fs':{realpathSync:p=>p, readFileSync:()=>JSON.stringify(ticket), lstatSync:p=>({
+    'node:fs':{
+      existsSync:p=>p==='desktop-login.v1' ? !!vault?.file : !!vault?.spent,
+      renameSync(from,to) {
+        assert.equal(from,'desktop-login.v1');
+        assert.equal(to,from+'.spent');
+        if (vault.noMove) throw Error();
+        vault.spent=vault.file;
+        delete vault.file;
+      },
+      unlinkSync(p) {
+        if (vault.noDelete) throw Error();
+        if (p==='desktop-login.v1') delete vault.file;
+        else {
+          assert.equal(p,'desktop-login.v1.spent');
+          delete vault.spent;
+        }
+      },
+      writeFileSync(p,content,options) {
+        assert.equal(p,'desktop-login.v1');
+        assert.deepEqual({...options},{flag:'wx',mode:0o600});
+        assert(!vault.file);
+        vault.file=content;
+      },
+      realpathSync:p=>p, readFileSync:()=>JSON.stringify(ticket), lstatSync:p=>({
       uid:100, mode:p.endsWith('approved-origin') ? mode : 0o700, size:300, nlink:1,
       isDirectory:()=>!p.endsWith('approved-origin'), isFile:()=>p.endsWith('approved-origin'),
     })},
     './exam':{device:()=>'synthetic', monitor(){}, observe(){},
       withinExam:(_session,base,url)=>!session.examination || url===base+policy.entry || url===session.examination},
-    './exam-journal':{attachJournal(){}, bindJournal(){}, clearJournals(){}},
+    './exam-journal':{attachJournal(){}, bindJournal(){}, clearJournals(){},
+      readProfileFile:p=>{assert.equal(p,'desktop-login.v1.spent'); return vault.spent;} },
   };
   function load(key) {
     if (modules[key]) return modules[key];
@@ -828,4 +860,198 @@ test('a temporary outage at sign-out only retries exit, late errors cannot repla
     responseHeaders:{Location:[policy.entry],[protocol]:['1']}}).cancel);
   x.run('onBeforeRedirect',{url:logout,id:3,statusCode:302,redirectURL:home});
   assert(!x.run('onBeforeRequest').cancel);
+});
+
+// The OS keychain and disk are test doubles shared across simulated launches.
+// All windows, networking hooks, the supervisor and quit handlers are the build.
+const release = {kind:'release', origin:policy.serviceOrigin};
+const desk = release.origin+policy.entry;
+const postLogin = {url:release.origin+'/login', method:'POST', id:31};
+const mark = 'X-Desktop-Resume';
+const capability = 'X-StudyTracker-Resume';
+function fakeVault() {
+  return {
+    rows:[{name:'session',domain:new URL(release.origin).hostname,httpOnly:true,hostOnly:true,
+      path:'/',session:true,sameSite:'lax',value:'.mock-session.example'}],
+    async isAsyncEncryptionAvailable(){return true;},
+    async encryptStringAsync(value){this.privateData=value;return Buffer.from('opaque');},
+    async decryptStringAsync(data){
+      assert.equal(data.toString(),'opaque');
+      return {result:this.privateData,shouldReEncrypt:false};
+    },
+  };
+}
+async function launch(vault, options={}) {
+  const x=lab({packaged:true,target:release,vault,...options});
+  await x.start();
+  assert.equal(x.app.code,undefined);
+  assert.equal(x.windows.length,1);
+  return x;
+}
+function approve(x, {requested=['requested'], admitted=['admitted'], id=postLogin.id}={}) {
+  assert(!x.run('onBeforeRequest', postLogin).cancel);
+  assert(!x.run('onHeadersReceived', {...postLogin,id,statusCode:302,
+    responseHeaders:{[protocol]:['1'],Location:[policy.entry],[mark]:requested}}).cancel);
+  assert(!x.run('onHeadersReceived', {url:desk,statusCode:200,
+    responseHeaders:{[protocol]:['1'],[mark]:admitted}}).cancel);
+}
+
+test('only the capable release announces optional persistence on the password login and home', async ()=>{
+  for (const [target, available] of [[release,true],[release,false],[{kind:'trial',origin,ca},true]]) {
+    const vault = fakeVault();
+    vault.isAsyncEncryptionAvailable=async()=>available;
+    const x=await launch(vault,{target});
+    x.requests[0]?.reply(); await tick();
+    for (const [path,method,resourceType] of [
+      [policy.entry,'GET','mainFrame'], ['/login','POST','mainFrame'],
+      [policy.entry+'password','POST','mainFrame'], [policy.entry+'logout','GET','mainFrame'],
+      ['/api/practice/identity','GET','xhr'],[policy.entry+'exams/1','GET','mainFrame'],
+    ]) {
+      const headers=x.run('onBeforeSendHeaders',{url:target.origin+path,method,resourceType,
+        requestHeaders:{[capability]:'fake',[capability.toLowerCase()]:'duplicate'}}).requestHeaders;
+      const enabled=target===release && available && [policy.entry,'/login'].includes(path);
+      assert.equal(headers[capability],enabled?'1':undefined);
+      assert.equal(headers[capability.toLowerCase()],undefined);
+    }
+  }
+});
+
+test('opted-in login is sealed only on normal exit and restored once per launch on Mac and Windows', async ()=>{
+  for (const platform of ['darwin','win32']) {
+    const vault=fakeVault();
+    const x=await launch(vault,{platform});
+    approve(x); await tick();
+    assert.equal(vault.file,undefined);
+    x.app.quit();
+    assert.equal(vault.file,Buffer.from('opaque').toString('base64'));
+    const saved=JSON.parse(vault.privateData);
+    assert.deepEqual(Object.keys(saved).sort(),['at','origin','value']);
+    const y=await launch(vault,{platform});
+    assert.equal(vault.file,undefined);
+    assert.deepEqual(y.session.cleared,['cookies']);
+    assert.deepEqual(y.session.restored,{url:release.origin,name:'session',path:'/',value:vault.rows[0].value,
+      httpOnly:true,secure:true,sameSite:'lax'});
+    assert.deepEqual(y.windows[0].loads,[desk]);
+    y.app.quit();
+    assert.equal(JSON.parse(vault.privateData).at,saved.at);
+    await launch(vault,{platform});
+    // Lost power before orderly shutdown. No on-disk ticket survives.
+    assert.equal((await launch(vault,{platform})).session.restored,undefined);
+  }
+});
+
+test('shared computer, missing admission, stale requests, malformed or unprotected cookies save nothing', async ()=>{
+  for (const opts of [{requested:[]},{requested:['requested','requested']},{admitted:[]},{id:10},
+                       {requested:['admitted']},{admitted:['requested']}]) {
+    const vault=fakeVault(), x=await launch(vault);
+    approve(x,opts); await tick(); x.app.quit();
+    assert.equal(vault.file,undefined);
+  }
+  for (const change of [{domain:'other.invalid'},{httpOnly:false},{hostOnly:false},{session:false},
+                        {path:'/login'},{sameSite:'no_restriction'},{value:''}]) {
+    const vault=fakeVault(), x=await launch(vault);
+    Object.assign(vault.rows[0],change);
+    approve(x); await tick(); x.app.quit();
+    assert.equal(vault.file,undefined);
+  }
+  for (const fail of ['missing','denied','unavailable','duplicate']) {
+    const vault=fakeVault();
+    if (fail==='missing') vault.rows=[];
+    if (fail==='denied') vault.encryptStringAsync=async()=>{throw Error();};
+    if (fail==='unavailable') vault.isAsyncEncryptionAvailable=async()=>false;
+    if (fail==='duplicate') vault.rows.push(vault.rows[0]);
+    const x=await launch(vault);
+    approve(x); await tick(); x.app.quit();
+    assert.equal(vault.file,undefined);
+  }
+});
+
+test('logout intent, offline sign-out, expired identity and account changes all retire a saved login', async ()=>{
+  for (const action of [
+    x=>x.click(desk+'logout'),
+    x=>{
+      x.run('onBeforeRequest',{url:desk+'logout',id:52});
+      x.run('onErrorOccurred',{url:desk+'logout',id:52,error:'net::ERR_INTERNET_DISCONNECTED'});
+      assert(x.run('onBeforeRequest',{url:desk}).cancel);
+    },
+    x=>{
+      x.run('onBeforeRequest',{url:desk+'logout',id:55});
+      x.run('onHeadersReceived',{url:desk+'logout',id:55,statusCode:302,
+        responseHeaders:{Location:[policy.entry],[protocol]:['1']}});
+      x.run('onBeforeRedirect',{url:desk+'logout',id:55,statusCode:302,redirectURL:desk});
+      assert(!x.run('onBeforeRequest',{url:desk}).cancel);
+    },
+    x=>x.run('onHeadersReceived',{url:desk,statusCode:200}),
+    x=>x.run('onHeadersReceived',{url:desk,statusCode:403}),
+    x=>x.run('onHeadersReceived',{url:desk,statusCode:404,responseHeaders:{}}),
+    x=>{x.session.examination=desk+'exams/9';},
+    x=>x.run('onHeadersReceived',{url:desk+'exams/9',statusCode:401}),
+    x=>x.run('onBeforeRequest',{url:desk+'password',method:'POST'}),
+    x=>x.run('onBeforeRequest',{url:release.origin+'/api/practice/qr-login/consume',resourceType:'xhr',method:'POST'}),
+    x=>approve(x,{requested:[]}),
+  ]) {
+    const vault=fakeVault(), x=await launch(vault);
+    approve(x); await tick(); x.app.quit();
+    const y=await launch(vault);
+    assert(y.session.restored);
+    action(y);
+    await tick(); y.app.quit();
+    assert.equal((await launch(vault)).session.restored,undefined);
+  }
+});
+
+test('late encryption cannot rearm account retention after sign-out', async ()=>{
+  const vault=fakeVault(), x=await launch(vault);
+  let done;
+  vault.encryptStringAsync=()=>new Promise(resolve=>{done=resolve;});
+  approve(x); await tick();
+  x.run('onBeforeRequest',{url:desk+'logout',id:55});
+  x.run('onHeadersReceived',{url:desk+'logout',id:55,statusCode:302,
+    responseHeaders:{Location:[policy.entry],[protocol]:['1']}});
+  x.run('onBeforeRedirect',{url:desk+'logout',id:55,statusCode:302,redirectURL:desk});
+  done(Buffer.from('obsolete')); await tick(); x.app.quit();
+  assert.equal(vault.file,undefined);
+});
+
+test('expired, future, foreign or unreadable records and unavailable OS protection return to login',async()=>{
+  for (const change of [{at:Date.now()-7*86400000},{at:Date.now()+3600000},{origin},
+                        {value:'a\nb'},'corrupt','unavailable','locked']) {
+    const vault=fakeVault(), x=await launch(vault);
+    approve(x); await tick(); x.app.quit();
+    if (change==='corrupt') vault.privateData='{';
+    else if (change==='unavailable') vault.isAsyncEncryptionAvailable=async()=>false;
+    else if (change==='locked') vault.decryptStringAsync=async()=>{throw Error();};
+    else vault.privateData=JSON.stringify({...JSON.parse(vault.privateData),...change});
+    const y=await launch(vault);
+    assert.equal(y.session.restored,undefined);
+    y.app.quit();
+    assert.equal(vault.file,undefined);
+  }
+});
+
+test('profile cleanup failures reopen at login without reusing a spent record',async()=>{
+  for (const cause of ['noMove','noDelete']) {
+    const vault=fakeVault(), x=await launch(vault);
+    approve(x); await tick(); x.app.quit();
+    vault[cause]=true;
+    const y=await launch(vault);
+    assert.equal(y.session.restored,undefined);
+    assert.equal(vault.file,undefined);
+    assert.equal(y.run('onBeforeSendHeaders',{url:desk,requestHeaders:{}}).requestHeaders[capability],undefined);
+    y.app.quit();
+    vault[cause]=false;
+    const z=await launch(vault);
+    assert.equal(z.session.restored,undefined);
+    assert.equal(vault.spent,undefined);
+  }
+  // A fully immutable active record could otherwise revive after permissions
+  // change. No account may start before the previous record can be retired.
+  const vault=fakeVault(), x=await launch(vault);
+  approve(x); await tick(); x.app.quit();
+  vault.noMove=vault.noDelete=true;
+  const blocked=lab({packaged:true,target:release,vault});
+  await blocked.start();
+  assert.equal(blocked.app.code,2);
+  assert.equal(blocked.session.restored,undefined);
+  assert.equal(blocked.windows.length,0);
 });
