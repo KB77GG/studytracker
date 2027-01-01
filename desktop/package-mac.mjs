@@ -9,7 +9,7 @@ import {packageApp} from './package-app.mjs';
 
 assert.equal(process.platform, 'darwin');
 const arch = process.argv[4];
-const {folder, name, out, target, resources} = await packageApp('darwin', process.argv.slice(2));
+const {folder, name, out, resources} = await packageApp('darwin', process.argv.slice(2));
 const app = join(folder, name + '.app');
 // Dragging the application into Applications must carry the notices with it.
 const notices = join(resources, 'Electron');
@@ -17,8 +17,9 @@ mkdirSync(notices);
 for (const file of ['LICENSE', 'LICENSES.chromium.html', 'version']) {
   renameSync(join(folder, file), join(notices, file));
 }
-if (target.kind === 'trial') {
-  // Local ad hoc signatures only. Re-seal the renamed helpers before the outer app.
+// Both local builds need a fresh resource seal after packaging. This ad hoc
+// signature is not a Developer ID signature or notarization for distribution.
+function signLocalApp(app) {
   const frameworks = join(app, 'Contents/Frameworks');
   const codesign = args => execFileSync('/usr/bin/codesign', args, {stdio: 'inherit'});
   const sign = path => codesign(['--force', '--sign', '-', '--timestamp=none', path]);
@@ -28,6 +29,7 @@ if (target.kind === 'trial') {
   sign(app);
   codesign(['--verify', '--deep', '--strict', app]);
 }
+signLocalApp(app);
 symlinkSync('/Applications', join(folder, 'Applications'));
 const dmg = join(out, name + '-' + arch + '.dmg');
 const image = args => execFileSync('/usr/bin/hdiutil', args, {stdio: 'inherit'});

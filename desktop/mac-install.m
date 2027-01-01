@@ -4,7 +4,7 @@
 #import <CoreServices/CoreServices.h>
 #import <libkern/OSByteOrder.h>
 
-enum { width = 680, height = 408, left = 152, right = 528, centerY = 170 };
+enum { width = 680, height = 408, titleBar = 32, left = 152, right = 528, centerY = 170 };
 
 static NSColor *color(unsigned hex) {
     return [NSColor colorWithSRGBRed:(hex >> 16) / 255.0 green:((hex >> 8) & 255) / 255.0
@@ -111,10 +111,13 @@ static NSData *layout(NSString *app, NSData *alias) {
     out.length = 4 + 4096;
     integer(out, 0); integer(out, 6);
     record(out, @".", "bwspblob", plist(@{
-        @"WindowBounds":[NSString stringWithFormat:@"{{180, 145}, {%d, %d}}", width, height],
+        @"WindowBounds":[NSString stringWithFormat:@"{{180, 145}, {%d, %d}}", width, height + titleBar],
         @"ShowToolbar":@NO, @"ShowSidebar":@NO, @"ShowStatusBar":@NO, @"ShowPathbar":@NO,
         @"ShowTabView":@NO, @"ShowPreviewPane":@NO, @"ContainerShowSidebar":@NO}));
     record(out, @".", "icvpblob", plist(@{
+        // Finder needs a complete color even when the background is an image.
+        // Without it Finder falls back to its default icons and white canvas.
+        @"backgroundColorRed":@1.0, @"backgroundColorGreen":@1.0, @"backgroundColorBlue":@1.0,
         @"backgroundType":@2, @"backgroundImageAlias":alias, @"arrangeBy":@"none",
         @"iconSize":@108.0, @"textSize":@14.0, @"gridSpacing":@100.0, @"labelOnBottom":@YES,
         @"showIconPreview":@YES, @"showItemInfo":@NO, @"viewOptionsVersion":@1,
