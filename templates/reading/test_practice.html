@@ -512,6 +512,7 @@ body[data-experience-mode="simulation"] .group {
 <script defer src="/static/js/reading_v2.js"></script>{% endif %}
 {% endif %}
 </head>
+{% set staff_preview = not exam_context and practice_context and practice_context.staff_view -%}
 <body class="practice-shell-page practice-reading-page{% if exam_context %} exam-mode{% endif %}{% if practice_context and practice_context.embed_review %} mock-review-embedded{% endif %}"{% if practice_context and practice_context.embed_review %} data-review-paper-embed="true"{% endif %}{% if reading_v2 %} data-reading-v2{% endif %}{% if review_v2 %} data-review-v2{% endif %} data-reading-pane="questions">
 {% if exam_context %}
 <header class="exam-mode-shell">
@@ -549,13 +550,13 @@ body[data-experience-mode="simulation"] .group {
       </div>
     </div>
     <div class="topbar-actions">
-      {% if not exam_context and test.source != 'ninefen' %}
+      {% if not staff_preview %}{% if not exam_context and test.source != 'ninefen' %}
       <a class="reading-study-mode" id="readingStudyMode" href="/reading/study/{{ test.id }}" hidden aria-hidden="true" data-reveal-when-ready="false" data-practice-entry data-capability="canUseReadingStudy">Reading Study</a>
       {% endif %}
       <div class="timer" aria-live="polite" data-capability="showElapsedTimer">
         <div class="timer-label">用时</div>
         <div class="timer-value" id="timerValue">00:00</div>
-      </div>
+      </div>{% endif %}
       <span class="practice-shell__save" data-practice-save-status aria-live="polite" data-capability="showPracticeSyncStatus">尚未保存</span>
       <button class="practice-shell__retry" type="button" data-practice-save-retry hidden>重试</button>
       <button class="btn" type="button" id="resetBtn" hidden>重做</button>
@@ -611,7 +612,7 @@ body[data-experience-mode="simulation"] .group {
     </div>
     {% if not exam_context %}
     <div class="actions">
-      <button class="btn btn-primary" type="button" id="submitBtn" data-capability="canSubmitForScoring">提交判分</button>
+      <button class="btn btn-primary" type="button" id="submitBtn" {% if staff_preview %}hidden disabled{% else %}data-capability="canSubmitForScoring"{% endif %}>提交判分</button>
     </div>
     {% endif %}
   </div>
@@ -688,7 +689,8 @@ const practiceRedo = PracticeRedo.create({
   button: document.getElementById("resetBtn")
 });
 let flaggedQuestions = (() => {
-  try { return new Set(JSON.parse(localStorage.getItem(readingFlagStorageKey) || "[]").map(String)); }
+{% if staff_preview %}  return new Set();
+{% endif %}  try { return new Set(JSON.parse(localStorage.getItem(readingFlagStorageKey) || "[]").map(String)); }
   catch (_error) { return new Set(); }
 })();
 let currentPassageId = testData.passages[0]?.id || "";
@@ -1774,7 +1776,7 @@ document.querySelectorAll("[data-reading-pane-button]").forEach((button) => {
   });
 });
 
-function updateTimer() {
+{% if not staff_preview %}function updateTimer() {
   const timerValue = document.getElementById("timerValue");
   if (!timerValue) return;
   const seconds = Math.floor((practiceRedo.resume?.elapsed() ?? (Date.now() - startedAt)) / 1000);
@@ -1783,7 +1785,7 @@ function updateTimer() {
   timerValue.textContent = `${mm}:${ss}`;
 }
 updateTimer();
-setInterval(updateTimer, 1000);
+setInterval(updateTimer, 1000);{% endif %}
 
 {% if reading_v2 %}// Register before the shell's own window listener. The optional guard is
 // installed only after the reading workspace has mounted successfully.
@@ -1796,7 +1798,8 @@ practiceShellController = practiceContext?.embed_review ? null : PracticeShell.i
   confirmExit: ({ dirty, saving }) => !practiceContext?.read_only && Boolean(
     dirty || saving || (examContext?.started_at && examContext?.deadline_at)
   ),
-  initialSaved: false,
+  initialSaved: false,{% if staff_preview %}
+  noSaveNotice: '只读预览',{% endif %}
   beforeLeave: () => {
     try { paperResume?.capture(); }
     catch (_) { practiceShellController.setStatus('保存失败，点击重试', 'error'); return false; }
@@ -1811,7 +1814,8 @@ serverDraft?.read().then(read => { if (!read && examContext) practiceShellContro
 initReadingSplitter();
 renderPassageTabs();
 updatePracticeHeader();
-renderPassage(testData.passages[0]);
+{% if staff_preview %}setSyncStatus("只读预览");
+{% endif %}renderPassage(testData.passages[0]);
 renderQuestionNav();
 updateSummary();
 setExperienceMode(experienceMode);

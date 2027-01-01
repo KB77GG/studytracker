@@ -24,6 +24,7 @@ from models import (
     User,
     db,
 )
+from services.homework_policy import assignment_group
 
 
 def account_profile():
@@ -330,14 +331,36 @@ def owned_summary(profile, kind, task_id, number):
     return record if reviewable(record.submitted_at) else None
 
 
-def staff_can_review(task):
-    return bool(
+def _web_staff():
+    return (
         not hasattr(request, "current_api_user")
         and getattr(current_user, "is_active", False)
-        and (
-            current_user.role in (User.ROLE_ASSISTANT, User.ROLE_ADMIN)
-            or (current_user.role == User.ROLE_TEACHER and task.created_by == current_user.id)
-        )
+        and current_user.role in (User.ROLE_TEACHER, User.ROLE_ASSISTANT, User.ROLE_ADMIN)
+    )
+
+
+def staff_can_view(task):
+    """Any web staff member may read a task, including a student's own practice."""
+    return task is not None and request.method in ("GET", "HEAD") and _web_staff()
+
+
+def paper_access(task, access):
+    """A staff receipt must report the same read-only state as the paper."""
+    fields = access.as_dict()
+    if staff_can_view(task):
+        fields.update(read_only=True, can_write=False, can_start=False)
+    return fields
+
+
+def staff_can_manage(task):
+    """Reassignment and repushing remain limited to the assigning teacher or supervisors."""
+    if task is None or not _web_staff():
+        return False
+    if current_user.role in (User.ROLE_ADMIN, User.ROLE_ASSISTANT):
+        return True
+    # Self-selected question sets can borrow a teacher's ID as their database creator.
+    return (
+        task.created_by == current_user.id and assignment_group(task, current_user.role) != "self"
     )
 
 
@@ -369,10 +392,10 @@ def assigned_task(kind, test_id, fields, *, write=False):
         or (not reading and task.listening_resource_type != "cambridge_test")
     ):
         return None, deny("task_not_found", 404)
-    if not (owns(task, account_profile()) or (not write and staff_can_review(task))):
+    if not (owns(task, account_profile()) or (not write and staff_can_view(task))):
         return None, deny()
     expected = task.reading_access_token if reading else task.listening_access_token
-    if token is None and not write and staff_can_review(task):
+    if token is None and not write and staff_can_view(task):
         # Staff who may review the task read it with their own session; the student's
         # credential is never needed in a teacher's link. Students still need it.
         pass
@@ -457,7 +480,7 @@ def check_page():
     elif task:
         from services.task_date_gate import task_date_access
 
-        if task_date_access(task).state in ("future", "expired") and not staff_can_review(task):
+        if task_date_access(task).state in ("future", "expired") and not staff_can_view(task):
             return deny("task_unavailable")
         g.paper_scope = task_scope(task, kind) or 0
     else:
@@ -565,7 +588,7 @@ def reassign(task, name, ensure_plan):
         return None
     if not name or name == task.student_name:
         return None
-    if not staff_can_review(task):
+    if not staff_can_manage(task):
         return deny()
     target = unique_profile(name)
     if not target:

@@ -30,6 +30,7 @@ from services.ielts_practice_scoring import (
 )
 from services.mock_exam_arrivals import specialty_turn
 from services.mock_exam_sitting import begin_write
+from services.practice_access import account_profile, staff_can_manage, staff_can_view
 from services.practice_navigation import safe_local_target
 from services.question_type_assignments import (
     assignment_url,
@@ -158,15 +159,7 @@ def _is_staff() -> bool:
     )
 
 
-def _may_review(task: Task) -> bool:
-    """Task-level staff rule shared with the read-only preview: teachers see their own tasks."""
-    from services.practice_access import staff_can_review
-
-    return staff_can_review(task)
-
-
 def _current_student() -> StudentProfile | None:
-    from services.practice_access import account_profile
     return account_profile()
 
 
@@ -1248,8 +1241,8 @@ def teacher_result(task_id: int):
     if not _is_staff():
         return redirect(url_for("question_type_practice.student_index"))
     task = db.session.get(Task, task_id)
-    if task is not None and not _may_review(task):
-        return "只能查看你布置的任务", 403
+    if task is not None and not staff_can_view(task):
+        return "无权查看该任务", 403
     snapshot = snapshot_from_task(task) if task else None
     attempt = QuestionTypePracticeAttempt.query.filter_by(task_id=task_id).first() if task else None
     if not task or not snapshot:
@@ -1273,6 +1266,7 @@ def teacher_result(task_id: int):
         attempt=attempt,
         rows=_result_rows(authorized_snapshot, attempt),
         staff_mode=True,
+        can_repush=staff_can_manage(task),
     )
 
 
@@ -1282,7 +1276,7 @@ def repush_api(task_id: int):
     if not _is_staff():
         return jsonify(ok=False, error="forbidden"), 403
     task = db.session.get(Task, task_id)
-    if task is not None and not _may_review(task):
+    if task is not None and not staff_can_manage(task):
         return jsonify(ok=False, error="forbidden"), 403
     snapshot = snapshot_from_task(task) if task else None
     attempt = QuestionTypePracticeAttempt.query.filter_by(task_id=task_id).first() if task else None

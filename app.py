@@ -617,7 +617,7 @@ def _web_assigned_practice_context(
     if not token:
         # A teacher's link carries no credential: staff who may review the task get the
         # same read-only context from their session and the task number.
-        if not practice_access.staff_can_review(task):
+        if not practice_access.staff_can_view(task):
             return None
     elif not task_token or not secrets.compare_digest(task_token, token):
         return None
@@ -639,7 +639,7 @@ def _web_assigned_practice_context(
         "availability_status": access.state,
         "availability_label": access.label,
         "status_label": access.workflow_label,
-        "can_start": access.can_start or staff_mode,
+        "can_start": access.can_start and not staff_mode,
         "can_write": access.can_write and not staff_mode,
         "read_only": access.read_only or staff_mode,
         "staff_view": bool(staff_mode),
@@ -3685,7 +3685,9 @@ def api_review_plan_item(item_id):
         .filter(PlanItem.id == item_id, PlanItem.is_deleted.is_(False))
         .first_or_404()
     )
-    if not can_review_student_submission(current_user, item.plan.student_id):
+    if not can_review_student_submission(
+        current_user, item.plan.student_id
+    ) or staff_task_preview.view_only_plan_items([item]):
         return jsonify({"ok": False, "error": "forbidden"}), 403
     if blocked := reading_study_change_guard(item):
         return blocked
@@ -4380,7 +4382,6 @@ def tasks_page():
             StudySession.task_id.in_(page_task_ids),
         ).all()
     active_session_map = {s.task_id: s for s in active_sessions}
-    from services.question_type_assignments import assignment_url as question_type_assignment_url
 
     # 为每个任务计算衍生字段：实际分钟、进度百分比
     enriched_items = []
@@ -4426,6 +4427,7 @@ def tasks_page():
             "listening_resource_type": _task_listening_resource_type(t) if t.listening_exercise_id else None,
             "listening_exercise_id": t.listening_exercise_id,
             # Staff links: the task number only, never the student's credential (W4.2-3).
+            "practice_view_only": staff_task_preview.view_only(t),
             "listening_paper_url": staff_task_preview.listening_paper_url(t),
             "reading_paper_url": staff_task_preview.reading_paper_url(t),
             "reading_test_id": t.reading_test_id,
@@ -4449,7 +4451,7 @@ def tasks_page():
                 else None
             ),
             "question_type_url": (
-                question_type_assignment_url(t)
+                staff_task_preview.preview_url(t)
                 if t.grading_mode == "question_type_practice"
                 else None
             ),
@@ -4539,7 +4541,10 @@ def tasks_page():
     pending_items = pending_items_query.order_by(PlanItem.created_at.asc()).all()
 
     pending_reviews = []
+    view_only_items = staff_task_preview.view_only_plan_items(pending_items)
     for item in pending_items:
+        if item.id in view_only_items:
+            continue
         pending_reviews.append({
             "type": "plan_item",
             "id": item.id,
@@ -4558,6 +4563,8 @@ def tasks_page():
     ).all()
 
     for task in pending_legacy_tasks:
+        if staff_task_preview.view_only(task):
+            continue
         pending_reviews.append({
             "type": "legacy_task",
             "id": task.id,
@@ -4683,13 +4690,17 @@ def grading_list():
         Task.dictation_book_id.is_(None)
     ).order_by(Task.submitted_at.desc()).all()
     
-    return render_template("teacher/grading_list.html", tasks=tasks)
+    return render_template(
+        "teacher/grading_list.html", tasks=[t for t in tasks if not staff_task_preview.view_only(t)]
+    )
 
 @app.route("/teacher/grading/<int:task_id>")
 @login_required
 @role_required(User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT)
 def grading_detail(task_id):
     task = Task.query.get_or_404(task_id)
+    if staff_task_preview.view_only(task):
+        return redirect(staff_task_preview.review_url(task) or url_for("tasks_page"))
     
     evidence_images = []
     evidence_audio = []
@@ -4718,6 +4729,8 @@ def grading_detail(task_id):
 @role_required(User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT)
 def grading_submit(task_id):
     task = Task.query.get_or_404(task_id)
+    if staff_task_preview.view_only(task):
+        return practice_access.deny("no_permission")
     if blocked := reading_study_change_guard(task):
         return blocked
     
@@ -4759,10 +4772,7 @@ def api_task_delete(tid):
         delete_unstarted_task(
             tid,
             actor_id=current_user.id,
-            is_allowed=lambda task: (
-                task.created_by == current_user.id
-                or current_user.role in [User.ROLE_ADMIN, User.ROLE_ASSISTANT]
-            ),
+            is_allowed=staff_task_preview.can_edit,
         )
     except TaskDeletionError as error:
         return jsonify({"ok": False, "error": error.code}), error.status
@@ -4802,8 +4812,7 @@ def api_student_memo_update(student_id):
 @login_required
 def api_task_edit(tid):
     t = Task.query.get_or_404(tid)
-    # 权限：创建者、管理员或助教可改
-    if t.created_by != current_user.id and current_user.role not in ["admin", "assistant"]:
+    if not staff_task_preview.can_edit(t):
         return jsonify({"ok": False, "error": "no_permission"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -4902,6 +4911,8 @@ def review_task_page(tid):
         return redirect(url_for("index"))
     
     task = Task.query.get_or_404(tid)
+    if staff_task_preview.view_only(task):
+        return redirect(staff_task_preview.review_url(task) or url_for("tasks_page"))
     if task.grading_mode == "reading_study" and task.plan_item and task.plan_item.plan:
         return redirect(url_for(
             "reading_study_practice.review_page",
@@ -4923,8 +4934,8 @@ def task_listening_detail_page(tid):
     # Read-only for staff: same task-level rule as the preview, and no student credential is
     # created or shown here (staff never answer in the student's name).
     task = Task.query.get_or_404(tid)
-    if not practice_access.staff_can_review(task):
-        return "只能查看你布置的任务", 403
+    if not practice_access.staff_can_view(task):
+        return "无权查看该任务", 403
     if not task.listening_exercise_id:
         flash("该任务不是精听任务", "error")
         return redirect(url_for("tasks_page"))
@@ -5032,6 +5043,8 @@ def api_review_task(tid):
         return jsonify({"ok": False, "error": "no_permission"}), 403
     
     task = Task.query.get_or_404(tid)
+    if staff_task_preview.view_only(task):
+        return practice_access.deny("no_permission")
     if blocked := reading_study_change_guard(task):
         return blocked
     
@@ -5105,8 +5118,10 @@ def api_review_task(tid):
 def api_session_start():
     payload = request.get_json(silent=True) or {}
     task_id = payload.get("task_id")
+    task = Task.query.get(task_id) if task_id else None
+    if staff_task_preview.view_only(task):
+        return practice_access.deny("no_permission")
     if task_id and getattr(current_user, "role", None) == User.ROLE_STUDENT:
-        task = Task.query.get(task_id)
         if not practice_access.owns(task, practice_access.account_profile()):
             return jsonify({"ok": False, "error": "forbidden"}), 403
         blocked = _student_task_gate_response(task)
@@ -5120,11 +5135,8 @@ def api_session_start():
     db.session.add(sess)
 
     # 若关联了任务：首次开始则写入 Task.started_at（仅当为空）
-    if task_id:
-        t = Task.query.get(task_id)
-        if t and (t.created_by == current_user.id or current_user.role in ["admin", "assistant"]):
-            if not t.started_at:
-                t.started_at = sess.started_at
+    if task and staff_task_preview.can_edit(task) and not task.started_at:
+        task.started_at = sess.started_at
 
     db.session.commit()
     return jsonify({"ok": True, "session_id": sess.id, "started_at": sess.started_at.isoformat() + "Z"})
@@ -5176,7 +5188,8 @@ def api_session_stop(sid):
         # 若有关联任务则累加实际用时，并填写 ended_at（如未填）
         if sess.task_id:
             t = Task.query.get(sess.task_id)
-            if t:
+            # Close the teacher's pre-existing session without changing a read-only task.
+            if t and not staff_task_preview.view_only(t):
                 t.actual_seconds = int((t.actual_seconds or 0) + (sess.seconds or 0))
                 if not t.started_at:
                     t.started_at = sess.started_at
@@ -5189,7 +5202,7 @@ def api_session_stop(sid):
 @login_required
 def api_task_plan(tid):
     t = Task.query.get_or_404(tid)
-    if t.created_by != current_user.id and current_user.role not in ["admin", "assistant"]:
+    if not staff_task_preview.can_edit(t):
         return jsonify({"ok": False, "error": "no_permission"}), 403
     data = request.get_json(silent=True) or {}
     try:
@@ -5206,7 +5219,7 @@ def api_task_plan(tid):
 @login_required
 def api_task_time_reset(tid):
     t = Task.query.get_or_404(tid)
-    if t.created_by != current_user.id and current_user.role not in ["admin", "assistant"]:
+    if not staff_task_preview.can_edit(t):
         return jsonify({"ok": False, "error": "no_permission"}), 403
     t.actual_seconds = 0
     t.started_at = None
@@ -8026,6 +8039,10 @@ def reading_test_practice(test_id):
     test, _test_path, _safe_id = _load_reading_test_payload(test_id)
     if not test:
         return "阅读 Test 不存在", 404
+    return _render_reading_paper(test, _safe_id, "reading_test")
+
+
+def _render_reading_paper(test, _safe_id, source):
     practice_context = _web_assigned_practice_context(
         request.args.get("task_id", type=int),
         (request.args.get("token") or "").strip(),
@@ -8036,7 +8053,7 @@ def reading_test_practice(test_id):
         "reading/test_practice.html",
         test=practice_materials.paper(test, "reading"),
         practice_context=practice_context,
-        practice_source="reading_test",
+        practice_source=source,
         practice_source_ref=_safe_id,
     )
 
@@ -8047,12 +8064,7 @@ def reading_jijing_practice(test_id):
     test, _test_path, _safe_id = _load_reading_test_payload(test_id)
     if not test or test.get("source") != "idictation_reading_jijing":
         return "阅读机经不存在", 404
-    return render_template(
-        "reading/test_practice.html",
-        test=practice_materials.paper(test, "reading"),
-        practice_source="reading_jijing",
-        practice_source_ref=_safe_id,
-    )
+    return _render_reading_paper(test, _safe_id, "reading_jijing")
 
 
 @app.route("/api/reading/test/<test_id>")
@@ -8085,7 +8097,7 @@ def api_reading_test_submission(test_id):
             "task": {
                 "id": task.id,
                 "status": task.status,
-                **access.as_dict(),
+                **practice_access.paper_access(task, access),
                 "accuracy": task.accuracy,
                 "completion_rate": task.completion_rate,
                 "submitted_at": task.submitted_at.isoformat() if task.submitted_at else None,
@@ -8292,15 +8304,16 @@ def api_listening_test_submission(test_id):
             },
             "submission": _serialize_listening_test_submission(task.listening_test_submission),
         })
+    access = task_date_access(
+        task,
+        allow_completed_today=_task_allows_same_day_attempt_retry(task),
+    )
     return jsonify({
         "ok": True,
         "task": {
             "id": task.id,
             "status": task.status,
-            **task_date_access(
-                task,
-                allow_completed_today=_task_allows_same_day_attempt_retry(task),
-            ).as_dict(),
+            **practice_access.paper_access(task, access),
             "accuracy": task.accuracy,
             "completion_rate": task.completion_rate,
             "submitted_at": task.submitted_at.isoformat() if task.submitted_at else None,

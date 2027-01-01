@@ -196,11 +196,11 @@ class RoleAttemptHistoryApiTest(unittest.TestCase):
             "library",
         )
 
-    def test_staff_permissions_are_role_and_owner_scoped(self):
+    def test_staff_history_is_available_to_all_staff_only(self):
         for user_id, expected_status in (
             (self.user_ids[User.ROLE_ADMIN], 200),
             (self.user_ids[User.ROLE_TEACHER], 200),
-            (self.other_teacher_id, 403),
+            (self.other_teacher_id, 200),
             (self.user_ids[User.ROLE_STUDENT], 403),
             (self.user_ids[User.ROLE_PARENT], 403),
         ):

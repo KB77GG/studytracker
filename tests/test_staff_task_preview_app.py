@@ -18,9 +18,12 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from models import (
+    ListeningRepeatResult,
+    ListeningSegmentResult,
     ListeningTestSubmission,
     PracticeSubmissionAttempt,
     QuestionTypePracticeAttempt,
+    ReadingTestSubmission,
     StudentProfile,
     Task,
     User,
@@ -175,8 +178,17 @@ class StaffTaskPreviewTest(unittest.TestCase):
                     )
                     for t in tasks
                 ],
+                reading=ReadingTestSubmission.query.filter(
+                    ReadingTestSubmission.task_id.in_(ids)
+                ).count(),
                 listening=ListeningTestSubmission.query.filter(
                     ListeningTestSubmission.task_id.in_(ids)
+                ).count(),
+                segments=ListeningSegmentResult.query.filter(
+                    ListeningSegmentResult.task_id.in_(ids)
+                ).count(),
+                repeats=ListeningRepeatResult.query.filter(
+                    ListeningRepeatResult.task_id.in_(ids)
                 ).count(),
                 question=QuestionTypePracticeAttempt.query.filter(
                     QuestionTypePracticeAttempt.task_id.in_(ids)
@@ -219,20 +231,13 @@ class StaffTaskPreviewTest(unittest.TestCase):
 
     def test_only_staff_who_may_review_the_task_see_it(self):
         target = f"/tasks/{self.task_ids['jijing']}/preview"
-        for role, expected in (
-            ("teacher", 200),
-            ("assistant", 200),
-            ("admin", 200),
-            ("other", 403),
-        ):
+        for role in ("teacher", "other", "assistant", "admin"):
             with self.subTest(role=role):
-                self.assertEqual(self.client(role).get(target).status_code, expected)
-        self.assertEqual(
-            self.client("other")
-            .get(f"/tasks/{self.task_ids['question_type']}/preview")
-            .status_code,
-            403,
-        )
+                client = self.client(role)
+                self.assertEqual(client.get(target).status_code, 200)
+                question = client.get(f"/tasks/{self.task_ids['question_type']}/preview")
+                self.assertEqual(question.status_code, 200)
+                self.assertNotRegex(question.get_data(as_text=True), ANSWER_CONTROLS)
         student = self.client("student").get(target)
         self.assertIn(student.status_code, (302, 403))
         self.assertNotIn(b"Hotel Reservation", student.data)
@@ -247,9 +252,7 @@ class StaffTaskPreviewTest(unittest.TestCase):
         # The synthetic checkout may not ship the mp3; passing the gate is what matters.
         self.assertIn(self.teacher.get(audio).status_code, (200, 206, 404))
         self.assertEqual(self.client().get(audio).status_code, 403)
-        self.assertEqual(
-            self.client("other").get(f"/tasks/{self.task_ids['jijing']}/preview").status_code, 403
-        )
+        self.assertIn(self.client("other").get(audio).status_code, (200, 206, 404))
 
     def test_preview_shows_the_students_submitted_answers(self):
         with self.app.app_context():
@@ -281,18 +284,30 @@ class StaffTaskPreviewTest(unittest.TestCase):
             "task_id": self.task_ids["jijing"],
             "token": self.tokens["jijing"],
         }
-        self.assertNotEqual(self.teacher.post(jijing, json=body).status_code, 200)
         task = self.task_ids["question_type"]
-        token = self.tokens["question_type"]
-        for method, path in (
-            ("get", f"/practice/question-types/task/{task}?token={token}"),
-            ("post", f"/api/question-type-practice/task/{task}/start?token={token}"),
-            ("put", f"/api/question-type-practice/task/{task}/draft?token={token}"),
-            ("post", f"/api/question-type-practice/task/{task}/submit?token={token}"),
-        ):
-            with self.subTest(path=path.split("?")[0], method=method):
-                response = getattr(self.teacher, method)(path, json={"answers": {}})
-                self.assertIn(response.status_code, (401, 403))
+        base = f"/api/question-type-practice/task/{task}"
+        segment = f"/api/student/listening/task/{self.task_ids['intensive']}/segment/0"
+        for role in ("teacher", "other", "assistant", "admin"):
+            client = self.client(role)
+            self.assertEqual(client.post(jijing, json=body).status_code, 403, role)
+            for path in (segment, segment + "/repeat"):
+                with self.subTest(path=path, role=role):
+                    reply = client.post(path, json={"token": self.tokens["intensive"]})
+                    self.assertEqual(reply.status_code, 403)
+            for method, path in (
+                ("get", f"/practice/question-types/task/{task}"),
+                ("post", base + "/start"),
+                ("put", base + "/draft"),
+                ("post", base + "/audio-complete"),
+                ("post", base + "/submit"),
+            ):
+                with self.subTest(path=path, role=role):
+                    response = getattr(client, method)(
+                        path,
+                        query_string={"token": self.tokens["question_type"]},
+                        json={"answers": {}},
+                    )
+                    self.assertIn(response.status_code, (401, 403))
         self.assertEqual(self.state(), before)
 
     def tokens_now(self):
@@ -319,7 +334,7 @@ class StaffTaskPreviewTest(unittest.TestCase):
                 start = self.teacher.get(f"/tasks/{intensive}/preview")
                 self.assertEqual(start.status_code, 200)
                 self.assertIn(f'href="{detail}"', start.get_data(as_text=True))
-                for role in ("teacher", "assistant", "admin"):
+                for role in ("teacher", "other", "assistant", "admin"):
                     for url in (detail, record):
                         page = self.client(role).get(url)
                         self.assertEqual(page.status_code, 200, (role, url))
@@ -337,7 +352,7 @@ class StaffTaskPreviewTest(unittest.TestCase):
         other = self.client("other")
         for url in (f"/tasks/{intensive}/preview", detail, record):
             with self.subTest(url=url):
-                self.assertEqual(other.get(url).status_code, 403)
+                self.assertEqual(other.get(url).status_code, 200)
                 anonymous = self.client().get(url)
                 self.assertEqual(anonymous.status_code, 302)
                 self.assertIn("/login", anonymous.headers["Location"])
@@ -377,7 +392,9 @@ class StaffTaskPreviewTest(unittest.TestCase):
         context = json.loads(CONTEXT.search(page.get_data(as_text=True)).group(1))
         self.assertEqual((context["read_only"], context["can_write"]), (True, False))
         self.assertIsNone(self.tokens_now()[task.id][0])
-        self.assertEqual(self.client("other").get(f"/tasks/{task.id}/listening").status_code, 403)
+        colleague = self.client("other").get(f"/tasks/{task.id}/listening")
+        self.assertEqual(colleague.status_code, 302)
+        self.assertEqual(colleague.headers["Location"], response.headers["Location"])
 
     def paper_tasks(self):
         """Every Cambridge scope a teacher can open, each with and without a student credential."""
@@ -442,9 +459,9 @@ class StaffTaskPreviewTest(unittest.TestCase):
         self.assertEqual(set(links), set(papers))
 
         for task_id, (href, label) in links.items():
-            kind, scope, _ = papers[task_id]
+            kind, scope, marker = papers[task_id]
             self.assertEqual(label, "打开整套" if kind == "listening" else "打开阅读")
-            for role in ("teacher", "assistant", "admin"):
+            for role in ("teacher", "other", "assistant", "admin"):
                 page = self.client(role).get(href, follow_redirects=True)
                 self.assertEqual(page.status_code, 200, (role, href))
                 text = page.get_data(as_text=True)
@@ -455,6 +472,15 @@ class StaffTaskPreviewTest(unittest.TestCase):
                 self.assertEqual(context["task_id"], task_id)
                 self.assertIs(context["read_only"], True)
                 self.assertIs(context["can_write"], False)
+                self.assertIs(context["can_start"], False)
+                self.assertIs(context["staff_view"], True)
+                self.assertNotIn('id="timerValue"', text)
+                self.assertNotIn("setInterval(updateTimer", text)
+                self.assertIn('id="submitBtn" hidden disabled', text)
+                self.assertIn("noSaveNotice: '只读预览'", text)
+                self.assertNotIn(
+                    "localStorage.setItem(storageKey, JSON.stringify(answerSnapshot()));", text
+                )
                 units = json.loads(PAPER_DATA.search(text).group(1))[
                     "sections" if kind == "listening" else "passages"
                 ]
@@ -462,7 +488,18 @@ class StaffTaskPreviewTest(unittest.TestCase):
                 expected = [str(scope)] if scope else [str(n) for n in range(1, len(units) + 1)]
                 self.assertEqual([str(unit[number]) for unit in units], expected)
                 self.assertGreater(len(units), 0)
-            for role in ("other", "student", None):
+                body = {"task_id": task_id, "answers": {"1": "staff"}, "round_id": "staffround"}
+                if marker:
+                    body["token"] = marker
+                api = f"/api{urlsplit(href).path}"
+                client = self.client(role)
+                receipt = client.get(f"{api}/submission?task_id={task_id}")
+                self.assertEqual(receipt.status_code, 200)
+                self.assertIs(receipt.json["task"]["read_only"], True)
+                self.assertIs(receipt.json["task"]["can_start"], False)
+                self.assertIs(receipt.json["task"]["can_write"], False)
+                self.assertEqual(client.post(api + "/submit", json=body).status_code, 403, role)
+            for role in ("student", None):
                 response = self.client(role).get(href)
                 self.assertIn(response.status_code, (302, 403), (role, href))
                 self.assertNotIn("practiceContext = {", response.get_data(as_text=True))
@@ -489,10 +526,12 @@ class StaffTaskPreviewTest(unittest.TestCase):
         reply = self.teacher.get(record)
         self.assertEqual(reply.status_code, 200)
         self.assertEqual(reply.json["submission"]["answers"], {"11": "synthetic student answer"})
-        self.assertEqual(self.client("other").get(record).status_code, 403)
+        colleague = self.client("other").get(record)
+        self.assertEqual(colleague.status_code, 200)
+        self.assertEqual(colleague.json, reply.json)
         self.assertEqual(self.client("student").get(record).status_code, 403, "students need it")
         before = self.state()
-        for role in ("teacher", "admin"):
+        for role in ("teacher", "other", "assistant", "admin"):
             answer = self.client(role).post(
                 f"/api/listening/test/ielts10_test1/submit?task_id={task_id}&section=2",
                 json={"answers": {"11": "staff"}, "task_id": task_id, "round_id": "staffround"},

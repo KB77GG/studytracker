@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from urllib.parse import quote, urlencode
 
 from flask import Blueprint, current_app, jsonify, request
-from flask_login import current_user, login_required
+from flask_login import login_required
 from sqlalchemy import func
 
 from models import (
@@ -18,7 +18,6 @@ from models import (
     PracticeSubmissionAttempt,
     ReadingTestSubmission,
     Task,
-    User,
     db,
 )
 from services import practice_access
@@ -576,15 +575,8 @@ def staff_task_attempt_history(task_id: int):
     if not task:
         return jsonify({"ok": False, "error": "task_not_found"}), 404
 
-    role = getattr(current_user, "role", None)
-    if not getattr(current_user, "is_active", False) or role not in {
-        User.ROLE_ADMIN,
-        User.ROLE_ASSISTANT,
-        User.ROLE_TEACHER,
-    }:
+    if not practice_access.staff_can_view(task):
         return jsonify({"ok": False, "error": "forbidden"}), 403
-    if role == User.ROLE_TEACHER and int(task.created_by or 0) != int(current_user.id):
-        return jsonify({"ok": False, "error": "forbidden_task"}), 403
 
     submission = ListeningTestSubmission.query.filter_by(task_id=task.id).first()
     kind = "listening"

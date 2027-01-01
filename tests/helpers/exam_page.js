@@ -152,7 +152,9 @@ function open(kind, {
   }
   vm.createContext(sandbox)
   const [name, parts] = PAGES[kind]
+  // Neither an exam nor a timed student task is a staff preview.
   const source = template(read(`templates/${name}`))
+    .replace("{% if staff_preview %}\n  noSaveNotice: '只读预览',{% endif %}", '')
   const run = text => vm.runInContext(text.replace(/\{\{[^}]*\}\}/g, ''), sandbox)
   get('examSavedIndicator').textContent = source.match(/id="examSavedIndicator">([^<]*)</)[1]
   for (const [first, after] of parts) {

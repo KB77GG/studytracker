@@ -995,6 +995,7 @@ body.practice-listening-page .practice-bottom-score .result-box {
 <script defer src="/static/js/listening_v2.js?v={% if review_v2 %}pwa2e2{% else %}pwa2d1{% endif %}"></script>{% endif %}
 {% endif %}
 </head>
+{% set staff_preview = not exam_context and practice_context and practice_context.staff_view -%}
 <body class="practice-shell-page practice-listening-page{% if exam_context %} exam-mode{% endif %}{% if practice_context and practice_context.embed_review %} mock-review-embedded{% endif %}"{% if practice_context and practice_context.embed_review %} data-review-paper-embed="true"{% endif %}{% if listening_v2 %} data-listening-v2{% endif %}{% if review_v2 %} data-review-v2{% endif %}{% if cambridge_review %} data-cambridge-review{% endif %}>
 {% if exam_context %}
 <header class="exam-mode-shell">
@@ -1065,7 +1066,7 @@ body[data-experience-mode="simulation"] .group::before {
       </div>
       <div class="practice-shell__facts" aria-label="练习状态" data-capability="showPracticeSyncStatus">
         <span class="practice-shell__fact" id="practiceShellSection">Section 1</span>
-        {% if not exam_context %}<span class="practice-shell__fact" id="timerValue">00:00</span>{% endif %}
+        {% if not exam_context and not staff_preview %}<span class="practice-shell__fact" id="timerValue">00:00</span>{% endif %}
         <span class="practice-shell__fact" id="practiceShellMode">{{ '模考' if exam_context else '练习' }}</span>
         <span class="practice-shell__save" data-practice-save-status aria-live="polite">尚未保存</span>
         <button class="practice-shell__retry" type="button" data-practice-save-retry hidden>重试</button>
@@ -1158,7 +1159,7 @@ body[data-experience-mode="simulation"] .group::before {
         <span id="activeSectionLabel">-</span>
         <span class="practice-bottom-score__count">已答 <strong id="answeredCount">0</strong>/<strong id="questionCount">40</strong></span>
       </div>
-      <button class="submit-btn" id="submitBtn" data-capability="canSubmitForScoring">提交并判分</button>
+      <button class="submit-btn" id="submitBtn" {% if staff_preview %}hidden disabled{% else %}data-capability="canSubmitForScoring"{% endif %}>提交并判分</button>
       <div class="result-box" id="resultBox" data-capability="canShowCorrectness">填写后可按 IELTS 听力 40 题查看得分。</div>
     </section>
     {% endif %}
@@ -1270,7 +1271,8 @@ const practiceRedo = PracticeRedo.create({
   button: document.getElementById('resetBtn')
 });
 let flaggedQuestions = (() => {
-  try { return new Set(JSON.parse(localStorage.getItem(flagStorageKey) || '[]').map(String)); }
+{% if staff_preview %}  return new Set();
+{% endif %}  try { return new Set(JSON.parse(localStorage.getItem(flagStorageKey) || '[]').map(String)); }
   catch (_error) { return new Set(); }
 })();
 const practiceStartedAt = Date.now();
@@ -1530,7 +1532,8 @@ function noteId(question) {
 }
 
 function getNotes() {
-  try { return JSON.parse(localStorage.getItem(noteStorageKey) || '{}') || {}; } catch (err) { return {}; }
+{% if staff_preview %}  return {};
+{% endif %}  try { return JSON.parse(localStorage.getItem(noteStorageKey) || '{}') || {}; } catch (err) { return {}; }
 }
 
 function saveNote(questionId, value) {
@@ -2405,7 +2408,7 @@ async function loadExistingSubmission(recovered) {
     const submission = data.submission;
     practiceRedo.resume?.finish(submission, recovered && data.attempt_id);
     applyAnswerRows(submission.answers || {});
-    if (!historyAttemptId && !practiceRedo.resume) localStorage.setItem(storageKey, JSON.stringify(answerSnapshot()));
+{% if not staff_preview %}    if (!historyAttemptId && !practiceRedo.resume) localStorage.setItem(storageKey, JSON.stringify(answerSnapshot()));{% endif %}
     const results = Array.isArray(submission.results) && submission.results.length
       ? submission.results
       : Array.from(document.querySelectorAll('.answer-unit')).map(markUnit);
@@ -2909,7 +2912,8 @@ practiceShellController = practiceContext?.embed_review ? null : PracticeShell.i
   confirmExit: ({ dirty, saving }) => !practiceContext?.read_only && Boolean(
     dirty || saving || (examContext?.started_at && examContext?.deadline_at)
   ),
-  initialSaved: false,
+  initialSaved: false,{% if staff_preview %}
+  noSaveNotice: '只读预览',{% endif %}
   beforeLeave: () => {
     try { paperResume?.capture(); }
     catch (_) { practiceShellController.setStatus('保存失败，点击重试', 'error'); return false; }
@@ -2920,7 +2924,8 @@ practiceShellController = practiceContext?.embed_review ? null : PracticeShell.i
   ordered: Boolean(examContext)
 });
 render();
-if (paperResume) {
+{% if staff_preview %}document.getElementById('resultBox').textContent = '只读预览';
+{% else %}if (paperResume) {
   const updateTimer = () => {
     const seconds = Math.floor(paperResume.elapsed() / 1000);
     document.getElementById('timerValue').textContent = [Math.floor(seconds/60), seconds%60]
@@ -2928,7 +2933,7 @@ if (paperResume) {
   };
   updateTimer();
   setInterval(updateTimer, 1000);
-}
+}{% endif %}
 if (examContext) {
   document.getElementById('simulationAudioVolume').addEventListener('input', (event) => {
     audio.volume = Number(event.target.value);

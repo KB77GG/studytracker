@@ -349,6 +349,8 @@ def private(response):
         "practice_history.practice_history_attempt",
         "practice_history.practice_history_summary",
         "practice_history.practice_history",
+        "practice_history.staff_task_attempt_history",
+        "task_listening_detail_page",
         "api_practice_identity",
         "api_student_practices_today",
         "mock_exam_review.student_mock_exams",

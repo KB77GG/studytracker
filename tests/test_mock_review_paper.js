@@ -125,7 +125,8 @@ test('ordinary highlighter retains desktop, touch and keyboard-selection handler
 
 for (const subject of ['listening', 'reading']) {
   test(`${subject} embedded review skips the history-owning shell while standalone review keeps it`, () => {
-    const template = fs.readFileSync(path.join(ROOT, `templates/${subject}/test_practice.html`), 'utf8');
+    const template = fs.readFileSync(path.join(ROOT, `templates/${subject}/test_practice.html`), 'utf8')
+      .replace("{% if staff_preview %}\n  noSaveNotice: '只读预览',{% endif %}", '');
     const start = template.lastIndexOf('practiceShellController = ');
     const end = template.indexOf('\n});', start) + '\n});'.length;
     assert.ok(start >= 0 && end > start);

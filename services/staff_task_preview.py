@@ -14,11 +14,12 @@ from pathlib import Path
 from urllib.parse import quote
 
 from flask import current_app
+from flask_login import current_user
 
-from models import ListeningSegmentResult, Task
+from models import ListeningSegmentResult, Task, User
 from practice_tables import normalize_practice_table, normalize_practice_tables
 from services.exam_sprint_store import resolve_listening_part_path
-from services.practice_access import staff_can_review
+from services.practice_access import is_paper, staff_can_manage, staff_can_view
 from services.question_type_assignments import TASK_TYPE as QUESTION_TYPE
 
 JIJING = "jijing"
@@ -40,6 +41,32 @@ def kind(task: Task) -> str | None:
         return None
     resource = (task.listening_resource_type or INTENSIVE).strip() or INTENSIVE
     return resource if resource in (JIJING, INTENSIVE) else None
+
+
+def view_only(task: Task) -> bool:
+    """Restrict only staff on the practice tasks opened from the task workspace."""
+    return bool(
+        task
+        and current_user.role in (User.ROLE_TEACHER, User.ROLE_ASSISTANT, User.ROLE_ADMIN)
+        and (kind(task) or is_paper(task))
+        and not staff_can_manage(task)
+    )
+
+
+def can_edit(task: Task) -> bool:
+    """Keep existing ownership for other tasks and non-staff personal entries."""
+    return not view_only(task) and (
+        task.created_by == current_user.id
+        or current_user.role in (User.ROLE_ADMIN, User.ROLE_ASSISTANT)
+    )
+
+
+def view_only_plan_items(items) -> set[int]:
+    """Linked plans must not offer a second grading path for read-only exercises."""
+    if not items or current_user.role != User.ROLE_TEACHER:
+        return set()
+    tasks = Task.query.filter(Task.plan_item_id.in_([item.id for item in items]))
+    return {task.plan_item_id for task in tasks if view_only(task)}
 
 
 def preview_url(task) -> str | None:
@@ -72,7 +99,7 @@ def review_url(task) -> str | None:
 
     None unless the current staff session may review the task; never a student credential.
     """
-    if not staff_can_review(task):
+    if not staff_can_view(task):
         return None
     if kind(task):
         return preview_url(task)
@@ -80,7 +107,7 @@ def review_url(task) -> str | None:
 
 
 def allowed(task: Task) -> bool:
-    return staff_can_review(task)
+    return staff_can_view(task)
 
 
 def text(value) -> str:

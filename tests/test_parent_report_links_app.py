@@ -174,8 +174,7 @@ class ParentReportLinksTest(preview.StaffTaskPreviewTest):
             self.assertEqual(page.status_code, 200, href)
             body = page.get_data(as_text=True)
             self.assertTrue('"read_only": true' in body or "只读" in body, href)
-        # Another teacher of the same student sees the report but no entry to tasks that
-        # are not theirs to review (those would only answer 403).
+        # A teacher already entitled to this report can open the same read-only entries.
         with self.app.app_context():
             db.session.add(
                 TeacherStudentLink(teacher_id=self.ids["other"], student_id=self.profile_id)
@@ -185,7 +184,10 @@ class ParentReportLinksTest(preview.StaffTaskPreviewTest):
         other = unescape(other.get_data(as_text=True))
         self.assertIn(self.student_name, other)
         other = other[other.index('class="report-header"') :]
-        self.assertEqual([h for h in self.links(other) if STAFF_ENTRY.match(urlsplit(h).path)], [])
+        self.assertFalse(any(token in other for token in tokens))
+        self.assertEqual(
+            {h for h in self.links(other) if STAFF_ENTRY.match(urlsplit(h).path)}, set(entries)
+        )
         self.assertEqual(self.state(), before)
 
 

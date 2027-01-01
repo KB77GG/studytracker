@@ -47,6 +47,55 @@ W4_2_STAFF_RECORD = {
 }
 
 
+def _staff_preview_tags(subject):
+    """Undo only the web staff preview tags in the source, never in the exam response."""
+    tags = [
+        (
+            "{% set staff_preview = not exam_context and practice_context and practice_context.staff_view -%}\n",
+            "",
+        ),
+        ("{% if staff_preview %}\n  noSaveNotice: '只读预览',{% endif %}", ""),
+        ("{% if staff_preview %}  return new Set();\n{% endif %}", ""),
+        (
+            '{% if staff_preview %}hidden disabled{% else %}data-capability="canSubmitForScoring"{% endif %}',
+            'data-capability="canSubmitForScoring"',
+        ),
+    ]
+    if subject == "reading":
+        return tags + [
+            (
+                "{% if not staff_preview %}{% if not exam_context and test.source != 'ninefen' %}",
+                "{% if not exam_context and test.source != 'ninefen' %}",
+            ),
+            (
+                'id="timerValue">00:00</div>\n      </div>{% endif %}',
+                'id="timerValue">00:00</div>\n      </div>',
+            ),
+            ("{% if not staff_preview %}function updateTimer()", "function updateTimer()"),
+            ("setInterval(updateTimer, 1000);{% endif %}", "setInterval(updateTimer, 1000);"),
+            ('{% if staff_preview %}setSyncStatus("只读预览");\n{% endif %}', ""),
+        ]
+    return tags + [
+        (
+            '{% if not exam_context and not staff_preview %}<span class="practice-shell__fact" id="timerValue">',
+            '{% if not exam_context %}<span class="practice-shell__fact" id="timerValue">',
+        ),
+        (
+            "{% if staff_preview %}document.getElementById('resultBox').textContent = '只读预览';\n"
+            "{% else %}if (paperResume) {",
+            "if (paperResume) {",
+        ),
+        ("setInterval(updateTimer, 1000);\n}{% endif %}", "setInterval(updateTimer, 1000);\n}"),
+        ("{% if staff_preview %}  return {};\n{% endif %}", ""),
+        (
+            "{% if not staff_preview %}    if (!historyAttemptId && !practiceRedo.resume) "
+            "localStorage.setItem(storageKey, JSON.stringify(answerSnapshot()));{% endif %}",
+            "    if (!historyAttemptId && !practiceRedo.resume) "
+            "localStorage.setItem(storageKey, JSON.stringify(answerSnapshot()));",
+        ),
+    ]
+
+
 def _web_history_tags(subject):
     """Only restore the exact non-exam source edits. Do not normalize the served HTML."""
     web = "{% if not exam_context %}"
@@ -431,7 +480,9 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
                 )
                 self.assertEqual(source.count(delivery), 1)
                 self.assertNotIn("practice_delivery.js", response.get_data(as_text=True))
-                for reviewed, approved in _web_history_tags(suffix[1:]):
+                self.assertNotIn("只读预览", response.get_data(as_text=True))
+                subject = suffix[1:]
+                for reviewed, approved in _staff_preview_tags(subject) + _web_history_tags(subject):
                     self.assertEqual(source.count(reviewed), 1, reviewed)
                     source = source.replace(reviewed, approved)
                 for hook in ("readHistory", "legacyReview", "current_review_version", "history_summary"):
