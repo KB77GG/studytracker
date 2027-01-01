@@ -118,7 +118,8 @@ for (const subject of ['listening', 'reading']) {
     const extract = name => {
       const start = source.indexOf(`function ${name}(`);
       assert.notEqual(start, -1);
-      return source.slice(start, source.indexOf('\n}', start) + 2);
+      return source.slice(start, source.indexOf('\n}', start) + 2)
+        .replaceAll(/{% if not exam_context %}([\s\S]*?){% endif %}/g, '$1');
     };
     const elements = new Map();
     const storageCalls = [];

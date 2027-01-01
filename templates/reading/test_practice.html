@@ -644,8 +644,7 @@ body[data-experience-mode="simulation"] .group {
 <script>
 const pageParams = new URLSearchParams(window.location.search);
 const examContext = {{ exam_context|default(none)|tojson }};
-{% set summary_view = 'history_summary' in request.args or 'history_number' in request.args %}
-{% set history_view = not exam_context and (summary_view or 'history_attempt' in request.args) and (not practice_context or practice_context.task_type == "assigned_task") %}
+{% set summary_view = 'history_summary' in request.args or 'history_number' in request.args %}{% set history_view = not exam_context and (summary_view or 'history_attempt' in request.args) and (not practice_context or practice_context.task_type == "assigned_task") %}
 const practiceContext = {{ ({"read_only":true, "can_write":false} if history_view else practice_context|default(none))|tojson }};
 const persistenceContext = examContext || practiceContext;
 const isMockExamReview = practiceContext?.task_type === "mock_exam_review";
@@ -662,7 +661,7 @@ function setExperienceMode(mode) {
 const rawTestData = {{ test | tojson }};
 const readingTaskId = pageParams.get("task_id") || "";
 const readingTaskToken = pageParams.get("token") || "";
-const historyAttemptId = {% if history_view %}pageParams.get('history_attempt') || 'summary'{% else %}''{% endif %};
+const historyAttemptId = {% if history_view and summary_view %}'summary'{% else %}pageParams.get("history_attempt") || ""{% endif %};
 const assignedPassageNumber = Number(window.PracticeAccount?.scope || pageParams.get("passage") || 0);
 const testData = assignedPassageNumber
   ? {
@@ -1676,18 +1675,20 @@ async function loadExistingSubmission(recovered) {
   if (examContext) return;
   try {
     const params = new URLSearchParams();
-    if (historyAttemptId) {
+{% if not exam_context %}    if (historyAttemptId) {
       recovered = await practiceRedo.resume?.delivery?.readHistory?.();
       if (!recovered) return;
     }
-    // Staff open an assignment by its number alone and read the student's record with it.
+{% endif %}    // Staff open an assignment by its number alone and read the student's record with it.
     if (readingTaskId && (readingTaskToken || practiceContext?.staff_view)) {
       params.set("task_id", readingTaskId);
       if (readingTaskToken) params.set("token", readingTaskToken);
     }
     if (assignedPassageNumber) params.set("passage", assignedPassageNumber);
     const query = params.toString();
-    const submissionUrl = `/api/reading/test/${encodeURIComponent(testData.id)}/submission${query ? `?${query}` : ""}`;
+    const submissionUrl = historyAttemptId
+      ? `/api/practice/history/attempt/${encodeURIComponent(historyAttemptId)}`
+      : `/api/reading/test/${encodeURIComponent(testData.id)}/submission${query ? `?${query}` : ""}`;
     const response = recovered || await fetch(submissionUrl, {
       credentials: "same-origin"
     });
@@ -1720,7 +1721,7 @@ async function loadExistingSubmission(recovered) {
     renderPassage(testData.passages.find((passage) => passage.id === currentPassageId) || testData.passages[0]);
     paintResults();
     updateSummary();
-    setSyncStatus(historyAttemptId || data.current_review_version ? "已加载本次作答记录" : "已加载今天的上次提交记录", "ok");
+    setSyncStatus({% if not exam_context %}historyAttemptId || data.current_review_version ? "已加载本次作答记录" : {% endif %}"已加载今天的上次提交记录", "ok");
     practiceShellController?.markRestored?.('已加载记录');
     syncQuestionNav();
   } catch (_error) {

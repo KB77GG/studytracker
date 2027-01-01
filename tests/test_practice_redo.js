@@ -131,6 +131,7 @@ function templateFunction(kind, name) {
   const next = /\n(?:async )?function \w+\(/.exec(rest)
   assert.ok(next, `${kind}.${name} has a following function`)
   const script = rest.slice(0, next.index)
+    .replaceAll(/{% if not exam_context %}([\s\S]*?){% endif %}/g, '$1')
   return kind === 'reading' && name === 'submitAnswers'
     ? script.replace('{% if student_motion %}', '').replace('{% endif %}', '')
     : script

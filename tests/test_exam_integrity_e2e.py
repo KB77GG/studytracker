@@ -46,6 +46,53 @@ W4_2_STAFF_RECORD = {
     "reading/test_practice.html": _staff_record("reading", '"'),
 }
 
+
+def _web_history_tags(subject):
+    """Only restore the exact non-exam source edits. Do not normalize the served HTML."""
+    web = "{% if not exam_context %}"
+    end = "{% endif %}"
+    history = (
+        "{%- set summary_requested = 'history_summary' in request.args or 'history_number' in request.args %}\n"
+        "{%- set history_key = 'history_summary' if summary_requested else 'history_attempt' %}\n"
+        "{%- set history_id = request.args.get(history_key, '') %}\n"
+        "{%- set history_number = request.args.get('history_number', '') %}\n"
+        "{%- set review_history = review_flag and request.args.getlist(history_key)|length == 1\n"
+        "    and (not summary_requested or ('history_attempt' not in request.args\n"
+        "      and request.args.getlist('history_number')|length == 1 and history_number.isascii()\n"
+        "      and history_number.isdecimal() and not history_number.startswith('0')))"
+    )
+    previous = (
+        "{%- set history_id = request.args.get('history_attempt', '') %}\n"
+        "{%- set review_history = review_flag and request.args.getlist('history_attempt')|length == 1"
+    )
+    quote = "'" if subject == "listening" else '"'
+    attempt = f"pageParams.get({quote}history_attempt{quote}) || {quote}{quote}"
+    tags = [
+        (history, previous),
+        (" and not summary_requested", ""),
+        ("{% set summary_view = 'history_summary' in request.args or 'history_number' in request.args %}", ""),
+        ("(summary_view or 'history_attempt' in request.args)", "'history_attempt' in request.args"),
+        ("{% if history_view and summary_view %}'summary'{% else %}" + attempt + end, attempt),
+        (
+            web + "    if (historyAttemptId) {\n"
+            "      recovered = await practiceRedo.resume?.delivery?.readHistory?.();\n"
+            "      if (!recovered) return;\n"
+            "    }\n" + end,
+            "",
+        ),
+    ]
+    if subject == "reading":
+        return tags + [
+            (web + 'historyAttemptId || data.current_review_version ? "已加载本次作答记录" : ' + end, "")
+        ]
+    return tags + [
+        ("{% if listening_v2 or review_v2 or not exam_context %}", "{% if listening_v2 or review_v2 %}"),
+        ("{% if not listening_v2 and not review_v2 %} && test.legacyReview" + end, ""),
+        (web + "    if (data.current_review_version && data.review) test.legacyReview = true;\n" + end, ""),
+        (web + "    if (test.legacyReview) renderTranscript(test.sections[activeSectionIndex]);\n" + end, ""),
+    ]
+
+
 # D1.12 paper record: wording only, no request, timer or monitoring line. A section handed in
 # without a proven paper has no score yet, and a failed audio check after the start must not
 # say that the exam has not begun.
@@ -380,10 +427,15 @@ class ExamIntegrityRealFlowTest(unittest.TestCase):
             if suffix in {"/listening", "/reading"}:
                 # Only the non-exam branch includes the practice receipt helper.
                 delivery = (
-                    "url_for('static', filename='js/practice_delivery.js', v='20261231-1') }}"
+                    "url_for('static', filename='js/practice_delivery.js', v='20270101-1') }}"
                 )
                 self.assertEqual(source.count(delivery), 1)
                 self.assertNotIn("practice_delivery.js", response.get_data(as_text=True))
+                for reviewed, approved in _web_history_tags(suffix[1:]):
+                    self.assertEqual(source.count(reviewed), 1, reviewed)
+                    source = source.replace(reviewed, approved)
+                for hook in ("readHistory", "legacyReview", "current_review_version", "history_summary"):
+                    self.assertNotIn(hook, response.get_data(as_text=True))
                 source = source.replace(
                     delivery,
                     "url_for('static', filename='js/practice_delivery.js') }}"
