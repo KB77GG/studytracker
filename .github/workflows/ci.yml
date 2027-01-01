@@ -351,6 +351,7 @@ jobs:
             tests.test_desktop_polish \
             tests.test_desktop_reading_gallery \
             tests.test_desktop_records \
+            tests.test_desktop_remember \
             tests.test_desktop_word_gallery -v
       - name: Test practice pages, catalogues and word study
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
