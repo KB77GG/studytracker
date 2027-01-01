@@ -298,6 +298,38 @@ def owned_attempt(profile, attempt_id):
     return attempt if attempt and reviewable(attempt.submitted_at) else None
 
 
+def owned_summary(profile, kind, task_id, number):
+    """Bind an old summary link to its owner and exact sitting, never the next one."""
+    from services.practice_feedback import reviewable
+    from services.practice_legacy import before_versions
+
+    if (
+        not profile
+        or kind not in ("reading", "listening")
+        or not all(type(i) is int and 0 < i < 2**63 for i in (task_id, number))
+    ):
+        return None
+    task = db.session.get(Task, task_id)
+    if not owns(task, profile):
+        return None
+    if kind == "listening" and task.listening_resource_type != "cambridge_test":
+        return None
+    test_id = task.reading_test_id if kind == "reading" else task.listening_exercise_id
+    record = PracticeSubmissionAttempt.query.filter_by(
+        task_id=task_id, kind=kind, attempt_number=number
+    ).one_or_none()
+    if record:
+        if (record.scope_number or 0) != (task_scope(task, kind) or 0):
+            return None
+    else:
+        record = getattr(task, kind + "_test_submission")
+        if not record or record.attempt_count != number:
+            return None
+    if not test_id or record.test_id != test_id or not before_versions(record.submitted_at):
+        return None
+    return record if reviewable(record.submitted_at) else None
+
+
 def staff_can_review(task):
     return bool(
         not hasattr(request, "current_api_user")
@@ -393,7 +425,26 @@ def check_page():
     scope_name = "passage" if kind == "reading" else "section"
     if scope_name in request.args and not valid_scope(request.args.get(scope_name, type=int), kind):
         return deny("invalid_scope", 400)
-    if "history_attempt" in request.args:
+    if "history_summary" in request.args or "history_number" in request.args:
+        if (
+            task
+            or "history_attempt" in request.args
+            or any(
+                len(request.args.getlist(name)) != 1
+                for name in ("history_summary", "history_number")
+            )
+        ):
+            return deny("attempt_not_found", 404)
+        record = owned_summary(
+            account_profile(),
+            kind,
+            request.args.get("history_summary", type=int),
+            request.args.get("history_number", type=int),
+        )
+        if not record or record.test_id != test_id:
+            return deny("attempt_not_found", 404)
+        g.paper_scope = task_scope(record.task, kind) or 0
+    elif "history_attempt" in request.args:
         attempt = owned_attempt(account_profile(), request.args.get("history_attempt", type=int))
         if (
             not attempt

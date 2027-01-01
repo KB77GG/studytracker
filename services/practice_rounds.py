@@ -258,7 +258,10 @@ def submission(kind):
                 task, error = access.assigned_task(kind, test_id, body, write=True)
                 if error:
                     return error
-            if "history_attempt" in request.args or body.get("history_attempt"):
+            if any(
+                field in request.args or field in body
+                for field in ("history_attempt", "history_summary", "history_number")
+            ):
                 return access.deny("read_only")
             if "owner_key" in body and body["owner_key"] != access.owner_key():
                 return access.deny("identity_changed", 409)

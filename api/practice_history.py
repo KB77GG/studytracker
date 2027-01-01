@@ -85,6 +85,9 @@ def _test_review_url(
     params = {}
     if attempt_id:
         params["history_attempt"] = int(attempt_id)
+    elif task.id:
+        # The retained summary must never open as today's free practice.
+        params.update(history_summary=task.id, history_number=attempt_number)
     if kind == "reading":
         path = (
             f"/practice/sprint/reading/{safe_id}"
@@ -99,9 +102,6 @@ def _test_review_url(
 
     resource_type = (task.listening_resource_type or "intensive").strip()
     if resource_type == "jijing":
-        # One kept attempt opens read-only on the part's page (W4.3-6).
-        if not attempt_id and task.id:
-            params.update(history_summary=task.id, history_number=attempt_number)
         path = f"/listening/jijing/{safe_id}"
         return f"{path}?{urlencode(params)}" if params else path
     path = f"/listening/test/{safe_id}"
@@ -153,7 +153,16 @@ def _score_attempt(
 ) -> dict:
     scope_word = "Passage" if kind == "reading" else "Section"
     submitted_at = item["submitted_at"]
+    # The list may mix a whole saved sitting and a later section. Keep the
+    # original total for the saved sitting, including blank sections.
+    whole = {}
+    if not item.get("attempt_id") and not item["scope"] and scope:
+        whole["whole_score"] = {
+            "correct_count": item["submission"].correct_count,
+            "total_count": item["submission"].total_count,
+        }
     return {
+        **whole,
         "label": f"{scope_word} {scope}" if scope else "整套",
         "scope": scope,
         "correct_count": int(correct or 0),
@@ -163,7 +172,7 @@ def _score_attempt(
             item["task"],
             item["test_id"],
             kind,
-            scope,
+            item["scope"],  # A split score still refers to the whole sitting.
             item.get("attempt_id"),
             int(item.get("attempt_number") or 1),
         ),
@@ -474,7 +483,9 @@ def _recent_practice_records(profile, limit: int) -> list[dict]:
     return records[:limit]
 
 
-def _serialize_attempt_submission(attempt: PracticeSubmissionAttempt) -> dict:
+def _serialize_attempt_submission(
+    attempt: PracticeSubmissionAttempt | ReadingTestSubmission | ListeningTestSubmission,
+) -> dict:
     return {
         "task_id": attempt.task_id,
         "student_name": attempt.student_name,
@@ -486,7 +497,10 @@ def _serialize_attempt_submission(attempt: PracticeSubmissionAttempt) -> dict:
         "ielts_score": attempt.ielts_score,
         "completion_rate": round(float(attempt.completion_rate or 0.0), 1),
         "duration_seconds": int(attempt.duration_seconds or 0),
-        "attempt_count": int(attempt.attempt_number or 1),
+        "attempt_count": int(
+            (attempt.attempt_number if isinstance(attempt, PracticeSubmissionAttempt)
+             else attempt.attempt_count) or 1
+        ),
         "submitted_at": attempt.submitted_at.isoformat() if attempt.submitted_at else None,
         "answers": _json_object(attempt.answers_json),
         "results": _json_rows(attempt.results_json),
@@ -531,8 +545,26 @@ def practice_history_attempt(attempt_id: int):
         {
             "ok": True,
             "kind": attempt.kind,
+            "scope_number": attempt.scope_number or 0,
             "submission": _serialize_attempt_submission(attempt),
         }
+    )
+
+
+@practice_history_bp.get("/api/practice/history/summary/<int:task_id>/<int:number>/<kind>")
+def practice_history_summary(task_id: int, number: int, kind: str):
+    """A pre-version receipt can survive a redo as an archived attempt."""
+    profile = practice_access.account_profile()
+    if not profile:
+        return jsonify(ok=False, error="not_verified"), 401
+    record = practice_access.owned_summary(profile, kind, task_id, number)
+    if not record:
+        return jsonify(ok=False, error="attempt_not_found"), 404
+    return jsonify(
+        ok=True,
+        kind=kind,
+        scope_number=practice_access.task_scope(record.task, kind) or 0,
+        submission=_serialize_attempt_submission(record),
     )
 
 

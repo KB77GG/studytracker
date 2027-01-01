@@ -27,9 +27,24 @@
     if (typeof row.url !== 'string' || !/^\/[^/\\]/.test(row.url)) return null;
     const u = new URL(row.url, 'https://desk.invalid');
     if (u.origin !== 'https://desk.invalid' || !/^\/(?:reading|listening|practice)\//.test(u.pathname)) return null;
-    const ids = u.searchParams.getAll('history_attempt');
-    if (legacy) return ids.length ? null : {url: row.url};
-    if (ids.length !== 1 || !positive(ids[0]) || +ids[0] !== row.id) return null;
+    const params = u.searchParams, ids = params.getAll('history_attempt');
+    if (legacy) {
+      if (ids.length) return null;
+      const sprint = u.pathname.startsWith('/practice/sprint/reading/');
+      if (/^\/(reading|listening)\/(test|jijing)\//.test(u.pathname) || sprint) {
+        const subject = sprint ? 'reading' : u.pathname.split('/')[1];
+        if (subject !== row.kind || params.has('task_id') || params.has('token'))
+          return null;
+        for (const name of ['history_summary', 'history_number']) {
+          if (params.getAll(name).length !== 1 || !positive(params.get(name))) return null;
+        }
+        if (row.number != null && +params.get('history_number') !== row.number) return null;
+        return {url: row.url, summary:[row.kind, params.get('history_summary'), params.get('history_number')].join(':')};
+      }
+      return {url: row.url};
+    }
+    if (ids.length !== 1 || !positive(ids[0]) || +ids[0] !== row.id ||
+        params.has('history_summary') || params.has('history_number')) return null;
     const standard = u.pathname === '/' + row.kind + '/test/' + row.material;
     const book = standard && paperCode.exec(row.material);
     const part = row.kind === 'listening' && u.pathname === '/listening/jijing/' + row.material;
@@ -47,12 +62,31 @@
     return {row, kind, target: destination(row, legacy), total, correct, scored, needs: scored && correct < total};
   }
 
+  // /history groups a day's submissions by paper. Its main link can be a
+  // newer archived attempt, while an older part survives only in attempts[].
+  function olderEntries(row) {
+    const main = entry(row, true);
+    const saved = new Map();
+    for (const part of row.attempts || []) {
+      const item = entry({...row, ...part, ...part.whole_score,
+        scope_label:part.whole_score ? '整套' : part.label, number:part.attempt_number}, true);
+      if (!item.target?.summary) continue;
+      saved.set(item.target.summary, item);
+    }
+    // A whole-paper score can have several split rows, all with one link.
+    if (!saved.size) return [main];
+    if (saved.size === 1 && saved.has(main.target?.summary) &&
+        row.attempts.every(part => part.url === row.url) && !row.attempts[0].whole_score) return [main];
+    if (main.target && !saved.has(main.target.summary)) return [main, ...saved.values()];
+    return [...saved.values()];
+  }
+
   function select(records, history, state) {
     // /recent is newest first. Keep separate homework and free-practice rounds distinct
     // even if they happen to share the same material and section.
     const matches = item => state.kind === 'all' || item.kind === state.kind;
     const entries = records.map(row => entry(row, false)).filter(matches);
-    const other = history.map(row => entry(row, true)).filter(item => item.target && matches(item));
+    const other = history.flatMap(olderEntries).filter(item => item.target && matches(item));
     const needCount = [...entries, ...other].filter(item => item.needs).length;
     const visible = item => !state.needs || item.needs;
     const groups = new Map();

@@ -1169,7 +1169,7 @@ function invalidJijingContext(response, data) {
   return false;
 }
 
-function showStoredJijingGrade(submission) {
+function showStoredJijingGrade(submission, reason) {
 {%- if jijing_pairs %}
   window.SageJijingReview?.clear(showTab);{% endif %}
   const query = new URLSearchParams({
@@ -1177,8 +1177,11 @@ function showStoredJijingGrade(submission) {
     history_number: submission.attempt_count || 1
   });
   const href = '/listening/jijing/' + encodeURIComponent(part.id) + '?' + query;
+  const message = reason === 'legacy_unavailable'
+    ? '成绩已保存，这份旧作业暂时不能看解析，请联系老师。'
+    : '原题已更新或版本无法核实，未载入旧答案。';
   document.getElementById('resultBox').innerHTML =
-    `上次判分 ${Number(submission.correct_count)}/${Number(submission.total_count)} · 原题已更新或版本无法核实，未载入旧答案。<br><a href="${escapeHtml(href)}">查看原记录（只读）</a>`;
+    `上次判分 ${Number(submission.correct_count)}/${Number(submission.total_count)} · ${message}<br><a href="${escapeHtml(href)}">查看原记录（只读）</a>`;
 }
 
 async function syncJijingSubmission(results, correct, total, baseHtml) {
@@ -1295,7 +1298,7 @@ async function loadJijingHistoryAttempt() {
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok || !data.submission) throw new Error(data.error || 'history_unavailable');
 {% if not jijing_pairs %}    if (data.review) { Object.assign(part, data.review); renderTranscript(); renderAnalysis(); }
-{% endif %}    if (data.review_unavailable) return showStoredJijingGrade(data.submission);
+{% endif %}    if (data.review_unavailable) return showStoredJijingGrade(data.submission, data.review_unavailable);
     const number = Number(data.submission.attempt_count || 1);
     showJijingRecord(data.submission, `第 ${number} 次提交 · 历史记录（只读）`, '历史记录，只读');{% if jijing_pairs %}
     window.SageJijingReview?.show(data, part.id, jijingHistoryAttempt, showTab);{% endif %}
@@ -1353,7 +1356,7 @@ async function loadExistingJijingSubmission() {
       return;
     }
     if (!response.ok || !data.ok || !submission?.answers) return;
-    if (data.review_unavailable) return showStoredJijingGrade(submission);
+    if (data.review_unavailable) return showStoredJijingGrade(submission, data.review_unavailable);
     showJijingRecord(submission, '已加载后台记录', '已提交，查看复盘');{% if jijing_pairs %}
     window.SageJijingReview?.show(data, part.id, jijingHistoryAttempt, showTab);{% endif %}
     showJijingRedo(true);

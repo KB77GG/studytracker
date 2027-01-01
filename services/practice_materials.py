@@ -347,6 +347,7 @@ def private(response):
         "practice_library",
         "api_practice_tasks",
         "practice_history.practice_history_attempt",
+        "practice_history.practice_history_summary",
         "practice_history.practice_history",
         "api_practice_identity",
         "api_student_practices_today",

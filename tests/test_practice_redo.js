@@ -184,14 +184,35 @@ for (const kind of ['listening', 'reading']) {
     assert.equal(f.storage.getItem('answers'), '{}')
     assert.equal(f.requests.length, 0)
   })
-  test(`${kind}: history load and pagehide preserve active redo draft`, async () => {
-    const f = pageHarness(kind, { historyAttemptId: '17' })
+  for (const [historyAttemptId, search, pathSuffix] of [
+    ['17', '?history_attempt=17', 'attempt/17'],
+    ['summary', '?history_summary=4&history_number=2', 'summary/4/2/' + kind]
+  ]) test(`${kind}: ${search} and pagehide preserve active redo draft`, async () => {
+    const f = pageHarness(kind, { historyAttemptId, practiceContext:{read_only:true,can_write:false} })
+    const location = {pathname:'/' + kind + '/test/sample', search}
+    Object.assign(f.context, {location, AbortController, setTimeout, clearTimeout})
+    Object.assign(f.context.window, {location, PracticeAccount:{owner:'demo'}})
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/js/practice_delivery.js'), 'utf8'), f.context)
+    const delivery = f.context.window.PracticeDelivery.create({kind, material:'sample', scope:0, owner:'demo', version:'v1', writable:false})
+    let transcript
+    f.context.activeSectionIndex = 0
+    f.context.renderTranscript = section => { transcript = section.transcript }
+    f.context.practiceRedo.resume = {delivery, finish: () => {}}
+    f.context.fetch = async (url, settings) => {
+      f.requests.push({url, settings})
+      return {ok:true, json:async () => ({ok:true, kind, scope_number:0, current_review_version:'v1', review:{id:'sample', sections:[{transcript:['review only']}]},
+        submission:{...f.submission, test_id:'sample', task_id:4, attempt_count:2}})}
+    }
     f.storage.setItem('answers', '{"1":"new draft"}')
     vm.runInContext(templateFunction(kind, 'loadExistingSubmission'), f.context)
     runDrafts(kind, f)
     await f.context.loadExistingSubmission()
-    assert.equal(f.requests[0].url, '/api/practice/history/attempt/17')
+    assert.equal(f.requests[0].url, '/api/practice/history/' + pathSuffix)
+    assert.equal(f.requests[0].settings.cache, 'no-store')
+    assert.equal(f.requests[0].settings.headers['X-Practice-Owner'], 'demo')
+    assert.equal(f.controller.restart(), false)
     assert.equal(f.answers['1'], 'historical')
+    if (kind === 'listening') assert.deepEqual(transcript, ['review only'])
     assert.ok(f.applied.length > 0)
     await f.context[persistName]('pagehide')
     assert.equal(f.storage.getItem('answers'), '{"1":"new draft"}')

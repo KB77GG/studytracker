@@ -16,7 +16,7 @@ const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')
 // version which it was made for. Once such a file has changed again, give it a new one on every
 // page, and note both here. (js/practice_vocabulary_*.js wait for the first opening of their page.)
 const FILES = {
-  'js/practice_delivery.js': ['20261231-1', '8a1aed157c7adec590e00e27fe393d140155d5569845b5dc681c6e1a0be19943'],
+  'js/practice_delivery.js': ['20270101-1', '4269919e30dbf0091b5a305876c61183d48a1854bacfc3179766c7d0c07ce8a2'],
   'js/desktop_words.js': ['20261231-1', 'eb53e6c353b5b51ef8f35ce0386f515b6b87a64195cdd4d731ca883f6357cfb8'],
   'css/practice_shell.css': ['20261226-3', '2c36a2f52afe5c7f099bae00bd586920b7d8aaaf36f106772a6bb93fdb9d0d28'],
   'js/listening_intensive.js': ['20261226-3', '64eeba764e12f573ca2f94dc65d315e8eb93c85d2f90adcc198f9827f5a0b66c'],

@@ -359,6 +359,8 @@ jobs:
           python docs/reviews/practice-web-batch1-20261126/run_tests.py \
             tests.test_practice_desk_v2 \
             tests.test_practice_history \
+            tests.test_practice_legacy_sources \
+            tests.test_practice_old_review_app \
             tests.test_practice_interaction_e2e \
             tests.test_practice_listening_v2 \
             tests.test_practice_reading_v2 \

@@ -19,7 +19,7 @@ function open(path, replies, stored = new Map(), browser = DIALOG, options = {})
   const element = tag => ({tag, children: [], style: {}, text: '', ...browser,
     set textContent(value) { this.text = value; this.children = []; }, get textContent() { return this.text; },
     append(...nodes) { this.children.push(...nodes); }, remove() { dialog = null; }});
-  const location = {pathname: path, search: '?token=t', href: 'http://localhost' + path,
+  const location = {pathname: path, search: options.search ?? '?token=t', href: 'http://localhost' + path,
     replace: to => went.push(to), reload: () => went.push('reload')};
   const reset = { click() { went.push('redo'); } };
   const context = {
@@ -40,7 +40,7 @@ function open(path, replies, stored = new Map(), browser = DIALOG, options = {})
   context.PracticeAccount.request = context.fetch;
   context.window = context;
   runInNewContext(delivery + resume, context);
-  const paper = context.PracticeResume.create(options.kind || 'reading', options.free ? 'sample' : 'ielts11_test1_reading', options.free ? null : '8', 2,
+  const paper = context.PracticeResume.create(options.kind || 'reading', options.material || (options.free ? 'sample' : 'ielts11_test1_reading'), options.free ? null : '8', options.scope ?? 2,
     {task_type: 'assigned_task', can_write: !options.readOnly}, options.history, 'v1');
   const settle = () => new Promise(resolve => setImmediate(resolve));
   return {
@@ -56,6 +56,79 @@ function open(path, replies, stored = new Map(), browser = DIALOG, options = {})
     }
   };
 }
+
+const SUMMARY = '?history_summary=8&history_number=3', RETURN = '/practice/app/#review-all?needs=1';
+function oldPaper(kind, material, scope, search = SUMMARY, update = {}) {
+  const receipt = {
+    ok: true, kind, scope_number: scope, current_review_version: 'v1', review: {id: material},
+    submission: {task_id: 8, attempt_count: 3, test_id: material, answers: MINE,
+      results: [{numbers: [3], value: 'April', answer: 'May'}], correct_count: 1, total_count: 2},
+    ...update
+  };
+  return open('/' + kind + '/test/' + material, [receipt], new Map(), DIALOG,
+    {kind, material, scope, search, history:'summary', free:true, readOnly:true});
+}
+
+test('older summaries and attempts open the exact checked paper without a draft or a submission version', async () => {
+  for (const [kind, material, scope] of [['reading','ielts11_test1_reading',2],
+    ['listening','ielts11_test1',0], ['listening','jfdr6_test1',1]]) {
+    const unit = scope ? '&' + (kind === 'reading' ? 'passage' : 'section') + '=' + scope : '';
+    for (const [query, path] of [[SUMMARY,'summary/8/3/' + kind], ['?history_attempt=42','attempt/42']]) {
+      const p = oldPaper(kind, material, scope, query + unit);
+      const data = await (await p.paper.delivery.readHistory()).json();
+      assert.equal(data.material_version, undefined);
+      assert.equal(p.paper.delivery.summary(data), false);
+      assert.equal(data.submission.answers.q3, 'April');
+      assert.equal(data.submission.results[0].answer, 'May');
+      p.paper.finish(data.submission, data.attempt_id);
+      assert.deepEqual([p.asked, p.urls, p.stored.size, p.said()], [['GET'], ['/api/practice/history/' + path], 0, null]);
+    }
+  }
+});
+
+test('an old score remains visible if verification failed or the paper changed while the page was open', async () => {
+  for (const kind of ['reading','listening']) {
+    for (const update of [{review_unavailable:'legacy_unavailable', review:null}, {current_review_version:'v2'}]) {
+      const p = oldPaper(kind, 'sample', 0, SUMMARY + '&practice_return=' + encodeURIComponent(RETURN), update);
+      const data = await (await p.paper.delivery.readHistory()).json();
+      for (const view of [p, open('/' + kind + '/test/sample', [], new Map(), DIALOG, {kind})]) {
+        assert.equal(view.paper.delivery.summary(data), true);
+        assert.equal(view.said()[0], '成绩已保存');
+        assert.match(view.said()[1], /这份旧作业暂时不能看解析，请联系老师。第 3 次作答/);
+        assert.ok(view.said()[1].includes(kind === 'reading' ? '答对 1 / 2 题' : '得分 1 / 2 分'));
+        assert.deepEqual(view.said().slice(2), [view === p ? '返回练习记录' : '返回练习']);
+        assert.equal(view.sounds(), 0);
+      }
+      await p.press('返回练习记录');
+      assert.deepEqual([p.went, p.stored.size], [[RETURN], 0]);
+    }
+  }
+});
+
+test('missing, duplicate and conflicting history keys never open today’s submission', async () => {
+  for (const query of ['?history_summary=8','?history_number=3','?history_attempt=', '?history_attempt=1&history_attempt=2',
+    '?history_summary=0&history_number=3','?history_summary=8&history_number=03','?history_summary=8&history_number=9007199254740992',
+    ...['history_attempt=2','history_summary=8','history_number=3','task_id=8','token=t','passage=1','section=2'].map(extra => SUMMARY + '&' + extra)]) {
+    const p = oldPaper('reading', 'sample', 2, query);
+    assert.equal(await p.paper.delivery.readHistory(), null, query);
+    assert.deepEqual([p.asked, p.stored.size, p.said()[0]], [[], 0, '无法打开这条练习记录']);
+  }
+});
+
+test('a different account, task, sitting, paper or section never supplies the review', async () => {
+  const sub = {task_id:8, attempt_count:3, test_id:'sample', answers:MINE, results:[{}]};
+  for (const update of [{status:0}, {status:404}, {kind:'listening'}, {scope_number:0}, {review:{id:'other'}},
+    ...[{task_id:2}, {attempt_count:2}, {test_id:'other'}, {results:[]}].map(change => ({submission:{...sub, ...change}}))]) {
+    const p = oldPaper('reading', 'sample', 2, SUMMARY, update);
+    assert.equal(await p.paper.delivery.readHistory(), null);
+    assert.deepEqual([p.asked, p.stored.size, p.said()[0]], [['GET'], 0, '无法打开这条练习记录']);
+  }
+  const p = oldPaper('reading', 'sample', 2);
+  const answer = p.paper.delivery.readHistory();
+  p.account.stale = true;
+  assert.equal(await answer, null);
+  assert.deepEqual([p.asked, p.stored.size, p.said()], [['GET'], 0, null]);
+});
 
 test('an old free submission keeps its score and can start again with the current paper', async () => {
   const report = {review_unavailable:'version_unverified', submission:{attempt_count:1, correct_count:1, total_count:2}};

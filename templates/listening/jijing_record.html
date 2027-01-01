@@ -10,16 +10,72 @@
     main{max-width:44rem;margin:auto;overflow-wrap:anywhere}
     a{color:#216049} h1{font-size:1.45rem} section{background:white;padding:1.25rem;border-radius:1rem}
     table{width:100%;border-collapse:collapse} th,td{padding:.6rem;text-align:left;border-bottom:1px solid #dde4dc}
+    section+section{margin-top:1rem} h2{font-size:1.14rem} h3{font-size:1rem;margin:.5rem 0}
+    article{border-top:1px solid #dde4dc;margin-top:1rem;padding-top:.5rem}
+    .prompt,dd{white-space:pre-wrap} dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.65rem}
+    dl div{background:#f5f6f0;border-radius:.5rem;padding:.65rem} dt{font-size:.88rem;color:#54685f} dd{margin:0}
   </style>
 </head>
 <body>
+{% macro prompt(text, items) -%}
+  {%- set line = namespace(text=text or '') -%}
+  {%- for item in items -%}
+    {%- set line.text = line.text|replace('$' ~ item.id ~ '$', ' (' ~ item.number ~ ') ____ ') -%}
+  {%- endfor -%}
+  {{- line.text -}}
+{%- endmacro %}
+{% macro options(choices) -%}
+  {% for option in choices %}<div>{{ option.title }}. {{ option.content }}</div>{% endfor %}
+{%- endmacro %}
 <main>
   <a href="/practice">返回练习首页</a>
   <p>听力机经 · 第 {{ number }} 次提交 · 历史记录（只读）</p>
   <h1>{{ jijing_record.test_title or jijing_record.test_id }}</h1>
   <section>
     <strong>{{ jijing_record.correct_count }}/{{ jijing_record.total_count }} · 正确率 {{ jijing_record.accuracy or 0 }}%</strong>
-    <p>原题已更新或旧记录未保存题目版本。这里只显示当时留存的作答和判分，无法核对的解析不展示。</p>
+    {% if verified_part and verified_part.id == jijing_record.test_id and verified_part.groups and results %}
+    <h2>原题与解析</h2>
+  </section>
+  {% for group in verified_part.groups %}
+  {% set items = group.get('items') or group.get('questions') or [] %}
+  <section>
+    {% if group.desc %}<h2>{{ group.desc }}</h2>{% endif %}
+    {% if group.question_title %}<p>{{ group.question_title }}</p>{% endif %}
+    {% if group.title and group.title != group.question_title %}<p>{{ group.title }}</p>{% endif %}
+    {% if group.collect_options %}{{ options(group.collect_options.list or []) }}{% endif %}
+    {% if group.collect %}<p class="prompt">{{ prompt(group.collect, items) }}</p>{% endif %}
+    {% if group.table %}
+    <table>
+      {% if group.table.title %}<caption>{{ group.table.title }}</caption>{% endif %}
+      {% for cells in group.table.content %}
+      <tr>{% for cell in cells %}
+        <td>{% if cell is string %}{{ prompt(cell, items) }}{% elif cell and cell[0] is string %}{{ prompt(cell|join(' '), items) }}{% endif %}</td>
+      {% endfor %}</tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+    {% for row in results if row.numbers and row.numbers[0] in items|map(attribute='number') %}
+    <article>
+      <h3>第 {{ row.numbers|join('、') }} 题 · {{ row.status_label or row.status }}{% if row.marks %} · {{ row.awarded }}/{{ row.marks }}{% endif %}</h3>
+      {% for item in items if item.number in row.numbers %}
+        {% if item.title %}<p class="prompt">{{ prompt(item.title, items) }}</p>{% endif %}
+        {{ options(item.options or []) }}
+      {% endfor %}
+      <dl>
+        <div><dt>当时的作答</dt><dd>{{ row.value if row.value and row.value|trim else '未作答' }}</dd></div>
+        <div><dt>正确答案</dt><dd>{{ row.answer }}</dd></div>
+      </dl>
+      {% for item in items if item.number in row.numbers and item.analysis %}
+        <p class="prompt"><strong>解析{% if row.numbers|length > 1 %}（第 {{ item.number }} 题）{% endif %}</strong>　{{ item.analysis }}</p>
+      {% else %}
+        <p>这道题暂时没有文字解析。</p>
+      {% endfor %}
+    </article>
+    {% endfor %}
+  </section>
+  {% endfor %}
+    {% else %}
+    <p>成绩已保存，这份旧作业暂时不能看解析，请联系老师。</p>
     <table>
       <thead><tr><th>题号</th><th>当时的作答</th></tr></thead>
       <tbody>
@@ -37,6 +93,7 @@
     {% endfor %}
     {% endif %}
   </section>
+  {% endif %}
 </main>
 </body>
 </html>

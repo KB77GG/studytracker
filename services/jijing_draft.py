@@ -140,9 +140,12 @@ def _history(part_id: str, part_bytes: bytes | None) -> dict:
             "jijing_no_save_notice": NOTICES["history"],
             "jijing_history_attempt": attempt.id,
         }
-    # A summary has no trusted edition. Never render it on today's question sheet.
+    # Keep the page read-only, with the archived grade even if its paper changed.
+    from services.practice_legacy import verified_part
+
     return {
         "jijing_record": record,
+        "verified_part": verified_part(part_id, part_bytes, record) if not claim else None,
         "number": number,
         "answers": _json_object(record.answers_json),
         "results": _json_rows(record.results_json),

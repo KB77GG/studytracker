@@ -8,6 +8,7 @@ from flask import current_app, g, request
 
 from models import PracticeRound, PracticeSubmissionAttempt, Task, db
 from services import practice_access as access
+from services import practice_legacy as legacy
 from services.practice_materials import paper
 from services.practice_versions import desktop_listening_section, prepared, version
 
@@ -19,6 +20,60 @@ def reviewable(stamp):
     return not days or datetime.utcnow() - timedelta(days=days) <= stamp
 
 
+def _legacy_review(kind, task, scope, jijing, attempt, submission, data):
+    """Only an authorized web GET for an unversioned, pre-cutover sitting."""
+    if request.method != "GET" or request.endpoint not in {
+        "api_reading_test_submission",
+        "api_listening_test_submission",
+        "api_listening_jijing_submission",
+        "practice_history.practice_history_attempt",
+        "practice_history.practice_history_summary",
+    }:
+        return None
+    record = attempt or getattr(task, kind + "_test_submission")
+    if not record or not legacy.before_versions(record.submitted_at):
+        return None
+    data["review_unavailable"] = "legacy_unavailable"
+    test_id = submission["test_id"]
+    try:
+        if (
+            (not attempt and record.attempt_count != submission["attempt_count"])
+            or record.submitted_at.isoformat() != submission.get("submitted_at")
+            or record.total_count != submission.get("total_count")
+            or json.loads(record.results_json) != submission.get("results")
+        ):
+            return None
+        if jijing:
+            from services.exam_sprint_store import resolve_listening_part_path
+
+            root = Path(current_app.static_folder) / "listening_jijing"
+            path = resolve_listening_part_path(current_app.root_path, root, test_id)
+            review = legacy.verified_part(test_id, path.read_bytes(), record) if path else None
+        else:
+            payload = current_app.extensions["practice_loaders"][kind](test_id)[0]
+            if legacy.mismatch(kind, test_id, scope or 0, payload, record):
+                return None
+            payload = prepared(payload, kind)
+            review = paper(payload, kind, review=True, scope=scope or 0)
+            # Bind the browser's open page to this response without inventing
+            # a material_version on the old receipt.
+            data["current_review_version"] = version(payload, kind, scope)
+    except (
+        AttributeError,
+        LookupError,
+        OSError,
+        TypeError,
+        ValueError,
+        RecursionError,
+        OverflowError,
+    ):
+        return None
+    if review:
+        legacy.display_status(submission["results"])
+        data.pop("review_unavailable")
+    return review
+
+
 def _review(kind, task, submission, data):
 
     test_id = submission.get("test_id")
@@ -28,19 +83,25 @@ def _review(kind, task, submission, data):
         return None
     jijing = kind == "listening" and task.listening_resource_type == "jijing"
     scope = None if jijing else access.task_scope(task, kind)
-    query = PracticeSubmissionAttempt.query.filter_by(
-        kind=kind, task_id=task.id, test_id=test_id, attempt_number=submission["attempt_count"]
+    attempt = PracticeSubmissionAttempt.query.filter_by(
+        kind=kind, task_id=task.id, attempt_number=submission["attempt_count"]
+    ).one_or_none()
+    required = (
+        request.view_args["attempt_id"]
+        if request.endpoint == "practice_history.practice_history_attempt"
+        else data.get("attempt_id")
     )
-    if request.endpoint == "practice_history.practice_history_attempt":
-        query = query.filter_by(id=request.view_args["attempt_id"])
-    elif data.get("attempt_id"):
-        query = query.filter_by(id=data["attempt_id"])
-    attempt = query.one_or_none()
-    if not attempt or (scope or 0) != (attempt.scope_number or 0):
+    if required and (not attempt or attempt.id != required):
         return None
-    data["attempt_id"] = attempt.id
-    row = PracticeRound.query.filter_by(attempt_id=attempt.id).one_or_none()
-    if not row or not row.material_version:
+    if attempt and (attempt.test_id != test_id or (scope or 0) != (attempt.scope_number or 0)):
+        return None
+    row = None
+    if attempt:
+        data["attempt_id"] = attempt.id
+        row = PracticeRound.query.filter_by(attempt_id=attempt.id).one_or_none()
+    if not row:
+        return _legacy_review(kind, task, scope, jijing, attempt, submission, data)
+    if not row.material_version:
         return None
     data["material_version"] = row.material_version
     if g.get("desktop_material_unavailable"):
@@ -100,6 +161,7 @@ def receipt(response):
         "api_listening_jijing_submission",
         "api_listening_jijing_submit",
         "practice_history.practice_history_attempt",
+        "practice_history.practice_history_summary",
     }:
         return response
     data = response.get_json(silent=True) or {}

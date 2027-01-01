@@ -92,6 +92,44 @@ test('specific reading and listening attempts preserve scope, source and safe ap
   }
 });
 
+test('an older test needs a unique task and sitting to open as history', () => {
+  for (const path of ['/reading/test/ielts10_test1_reading', '/listening/test/jfdr6_test1']) {
+    const older = query => [{kind:path.split('/')[1], url:path + query, total_count:3, correct_count:1}];
+    const query = '?history_summary=3&history_number=2';
+    const entry = view([], '#review', older(query));
+    assert.ok(entry.includes(path + '?history_summary=3&amp;history_number=2'));
+    assert.ok(entry.includes('practice_return='));
+    for (const bad of ['', '?history_number=2', '?history_summary=3', query + '&history_attempt=9',
+      query + '&task_id=3', query + '&history_summary=3', query + '&history_number=2']) {
+      assert.equal(select([], older(bad), readState('#review')).other.length, 0);
+    }
+  }
+});
+
+test('a grouped day retains each older part, without duplicating a split whole sitting or recent records', () => {
+  const latest = listen(52, 3);
+  const saved = (task, section) => ({
+    url:'/listening/test/jfdr6_test1?history_summary=' + task + '&history_number=2&section=' + section,
+    label:'Section ' + section, attempt_number:2, correct_count:7, total_count:10
+  });
+  const a = saved(3, 1), b = saved(4, 2);
+  const grouped = {kind:'listening', title:'Book', url:latest.url, attempts:[a, b, {url:latest.url}]};
+  const html = view([latest], '#review', [grouped]);
+  for (const key of ['history_summary=3', 'history_summary=4', 'history_attempt=52']) {
+    assert.equal(html.split(key).length, 2);
+  }
+  assert.ok(html.includes('Book · Section 1') && html.includes('Book · Section 2'));
+  const url = '/listening/test/jfdr6_test1?history_summary=3&history_number=2';
+  const whole = {...grouped, url, correct_count:27, total_count:40, attempts:[{...a, url}, {...b, url}]};
+  const entries = select([], [whole], readState('#review')).other;
+  assert.deepEqual(entries.map(item => [item.target.url, item.correct, item.total]), [[url, 27, 40]]);
+  const combined = {...grouped, attempts:[{url:latest.url}, ...whole.attempts.map(part => (
+    {...part, whole_score:{correct_count:12, total_count:40}}
+  ))]};
+  const mixed = select([latest], [combined], readState('#review')).other;
+  assert.deepEqual(mixed.map(item => [item.row.scope_label, item.correct, item.total]), [['整套',12,40]]);
+});
+
 test('jijing and other history keep their own routes without repeating archived entries', () => {
   const part = listen(2, 1, {material:'demo', title:'练习 <B>', url:'/listening/jijing/demo?history_attempt=2'});
   const html = view([part], '#review', [...history, {kind:'listening', url:part.url}]);

@@ -61,16 +61,61 @@
         ['重新打开', () => location.reload()], home
       ]);
     }
-    function summary(response) {
-      const params = document.body?.hasAttribute?.('data-review-v2') ? new URLSearchParams(location.search) : null;
-      const reviewHistory = params?.has('history_attempt');
-      const unavailable = response.review_unavailable || (reviewHistory && !response.review);
-      if (!unavailable && (!response.material_version || response.material_version === version)) return false;
-      const target = params?.get('practice_return') || '';
-      const appBack = reviewHistory && target.startsWith('/practice/app/#')
+    function backToHistory(query) {
+      const target = query?.get('practice_return') || '';
+      return !desktop && target.startsWith('/practice/app/#')
         ? ['返回练习记录', () => location.replace(target)] : home;
+    }
+    // Records preceding the per-attempt archive are keyed by BOTH the task
+    // and the saved submission number. Never fall back to today's submission.
+    async function readHistory() {
+      const query = new URLSearchParams(location.search);
+      const one = name => {
+        const values = query.getAll(name);
+        return values.length === 1 && /^[1-9]\d*$/.test(values[0]) && Number.isSafeInteger(+values[0])
+          ? +values[0] : null;
+      };
+      const summary = query.has('history_summary') || query.has('history_number');
+      const id = one(summary ? 'history_summary' : 'history_attempt'), number = one('history_number');
+      const account = window.PracticeAccount;
+      const unavailable = () => {
+        if (account && !account.stale && account === window.PracticeAccount)
+          panel('无法打开这条练习记录', '请返回练习记录重新打开。如果仍然打不开，请联系老师。', [backToHistory(query)]);
+        return null;
+      };
+      if (desktop || writable || !owner || account?.owner !== owner || account.stale ||
+          !id || (summary && (!number || query.has('history_attempt'))) ||
+          query.has('task_id') || query.has('token') || query.has(kind === 'reading' ? 'section' : 'passage') ||
+          (query.has(unit) && one(unit) !== scope) ||
+          !['reading','listening'].includes(kind)) return unavailable();
+      try {
+        const path = summary ? 'summary/' + id + '/' + number + '/' + kind : 'attempt/' + id;
+        const response = await timed('/api/practice/history/' + path,
+          {credentials:'same-origin', headers:{'X-Practice-Owner':owner}});
+        if (account.stale || account !== window.PracticeAccount || account.owner !== owner) return null;
+        const {data} = response, saved = data?.submission;
+        if (!response.ok || data?.ok !== true || data.kind !== kind ||
+            (summary && (saved?.task_id !== id || saved.attempt_count !== number)) ||
+            (!summary && data.attempt_id != null && data.attempt_id !== id) ||
+            saved?.test_id !== material || !saved.answers ||
+            data.scope_number !== scope) return unavailable();
+        if (!data.review_unavailable && (data.review?.id !== material ||
+            !Array.isArray(saved.results) || !saved.results.length))
+          return unavailable();
+        return response;
+      } catch (_) { return unavailable(); }
+    }
+    function summary(response) {
+      const params = new URLSearchParams(globalThis.location?.search);
+      const reviewHistory = !desktop && (params.has('history_summary') || params.has('history_attempt'));
+      // Verification identifies the material checked now, not a version saved at hand-in.
+      const legacyUnavailable = !desktop && (response.review_unavailable === 'legacy_unavailable' ||
+        ('current_review_version' in response &&
+         (!version || response.current_review_version !== version || !response.review)));
+      const unavailable = legacyUnavailable || response.review_unavailable || (reviewHistory && !response.review);
+      if (!unavailable && (!response.material_version || response.material_version === version)) return false;
       const sub = response.submission;
-      const actions = [appBack];
+      const actions = [reviewHistory ? backToHistory(params) : home];
       // A free paper can have a score from before material versions were recorded.
       // Use its existing redo control so confirmation and round checks still apply.
       if (writable && !task && !desktop && !reviewHistory && response.review_unavailable) {
@@ -78,6 +123,13 @@
         if (redo && !redo.hidden) actions.unshift(['用当前题目重做', () => redo.click()]);
       }
       document.querySelectorAll('audio').forEach(a => a.pause());
+      if (legacyUnavailable) {
+        const score = (kind === 'listening' ? '得分 ' : '答对 ') + sub.correct_count + ' / ' + sub.total_count +
+          (kind === 'listening' ? ' 分' : ' 题');
+        panel('成绩已保存', '这份旧作业暂时不能看解析，请联系老师。第 ' +
+          (sub.attempt_count || 1) + ' 次作答，' + score + '。', actions);
+        return true;
+      }
       panel('成绩已保留 · 原版材料不可用',
         '第 ' + sub.attempt_count + ' 次作答，' + (reviewHistory && kind === 'listening' ? '得分 ' : '答对 ') +
         sub.correct_count + ' / ' + sub.total_count + (reviewHistory && kind === 'listening' ? ' 分' : ' 题') +
@@ -196,7 +248,7 @@
       return examining(response) ? null : response;
     }
     return {
-      send, summary, conflict, explain, waiting: () => Boolean(pending),
+      send, summary, readHistory, conflict, explain, waiting: () => Boolean(pending),
       check(callback) {
         restore = callback;
         if (pending) { recover(); return true; }

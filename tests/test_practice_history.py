@@ -238,7 +238,10 @@ class PracticeHistoryApiTest(unittest.TestCase):
         self.assertEqual(listening["total_count"], 40)
         self.assertEqual(listening["accuracy"], 52.5)
         self.assertEqual(listening["date"], "2026-08-11")
-        self.assertEqual(listening["url"], "/listening/test/ielts17_test4?section=3")
+        self.assertRegex(
+            listening["url"],
+            r"^/listening/test/ielts17_test4\?history_summary=\d+&history_number=1&section=3$",
+        )
         self.assertEqual(
             [attempt["accuracy"] for attempt in listening["attempts"]],
             [0.0, 70.0, 70.0, 50.0, 20.0],
@@ -257,7 +260,9 @@ class PracticeHistoryApiTest(unittest.TestCase):
             ],
         )
         self.assertEqual(records[1]["scope_label"], "整套")
-        self.assertEqual(records[1]["url"], "/reading/test/ielts16_test2")
+        self.assertRegex(
+            records[1]["url"], r"^/reading/test/ielts16_test2\?history_summary=\d+&history_number=\d+$"
+        )
         self.assertEqual(records[2]["scope_label"], "已完成 2 句")
         self.assertEqual(records[2]["accuracy"], 70.0)
         self.assertIn("task_id=", records[2]["url"])
@@ -398,6 +403,10 @@ class PracticeHistoryApiTest(unittest.TestCase):
         )
         self.assertEqual(reading["scope_label"], "2/3 Passage")
         self.assertEqual(reading["legacy_missing_attempts"], 2)
+        for part in reading["attempts"]:
+            self.assertEqual(part["whole_score"], {"correct_count": 30, "total_count": 40})
+            self.assertEqual(part["url"], reading["url"])
+            self.assertNotIn("passage=", part["url"])
         self.assertEqual(reading["correct_count"], 1)
         self.assertEqual(reading["total_count"], 2)
 

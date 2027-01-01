@@ -943,13 +943,19 @@ body.practice-listening-page .practice-bottom-score .result-box {
 {% if student_desk and not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}{%- set book, separator, number = (test.id|default('')).partition('_test') %}
 {%- set destination = request.args.get('practice_return', '').partition('#') %}
 {%- set review_flag = config.get('PRACTICE_APP_REVIEW_V2_ENABLED') is sameas true %}
-{%- set history_id = request.args.get('history_attempt', '') %}
-{%- set review_history = review_flag and request.args.getlist('history_attempt')|length == 1
+{%- set summary_requested = 'history_summary' in request.args or 'history_number' in request.args %}
+{%- set history_key = 'history_summary' if summary_requested else 'history_attempt' %}
+{%- set history_id = request.args.get(history_key, '') %}
+{%- set history_number = request.args.get('history_number', '') %}
+{%- set review_history = review_flag and request.args.getlist(history_key)|length == 1
+    and (not summary_requested or ('history_attempt' not in request.args
+      and request.args.getlist('history_number')|length == 1 and history_number.isascii()
+      and history_number.isdecimal() and not history_number.startswith('0')))
     and history_id.isascii() and history_id.isdecimal() and not history_id.startswith('0')
     and destination[2].partition('?')[0] in ('review', 'review-all', 'review-reading', 'review-listening', 'library-listening')
     and (not practice_context or (not practice_context.staff_view and not practice_context.embed_review)) %}
 {%- set paper_candidate =
-    config.get('PRACTICE_APP_LISTENING_V2_ENABLED') is sameas true and 'history_attempt' not in request.args
+    config.get('PRACTICE_APP_LISTENING_V2_ENABLED') is sameas true and 'history_attempt' not in request.args and not summary_requested
     and (not practice_context or (practice_context.can_write and not practice_context.read_only
          and not practice_context.embed_review and not practice_context.staff_view))
     and destination[2].partition('?')[0] in ('', 'home', 'tasks', 'practiceAssignedTasks', 'library-listening')
@@ -972,7 +978,7 @@ body.practice-listening-page .practice-bottom-score .result-box {
 {%- set cambridge_review = review_v2 and book.startswith('ielts') and test.source == 'idictation_xyy'
     and book[5:].isascii() and number.isascii() and not book[5:].startswith('0') and not number.startswith('0') %}
 {%- set pairs_only = review_v2 and not cambridge_review %}
-{%- endif %}{% if not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}{% include "practice/_account.html" %}<script src="{{ url_for('static', filename='js/practice_delivery.js', v='20261231-1') }}"></script><script src="{{ url_for('static', filename='js/practice_resume.js') }}"></script>{% endif %}
+{%- endif %}{% if not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}{% include "practice/_account.html" %}<script src="{{ url_for('static', filename='js/practice_delivery.js', v='20270101-1') }}"></script><script src="{{ url_for('static', filename='js/practice_resume.js') }}"></script>{% endif %}
 {% if student_desk and not exam_context and (not practice_context or practice_context.task_type == "assigned_task") %}
 <link rel="stylesheet" href="/static/css/paper.css">
 {%- if review_v2 %}
@@ -1195,7 +1201,8 @@ if (window.location.protocol === 'file:') {
 <script>
 const pageParams = new URLSearchParams(window.location.search);
 const examContext = {{ exam_context|default(none)|tojson }};
-{% set history_view = not exam_context and 'history_attempt' in request.args and (not practice_context or practice_context.task_type == "assigned_task") %}
+{% set summary_view = 'history_summary' in request.args or 'history_number' in request.args %}
+{% set history_view = not exam_context and (summary_view or 'history_attempt' in request.args) and (not practice_context or practice_context.task_type == "assigned_task") %}
 const practiceContext = {{ ({"read_only":true, "can_write":false} if history_view else practice_context|default(none))|tojson }};
 const persistenceContext = examContext || practiceContext;
 const isMockExamReview = practiceContext?.task_type === "mock_exam_review";
@@ -1224,7 +1231,7 @@ function setExperienceMode(mode) {
 }
 const listeningTaskId = pageParams.get('task_id') || '';
 const listeningTaskToken = pageParams.get('token') || '';
-const historyAttemptId = pageParams.get('history_attempt') || '';
+const historyAttemptId = {% if history_view %}pageParams.get('history_attempt') || 'summary'{% else %}''{% endif %};
 const assignedSectionNumber = Number(window.PracticeAccount?.scope || pageParams.get('section') || 0);
 const rawTest = {{ test|tojson }};
 const test = assignedSectionNumber
@@ -2088,7 +2095,7 @@ function updateReviewCards(unit, feedback) {
   });
 }
 
-function renderReviewSummary(results) {
+function renderReviewSummary(results, legacyReview = false) {
   const rows = Array.isArray(results) ? results : [];
   const statuses = allQuestions().map(question => {
     const id = String(question.id || question.number);
@@ -2103,9 +2110,9 @@ function renderReviewSummary(results) {
   const incorrect = statuses.length - correct - partial - unanswered;
   const rate = statuses.length ? Math.round(correct / statuses.length * 100) : 0;
   const summary = document.getElementById('reviewSummary');
-  if (!summary) return;{% if listening_v2 or review_v2 %}
+  if (!summary) return;
   // Fallback when paper.js is unavailable. Count each shared scoring row once.
-  if (partial) {
+  if (partial && ({% if listening_v2 or review_v2 %}true{% else %}legacyReview{% endif %})) {
     const earned = rows.reduce((sum, row) => sum + Number(row.awarded || 0), 0);
     const groups = rows.filter(row => row.status === 'partial').length;
     summary.innerHTML = `
@@ -2114,7 +2121,7 @@ function renderReviewSummary(results) {
       <div class="review-summary__stat">错题<strong>${incorrect}</strong></div>
       <div class="review-summary__stat">未作答<strong>${unanswered}</strong></div>`;
     return;
-  }{% endif %}
+  }
   summary.innerHTML = `
     <div class="review-summary__stat">正确<strong>${correct}</strong></div>
     <div class="review-summary__stat">错误<strong>${incorrect + partial}</strong></div>
@@ -2246,7 +2253,7 @@ function resultHtml(correct, total, wrongLabels, syncedText = '') {
   `;
 }
 
-function applyServerResults(results) {
+function applyServerResults(results, legacyReview = false) {
   const rows = Array.isArray(results) ? results : [];
   latestResults = rows;
   document.querySelectorAll('.answer-unit').forEach(unit => {
@@ -2264,7 +2271,7 @@ function applyServerResults(results) {
     }
   });
   syncQuestionNav(rows);
-  renderReviewSummary(rows);
+  renderReviewSummary(rows, legacyReview);
 }
 
 async function syncListeningTestSubmission(baseHtml) {
@@ -2370,6 +2377,10 @@ async function loadExistingSubmission(recovered) {
   if (examContext) return;
   try {
     const params = new URLSearchParams();
+    if (historyAttemptId) {
+      recovered = await practiceRedo.resume?.delivery?.readHistory?.();
+      if (!recovered) return;
+    }
     // Staff open an assignment by its number alone and read the student's record with it.
     if (listeningTaskId && (listeningTaskToken || practiceContext?.staff_view)) {
       params.set('task_id', listeningTaskId);
@@ -2379,9 +2390,7 @@ async function loadExistingSubmission(recovered) {
       params.set('section', assignedSectionNumber);
     }
     const query = params.toString();
-    const submissionUrl = historyAttemptId
-      ? `/api/practice/history/attempt/${encodeURIComponent(historyAttemptId)}`
-      : `/api/listening/test/${encodeURIComponent(test.id)}/submission${query ? `?${query}` : ''}`;
+    const submissionUrl = `/api/listening/test/${encodeURIComponent(test.id)}/submission${query ? `?${query}` : ''}`;
     const response = recovered || await fetch(submissionUrl, {
       credentials: 'same-origin'
     });
@@ -2399,10 +2408,12 @@ async function loadExistingSubmission(recovered) {
     const results = Array.isArray(submission.results) && submission.results.length
       ? submission.results
       : Array.from(document.querySelectorAll('.answer-unit')).map(markUnit);
-    applyServerResults(results);
+    applyServerResults(results, Boolean(data.current_review_version));
     document.body.classList.add('show-answers');
     document.body.classList.add('result-mode');
     setExperienceMode('review');
+    // The opening paper deliberately had no transcript. Restore it only now.
+    if (data.current_review_version && data.review) renderTranscript(test.sections[activeSectionIndex]);
     document.getElementById('practiceShellMode').textContent = '复盘';
     const wrongLabels = submission.wrong_numbers || results.filter(row => row.status !== 'correct' && !row.correct).map(row => row.q);
     document.getElementById('submitBtn').textContent = '已提交，查看复盘';
