@@ -5,7 +5,7 @@ const {readFileSync} = require('node:fs');
 const {runInNewContext} = require('node:vm');
 const source = readFileSync(require.resolve('../static/js/desk_v2.js'), 'utf8');
 
-function snapshot(readOnly) {
+function snapshot(readOnly, fields = {}) {
   const nodes = {pcard: {}, pring: {}, recent: {}};
   const document = {
     getElementById: id => nodes[id],
@@ -14,7 +14,7 @@ function snapshot(readOnly) {
   const window = {};
   runInNewContext(source, {window, document});
   const go = readOnly ? {} : {url: '/reading/test/example'};
-  const task = {...go, id: 17, title: '今日合成练习', status: 'pending', can_start: true, date: 'today'};
+  const task = {...go, id: 17, title: '今日合成练习', status: 'pending', can_start: true, date: 'today', ...fields};
   const review = {...go, title: '合成复盘', kind: 'reading', wrong: 1, correct: 1, total: 2};
   const desk = window.PracticeDeskV2({
     tasks: [task], recent: [review], history: [review], today: 'today', readOnly,
@@ -38,6 +38,20 @@ test('the ordinary app retains working links in the same components', () => {
   for (const section of [home, recent, card]) assert.match(section, /href="\/reading\/test\/example"/);
   assert.match(home, /<a class="task review-row"/);
   assert.match(recent, /<a href=/);
+});
+
+test('extra Cambridge 12 listening assignments link to their own section and receipt', () => {
+  for (const material of ['ielts12_test5','ielts12_test6','ielts12_test7','ielts12_test8']) {
+    const desktop_listening = {material, scope: 3};
+    const link = 'href="/practice/desktop/listening/17/' + material + '/3"';
+    assert(snapshot(true, {desktop_listening})[0].includes(link));
+    assert(!snapshot(true, {desktop_listening, status: 'done'})[0].includes(link));
+    desktop_listening.attempt = 2;
+    assert(snapshot(true, {desktop_listening, status: 'done'})[0].includes(link));
+  }
+  for (const material of ['ielts12_test9', 'ielts13_test5', 'ielts12_test5_reading', ['ielts12_test5']]) {
+    assert.doesNotMatch(snapshot(true, {desktop_listening: {material, scope: 3}})[0], /href=/);
+  }
 });
 
 test('desktop opens the most recent eligible assignment draft even with identical passages', () => {

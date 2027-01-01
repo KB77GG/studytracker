@@ -6,21 +6,27 @@ import os
 import sys
 import tempfile
 import unittest
-from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from clip_lab import MISSES, PAGE, RECEIPT, RECORDS, Bench, lab
+from clip_lab import MISSES, PAGE, RECEIPT, Bench, lab, sha
 
 from models import PracticeRound, PracticeSubmissionAttempt, Task, db
 from services import desktop_listening_clips as clips
 from services import practice_versions
 
+
+def sentence(i, a, b):
+    return dict(kind="sentence", row_index=i, end_row_index=i, start=a, end=b, duration=18)
+
+
 EXPECTED = {
-    "q11": dict(row_index=0, start=0, end=2, duration=18),
-    "q12": dict(row_index=1, start=6, end=9, duration=18),
+    "q11": sentence(0, 0, 2.9),
+    "q12": sentence(1, 4.8, 9.9),
+    "q13": sentence(2, 9.8, 14.9),
+    "q14": sentence(2, 9.8, 14.9),
 }
 
 
@@ -98,21 +104,20 @@ class Receipts(unittest.TestCase):
             self.assertNotIn("answer_clips", row.results_json + row.answers_json)
             self.assertEqual(row.scope_number, 2)
 
-    def test_default_off_and_revocation(self):
+    def test_missing_index_and_revocation(self):
         d = self.desk
-        saved = d.app.extensions.pop(RECORDS)
-        with patch.object(clips.media, "source_identity", side_effect=AssertionError):
-            off = d.post().json
-            d.app.extensions[RECORDS] = saved
-            d.app.testing = False
-            self.assertNotIn("answer_clips", d.get(RECEIPT).json)
-        d.app.testing = True
+        saved = d.index.read_bytes()
+        d.index.unlink()
+        off = d.post().json
+        d.index.write_bytes(saved)
+        d.app.testing = False
         on = d.get(RECEIPT).json
         self.assertEqual(on.pop("answer_clips"), EXPECTED)
         self.assertNotIn("answer_clips", off)
         self.assertEqual(on["review"], off["review"])
-        d.app.extensions[RECORDS] = ()
-        self.assertNotIn("answer_clips", d.get(RECEIPT).json)
+        for invalid in ["null", "{}", "malformed"]:
+            d.index.write_text(invalid)
+            self.assertNotIn("answer_clips", d.get(RECEIPT).json)
 
     def test_original_basis_covers_correct_and_incorrect(self):
         d = self.bench(original=True)
@@ -289,46 +294,24 @@ class Receipts(unittest.TestCase):
         self.assertNotIn("answer_clips", data)
         self.assertEqual(d.get(d.url).status_code, 403)
 
-    def test_manual_only_for_insufficient_approval(self):
+    def test_manual_only_for_unverified_media(self):
         d = self.desk
-        d.post()
-        _, link = d.records
-        variants = [
-            dict(section=True),
-            dict(section=1),
-            dict(test="ielts18_test1"),
-            dict(version="0" * 64),
-            dict(audio="other.wav"),
-            dict(media_digest="0" * 64),
-            dict(fingerprint="0" * 64),
-            dict(basis="source_original"),
-            dict(qid="12"),
-            dict(qid="q13", row=2, frozen_row=2, start=11, end=14),
-            dict(row=True),
-            dict(row=-1),
-            dict(row=2),
-            dict(frozen_row=True),
-            dict(frozen_row=0),
-            dict(start="6"),
-            dict(start=-1),
-            dict(start=9),
-            dict(start=6.01),
-            dict(end=float("nan")),
+        saved = d.post().json
+        for change in [
+            dict(sha256="0" * 64),
+            dict(timeline="0" * 64),
             dict(duration=8),
+            dict(duration=True),
             dict(duration=float("inf")),
-        ]
-        for records in [(replace(link, **v),) for v in variants] + [
-            (link, link),
-            (None,),
-            ({"qid": "q12"},),
+            dict(duration="18"),
+            dict(duration=float("nan")),
         ]:
-            with self.subTest(records=records):
-                d.app.extensions[RECORDS] = records
+            with self.subTest(change=change):
+                d.index.write_text(json.dumps({d.source.name: {**d.record, **change}}))
                 data = d.get(RECEIPT).json
                 self.assertNotIn("answer_clips", data)
-                self.assertTrue(data["review"])
-        d.app.extensions[RECORDS] = (d.records[0], link, link)
-        self.assertEqual(d.get(RECEIPT).json["answer_clips"], {"q11": EXPECTED["q11"]})
+                self.assertEqual(saved["review"], data["review"])
+                self.assertEqual(saved["submission"], data["submission"])
 
     def test_axis_evidence_and_unit_fail_closed(self):
         d = self.desk
@@ -338,16 +321,34 @@ class Receipts(unittest.TestCase):
         section = prepared["sections"][1]
         projected = data["review"]["sections"][0]
         result = data["submission"]
-        link = d.records[1]
-        self.assertTrue(clips._match(link, d.section, section, result, projected))
+
+        def valid():
+            return clips.candidates(
+                section, projected, result, sha(d.source), {d.source.name: d.record}
+            )
+
+        self.assertEqual(valid(), EXPECTED)
         for obj, field, values in [
             (section["audio_timeline"], "version", [True, 0, 2]),
             (section["audio_timeline"], "expected_duration", [19]),
             (section["transcript"][0], "en", ["VOICE: Board the free shuttle at the harbour!"]),
-            (section["transcript"][0], "end", [7, False, 0]),
+            (section["transcript"][0], "end", [19, False, 0]),
             (section["groups"][0]["questions"][1]["audio_review"], "evidence", [[], [{}]]),
-            (d.section["groups"][0]["questions"][1], "start", [51]),
-            (d.section["groups"][0]["questions"][0], "end", [57]),
+            (
+                section["groups"][0]["questions"][1]["audio_review"],
+                "answer_start",
+                [True, -1, 5.99, 6.01],
+            ),
+            (
+                section["groups"][0]["questions"][1]["audio_review"],
+                "answer_end",
+                [12, 5, 19, float("nan")],
+            ),
+            (
+                section["groups"][0]["questions"][1]["audio_review"],
+                "timeline_fingerprint",
+                ["0" * 64],
+            ),
             (result["results"][1], "section", [True, 2]),
             (result["results"][1], "numbers", [[11], ["12"]]),
             (result["results"][1], "ids", [["12"], ["q12", "q11"]]),
@@ -357,7 +358,7 @@ class Receipts(unittest.TestCase):
         ]:
             for value in values:
                 with self.subTest(field=field, value=value), patch.dict(obj, {field: value}):
-                    self.assertFalse(clips._match(link, d.section, section, result, projected))
+                    self.assertNotIn("q12", valid())
 
 
 if __name__ == "__main__":

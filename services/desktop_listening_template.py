@@ -97,7 +97,14 @@ const sectionAudioUrl = section => deskTrack?.url() || section.audio;
         "  }, deskTrack?.resume || audio);",
     )
     source = _replace(
-        source, "function usableImage(", "function normalizeText(", "const imageSrc = () => '';\n"
+        source,
+        "function usableImage(",
+        "function normalizeText(",
+        r"""function imageSrc(group) {
+  const url = group?.img_local;
+  return typeof url === 'string' && /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(url) ? url : '';
+}
+""",
     )
     source = _replace(
         source, "function getNotes()", "function reviewCard(", "const answerTools = () => '';\n"

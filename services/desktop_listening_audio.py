@@ -136,14 +136,12 @@ def _verified_digest(src, path, stamp):
 
 
 def source_identity(path):
-    """Read the digest and bounded tag prefix from the same verified source."""
+    """Verify the original recording independently of the cached paper version."""
     stamp = source_stamp(path)
     with _open(path) as src:
         digest = _verified_digest(src, path, stamp)
-        src.seek(0)
-        prefix = src.read(64 * 1024)
         _verify(src, path, stamp)
-        return digest, prefix
+        return digest
 
 
 def _snapshot(path, stamp):

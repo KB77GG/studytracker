@@ -108,10 +108,10 @@
       transcript.append(node('p','dl-empty','本节暂无原文。'));
     rows.forEach((row,i) => {
       row.dataset.line = String(i+1).padStart(2,'0');
-      row.classList.toggle('dl-proof',i === clip?.index);
+      row.classList.toggle('dl-proof',!!clip && i >= clip.index && i <= (clip.endIndex ?? clip.index));
       row.querySelector('.transcript-en').lang = 'en';
     });
-    if (clip && target) rows[clip.index]?.scrollIntoView({block:'center',behavior:'instant'});
+    if (clip && target) rows[clip.index]?.scrollIntoView({block:clip.kind === 'passage' ? 'start' : 'center',behavior:'instant'});
   }
   function proof() {
     const section = test.sections[activeSectionIndex];
@@ -120,7 +120,7 @@
     const clip = study.currentClip(section);
     const ready = !restoring && retry.hidden && !audio.error && audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0;
     entry.disabled = !ready;
-    entry.textContent = clip?.receipt ? '答案句精听' : clip ? '精听答案句' : '手动选段精听';
+    entry.textContent = study.title(clip);
     const manual = $('[data-lr=manual]');
     if (manual) {
       manual.hidden = !clip;
@@ -135,13 +135,33 @@
         transcript.focus({preventScroll:true});
         paintTranscript(true);
       };
-      summary.append(node('strong','','原文第 ' + (clip.index + 1) + ' 句'),
+      summary.append(node('strong','',study.rowLabel(clip)),
         node('span','',study.clock(clip.start) + ' – ' + study.clock(clip.end)),locate);
     } else {
       summary.append(node('span','',!retry.hidden || audio.error ? '音频加载失败，可在播放条重试。' :
         !ready ? '正在读取录音时长…' : '暂无可靠的答案句定位，可手动选段复听。'));
     }
     paintTranscript(true);
+  }
+  // Review JSON carries no images. Only reuse the approved inline figure
+  // from this question's original assigned group, never a URL from a receipt.
+  function presentFigure(q) {
+    if (location.protocol !== 'https:' || !practiceContext.desktop_listening || !practiceContext.read_only ||
+        !root.dataset.receipt || !window.PracticeAccount?.owner || PracticeAccount.stale ||
+        !rawTest.material_version || rawTest.material_version !== test.material_version || rawTest.id !== test.id) return;
+    const original = rawTest.sections.find(s => s.section === assignedSectionNumber);
+    const groups = original?.groups.filter(g => g.questions?.some(item =>
+      item.id != null && item.id === q.id && item.number === q.number));
+    if (groups?.length !== 1) return;
+    const src = imageSrc(groups[0]);
+    if (!/^data:image\/(?:png|jpeg);base64,/.test(src)) return;
+    const figure = node('details','dl-figure',''), summary = node('summary','','查看题图');
+    const image = document.createElement('img');
+    image.alt = '第 ' + q.number + ' 题所在题组的原图';
+    image.src = src;
+    figure.append(summary,image);
+    figure.ontoggle = () => { summary.textContent = figure.open ? '收起题图' : '查看题图'; };
+    $('.sp-card .sp-prompt')?.after(figure);
   }
   function presentReview() {
     dispose?.();
@@ -154,6 +174,7 @@
       const state = {right:'答对',wrong:'答错',blank:'未作答',partial:'本组部分得分'}[answer.className];
       $('.sp-card h2').append(node('span','dl-verdict',state));
       const q = questionForId(currentQuestionId);
+      if (q) presentFigure(q);
       if (study && window.ListeningClipPlayer && q && root.dataset.receipt) {
         const entry = node('button','dl-open','');
         entry.dataset.lr = 'open';
@@ -168,7 +189,7 @@
         proof();
       }
     } else {
-      transcript.querySelector('.dl-proof')?.classList.remove('dl-proof');
+      transcript.querySelectorAll('.dl-proof').forEach(row => row.classList.remove('dl-proof'));
     }
     if (document.activeElement === root && !$('dialog[open]'))
       review.querySelector('nav [aria-pressed=true]')?.focus({preventScroll:true});

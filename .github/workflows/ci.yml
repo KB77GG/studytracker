@@ -340,6 +340,12 @@ jobs:
             'Flask>=2.3' 'Flask-Login>=0.6' 'Flask-SQLAlchemy>=3.1' \
             'PyJWT>=2.9' 'pypinyin>=0.55' 'requests>=2.31' \
             'certifi>=2024.0.0' 'websocket-client>=1.7' 'openpyxl>=3.1' 'pytest>=7'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify the Cambridge listening library and the desktop receipt client
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: python -IB docs/reviews/desktop-listening-locate-20270101/coverage.py
       - name: Test desktop pages, compatibility and records
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |

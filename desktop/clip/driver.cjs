@@ -124,7 +124,7 @@ async function run(browser,desk) {
   assert.equal(await page.innerText(lr('open')),label);
   if (mode!=='manual') {
     await press('open');
-    await settled(long?30.1:6);
+    await settled(long?30.1:4.8);
     await press('reveal');
     assert.deepEqual(await page.locator('.dl-attempt dd').allTextContents(),['pier','harbour']);
     await press('close');
@@ -141,7 +141,7 @@ async function run(browser,desk) {
     assert.equal(await page.locator('.dl-proof').count(),0);
     await manual(page);
   } else {
-    assert.deepEqual(Object.keys(receipts[0][4]).sort(),['q11','q12']);
+    assert.deepEqual(Object.keys(receipts[0][4]).sort(),['q11','q12','q13','q14']);
     assert.match(await page.innerText('.dl-proof'),/Board the free shuttle/);
     await click('.dl-locate');
     await page.evaluate(()=>{audio.currentTime=9.3; audio.volume=.65; audio.muted=true; audio.playbackRate=1.25;});
@@ -165,7 +165,7 @@ async function run(browser,desk) {
       assert.equal(await page.innerText(lr('open')),label);
     } else {
       await press('open');
-      await settled(long?30.1:6);
+      await settled(long?30.1:4.8);
       await compare(page);
       await page.keyboard.press('Escape');
       await settled(9.3);
@@ -182,11 +182,11 @@ async function run(browser,desk) {
       await page.waitForTimeout(200);
       assert(await page.evaluate(()=>audio.paused));
       await press('open');
-      await settled(long?30.1:6);
+      await settled(long?30.1:4.8);
       await press('close');
       await select('q13');
-      assert.equal(await page.innerText(lr('open')),'手动选段精听');
-      assert.equal(await page.locator('.dl-proof').count(),0);
+      assert.equal(await page.innerText(lr('open')),'答案句精听');
+      assert.equal(await page.locator('.dl-proof').count(),1);
       if (long) assert.equal(media.size,2);
     }
   }

@@ -111,13 +111,15 @@ test('temporary identity, lockfile and Forge payload', () => {
 test('channel marker replaces any renderer values only on approved requests', () => {
   const { version } = require('../package.json');
   assert.match(version, /^0\.1\.0-d17\.0$/);
-  const headers = { 'x-studytracker-client': 'untrusted', 'X-STUDYTRACKER-CLIENT': 'duplicate', Accept: 'text/html' };
+  const headers = { 'x-studytracker-client': 'untrusted', 'X-STUDYTRACKER-CLIENT': 'duplicate',
+    'X-STUDYTRACKER-LISTENING': 'untrusted', Accept: 'text/html' };
   for (const [path, method, type] of [
     [entry, 'GET', 'mainFrame'], ['/login', 'POST', 'mainFrame'],
     [entry + 'logout', 'GET', 'mainFrame'], ['/api/practice/tasks', 'GET', 'xhr'],
   ]) {
     assert.deepEqual(channelHeaders(origin, origin + path, method, type, headers, version),
-      { Accept: 'text/html', 'X-StudyTracker-Client': 'desktop/' + version });
+      { Accept: 'text/html', 'X-StudyTracker-Client': 'desktop/' + version,
+        ...(path === '/api/practice/tasks' ? {'X-StudyTracker-Listening': '1'} : {}) });
   }
   for (const raw of [origin + '/practice/app/', origin + '/classroom', 'http://127.0.0.1:56891' + entry,
     'https://example.invalid' + entry, origin + '/api/practice/qr-login/create']) {
@@ -171,6 +173,21 @@ test('desktop listening allows one section page, its receipt and versioned media
         }
       }
     }
+  }
+});
+
+test('only Cambridge 12 assigned listening also uses tests 5 through 8', () => {
+  for (const book of [11,12,13]) for (const number of [5,6,7,8,9]) {
+    const id = 'ielts' + book + '_test' + number;
+    const page = origin + entry + 'listening/31/' + id + '/3';
+    const yes = book === 12 && number <= 8;
+    assert.equal(pageAllowed(page, origin), yes);
+    assert.equal(allowRequest(origin, page + '/submit', 'POST', 'xhr'), yes);
+    assert.equal(allowRequest(origin, page + '/submission', 'GET', 'xhr'), yes);
+    assert.equal(allowRequest(origin, page + '/audio/' + 'a'.repeat(64), 'GET', 'media'), yes);
+    assert(!allowRequest(origin, page + '/image/1', 'GET', 'image'));
+    assert(!allowRequest(origin, origin + '/static/listening_tests/images/map.png', 'GET', 'image'));
+    assert(!pageAllowed(origin + entry + 'reading/31/' + id + '_reading/3', origin));
   }
 });
 

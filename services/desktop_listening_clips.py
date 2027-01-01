@@ -1,91 +1,22 @@
-"""Verified answer sentences, only on an authorized desktop receipt."""
+"""Post-submission desktop clips from the same aligned questions as web practice."""
 
+import json
 import math
 import re
 from collections import Counter
-from dataclasses import dataclass
-from itertools import pairwise
+from pathlib import Path
 
 from flask import current_app, request
 
 from services import desktop_listening as desk
 from services import desktop_listening_audio as media
 from services import desktop_paper, practice_access, practice_feedback
-from services.question_type_review import _normalized_spoken_text as spoken
+from services.ielts_practice_scoring import _answer_for_unit, _listening_units
 
-
-@dataclass(frozen=True)
-class Approval:
-    test: str
-    section: int
-    version: str
-    audio: str
-    media_digest: str
-    duration: float  # measured for precisely these original bytes
-    basis: str
-    fingerprint: str
-    qid: str
-    frozen_row: int
-    row: int
-    start: float
-    end: float
-    original_cue: bool = False
-
-
-# Reviewed against the source question IDs, explanations and zero-based lyric
-# ranges. These are sentence indices, not a second copy of the time axis.
-_VERSION = "a963d42d538d512ce3e7592348133c36fc5759a48a37e226952e4095f042dc1c"
-_MEDIA = "831e88c84fff69ad22ad5576ed31b19dff5f8e2d3e94032fc1bc48b57c2e7a67"
-_SIDECAR = "6f41fb51b87bd024d1ba5cdb270ce6e304dab5fcf107aa2dc73ece86deee507d"
-_ROWS = (10, 20, 25, 30, 35, 40, 44, 47, 53, 56)
-
-
-def _original_links(original, digest, prefix):
-    """This particular original MP3 has 58 sentence cues and a closing cue.
-
-    The quiz stores cue endpoints truncated to centiseconds in milliseconds.
-    Its window can contain several lines. The web player separately adjusts
-    pauses, so use its evidence to confirm the line, never as sample offsets.
-    """
-    if digest != _MEDIA or b'xmpDM:frameRate="f44100"' not in prefix:
-        return ()
-    points = [int(p) for p in re.findall(rb'xmpDM:startTime="([0-9]{1,9})"', prefix)]
-    if len(points) != 59 or any(a >= b for a, b in pairwise(points)):
-        return ()
-    links = []
-    for _, q in _questions(original):
-        number = q["number"]
-        if not _positive(number) or number > len(_ROWS) or str(q["id"]) != str(number):
-            continue
-        i = _ROWS[number - 1]
-        ref = q["answer_sentences"]
-        lo, hi = ref["lyc_index"]
-        if not (
-            type(lo) is type(hi) is int
-            and 0 <= lo <= i < hi < len(points)
-            and points[lo] * 100 // 44100 * 10 == ref["start_time"] == round(q["start"] * 1000)
-            and points[hi] * 100 // 44100 * 10 == ref["end_time"] == round(q["end"] * 1000)
-        ):
-            continue
-        links.append(
-            Approval(
-                "ielts18_test1",
-                1,
-                _VERSION,
-                "ielts18_test1_s1.mp3",
-                _MEDIA,
-                325.851429,
-                "sidecar_current",
-                _SIDECAR,
-                str(number),
-                i,
-                i,
-                points[i] / 44100,
-                points[i + 1] / 44100,
-                original_cue=True,
-            )
-        )
-    return tuple(links)
+MAX_SECONDS = 60
+SMALL = "zero one two three four five six seven eight nine ten eleven twelve".split()
+NUMBERS = {word: str(number) for number, word in enumerate(SMALL)}
+INVALID = (LookupError, TypeError, ValueError, AttributeError, OverflowError)
 
 
 def _seconds(value):
@@ -97,159 +28,199 @@ def _positive(value):
 
 
 def _questions(section):
-    return [(g, q) for g in section["groups"] for q in g["questions"]]
+    return [q for group in section["groups"] for q in group["questions"]]
 
 
-def _overlaps(q, row):
-    a, b = q.get("start"), q.get("end")
-    x, y = row.get("start"), row.get("end")
-    return all(map(_seconds, (a, b, x, y))) and max(a, x) < min(b, y)
+def _plain(text):
+    text = re.sub(r"(?<=\d),(?=\d)", "", str(text).lower().replace("’", "'"))
+    return " ".join(NUMBERS.get(word, word) for word in re.findall(r"[a-z0-9']+", text))
 
 
-def _unique_source(original, link, text):
-    rows = original["transcript"]
-    if type(link.frozen_row) is not int or not 0 <= link.frozen_row < len(rows):
-        return False
-    row = rows[link.frozen_row]
-    questions = [q for _, q in _questions(original)]
-    (question,) = [q for q in questions if str(q.get("id")) == link.qid]
-    return (
-        spoken(row["en"]) == text
-        and sum(spoken(r["en"]) == text for r in rows) == 1
-        and _overlaps(question, row)
-        and (link.original_cue or sum(_overlaps(question, r) for r in rows) == 1)
-        and sum(_overlaps(q, row) for q in questions) == 1
-    )
+def _answers(question):
+    raw = [*(question.get("answers") or []), *re.split(r"\s*/\s*", str(question["answer"]))]
+    optional = {_plain(re.sub(r"\([^)]*\)", "", str(a))) for a in raw}
+    return (optional | {_plain(re.sub(r"[()]", "", str(a))) for a in raw}) - {""}
 
 
-def _single_result(section, sub, qid):
-    # An omitted ID may fall back to a display number in older exercises.
-    # Never use that alias, nor an individual number from a checkbox group.
-    ((group, q),) = [(g, q) for g, q in _questions(section) if str(q.get("id")) == qid]
-    (unit,) = [r for r in sub["results"] if qid in r["ids"] or r["answer_key"] == qid]
+def _locate(question, rows, inside):
+    if len(inside) == 1:
+        return inside[0]
+    # Never interpret a choice letter as a spoken answer, even for a checkbox set.
+    letters = re.fullmatch(r"[A-Z]([,/ ]+[A-Z])*", str(question["answer"]).strip())
+    if question.get("options") or letters:
+        return None
+    wanted = _answers(question)
+    said = []
+    for i in inside:
+        line = f" {_plain(rows[i]['en'])} "
+        if any(f" {answer} " in line for answer in wanted):
+            said.append(i)
+    return said[0] if len(said) == 1 else None
+
+
+def _submitted_ids(projected, submission, number):
+    """Match immutable scoring units, then address each question by its own ID."""
+    results = submission["results"]
+    counts = Counter(qid for result in results for qid in result["ids"])
+    by_key = {result["answer_key"]: result for result in results}
+    units = _listening_units(projected)
+    if len(by_key) != len(results) or len(units) != len(results):
+        return set()
+    valid = set()
+    for unit in units:
+        result = by_key.get(unit["answer_key"])
+        if not result or any(counts[qid] != 1 for qid in unit["ids"]):
+            continue
+        if any(result[k] != unit[k] for k in ("ids", "numbers", "answer", "marks")):
+            continue
+        marks, awarded = result["marks"], result["awarded"]
+        if not (
+            type(result["section"]) is int
+            and result["section"] == number - 1
+            and all(map(_positive, result["numbers"]))
+            and _positive(marks)
+            and type(awarded) is int
+            and 0 <= awarded <= marks
+            and result["correct"] is (awarded == marks)
+            and result["status"]
+            == ("correct" if awarded == marks else "partial" if awarded else "incorrect")
+            and result["value"] == _answer_for_unit(unit, submission["answers"])
+            and (not awarded or result["value"].strip())
+            and isinstance(result["answer"], str)
+            and result["answer"].strip()
+        ):
+            continue
+        valid.update(unit["ids"])
+    return valid
+
+
+def _duration(section, digest, inventory):
+    axis = section["audio_timeline"]
+    record = inventory[section["audio"]]
+    seconds = record["duration"]
+    expected = axis.get("expected_duration")
     if (
-        not (type(q["id"]) is str or _positive(q["id"]))
-        or group.get("response_layout") == "combined_multi"
-        or q.get("response_kind") == "multiple_choice_multiple"
-        or not _positive(q["number"])
-        or unit["ids"] != [qid]
-        or unit["answer_key"] != qid
-        or (q.get("answer_key") or qid) != qid
-        or unit["numbers"] != [q["number"]]
-        or not _positive(unit["numbers"][0])
-        or type(unit["section"]) is not int
-        or unit["section"] != section["section"] - 1
-        or unit["status"] not in ("correct", "incorrect")
-        or unit["correct"] is not (unit["status"] == "correct")
-        or type(unit["marks"]) is not int
-        or unit["marks"] != 1
-        or type(unit["awarded"]) is not int
-        or unit["awarded"] != int(unit["correct"])
-        or not isinstance(unit["answer"], str)
-        or not unit["answer"].strip()
-        or unit["answer"] != q["answer"]
-        or not isinstance(unit["value"], str)
-        or (unit["correct"] and not unit["value"].strip())
-        or unit["value"] != sub["answers"].get(qid, "")
+        axis["available"] is True
+        and type(axis["version"]) is int
+        and axis["version"] == 1
+        and axis["basis"] in {"source_original", "sidecar_current"}
+        and re.fullmatch("[0-9a-f]{64}", digest)
+        and re.fullmatch("[0-9a-f]{64}", axis["fingerprint"])
+        and record["sha256"] == digest
+        and record["timeline"] == axis["fingerprint"]
+        and _seconds(seconds)
+        and seconds > 0
+        # The web override may include the MP3 encoder delay and end padding.
+        and (expected is None or (_seconds(expected) and abs(expected - seconds) <= 0.1))
     ):
+        return seconds
+    return None
+
+
+def _valid_rows(rows, displayed, duration):
+    if not rows or len(rows) != len(displayed):
         return False
+    last = 0
+    for i, (row, shown) in enumerate(zip(rows, displayed, strict=True)):
+        a, b = row["start"], row["end"]
+        if not (
+            type(row["order"]) is int
+            and row["order"] == i
+            and _seconds(a)
+            and _seconds(b)
+            and last <= a < b <= duration
+            and row["en"] == shown["en"]
+            and row["en"].strip()
+            and row.get("cn", "") == shown.get("cn", "")
+        ):
+            return False
+        # Short overlaps between consecutive speakers are legitimate.
+        last = a
     return True
 
 
-def _match(link, original, section, sub, projected):
-    if not _single_result(projected, sub, link.qid):
-        return False
-    (question,) = [q for _, q in _questions(section) if str(q["id"]) == link.qid]
-    axis, review = section["audio_timeline"], question["audio_review"]
-    if (
-        axis["available"] is not True
-        or review["available"] is not True
-        or type(axis["version"]) is not int
-        or axis["version"] != 1
-        or link.basis not in ("source_original", "sidecar_current")
-        or not link.basis == axis["basis"] == review["basis"]
-        or not re.fullmatch("[0-9a-f]{64}", link.fingerprint)
-        or not link.fingerprint == axis["fingerprint"] == review["timeline_fingerprint"]
-        or not _seconds(link.duration)
-    ):
-        return False
-    for item in (axis, review):
-        expected = item.get("expected_duration")
-        if expected is not None and (not _seconds(expected) or expected != link.duration):
-            return False
-    rows = section["transcript"]
-    last = 0
-    for row in rows:
-        a, b = row["start"], row["end"]
-        if not (_seconds(a) and _seconds(b) and last <= a < b <= link.duration):
-            return False
-        last = b
-    if type(link.row) is not int or not 0 <= link.row < len(rows):
-        return False
-    row = rows[link.row]
-    text = spoken(row["en"])
-    a, b = review["answer_start"], review["answer_end"]
+def _clip(question, rows, axis, duration):
+    review = question.get("audio_review") or {}
+    if review.get("available") is not True:
+        return None
+    start, end = review["answer_start"], review["answer_end"]
     left, right = review["start"], review["end"]
-    evidence = {"text": row["en"], "translation": row.get("cn", "")}
     if not (
-        bool(text)
-        and sum(spoken(r["en"]) == text for r in rows) == 1
-        and _unique_source(original, link, text)
-        and projected["transcript"][link.row]["en"] == row["en"]
-        and all(map(_seconds, (a, b, left, right, link.start, link.end)))
-        and left <= a < b <= right <= link.duration
+        review["timeline_fingerprint"] == axis["fingerprint"]
+        and review["basis"] == axis["basis"]
+        and review.get("expected_duration") == axis.get("expected_duration")
+        and all(map(_seconds, (left, start, end, right)))
+        and left <= start < end <= right <= duration
     ):
-        return False
-    if link.original_cue:
-        return (
-            link.frozen_row == link.row == original["transcript"][link.row]["order"] == row["order"]
-            and review["evidence"].count(evidence) == 1
-            and a <= row["start"] < row["end"] <= b
-            and left <= link.start < link.end <= right
-            and max(link.start, row["start"]) < min(link.end, row["end"])
-        )
-    return review["evidence"] == [evidence] and (a, b) == (
-        row["start"],
-        row["end"],
-    ) == (link.start, link.end)
-
-
-def _candidates(records, original, section, projected, digest, data):
-    links = [
-        r
-        for r in records
-        if type(r) is Approval
-        and r.test == projected["id"]
-        and _positive(r.section)
-        and r.section == section["section"]
-        and r.version == data["material_version"]
-        and type(r.qid) is str
-        and re.fullmatch("[A-Za-z0-9_-]+", r.qid)
+        return None
+    inside = [
+        i
+        for i, row in enumerate(rows)
+        if row["start"] >= start - 0.002 and row["end"] <= end + 0.002
     ]
-    counts = Counter(link.qid for link in links)
-    result = {}
-    for link in links:
-        if counts[link.qid] != 1 or link.audio != section["audio"] or link.media_digest != digest:
-            continue
+    if not inside or rows[inside[0]]["start"] != start or rows[inside[-1]]["end"] != end:
+        return None
+    evidence = review["evidence"]
+    mapped = {(rows[i]["en"], rows[i].get("cn", "")) for i in inside}
+    if not evidence or any((e["text"], e["translation"]) not in mapped for e in evidence):
+        return None
+    hit = _locate(question, rows, inside)
+    if hit is None:
+        first, last, kind = inside[0], inside[-1], "passage"
+    else:
+        first = last = hit
+        start, end, kind = rows[hit]["start"], rows[hit]["end"], "sentence"
+    if end - start > MAX_SECONDS:
+        return None
+    # Web line boundaries are rounded and sometimes lie just inside a word.
+    # Keep a short lead and tail, never drop part of the mapped answer to fit.
+    room = (MAX_SECONDS - (end - start)) / 2
+    # An already-open pre-upgrade page only understands row_index. Withhold
+    # that field on passages so the page keeps manual review, never a false sentence.
+    clip = dict(
+        kind=kind,
+        end_row_index=last,
+        duration=duration,
+        start=max(0, round(start - min(1.2, room), 6)),
+        end=min(duration, round(end + min(0.9, room), 6)),
+    )
+    clip["row_index" if kind == "sentence" else "start_row_index"] = first
+    return clip
+
+
+def candidates(section, projected, submission, digest, inventory):
+    """An unusable mapping must not remove the transcript or manual player."""
+    duration = _duration(section, digest, inventory)
+    rows = section["transcript"]
+    if not duration or not _valid_rows(rows, projected["transcript"], duration):
+        return {}
+    valid = _submitted_ids(projected, submission, section["section"])
+    questions = _questions(section)
+    shown = _questions(projected)
+    if len(questions) != len(shown):
+        return {}
+    clips = {}
+    for question, display in zip(questions, shown, strict=True):
         try:
-            if _match(link, original, section, data["submission"], projected["sections"][0]):
-                result[link.qid] = dict(
-                    row_index=link.row, start=link.start, end=link.end, duration=link.duration
-                )
-        except (LookupError, TypeError, ValueError, AttributeError):
-            # Absent/ambiguous evidence cannot disable an otherwise valid manual review.
+            qid = str(question["id"])
+            if (
+                qid not in valid
+                or not re.fullmatch("[A-Za-z0-9_-]+", qid)
+                or not (type(question["id"]) is str or _positive(question["id"]))
+                or not _positive(question["number"])
+                or any(question[k] != display[k] for k in ("id", "number"))
+            ):
+                continue
+            clip = _clip(question, rows, section["audio_timeline"], duration)
+            if clip:
+                clips[qid] = clip
+        except INVALID:
             continue
-    return result
+    return clips
 
 
 def attach(data, task, row, source, prepared, projected):
-    """Called after ordinary admission, attempt/version checks and desktop redaction."""
-    records = (
-        current_app.extensions.get("desktop_listening_approvals") if current_app.testing else None
-    )
-    reviewed = row.material_version == _VERSION
-    if not reviewed and not records:
-        return projected
+    """Only called after admission, attempt/version checks and desktop redaction."""
     profile = practice_access.account_profile()
     scope = desk.scope(task)
     if (
@@ -259,6 +230,7 @@ def attach(data, task, row, source, prepared, projected):
         or data.get("synced") is not True
         or row.student_id != profile.id
         or row.attempt_id != data["attempt_id"]
+        or row.material_version != data["material_version"]
         or not practice_feedback.reviewable(row.attempt.submitted_at)
         or not desktop_paper.eligible(task, profile, task.listening_test_submission)
         or desktop_paper.latest(task, profile, "listening", task.listening_exercise_id, scope)
@@ -269,6 +241,7 @@ def attach(data, task, row, source, prepared, projected):
     if (
         not _positive(section["section"])
         or section["section"] != scope
+        or section["audio"] != original["audio"]
         or projected["id"] != task.listening_exercise_id
         or projected["source"] != "idictation_xyy"
     ):
@@ -277,17 +250,16 @@ def attach(data, task, row, source, prepared, projected):
         path = desk.audio_path(section)
         if not path:
             raise ValueError("missing media")
-        digest, prefix = media.source_identity(path)
+        digest = media.source_identity(path)
     except (OSError, ValueError, RuntimeError):
         data["review_unavailable"] = "material_changed"
         return None
-    if reviewed:
-        try:
-            records = _original_links(original, digest, prefix)
-        except (LookupError, TypeError, ValueError, AttributeError, OverflowError):
-            return projected
-    if type(records) is tuple:
-        clips = _candidates(records, original, section, projected, digest, data)
+    try:
+        index = Path(current_app.static_folder).parent / "data/desktop_listening_media.json"
+        inventory = json.loads(index.read_bytes())
+        clips = candidates(section, projected["sections"][0], data["submission"], digest, inventory)
         if clips:
             data["answer_clips"] = clips
+    except (OSError, *INVALID):
+        pass
     return projected

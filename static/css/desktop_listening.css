@@ -16,6 +16,8 @@ body.sp-focus[data-desktop-listening][data-listening-v2] {
   :is(#sectionsRoot,#transcriptPanel,#spReview):focus-visible {outline:var(--sage-ring); outline-offset:-4px}
   :is(#spPlayer,#spTop,#spBottom,#spEvidence,dialog) :is(button,[data-lr])[hidden] {display:none!important}
   #sectionsRoot [data-review-slot]:empty {display:none}
+  /* Native window permissions keep fullscreen off. Leave zoom, pan and reset. */
+  #sectionsRoot [data-map-action="fullscreen"] {display:none}
   button:active:not(:disabled) {transform:none}
   #spTop {
     --ink:var(--cream); --muted:#cfced1; --green:var(--cream); --line:rgb(251 244 230 / 24%);

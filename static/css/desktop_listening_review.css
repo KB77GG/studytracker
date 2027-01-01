@@ -38,6 +38,10 @@ body.sp-focus[data-desktop-listening][data-listening-v2] {
   #spReview .dl-verdict {color:var(--bronze); font:600 14px/1.5 var(--sage-ui)}
   #spReview .sp-card:has(.sp-answers .wrong) .dl-verdict {color:var(--sage-error)}
   #spReview p.sp-prompt {font:600 1.04em/1.55 var(--sage-ui); margin:.6em 0 1em}
+  #spReview .dl-figure {margin:-.5em 0 1em}
+  #spReview .dl-figure summary {width:fit-content; cursor:pointer; padding:.35em 0; color:var(--ink); font-weight:600}
+  #spReview .dl-figure summary:focus-visible {outline:var(--sage-ring)}
+  #spReview .dl-figure img {display:block; max-width:100%; height:auto; margin:.5em auto}
   #spReview .sp-answers {
     display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));
     gap:10px; margin-bottom:.8em;
@@ -190,6 +194,11 @@ body.sp-focus[data-desktop-listening][data-listening-v2] {
     #dlAnswer h3 {font:650 16px var(--sage-ui); color:var(--bronze); margin-bottom:12px}
     #dlAnswer h3:not(:first-child) {border-top:1px solid var(--rule); padding-top:20px; margin-top:22px}
     #dlAnswer p {font:400 1.28em/1.58 var(--serif); margin:.85em 0 .22em; color:var(--ink)}
+    #dlAnswer p[data-line],#dlAnswer p[data-line] + div {padding-inline-start:36px; position:relative}
+    #dlAnswer p[data-line]::before {
+      content:attr(data-line); position:absolute; left:0; top:.45em;
+      color:var(--bronze); font:600 13px/1.55 var(--sage-ui);
+    }
     #dlAnswer mark {background:#f6d484; color:var(--ink)}
     #dlAnswer .dl-dictation {white-space:pre-wrap}
     #dlAnswer .dl-dictation mark {background:var(--sage-error-bg); color:var(--sage-error); text-decoration:underline}

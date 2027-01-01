@@ -11,6 +11,7 @@ from services import (
 )
 from services import (
     desktop_listening_audio,
+    desktop_listening_images,
     desktop_listening_template,
     desktop_paper,
     practice_feedback,
@@ -27,6 +28,7 @@ PATH = "/listening/<task_id>/<test_id>/<section>"
 class _Assignment(desktop_paper.Assignment):
     version: str | None
     audio_stamp: tuple | None
+    figure: desktop_listening_images.Figure | None
 
 
 def _keys(payload, n):
@@ -52,12 +54,6 @@ def _keys(payload, n):
     safe = build_simulation_payload({"sections": [units[n - 1]]}, "listening")
     keys = set()
     for group in safe["sections"][0].get("groups") or []:
-        # The Cambridge importer keeps an empty object-store root on text groups.
-        url = group.get("img_url")
-        if url and not re.fullmatch(r"https?://[A-Za-z0-9.-]+\.aliyuncs\.com/?", url):
-            return None
-        if any(group.get(key) for key in ("img_local", "image_url", "image_src")):
-            return None
         ids = [str(q.get("id") or q["number"]) for q in group.get("questions", [])]
         if group.get("response_layout") == "combined_multi" and ids:
             keys.add(",".join(ids))
@@ -80,9 +76,18 @@ def _assignment(task):
     loaded = _material(material, n)
     if not loaded and not receipt:
         return None
-    payload, keys, version, stamp = loaded or ({}, frozenset(), None, None)
+    payload, keys, version, stamp, figure = loaded or ({}, frozenset(), None, None, None)
     return _Assignment(
-        task, payload, keys, receipt, "listening", material, n, version=version, audio_stamp=stamp
+        task,
+        payload,
+        keys,
+        receipt,
+        "listening",
+        material,
+        n,
+        version=version,
+        audio_stamp=stamp,
+        figure=figure,
     )
 
 
@@ -94,6 +99,7 @@ def _material(material, n):
         keys = _keys(payload, n)
         if not keys:
             return None
+        figure = desktop_listening_images.assigned(payload, n)
         path = listening.audio_path(payload["sections"][n - 1])
         if not path:
             return None
@@ -110,10 +116,14 @@ def _material(material, n):
     ):
         return None
     data, version = practice_versions.desktop_listening_section(payload, n)
-    return (data, keys, version, stamp) if data else None
+    return (data, keys, version, stamp, figure) if data else None
 
 
 def summary(task):
+    # A display hint only: earlier desktop policies cannot open these four paths.
+    match = listening.TEST.fullmatch(task.listening_exercise_id or "")
+    if match and match["extra"] and request.headers.get("X-StudyTracker-Listening") != "1":
+        return {}
     item = _assignment(task)
     return item.summary(item.version) if item else {}
 
@@ -151,6 +161,8 @@ def page(task_id, test_id, section):
         # Keep the paper available. The canonical media endpoint still fails closed.
         g.desktop_cadence = None
     listening.project(test, item.task, item.scope, version)
+    if item.figure:
+        item.figure.embed(test)
     return desktop_paper.page(item, desktop_listening_template.template(), test)
 
 

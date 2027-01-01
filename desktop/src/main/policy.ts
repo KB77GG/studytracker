@@ -76,7 +76,7 @@ function allowQr(url: URL, method: string): boolean {
 }
 
 const passage = '/practice/desktop/reading/[1-9][0-9]{0,14}/ielts[1-9][0-9]?_test[1-4]_reading/[1-3]';
-const section = '/practice/desktop/listening/[1-9][0-9]{0,14}/ielts[1-9][0-9]?_test[1-4]/[1-4]';
+const section = '/practice/desktop/listening/[1-9][0-9]{0,14}/(?:ielts[1-9][0-9]?_test[1-4]|ielts12_test[5-8])/[1-4]';
 const audio = new RegExp('^' + section + '/audio/[a-f0-9]{64}$');
 const assignment = '(?:' + passage + '|' + section + ')';
 const paper = new RegExp('^' + assignment + '$');
@@ -137,10 +137,13 @@ export function channelHeaders(origin: string, raw: string, method: string, type
   const client = 'X-StudyTracker-Client';
   const password = 'X-StudyTracker-Password';
   const keep = 'X-StudyTracker-Resume';
+  const listening = 'X-StudyTracker-Listening';
   // Strip capability headers on every request, including redirects and older lab sessions.
   const filtered = Object.entries(headers).filter(([key]) =>
-    ![client, password, keep].some(name => key.toLowerCase() === name.toLowerCase()));
+    ![client, password, keep, listening].some(name => key.toLowerCase() === name.toLowerCase()));
   const result: Record<string, string> = { ...Object.fromEntries(filtered), [client]: 'desktop/' + version };
+  // Older builds refuse Cambridge 12 tests 5–8 at navigation time.
+  if (type === 'xhr' && method === 'GET' && raw === origin + '/api/practice/tasks') result[listening] = '1';
   if (installed && origin.startsWith('https://') && type === 'mainFrame' &&
       (raw === origin + entry || raw === origin + passwordPath)) result[password] = '1';
   if (resume && installed && origin === serviceOrigin && type === 'mainFrame' &&

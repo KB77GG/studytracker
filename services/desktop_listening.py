@@ -6,7 +6,7 @@ from pathlib import Path
 
 from flask import current_app
 
-TEST = re.compile(r"ielts[1-9][0-9]?_test[1-4]")
+TEST = re.compile(r"ielts[1-9][0-9]?_test[1-4]|(?P<extra>ielts12_test[5-8])")
 AUDIO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:mp3|wav|m4a|ogg)")
 
 

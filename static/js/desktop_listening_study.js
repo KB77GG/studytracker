@@ -51,14 +51,19 @@
   }
 
   const icon = name => '<svg class="sp-icon" aria-hidden="true"><use href="/static/vendor/lucide/desk.svg#' + name + '"/></svg>';
-  function createDialog(exact, online) {
+  const passage = clip => !!clip?.receipt && clip.kind === 'passage';
+  const title = clip => passage(clip) ? '答案片段精听' : clip?.receipt ? '答案句精听' : clip ? '精听答案句' : '手动选段精听';
+  const rowLabel = clip => '原文第 ' + (clip.index + 1) + (passage(clip) ? '–' + (clip.endIndex + 1) : '') + ' 句';
+
+  function createDialog(clip) {
+    const exact = !!clip, online = !!clip?.receipt;
     const dialog = document.createElement('dialog');
     dialog.className = 'dl-study';
     dialog.dataset.lr = 'dialog';
-    dialog.dataset.mode = exact ? 'sentence' : 'manual';
+    dialog.dataset.mode = passage(clip) ? 'passage' : exact ? 'sentence' : 'manual';
     dialog.setAttribute('aria-labelledby','dlTitle');
     dialog.innerHTML = `
-      <header><h2 id="dlTitle">${online ? '答案句精听' : exact ? '精听答案句' : '手动选段精听'}</h2>
+      <header><h2 id="dlTitle">${title(clip)}</h2>
         <span data-lr="position"></span>
         <button data-lr="mute"></button>
         <button data-lr="close" aria-label="关闭精听，返回原题">${icon('X')}<span>返回原题</span></button></header>
@@ -79,7 +84,7 @@
               <button data-lr="b">设终点 B</button><button data-lr="reset">清除选段</button></div>`}
             <div data-lr="status" role="status"></div>
           </div>
-          <label for="dlInput">听写${exact ? '本句' : '选段'}<small>关闭后清除 · 不计分</small></label>
+          <label for="dlInput">听写${passage(clip) ? '本段' : exact ? '本句' : '选段'}<small>关闭后清除 · 不计分</small></label>
           <textarea id="dlInput" data-lr="input" maxlength="1200" autocomplete="off" lang="en"
             autocorrect="off" spellcheck="false" placeholder="写下听到的英文"></textarea>
           <div class="dl-controls">${exact && window.ListeningIntensive?.compareWords ? '<button data-lr="check" disabled>逐词核对</button>' : ''}
@@ -115,7 +120,7 @@
         group.append(label,word);
         pair.append(group);
       }
-      if (result.status === 'incorrect' && result.value?.trim()) pair.classList.add('dl-miss');
+      if (isMiss(result)) pair.classList.add('dl-miss');
     }
     if (!clip) {
       add('h3','本节原文 · 自行核对');
@@ -128,10 +133,10 @@
     function marked(text, heard) {
       const line = add('p','');
       line.lang = 'en';
-      let end = 0, index = 0;
+      let end = 0;
       for (const match of text.matchAll(/[a-z0-9]+(?:['‘’]+[a-z0-9]+)*/gi)) {
         line.append(text.slice(end,match.index));
-        const word = document.createElement(heard(match[0],index++) ? 'span' : 'mark');
+        const word = document.createElement(heard(match[0]) ? 'span' : 'mark');
         word.textContent = match[0];
         line.append(word);
         end = match.index + match[0].length;
@@ -139,22 +144,32 @@
       line.append(text.slice(end));
       return line;
     }
-    add('h3','答案原句');
-    let heard;
+    add('h3',passage(clip) ? '答案片段 · ' + rowLabel(clip) : '答案原句');
+    let tokens;
     if (typed) {
       const compare = ListeningIntensive.compareWords;
-      const {matched,total,tokens} = compare(clip.en,typed);
+      const comparison = compare(clip.en,typed);
+      const {matched,total} = comparison;
+      tokens = comparison.tokens;
       const extra = compare(typed, '').total - matched;
       add('strong', '匹配 ' + matched + ' / ' + total + ' 词' + (extra ? ' · 另有 ' + extra + ' 词未匹配' : '') +
         (matched < total ? ' · 标黄处再听一次' : ''));
-      marked(clip.en,(_,i) => tokens[i]?.heard);
-      heard = tokens.filter(token => token.heard);
-    } else add('p',clip.en).lang = 'en';
-    if (clip.cn) add('div',clip.cn);
+    }
+    // Compare once across the whole interval. A repeated word in another
+    // sentence must not consume the same word in the learner's dictation.
+    let next = 0;
+    const lines = clip.receipt && clip.rows ? clip.rows : [clip];
+    lines.forEach((row,i) => {
+      const line = typed ? marked(row.en,() => tokens[next++]?.heard) : add('p',row.en);
+      line.lang = 'en';
+      if (passage(clip)) line.dataset.line = String(clip.index + i + 1).padStart(2,'0');
+      if (row.cn) add('div',row.cn);
+    });
     if (clip.receipt) {
       if (typed) {
         add('h3','你的听写');
         // Keep the same matched subsequence on both sides, even for repeated words.
+        const heard = tokens.filter(token => token.heard);
         let i = 0;
         marked(typed,word => {
           if (word.toLowerCase().replace(/[‘’]/g,"'") !== heard[i]?.word) return false;
@@ -168,6 +183,10 @@
     add('p',clip.cue + ' → ' + clip.phrase).lang = 'en';
   }
 
+  function isMiss(result) {
+    return ['incorrect','partial'].includes(result?.status) && !!result.value?.trim();
+  }
+
   function open(entry, section, q, manual = false) {
     const account = window.PracticeAccount, questionId = String(q.id || q.number);
     if (!account || account.stale || questionId !== currentQuestionId || !audio.readyState || audio.error || !window.ListeningClipPlayer ||
@@ -175,9 +194,9 @@
     listeningClipPlayer?.cancel();
     audio.pause();
     const clip = manual ? null : currentClip(section);
-    const dialog = createDialog(!!clip,!!clip?.receipt);
-    const result = latestResults?.find(row => resultIds(row).includes(questionId));
-    if (result?.status === 'incorrect' && result.value?.trim()) {
+    const dialog = createDialog(clip);
+    const result = (clip?.receipt && clip.result) || latestResults?.find(row => resultIds(row).includes(questionId));
+    if (isMiss(result)) {
       const original = document.createElement('div');
       original.className = 'dl-original';
       original.textContent = '交卷原答　' + result.value;
@@ -198,15 +217,16 @@
     const track = typeof deskTrack === 'undefined' ? null : deskTrack;
     const sameSource = () => track ? track.same(saved.source) :
       audio.src === saved.source && (!audio.currentSrc || audio.currentSrc === saved.source);
-    const receipt = document.body.dataset.receipt;
-    const samePaper = () => window.PracticeAccount === account && !account.stale &&
+    const receipt = document.body.dataset.receipt, owner = account.owner;
+    const samePaper = () => window.PracticeAccount === account && !account.stale && account.owner === owner &&
       currentQuestionId === questionId && document.body.dataset.receipt === receipt;
     const valid = () => !closed && dialog.open && !document.hidden && samePaper() && sameSource();
     const control = (key,fn,name='click') => on(get(key),name,() => valid() ? fn() : close());
     function sameClip() {
       if (!clip) return true;
       const current = currentClip(section);
-      return current && ['start','end','index','en','cn','cue','phrase','expectedDuration','receipt','submitted','correct'].every(key => current[key] === clip[key]);
+      if (clip.receipt) return current === clip;
+      return current && ['start','end','index','en','cn','cue','phrase','expectedDuration'].every(key => current[key] === clip[key]);
     }
     // The existing clip engine owns the media boundary and rate-adjusted timer.
     // Its event handlers expire together, even when the window navigates away.
@@ -242,11 +262,11 @@
       seek.value = time;
       seek.style.setProperty('--played', 100 * (seek.value - seek.min) / (seek.max - seek.min) + '%');
       seek.setAttribute('aria-valuetext', clock(time));
-      const label = active ? '暂停' : clip ? '播放本句' : b != null ? '播放选段' : '播放';
+      const label = active ? '暂停' : passage(clip) ? '播放本段' : clip ? '播放本句' : b != null ? '播放选段' : '播放';
       if (get('play').textContent !== label) get('play').innerHTML = icon(active ? 'Pause' : 'Play') + label;
     }
     function boundaries() {
-      get('range').textContent = (clip ? '答案句  ' : b != null ? '选段  ' : '本节  ') +
+      get('range').textContent = (passage(clip) ? '答案片段  ' : clip ? '答案句  ' : b != null ? '选段  ' : '本节  ') +
         clock(b != null ? start() : 0) + ' – ' + clock(end());
       get('loop').disabled = b == null;
       if (b == null) loop = false;
@@ -417,6 +437,7 @@
     on(dialog,'close',close);
     on(audio,'timeupdate',() => {
       if (!samePaper() || !sameSource()) return close();
+      if (clip?.receipt && active && target == null && !sameClip()) return close();
       paint();
     });
     on(audio,'playing',() => {
@@ -457,7 +478,8 @@
     });
     on(document,'visibilitychange',() => { if (document.hidden) stop('已暂停'); });
     on(window,'pagehide',close);
-    status.textContent = clip ? '先盲听，再写下听到的内容。' : '播放或拖动到选段开头，设起点 A。';
+    status.textContent = passage(clip) ? rowLabel(clip) + '，请听完整个片段。' :
+      clip ? '先盲听，再写下听到的内容。' : '播放或拖动到选段开头，设起点 A。';
     dismiss = close;
     dialog.showModal();
     boundaries();
@@ -465,5 +487,5 @@
     else paint();
     return close;
   }
-  window.DesktopListeningStudy = {currentClip, open, clock, dismiss:() => dismiss?.()};
+  window.DesktopListeningStudy = {currentClip, open, clock, title, rowLabel, dismiss:() => dismiss?.()};
 })();

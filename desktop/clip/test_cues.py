@@ -5,26 +5,21 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from clip_lab import Bench, lab, sha
 
 from models import Task, db
-from services import desktop_listening_clips as clips
 from services import practice_versions
 
 
-class OriginalCues(unittest.TestCase):
+class AlignedClips(unittest.TestCase):
     def setUp(self):
-        # Deliberately put each answer INSIDE a three-line window. The marker
-        # positions have fractions below the quiz's centisecond precision.
-        self.samples = [(i + 1) * 44100 + 123 for i in range(59)]
-        self.tags = 'xmpDM:frameRate="f44100" ' + " ".join(
-            f'xmpDM:startTime="{s}"' for s in self.samples
-        )
+        # No embedded cue tags. Unequal groups, one ambiguous blank, a repeated
+        # key in two rows, two choices sharing a sentence, and a broad choice.
+        offsets = list(range(2, 32, 3))
         self.questions = []
-        for n, i in enumerate(clips._ROWS, 1):
+        for n, i in enumerate(offsets, 1):
             self.questions.append(
                 dict(
                     number=n,
@@ -42,7 +37,7 @@ class OriginalCues(unittest.TestCase):
         self.unit = dict(
             section=1,
             title="Field notes",
-            audio="ielts18_test1_s1.mp3",
+            audio="ielts9_test2_s1.mp3",
             groups=[dict(type=1, title="Complete", questions=self.questions)],
             transcript=[
                 dict(start=i + 1, end=i + 2, order=i, en=f"Gauge {i} records wind.", cn=f"观测 {i}")
@@ -50,17 +45,15 @@ class OriginalCues(unittest.TestCase):
             ],
         )
 
-    def test_other_recording_bad_markers_and_wrong_question(self):
-        tags = self.tags.encode()
-        self.assertFalse(clips._original_links(self.unit, "0" * 64, tags))
-        for bad in (tags[:-1], tags.replace(b"44100", b"48000"), tags + tags):
-            self.assertFalse(clips._original_links(self.unit, clips._MEDIA, bad))
-        self.questions[0]["id"] = 99
-        self.questions[1]["start"] += 0.01
-        self.questions[2]["answer_sentences"]["end_time"] += 1
-        self.questions[3]["answer_sentences"]["lyc_index"] = [0, 1]
-        links = clips._original_links(self.unit, clips._MEDIA, tags)
-        self.assertEqual([r.qid for r in links], [str(n) for n in range(5, 11)])
+        lines = self.unit["transcript"]
+        for number, i in enumerate(offsets, 1):
+            if number != 2:
+                lines[i]["en"] += f" item{number}."
+        lines[offsets[2] - 1]["en"] += " item3."
+        for n in [4, 5, 6]:
+            self.questions[n - 1].update(answer="A", options=[dict(key="A", text="Gauge")])
+        for n in [4, 5]:
+            self.questions[n - 1].update(start=12, end=13)
 
     def test_release_submission_and_reopen(self):
         tmp = tempfile.TemporaryDirectory(dir=lab.WORK)
@@ -76,9 +69,7 @@ class OriginalCues(unittest.TestCase):
             "-f",
             "lavfi",
             "-i",
-            "sine=frequency=270:duration=325.85:sample_rate=44100",
-            "-metadata",
-            "comment=" + self.tags,
+            "sine=frequency=270:duration=68.8:sample_rate=44100",
             "-b:a",
             "64k",
             "-write_xing",
@@ -101,7 +92,7 @@ class OriginalCues(unittest.TestCase):
             json.dumps(dict(id=track.stem, audio=track.name, parts=[dict(segments=segments)]))
         )
         paper = dict(
-            id="ielts18_test1",
+            id="ielts9_test2",
             source="idictation_xyy",
             title="Weather",
             answer_rules="fixture",
@@ -114,40 +105,44 @@ class OriginalCues(unittest.TestCase):
             task.question_ids = json.dumps(dict(listening_section_number=1))
             db.session.commit()
             version = practice_versions.desktop_listening_section(paper, 1)[1]
-        path = "/practice/desktop/listening/8/ielts18_test1/1"
+        path = "/practice/desktop/listening/8/ielts9_test2/1"
         answers = {str(n): f"item{n}" for n in range(1, 11) if n != 4}
-        answers["2"] = "incorrect"
-        with patch.multiple(clips, _VERSION=version, _MEDIA=sha(track), _SIDECAR=sha(side)):
-            initial = d.get(path)
-            self.assertEqual(initial.status_code, 200)
-            self.assertNotIn(b"answer_clips", initial.data)
-            self.assertNotIn(b"item10", initial.data)
-            saved = d.client.post(
-                path + "/submit",
-                base_url=lab.BASE,
-                headers=lab.CLIENT,
-                json=dict(
-                    task_id=8,
-                    owner_key=d.owner,
-                    section_number=1,
-                    round_id="r1",
-                    material_version=version,
-                    answers=answers,
-                    duration_seconds=20,
-                    redo=False,
-                ),
-            ).json
-            for response in (saved, d.get(path + "/submission").json):
-                self.assertEqual(response["submission"]["correct_count"], 8)
-                self.assertEqual(response["submission"]["answers"], answers)
-                for n, i in enumerate(clips._ROWS, 1):
-                    link = response["answer_clips"][str(n)]
-                    self.assertEqual(link["row_index"], i)
-                    self.assertEqual(link["start"], self.samples[i] / 44100)
-                    self.assertEqual(link["end"], self.samples[i + 1] / 44100)
-            for pin in ("_MEDIA", "_SIDECAR", "_VERSION"):
-                with patch.object(clips, pin, "0" * 64):
-                    review = d.get(path + "/submission").json
-                    self.assertNotIn("answer_clips", review)
-                    self.assertEqual(review["review"], saved["review"])
-                    self.assertEqual(review["submission"], saved["submission"])
+        answers.update({"2": "incorrect", "5": "A", "6": "A"})
+        d.index.write_text(
+            json.dumps({track.name: dict(sha256=sha(track), timeline=sha(side), duration=69)})
+        )
+        initial = d.get(path)
+        self.assertEqual(initial.status_code, 200)
+        self.assertNotIn(b"answer_clips", initial.data)
+        self.assertNotIn(b"item10", initial.data)
+        saved = d.client.post(
+            path + "/submit",
+            base_url=lab.BASE,
+            headers=lab.CLIENT,
+            json=dict(
+                task_id=8,
+                owner_key=d.owner,
+                section_number=1,
+                round_id="r1",
+                material_version=version,
+                answers=answers,
+                duration_seconds=20,
+                redo=False,
+            ),
+        ).json
+        for response in (saved, d.get(path + "/submission").json):
+            self.assertEqual(response["submission"]["correct_count"], 8)
+            self.assertEqual(response["submission"]["answers"], answers)
+            found = response["answer_clips"]
+            self.assertEqual(set(found), set(map(str, range(1, 11))))
+            self.assertEqual(found["4"], found["5"])
+            for n in range(1, 11):
+                clip = found[str(n)]
+                if n in [2, 3, 6]:
+                    self.assertEqual(clip["kind"], "passage")
+                    self.assertNotIn("row_index", clip)
+                    self.assertEqual(clip["end_row_index"] - clip["start_row_index"], 2)
+                else:
+                    self.assertEqual(clip["kind"], "sentence")
+                    self.assertEqual(clip["row_index"], 11 if n == 5 else 3 * n - 1)
+                    self.assertEqual(clip["end_row_index"], clip["row_index"])

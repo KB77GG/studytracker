@@ -17,13 +17,11 @@ from api.practice_attempts import append_submission_attempt
 from api.practice_history import _serialize_attempt_submission
 from models import ListeningTestSubmission
 from services import practice_access, practice_feedback, practice_rounds, practice_versions
-from services.desktop_listening_clips import Approval
 from services.ielts_practice_scoring import grade_listening_test_answers
 
 assert sys.modules["app"] is None and lab.ROOT == ROOT
 PAGE = lab.PAGE
 RECEIPT = PAGE + "/submission"
-RECORDS = "desktop_listening_approvals"
 MISSES = {"q11": "Tuesday", "q12": "pier", "q13,q14": "A,B"}
 
 
@@ -92,7 +90,7 @@ class Bench(lab.Desk):
         self.owner = self.get("/api/practice/identity").json["owner_key"]
         if long:
             track = lab.noise(folder, 48000, 48 * 48000, "fixture.mp3")
-            spans, duration = [(15.1, 15.9), (30.1, 31.3), (39, 40)], 48
+            spans, duration = [(16.3, 17.1), (31.3, 32.5), (39, 40)], 48
         else:
             track = folder / "fixture.wav"
             track.write_bytes(lab.FIXTURE["tone"]())
@@ -125,25 +123,11 @@ class Bench(lab.Desk):
             document = practice_versions.prepared(self.paper, "listening")
             self.version = practice_versions.version(document, "listening", 2)
         assert self.url == PAGE + "/audio/" + self.version
-        self.records = tuple(
-            Approval(
-                self.paper["id"],
-                2,
-                self.version,
-                track.name,
-                sha(track),
-                duration,
-                "source_original" if original else "sidecar_current",
-                sha(self.side),
-                qid,
-                i,
-                i,
-                *spans[i],
-            )
-            for i, qid in enumerate(("q11", "q12"))
-        )
+        self.index = self.audio.parents[1] / "data/desktop_listening_media.json"
+        self.record = dict(sha256=sha(track), duration=duration, timeline=sha(self.side))
+        self.index.parent.mkdir(exist_ok=True)
         if approved:
-            self.app.extensions[RECORDS] = self.records
+            self.index.write_text(json.dumps({track.name: self.record}))
 
     def post(self, **changes):
         body = dict(

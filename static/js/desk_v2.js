@@ -30,7 +30,8 @@ window.PracticeDeskV2 = function ({tasks, recent, history, today, selection, tra
         (t.can_start || t.status === 'done')) return '/practice/desktop/words/tasks/' + t.id;
     if (readOnly && t?.desktop_listening && !t.desktop_reading) {
       const {material, scope} = t.desktop_listening;
-      if (!Number.isSafeInteger(t.id) || t.id < 1 || !/^ielts[1-9][0-9]?_test[1-4]$/.test(material) ||
+      if (!Number.isSafeInteger(t.id) || t.id < 1 || t.id >= 1e15 || typeof material !== 'string' ||
+          !/^(?:ielts[1-9][0-9]?_test[1-4]|ielts12_test[5-8])$/.test(material) ||
           ![1,2,3,4].includes(scope) || !openable(t, t.desktop_listening)) return '';
       return '/practice/desktop/listening/' + t.id + '/' + material + '/' + scope;
     }
