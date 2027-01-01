@@ -188,6 +188,7 @@ from services.homework_policy import (
     assignment_note,
     earlier_manual_homework,
     record_assignment,
+    set_review_note,
     workspace_fields,
 )
 from services.task_date_gate import (
@@ -3685,9 +3686,7 @@ def api_review_plan_item(item_id):
         .filter(PlanItem.id == item_id, PlanItem.is_deleted.is_(False))
         .first_or_404()
     )
-    if not can_review_student_submission(
-        current_user, item.plan.student_id
-    ) or staff_task_preview.view_only_plan_items([item]):
+    if not can_review_student_submission(current_user, item.plan.student_id):
         return jsonify({"ok": False, "error": "forbidden"}), 403
     if blocked := reading_study_change_guard(item):
         return blocked
@@ -4541,10 +4540,7 @@ def tasks_page():
     pending_items = pending_items_query.order_by(PlanItem.created_at.asc()).all()
 
     pending_reviews = []
-    view_only_items = staff_task_preview.view_only_plan_items(pending_items)
     for item in pending_items:
-        if item.id in view_only_items:
-            continue
         pending_reviews.append({
             "type": "plan_item",
             "id": item.id,
@@ -4563,8 +4559,6 @@ def tasks_page():
     ).all()
 
     for task in pending_legacy_tasks:
-        if staff_task_preview.view_only(task):
-            continue
         pending_reviews.append({
             "type": "legacy_task",
             "id": task.id,
@@ -4690,17 +4684,13 @@ def grading_list():
         Task.dictation_book_id.is_(None)
     ).order_by(Task.submitted_at.desc()).all()
     
-    return render_template(
-        "teacher/grading_list.html", tasks=[t for t in tasks if not staff_task_preview.view_only(t)]
-    )
+    return render_template("teacher/grading_list.html", tasks=tasks)
 
 @app.route("/teacher/grading/<int:task_id>")
 @login_required
 @role_required(User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT)
 def grading_detail(task_id):
     task = Task.query.get_or_404(task_id)
-    if staff_task_preview.view_only(task):
-        return redirect(staff_task_preview.review_url(task) or url_for("tasks_page"))
     
     evidence_images = []
     evidence_audio = []
@@ -4729,8 +4719,6 @@ def grading_detail(task_id):
 @role_required(User.ROLE_ADMIN, User.ROLE_TEACHER, User.ROLE_ASSISTANT)
 def grading_submit(task_id):
     task = Task.query.get_or_404(task_id)
-    if staff_task_preview.view_only(task):
-        return practice_access.deny("no_permission")
     if blocked := reading_study_change_guard(task):
         return blocked
     
@@ -4911,8 +4899,6 @@ def review_task_page(tid):
         return redirect(url_for("index"))
     
     task = Task.query.get_or_404(tid)
-    if staff_task_preview.view_only(task):
-        return redirect(staff_task_preview.review_url(task) or url_for("tasks_page"))
     if task.grading_mode == "reading_study" and task.plan_item and task.plan_item.plan:
         return redirect(url_for(
             "reading_study_practice.review_page",
@@ -5043,8 +5029,6 @@ def api_review_task(tid):
         return jsonify({"ok": False, "error": "no_permission"}), 403
     
     task = Task.query.get_or_404(tid)
-    if staff_task_preview.view_only(task):
-        return practice_access.deny("no_permission")
     if blocked := reading_study_change_guard(task):
         return blocked
     
@@ -5101,7 +5085,7 @@ def api_review_task(tid):
         except:
             pass
     if "note" in data:
-        task.note = data["note"]
+        set_review_note(task, data["note"])
         
     task.status = "done"
     _sync_plan_item_from_task(task)

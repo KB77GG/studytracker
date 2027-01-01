@@ -734,7 +734,8 @@
       {% set status_label = '未开始' if t.status == 'pending' else ('进行中' if t.status == 'progress' else ('待批改' if t.status == 'submitted' else '已完成')) %}
       {% set category_icon = 'fa-headphones' if '听力' in t.category else ('fa-book-open' if '阅读' in t.category else ('fa-spell-check' if '词' in t.category else ('fa-pen-nib' if '写作' in t.category else ('fa-microphone' if '口语' in t.category else 'fa-tasks')))) %}
       <tr data-id="{{ t.id }}" data-student="{{ student }}" data-date="{{ t.date }}" data-planned="{{ t.planned_minutes or 0 }}"
-        data-grading-mode="{{ t.grading_mode or '' }}" {% if t.practice_view_only %}data-practice-view-only="true"{% else %}data-review-url="{{ t.reading_study_review_url or ('/tasks/' ~ t.id ~ '/review') }}"{% endif %}
+        data-grading-mode="{{ t.grading_mode or '' }}" data-review-url="{{ t.reading_study_review_url or ('/tasks/' ~ t.id ~ '/review') }}"
+        {% if t.practice_view_only %}data-practice-view-only="true"{% endif %}
         data-actual="{{ (t.actual_minutes * 60)|int if t.actual_minutes is defined else 0 }}"
         data-completion="{{ '%.1f'|format(t.completion_rate) if t.completion_rate is not none else '' }}"
         data-auto-progress="{{ '%.1f'|format(t.progress) if t.progress is defined else '0.0' }}"
@@ -799,7 +800,7 @@
             {% if t.question_type_result_url %}<a class="task-action-link task-action-link--primary" href="{{ t.question_type_result_url }}" target="_blank">逐题结果</a>{% elif t.question_type_url %}<a class="task-action-link task-action-link--primary" href="/tasks/question-types/{{ t.id }}/result" target="_blank">专项记录</a>{% endif %}
             {% if t.listening_test or t.reading_test %}<button class="task-action-link btn-attempt-history" type="button" data-task-id="{{ t.id }}">查看学习轨迹</button>{% endif %}
             {% if t.practice_view_only and t.session_id %}<button class="btn-close-session" type="button">结束旧计时（不计入作业）</button>{% endif %}
-            {% if t.student_submitted and not t.dictation_book_id and not t.speaking_book_id and not edit_locked %}<a class="task-action-link task-action-link--primary" href="/tasks/{{ t.id }}/review" target="_blank">批改</a>{% endif %}
+            {% if t.student_submitted and not t.dictation_book_id and not t.speaking_book_id and not is_reading_study %}<a data-task-grade class="task-action-link task-action-link--primary" href="/tasks/{{ t.id }}/review" target="_blank" rel="noopener">批改</a>{% endif %}
             {% if not edit_locked %}<button class="btn-edit" type="button" onclick="handleEditClick(event)">编辑</button>{% endif %}
             {% if not t.practice_view_only %}<button class="btn-delete" type="button">删除</button>{% endif %}
           </div>
@@ -846,7 +847,9 @@
     <section class="task-inspector__section"><h4>时间线</h4><ol class="task-inspector__timeline" id="taskInspectorTimeline"><li>选择任务后显示时间线</li></ol></section>
     </div>
     <section class="task-inspector__controls" aria-label="任务状态和计时控制"><label>更新状态<select id="taskInspectorStatusSelect" disabled><option value="pending">未开始</option><option value="progress">进行中</option><option value="submitted">待批改</option><option value="done">已完成</option></select></label><div class="task-inspector__timer"><span id="taskInspectorTimer">00:00:00</span><div><button id="taskInspectorTimerStart" type="button" disabled>开始计时</button><button id="taskInspectorTimerPause" type="button" hidden disabled>暂停</button><button id="taskInspectorTimerStop" type="button" hidden disabled>结束</button></div></div></section>
-    <div class="task-inspector__actions"><button id="taskInspectorEdit" class="btn btn-primary" type="button" disabled><i class="fas fa-pen" aria-hidden="true"></i> 调整任务</button><a id="taskInspectorProgress" class="btn btn-secondary" href="#" target="_blank" rel="noopener" aria-disabled="true" tabindex="-1"><i class="fas fa-chart-line" aria-hidden="true"></i> 查看学生进度</a><a id="taskInspectorOpen" class="btn btn-secondary" href="#" target="_blank" rel="noopener" aria-disabled="true" tabindex="-1"><i class="fas fa-external-link-alt" aria-hidden="true"></i> 打开学生任务</a><button id="taskInspectorDelete" class="btn task-inspector-delete" type="button" disabled><i class="fas fa-trash-alt" aria-hidden="true"></i> 删除任务</button></div>
+    <div class="task-inspector__actions"><button id="taskInspectorEdit" class="btn btn-primary" type="button" disabled><i class="fas fa-pen" aria-hidden="true"></i> 调整任务</button><a id="taskInspectorProgress" class="btn btn-secondary" href="#" target="_blank" rel="noopener" aria-disabled="true" tabindex="-1"><i class="fas fa-chart-line" aria-hidden="true"></i> 查看学生进度</a>
+      <a id="taskInspectorGrade" class="btn btn-secondary" target="_blank" rel="noopener" style="display:none">批改</a>
+      <a id="taskInspectorOpen" class="btn btn-secondary" href="#" target="_blank" rel="noopener" aria-disabled="true" tabindex="-1"><i class="fas fa-external-link-alt" aria-hidden="true"></i> 打开学生任务</a><button id="taskInspectorDelete" class="btn task-inspector-delete" type="button" disabled><i class="fas fa-trash-alt" aria-hidden="true"></i> 删除任务</button></div>
     <details class="task-inspector__more"><summary><i class="fas fa-ellipsis-h" aria-hidden="true"></i> 更多操作</summary><div id="taskInspectorMoreActions" class="task-inspector__more-actions"><p>选择任务后显示打开学生任务、批改和学习轨迹。</p></div></details>
   </aside>
   </div>
@@ -6272,10 +6275,10 @@
           editButton.disabled = true;
           editButton.onclick = null;
         }
-        ['taskInspectorProgress', 'taskInspectorOpen'].forEach(id => {
+        ['taskInspectorProgress', 'taskInspectorOpen', 'taskInspectorGrade'].forEach(id => {
           const link = document.getElementById(id);
           if (!link) return;
-          link.style.display = '';
+          link.style.display = id === 'taskInspectorGrade' ? 'none' : '';
           link.href = '#';
           link.setAttribute('aria-disabled', 'true');
           link.setAttribute('tabindex', '-1');
@@ -6355,12 +6358,26 @@
           button.onclick = sourceButton ? () => sourceButton.click() : null;
         });
         window.__taskInspectorRow = row;
-        const taskLink = row.querySelector('.task-actions a')?.href || `/tasks/${encodeURIComponent(taskId)}/review`;
-        const reviewLink = viewOnly ? taskLink : row.dataset.reviewUrl || `/tasks/${encodeURIComponent(taskId)}/review`;
-        [['taskInspectorOpen', taskLink], ['taskInspectorProgress', reviewLink]].forEach(([id, href]) => {
+        const reviewLink = row.dataset.reviewUrl || `/tasks/${encodeURIComponent(taskId)}/review`;
+        const taskLink = row.querySelector('.task-actions a:not([data-task-grade])')?.href
+          || (viewOnly ? `/tasks/${encodeURIComponent(taskId)}/preview` : reviewLink);
+        const links = [
+          ['taskInspectorOpen', taskLink],
+          ['taskInspectorProgress', viewOnly ? taskLink : reviewLink],
+          ['taskInspectorGrade', viewOnly ? reviewLink : null],
+        ];
+        links.forEach(([id, href]) => {
           const link = document.getElementById(id);
           if (!link) return;
+          if (!href) {
+            link.style.display = 'none';
+            link.removeAttribute('href');
+            return;
+          }
           link.style.display = isReadingStudy && id === 'taskInspectorOpen' ? 'none' : '';
+          if (id === 'taskInspectorGrade') {
+            link.textContent = row.querySelector('[data-task-grade]') ? '批改' : '查看学生进度';
+          }
           if (id === 'taskInspectorProgress') {
             const label = viewOnly ? '打开作业（只读）' : (isReadingStudy ? '查看精读记录' : '查看学生进度');
             link.innerHTML = '<i class="fas fa-chart-line" aria-hidden="true"></i> ' + label;
@@ -6387,6 +6404,7 @@
         if (more) {
           const actionMarkup = Array.from(row.querySelectorAll('.task-actions > *'))
             .filter(action => !action.matches('.btn-edit, .btn-delete'))
+            .filter(action => !viewOnly || !action.matches('[data-task-grade]'))
             .map(action => {
             if (action.matches('a')) return action.outerHTML;
             const classes = Array.from(action.classList).join(' ');

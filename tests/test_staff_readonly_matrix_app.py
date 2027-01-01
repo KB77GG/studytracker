@@ -3,10 +3,22 @@
 import json
 import secrets
 import unittest
+from datetime import datetime
 from html import unescape
 from urllib.parse import parse_qs, urlsplit
 
-from models import ListeningTestSubmission, ReadingTestSubmission, Task, User, db
+from models import (
+    ListeningTestSubmission,
+    PlanItem,
+    PlanReviewLog,
+    ReadingTestSubmission,
+    Task,
+    TeacherStudentLink,
+    User,
+    db,
+)
+from services.question_type_practice import snapshot_from_task
+from services.question_type_review import review_question_index
 from services.task_date_gate import beijing_today
 from tests import test_staff_task_preview_app as preview
 
@@ -58,13 +70,18 @@ class StaffReadOnlyMatrix(preview.StaffTaskPreviewTest):
                 self.task_ids[key] = task.id
                 self.tokens[key] = marker
             db.session.commit()
-        self.addCleanup(self.remove_reading)
+        self.addCleanup(self.remove_matrix_records)
 
-    def remove_reading(self):
+    def remove_matrix_records(self):
         with self.app.app_context():
-            ReadingTestSubmission.query.filter(
-                ReadingTestSubmission.task_id.in_(list(self.task_ids.values()))
-            ).delete()
+            ids = list(self.task_ids.values())
+            tasks = Task.query.filter(Task.id.in_(ids))
+            items = [task.plan_item_id for task in tasks if task.plan_item_id]
+            ReadingTestSubmission.query.filter(ReadingTestSubmission.task_id.in_(ids)).delete()
+            TeacherStudentLink.query.filter_by(student_id=self.profile_id).delete()
+            PlanReviewLog.query.filter(PlanReviewLog.plan_item_id.in_(items)).delete()
+            tasks.update({Task.plan_item_id: None}, synchronize_session=False)
+            PlanItem.query.filter(PlanItem.id.in_(items)).delete()
             db.session.commit()
 
     def origin(self, source):
@@ -95,6 +112,10 @@ class StaffReadOnlyMatrix(preview.StaffTaskPreviewTest):
             url = unescape(href)
             links[int(parse_qs(urlsplit(url).query)["task_id"][0])] = url
         self.assertEqual(set(links), {self.task_ids[key] for key in PAPERS})
+        for tid in self.task_ids.values():
+            row = self.task_row(listing, tid)
+            self.assertNotIn("data-task-grade", row)
+            self.assertNotIn(">批改</a>", row)
         for url in links.values():
             html = self.clean_response(client.get(url, follow_redirects=True))
             context = json.loads(preview.CONTEXT.search(html)[1])
@@ -146,22 +167,30 @@ class StaffReadOnlyMatrix(preview.StaffTaskPreviewTest):
                         self.assertEqual(repush.json["error"], "result_not_found")
                     self.assertEqual((self.state(), self.tokens_now()), before)
 
-    def test_submitted_question_set_and_self_practice_with_borrowed_creator(self):
+    def submit_question_set(self):
         tid = self.task_ids["question_type"]
         endpoint = f"/api/question-type-practice/task/{tid}"
+        with self.app.app_context():
+            snapshot = snapshot_from_task(db.session.get(Task, tid))
+            answers = {next(iter(review_question_index(snapshot))): "FALSE"}
         sent = self.client("student").post(
             endpoint + "/submit",
             query_string={"token": self.tokens["question_type"]},
-            json={"answers": {}, "duration_seconds": 30},
+            json={"answers": answers, "duration_seconds": 30},
         )
         self.assertEqual(sent.status_code, 200)
         self.assertTrue(sent.json["synced"])
         with self.app.app_context():
             task = db.session.get(Task, tid)
             self.assertTrue(task.student_submitted)
+            self.assertEqual(json.loads(task.question_type_attempt.answers_json), answers)
             task.reading_access_token = None
             task.listening_access_token = None
             db.session.commit()
+        return tid, endpoint
+
+    def test_submitted_question_set_and_self_practice_with_borrowed_creator(self):
+        tid, endpoint = self.submit_question_set()
         for source in ("teacher", "other", "self", "legacy"):
             self.origin("self" if source == "legacy" else source)
             if source == "legacy":
@@ -189,32 +218,202 @@ class StaffReadOnlyMatrix(preview.StaffTaskPreviewTest):
                         self.assertEqual(reply.json["error"], "student_not_found")
                     self.assertEqual((self.state(), self.tokens_now()), before)
 
-    def test_read_only_rows_cannot_change_grades_or_time(self):
-        tid = self.task_ids["question_type"]
+    def assert_management_locked(self, tid):
+        for path, body in (
+            ("/api/session/start", {"task_id": tid}),
+            (f"/api/tasks/{tid}/plan", {"planned_minutes": 18}),
+            (f"/api/tasks/{tid}/time_reset", {}),
+            (f"/api/tasks/{tid}/edit", {"detail": "changed"}),
+            (f"/api/tasks/{tid}/edit", {"student_name": self.student_name + "_missing"}),
+            (f"/api/tasks/{tid}/delete", {}),
+        ):
+            self.assertEqual(self.teacher.post(path, json=body).status_code, 403, path)
+
+    def listing(self):
+        return self.clean_response(self.teacher.get("/tasks?student=" + self.student_name))
+
+    def task_row(self, listing, tid):
+        start = listing.index(f'<tr data-id="{tid}"')
+        return listing[start : listing.index("</tr>", start)]
+
+    def grade_and_check(self, tid, field, text):
+        data = {field: text, "accuracy": "82.5", "completion_rate": "90"}
+        if field == "note":
+            reply = self.teacher.post(f"/api/tasks/{tid}/review", data=data)
+            self.assertEqual(reply.status_code, 200)
+            self.assertTrue(reply.json["ok"])
+            page = f"/tasks/{tid}/review"
+        else:
+            page = f"/teacher/grading/{tid}"
+            reply = self.teacher.post(page + "/submit", data=data)
+            self.assertEqual(reply.status_code, 302)
+            self.assertEqual(urlsplit(reply.location).path, "/teacher/grading")
+        self.assertIn(text, self.clean_response(self.teacher.get(page)))
         with self.app.app_context():
-            item = db.session.get(Task, tid).plan_item_id
-        self.assertIsNotNone(item)
+            task = db.session.get(Task, tid)
+            self.assertEqual((task.status, task.accuracy, task.completion_rate), ("done", 82.5, 90))
+            self.assertEqual(getattr(task, field), text)
+            self.assertEqual(task.actual_seconds, 0)
+            self.assertIsNone(task.started_at)
+        self.assert_management_locked(tid)
+        self.assertNotIn(f'data-item-id="{tid}" data-review-type="legacy_task"', self.listing())
+        self.assertNotIn(
+            f'href="/teacher/grading/{tid}"',
+            self.clean_response(self.teacher.get("/teacher/grading")),
+        )
+
+    def test_grading_is_separate_from_preview_and_management(self):
         for source in ("other", "self"):
             self.origin(source)
+            with self.app.app_context():
+                for tid in self.task_ids.values():
+                    task = db.session.get(Task, tid)
+                    task.status = "submitted"
+                    task.student_submitted = True
+                    task.submitted_at = datetime.utcnow()
+                db.session.commit()
             before = self.state(), self.tokens_now()
-            for key, task_id in self.task_ids.items():
+            listing = self.listing()
+            for marker in (
+                'id="taskInspectorProgress"',
+                'id="taskInspectorGrade"',
+                "打开作业（只读）",
+            ):
+                self.assertTrue(marker in listing, marker)
+            queue = self.clean_response(self.teacher.get("/teacher/grading"))
+            for key, tid in self.task_ids.items():
                 with self.subTest(source=source, kind=key):
-                    self.clean_response(
-                        self.teacher.get(f"/tasks/{task_id}/review", follow_redirects=True)
+                    row = self.task_row(listing, tid)
+                    self.assertIn('data-practice-view-only="true"', row)
+                    self.assertIn(f'data-review-url="/tasks/{tid}/review"', row)
+                    self.assertNotRegex(row, r'class="btn-(?:start|pause|stop|edit|delete)"')
+                    self.assertRegex(
+                        row, rf'<a data-task-grade [^>]*href="/tasks/{tid}/review"[^>]*>批改</a>'
                     )
-                    for path in (
-                        "/api/session/start",
-                        f"/teacher/grading/{task_id}/submit",
-                        *(
-                            f"/api/tasks/{task_id}/{action}"
-                            for action in ("review", "plan", "time_reset", "edit", "delete")
-                        ),
-                    ):
-                        reply = self.teacher.post(path, json={"task_id": task_id})
-                        self.assertEqual(reply.status_code, 403, path)
-            self.assertEqual(
-                self.teacher.post(f"/api/plan-items/{item}/review", json={}).status_code, 403
+                    self.assertTrue(
+                        f'data-item-id="{tid}" data-review-type="legacy_task"' in listing
+                    )
+                    self.assertIn(f'href="/teacher/grading/{tid}"', queue)
+                    review = self.clean_response(self.teacher.get(f"/tasks/{tid}/review"))
+                    self.assertIn('id="note"', review)
+                    self.assertIn(f"/api/tasks/{tid}/review", review)
+                    detail = self.clean_response(self.teacher.get(f"/teacher/grading/{tid}"))
+                    self.assertIn(f'action="/teacher/grading/{tid}/submit"', detail)
+                    self.assertIn('name="feedback_text"', detail)
+                    self.assert_management_locked(tid)
+            self.assertEqual((self.state(), self.tokens_now()), before)
+
+            self.grade_and_check(self.task_ids["reading"], "note", f"Reading review {source}")
+            self.grade_and_check(
+                self.task_ids["intensive"], "feedback_text", f"Listening review {source}"
             )
+            self.assertEqual(self.tokens_now(), before[1])
+
+    @staticmethod
+    def submission_state(task):
+        attempt = task.question_type_attempt
+        return (
+            attempt.answers_json,
+            attempt.results_json,
+            attempt.duration_seconds,
+            attempt.submitted_at,
+            task.started_at,
+            task.actual_seconds,
+            task.created_by,
+            task.student_name,
+        )
+
+    def test_legacy_self_practice_stays_personal_when_grading_replaces_note(self):
+        tid, endpoint = self.submit_question_set()
+        self.origin("self")
+        with self.app.app_context():
+            task = db.session.get(Task, tid)
+            self.assertEqual(task.created_by, self.ids["teacher"])
+            task.homework_role = task.plan_item.homework_role = None
+            task.note = "学生自主题型专项"
+            task.assignment_idempotency_key = None
+            db.session.commit()
+            before = self.submission_state(task)
+        original = self.tokens_now()
+        reply = self.teacher.post(f"/api/tasks/{tid}/review", data={"note": "Check the evidence."})
+        self.assertEqual(reply.status_code, 200)
+        self.assertTrue(reply.json["ok"])
+        with self.app.app_context():
+            task = db.session.get(Task, tid)
+            self.assertEqual(task.note, "Check the evidence.")
+            self.assertEqual((task.homework_role, task.plan_item.homework_role), ("self", "self"))
+            self.assertTrue(self.submission_state(task) == before, "grading changed the submission")
+        self.assert_management_locked(tid)
+        row = self.task_row(self.listing(), tid)
+        self.assertIn('data-practice-view-only="true"', row)
+        result = self.clean_response(self.teacher.get(f"/tasks/question-types/{tid}/result"))
+        self.assertNotIn('data-repush="wrong"', result)
+        denied = self.teacher.post(
+            endpoint + "/repush",
+            json={"mode": "wrong", "student_names": [self.student_name + "_missing"]},
+        )
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(self.tokens_now(), original)
+
+    def test_plan_queue_and_review_keep_the_student_link_rule(self):
+        tid, _ = self.submit_question_set()
+        with self.app.app_context():
+            item_id = db.session.get(Task, tid).plan_item_id
+            db.session.add(
+                TeacherStudentLink(teacher_id=self.ids["teacher"], student_id=self.profile_id)
+            )
+            db.session.commit()
+        path = f"/api/plan-items/{item_id}/review"
+        selector = f'data-item-id="{item_id}" data-review-type="plan_item"'
+        for source in ("other", "self"):
+            self.origin(source)
+            for role in ("teacher", "assistant", "admin"):
+                with self.subTest(source=source, role=role):
+                    with self.app.app_context():
+                        item = db.session.get(PlanItem, item_id)
+                        item.student_status = PlanItem.STUDENT_SUBMITTED
+                        item.review_status = PlanItem.REVIEW_PENDING
+                        item.locked = False
+                        db.session.commit()
+                    self.assertTrue(selector in self.listing(), selector)
+                    data = {"status": PlanItem.REVIEW_APPROVED, "comment": f"{role} {source}"}
+                    # Even the assigning teacher needs a student link for this endpoint.
+                    denied = self.client("other").post(path, json=data)
+                    self.assertEqual(denied.status_code, 403)
+                    reply = self.client(role).post(path, json=data)
+                    self.assertEqual(reply.status_code, 200)
+                    self.assertTrue(reply.json["ok"])
+                    with self.app.app_context():
+                        item = db.session.get(PlanItem, item_id)
+                        self.assertEqual(item.review_status, data["status"])
+                        self.assertEqual(item.review_by, self.ids[role])
+                        self.assertEqual(item.review_comment, data["comment"])
+                        log = PlanReviewLog.query.filter_by(
+                            plan_item_id=item_id, comment=data["comment"]
+                        ).one()
+                        self.assertEqual(log.reviewer_id, self.ids[role])
+                        self.assertEqual(log.from_status, PlanItem.REVIEW_PENDING)
+                    self.assertNotIn(selector, self.listing())
+
+    def test_student_and_parent_cannot_grade(self):
+        tid = self.task_ids["question_type"]
+        with self.app.app_context():
+            item_id = db.session.get(Task, tid).plan_item_id
+        before = self.state(), self.tokens_now()
+        for role in ("student", "parent"):
+            client = self.client(role)
+            headers = {"Accept": "application/json"}
+            for page in ("/teacher/grading", f"/teacher/grading/{tid}", f"/tasks/{tid}/review"):
+                self.assertIn(client.get(page, headers=headers).status_code, (302, 403))
+            for path in (f"/api/tasks/{tid}/review", f"/teacher/grading/{tid}/submit"):
+                reply = client.post(
+                    path, data={"accuracy": "99", "note": "blocked"}, headers=headers
+                )
+                self.assertEqual(reply.status_code, 403)
+            review = client.post(
+                f"/api/plan-items/{item_id}/review", json={"status": "approved"}, headers=headers
+            )
+            self.assertEqual(review.status_code, 403)
             self.assertEqual((self.state(), self.tokens_now()), before)
 
     def test_history_for_assigned_and_personal_work(self):

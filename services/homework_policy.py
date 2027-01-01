@@ -37,6 +37,15 @@ def assignment_group(task, role, *, legacy=True):
     return role if role in ("teacher", "assistant") else None
 
 
+def set_review_note(task, note):
+    """An older self-selected exercise can lose its only source marker on grading."""
+    if task.homework_role != "self" and assignment_group(task, None) == "self":
+        task.homework_role = "self"
+        if task.plan_item and not task.plan_item.homework_role:
+            task.plan_item.homework_role = "self"
+    task.note = note
+
+
 def assignment_note(task):
     """Return plain text suitable for task headers, without staff identities."""
     role = getattr(task, "homework_role", None) or getattr(

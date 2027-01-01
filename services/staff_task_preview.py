@@ -44,7 +44,7 @@ def kind(task: Task) -> str | None:
 
 
 def view_only(task: Task) -> bool:
-    """Restrict only staff on the practice tasks opened from the task workspace."""
+    """Restrict practice interactions and task management. Grading has its own rules."""
     return bool(
         task
         and current_user.role in (User.ROLE_TEACHER, User.ROLE_ASSISTANT, User.ROLE_ADMIN)
@@ -59,14 +59,6 @@ def can_edit(task: Task) -> bool:
         task.created_by == current_user.id
         or current_user.role in (User.ROLE_ADMIN, User.ROLE_ASSISTANT)
     )
-
-
-def view_only_plan_items(items) -> set[int]:
-    """Linked plans must not offer a second grading path for read-only exercises."""
-    if not items or current_user.role != User.ROLE_TEACHER:
-        return set()
-    tasks = Task.query.filter(Task.plan_item_id.in_([item.id for item in items]))
-    return {task.plan_item_id for task in tasks if view_only(task)}
 
 
 def preview_url(task) -> str | None:
